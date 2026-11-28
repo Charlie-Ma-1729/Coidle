@@ -3,6 +3,7 @@ import { api } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { AccountCard } from "../components/AccountCard";
 import { EquityCard } from "../components/EquityCard";
+import { Delegation } from "../components/Delegation";
 import { activity, errMsg, leaveMall, logout, mallId, mallInfo, refreshMe, toast, user } from "../store";
 import { ask, askText, confirmThen } from "../components/ConfirmHost";
 
@@ -159,6 +160,7 @@ export function Team({ part = "all" }: { part?: "all" | "team" | "controls" }) {
       </div>
 
       <EquityCard />
+      <Delegation />
 
       <Card title="📣 團隊動態">
         {activity.value.length === 0 ? (

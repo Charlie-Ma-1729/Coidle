@@ -1809,4 +1809,31 @@ describe("stage UI panels with real state", () => {
     expect(container.textContent).toContain("專攻派遣");
   });
 
+  it("Delegation: the controller sees members and pending approvals; others see only their own grant", async () => {
+    const { api } = await import("./api");
+    store.mallId.value = 1;
+    const view = {
+      isAuthority: true,
+      mine: null,
+      members: [{ userId: 2, displayName: "朋友", perm: { userId: 2, ops: "operate" as const, fin: "view" as const, opsLimit: 1_000_000, finLimit: 500_000 } }],
+      approvals: [{ id: 5, userId: 2, userName: "朋友", domain: "ops" as const, label: "替「拉麵」翻新", cost: 3_000_000, createdAt: 1, status: "pending" as const }],
+    };
+    api.perms = async () => view;
+    const { Delegation } = await import("./components/Delegation");
+    await mount(<Delegation />);
+    await tick();
+    expect(container.textContent).toContain("集團內授權");
+    expect(container.textContent).toContain("1 件待核准");
+    expect(container.textContent).toContain("替「拉麵」翻新");
+    expect(Array.from(container.querySelectorAll("button")).some((x) => x.textContent === "核准")).toBe(true);
+    expect(container.textContent).toContain("取消授權");
+
+    api.perms = async () => ({ ...view, isAuthority: false, mine: view.members[0]!.perm, members: [] });
+    await mount(<Delegation key="member" />);
+    await tick();
+    expect(container.textContent).toContain("我的授權");
+    expect(container.textContent).toContain("經辦");
+    expect(Array.from(container.querySelectorAll("button")).some((x) => x.textContent === "核准")).toBe(false);
+  });
+
 });

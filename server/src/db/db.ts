@@ -430,6 +430,37 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE memberships ADD COLUMN vouched INTEGER NOT NULL DEFAULT 0;
   UPDATE memberships SET vouched = 1;
   `,
+  // 集團內授權：成員在營運／財務兩個職能的權限與核決額度（沒有這一列＝維持現狀、不受限制）；超過額度的指令進待核准
+  `
+  CREATE TABLE member_perms (
+    mall_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    ops TEXT NOT NULL DEFAULT 'decide',
+    fin TEXT NOT NULL DEFAULT 'view',
+    ops_limit INTEGER NOT NULL DEFAULT 1000000,
+    fin_limit INTEGER NOT NULL DEFAULT 500000,
+    spent_day INTEGER NOT NULL DEFAULT -1,
+    ops_spent INTEGER NOT NULL DEFAULT 0,
+    fin_spent INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (mall_id, user_id)
+  );
+  CREATE TABLE approvals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mall_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    domain TEXT NOT NULL,
+    label TEXT NOT NULL,
+    cmd_json TEXT NOT NULL,
+    cost INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    decided_by INTEGER,
+    decided_at INTEGER,
+    note TEXT
+  );
+  CREATE INDEX idx_approvals_mall ON approvals (mall_id, status, created_at);
+  `,
 ];
 
 export function openDb(path: string): Db {

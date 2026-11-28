@@ -356,6 +356,31 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return { members: service.members(mallId) };
   });
 
+  // 集團內授權：成員看自己的授權與申請；掌權者看全部、設定授權、核准或駁回
+  app.get("/api/malls/:id/perms", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireMember(req, mallId);
+    return service.permsView(mallId, user.id);
+  });
+
+  app.post("/api/malls/:id/perms/:uid", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireMember(req, mallId);
+    const b = body(req);
+    const target = Number((req.params as { uid: string }).uid);
+    if (!Number.isInteger(target)) throw new ServiceError(400, "對象無效");
+    if (b.clear === true) return service.setMemberPerm(mallId, user.id, target, null);
+    return service.setMemberPerm(mallId, user.id, target, { ops: b.ops as never, fin: b.fin as never, opsLimit: b.opsLimit as number | undefined, finLimit: b.finLimit as number | undefined });
+  });
+
+  app.post("/api/malls/:id/approvals/:aid", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireMember(req, mallId);
+    const aid = Number((req.params as { aid: string }).aid);
+    if (!Number.isInteger(aid)) throw new ServiceError(400, "申請編號無效");
+    return service.decideApproval(mallId, user.id, aid, body(req).approve === true);
+  });
+
   app.post("/api/malls/:id/transfer", async (req) => {
     const mallId = mallIdOf(req.params);
     const { user } = requireMember(req, mallId);

@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_CLOCK, INITIAL_SHARES, serverTickAt, type ActivityEntry, type EquityStanding, type LedgerEntry, type LedgerKind, type MemberInfo, type RoleId, type ServerClock } from "@coidle/shared";
+import { DEFAULT_SERVER_CLOCK, INITIAL_SHARES, serverTickAt, type ActivityEntry, type EquityStanding, type LedgerEntry, type LedgerKind, type MemberInfo, type MemberPerm, type PermDomain, type PermLevel, type RoleId, type ServerClock } from "@coidle/shared";
 import type { Db } from "./db";
 
 export type UserRole = "player" | "overseer";
@@ -320,9 +320,58 @@ export class Repo {
     this.db.prepare("DELETE FROM users WHERE id = ?").run(userId);
   }
   /** 把成員移出商場；給了 now 就留下離開紀錄（關係企業的判斷會把剛離開的人也算進去） */
+  // ───────── 集團內授權（member_perms）與待核准（approvals） ─────────
+  memberPerm(mallId: number, userId: number): (MemberPerm & { spentDay: number; opsSpent: number; finSpent: number }) | undefined {
+    const r = this.db.prepare("SELECT * FROM member_perms WHERE mall_id = ? AND user_id = ?").get(mallId, userId) as
+      | { user_id: number; ops: PermLevel; fin: PermLevel; ops_limit: number; fin_limit: number; spent_day: number; ops_spent: number; fin_spent: number }
+      | undefined;
+    return r && { userId: r.user_id, ops: r.ops, fin: r.fin, opsLimit: r.ops_limit, finLimit: r.fin_limit, spentDay: r.spent_day, opsSpent: r.ops_spent, finSpent: r.fin_spent };
+  }
+  memberPerms(mallId: number): MemberPerm[] {
+    const rows = this.db.prepare("SELECT user_id, ops, fin, ops_limit, fin_limit FROM member_perms WHERE mall_id = ?").all(mallId) as { user_id: number; ops: PermLevel; fin: PermLevel; ops_limit: number; fin_limit: number }[];
+    return rows.map((r) => ({ userId: r.user_id, ops: r.ops, fin: r.fin, opsLimit: r.ops_limit, finLimit: r.fin_limit }));
+  }
+  setMemberPerm(mallId: number, p: MemberPerm, now: number): void {
+    this.db
+      .prepare(
+        `INSERT INTO member_perms (mall_id, user_id, ops, fin, ops_limit, fin_limit, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT (mall_id, user_id) DO UPDATE SET ops = excluded.ops, fin = excluded.fin, ops_limit = excluded.ops_limit, fin_limit = excluded.fin_limit, updated_at = excluded.updated_at`,
+      )
+      .run(mallId, p.userId, p.ops, p.fin, p.opsLimit, p.finLimit, now);
+  }
+  /** 取消授權（回到維持現狀）；這個人待核准的指令一併作廢 */
+  clearMemberPerm(mallId: number, userId: number, now: number): void {
+    this.db.prepare("DELETE FROM member_perms WHERE mall_id = ? AND user_id = ?").run(mallId, userId);
+    this.db.prepare("UPDATE approvals SET status = 'expired', decided_at = ?, note = '授權已變更，作廢' WHERE mall_id = ? AND user_id = ? AND status = 'pending'").run(now, mallId, userId);
+  }
+  /** 累計今天已花的額度（跨天歸零） */
+  addPermSpend(mallId: number, userId: number, domain: PermDomain, day: number, amount: number): void {
+    const col = domain === "ops" ? "ops_spent" : "fin_spent";
+    this.db.prepare("UPDATE member_perms SET ops_spent = 0, fin_spent = 0, spent_day = ? WHERE mall_id = ? AND user_id = ? AND spent_day != ?").run(day, mallId, userId, day);
+    this.db.prepare(`UPDATE member_perms SET ${col} = ${col} + ? WHERE mall_id = ? AND user_id = ?`).run(amount, mallId, userId);
+  }
+  addApproval(a: { mallId: number; userId: number; domain: PermDomain; label: string; cmdJson: string; cost: number; now: number }): number {
+    const r = this.db.prepare("INSERT INTO approvals (mall_id, user_id, domain, label, cmd_json, cost, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(a.mallId, a.userId, a.domain, a.label, a.cmdJson, a.cost, a.now);
+    return Number(r.lastInsertRowid);
+  }
+  approval(id: number): { id: number; mall_id: number; user_id: number; domain: PermDomain; label: string; cmd_json: string; cost: number; created_at: number; status: string } | undefined {
+    return this.db.prepare("SELECT id, mall_id, user_id, domain, label, cmd_json, cost, created_at, status FROM approvals WHERE id = ?").get(id) as never;
+  }
+  approvals(mallId: number, limit: number, userId?: number): { id: number; user_id: number; domain: PermDomain; label: string; cost: number; created_at: number; status: string; note: string | null }[] {
+    const where = userId === undefined ? "mall_id = ?" : "mall_id = ? AND user_id = ?";
+    const args = userId === undefined ? [mallId, limit] : [mallId, userId, limit];
+    return this.db.prepare(`SELECT id, user_id, domain, label, cost, created_at, status, note FROM approvals WHERE ${where} ORDER BY (status = 'pending') DESC, id DESC LIMIT ?`).all(...args) as never;
+  }
+  decideApproval(id: number, status: "approved" | "rejected" | "expired" | "failed", by: number | null, now: number, note?: string): void {
+    this.db.prepare("UPDATE approvals SET status = ?, decided_by = ?, decided_at = ?, note = ? WHERE id = ?").run(status, by, now, note ?? null, id);
+  }
+  expireApprovals(mallId: number, before: number): void {
+    this.db.prepare("UPDATE approvals SET status = 'expired', decided_at = ?, note = '逾期沒人處理' WHERE mall_id = ? AND status = 'pending' AND created_at < ?").run(before, mallId, before);
+  }
   removeMember(mallId: number, userId: number, now?: number): void {
     const had = this.member(mallId, userId);
     this.db.prepare("DELETE FROM memberships WHERE mall_id = ? AND user_id = ?").run(mallId, userId);
+    this.clearMemberPerm(mallId, userId, now ?? 0); // 離開或被請出：授權立刻失效，待核准的也作廢
     if (had && now !== undefined) this.db.prepare("INSERT INTO membership_trail (mall_id, user_id, left_at) VALUES (?, ?, ?)").run(mallId, userId, now);
   }
   /**

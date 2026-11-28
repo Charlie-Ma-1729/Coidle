@@ -79,6 +79,19 @@ import {
   clampToAnchor,
   mallBookValue,
   netAssets,
+  APPROVAL_TTL_MS,
+  DAILY_LIMIT_MULT,
+  DEFAULT_LIMIT,
+  LIMIT_MAX,
+  PERM_DOMAIN_NAME,
+  PERM_LEVEL_NAME,
+  effectiveLimit,
+  isPermLevel,
+  scopeOf,
+  type ApprovalView,
+  type PermDomain,
+  type PermLevel,
+  type PermsView,
   isBigStake,
   isControlling,
   issuePrice,
@@ -129,6 +142,11 @@ export type Broadcast = (mallId: number, msg: ServerMessage) => void;
 export interface Notifier {
   notify(mallId: number, payload: { title: string; body: string }): void;
 }
+
+type PermGate =
+  | { kind: "pass"; finDecider?: boolean; spend?: { domain: PermDomain; cost: number; day: number } }
+  | { kind: "deny"; error: string }
+  | { kind: "queued"; error: string };
 
 export function toPublic(s: MallState, serverTick?: number): PublicMallState {
   const { seed: _seed, cooldowns: _cooldowns, grievances: _grievances, patrol, ...rest } = s;
@@ -1573,10 +1591,14 @@ export class MallService {
     return this.pub(mallId, s);
   }
 
-  runCommand(mallId: number, user: { id: number; displayName: string }, cmd: Command): CommandResult & { publicState?: PublicMallState } {
+  runCommand(mallId: number, user: { id: number; displayName: string }, cmd: Command, opts: { skipPerm?: boolean } = {}): CommandResult & { publicState?: PublicMallState } {
     let current = this.sync(mallId);
     current = this.visit(mallId, current);
-    if (cmd.type === "takeLoan" || cmd.type === "setBizInsurance") {
+    // 集團內授權：被授權的成員只能在自己的職能與額度內行動（沒被授權的維持現狀）
+    const gate: PermGate = opts.skipPerm ? { kind: "pass" } : this.permGate(mallId, user, current, cmd);
+    if (gate.kind === "deny") throw new ServiceError(403, gate.error);
+    if (gate.kind === "queued") return { ok: false, error: gate.error };
+    if ((cmd.type === "takeLoan" || cmd.type === "setBizInsurance") && !gate.finDecider) {
       // 借款與投保花公司的錢：只有管事的人；借款還要追上伺服器時間（避免用舊資訊套利）
       this.assertAuthority(mallId, user.id, cmd.type === "takeLoan" ? "向金融機構借款" : "投保營業中斷險");
     }
@@ -1594,6 +1616,7 @@ export class MallService {
     const result = applyCommand(current, cmd, { id: String(user.id), name: user.displayName });
     if (!result.ok) return result;
     const after = result.state;
+    if (gate.kind === "pass" && gate.spend) this.repo.addPermSpend(mallId, user.id, gate.spend.domain, gate.spend.day, gate.spend.cost);
     // 股權變現門檻的「活躍遊戲日」：用伺服器時間的遊戲日，同一天只算一次（狂點沒用）
     this.repo.recordActiveDay(mallId, user.id, dayOfTick(this.serverTick()));
     // 處理完重要事件、時鐘從暫停回到運轉：錨點移到現在，暫停期間不補算
@@ -1604,6 +1627,103 @@ export class MallService {
     const text = describeCommand(current, cmd, user.displayName);
     if (text) this.logActivity(mallId, user.displayName, text);
     return { ...result, state: after, publicState: this.pub(mallId, after) };
+  }
+
+  // ───────── 集團內授權（階段 3 的 0b） ─────────
+  /** 這個成員能不能下這道指令。pass（附這筆要記的額度花費）、deny（403）、queued（超過額度，已送待核准） */
+  private permGate(mallId: number, user: { id: number; displayName: string }, current: MallState, cmd: Command): PermGate {
+    if (this.authorityOf(mallId) === user.id) return { kind: "pass" };
+    const perm = this.repo.memberPerm(mallId, user.id);
+    if (!perm) return { kind: "pass" }; // 沒有被授權＝維持現狀
+    const scope = scopeOf(cmd.type);
+    if (scope === "free") return { kind: "pass" };
+    if (scope === "authority") return { kind: "deny", error: `開店、關店、擴建、蓋設施這類改變規模與方向的決定，只有${CONTROLLER_TITLE}可以做` };
+    const level = perm[scope];
+    if (level === "view") return { kind: "deny", error: `你在「${PERM_DOMAIN_NAME[scope]}」只有檢視權限，請${CONTROLLER_TITLE}提升你的授權` };
+    if (level === "decide") return { kind: "pass", finDecider: scope === "fin" };
+    // 經辦：用試算的資金變化當成這筆的金額，超過額度（單筆或一天累計）就送待核准
+    const r = applyCommand(current, cmd, { id: String(user.id), name: user.displayName });
+    if (!r.ok) return { kind: "pass" }; // 這道指令本來就不能做，交給後面回報原本的錯誤
+    const cost = Math.max(0, Math.round(current.funds - r.state.funds));
+    const day = dayOfTick(this.serverTick());
+    const limit = effectiveLimit(scope === "ops" ? perm.opsLimit : perm.finLimit, current.funds);
+    const spent = perm.spentDay === day ? (scope === "ops" ? perm.opsSpent : perm.finSpent) : 0;
+    const yen = (n: number) => `¥${n.toLocaleString("en-US")}`;
+    if (cost > limit || spent + cost > limit * DAILY_LIMIT_MULT) {
+      const label = describeCommand(current, cmd, user.displayName)?.replace(`${user.displayName} `, "") ?? cmd.type;
+      this.repo.addApproval({ mallId, userId: user.id, domain: scope, label, cmdJson: JSON.stringify(cmd), cost, now: this.now() });
+      this.logActivity(mallId, user.displayName, `申請「${label}」（約 ${yen(cost)}，超過核決額度，等${CONTROLLER_TITLE}核准）`);
+      return { kind: "queued", error: `金額約 ${yen(cost)}，超過你的${PERM_DOMAIN_NAME[scope]}核決額度（單筆 ${yen(limit)}、一天 ${yen(limit * DAILY_LIMIT_MULT)}），已送${CONTROLLER_TITLE}核准` };
+    }
+    return { kind: "pass", spend: cost > 0 ? { domain: scope, cost, day } : undefined };
+  }
+
+  /** 掌權者替一位成員設定授權；perm 為 null＝取消授權（回到維持現狀） */
+  setMemberPerm(mallId: number, actorId: number, targetId: number, perm: { ops: PermLevel; fin: PermLevel; opsLimit?: number; finLimit?: number } | null): PermsView {
+    this.assertAuthority(mallId, actorId, "設定成員的授權");
+    if (targetId === actorId) throw new ServiceError(400, `${CONTROLLER_TITLE}本來就有全部權限，不需要授權自己`);
+    if (!this.repo.member(mallId, targetId)) throw new ServiceError(404, "找不到這位成員");
+    const all = this.repo.members(mallId);
+    const name = all.find((m) => m.userId === targetId)?.displayName ?? "成員";
+    const actor = all.find((m) => m.userId === actorId)?.displayName ?? CONTROLLER_TITLE;
+    if (perm === null) {
+      this.repo.clearMemberPerm(mallId, targetId, this.now());
+      this.logActivity(mallId, actor, `取消了 ${name} 的授權（回到一般成員）`);
+    } else {
+      if (!isPermLevel(perm.ops) || !isPermLevel(perm.fin)) throw new ServiceError(400, "權限等級無效");
+      const lim = (v: number | undefined, d: number) => {
+        if (v === undefined) return d;
+        if (typeof v !== "number" || !Number.isFinite(v) || v < 0 || v > LIMIT_MAX) throw new ServiceError(400, "額度無效");
+        return Math.round(v);
+      };
+      this.repo.setMemberPerm(mallId, { userId: targetId, ops: perm.ops, fin: perm.fin, opsLimit: lim(perm.opsLimit, DEFAULT_LIMIT.ops), finLimit: lim(perm.finLimit, DEFAULT_LIMIT.fin) }, this.now());
+      this.logActivity(mallId, actor, `把 ${name} 的授權設為：營運「${PERM_LEVEL_NAME[perm.ops]}」、財務「${PERM_LEVEL_NAME[perm.fin]}」`);
+    }
+    return this.permsView(mallId, actorId);
+  }
+
+  permsView(mallId: number, userId: number): PermsView {
+    this.repo.expireApprovals(mallId, this.now() - APPROVAL_TTL_MS);
+    const isAuthority = this.authorityOf(mallId) === userId;
+    const members = this.repo.members(mallId);
+    const perms = new Map(this.repo.memberPerms(mallId).map((p) => [p.userId, p]));
+    const names = new Map(members.map((m) => [m.userId, m.displayName]));
+    const rows = this.repo.approvals(mallId, 30, isAuthority ? undefined : userId);
+    return {
+      isAuthority,
+      mine: perms.get(userId) ?? null,
+      members: isAuthority ? members.filter((m) => m.userId !== userId).map((m) => ({ userId: m.userId, displayName: m.displayName, perm: perms.get(m.userId) ?? null })) : [],
+      approvals: rows.map((r) => ({ id: r.id, userId: r.user_id, userName: names.get(r.user_id) ?? "（已離開）", domain: r.domain, label: r.label, cost: r.cost, createdAt: r.created_at, status: r.status as ApprovalView["status"], ...(r.note ? { note: r.note } : {}) })),
+    };
+  }
+
+  /** 掌權者核准或駁回待核准的指令；核准就用申請人的身分執行（照常檢查，不再受額度限制） */
+  decideApproval(mallId: number, actorId: number, approvalId: number, approve: boolean): PermsView {
+    this.assertAuthority(mallId, actorId, "核准或駁回申請");
+    const row = this.repo.approval(approvalId);
+    if (!row || row.mall_id !== mallId) throw new ServiceError(404, "找不到這份申請");
+    if (row.status !== "pending") throw new ServiceError(400, "這份申請已經處理過了");
+    const now = this.now();
+    if (!approve) {
+      this.repo.decideApproval(approvalId, "rejected", actorId, now);
+      return this.permsView(mallId, actorId);
+    }
+    if (row.created_at < now - APPROVAL_TTL_MS) {
+      this.repo.decideApproval(approvalId, "expired", actorId, now, "逾期沒人處理");
+      throw new ServiceError(400, "這份申請已經逾期");
+    }
+    const requester = this.repo.members(mallId).find((m) => m.userId === row.user_id);
+    if (!requester) {
+      this.repo.decideApproval(approvalId, "expired", actorId, now, "申請人已離開");
+      throw new ServiceError(400, "申請人已經不在這座商場了");
+    }
+    const r = this.runCommand(mallId, { id: row.user_id, displayName: requester.displayName }, JSON.parse(row.cmd_json) as Command, { skipPerm: true });
+    if (!r.ok) {
+      this.repo.decideApproval(approvalId, "failed", actorId, now, r.error);
+      throw new ServiceError(422, `核准了，但現在做不到：${r.error}`);
+    }
+    this.repo.decideApproval(approvalId, "approved", actorId, now);
+    return this.permsView(mallId, actorId);
   }
 
   /** 調整時間流速、暫停、遇事暫停、久未上線暫停（任何成員都可以） */
