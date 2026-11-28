@@ -1836,4 +1836,24 @@ describe("stage UI panels with real state", () => {
     expect(Array.from(container.querySelectorAll("button")).some((x) => x.textContent === "核准")).toBe(false);
   });
 
+  it("Group: the four stage-4 ventures share one panel with assets, prices, focus and an event card", async () => {
+    store.state.value = publicState(1, (s) => {
+      s.level = 8;
+      s.group = { name: "朝日集團", foundedTick: 0 };
+      s.ventures = { logistics: { since: 0, assets: { trucks: 6, cold: 1 }, prices: {}, xp: { freight: 12 }, hist: [{ day: 1, revenue: 500_000, cost: 400_000, m: { demand: 30, placed: 18, util: 1, pallets: 100 } }], last: { day: 1, revenue: 500_000, cost: 400_000, m: { demand: 30, placed: 18, util: 1, pallets: 100 } }, profit: -2_000_000, event: { id: "fuel_spike", deadline: 99999 } } };
+    });
+    const { Group } = await import("./screens/Group");
+    await mount(<Group />);
+    expect(container.textContent).toContain("物流・宅配・倉儲");
+    expect(container.textContent).toContain("貨車");
+    expect(container.textContent).toContain("油價飆漲");
+    expect(container.textContent).toContain("鎖定油價");
+    expect(container.textContent).toContain("對商場的影響");
+    expect(container.textContent).toContain("專攻貨運宅配");
+    // 還沒開辦的三個事業顯示開辦鈕
+    expect(container.textContent).toContain("廣告媒體");
+    expect(container.textContent).toContain("飯店溫泉");
+    expect(container.textContent).toContain("電力與再生能源");
+  });
+
 });

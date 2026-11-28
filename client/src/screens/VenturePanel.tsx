@@ -1,0 +1,158 @@
+import { useState } from "preact/hooks";
+import { dayOfTick, type GMetric, type GState, type MallFx, type PublicMallState, type VentureSpec } from "@coidle/shared";
+import { Btn, Card, Chip, Field } from "../components/ui";
+import { money } from "../format";
+import { run } from "../store";
+
+const fmtMetric = (m: GMetric, v: number | undefined): string => {
+  if (v === undefined) return "—";
+  switch (m.fmt) {
+    case "pct":
+      return `${Math.round(v * 100)}%`;
+    case "x2":
+      return `${v.toFixed(2)}×`;
+    case "dec1":
+      return v.toFixed(1);
+    case "yen":
+      return money(v);
+    default:
+      return Math.round(v).toLocaleString("en-US");
+  }
+};
+
+/** 對商場的影響，寫成白話（只列有效果的） */
+function fxLines(fx: MallFx): string[] {
+  const out: string[] = [];
+  if (fx.purchaseMult !== undefined && fx.purchaseMult < 0.9999) out.push(`進貨運費 −${((1 - fx.purchaseMult) * 100).toFixed(1)}%`);
+  if (fx.spoilMult !== undefined && fx.spoilMult < 0.9999) out.push(`囤貨損耗 −${Math.round((1 - fx.spoilMult) * 100)}%`);
+  if (fx.utilityMult !== undefined && fx.utilityMult < 0.9999) out.push(`水電費 −${Math.round((1 - fx.utilityMult) * 100)}%`);
+  if (fx.touristTraffic !== undefined && fx.touristTraffic > 1.0001) out.push(`觀光客 +${((fx.touristTraffic - 1) * 100).toFixed(1)}%`);
+  if (fx.localTraffic !== undefined && fx.localTraffic < 0.9999) out.push(`在地客 −${((1 - fx.localTraffic) * 100).toFixed(1)}%（看板太吵）`);
+  return out;
+}
+
+/** 通用事業面板：資產、報價、專攻、事件、成果。階段 4 的四個事業共用，內容全來自規格 */
+export function VenturePanel({ s, spec, v }: { s: PublicMallState; spec: VentureSpec; v: GState }) {
+  const [target, setTarget] = useState<Record<string, number>>({ ...v.assets });
+  const day = dayOfTick(s.tick);
+  const ev = v.event ? spec.events.find((e) => e.id === v.event!.id) : undefined;
+  const last = v.last;
+  const month30 = v.hist.reduce((a, r) => a + r.revenue - r.cost, 0);
+  let cost = 0;
+  let refund = 0;
+  for (const a of spec.assets) {
+    const want = target[a.id] ?? v.assets[a.id] ?? 0;
+    const cur = v.assets[a.id] ?? 0;
+    if (want > cur) cost += (want - cur) * a.cost;
+    else refund += (cur - want) * a.cost * a.refund;
+  }
+  const changed = spec.assets.some((a) => (target[a.id] ?? v.assets[a.id] ?? 0) !== (v.assets[a.id] ?? 0));
+  const fx = fxLines(spec.fx ? spec.fx(v, s.level) : {});
+  const slump = v.slump && v.slump.until > day ? v.slump : null;
+  return (
+    <>
+      {ev && (
+        <Card title={`${ev.icon} ${ev.title}`} right={<Chip tone="amber">要處理</Chip>}>
+          <div class="stack">
+            <p class="small dim">{ev.text}　沒處理的話，期限到了會自動採預設選項。</p>
+            {ev.options.map((o) => (
+              <Btn key={o.id} small kind={o.id === ev.defaultOption ? "ghost" : "primary"} onClick={() => run({ type: "resolveVentureEvent", kind: spec.kind, optionId: o.id }, "已處理")}>
+                {o.label}　<span class="small dim">{o.hint}{o.id === ev.defaultOption ? "（預設）" : ""}</span>
+              </Btn>
+            ))}
+          </div>
+        </Card>
+      )}
+      <Card title={`${spec.icon} ${spec.name}`} right={<Chip tone={month30 >= 0 ? "green" : "red"}>近 {v.hist.length} 天 {money(month30)}</Chip>}>
+        <div class="stack">
+          <div class="kv-grid">
+            {spec.assets.map((a) => (
+              <div key={a.id}>
+                <small class="dim">{a.name}</small>
+                <b>
+                  {v.assets[a.id] ?? 0} {a.unit}
+                </b>
+              </div>
+            ))}
+            <div>
+              <small class="dim">累計損益（含開辦費）</small>
+              <b>{money(v.profit)}</b>
+            </div>
+          </div>
+          {last && (
+            <>
+              <div class="kv-grid">
+                {spec.metrics.map((m) => (
+                  <div key={m.id}>
+                    <small class="dim">{m.label}</small>
+                    <b>{fmtMetric(m, last.m[m.id])}</b>
+                  </div>
+                ))}
+              </div>
+              <p class="small">
+                昨天：營收 {money(last.revenue)}、成本 {money(last.cost)}，淨 {money(last.revenue - last.cost)}。
+              </p>
+            </>
+          )}
+          {slump && <p class="small">{slump.mult >= 1 ? `📈 檔期加成中（×${slump.mult}，到第 ${slump.until} 天前）` : `⚠️ 業績受影響中（×${slump.mult}，到第 ${slump.until} 天前）`}</p>}
+          <p class="small dim">
+            {spec.season(day)}。{spec.tips.join(" ")}
+          </p>
+          <p class="small dim">對商場的影響：{fx.length > 0 ? fx.join("、") : "目前沒有（還沒投資對應的資產）"}。</p>
+        </div>
+      </Card>
+      <Card title="調整規模">
+        <div class="stack">
+          <div class="row">
+            {spec.assets.map((a) => {
+              const max = a.max(s.level);
+              return (
+                <Field key={a.id} label={`${a.name}（最多 ${max}）`} hint={a.hint}>
+                  <input
+                    type="number"
+                    min={0}
+                    max={max}
+                    step={1}
+                    value={target[a.id] ?? v.assets[a.id] ?? 0}
+                    onInput={(e) => setTarget({ ...target, [a.id]: Math.max(0, Math.min(max, Math.round(Number((e.target as HTMLInputElement).value) || 0))) })}
+                  />
+                </Field>
+              );
+            })}
+          </div>
+          <p class="small dim">
+            新增一{spec.assets.map((a) => `${a.unit}${a.name} ${money(a.cost)}`).join("、")}；賣出只拿回 {spec.assets.map((a) => `${Math.round(a.refund * 100)}%`).join("／")}。
+            {changed ? `這次要花 ${money(cost)}${refund > 0 ? `、拿回 ${money(refund)}` : ""}。` : ""}
+          </p>
+          <Btn kind="primary" disabled={!changed || s.funds < cost} onClick={() => run({ type: "ventureOps", kind: spec.kind, assets: target }, "已調整")}>
+            套用（淨 {money(cost - refund)}）
+          </Btn>
+        </div>
+      </Card>
+      <Card title="報價與專攻">
+        <div class="stack">
+          {spec.prices.length > 0 && (
+            <div class="row">
+              {spec.prices.map((p) => (
+                <Field key={p.id} label={p.label} hint={p.hint}>
+                  <input type="number" min={0.7} max={1.5} step={0.05} value={v.prices[p.id] ?? 1} onChange={(e) => run({ type: "ventureOps", kind: spec.kind, prices: { [p.id]: Number((e.target as HTMLInputElement).value) } }, "已更新")} />
+                </Field>
+              ))}
+            </div>
+          )}
+          <div class="row">
+            <Btn small kind={!v.focus ? "primary" : "ghost"} onClick={() => run({ type: "ventureOps", kind: spec.kind, focus: "none" }, "專攻已更新")}>
+              不專攻
+            </Btn>
+            {spec.lines.map((l) => (
+              <Btn key={l.id} small kind={v.focus === l.id ? "primary" : "ghost"} onClick={() => run({ type: "ventureOps", kind: spec.kind, focus: l.id }, "專攻已更新")}>
+                專攻{l.name}（經驗 {Math.floor(v.xp[l.id] ?? 0)}）
+              </Btn>
+            ))}
+          </div>
+          <p class="small dim">專攻的那條線，經驗越多單價越高（最多 +12%，越後面越慢）；另一條只拿一半。兩條線都在做卻不專攻，兩邊都分心、單價打 94 折，另付 2.5% 管理費。</p>
+        </div>
+      </Card>
+    </>
+  );
+}

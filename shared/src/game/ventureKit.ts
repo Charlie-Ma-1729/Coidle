@@ -1,0 +1,189 @@
+import { specMult, DISTRACTION_MULT, MULTI_LINE_FEE } from "./ventures";
+import type { MallState } from "./types";
+import type { WeatherSummary } from "./types";
+
+// ───────── 通用事業框架（階段 4：物流、廣告、飯店溫泉、電力） ─────────
+// 每個事業是一份「規格」（VentureSpec）：資產（車、看板、客房、發電設備…）、報價、專攻線、事件、每日結算公式與對商場的影響。
+// 同一套狀態（GState）、同一套指令（ventureOps／resolveVentureEvent）、同一個畫面（VenturePanel）；新增事業只要新增一份規格。
+// 全部是純函式與資料；結算在 server/src/sim/ventureKit.ts。人力派遣・教育（階段 3）保留自己的實作。
+
+export interface GAsset {
+  id: string;
+  name: string;
+  icon: string;
+  unit: string;
+  /** 新增一單位的費用 */
+  cost: number;
+  /** 賣掉／裁撤一單位拿回的比例（0–0.5；不能全額，避免來回套利） */
+  refund: number;
+  /** 目前商場等級最多能有幾單位 */
+  max: (level: number) => number;
+  hint: string;
+}
+
+export interface GPrice {
+  id: string;
+  label: string;
+  hint: string;
+}
+
+export interface GLine {
+  id: string;
+  name: string;
+}
+
+export interface GEventOption {
+  id: string;
+  label: string;
+  hint: string;
+  /** 費用＝這個事業一天的成本的倍數（至少以 5 萬計） */
+  costDays: number;
+  risk?: { p: number; effect: "fine" | "slump" | "boost"; value: number; days?: number };
+}
+
+export interface GEvent {
+  id: string;
+  icon: string;
+  title: string;
+  text: string;
+  options: GEventOption[];
+  defaultOption: string;
+  /** 沒寫＝任何時候都可能；寫了就只在條件成立的日子出現（例如颱風要真的有風暴） */
+  when?: (c: GCtx) => boolean;
+}
+
+export interface GCtx {
+  /** 遊戲日序（JST 自 1970-01-01 起算） */
+  day: number;
+  shops: number;
+  level: number;
+  /** 商場今天的客組數（廣告、飯店的需求用） */
+  groups: number;
+  weather?: WeatherSummary;
+}
+
+export interface GMetric {
+  id: string;
+  label: string;
+  fmt: "int" | "yen" | "pct" | "x2" | "dec1";
+}
+
+export interface GDay {
+  day: number;
+  revenue: number;
+  cost: number;
+  /** 當天的指標（畫面依規格的 metrics 顯示） */
+  m: Record<string, number>;
+}
+
+export interface GState {
+  since: number;
+  assets: Record<string, number>;
+  /** 報價倍率（約 ×1.2 內客人接受；各事業的 priceFactor 相同） */
+  prices: Record<string, number>;
+  focus?: string;
+  xp: Record<string, number>;
+  /** 事件造成的營收倍率（<1 打折、>1 加成；until 是遊戲日序） */
+  slump?: { until: number; mult: number };
+  event?: { id: string; deadline: number };
+  last?: GDay;
+  hist: GDay[];
+  profit: number;
+}
+
+/** 對商場的影響（全部有上限；多個事業疊加後再夾限） */
+export interface MallFx {
+  /** 進貨單價倍率（物流） */
+  purchaseMult?: number;
+  /** 囤貨損耗倍率（物流冷鏈） */
+  spoilMult?: number;
+  /** 水電費倍率（電力） */
+  utilityMult?: number;
+  /** 觀光客客流倍率（飯店） */
+  touristTraffic?: number;
+  /** 在地客客流倍率（廣告看板太多會讓人嫌煩） */
+  localTraffic?: number;
+}
+
+export interface VentureSpec {
+  kind: string;
+  name: string;
+  icon: string;
+  blurb: string;
+  cost: number;
+  minLevel: number;
+  assets: GAsset[];
+  prices: GPrice[];
+  lines: GLine[];
+  metrics: GMetric[];
+  events: GEvent[];
+  /** 每天出事件的機率（%） */
+  eventPct: number;
+  /** 每日結算（純函式）。slump 已經在外面乘上，這裡不用管 */
+  day: (v: GState, c: GCtx) => GDay;
+  /** 目前的資產在做事嗎（沒有資產就不出事件、不累積經驗） */
+  activeLines: (v: GState) => string[];
+  fx?: (v: GState, level: number) => MallFx;
+  /** 現在這個季節的提醒（畫面顯示） */
+  season: (day: number) => string;
+  tips: string[];
+}
+
+export const EVENT_DAYS = 2;
+export const MIN_EVENT_COST = 50_000;
+export const GKIND_MAX_HIST = 30;
+
+export const priceOf = (v: GState, id: string): number => Math.min(1.5, Math.max(0.7, v.prices[id] ?? 1));
+export const assetOf = (v: GState, id: string): number => v.assets[id] ?? 0;
+
+/**
+ * 專攻線的單價倍率：專精度加成（專攻的線拿滿、另一條一半）；兩條以上的線都在做卻沒專攻，各自打 94 折。
+ * 通用層，所有事業共用（階段 3 的 specMult／DISTRACTION_MULT）。
+ */
+export function lineMult(v: GState, line: string, active: string[]): number {
+  const focused = v.focus === line;
+  const spread = active.length > 1 && !focused ? DISTRACTION_MULT : 1;
+  return specMult(v.xp[line] ?? 0, focused) * spread;
+}
+/** 兩條線都開的管理費（占收入） */
+export const multiLineFee = (active: string[], gross: number): number => (active.length > 1 ? gross * MULTI_LINE_FEE : 0);
+
+/** 把幾個事業對商場的影響疊在一起並夾限（疊再多也不會失控） */
+export function mergeFx(list: MallFx[]): Required<MallFx> {
+  const out = { purchaseMult: 1, spoilMult: 1, utilityMult: 1, touristTraffic: 1, localTraffic: 1 };
+  for (const f of list) {
+    out.purchaseMult *= f.purchaseMult ?? 1;
+    out.spoilMult *= f.spoilMult ?? 1;
+    out.utilityMult *= f.utilityMult ?? 1;
+    out.touristTraffic *= f.touristTraffic ?? 1;
+    out.localTraffic *= f.localTraffic ?? 1;
+  }
+  out.purchaseMult = Math.max(0.97, out.purchaseMult);
+  out.spoilMult = Math.max(0.6, out.spoilMult);
+  out.utilityMult = Math.max(0.8, out.utilityMult);
+  out.touristTraffic = Math.min(1.04, out.touristTraffic);
+  out.localTraffic = Math.max(0.96, out.localTraffic);
+  return out;
+}
+
+export const NO_FX: Required<MallFx> = { purchaseMult: 1, spoilMult: 1, utilityMult: 1, touristTraffic: 1, localTraffic: 1 };
+
+/** 規格登錄（由 ventureSpecs.ts 填入；放在這裡讓 fx 查詢不用 import 具體規格，避免循環） */
+export const SPECS: Record<string, VentureSpec> = {};
+export function registerSpec(spec: VentureSpec): void {
+  SPECS[spec.kind] = spec;
+}
+
+type WithVentures = Partial<Pick<MallState, "ventures">> & { level?: number };
+
+/** 這座商場所有事業合起來的影響（每次呼叫都重算，量很小；沒有事業＝全部 1） */
+export function ventureFx(s: WithVentures): Required<MallFx> {
+  const vs = s.ventures as Record<string, unknown> | undefined;
+  if (!vs) return NO_FX;
+  const list: MallFx[] = [];
+  for (const [kind, spec] of Object.entries(SPECS)) {
+    const v = vs[kind] as GState | undefined;
+    if (v && spec.fx) list.push(spec.fx(v, s.level ?? 1));
+  }
+  return list.length === 0 ? NO_FX : mergeFx(list);
+}

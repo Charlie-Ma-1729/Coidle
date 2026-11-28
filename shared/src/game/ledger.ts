@@ -1,3 +1,4 @@
+import { ventureFx } from "./ventureKit";
 import { CATEGORY_BY_ID, CLEANING_COST_PER_DAY, MAINTENANCE_COST_PER_DAY, UTILITIES_PER_DAY } from "./data";
 import { spanWageFactor } from "./floor";
 import { facilityScale } from "./helpers";
@@ -24,8 +25,8 @@ export function dailyWages(s: Pick<MallState, "shops" | "hours" | "tech">): numb
 }
 
 /** 一天的營運支出（水電、清潔、維護）：可扣抵進項稅 */
-export function dailyOverhead(s: Pick<MallState, "shops" | "tech" | "cleaningLevel" | "maintenanceLevel">): number {
-  return (UTILITIES_PER_DAY + (CLEANING_COST_PER_DAY[s.cleaningLevel] + MAINTENANCE_COST_PER_DAY[s.maintenanceLevel]) * facilityScale(s)) * techFx(s.tech.done).overheadMult;
+export function dailyOverhead(s: Pick<MallState, "shops" | "tech" | "cleaningLevel" | "maintenanceLevel"> & Partial<Pick<MallState, "ventures">>): number {
+  return (UTILITIES_PER_DAY * ventureFx(s).utilityMult + (CLEANING_COST_PER_DAY[s.cleaningLevel] + MAINTENANCE_COST_PER_DAY[s.maintenanceLevel]) * facilityScale(s)) * techFx(s.tech.done).overheadMult;
 }
 
 export interface FixedCostBreakdown {

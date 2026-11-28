@@ -31,6 +31,8 @@ export * from "./game/workshop";
 export * from "./game/workshopPlay";
 export * from "./game/workshopMid";
 export * from "./game/ventures";
+export * from "./game/ventureKit";
+export * from "./game/ventureSpecs";
 export * from "./game/permissions";
 export * from "./game/techPlay";
 export * from "./game/tax";

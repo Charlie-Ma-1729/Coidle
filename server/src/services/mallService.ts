@@ -312,6 +312,10 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 開辦了新事業`;
     case "staffingOps":
       return `${actor} 調整了人力派遣・教育的經營`;
+    case "ventureOps":
+      return `${actor} 調整了事業的經營`;
+    case "resolveVentureEvent":
+      return `${actor} 處理了事業的狀況`;
     case "resolveStaffingEvent":
       return `${actor} 處理了人力派遣・教育的狀況`;
     case "resolveRndEvent":

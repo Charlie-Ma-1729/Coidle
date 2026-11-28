@@ -90,6 +90,8 @@ export type Command =
   | { type: "foundVenture"; kind: string }
   | { type: "staffingOps"; workers?: number; classes?: number; priceMult?: number; tuitionMult?: number; focus?: "dispatch" | "training" | "none" }
   | { type: "resolveStaffingEvent"; optionId: string }
+  | { type: "ventureOps"; kind: string; assets?: Record<string, number>; prices?: Record<string, number>; focus?: string | "none" }
+  | { type: "resolveVentureEvent"; kind: string; optionId: string }
   | { type: "cancelRnd"; shopId: string }
   | { type: "resolveRndEvent"; shopId: string; optionId: string }
   | { type: "tastingAction"; uid: string; action: "list" | "keep" | "discard"; slotIndex?: number }

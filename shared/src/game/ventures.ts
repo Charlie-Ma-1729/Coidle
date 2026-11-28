@@ -1,6 +1,7 @@
 import { EMPLOYER_SOCIAL_RATE } from "./tax";
 import { priceFactor } from "./facilityOps";
 import { calendarDay } from "./calendar";
+import type { GState } from "./ventureKit";
 
 // ───────── 集團與事業（階段 3） ─────────
 // 商場長成「集團」之後，可以開辦事業（子公司）。事業是 `MallState.ventures` 的選填欄位，收支進同一套每日帳／稅／報表。
@@ -13,7 +14,7 @@ export const GROUP_MIN_REVENUE = 500_000_000;
 export const GROUP_FEE = 10_000_000;
 export const GROUP_NAME_MAX = 16;
 
-export type VentureKind = "staffing";
+export type VentureKind = "staffing" | "logistics" | "ads" | "hotel" | "energy";
 
 export interface VentureDef {
   kind: VentureKind;
@@ -109,6 +110,11 @@ export interface StaffingState {
 
 export interface VenturesState {
   staffing?: StaffingState;
+  /** 階段 4 的事業（通用框架 GState，見 ventureKit.ts） */
+  logistics?: GState;
+  ads?: GState;
+  hotel?: GState;
+  energy?: GState;
 }
 
 /** 派遣需求的季節：四月新年度與年末最忙，盛夏較淡；假日少 */

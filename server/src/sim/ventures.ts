@@ -11,7 +11,8 @@ import {
   STAFF_HIRE_COST,
   STAFF_RELEASE_DAYS,
   STAFF_WAGE,
-  VENTURE_BY_KIND,
+  ALL_VENTURE_BY_KIND,
+  SPECS,
   cleanGroupName,
   maxClasses,
   maxWorkers,
@@ -25,6 +26,7 @@ import {
 } from "@coidle/shared";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
+import { genericVenturesDaily, initGeneric } from "./ventureKit";
 
 type Err = string | null;
 
@@ -55,7 +57,7 @@ export function renameGroup(s: MallState, rawName: string): Err {
 }
 
 export function foundVenture(s: MallState, kind: string, time: { day: number }): Err {
-  const def = VENTURE_BY_KIND[kind];
+  const def = ALL_VENTURE_BY_KIND[kind];
   if (!def) return "沒有這種事業";
   if (!s.group) return "要先設立集團才能開辦事業";
   if (s.level < def.minLevel) return `商場要達到 Lv.${def.minLevel} 才能開辦「${def.name}」`;
@@ -63,6 +65,12 @@ export function foundVenture(s: MallState, kind: string, time: { day: number }):
   if (s.funds < def.cost) return `資金不足（開辦費 ${money(def.cost)}）`;
   s.funds -= def.cost;
   s.today.fixed += def.cost;
+  const spec = SPECS[def.kind];
+  if (spec) {
+    initGeneric(s, spec, time.day);
+    addLog(s, "build", `${def.icon} 集團開辦新事業「${def.name}」！`);
+    return null;
+  }
   s.ventures ??= {};
   const v: StaffingState = { since: time.day, workers: 0, classes: 0, xp: { dispatch: 0, training: 0 }, hist: [], profit: -def.cost };
   s.ventures.staffing = v;
@@ -166,6 +174,7 @@ export function resolveStaffingEvent(s: MallState, optionId: string, time: { day
 
 /** 每日結算（在日報之前）：營收與成本進同一套每日帳，事件出現與逾時處理，專精度累積 */
 export function venturesDaily(s: MallState, time: TimeInfo): void {
+  genericVenturesDaily(s, time); // 階段 4 的事業（通用框架）
   const v = s.ventures?.staffing;
   if (!v) return;
   const day = time.day;

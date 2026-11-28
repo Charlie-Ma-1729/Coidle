@@ -10,7 +10,8 @@ import {
   STAFF_HIRE_COST,
   STAFF_RELEASE_DAYS,
   STAFF_WAGE,
-  VENTURE_DEFS,
+  ALL_VENTURE_DEFS,
+  SPECS,
   calendarDay,
   cleanGroupName,
   dayOfTick,
@@ -20,6 +21,7 @@ import {
   staffingPayroll,
   trainingSeason,
   trainingSkillBonus,
+  type GState,
   type PublicMallState,
   type StaffingLine,
   type StaffingState,
@@ -27,6 +29,7 @@ import {
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { run, state } from "../store";
+import { VenturePanel } from "./VenturePanel";
 
 /** 集團：設立、命名、開辦事業；第一個事業是人力派遣・教育 */
 export function Group() {
@@ -82,9 +85,11 @@ function Founded({ s }: { s: PublicMallState }) {
         </div>
         <p class="small dim">事業是集團的子公司，收支併進商場的日報與稅；各事業的資金都在公司現金裡，沒有新的資金進出路徑。</p>
       </Card>
-      {VENTURE_DEFS.map((def) => {
+      {ALL_VENTURE_DEFS.map((def) => {
+        const spec = SPECS[def.kind];
         const v = s.ventures?.[def.kind];
-        if (v) return <Staffing key={def.kind} s={s} v={v} />;
+        if (v && spec) return <VenturePanel key={def.kind} s={s} spec={spec} v={v as GState} />;
+        if (v) return <Staffing key={def.kind} s={s} v={v as StaffingState} />;
         const ok = s.level >= def.minLevel && s.funds >= def.cost;
         return (
           <Card key={def.kind} title={`${def.icon} ${def.name}`}>

@@ -24,6 +24,7 @@ import {
   weatherDemand,
   weatherNow,
   weatherTraffic,
+  ventureFx,
   type CategoryDef,
   type DayStats,
   type InspectionState,
@@ -244,7 +245,12 @@ export function trafficMult(s: MallState, persona: PersonaId, tick: number): num
   for (const mod of s.modifiers) {
     if (mod.kind === "traffic" && mod.endTick > tick && (mod.persona === "all" || mod.persona === persona)) m *= mod.mult;
   }
-  return m * weatherTraffic(weatherNow(s), persona) * calendarTraffic(dayOfTick(tick), persona) * conceptTraffic(s.concept?.id, persona) * memberTrafficMult(s.members);
+  let fx = 1;
+  if (s.ventures && (persona === "tourist" || persona === "local")) {
+    const f = ventureFx(s); // 飯店帶進觀光客、廣告看板太多讓在地客嫌吵（都有上限）
+    fx = persona === "tourist" ? f.touristTraffic : f.localTraffic;
+  }
+  return m * fx * weatherTraffic(weatherNow(s), persona) * calendarTraffic(dayOfTick(tick), persona) * conceptTraffic(s.concept?.id, persona) * memberTrafficMult(s.members);
 }
 
 /** 有效品質：等級決定上限，新鮮感過低會打折（新鮮感 20 時打 6 折）；菜單上的招牌與新品再加分 */

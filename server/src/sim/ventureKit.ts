@@ -1,0 +1,153 @@
+import {
+  CONSUMPTION_STANDARD,
+  EVENT_DAYS,
+  GKIND_MAX_HIST,
+  MIN_EVENT_COST,
+  SPECS,
+  summarizeWeatherDay,
+  taxPortion,
+  type GCtx,
+  type GState,
+  type MallState,
+  type TimeInfo,
+  type VentureSpec,
+} from "@coidle/shared";
+import { createRng, hash32 } from "./rng";
+import { addLog } from "./state";
+
+type Err = string | null;
+const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
+const stateOf = (s: MallState, kind: string): GState | undefined => (s.ventures as Record<string, GState | undefined> | undefined)?.[kind];
+
+/** 開辦通用事業（扣開辦費，建立空的資產表）。條件檢查在 foundVenture 做過了 */
+export function initGeneric(s: MallState, spec: VentureSpec, day: number): void {
+  s.ventures ??= {};
+  (s.ventures as Record<string, GState>)[spec.kind] = { since: day, assets: {}, prices: {}, xp: {}, hist: [], profit: -spec.cost };
+}
+
+export interface VentureOpsCmd {
+  kind: string;
+  assets?: Record<string, number>;
+  prices?: Record<string, number>;
+  focus?: string;
+}
+
+/** 調整資產數量（買進或賣出）、報價、專攻。錢一次扣完；賣出只退一部分 */
+export function ventureOps(s: MallState, cmd: VentureOpsCmd): Err {
+  const spec = SPECS[cmd.kind];
+  const v = spec && stateOf(s, cmd.kind);
+  if (!spec || !v) return "還沒有開辦這個事業";
+  let cost = 0;
+  let refund = 0;
+  const next: Record<string, number> = { ...v.assets };
+  for (const [id, raw] of Object.entries(cmd.assets ?? {})) {
+    const a = spec.assets.find((x) => x.id === id);
+    if (!a) return "沒有這種資產";
+    if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 0) return `${a.name}的數量無效`;
+    if (raw > a.max(s.level)) return `以現在的規模，${a.name}最多 ${a.max(s.level)} ${a.unit}`;
+    const cur = v.assets[id] ?? 0;
+    if (raw > cur) cost += (raw - cur) * a.cost;
+    else refund += (cur - raw) * a.cost * a.refund;
+    next[id] = raw;
+  }
+  for (const [id, raw] of Object.entries(cmd.prices ?? {})) {
+    if (!spec.prices.some((p) => p.id === id)) return "沒有這個報價";
+    if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0.7 || raw > 1.5) return "倍率要在 0.7–1.5 之間";
+  }
+  if (cmd.focus !== undefined && cmd.focus !== "none" && !spec.lines.some((l) => l.id === cmd.focus)) return "專攻無效";
+  if (cost > 0 && s.funds < cost) return `資金不足（要 ${money(cost)}）`;
+  s.funds += refund - cost;
+  if (cost > 0) s.today.fixed += cost;
+  if (refund > 0) s.today.repairs = Math.max(0, s.today.repairs - refund); // 賣出的回收款沖掉當天費用，不當營收
+  v.profit += refund - cost;
+  v.assets = next;
+  for (const [id, raw] of Object.entries(cmd.prices ?? {})) v.prices[id] = Math.round(raw * 100) / 100;
+  if (cmd.focus !== undefined) {
+    if (cmd.focus === "none") delete v.focus;
+    else v.focus = cmd.focus;
+  }
+  return null;
+}
+
+function applyOption(s: MallState, spec: VentureSpec, v: GState, optionId: string, day: number, auto: boolean): Err {
+  const ev = v.event && spec.events.find((e) => e.id === v.event!.id);
+  const opt = ev?.options.find((o) => o.id === optionId);
+  if (!ev || !opt) return "沒有這個選項";
+  const dayCost = Math.max(v.last?.cost ?? 0, MIN_EVENT_COST);
+  const cost = Math.round(opt.costDays * dayCost);
+  if (cost > 0) {
+    if (s.funds < cost) return `資金不足（要 ${money(cost)}）`;
+    s.funds -= cost;
+    s.today.fixed += cost;
+    v.profit -= cost;
+  }
+  let note = "";
+  if (opt.risk) {
+    const roll = createRng(hash32(hash32(s.seed ^ 0x6e47, day), opt.id.length * 977 + opt.id.charCodeAt(0) + spec.kind.length * 131)).next();
+    if (roll < opt.risk.p) {
+      if (opt.risk.effect === "fine") {
+        const fine = Math.round(opt.risk.value * dayCost);
+        s.funds -= fine;
+        s.today.fixed += fine;
+        v.profit -= fine;
+        note = `，花了 ${money(fine)}`;
+      } else {
+        v.slump = { until: day + (opt.risk.days ?? 3), mult: opt.risk.value };
+        note = opt.risk.effect === "boost" ? "，接下來幾天業績不錯" : "，接下來幾天業績受影響";
+      }
+    }
+  }
+  delete v.event;
+  addLog(s, "info", `${ev.icon} ${spec.name}：${ev.title}→${opt.label}${auto ? "（沒人處理，自動採預設）" : ""}${note}。`);
+  return null;
+}
+
+export function resolveVentureEvent(s: MallState, kind: string, optionId: string, day: number): Err {
+  const spec = SPECS[kind];
+  const v = spec && stateOf(s, kind);
+  if (!spec || !v) return "還沒有開辦這個事業";
+  if (!v.event) return "現在沒有待處理的事";
+  return applyOption(s, spec, v, String(optionId), day, false);
+}
+
+/** 每日結算（日報之前）：營收與成本進同一套每日帳，事件出現與逾時處理，專精度累積 */
+export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
+  if (!s.ventures) return;
+  const day = time.day;
+  for (const spec of Object.values(SPECS)) {
+    const v = stateOf(s, spec.kind);
+    if (!v) continue;
+    if (v.event && v.event.deadline <= day) {
+      const ev = spec.events.find((e) => e.id === v.event!.id);
+      if (ev) applyOption(s, spec, v, ev.defaultOption, day, true);
+      else delete v.event;
+    }
+    if (v.slump && v.slump.until <= day) delete v.slump;
+    const c: GCtx = { day, shops: s.shops.length, level: s.level, groups: s.today.groups, weather: summarizeWeatherDay(s.today.wx, s.today.temp) };
+    const base = spec.day(v, c);
+    const mult = v.slump?.mult ?? 1;
+    const r = mult === 1 ? base : { ...base, revenue: Math.round(base.revenue * mult) };
+    s.funds += r.revenue - r.cost;
+    s.today.revenue += r.revenue;
+    s.totalRevenue += r.revenue;
+    s.today.fixed += r.cost;
+    s.today.outTax += taxPortion(r.revenue, CONSUMPTION_STANDARD);
+    v.profit += r.revenue - r.cost;
+    v.last = r;
+    v.hist.push(r);
+    if (v.hist.length > GKIND_MAX_HIST) v.hist.splice(0, v.hist.length - GKIND_MAX_HIST);
+    const active = spec.activeLines(v);
+    for (const line of active) v.xp[line] = (v.xp[line] ?? 0) + (v.focus === line ? 1.5 : 1);
+    if (!v.event && active.length > 0) {
+      const h = hash32(s.seed ^ (0x3c71 + spec.kind.length * 7919 + spec.kind.charCodeAt(0)), day);
+      if (h % 100 < spec.eventPct) {
+        const eligible = spec.events.filter((e) => !e.when || e.when(c));
+        if (eligible.length > 0) {
+          const ev = eligible[hash32(h, 17) % eligible.length]!;
+          v.event = { id: ev.id, deadline: day + EVENT_DAYS };
+          addLog(s, "info", `${ev.icon} ${spec.name}：${ev.title}。${EVENT_DAYS} 天內處理，沒處理就採預設。`);
+        }
+      }
+    }
+  }
+}

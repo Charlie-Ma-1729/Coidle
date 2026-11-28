@@ -1,4 +1,4 @@
-import { CATEGORY_BY_ID, SPOILAGE_PER_DAY, categoryHasStock, familyOf, type MallState } from "@coidle/shared";
+import { CATEGORY_BY_ID, SPOILAGE_PER_DAY, categoryHasStock, familyOf, ventureFx, type MallState } from "@coidle/shared";
 import { addLog } from "./state";
 
 /** 日均銷量的移動平均權重：新的一天占多少 */
@@ -13,6 +13,7 @@ const SAFE_STOCK = 100;
  *    易腐的海鮮與蔬果最快，穀物與酒類幾乎不壞。
  */
 export function inventoryDaily(s: MallState): void {
+  const fx = ventureFx(s);
   let wasteTotal = 0;
   let worst: { name: string; n: number } | null = null;
   for (const shop of s.shops) {
@@ -21,7 +22,7 @@ export function inventoryDaily(s: MallState): void {
     const units = shop.day.units;
     shop.avgDaily = shop.avgDaily === undefined ? units : shop.avgDaily * (1 - AVG_ALPHA) + units * AVG_ALPHA;
     const fam = familyOf(shop.category);
-    const rate = fam ? (SPOILAGE_PER_DAY[fam] ?? 0) : 0;
+    const rate = (fam ? (SPOILAGE_PER_DAY[fam] ?? 0) : 0) * fx.spoilMult; // 物流事業的冷鏈降低損耗（有上限）
     if (rate <= 0) continue;
     const spoilable = Math.max(0, shop.stock - Math.max(shop.avgDaily, units, SAFE_STOCK));
     const waste = Math.floor(spoilable * rate);
