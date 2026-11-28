@@ -292,3 +292,19 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .span-opt:hover { border-color: rgba(255, 95, 162, 0.5); }
 .span-opt.on { border-color: var(--pink); background: rgba(255, 95, 162, 0.12); box-shadow: 0 0 12px rgba(255, 95, 162, 0.3); }
 .span-opt.on .span-ico { color: var(--pink); }
+
+/* 集團首頁與事業頁 */
+.group-back { position: fixed; top: 8px; left: 8px; z-index: 40; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; font: inherit; font-size: 0.82rem; }
+.group-home { max-width: 1100px; margin: 0 auto; padding: 16px 14px 40px; display: grid; gap: 14px; }
+.group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; }
+.group-head h1 { margin: 0; font-size: 1.4rem; }
+.group-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.group-kpis > div { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); display: grid; gap: 2px; }
+.company-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.company-card { text-align: left; padding: 14px; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; font: inherit; display: grid; gap: 4px; }
+.company-card:hover { border-color: rgba(255, 95, 162, 0.55); }
+.company-card .c-ico { font-size: 1.6rem; }
+.company-card .c-name { font-weight: 700; }
+.company-card.alert { border-color: var(--amber); }
+.company-card.add { border-style: dashed; opacity: 0.9; }
+.venture-page { max-width: 900px; margin: 0 auto; padding: 14px 14px 40px; display: grid; gap: 12px; }

@@ -11,6 +11,7 @@ import {
   STAFF_RELEASE_DAYS,
   STAFF_WAGE,
   ALL_VENTURE_DEFS,
+  instanceKeys,
   SPECS,
   calendarDay,
   cleanGroupName,
@@ -87,8 +88,9 @@ function Founded({ s }: { s: PublicMallState }) {
       </Card>
       {ALL_VENTURE_DEFS.map((def) => {
         const spec = SPECS[def.kind];
+        const keys = instanceKeys(s.ventures, def.kind);
+        if (keys.length > 0 && spec) return keys.map((k) => <VenturePanel key={k} vkey={k} s={s} spec={spec} v={(s.ventures as Record<string, GState>)[k]!} />);
         const v = s.ventures?.[def.kind];
-        if (v && spec) return <VenturePanel key={def.kind} s={s} spec={spec} v={v as GState} />;
         if (v) return <Staffing key={def.kind} s={s} v={v as StaffingState} />;
         const ok = s.level >= def.minLevel && s.funds >= def.cost;
         return (
@@ -109,7 +111,7 @@ function Founded({ s }: { s: PublicMallState }) {
 
 const MONTH_HINT: Record<number, string> = { 4: "四月：新年度與新學期，兩條線都最旺", 12: "年末：派遣補人旺季", 8: "盛夏：派遣較淡，夏季講習不錯", 9: "九月：新學期", 1: "一月：受験期，課程不錯" };
 
-function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
+export function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
   const [workers, setWorkers] = useState(v.workers);
   const [classes, setClasses] = useState(v.classes);
   const mw = maxWorkers(s.level);

@@ -1856,4 +1856,30 @@ describe("stage UI panels with real state", () => {
     expect(container.textContent).toContain("電力與再生能源");
   });
 
+  it("GroupHome: the mall is one company card among the ventures; cards navigate; extra ventures show their very high bar", async () => {
+    store.state.value = publicState(2, (s) => {
+      s.level = 6;
+      s.group = { name: "朝日集團", foundedTick: 0 };
+      s.ventures = { hotel: { since: 0, assets: { rooms: 10 }, prices: {}, xp: {}, hist: [], last: { day: 1, revenue: 900_000, cost: 500_000, m: {} }, profit: 3_000_000 } };
+    });
+    const { GroupHome, VenturePage } = await import("./screens/GroupHome");
+    await mount(<GroupHome />);
+    expect(container.textContent).toContain("朝日集團");
+    expect(container.textContent).toContain("旗下 2 個事業");
+    expect(container.textContent).toContain("商場");
+    expect(container.textContent).toContain("飯店溫泉");
+    // 同類再開一間：門檻極高，會說明原因
+    expect(container.textContent).toContain("多開要商場 Lv.8");
+    const cards = Array.from(container.querySelectorAll("button.company-card"));
+    expect(cards.length).toBe(2);
+    (cards[1] as HTMLElement).click();
+    expect(store.groupPage.value).toBe("hotel");
+    (cards[0] as HTMLElement).click();
+    expect(store.groupPage.value).toBe("mall");
+    await mount(<VenturePage vkey="hotel" />);
+    expect(container.textContent).toContain("集團首頁");
+    expect(container.textContent).toContain("客房");
+    store.groupPage.value = "home";
+  });
+
 });

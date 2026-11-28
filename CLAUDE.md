@@ -9,6 +9,7 @@
 - 不標「簡化版」；不做「代班」。
 - AI 內容走 OpenRouter（`anthropic/claude-haiku-5.5`，30 天 ≤ US$1，key 只放伺服器 `.env`），產出要 Claude 審過才上線。
 - NPC 商場不標示是 NPC（對外 key 不透露類型）。
+- **集團世界（2026-11-29 定案，見 `docs/group-world.md`）**：開設集團後，商場只是集團旗下的一個事業，有集團首頁；每個事業都是商場同等級的遊戲內容、深度至少商場的一半（慢慢補）；同類事業可以多開但門檻極高；舊玩家與沒開集團的商場一切照舊；資料模型可改但一律熱更新（可選欄位、不遷移）。**取代**舊原則「商場是核心、UI 不新增頂層入口」。
 - 全面漲價不能是最優解：標價 > 參考價 1.2 倍客人嫌貴走掉（`PRICE_TOLERANCE`）；已驗證各業態最佳都在 ×1.2，數值不調。
 
 ## 結構（TypeScript monorepo，Node ≥22.13、Fastify 5、`node:sqlite`、Preact＋signals＋Vite、PixiJS、Vitest）

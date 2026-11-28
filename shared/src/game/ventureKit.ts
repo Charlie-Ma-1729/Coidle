@@ -77,6 +77,8 @@ export interface GDay {
 }
 
 export interface GState {
+  /** 實例名稱（沒寫就用規格名；第 2 間起加序號） */
+  name?: string;
   since: number;
   assets: Record<string, number>;
   /** 報價倍率（約 ×1.2 內客人接受；各事業的 priceFactor 相同） */
@@ -174,6 +176,37 @@ export function registerSpec(spec: VentureSpec): void {
   SPECS[spec.kind] = spec;
 }
 
+// ───────── 事業實例（同類事業可以開多間） ─────────
+// `MallState.ventures` 是 Record<實例鍵, 狀態>：第一間用種類名（hotel），第二間起是 hotel#2、hotel#3。
+// 已存在的鍵就是「第一間」，不用遷移。指令的 kind 欄位是實例鍵。
+export const MAX_INSTANCES = 3;
+/** 多開（第 2 間起）的門檻：商場等級、最近一間的累計淨利要達到開辦費的幾倍、開辦費隨間數放大 */
+export const EXTRA_MIN_LEVEL = 8;
+export const EXTRA_PROFIT_MULT = 5;
+export const EXTRA_COST_MULT = 3;
+
+export const baseKind = (key: string): string => key.split("#")[0]!;
+export const specOfKey = (key: string): VentureSpec | undefined => SPECS[baseKind(key)];
+
+/** 這座商場某種事業現有的實例鍵（依開辦順序） */
+export function instanceKeys(ventures: object | undefined, kind: string): string[] {
+  if (!ventures) return [];
+  return Object.keys(ventures)
+    .filter((k) => baseKind(k) === kind)
+    .sort((a, b) => (Number(a.split("#")[1] ?? 1) || 1) - (Number(b.split("#")[1] ?? 1) || 1));
+}
+
+/** 下一間的實例鍵：第一間是種類名，之後 #2、#3 */
+export function nextInstanceKey(ventures: object | undefined, kind: string): string {
+  const n = instanceKeys(ventures, kind).length;
+  return n === 0 ? kind : `${kind}#${n + 1}`;
+}
+
+/** 第 n+1 間的開辦費（n＝已有的間數）：第一間原價，之後 ×3、×9 */
+export const instanceCost = (baseCost: number, existing: number): number => baseCost * EXTRA_COST_MULT ** existing;
+
+export const instanceName = (spec: VentureSpec, key: string, v?: { name?: string }): string => v?.name ?? (key.includes("#") ? `${spec.name} ${key.split("#")[1]}` : spec.name);
+
 type WithVentures = Partial<Pick<MallState, "ventures">> & { level?: number };
 
 /** 這座商場所有事業合起來的影響（每次呼叫都重算，量很小；沒有事業＝全部 1） */
@@ -181,9 +214,9 @@ export function ventureFx(s: WithVentures): Required<MallFx> {
   const vs = s.ventures as Record<string, unknown> | undefined;
   if (!vs) return NO_FX;
   const list: MallFx[] = [];
-  for (const [kind, spec] of Object.entries(SPECS)) {
-    const v = vs[kind] as GState | undefined;
-    if (v && spec.fx) list.push(spec.fx(v, s.level ?? 1));
+  for (const [key, raw] of Object.entries(vs)) {
+    const spec = specOfKey(key);
+    if (spec?.fx && raw) list.push(spec.fx(raw as GState, s.level ?? 1));
   }
   return list.length === 0 ? NO_FX : mergeFx(list);
 }

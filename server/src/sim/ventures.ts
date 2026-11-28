@@ -12,6 +12,12 @@ import {
   STAFF_RELEASE_DAYS,
   STAFF_WAGE,
   ALL_VENTURE_BY_KIND,
+  EXTRA_MIN_LEVEL,
+  EXTRA_PROFIT_MULT,
+  MAX_INSTANCES,
+  instanceCost,
+  instanceKeys,
+  nextInstanceKey,
   SPECS,
   cleanGroupName,
   maxClasses,
@@ -61,14 +67,25 @@ export function foundVenture(s: MallState, kind: string, time: { day: number }):
   if (!def) return "沒有這種事業";
   if (!s.group) return "要先設立集團才能開辦事業";
   if (s.level < def.minLevel) return `商場要達到 Lv.${def.minLevel} 才能開辦「${def.name}」`;
-  if (s.ventures?.[def.kind]) return `已經開辦「${def.name}」了`;
-  if (s.funds < def.cost) return `資金不足（開辦費 ${money(def.cost)}）`;
-  s.funds -= def.cost;
-  s.today.fixed += def.cost;
   const spec = SPECS[def.kind];
+  const have = instanceKeys(s.ventures, def.kind);
+  if (have.length > 0 && !spec) return `已經開辦「${def.name}」了`;
+  const cost = instanceCost(def.cost, have.length);
+  if (have.length > 0) {
+    // 多開的門檻極高：商場 Lv.8、同類最近一間累計淨利達開辦費的 5 倍、開辦費 ×3／×9、最多 3 間
+    if (have.length >= MAX_INSTANCES) return `「${def.name}」最多開 ${MAX_INSTANCES} 間`;
+    if (s.level < EXTRA_MIN_LEVEL) return `再開第 ${have.length + 1} 間「${def.name}」要商場 Lv.${EXTRA_MIN_LEVEL}`;
+    const last = (s.ventures as Record<string, { profit: number }>)[have[have.length - 1]!]!;
+    const need = def.cost * EXTRA_PROFIT_MULT;
+    if (last.profit < need) return `再開第 ${have.length + 1} 間要先讓上一間累計淨利達到 ${money(need)}（目前 ${money(last.profit)}）`;
+  }
+  if (s.funds < cost) return `資金不足（開辦費 ${money(cost)}）`;
+  s.funds -= cost;
+  s.today.fixed += cost;
   if (spec) {
-    initGeneric(s, spec, time.day);
-    addLog(s, "build", `${def.icon} 集團開辦新事業「${def.name}」！`);
+    const key = nextInstanceKey(s.ventures, def.kind);
+    initGeneric(s, spec, key, time.day, cost);
+    addLog(s, "build", `${def.icon} 集團開辦${have.length > 0 ? `第 ${have.length + 1} 間` : "新事業"}「${def.name}」！`);
     return null;
   }
   s.ventures ??= {};

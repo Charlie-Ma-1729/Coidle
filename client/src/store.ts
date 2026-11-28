@@ -9,6 +9,8 @@ export const myMalls = signal<MallSummary[]>([]);
 /** 啟動時是否已確認過登入狀態 */
 export const authReady = signal(false);
 export const mallId = signal<number | null>(null);
+/** 集團世界的目前頁面（開了集團才有用）：home＝集團首頁、mall＝商場、其餘是事業的實例鍵（hotel、hotel#2…） */
+export const groupPage = signal<string>("home");
 /** Overseer 正在旁觀這座商場（只能看，不能操作，也不算在場） */
 export const spectating = signal(false);
 export const mallInfo = signal<MallInfo | null>(null);

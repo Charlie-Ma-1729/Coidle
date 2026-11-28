@@ -66,7 +66,7 @@ describe("opening a venture", () => {
       const v = apply(g, { type: "foundVenture", kind });
       expect(g.funds - v.funds).toBe(def.cost);
       expect((v.ventures as Record<string, GState>)[kind]).toMatchObject({ assets: {}, profit: -def.cost });
-      expect(fails(v, { type: "foundVenture", kind })).toMatch(/已經開辦/);
+      expect(fails(v, { type: "foundVenture", kind })).toMatch(/累計淨利/); // 第 2 間要先把第 1 間做起來
     }
   });
 });
@@ -223,5 +223,62 @@ describe("pricing, seasons and markets", () => {
     const huge = LOGISTICS.day(gs({ trucks: 30 }), ctx());
     expect(huge.revenue).toBe(small.revenue);
     expect(huge.cost).toBeGreaterThan(small.cost);
+  });
+});
+
+describe("opening more than one of a kind (very high bar)", () => {
+  const ready = (kind: string, extra = 0): MallState => {
+    const s = apply(withGroup(), { type: "foundVenture", kind });
+    (s.ventures as Record<string, GState>)[kind]!.profit = ALL_VENTURE_BY_KIND[kind]!.cost * 5 + extra;
+    return s;
+  };
+  it("needs the latest one to have earned five times its opening fee, and a high mall level", () => {
+    const kind = "hotel";
+    const cost = ALL_VENTURE_BY_KIND[kind]!.cost;
+    const s = ready(kind);
+    const second = apply(s, { type: "foundVenture", kind });
+    expect(s.funds - second.funds).toBe(cost * 3); // 第 2 間 ×3
+    const ventures = second.ventures as Record<string, GState>;
+    expect(Object.keys(ventures).sort()).toEqual(["hotel", "hotel#2"]);
+    expect(ventures["hotel#2"]!.profit).toBe(-cost * 3);
+    const short = ready(kind, -1);
+    expect(fails(short, { type: "foundVenture", kind })).toMatch(/累計淨利/);
+    const lowLevel = { ...structuredClone(s), level: 7 };
+    expect(fails(lowLevel, { type: "foundVenture", kind })).toMatch(/Lv\.8/);
+  });
+
+  it("the third costs nine times, the fourth is refused, and the instances run independently", () => {
+    const kind = "logistics";
+    const cost = ALL_VENTURE_BY_KIND[kind]!.cost;
+    let s = ready(kind);
+    s = apply(s, { type: "foundVenture", kind });
+    (s.ventures as Record<string, GState>)["logistics#2"]!.profit = cost * 5;
+    const before = s.funds;
+    s = apply(s, { type: "foundVenture", kind });
+    expect(before - s.funds).toBe(cost * 9);
+    (s.ventures as Record<string, GState>)["logistics#3"]!.profit = cost * 50;
+    expect(fails(s, { type: "foundVenture", kind })).toMatch(/最多/);
+    // 各自買資產、各自結算
+    s = apply(s, { type: "ventureOps", kind: "logistics#2", assets: { trucks: 6 } });
+    const v = s.ventures as Record<string, GState>;
+    expect(v["logistics#2"]!.assets.trucks).toBe(6);
+    expect(v.logistics!.assets.trucks ?? 0).toBe(0);
+    const d = advanceTo(structuredClone(s), s.tick + 3 * DAY);
+    const dv = d.ventures as Record<string, GState>;
+    expect(dv["logistics#2"]!.hist.some((r) => r.revenue > 0)).toBe(true);
+    expect(dv.logistics!.hist.every((r) => r.revenue === 0)).toBe(true);
+  });
+
+  it("the same asset in two instances still has capped mall effects", () => {
+    const one = { ventures: { logistics: gs({ trucks: 30, cold: 3 }) } };
+    const two = { ventures: { logistics: gs({ trucks: 30, cold: 3 }), "logistics#2": gs({ trucks: 30, cold: 3 }), "logistics#3": gs({ trucks: 30, cold: 3 }) } };
+    expect(ventureFx(two).purchaseMult).toBeGreaterThanOrEqual(0.97);
+    expect(ventureFx(two).spoilMult).toBeGreaterThanOrEqual(0.6);
+    expect(ventureFx(two).spoilMult).toBeLessThanOrEqual(ventureFx(one).spoilMult);
+  });
+
+  it("staffing stays a single instance", () => {
+    const s = apply(withGroup(), { type: "foundVenture", kind: "staffing" });
+    expect(fails(s, { type: "foundVenture", kind: "staffing" })).toMatch(/已經開辦/);
   });
 });

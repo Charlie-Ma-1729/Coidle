@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { dayOfTick, type GMetric, type GState, type MallFx, type PublicMallState, type VentureSpec } from "@coidle/shared";
+import { dayOfTick, instanceName, type GMetric, type GState, type MallFx, type PublicMallState, type VentureSpec } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { run } from "../store";
@@ -32,7 +32,8 @@ function fxLines(fx: MallFx): string[] {
 }
 
 /** 通用事業面板：資產、報價、專攻、事件、成果。階段 4 的四個事業共用，內容全來自規格 */
-export function VenturePanel({ s, spec, v }: { s: PublicMallState; spec: VentureSpec; v: GState }) {
+export function VenturePanel({ s, spec, v, vkey }: { s: PublicMallState; spec: VentureSpec; v: GState; vkey?: string }) {
+  const key = vkey ?? spec.kind;
   const [target, setTarget] = useState<Record<string, number>>({ ...v.assets });
   const day = dayOfTick(s.tick);
   const ev = v.event ? spec.events.find((e) => e.id === v.event!.id) : undefined;
@@ -56,14 +57,14 @@ export function VenturePanel({ s, spec, v }: { s: PublicMallState; spec: Venture
           <div class="stack">
             <p class="small dim">{ev.text}　沒處理的話，期限到了會自動採預設選項。</p>
             {ev.options.map((o) => (
-              <Btn key={o.id} small kind={o.id === ev.defaultOption ? "ghost" : "primary"} onClick={() => run({ type: "resolveVentureEvent", kind: spec.kind, optionId: o.id }, "已處理")}>
+              <Btn key={o.id} small kind={o.id === ev.defaultOption ? "ghost" : "primary"} onClick={() => run({ type: "resolveVentureEvent", kind: key, optionId: o.id }, "已處理")}>
                 {o.label}　<span class="small dim">{o.hint}{o.id === ev.defaultOption ? "（預設）" : ""}</span>
               </Btn>
             ))}
           </div>
         </Card>
       )}
-      <Card title={`${spec.icon} ${spec.name}`} right={<Chip tone={month30 >= 0 ? "green" : "red"}>近 {v.hist.length} 天 {money(month30)}</Chip>}>
+      <Card title={`${spec.icon} ${instanceName(spec, key, v)}`} right={<Chip tone={month30 >= 0 ? "green" : "red"}>近 {v.hist.length} 天 {money(month30)}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
             {spec.assets.map((a) => (
@@ -124,7 +125,7 @@ export function VenturePanel({ s, spec, v }: { s: PublicMallState; spec: Venture
             新增一{spec.assets.map((a) => `${a.unit}${a.name} ${money(a.cost)}`).join("、")}；賣出只拿回 {spec.assets.map((a) => `${Math.round(a.refund * 100)}%`).join("／")}。
             {changed ? `這次要花 ${money(cost)}${refund > 0 ? `、拿回 ${money(refund)}` : ""}。` : ""}
           </p>
-          <Btn kind="primary" disabled={!changed || s.funds < cost} onClick={() => run({ type: "ventureOps", kind: spec.kind, assets: target }, "已調整")}>
+          <Btn kind="primary" disabled={!changed || s.funds < cost} onClick={() => run({ type: "ventureOps", kind: key, assets: target }, "已調整")}>
             套用（淨 {money(cost - refund)}）
           </Btn>
         </div>
@@ -135,17 +136,17 @@ export function VenturePanel({ s, spec, v }: { s: PublicMallState; spec: Venture
             <div class="row">
               {spec.prices.map((p) => (
                 <Field key={p.id} label={p.label} hint={p.hint}>
-                  <input type="number" min={0.7} max={1.5} step={0.05} value={v.prices[p.id] ?? 1} onChange={(e) => run({ type: "ventureOps", kind: spec.kind, prices: { [p.id]: Number((e.target as HTMLInputElement).value) } }, "已更新")} />
+                  <input type="number" min={0.7} max={1.5} step={0.05} value={v.prices[p.id] ?? 1} onChange={(e) => run({ type: "ventureOps", kind: key, prices: { [p.id]: Number((e.target as HTMLInputElement).value) } }, "已更新")} />
                 </Field>
               ))}
             </div>
           )}
           <div class="row">
-            <Btn small kind={!v.focus ? "primary" : "ghost"} onClick={() => run({ type: "ventureOps", kind: spec.kind, focus: "none" }, "專攻已更新")}>
+            <Btn small kind={!v.focus ? "primary" : "ghost"} onClick={() => run({ type: "ventureOps", kind: key, focus: "none" }, "專攻已更新")}>
               不專攻
             </Btn>
             {spec.lines.map((l) => (
-              <Btn key={l.id} small kind={v.focus === l.id ? "primary" : "ghost"} onClick={() => run({ type: "ventureOps", kind: spec.kind, focus: l.id }, "專攻已更新")}>
+              <Btn key={l.id} small kind={v.focus === l.id ? "primary" : "ghost"} onClick={() => run({ type: "ventureOps", kind: key, focus: l.id }, "專攻已更新")}>
                 專攻{l.name}（經驗 {Math.floor(v.xp[l.id] ?? 0)}）
               </Btn>
             ))}

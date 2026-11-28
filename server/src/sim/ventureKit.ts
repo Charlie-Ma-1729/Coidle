@@ -3,7 +3,7 @@ import {
   EVENT_DAYS,
   GKIND_MAX_HIST,
   MIN_EVENT_COST,
-  SPECS,
+  specOfKey,
   summarizeWeatherDay,
   taxPortion,
   type GCtx,
@@ -20,9 +20,9 @@ const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
 const stateOf = (s: MallState, kind: string): GState | undefined => (s.ventures as Record<string, GState | undefined> | undefined)?.[kind];
 
 /** 開辦通用事業（扣開辦費，建立空的資產表）。條件檢查在 foundVenture 做過了 */
-export function initGeneric(s: MallState, spec: VentureSpec, day: number): void {
+export function initGeneric(s: MallState, spec: VentureSpec, key: string, day: number, cost: number): void {
   s.ventures ??= {};
-  (s.ventures as Record<string, GState>)[spec.kind] = { since: day, assets: {}, prices: {}, xp: {}, hist: [], profit: -spec.cost };
+  (s.ventures as Record<string, GState>)[key] = { since: day, assets: {}, prices: {}, xp: {}, hist: [], profit: -cost };
 }
 
 export interface VentureOpsCmd {
@@ -34,7 +34,7 @@ export interface VentureOpsCmd {
 
 /** 調整資產數量（買進或賣出）、報價、專攻。錢一次扣完；賣出只退一部分 */
 export function ventureOps(s: MallState, cmd: VentureOpsCmd): Err {
-  const spec = SPECS[cmd.kind];
+  const spec = specOfKey(cmd.kind);
   const v = spec && stateOf(s, cmd.kind);
   if (!spec || !v) return "還沒有開辦這個事業";
   let cost = 0;
@@ -83,7 +83,7 @@ function applyOption(s: MallState, spec: VentureSpec, v: GState, optionId: strin
   }
   let note = "";
   if (opt.risk) {
-    const roll = createRng(hash32(hash32(s.seed ^ 0x6e47, day), opt.id.length * 977 + opt.id.charCodeAt(0) + spec.kind.length * 131)).next();
+    const roll = createRng(hash32(hash32(s.seed ^ 0x6e47, day), opt.id.length * 977 + opt.id.charCodeAt(0) + (v.name?.length ?? 0) * 131 + v.since)).next();
     if (roll < opt.risk.p) {
       if (opt.risk.effect === "fine") {
         const fine = Math.round(opt.risk.value * dayCost);
@@ -103,7 +103,7 @@ function applyOption(s: MallState, spec: VentureSpec, v: GState, optionId: strin
 }
 
 export function resolveVentureEvent(s: MallState, kind: string, optionId: string, day: number): Err {
-  const spec = SPECS[kind];
+  const spec = specOfKey(kind);
   const v = spec && stateOf(s, kind);
   if (!spec || !v) return "還沒有開辦這個事業";
   if (!v.event) return "現在沒有待處理的事";
@@ -114,9 +114,10 @@ export function resolveVentureEvent(s: MallState, kind: string, optionId: string
 export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
   if (!s.ventures) return;
   const day = time.day;
-  for (const spec of Object.values(SPECS)) {
-    const v = stateOf(s, spec.kind);
-    if (!v) continue;
+  for (const key of Object.keys(s.ventures)) {
+    const spec = specOfKey(key);
+    const v = spec && stateOf(s, key);
+    if (!spec || !v) continue;
     if (v.event && v.event.deadline <= day) {
       const ev = spec.events.find((e) => e.id === v.event!.id);
       if (ev) applyOption(s, spec, v, ev.defaultOption, day, true);
@@ -139,7 +140,7 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     const active = spec.activeLines(v);
     for (const line of active) v.xp[line] = (v.xp[line] ?? 0) + (v.focus === line ? 1.5 : 1);
     if (!v.event && active.length > 0) {
-      const h = hash32(s.seed ^ (0x3c71 + spec.kind.length * 7919 + spec.kind.charCodeAt(0)), day);
+      const h = hash32(s.seed ^ (0x3c71 + key.length * 7919 + key.charCodeAt(0) + (key.charCodeAt(key.length - 1) << 4)), day);
       if (h % 100 < spec.eventPct) {
         const eligible = spec.events.filter((e) => !e.when || e.when(c));
         if (eligible.length > 0) {

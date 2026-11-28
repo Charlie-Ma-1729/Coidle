@@ -8,7 +8,8 @@ import { Lobby } from "./screens/Lobby";
 import { StageGame } from "./stage/StageGame";
 import { StageDemo } from "./stage/StageScreen";
 import { FacilityDemo } from "./stage/FacilityDemo";
-import { authReady, bootstrap, mallId, user } from "./store";
+import { GroupHome, VenturePage } from "./screens/GroupHome";
+import { authReady, bootstrap, groupPage, mallId, state, user } from "./store";
 
 /**
  * 入口。
@@ -32,7 +33,19 @@ function MainApp() {
   else if (!user.value) body = <Auth />;
   else if (mallId.value === null && user.value.role === "overseer") body = <Console />;
   else if (mallId.value === null) body = <Lobby />;
-  else body = <StageGame />;
+  else if (state.value?.group && groupPage.value === "home") body = <GroupHome />;
+  else if (state.value?.group && groupPage.value !== "mall") body = <VenturePage vkey={groupPage.value} />;
+  else
+    body = (
+      <>
+        <StageGame />
+        {state.value?.group && (
+          <button type="button" class="group-back" onClick={() => (groupPage.value = "home")}>
+            🏢 集團首頁
+          </button>
+        )}
+      </>
+    );
 
   return (
     <>
