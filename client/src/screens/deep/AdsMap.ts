@@ -9,15 +9,11 @@ import {
   type AdsDeep,
   type AdsPlacementId,
 } from "../../../../shared/src/game/deep/adsData";
-import { makeRng, type Rng } from "../../stage/crowd";
 
-export const MAP_W = 640;
-export const MAP_H = 400;
-/** 室外與室內的分界（上面是街景，下面是商場剖面） */
-export const SPLIT_Y = 236;
-export const LANE_OUT = 214;
-export const LANE_CAR = 226;
-export const LANE_IN = 388;
+export const MAP_W = 320;
+export const MAP_H = 200;
+/** 室外（街景）與室內（商場剖面）的分界 */
+export const SPLIT_Y = 112;
 
 export interface Rect {
   x: number;
@@ -28,20 +24,20 @@ export interface Rect {
 
 const row = (n: number, x0: number, y: number, dx: number, w: number, h: number): Rect[] => Array.from({ length: n }, (_, i) => ({ x: x0 + i * dx, y, w, h }));
 
-/** 每種版位在圖上的位置（依序是第 1、2、3… 面）；數量夠放商場等級上限 */
+/** 每種版位在圖上的位置（邏輯像素，整數倍放大）；依序是第 1、2、3… 面，數量夠放商場等級上限 */
 export const ANCHORS: Record<AdsPlacementId, Rect[]> = {
-  street: row(3, 22, 30, 0, 82, 42).map((r, i) => ({ ...r, y: 28 + i * 52 })),
-  entrance: row(2, 196, 62, 124, 112, 40),
-  parking: row(6, 452, 156, 28, 24, 16),
-  arcade: row(4, 470, 66, 40, 34, 56),
-  screens: Array.from({ length: 24 }, (_, i) => ({ x: 20 + (i % 12) * 24, y: 250 + Math.floor(i / 12) * 18, w: 20, h: 13 })),
-  atrium: row(2, 240, 280, 140, 130, 58),
-  escalator: row(6, 20, 300, 26, 22, 12),
-  elevator: Array.from({ length: 8 }, (_, i) => ({ x: 574 + (i % 2) * 30, y: 262 + Math.floor(i / 2) * 22, w: 24, h: 18 })),
-  foodcourt: row(10, 20, 352, 30, 24, 12),
-  directory: row(6, 20, 322, 28, 14, 18),
-  restroom: row(6, 340, 352, 22, 18, 12),
-  kiosk: row(6, 330, 322, 24, 16, 22),
+  street: row(3, 62, 40, 0, 30, 12).map((r, i) => ({ ...r, y: 40 + i * 15 })),
+  entrance: row(2, 108, 38, 56, 52, 16),
+  parking: Array.from({ length: 6 }, (_, i) => ({ x: 240 + (i % 3) * 11, y: 66 + Math.floor(i / 3) * 8, w: 9, h: 5 })),
+  arcade: row(4, 282, 54, 9, 7, 22),
+  screens: Array.from({ length: 24 }, (_, i) => ({ x: 8 + (i % 12) * 14, y: 118 + Math.floor(i / 12) * 9, w: 11, h: 6 })),
+  atrium: row(2, 178, 120, 52, 48, 26),
+  escalator: Array.from({ length: 6 }, (_, i) => ({ x: 10 + i * 14, y: 172 - Math.round(i * 3.6), w: 11, h: 5 })),
+  elevator: Array.from({ length: 8 }, (_, i) => ({ x: 286 + (i % 2) * 16, y: 120 + Math.floor(i / 2) * 11, w: 12, h: 9 })),
+  foodcourt: row(10, 8, 182, 24, 14, 4),
+  directory: row(6, 112, 160, 10, 7, 12),
+  restroom: row(6, 116, 148, 13, 10, 6),
+  kiosk: row(6, 178, 164, 11, 8, 12),
 };
 
 /** 早 9–13、午 13–17、晚 17–21；其他時間螢幕待機 */
@@ -150,67 +146,6 @@ export function heatAt(hourly: number[], minute: number, weather: string, boost 
   const v = ((hourly[h] ?? 0) * (1 - f) + (hourly[(h + 1) % 24] ?? 0) * f) / max;
   const wx = weather === "storm" ? 0.3 : weather === "rain" ? 0.7 : 1;
   return Math.min(1, v * wx + boost);
-}
-
-export interface Walker {
-  id: number;
-  x: number;
-  y: number;
-  vx: number;
-  hue: number;
-  /** 0 室外 1 室內 2 車 */
-  lane: 0 | 1 | 2;
-  /** 看到螢幕時冒「👁」的剩餘秒數 */
-  eye: number;
-}
-
-export class Crowd {
-  walkers: Walker[] = [];
-  private rng: Rng;
-  private nextId = 1;
-  private acc = [0, 0, 0];
-  constructor(seed = 7) {
-    this.rng = makeRng(seed);
-  }
-  /** 往前推 dt 秒；heat 0–1 決定生成率 */
-  step(dt: number, heat: number, wet: boolean): void {
-    const rate = [0.2 + 5 * heat, 0.2 + 6 * heat, 0.05 + 0.5 * heat];
-    for (let lane = 0 as 0 | 1 | 2; lane <= 2; lane = (lane + 1) as 0 | 1 | 2) {
-      this.acc[lane]! += dt * rate[lane]!;
-      while (this.acc[lane]! >= 1) {
-        this.acc[lane]! -= 1;
-        const dir = this.rng() < 0.5 ? 1 : -1;
-        const sp = lane === 2 ? 60 + this.rng() * 40 : (wet && lane === 0 ? 38 : 22) + this.rng() * 12;
-        this.walkers.push({ id: this.nextId++, x: dir > 0 ? -8 : MAP_W + 8, y: lane === 0 ? LANE_OUT : lane === 1 ? LANE_IN : LANE_CAR, vx: dir * sp, hue: Math.floor(this.rng() * 360), lane, eye: 0 });
-      }
-    }
-    for (const w of this.walkers) {
-      w.x += w.vx * dt;
-      w.eye = Math.max(0, w.eye - dt);
-    }
-    this.walkers = this.walkers.filter((w) => w.x > -12 && w.x < MAP_W + 12);
-    if (this.walkers.length > 160) this.walkers.splice(0, this.walkers.length - 160);
-  }
-}
-
-/** 行人走過亮著的螢幕下方就抬頭看（視覺上冒個眼睛）；回傳被看到的螢幕數 */
-export function lookAtScreens(walkers: Walker[], views: SlotView[]): number {
-  let looks = 0;
-  for (const w of walkers) {
-    if (w.lane === 2 || w.eye > 0) continue;
-    for (const v of views) {
-      if (v.content.kind !== "contract") continue;
-      const outside = v.rect.y < SPLIT_Y;
-      if ((w.lane === 0) !== outside) continue;
-      const cx = v.rect.x + v.rect.w / 2;
-      if (Math.abs(w.x - cx) < 3) {
-        w.eye = 1.2;
-        looks++;
-        break;
-      }
-    }
-  }
-  return looks;
 }
 
 /** 點到哪一面（含一點容許）；沒點到回 null */

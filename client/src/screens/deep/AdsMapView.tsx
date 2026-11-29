@@ -1,14 +1,17 @@
-import { useEffect, useRef } from "preact/hooks";
-import type { AdsMapData } from "./AdsMapScene";
-import type { AdsMapScene } from "./AdsMapScene";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { AdsHud, AdsMapData, AdsMapScene } from "./AdsMapScene";
 import type { SlotView } from "./AdsMap";
 
-/** 廣告事業的動態街景：進到事業頁才載入 Pixi。動畫只是示意，帳目以伺服器為準。 */
+const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(Math.floor(m % 60)).padStart(2, "0")}`;
+const WX: Record<string, string> = { clear: "晴", cloudy: "陰", rain: "雨", storm: "颱風" };
+
+/** 廣告事業的動態街景：進到事業頁才載入 Pixi。時鐘與人流用 DOM 小標籤疊在畫面外，不壓在畫面物件上。 */
 export function AdsMapView(props: { data: AdsMapData; onSelect: (v: SlotView | null) => void }) {
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<AdsMapScene | null>(null);
   const latest = useRef(props);
   latest.current = props;
+  const [hud, setHud] = useState<AdsHud | null>(null);
 
   useEffect(() => {
     let dead = false;
@@ -18,6 +21,7 @@ export function AdsMapView(props: { data: AdsMapData; onSelect: (v: SlotView | n
       if (dead) return sc.destroy();
       scene.current = sc;
       sc.setSelectHandler((v) => latest.current.onSelect(v));
+      sc.setHudHandler(setHud);
       sc.setData(latest.current.data);
     });
     return () => {
@@ -31,5 +35,15 @@ export function AdsMapView(props: { data: AdsMapData; onSelect: (v: SlotView | n
     scene.current?.setData(props.data);
   }, [props.data]);
 
-  return <div ref={host} class="ads-map" aria-label="廣告看板網街景" style="position:relative;width:100%;aspect-ratio:640/400;background:#0a0e1d;border-radius:6px;overflow:hidden" />;
+  return (
+    <div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;font-size:.85rem">
+        <span class="chip chip-cyan">{hud ? hhmm(hud.minute) : "--:--"}</span>
+        <span class="chip chip-dim">{hud?.slot ?? "—"}</span>
+        <span class="chip chip-dim">{WX[props.data.weather] ?? props.data.weather}</span>
+        <span class="chip chip-amber">人流 {hud ? Math.round(hud.heat * 100) : "—"}%</span>
+      </div>
+      <div ref={host} class="ads-map" aria-label="廣告看板網街景" style="position:relative;width:100%;aspect-ratio:320/200;background:#0a0e1d;border-radius:6px;overflow:hidden" />
+    </div>
+  );
 }

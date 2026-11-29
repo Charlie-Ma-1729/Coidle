@@ -155,7 +155,7 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
   const ev = a.event && AD_EVENT_BY_ID[a.event.id];
   const ti = timeInfo(s.tick);
   return (
-    <div class="ads-scene">
+    <div class="ads-scene" style="max-width:calc(100vw - 24px);min-width:0">
       <Card title={`📺 媒體網 M${a.stage}・${stage?.name ?? ""}`} right={<Chip tone="cyan">口碑 {a.rep.toFixed(1)}（{repName(a.rep)}）</Chip>}>
         <p class="dim">
           媒體分 {Math.round(a.score).toLocaleString("en-US")}
