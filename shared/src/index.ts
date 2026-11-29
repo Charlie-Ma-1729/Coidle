@@ -38,6 +38,7 @@ export * from "./game/ventureSpecs";
 export * from "./game/permissions";
 export * from "./game/techPlay";
 export * from "./game/tax";
+export * from "./game/geo";
 export * from "./game/tech";
 export * from "./game/lease";
 export * from "./game/brands";
