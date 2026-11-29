@@ -2,6 +2,7 @@
 
 > 狀態（2026-11-29）：**計畫文件，沒有任何實作**。目標是把階段 4 的骨架（`ventureSpecs.ts` 的 `ADS`：看板數＋製作室＋兩條報價，深度約商場的 10–15%）補到「至少商場一半」，逐項對照 `docs/group-world.md`「深度基準」A–H。
 > 所有**數字都是暫定值**，第 6 節說明怎麼用 `ventsweep3.ts`（新）與純函式掃描調整；調完的結論寫進 `docs/balance-report.md`。
+> 2026-11-29 更新：依 `docs/fiction-world.md`，廣告主內容池改為引用世界登記簿 entity、新增政治廣告與選舉日程（2.5）、文案離線生成。
 > 命名範圍：廣告主、品牌、企業名**全部虛構**，不可用真實企業（商場內容不點名真實地點，這份文件的版位與老街也只用虛構名）。日本法規（景品表示法、薬機法、屋外広告物条例、個資法等）貼近現實，但不寫條文編號。
 
 ## 0. 設計賭注與一句話
@@ -55,64 +56,88 @@
 
 ### B. 專屬內容池（目標 ≥ 100 項；基準 ≥ 40）
 
-#### B-1 廣告主品牌池（目標 60 家，下列 28 家為範例；全部虛構）
+#### B-1 廣告主池（引用世界登記簿 `docs/fiction-world.md`；目標 60 家，下列 30 家為首批）
 
-檔案：`shared/src/game/adsContent.ts`＋AI 生成的 `adsContent.generated.json`（比照 `brands.generated.json`＋`server/src/ai/brandcatalog.ts`：Haiku 離線生成→`checkBrand` 同款驗證→人工逐筆審、剔除近似真實企業者）。
+**廣告主不是自己編的名單，而是登記簿 entity 的「廣告主」角色**：`adsContent.ts` 只存 `entity` 引用 id ＋廣告專屬欄位，名稱、介紹、地區、主業、`kin` 都從 `shared/src/game/world/entities.ts` 讀；同一個 id 在物流是貨主、在電力是用電大戶、在廣告是廣告主，顯示同一個名字與介紹。檔案：`shared/src/game/adsContent.ts`（手寫＋文案生成後的 `adsContent.generated.json`，只存 `entity` 與生成的**素材文案**，見 B-1c）。
 
 ```ts
-export interface AdvertiserDef {
-  id: string;                 // "kyuuten_denki"
-  name: string;
-  industry: AdIndustry;       // 14 種，見下
+export interface AdvertiserRole {
+  entity: EntityId;           // "g:asagiri_foods"｜"co:kohaku_beer"｜"brand:…"｜"pol:…"｜"m:…"；名稱／介紹從登記簿讀
   tier: "local" | "regional" | "national"; // 預算級距
   budget: [number, number];   // 每日預算 ¥ 範圍（同時決定檔數）
   econSens: number;           // 景氣敏感度 0–1（形象廣告越高）
   months: Partial<Record<number, number>>; // 月份旺季倍率（決算期、新品檔）
-  objectives: AdObjective[];  // 偏好目的：awareness / traffic / promo / launch / event
+  objectives: AdObjective[];  // awareness / traffic / promo / launch / event / policy / candidate / civic
   likes: CreativeStyle[];     // 偏好素材風格；風格不合滿意度 −
-  reg: RegTag[];              // 法規標籤：keihyo(景品表示法)、yakki(藥機)、alcohol、finance、election、realestate、minor
+  reg: RegTag[];              // keihyo(景品表示法)、yakki(藥機)、alcohol、finance、election、realestate、minor
   scandalRisk: number;        // 每日醜聞機率 ‰
-  blurb: string;
+  signals?: boolean;          // true＝預算跟著該 entity 的股市訊號（g: 才有）走，見 D-1
 }
 ```
 
-14 種產業：家電／3C、食品飲料、酒類、美妝藥品、金融保險、汽車、旅遊交通、不動產、電信網路、遊戲娛樂、零售通路、教育人力、公益政府、在地小店、能源物流（共 15，可再加）。
+- **登記簿規則**：新增廣告主先查登記簿，能用現有 `g:`／`sup:`／`brand:` 就引用；真的需要新企業才新增 `co:`，且必須至少一條 `kin` 連到現有項目；名稱全世界唯一（測試檢查重名與孤兒）。**事業的輸贏永遠不動股價**；廣告只讀該集團的訊號當預算的需求面。
+- **用同一個 `entity` 的連動**：朝霧フーズ（`g:asagiri_foods`）既是補貨供應商、宅配貨主也是廣告主——既有的全服**供應衝擊**會讓它的貨量與廣告預算一起下降（預算 × 供應衝擊係數，下限 0.5）；瑞穂エナジー遇 `extreme` 訊號時預算 +（電價高峰日要買「節電宣導」檔）；紅葉ホテルズ在 `travel` 旺季加碼，並與飯店事業的同地區競爭旅館是同一家。
+- **代理商**：輝広告社（`g:kagayaki_ad`）是登記簿裡的廣告代理，可當**案源**：代理商送來的案子預算 ×1.3、一次包多個版位，但抽 15% 代理費，且其 `fiscal`／`yearend` 訊號就是景氣訊號。玩家看不到股價以外的內部資訊。
+- **NPC 商場與租戶**：`m:` 商場可作為跨商場廣告主（期 6）；自家租戶是 `brand:` 引用（來源 `tenant`，見 H-2）。
 
-| # | 廣告主（虛構） | 產業 | 級距 | 預算／日 | 備註（法規／偏好／連動） |
+首批 30 家（`entity` 為登記簿 id；`co:` 為新增項目，括號內是必備 `kin`）：
+
+| # | entity | 產業 | 級距 | 預算／日 | 備註（法規／偏好／連動） |
 |---|---|---|---|---|---|
-| 1 | 蒼穹電機 | 家電 | national | ¥120–260k | 形象、景氣敏感 0.8，決算期（3 月）與新品檔 |
-| 2 | 朝凪製菓 | 食品 | regional | ¥40–90k | 導客，偏好家庭客與親子週末包 |
-| 3 | 日向生命保險 | 金融保險 | national | ¥90–200k | 金融廣告須標示風險與條件（`finance`），中高齡受眾 |
-| 4 | 銀杏網路銀行 | 金融 | national | ¥80–180k | 年末、新年度開戶檔；`finance` |
-| 5 | 青嵐汽車 | 汽車 | national | ¥150–320k | 形象、最景氣敏感，偏好入口牆與中庭 |
-| 6 | 若葉製藥 | 藥品 | national | ¥70–150k | `yakki`：不得誇大療效，審稿價值最高 |
-| 7 | 雪華化粧品 | 美妝 | national | ¥80–170k | `yakki`＋`keihyo`（before/after 圖易違規），偏好情侶／學生 |
-| 8 | 白鷺旅行社 | 旅遊 | regional | ¥50–120k | 連假前檔期；與飯店事業連動（H-5） |
-| 9 | 紅葉鐵道觀光 | 旅遊交通 | regional | ¥60–140k | 觀光客；未來接私鐵事業 |
-| 10 | 星屑遊戲 | 遊戲 | national | ¥60–150k | 轉蛋機率標示（`keihyo`）；學生／情侶；偏好互動導覽機 |
-| 11 | 月港外送 | 外送 | national | ¥50–110k | 導客、促銷；美食街桌面屏 ×1.3 |
-| 12 | 琥珀啤酒 | 酒類 | national | ¥70–160k | `alcohol`：不得朝未成年、晚檔限定、不得在親子位 |
-| 13 | 小町居酒屋連鎖 | 在地餐飲 | regional | ¥20–45k | `alcohol`；夜間約會；與商場自家餐飲有競爭 |
-| 14 | 銀河通信 | 電信 | national | ¥100–230k | 乙方促銷季（3 月、9 月換機潮）；`keihyo`（價格比較） |
-| 15 | 雲雀百貨店 | 零售通路 | regional | ¥60–140k | 週年慶與年末大拍賣；可能要求全館霸屏 |
-| 16 | 柳川不動產 | 不動產 | regional | ¥40–100k | `realestate`：不得「おとり広告」（誘餌廣告），審稿必看 |
-| 17 | 海渡運輸 | 物流 | regional | ¥40–90k | 與物流事業連動（H-6）；非關係企業才給網路加成 |
-| 18 | 光流電力 | 能源 | national | ¥60–140k | 電價高峰期加碼；與電力事業連動（H-7）；綠電訴求 |
-| 19 | 霞湯溫泉組合 | 旅遊 | local | ¥15–35k | 與飯店事業連動；冬季旺；偏好老街拱廊 |
-| 20 | 夜桜學院 | 教育 | regional | ¥30–70k | 新學期（4 月）與受験期（1 月）；與人力派遣・教育事業連動 |
-| 21 | 羽音健身 | 健身 | regional | ¥25–60k | 新年新計畫（1 月）暴衝；導客 |
-| 22 | 青柚電子支付 | 支付 | national | ¥70–160k | 點數還元活動，`keihyo`；與商場「電子優惠券」科技加成 |
-| 23 | 灯台書店 | 出版 | local | ¥10–25k | 老街風格素材高分；預算小但滿意度好 |
-| 24 | 萬葉茶舗 | 在地小店 | local | ¥5–15k | 老街拱廊最愛；轉換高、口碑加分 |
-| 25 | 銀鈴寵物 | 寵物 | regional | ¥20–50k | 家庭客；週末 |
-| 26 | 蒼井市政觀光課 | 公益政府 | local | ¥10–30k（折價） | 公益／市政宣導，低價但給口碑；選舉期間受限 |
-| 27 | 交通安全協會（虛構） | 公益 | local | 免費 | 公益檔（可被 `psa` 取代） |
-| 28 | 虹色動畫製作 | 娛樂 | national | ¥60–150k | 新作上映檔；未來接藝人經紀／IP |
+| 1 | `g:asagiri_foods` 朝霧フーズ | 食品 | regional | ¥40–90k | 導客、家庭客與親子週末包；補貨供應商／宅配貨主，供應衝擊連動 |
+| 2 | `g:seiryu_beverage` 清流ビバレッジ | 飲料 | regional | ¥50–110k | 酷熱訊號（`heat`）加碼；自動販賣機屏版位偏好 |
+| 3 | `co:kohaku_beer` 琥珀啤酒（kin：`g:seiryu_beverage` 旗下） | 酒類 | national | ¥70–160k | `alcohol`：不得朝未成年、限晚檔、不得放親子位 |
+| 4 | `co:komachi_izakaya` 小町居酒屋連鎖（kin：`g:shokutakutei` 旗下） | 在地餐飲 | regional | ¥20–45k | `alcohol`；夜間約會；與自營餐飲有競爭感 |
+| 5 | `g:shokutakutei` 食卓亭グループ | 外食 | regional | ¥40–90k | 假日與發薪日檔；家庭客 |
+| 6 | `g:hinata_retail` 日向リテール | 超市便利店 | regional | ¥50–110k | 發薪日、假日檔；促銷限定檔常客 |
+| 7 | `g:hakuen_dept` 白苑百貨店 | 百貨 | regional | ¥60–140k | 週年慶、年末拍賣；可能要求全館霸屏（`roadblock`） |
+| 8 | `g:midori_drug` みどりドラッグ | 藥妝 | national | ¥70–150k | `yakki`＋`keihyo`；換季與花粉季 |
+| 9 | `g:shirasagi_pharma` 白鷺製薬 | 藥品 | national | ¥70–150k | `yakki`：不得誇大療效，審稿價值最高；`season` 訊號 |
+| 10 | `g:kasumi_life` 霞生命保険 | 保險 | national | ¥90–200k | `finance`：須標示條件與風險；中高齡受眾 |
+| 11 | `g:tokiwa_fin` 常盤フィナンシャル | 金融 | national | ¥80–180k | `finance`；年末與新年度開戶檔；景氣敏感高 |
+| 12 | `g:kodama_securities` 木霊証券 | 證券 | regional | ¥30–80k | `finance`；行情熱絡時暴增，冷清時消失 |
+| 13 | `g:kagaribi_pay` 篝火ペイメント | 支付 | national | ¥70–160k | `keihyo`（點數還元）；與「電子優惠券」科技加成 |
+| 14 | `g:tsubame_tel` つばめ通信 | 電信 | national | ¥100–230k | 換機潮（3、9 月）；`keihyo`（價格比較） |
+| 15 | `g:shinano_motors` 信濃モーターズ | 汽車 | national | ¥150–320k | 形象、最景氣敏感；偏好入口牆與中庭 |
+| 16 | `g:aoba_estate` あおば不動産 | 不動產 | regional | ¥40–100k | `realestate`：不得誘餌廣告；搬家季旺 |
+| 17 | `g:hayate_logi` 疾風ロジスティクス | 物流 | regional | ¥40–90k | 與物流事業連動：同一家是物流事業的競爭／貨主 |
+| 18 | `g:mizuho_energy` 瑞穂エナジー | 電力瓦斯 | national | ¥60–140k | 電價高峰日加碼「節電宣導」；與電力事業同一家 |
+| 19 | `g:hikari_renewable` ひかり再生エネルギー | 再生能源 | regional | ¥40–100k | 綠電訴求；與電力事業的競爭者 |
+| 20 | `g:momiji_hotels` 紅葉ホテルズ | 旅館 | regional | ¥50–120k | 旅遊旺季；與飯店事業同一家競爭旅館 |
+| 21 | `g:yamato_travel` 大和トラベル | 旅行 | regional | ¥50–120k | 連假前檔期 |
+| 22 | `g:hokurei_rail` 北嶺鉄道グループ | 私鐵 | regional | ¥60–140k | 站前版位的出租方；觀光客；之後接私鐵事業 |
+| 23 | `g:hoshikuzu_games` 星屑ゲームス | 遊戲 | national | ¥60–150k | 轉蛋機率標示（`keihyo`）；偏好互動導覽機 |
+| 24 | `g:hoshino_ent` 星野エンタメ | 娛樂 | national | ¥60–150k | 新片與演唱會檔；連休 |
+| 25 | `g:akebono_comics` 曙コミックス | 動漫出版 | regional | ¥30–70k | 新連載與周邊；學生／情侶 |
+| 26 | `g:manabiya_edu` まなびや教育 | 教育 | regional | ¥30–70k | 新學期（4 月）與受験期（1 月）；與人力派遣・教育事業連動 |
+| 27 | `g:kyowa_staff` 共和スタッフ | 人力派遣 | regional | ¥25–60k | 4 月新年度；招募檔 |
+| 28 | `co:ginrei_pets` 銀鈴寵物（kin：`g:midori_drug` 通路客戶） | 寵物 | local | ¥10–30k | 家庭客；週末 |
+| 29 | `co:manyo_tea` 萬葉茶舖（kin：`g:seiryu_beverage` 供應商客戶） | 在地小店 | local | ¥5–15k | 老街拱廊最愛；轉換高、口碑加分 |
+| 30 | `co:traffic_safety` 交通安全協會（kin：`pol:aoi_city`） | 公益 | local | 免費 | 公益檔，可被 `psa` 取代 |
 
-另外 32 家由 AI 生成補到 60；**自家租戶也是廣告主**（來源 `tenant`）：商場出租中的品牌（`s.shops` 的 tenant）依其營收偶爾來談小案，見 H-2。
+其餘 30 家由文案生成補足（優先掛現有集團旗下與供應商）：蒼穹電機這類 3C 廠改成 `g:tokai_semi`／`g:kuroshio_robotics` 的客戶端品牌、`g:minato_rail`、`g:sorakoh_air`、`g:kaiyo_shipping`、`g:ginsei_warehouse`、`g:minato_reit`、`g:todai_soft`、`g:mitsuhashi_trading`，以及 `brand:`（自家租戶）與 `sup:`（供應商族）。
 
-#### B-2 廣告類型與檔期（12 種）`AD_FORMATS`
-常態檔（7 天）、**新品上市檔**（14 天，前三天加價）、**決算期檔**（3 月，30 天）、**週年慶檔**（百貨／零售，7 天）、**年末商戰檔**（12 月，28 天）、**連假檔**（黃金週、盂蘭盆，5–9 天）、**新學期檔**（4 月）、**受験檔**（1 月）、**促銷限定檔**（3 天閃電檔，與商場促銷同步）、**活動直播檔**（中庭巨幕，配商場活動）、**共同贊助檔**（兩家品牌聯名、`sponsor` 事件的升級版）、**選舉政策宣導檔**（公職選舉法期間，限制多）。
+#### B-1b 政治廣告主（`pol:` 登記項；虛構政黨與候選人）
+**不使用真實政黨與政治人物**；政策立場做成虛構光譜（地方振興／減稅／福祉優先／環境與未來／數位化／治安與防災）。登記簿 `pol:` 項有：類型（party／candidate／municipality／election_board）、所屬選區（虛構地名）、立場、`kin`（候選人屬於哪個政黨、市政府屬於哪個地區）。範例（名稱需通過重名與真實人物檢查）：
+
+| entity | 類型 | 立場／選區 | 備註 |
+|---|---|---|---|
+| `pol:chiiki_shinko` 地方振興連盟 | party | 地方振興 | 政策宣導檔為主，政黨機關報風格 |
+| `pol:genzei_kaikaku` 減稅改革黨 | party | 減稅 | 高預算、易引發客層反感 |
+| `pol:fukushi_first` 福祉優先會 | party | 福祉優先 | 中預算、銀髮受眾 |
+| `pol:midori_mirai` 綠風未來 | party | 環境與未來 | 與電力事業綠電議題相關 |
+| `pol:cand_sumikawa` 澄川恒一 | candidate | 隸屬地方振興連盟；北嶺市長選 | 只在運動期間可投放候選人廣告 |
+| `pol:cand_asamiya` 朝宮千佳 | candidate | 隸屬福祉優先會；縣議會選區 | 小預算 |
+| `pol:aoi_city` 蒼井市政府 | municipality | — | 觀光、防災宣導，公益案（取代舊「蒼井市政觀光課」） |
+| `pol:election_board` 選舉管理委員會 | election_board | — | 「請去投票」公共案，低價低毛利，口碑加成 |
+
+資料形狀與一般廣告主相同（`AdvertiserRole`），多了 `objectives: ["policy"|"candidate"|"civic"]` 與 `reg: ["election"]`；其投放期程見第 2.5 節。
+
+#### B-1c 素材文案（離線生成，審過才上線）
+每個廣告主的**素材文案**（標語、副標、各素材風格的短文、免責聲明）由 `server/src/ai/adsCopy.ts`（新，仿 `brandcatalog.ts`）用 OpenRouter 離線批次生成，輸出寫成 `adsContent.generated.json` 進 repo，**遊戲執行時不呼叫外部服務**。提示詞帶入該 entity 的 `kin`、`roles`、地區與主業（例：食品廠的文案提到冷凍與家庭聚會）；自動檢查（重名、長度、禁用詞、真實品牌詞表、法規詞如「No.1」「完全治癒」）→ Claude 審 → 進資料檔 → 測試；**政治文案另標記 `political: true`，審核更嚴**（誹謗、歧視、煽動、對真實人物的暗指）。金鑰只放伺服器環境變數，預算沿用 30 天 ≤ US$1，批次先估算花費。
+
+#### B-2 廣告類型與檔期（15 種）`AD_FORMATS`
+常態檔（7 天）、**新品上市檔**（14 天，前三天加價）、**決算期檔**（3 月，30 天）、**週年慶檔**（百貨／零售，7 天）、**年末商戰檔**（12 月，28 天）、**連假檔**（黃金週、盂蘭盆，5–9 天）、**新學期檔**（4 月）、**受験檔**（1 月）、**促銷限定檔**（3 天閃電檔，與商場促銷同步）、**活動直播檔**（中庭巨幕，配商場活動）、**共同贊助檔**（兩家品牌聯名、`sponsor` 事件的升級版）、**政治廣告四種檔**（政策宣導／候選人／請去投票／市政宣導，見 2.5）。
 
 ```ts
 export interface AdFormat { id; name; days: number; peak: number[]; // 旺季月
@@ -147,7 +172,7 @@ export interface AdFormat { id; name; days: number; peak: number[]; // 旺季月
 #### B-6 受眾（10 種）`AUDIENCES`
 六種既有客群（`PersonaId`：tourist／local／commuter／family／student／couple）＋四種組合：親子週末、夜間約會、通勤午休、訪日觀光客。受眾對應**當天商場客群比例**（`s.today.groupsByPersona`），受眾合適度＝受眾占比 ÷ 該廣告主預期占比（0.5–1.5 夾限）。
 
-> 合計：廣告主 60＋格式 12＋版位 12＋素材 12＋套餐 8＋受眾 10＋技術 12＋事件 16＝**142 項**；其中文件內直接列出的就超過基準 40。
+> 合計：廣告主 60＋格式 12＋版位 12＋素材 12＋套餐 8＋受眾 10＋技術 12＋事件 21＋廣告主 60＋政治案 8＝**約 155 項**；其中文件內直接列出的就超過基準 40。
 
 ### C. 成長線（三條）
 
@@ -161,8 +186,8 @@ export interface AdFormat { id; name; days: number; peak: number[]; // 旺季月
 | M3 | 數位媒體 | 800、Lv.6 | ¥8M | 洗手間屏、互動導覽機；**曝光保證合約（CPM 計費）**；週檔期競標；受眾報告 |
 | M4 | 精準投放 | 2,500、Lv.7 | ¥18M | 入口 LED 牆、中庭巨幕；受眾定向與 A/B 素材；套餐；人員編制全開 |
 | M5 | 全通路媒體 | 7,000、Lv.8 | ¥40M | 老街拱廊、街頭巨幕（需許可）；程序化聯播；同業排他合約 |
-| M6 | 聯播網 | 16,000、Lv.9、技術 `network` | ¥80M | **看板聯播網（跨商場，非關係企業）**；跨商場品牌；網路單價加成（第 5 節與期 5） |
-| M7 | 媒體集團 | 40,000、Lv.10 | ¥150M | 自家頻道（IP 連動）、年度廣告獎、廣告聯盟（把剩餘版位批發給其他玩家的看板網，見第 7 節期 5） |
+| M6 | 聯播網 | 16,000、Lv.9、技術 `network` | ¥80M | **看板聯播網（跨商場，非關係企業）**；跨商場品牌；網路單價加成（第 5 節與期 6） |
+| M7 | 媒體集團 | 40,000、Lv.10 | ¥150M | 自家頻道（IP 連動）、年度廣告獎、廣告聯盟（把剩餘版位批發給其他玩家的看板網，見第 7 節期 6） |
 
 每個階段的**預期回收**：階段費用要在新能力帶來的增量淨利下 60–120 天回收，不然不值得升；用掃描驗證（第 6 節）。階段不能跳級，也不會降級（保持 `GState.ads.stage` 單調）。
 
@@ -192,6 +217,7 @@ export interface AdFormat { id; name; days: number; peak: number[]; // 旺季月
 1. **景氣與預算（廣告主端）**：`econ(day)＝adEconomy(day)（既有月份表）× industryCycle(industry, day) × signalFactor(day)`
    - `industryCycle`：每個產業一條 **28 天週期的平滑雜訊序列**（兩個不同週期 cos 疊加＋`hash32(seed,industry,week)` 的每週擾動，值域 0.8–1.2）；全服共用同一個 `seed`＝全服用 **世界種子（`WORLD_SEED` 常數）**，所以全服同日同景氣，才能和 NPC 與股市對得上。
    - `signalFactor`：讀 `market/signals.ts` 的 `fiscal`、`yearend` 訊號（輝広告社 `kagayaki_ad` 股價用同一組），讓「年末廣宣多」在股市與看板網兩邊一致。
+   - **引用登記簿的訊號**：廣告主若是 `g:` 集團且 `signals: true`，`appetite` 再乘 `1 + 0.5×signalLevel(該集團 signals, day)`（例：朝霧フーズ吃 `holiday`、瑞穂エナジー吃 `extreme`、輝広告社吃 `fiscal`／`yearend`），並乘全服**供應衝擊**係數（食品／飲料類，下限 0.5）；只讀、不寫，廣告輸贏不動股價。
 2. **候選案生成**：每天期望 `λ = 0.7 + 0.35×業務人數 + 0.15×stage + adRep/100`，候選上限 5（比 `CANDIDATE_MAX=4` 多 1，因為廣告案短）。依廣告主「當天胃口」`appetite = budgetRand × econ^econSens × months[m] × audienceFit(mall)` 抽樣；`adRep` 不足的 national 廣告主不出現。案子欄位：目的、預算／日、檔期天數（7／14／28）、想要的版位、受眾、素材風格、`eagerness`、`reg`，`expire = day+6`。
 3. **排檔與競標（版位端）**：每面看板每天 3 個**時段檔**（早 9–13、午 13–17、晚 17–21，客流占比 0.28／0.40／0.32，可用 `s.today` 的實際時段客數替換）。長約先占檔；剩下的檔——
    - 黃金檔（`prime`＝晚檔 × 入口／中庭／拱廊 × 週末或連假／年末）若玩家 `auction` 上架：當天結算時，對每個 `(spot)` 產生 N 個競標者 `bid_i = budget_i × fit_i × (0.85 + 0.3×u)`，`u＝hash`；**第二高價成交**（至少底價），沒有出價高於底價就流標。競標者來自當週在池中的候選廣告主（不需先上門），所以**景氣差時黃金檔流標**。
@@ -206,7 +232,7 @@ export interface AdFormat { id; name; days: number; peak: number[]; // 旺季月
 
 **錨定檢查**（暫定參數的合理性，掃描時以此校準）：店 20、Lv.6、日客組 5,000 → V = 11,500 人。8 面 `screens`，viewRate 0.38 → 單面曝光 4,370，每時段檔均 1,457，CPM ¥2,900 → 單檔約 ¥4,200、單面三檔 ¥12,700（對照舊公式零售單面約 ¥22k，新版因為 saturation 與合約填充率 70–85% 刻意偏低約 20–30%，由高階版位與競標補回）。8 面全賣 ≈ ¥100k／天；加入 1 面入口牆（0.70 × 11,500 × 3 檔 ≈ 8,050 imp × 3,400 ≈ ¥27k）與中庭巨幕後，總收入約 ¥170–230k／天、固定成本約 ¥90k，回收落在 140–200 天（與階段 4 的結論接近，需掃描確認）。
 
-### E. 事件（16 則，基準 ≥ 12）
+### E. 事件（21 則，基準 ≥ 12）
 
 沿用 `GEvent`／`GEventOption`，並**擴充選項效果**（可選欄位 `GEventOption.fx?: AdsFx[]`）：`{t:"rep", v}`、`{t:"sat", scope:"all|worst|random", v}`、`{t:"cancel", scope}`、`{t:"leads", mult, days}`、`{t:"fatigue", v}`、`{t:"spotsDown", n, days}`、`{t:"fine", days}`。每天約 8%（`eventPct: 8`）出一則，2 遊戲日內處理，沒處理採預設；風險骰沿用 `hash32(seed^…, day, option)`。
 
@@ -224,7 +250,12 @@ export interface AdFormat { id; name; days: number; peak: number[]; // 旺季月
 | `neighbors` | 老街自治會陳情：光害、聲音 | 嫌吵點數過高或夜間開聲 | ①調暗並設安靜時段（曝光 −5%、嫌吵點 −）②贊助祭典（花費，localRep +）③無視（localRep −，在地客流 4 天 −2%） |
 | `disaster` | 重大災害／全國哀悼：商業廣告自肅 | 全服事件（颱風警報、全服重大訊號） | ①全面改播公共資訊（2 天零收入，口碑 +，客戶不扣保證）②只撤災區相關品牌③照播（口碑 −、被輿論批判，營收照舊） |
 | `rival` | 對手看板網降價搶客（NPC 看板網／其他玩家的聯播網） | 有 national 級客戶 | ①跟進降價 8%（3 天）②強調數據（有 `attrib` 技術：客戶全留；否則 50% 流失一案）③放走（該案離開，口碑不變） |
-| `election` | 選舉期間政治廣告 | 日曆有選舉旗標（可選，用日期決定性產生） | ①接受（高價＋40%，localRep −）②只接政府政策宣導③全部拒絕（公益檔增加，口碑 +） |
+| `pre_campaign` | 事前運動：公示前播了特定候選人內容 | 候選人案在 `campaignAt` 的 `pre` 階段被排上 | ①立即撤下並更正（客戶不悅、滿意度 −10）②要求候選人方出具書面（0.3 天法務，延 1 天，70% 通過）③照播（45% 選管警告：罰 4 天成本、`adRep` −8） |
+| `vote_day_slip` | 投票日誤播候選人廣告（排檔漏了） | 投票日有候選人合約未下架 | ①緊急下架並道歉（0.2 天、當日該檔無收入）②只下架被檢舉的版位（30% 被罰 5 天成本）③不理（60% 被罰＋`adRep` −10） |
+| `pay_late` | 敗選候選人拖欠款項 | 選後 1–14 日、候選人案未結清 | ①折讓 20% 當場結清②催收（0.2 天，55% 全額收回、45% 拖 30 天）③法律途徑（0.6 天，70% 全額，口碑 −2） |
+| `election_backlash` | 選舉後輿論：被批「政黨媒體」 | 政治案占比 > 25% | ①公開公益宣誓並增加公益檔（損失 3 天政治收入、口碑 +）②低調（40% 客層偏移 −1% 持續 7 天）③強調中立與公平定價（花費小、口碑 ±0） |
+| `slot_scalping` | 選舉期間黃金檔被炒作（政黨出高價搶檔） | 運動期間、黃金檔上架 | ①依公平原則維持同價（收入低、口碑 +）②只對非政治客戶競標（排擠政治案，被指不公，20% 事件）③政治檔拉高到上限 ×1.25（收入 +，localRep −） |
+| `fair_demand` | 候選人要求撤下對手廣告 | 同選區 ≥ 2 位候選人 | ①依公平原則拒絕（對方客戶不悅）②要求對手改稿（花費，延 2 天）③撤下對手（60% 被指不公：罰款＋口碑 −8） |
 | `roadblock` | 百貨要求「全館霸屏」大拍賣 | 雲雀類零售廣告主 | ①全接（高價，其他合約欠量補償）②只給入口＋中庭③婉拒（失去一大案，但穩住其他客戶） |
 | `hack` | 資安事件：看板被入侵播不當內容 | 有 `cms`、無維運／法務 | ①斷網並通報（當天 0 收入、口碑 +）②外部資安顧問（花費，半日恢復）③低調處理（35% 外洩，客戶全體 −滿意度） |
 | `viral` | 某則廣告在網路爆紅 | 素材品質高 | ①加碼投放（0.3 天，65% 該案 +續約；失敗＝疲勞飆升）②授權二創（廣告主滿意度 +、口碑 +）③不理（沒變化） |
@@ -245,7 +276,7 @@ export interface AdFormat { id; name; days: number; peak: number[]; // 旺季月
 7. 公益媒體（累計公益 500 檔）。
 8. 品牌殺手（廣告主 national 級 ≥ 8 家同時在檔）。
 9. 全館霸屏（成功接 roadblock 且其他合約都按時補償）。
-10. 聯播先驅（第一次跨商場聯播，期 5）。
+10. 聯播先驅（第一次跨商場聯播，期 6）。
 11. 年度廣告獎（M7）。
 12. 風暴中的看板（颱風日仍達保證 100%）。
 
@@ -262,7 +293,7 @@ export interface AdFormat { id; name; days: number; peak: number[]; // 旺季月
 5. **即時投放畫面**（遊戲內時間流動時）：中央一面「模擬看板」輪播目前的素材（用色塊＋文字生成，不需要圖片資產），下方滾動顯示「09:12 入口牆 12,430 人次」跑馬燈；中庭巨幕有活動直播檔時會畫出舞台小人。
 6. **手機版**：地圖收成可縮放的單欄卡片，檔期表改成「日程」垂直清單；寬 ≤ 677px 版面走手機規則。
 
-### H. 與其他事業／商場的雙向連動（9 條，基準 ≥ 3；每條有上限）
+### H. 與其他事業／商場的雙向連動（10 條，基準 ≥ 3；每條有上限）
 
 1. **商場客流 → 廣告收入（單向放大，內建自然上限）**：曝光 ∝ 當日客組數，所以客流好才賣得出高價；但 `saturation` 與 CPM 固定，客流再大也不超過每面螢幕「看得到的人」的總量。**不加客流**。（無需上限欄位；用 `saturation` 與版位上限卡。）
 2. **廣告 → 商場租戶（雙向）**：租戶是廣告主（「自家租戶」案：預算小，價格 −15%）；商場可送**租戶廣告券**（`voucher`）：每週每間租戶最多 2 檔，使租戶滿意度 +3（週上限 +6，並沿用招商滿意度公式，進入 `tenantTarget`）；反向，租戶**營收越高、品牌知名度越高**，來談自家案的機率越高（`fame/100`）。上限：廣告券占總檔數 ≤ 15%、滿意度加成每租戶 ≤ +8。
@@ -273,8 +304,54 @@ export interface AdFormat { id; name; days: number; peak: number[]; // 旺季月
 7. **與電力事業**：電價高峰日（`powerPrice` 偏高）時，面板運轉成本 +（電價 ÷ 基準，上限 +30%）；有電力事業的綠電合約可讓看板成本 −10%（上限，合約簽訂才有）；電力公司作為廣告主（光流電力）在酷暑／寒流加碼。
 8. **與股市（輝広告社）**：事業的景氣訊號與輝広告社同源（`fiscal`、`yearend`），玩家可由股價預判廣告景氣（資訊，不給收益）。
 9. **與商場概念定位**：概念（`concept`）偏好的客群決定受眾占比，間接影響曝光與廣告主 audience fit。
+10. **與選舉與客群好感（反向代價，有上限）**：政治案造成的客層好感偏移每個客群 ±1.5%、7 日消退，併入 `mergeFx` 夾限；政治案占事業收入 30 日均 ≤ 35% 否則口碑逐日 −0.2（見 2.5）。
 
 > 為防必投：**不保證任何一條連動是正淨值**——嫌吵與景觀是固定代價，自家導客上限 +3%，租戶券有成本。掃描要驗證「全不做＝仍可小賺、全做＝不勝出」。
+
+## 2.5 選舉日程與政治廣告（2026-11-29 定案：要做，虛構政黨與候選人）
+
+世界規則見 `docs/fiction-world.md` 第二節。**選舉日程是 `(世界種子, 遊戲日)` 的純函式**（R2 的 `shared/src/game/election.ts`，全服同一份、沒有隱藏資訊）；廣告事業只讀它，不自己產生日程。舊存檔不需遷移。本事業需要的介面（若 R2 的命名不同，以那邊為準）：
+
+```ts
+electionsOn(day): Election[]          // 當天有哪些選舉（含投票日）
+campaignAt(day): { election, phase: "pre"|"campaign"|"voteDay"|"post"; daysToVote: number } | null
+upcoming(day, horizon): Election[]     // 集團首頁日曆用，也供事業排檔預告
+interface Election { id; kind: "local_unified"|"upper"|"lower"|"by"|"gov"|"city"|"town"; voteDay: number; noticeDay: number; area: string; candidates: EntityId[] }
+```
+
+**日程（日本習慣換算成遊戲日；1 遊戲年 365 日）**
+
+| 選舉 | 週期與月份 | 運動期間（公示→投票前一日） | 對廣告的意義 |
+|---|---|---|---|
+| 統一地方選 | 每 4 遊戲年、**4 月**，前後半兩個星期日投票（相隔約 14 日） | 知事 17 日、政令市長 14 日、一般市長 7 日、町村 5 日 | 候選人案最多，也和 4 月新年度／新學期檔搶黃金檔 |
+| 參議院通常選 | 每 3 遊戲年、**7 月**（改選半數） | 17 日 | 政黨政策宣導大量上檔，盂蘭盆前的黃金檔被炒高 |
+| 眾議院選 | 解散時間由種子決定（任期第 2–4 年，避開 4 月與年度末），解散後「公示 12 日→投票」，**投票日必為星期日** | 12 日 | 突發：廣告事業只有 **公示前不到 1 日的預告**（種子決定、集團首頁日曆提前顯示一段時間，所以玩家可備位） |
+| 補選 | 每年少數幾次，星期日 | 依層級 | 小案 |
+
+**政治廣告案種類（`AD_FORMATS` 新增 4 種，取代原本籠統的「選舉政策宣導檔」）**
+1. **政黨政策宣導檔**（`policy`）：任何時候可投放、不得出現特定候選人名與「請投票給…」；預算中、CPM 上限 ×1.25。
+2. **候選人廣告檔**（`candidate`）：**只能在公示後～投票前一日**；公示前播＝事前運動（見事件 `pre_campaign`）。每位候選人一次一個案、同選區各候選人**同價**（公平原則：同一版位同一檔，不得對不同候選人開不同價；上限 CPM ×1.25，**禁止用競標炒價**，政治檔不上 `auction`）。
+3. **公共案「請去投票」**（`civic`，選舉管理委員會）：預算低、CPM ×0.6，但 `adRep` ＋與 `localRep` 小幅＋（沿用公益檔上限）；選舉前 30 日出現，可做成標案（`group-interaction.md`）。
+4. **市政／防災宣導檔**（`civic`，蒼井市政府）：公益案。
+
+**限制（寫成 `RegTag: "election"` 的審稿規則，違反有罰款與口碑損失）**
+- 投票日當日（含 `voteDay` 全天）**不得播候選人廣告**（排檔表自動標紅、開關警告）；投票日當天一律改播「請去投票」公共案或空檔。
+- 候選人廣告**不得放在私密或封閉的版位**：洗手間屏、電梯屏、美食街桌面屏（避免被迫收看）；其他版位 OK。
+- 運動期間每位候選人一天最多 6 檔、同一版位最多 2 檔（防止洗版；避免成為印鈔機）。
+- 同一選區最多同時 3 位候選人上檔；超過的案子只能排隊（`eagerness` 下降）。
+- 政治案占事業總收入上限：連續 30 日平均 ≤ 35%，超過後 `adRep` 逐日 −0.2（媒體被視為「政黨媒體」），避免整個事業變成選舉機器。
+- 選舉結果由種子決定、**不受廣告影響**；也不做選舉結果與股價的連動（股價是外生序列）。
+
+**期程（廣告主需求跟著選舉走）**
+- **公示前 60～14 日**：政黨政策宣導檔需求逐日上升（`λ` 在候選案上 ×1.0→×1.6）、公共案出現。
+- **公示～投票前一日**：候選人案湧入、黃金檔（入口／中庭晚檔）被政治案占滿的壓力大，一般廣告主預算 ×0.97（版位被擠壓）。
+- **投票日**：候選人案全部停播；晚間不出現新案。
+- **投票後 1–21 日**：敗選候選人付款延遲（`pay_late`）、勝選方的感謝檔（只能感謝，不得有競選語意）；政黨檔需求回落到 ×0.7。
+- 年度之間沒有選舉時，政治廣告主不出現；所以政治案是**季節性的機會與風險**，不是常態收入。
+
+**對客群的影響（有上限）**：政治案有立場光譜（B-1b），部分客層反感：每個政治案日曝光量 × 立場與客群親和係數，得出「好感度偏移」`bias`（−1~+1）；對應客群客流倍率 `1 + 0.01 × bias`，**全部政治案合計每個客群 ±1.5% 封頂**，7 日內線性消退，疊進 `localTraffic`／`touristTraffic` 的 `mergeFx` 夾限（不新增上限，仍 ≥ 0.96／≤ 1.04）。公益案與「請去投票」不產生偏移。
+
+**新事件（取代原 `election` 單一事件，見 E 章）**：`pre_campaign`（事前運動）、`vote_day_slip`（投票日誤播）、`pay_late`（敗選付款延遲）、`election_backlash`（選舉後輿論）、`slot_scalping`（選舉期間版位炒作）、`fair_demand`（候選人要求撤下對手廣告）。
 
 ## 3. 與商場的實際接點（既有系統的掛點）
 
@@ -324,14 +401,14 @@ interface AdsDeep {
   deferred?: number;             // 預收款負債
   clutter?: number;              // 前一日嫌吵點數（顯示用）
   scenic?: number;               // 景觀分
-  net?: { joinedDay: number; partners: string[]; share: number }; // 聯播網（期 5）
+  net?: { joinedDay: number; partners: string[]; share: number }; // 聯播網（期 6）
   log: { day: number; text: string }[];
   ach: Record<string, number>;   // 成就進度
   goals?: { day: number; ids: string[]; done: string[] };
 }
-interface AdLead { id; advertiser: string; objective; budget: number; termDays: number; want: Partial<Record<string, number>>;
+interface AdLead { id; advertiser: EntityId /* 登記簿 id，如 "g:asagiri_foods"｜"pol:…" */; objective; budget: number; termDays: number; want: Partial<Record<string, number>>;
   audience: string; style: string; eagerness: number; countered?: boolean; expireDay: number; source?: "tenant" | "npc" | "net" }
-interface AdContract { id; advertiser: string; startDay: number; endDay: number; alloc: Record<string, { n: number; mask: number }>;
+interface AdContract { id; advertiser: EntityId; startDay: number; endDay: number; alloc: Record<string, { n: number; mask: number }>;
   cpm: number; guaranteed: number; delivered: number; owed: number; sat: number; lowDays: number; creative: string;
   exclusive?: boolean; bundle?: string; fmt: string; fromAuction?: boolean }
 ```
@@ -367,15 +444,16 @@ npx tsx --tsconfig tsconfig.json server/src/bots/ventsweep3.ts ads 20 6 5000
 ```
 （鏡像環境見 `CLAUDE.md`「環境陷阱」。）
 
-## 7. 分期（5 期，每期可獨立上線）
+## 7. 分期（6 期，每期可獨立上線）
 
 | 期 | 交付 | 依賴 | 風險 | 估計 |
 |---|---|---|---|---|
 | **1. 合約與版位**（基礎） | `AdsDeep` 骨架；12 版位＋`ads.init` 升級；**候選案／簽約／還價／婉拒／續約／撤檔**（重用 `leasing.ts` 的函式形狀）；CPM 計費與曝光保證；收入與損益進現金；廣告主池 28 家（手寫）；日報與擴充的 `ADS.day`；`ventureOps` 擴充；測試 `adsDeep.test.ts` | 通用事業框架（已有） | 與舊公式並存（過渡）；`GCtx` 擴充；合約狀態機 | 約 6–8 人日 |
 | **2. 排檔與素材** | 檔期表（早午晚）；黃金檔**競標**；素材（12 種）、疲勞、換版；審稿與法務；`GEventOption.fx` 與 14 事件；嫌吵與麻痺；`ventsweep3.ts` 平衡掃描與 `balance-report` 結論 | 期 1 | 競標公式與疲勞的平衡；事件選項數量多 | 約 8–10 人日 |
 | **3. 成長與目標** | 媒體網 M1–M7（M1–M5 內容）；媒體技術樹 12 項；口碑；人員；每日／每週目標、12 成就；財報；**專屬畫面**（`adsmap.ts`＋`AdsMapView.tsx`＋檔期表＋收件匣）；手機版 | 期 2 | 畫面工作量最大；動畫與資產（用程序化圖形避免素材） | 約 8–12 人日 |
-| **4. 與商場／其他事業連動** | 自家導客與促銷去重；租戶廣告券與租戶滿意度；與飯店、物流、電力的連動；公益檔口碑；AI 補廣告主到 60 家；NPC 看板網（`rival` 與市場訊號）| 期 3；飯店／物流／電力的 `venture-*.md` 各自的欄位 | 與其他事業的資料欄位對齊；`trafficMult` 合併規則 | 約 5–7 人日 |
-| **5. 跨商場看板聯播網**（M6–M7） | `AdNetworkService`（`server/src/world/`，仿 `trade`／`alliances`）：非關係企業之間加入聯播、**跨商場廣告主**（來自其他商場租戶或 NPC）、分潤、網路效應（單價加成上限 +10%）、聯播排行；信件 `at_tick`；`adsNet` 名錄公開欄位與白名單測試 | 期 1–4；**需要跨商場服務**（`repo.areRelated`、信箱、`assertCanInteract` 的落後門檻） | 最高：資金守恆、關係企業互刷、公開欄位、時間軸 | 約 10–14 人日 |
+| **4. 與商場／其他事業連動** | 自家導客與促銷去重；租戶廣告券與租戶滿意度；與飯店、物流、電力的連動；公益檔口碑；廣告主池改引用登記簿 entity（R1，補到 60 家，缺的 `co:` 先建 `kin`）；素材文案離線生成與審核（R3，`adsCopy.ts`）；NPC 看板網（`rival` 與市場訊號）| 期 3；飯店／物流／電力的 `venture-*.md` 各自的欄位 | 與其他事業的資料欄位對齊；`trafficMult` 合併規則 | 約 5–7 人日 |
+| **5. 選舉與政治廣告** | 引用 R2 的 `election.ts`：政策宣導／候選人／請去投票／市政宣導四種檔；`pol:` 廣告主（B-1b）與登記限制（投票日禁播、私密版位禁放、公平同價、占比上限）；客群好感偏移（±1.5%）；6 則選舉事件；政治文案審核（`political: true`）；集團首頁日曆預告的版位提示 | 期 4；登記簿 R0、選舉日曆 R2；文案生成 R3 | 政治內容審核與敏感度；與黃金檔競標的互動（政治檔不上競標） | 約 5–7 人日 |
+| **6. 跨商場看板聯播網**（M6–M7） | `AdNetworkService`（`server/src/world/`，仿 `trade`／`alliances`）：非關係企業之間加入聯播、**跨商場廣告主**（來自其他商場租戶或 NPC）、分潤、網路效應（單價加成上限 +10%）、聯播排行；信件 `at_tick`；`adsNet` 名錄公開欄位與白名單測試 | 期 1–4；**需要跨商場服務**（`repo.areRelated`、信箱、`assertCanInteract` 的落後門檻） | 最高：資金守恆、關係企業互刷、公開欄位、時間軸 | 約 10–14 人日 |
 
 **先後順序理由**：1→2 是單店可玩性，不需要跨商場；3 是畫面與長期成長；4 才連動；5 的跨商場依賴期 1–4 的合約模型，所以放最後。每期結束都能部署，舊玩家不受影響（舊存檔走舊公式，直到按「升級媒體後台」）。
 
@@ -384,8 +462,8 @@ npx tsx --tsconfig tsconfig.json server/src/bots/ventsweep3.ts ads 20 6 5000
 1. **舊的廣告事業要不要強制升級？** 建議：**不強制**（保持舊公式，提供免費「升級媒體後台」按鈕），避免突然改變已有玩家的收益；管理室可顯示未升級的數量。
 2. **曝光保證要不要預設開啟？** 建議：M3 前用固定檔費（簡單、無補償風險）；M3 起提供 CPM 保證合約，且**預設仍可選固定檔費**，讓新手不被補償機制嚇到。
 3. **聯播網的網路效應上限**（建議 +10% 單價、至少 3 家非關係企業才啟動）與**跨商場廣告主**的來源（建議先只用 NPC 與公開名錄的廣告主池，不做玩家對玩家的看板租賃）。
-4. **AI 生成廣告主與素材文案**：是否沿用 OpenRouter（`anthropic/claude-haiku-5.5`，30 天 ≤ US$1）離線生成 32 家，Claude 審過才上線？建議：**是**，沿用 `brandcatalog.ts` 流程，全數人工審，剔除近似真實企業者。
-5. **政治廣告（選舉）要不要做？** 建議：**不做政黨名稱**，只做「選舉期間政策宣導」的匿名事件，避免敏感；若不做，`election` 事件換成「地方祭典贊助」。
+4. **AI 生成廣告主與素材文案**：**已定案（2026-11-29）**——文案用 OpenRouter 離線批次生成、Claude 審過才上線；廣告主改引用世界登記簿的 entity（`fiction-world.md`），不再自己編名單。見 B-1／B-1c。
+5. **政治廣告（選舉）**：**已定案（2026-11-29）**——要做；政黨與候選人全部虛構（`pol:`），選舉時間表參考日本實際排程，由 `election.ts` 純函式提供，見 2.5。
 6. **事件的處理權限**：營運職能可處理全部事件，還是涉及罰款的（景品表示法等）要財務職能？建議沿用現行授權：**以金額核決額度**，不另開職能。
 7. **廣告主與商場自家餐飲／零售競爭**（如酒類廣告 vs 自家居酒屋）：是否要做「同業排他」影響自營店？建議：期 1–3 不做，只做事件選項上的取捨。
 8. **畫面是 Pixi 還是 Canvas／DOM？** 建議：與設施地圖一致，用 Pixi＋可測試的純模型（`adsmap.ts`），手機版退回 DOM 卡片。
@@ -393,6 +471,6 @@ npx tsx --tsconfig tsconfig.json server/src/bots/ventsweep3.ts ads 20 6 5000
 ## 附：檔案位置一覽（動工清單）
 - 型別與資料：`shared/src/game/ads.ts`（規則、公式：`impressions`、`saturation`、`auctionClear`、`fatigueNext`、`satisfaction`）、`shared/src/game/adsContent.ts`（B 內容池）、`ventureSpecs.ts`（擴 `ADS`）、`ventureKit.ts`（`GState.ads`、`GEventOption.fx`、`GCtx` 可選欄位、`MallFx.promoTraffic?`）。
 - 模擬：`server/src/sim/ads.ts`（日結算、候選案、競標、合約、補償、成就目標）、`sim/ventureKit.ts`（掛 `spec.deep?.daily`）、`sim/commands.ts`（`adsOps`）、`sim/leasing.ts`（`tenantTarget` 加 `adVoucher`）、`sim/promos.ts` 呼叫點（去重）、`state.ts trafficMult`。
-- 服務／API：`server/src/api/routes.ts`、`world/adNetwork.ts`（期 5）；管理室：加入「廣告」總覽與稽核 `note()`。
+- 服務／API：`server/src/api/routes.ts`、`world/adNetwork.ts`（期 6）；管理室：加入「廣告」總覽與稽核 `note()`。
 - 畫面：`client/src/screens/AdsVenture.tsx`、`client/src/stage/adsmap.ts`、`AdsMapView.tsx`、`adsmap.test.ts`；`GroupHome.tsx` 的事業卡顯示本週曝光與下一個黃金檔。
 - 掃描與測試：`server/src/bots/ventsweep3.ts`、`adsDeep.test.ts`（決定性、追趕等價、守恆、上限）、`ui.test.tsx` 增加事業頁。
