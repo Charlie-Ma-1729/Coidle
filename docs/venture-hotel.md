@@ -770,3 +770,9 @@ docs/venture-hotel.md                                  // 本文件
 
 ### 狀態與熱更新
 `HotelDeep` 新增可選欄位：`prospects?: Record<string, Prospect>`、`wells?: Well[]`；`SpringState.temp?`（沒有＝45）。沒有這些欄位的舊狀態照常運作。階段推進在每日結算開頭處理（`until ≤ 今天`），亂數用 `(seed, 日, 點位)` 雜湊，決定性。
+
+### 選址與源泉開發：實作與驗收
+- 檔案：`shared/src/game/deep/hotelGeo.ts`（座標、地質、成功率、成本、外售收入）、`server/src/sim/deep/hotelGeoSim.ts`（動作與每日階段推進）、`client/src/screens/deep/HotelMap.tsx`（地圖分頁「🗾 選址與源泉」）、`shared/src/game/world/companies/hotel.ts`（27 家同地區競爭旅館，含 4 家紅葉ホテルズ分館；`SITE_RIVALS` 對照溫泉地）。動作：`survey`／`applyPermit`／`drillAt`（舊的 `drill` 一鍵賭局已取消）。
+- 測試：`server/src/hotelDeep.test.ts`（探勘→許可→掘削全流程、成功轉為自有源泉或外售、資金守恆、被駁回要等待）、`shared/src/game/deep/hotelGeo.test.ts`（登記簿健檢、地質決定性、機率界線）。
+- 驗收截圖（真實模擬狀態＋共用地圖元件，瀏覽器實機；`docs/venture-hotel-shots/`）：`map-japan-desktop.jpg`（全日本、溫泉潛力色塊）、`map-kinki-desktop.jpg`（近畿特寫：兵庫縣色塊、有馬／城崎、自家旅館與候補點圖釘）、`map-prospects-desktop.jpg`（資訊卡與候補點：掘削失敗、許可被駁回、探勘中、外售源泉）、`map-japan-677px.jpg`（約 677px 寬，頁面無橫向溢出）。
+- 還沒做：掘削成功率與外售收入的機器人平衡掃描（目前外售每口約 ¥1.6 萬／日，掘削約 ¥13M 級，回收約 2–3 年，屬暫定）；地圖上點空地直接選「新旅館」的位置（目前要在集團首頁開辦第 2 間後，用地圖選址）。

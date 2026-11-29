@@ -65,9 +65,10 @@ export const potentialOf = (site: SiteId): number => {
   return Math.max(0.1, Math.min(1, 0.25 + (d.vol - 0.95) * 1.2 + rich * 0.45));
 };
 
-export function HotelMap({ h, act, day, minute }: { h: HotelDeep; act: Act; day: number; minute: number }) {
+export function HotelMap({ h, act, day }: { h: HotelDeep; act: Act; day: number; minute?: number }) {
   const [sel, setSel] = useState<SiteId>(h.site);
   const [mode, setMode] = useState<Mode>("potential");
+  const [view, setView] = useState<"japan" | "kinki">("japan");
   const pref = (site: SiteId): string => SITE_GEO[site].pref;
   const values: Record<string, number> = {};
   for (const id of SITE_IDS) {
@@ -126,16 +127,18 @@ export function HotelMap({ h, act, day, minute }: { h: HotelDeep; act: Act; day:
           <div class="row">
             <Btn small kind={mode === "potential" ? "primary" : "ghost"} onClick={() => setMode("potential")}>色塊：溫泉潛力</Btn>
             <Btn small kind={mode === "occupancy" ? "primary" : "ghost"} onClick={() => setMode("occupancy")}>色塊：自家住房率</Btn>
+            <Btn small kind={view === "japan" ? "primary" : "ghost"} onClick={() => setView("japan")}>全日本</Btn>
+            <Btn small kind={view === "kinki" ? "primary" : "ghost"} onClick={() => setView("kinki")}>近畿特寫</Btn>
           </div>
           <div style="height:min(62vh,520px);min-height:300px;position:relative">
             <GeoMapView
               groupBy="prefecture"
               choropleth={{ values, scale: mode === "occupancy" ? "occupancy" : "heat", domain: [0, 1], legend: { title: mode === "occupancy" ? "住房率" : "溫泉潛力", lo: "低", hi: "高" }, format: (v) => `${Math.round(v * 100)}%` }}
               pins={pins}
-              view="japan"
+              view={view}
               selected={{ kind: "pin", id: `onsen:${sel}` }}
               onPick={pick}
-              minute={minute}
+              minute={12 * 60}
               weather="clear"
               ariaLabel="日本地圖：溫泉地、自家旅館與源泉候補點"
             />
