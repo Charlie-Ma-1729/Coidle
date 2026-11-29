@@ -5,7 +5,7 @@ import { ROUTES, VEHICLES, WAREHOUSES, ROUTE_BY_ID } from "../../../../shared/sr
 import { fleetCount, fleetTotal, whCount, routeUnlocked } from "../../../../shared/src/game/deep/logisticsSim";
 import type { LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
 import { useState } from "preact/hooks";
-import { dayOfTick } from "@coidle/shared";
+import { calendarDay, dayOfTick, dayWeather, timeInfo } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -31,6 +31,10 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
     );
   }
   const t = st.today;
+  const today = dayOfTick(s.tick);
+  const clock = timeInfo(s.tick);
+  const wx = dayWeather(today);
+  const stageInput = snapshotOf(v, st, { day: today, minute: clock.hour * 60 + clock.minute, month: calendarDay(today).m, weather: wx.kind, temp: wx.temp });
   const ev = st.ev ? LG_EVENT_BY_ID[st.ev.id] : undefined;
   return (
     <>
@@ -49,7 +53,14 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
       <div class="row" style="flex-wrap:wrap;gap:4px">
         {TABS.map(([id, label]) => <Btn key={id} small kind={tab === id ? "primary" : "ghost"} onClick={() => setTab(id)}>{label}</Btn>)}
       </div>
-      {tab === "room" && <Card title="🎞️ 調度室"><LogisticsMapView snap={snapshotOf(v, st)} day={dayOfTick(s.tick)} /></Card>}
+      {tab === "room" && (
+        <Card title="🏭 調度室・倉庫碼頭">
+          <div class="stack">
+            <LogisticsMapView input={stageInput} />
+            <p class="small dim">車庫的車依利用率進出碼頭裝卸，員工與叉車在月台搬貨；入夜亮燈，雨雪暴風會讓車變慢，有待處理事件時辦公室頂的警示燈會閃。分區管理（全日本地圖）會放在這裡。</p>
+          </div>
+        </Card>
+      )}
       {tab === "board" && (
         <Card title="📋 昨日貨單（需求→成交）">
           <div class="stack">
