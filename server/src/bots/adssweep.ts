@@ -2,7 +2,7 @@
 // 用法：npx tsx --tsconfig tsconfig.json server/src/bots/adssweep.ts [暖機天數=120] [跑天數=240] [種子數=2]
 // 在 Windows 鏡像環境執行（見 CLAUDE.md「環境陷阱」）。結論寫進 docs/venture-ads.md「平衡紀錄」。
 import { GROUP_MIN_REVENUE, type GState, type MallState } from "@coidle/shared";
-import { PLACEMENTS, boardCount, isImageObjective, placementMax, type AdsDeep, type AdsPlacementId } from "../../../shared/src/game/deep/adsData";
+import { AD_EVENT_BY_ID, PLACEMENTS, boardCount, isImageObjective, placementMax, type AdsDeep, type AdsPlacementId } from "../../../shared/src/game/deep/adsData";
 import { adsOf } from "../sim/deep/ads";
 import { advanceTo, applyCommand, type Command } from "../sim";
 import { runBot } from "./bots";
@@ -29,12 +29,22 @@ interface Strategy {
   studio: number;
   sign: boolean;
   cpm?: boolean;
+  /** 第二期：剩餘聯播、黃金檔競標、素材來源與審稿 */
+  remnant?: boolean;
+  auction?: boolean;
+  src?: "client" | "studio";
+  review?: "none" | "basic" | "strict";
+  /** 事件選擇：default＝採預設（不處理）、best＝挑第一個不虧的選項 */
+  events?: "default" | "first";
 }
 const mid = (st: number, l: number): Boards => ({ screens: 10, elevator: 3, foodcourt: 3, escalator: st >= 2 ? 2 : 0, directory: st >= 2 ? 2 : 0, entrance: st >= 4 ? 1 : 0, atrium: st >= 4 && l >= 8 ? 1 : 0 });
 const STRATS: Strategy[] = [
   { name: "idle", boards: () => ({ screens: 8 }), rate: 1, studio: 0, sign: false },
   { name: "balanced", boards: mid, rate: 1.2, studio: 1, sign: true, cpm: true },
   { name: "balanced-flat", boards: mid, rate: 1.2, studio: 1, sign: true },
+  { name: "p2-full", boards: mid, rate: 1.2, studio: 1, sign: true, cpm: true, remnant: true, auction: true, src: "studio", review: "basic", events: "first" },
+  { name: "p2-noreview", boards: mid, rate: 1.2, studio: 1, sign: true, cpm: true, remnant: true, auction: true, src: "client", review: "none", events: "default" },
+  { name: "p2-strict", boards: mid, rate: 1.2, studio: 1, sign: true, cpm: true, remnant: true, auction: true, src: "studio", review: "strict", events: "first" },
   { name: "greedy-1.0", boards: (_st, l) => ({ screens: 16, elevator: placementMax("elevator", l), foodcourt: placementMax("foodcourt", l) }), rate: 1, studio: 1, sign: true },
   { name: "overbuild", boards: (_st, l) => Object.fromEntries(PLACEMENTS.map((p) => [p.id, p.id === "screens" ? 24 : placementMax(p.id, l)])) as Boards, rate: 1.2, studio: 2, sign: true },
   { name: "entrance-only", boards: (st) => ({ screens: 2, entrance: st >= 4 ? 2 : 0 }), rate: 1.2, studio: 1, sign: true },
@@ -81,9 +91,15 @@ function policy(s: MallState, st: Strategy): MallState {
     }
     if (Object.keys(alloc).length === 0) continue;
     if (isImageObjective(lead.objective) && (vOf(t).assets.studio ?? 0) === 0) continue;
-    t = act(t, "sign", { leadId: lead.id, alloc, billing: st.cpm && cur.stage >= 3 ? "cpm" : "flat" });
+    t = act(t, "sign", { leadId: lead.id, alloc, billing: st.cpm && cur.stage >= 3 ? "cpm" : "flat", src: st.src ?? "client", review: st.review ?? "none", creative: "anim15" });
   }
   for (const c of aOf(t).contracts) if (!c.renewed && today >= c.endDay - 3) t = act(t, "renew", { contractId: c.id, mode: "renew" });
+  if (st.remnant && aOf(t).stage >= 3 && !aOf(t).policy?.remnant?.on) t = act(t, "policy", { remnant: { on: true, floor: 0.4 } });
+  if (st.auction && today % 7 === 0) {
+    for (const id of ["entrance", "atrium"] as const) if (boardCount(aOf(t), vOf(t).assets, id) > 0) t = act(t, "auction", { type: id, day: today + 6, n: 1, reserve: 0 });
+  }
+  const ev = aOf(t).event;
+  if (ev && st.events === "first") t = act(t, "resolveEvent", { option: AD_EVENT_BY_ID[ev.id]!.options[0]!.id });
   return t;
 }
 

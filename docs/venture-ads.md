@@ -577,6 +577,8 @@ npx tsx --tsconfig tsconfig.json server/src/bots/ventsweep3.ts ads 20 6 5000
 
 ## 9. 平衡紀錄與進度（2026-11-29 起）
 
+> 第一期與第二期都在這一節；第二期的內容與掃描見「第二期」小節。
+
 ### 第一期（合約與版位）：已實作
 - 檔案：`shared/src/game/deep/adsData.ts`（12 版位、29 位廣告主、階段、公式、狀態型別）、`ads.ts`（動作登記＋嫌吵 fx）、`server/src/sim/deep/ads.ts`（日結算、候選案、合約、動作）、`client/src/screens/deep/AdsScene.tsx`、`world/companies/ads.ts`（4 家 `co:`）、`server/src/bots/adssweep.ts`、測試 `server/src/adsDeep.test.ts`、`AdsScene.test.tsx`。
 - **沒改 `ventureSpecs.ts`**：規格殼（`screens`／`studio` 資產、`rate`／`premium` 報價、4 則事件）原樣沿用；深度狀態在 `v.deep.ads`，其他 10 種版位用 `setBoard` 動作買賣（`screens` 與製作室仍走 `ventureOps`）。`rate`／`premium` 報價當「零售／形象」全域倍率，再乘每版位的 `rate` 動作。舊事業沒有 `deep.ads` 就照原公式；`upgrade` 動作可自願升級（不強制）。
@@ -609,3 +611,23 @@ npx tsx --tsconfig tsconfig.json server/src/bots/ventsweep3.ts ads 20 6 5000
 1. `shared/src/game/deep/index.ts` 沒有匯出各事業的資料檔；目前 server／client 用相對路徑 `../../../../shared/src/game/deep/adsData` 引入。請在 `deep/index.ts` 加 `export * from "./adsData"`（其他事業同理），之後我改成 `@coidle/shared`。
 2. `server/src/deepFramework.test.ts` 第一個測試斷言四個事業的 `actions` 都是空的，ads 已有動作會讓它失敗（預期內）；請主對話改成只檢查有登記模組。
 3. `spec.activeLines` 只看 `assets.screens > 0`：只買其他版位、沒有天吊屏時不會出事件也不累積專精。若要改，需動規格或給 `DeepModule` 一個 `activeLines` 掛點。
+
+
+### 第二期（排檔與素材）：已實作
+- **時段**：合約有 `mask`（1 早、2 午、4 晚；曝光占比 0.28／0.40／0.32），同一面看板可以早午給 A、晚上給 B；排不排得下依「版位×時段」檢查（`peakUse`）。
+- **素材**：12 種（`CREATIVES`，依階段解鎖），來源「客戶自備」（免費、品質取下半、違規風險 ×1.3）或「製作室代做」（付費、品質取上半、風險 ×0.6、要等製作天數；製作室同時 2 案，滿了多等 2 天）。疲勞 `fatigueNext`：`f' = f×0.93 + 0.08×freq×素材倍率`，滿意度扣 `18×min(1, f/1.5)`；品質加減 `(q−1)×40`；`refresh` 動作花素材費一半、疲勞 ×0.3。
+- **審稿**：簽約時選 `none`／`basic`（¥25k、延 1 天、抓出 70%）／`strict`（¥120k、延 2 天、抓出 95%）。開檔當天，帶規範標籤（景品表示法、藥機、酒類、金融）的合約以 `0.35×素材風險×來源係數×(1−抓出率)` 的機率出違規事件。
+- **黃金檔競標**：`auction` 動作上架 14 天內的晚檔（入口牆、中庭、拱廊、街頭），當天以 Poisson 個競標者、第二高價成交，週末／連假出價較高；`cancelAuction` 撤下。已上架的檔會占掉那天晚檔的容量。
+- **剩餘聯播**（M3 起，`policy`）：沒賣掉的時段以 30–50% 的 CPM 自動填，並有品牌安全事件機率；**安靜時段**：嫌吵 −15%、曝光 −8%。
+- **事件**：12 則（`AD_EVENTS`：景品表示法、藥機、酒類、金融標示、老街陳情、屋外廣告物、同業降價、全館霸屏、爆紅、素材過舊、品牌安全、活動日人潮）。**不改規格殼**：事件存在 `v.deep.ads.event`，用 `resolveEvent` 動作處理，逾 2 天採預設；和規格殼原有的 4 則事件各自獨立（兩邊可能同時有待處理事件）。設計文原寫 14 則，**災害與全服哀悼**要全服事件掛點、**資安**要 CMS 技術，留到之後；政治類事件屬第五期。
+- 尚未做（留給後面期數）：`GEventOption.fx`（改用自己的事件系統取代）、`bundle` 套餐、`voucher`、`psa`、`hire`、`research`、`stage` 升階費、成就與目標、檔期表畫面。
+
+### 第二期掃描（`adssweep.ts 100 120 1`，同上條件；疲勞係數與扣分調輕後）
+| 策略 | 日淨利 | 回收（估） | 備註 |
+|---|---|---|---|
+| balanced（固定檔費／M3 起 CPM，不審稿、客戶自備） | +201k | ~240 天 | 第一期是 ~300 天；素材與疲勞調輕後滿意度回到 ~57，口碑才累積得起來 |
+| p2-full（製作室代做＋基本審稿＋拍賣＋剩餘聯播） | +173k | ~325 天 | 製作室與審稿的花費比它避免的損失多：樣本中帶規範標籤的廣告主只占一部分 |
+| p2-strict（外部律師全審） | +160k | ~380 天 | **審稿總成本 > 避免損失的 1.3 倍**（設計驗證 8 的反例），只有高風險廣告主占多數時才值得——符合「不是純好處」 |
+| greedy／overbuild／rate1.5 | +131k／+48k／−48k | 475／2,300／∞ | 多買遞減、全面漲價都不是最優，與第一期一致 |
+- **仍未達成**：回收 150–200 天（目前最好 ~240，含爬坡期）；120 天窗口內多半停在 M2–M3，所以剩餘聯播、拍賣的貢獻幾乎沒顯現（`balanced` 與 `p2-noreview` 幾乎相同）——要拉長到 250 天以上、或用 `stage` 升階後再量；單一種子。
+- 第二期新增的疲勞 `0.08`、扣分 `18`、品質 `40` 是這次掃描調出來的暫定值。

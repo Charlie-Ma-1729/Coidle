@@ -422,8 +422,8 @@ export const AUCTION_AHEAD_DAYS = 14;
 
 export const FATIGUE_MAX = 2;
 export const fatigueEffect = (f: number): number => Math.min(1, f / 1.5);
-/** 疲勞累積：f' = f×0.93 + 0.13×freq×素材倍率（freq＝當日曝光 ÷ 來客人數） */
-export const fatigueNext = (f: number, freq: number, mult: number): number => Math.min(FATIGUE_MAX, f * 0.93 + 0.13 * freq * mult);
+/** 疲勞累積：f' = f×0.93 + 0.08×freq×素材倍率（freq＝當日曝光 ÷ 來客人數） */
+export const fatigueNext = (f: number, freq: number, mult: number): number => Math.min(FATIGUE_MAX, f * 0.93 + 0.08 * freq * mult);
 
 // ───────── 事件（廣告事業自己的事件系統，不依賴規格殼的 GEventOption） ─────────
 export type AdFx =

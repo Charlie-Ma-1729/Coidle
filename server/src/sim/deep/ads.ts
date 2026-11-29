@@ -373,8 +373,8 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     if (x.cr) {
       const kind = CREATIVE_BY_ID[x.cr.kind];
       x.cr.fatigue = fatigueNext(x.cr.fatigue, visitors > 0 ? imp / visitors : 0, kind?.fatigue ?? 1);
-      fatDrag = 30 * fatigueEffect(x.cr.fatigue);
-      qBonus = (x.cr.q - 1) * 60;
+      fatDrag = 18 * fatigueEffect(x.cr.fatigue);
+      qBonus = (x.cr.q - 1) * 40;
       if (day - x.cr.since > 14) fatDrag += 5;
       fatSum += x.cr.fatigue;
       fatN++;
