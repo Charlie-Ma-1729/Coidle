@@ -34,6 +34,8 @@ export interface DirectoryEntry {
   stockouts: number;
   /** 缺貨中的店是哪些業態（去重、最多 6 個；只有業態名，不透露店名與庫存數字）。舊資料沒有 */
   stockoutCats?: string[];
+  /** 所屬集團名稱（小字標在商場名下面，不寫進名稱）；沒有集團就沒有這欄。NPC 商場與玩家集團旗下的商場一樣處理 */
+  group?: string;
   updatedAt: number;
 }
 

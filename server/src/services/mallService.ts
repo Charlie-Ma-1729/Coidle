@@ -1530,6 +1530,7 @@ export class MallService {
       topCategory: top ? CATEGORY_BY_ID[top]?.name ?? "" : "",
       stockouts: out.length,
       stockoutCats,
+      groupName: s.group?.name ?? "",
       createdAt: row.created_at,
       updatedAt: nowMs,
     });

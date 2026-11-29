@@ -291,6 +291,7 @@ export function World() {
                         {isMine && <Chip tone="pink">你</Chip>} {related.includes(e.key) && <Chip tone="dim">🔗 關係企業</Chip>} {(view?.shields[e.key] ?? 0) > Date.now() && <Chip tone="dim">🛡 保護中</Chip>} {e.stockouts > 0 && <Chip tone="amber">⚠️ {e.stockouts} 間缺貨{e.stockoutCats?.length ? `：${e.stockoutCats.join("、")}` : ""}</Chip>}
                       </span>
                     </div>
+                    {e.group && <div class="small dim">{e.group}</div>}
                     <div class="row between small dim">
                       <span>
                         Lv.{e.level}・{stars(e.stars)}

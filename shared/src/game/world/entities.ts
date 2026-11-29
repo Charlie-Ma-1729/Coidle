@@ -131,6 +131,11 @@ export const entitiesOfKind = (kind: EntityKind): WorldEntity[] => WORLD_ENTITIE
 export const entitiesWithRole = (role: EntityRole): WorldEntity[] => WORLD_ENTITIES.filter((e) => e.roles.includes(role));
 /** 某企業旗下的登記項（kin 為 subsidiaryOf） */
 export const subsidiariesOf = (id: string): WorldEntity[] => WORLD_ENTITIES.filter((e) => e.kin.some((k) => k.rel === "subsidiaryOf" && k.to === id));
+/** NPC 商場所屬集團的名稱（名錄小字標註用）；沒有歸屬就是 undefined */
+export function npcGroupName(npcId: string): string | undefined {
+  const up = BY_ID.get(`m:${npcId}`)?.kin.find((k) => k.rel === "subsidiaryOf");
+  return up ? BY_ID.get(up.to)?.name : undefined;
+}
 /** 它還出現在哪裡：扮演的角色與所有牽連到它的項目（玩家介面「這家企業還出現在哪裡」用） */
 export function appearsIn(id: string): { roles: EntityRole[]; related: { rel: KinRel; from: string }[] } {
   const e = BY_ID.get(id);

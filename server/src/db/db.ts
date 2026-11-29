@@ -461,6 +461,8 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_approvals_mall ON approvals (mall_id, status, created_at);
   `,
+  // 名錄：所屬集團名稱（小字標註；空字串＝沒有集團）
+  `ALTER TABLE mall_directory ADD COLUMN group_name TEXT NOT NULL DEFAULT '';`,
 ];
 
 export function openDb(path: string): Db {

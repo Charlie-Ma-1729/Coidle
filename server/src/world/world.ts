@@ -15,6 +15,7 @@ import {
   type DirectoryEntry,
   type SeasonResult,
   type SeasonResultRow,
+  npcGroupName,
 } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { NpcService } from "./npc";
@@ -73,13 +74,17 @@ export class WorldService {
       topCategory: r.top_category,
       stockouts: r.stockouts,
       stockoutCats: r.stockout_cats ? r.stockout_cats.split(",") : [],
+      ...(r.group_name ? { group: r.group_name } : {}),
       updatedAt: r.updated_at,
     }));
   }
 
   /** 內部用：含 NPC 的完整名錄（NPC 的代號是 "n:…"，kind 是 "npc"） */
   entries(at = this.now()): DirectoryEntry[] {
-    return [...this.playerEntries(), ...this.npc.entries(at)];
+    return [...this.playerEntries(), ...this.npc.entries(at).map((e) => {
+      const group = npcGroupName(e.key.replace(/^n:/, ""));
+      return group ? { ...e, group } : e;
+    })];
   }
 
   /** 給玩家看的名錄：NPC 與真人商場完全一樣——沒有類型標示、沒有 NPC 專屬的口號，代號也看不出來 */
