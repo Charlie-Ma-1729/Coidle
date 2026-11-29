@@ -16,5 +16,9 @@ export const LOGISTICS_DEEP: DeepModule = {
     rent: { label: "倉庫租金" },
     policy: { label: "排班、維修、保險、油料避險" },
     event: { label: "處理調度事件" },
+    base: { label: "開設／關閉營業所" },
+    hub: { label: "設定營運重心" },
+    zone: { label: "地方營運優先度" },
+    permit: { label: "申請運輸許可" },
   },
 };

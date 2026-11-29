@@ -37,6 +37,8 @@ interface Plan {
   overtime?: number;
   wage?: number;
   focus?: string;
+  bases?: string[];
+  permit?: number;
 }
 
 const ALL_KINKI = ["rk_osaka", "rk_bay", "rk_hanshin", "rk_kyoto", "rk_nara", "rk_wakayama"];
@@ -47,8 +49,8 @@ function mkState(p: Plan): { v: GState; st: LogisticsExt; invest: number } {
   const st: LogisticsExt = {
     v: 1,
     region: "kinki",
-    bases: ["kinki"],
-    permit: 3,
+    bases: p.bases ?? ["kinki"],
+    permit: p.permit ?? 3,
     routes: Object.fromEntries(p.routes.map((r) => [r, { open: true }])),
     fleet: {},
     wh: {},
@@ -66,6 +68,9 @@ function mkState(p: Plan): { v: GState; st: LogisticsExt; invest: number } {
     else st.fleet[id] = n;
     invest += n * VEHICLE_BY_ID[id]!.price;
   }
+  for (const b of (p.bases ?? []).filter((x) => x !== "kinki")) invest += ({ chubu: 3e6, kanto: 4e6, tohoku: 4e6 } as Record<string, number>)[b] ?? 4e6;
+  if ((p.permit ?? 3) >= 4) invest += 12e6;
+  if ((p.permit ?? 3) >= 5) invest += 25e6;
   for (const [id, n] of Object.entries(p.wh ?? {})) {
     if (id === "cold") v.assets.cold = n;
     else st.wh[id] = n;
@@ -160,5 +165,24 @@ if (mode === "risk") {
     const years = ys.map((y) => y.year);
     const sorted = [...years].sort((a, b) => a - b);
     console.log(`${s.label.padEnd(28)} 平均 ${M(mean(years))}M  標準差 ${M(sd(years))}M  最差10% ${M(sorted[2]!)}M  回收 ${Math.round(mean(ys.map((y) => (y.payback < 0 ? 999 : y.payback))))} 天  準點 ${(mean(ys.map((y) => y.ontime)) * 100).toFixed(1)}% 疲勞 ${mean(ys.map((y) => y.fatigue)).toFixed(0)}`);
+  }
+}
+
+if (mode === "expand") {
+  // 往外擴張不是必然變好：同樣的車隊，近畿起步 vs 加中部 vs 加關東（要 P4＋營業所＋開線費）
+  const KANTO = ["r_city", "r_bay", "r_tama", "r_saitama", "r_chiba"];
+  const CHUBU = ["r_karuizawa", "r_niigata"];
+  const fleet = { trucks: 8, reefer: 3, van: 4, t2: 2 };
+  const plans: Plan[] = [
+    { label: "近畿＋幹線", fleet, routes: WITH_TRUNK, price: 1.2, focus: "freight" },
+    { label: "＋中部（P3、營業所 3M）", fleet, routes: [...WITH_TRUNK, ...CHUBU], bases: ["kinki", "chubu"], price: 1.2, focus: "freight" },
+    { label: "＋中部＋關東（P4）", fleet, routes: [...WITH_TRUNK, ...CHUBU, ...KANTO], bases: ["kinki", "chubu", "kanto"], permit: 4, price: 1.2, focus: "freight" },
+    { label: "全國鋪開（P5、五區）", fleet, routes: [...WITH_TRUNK, ...CHUBU, ...KANTO, "r_sendai"], bases: ["kinki", "chubu", "kanto", "tohoku"], permit: 5, price: 1.2, focus: "freight" },
+    { label: "全國鋪開＋大車隊", fleet: { trucks: 14, reefer: 5, van: 6, t2: 3 }, routes: [...WITH_TRUNK, ...CHUBU, ...KANTO, "r_sendai"], bases: ["kinki", "chubu", "kanto", "tohoku"], permit: 5, price: 1.2, focus: "freight" },
+  ];
+  for (const p of plans) {
+    const extra = (p.bases ?? []).filter((b) => b !== "kinki");
+    const r = runYear(p);
+    console.log(row(p, r) + `  （營業所 ${extra.length} 個${p.permit && p.permit > 3 ? "、含許可費 12M+" : ""}）`);
   }
 }

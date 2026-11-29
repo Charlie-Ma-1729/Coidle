@@ -11,6 +11,7 @@ import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
 import { LogisticsMapView } from "./LogisticsMapView";
+import { LogisticsZoneMap } from "./LogisticsZoneMap";
 import { snapshotOf } from "./LogisticsStage.sim";
 
 const TABS = [["room", "調度室"], ["board", "貨單板"], ["fleet", "車隊"], ["wh", "倉庫"], ["routes", "路線"], ["crew", "排班與保險"]] as const;
@@ -57,8 +58,13 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
         <Card title="🏭 調度室・倉庫碼頭">
           <div class="stack">
             <LogisticsMapView input={stageInput} />
-            <p class="small dim">車庫的車依利用率進出碼頭裝卸，員工與叉車在月台搬貨；入夜亮燈，雨雪暴風會讓車變慢，有待處理事件時辦公室頂的警示燈會閃。分區管理（全日本地圖）會放在這裡。</p>
+            <p class="small dim">車庫的車依利用率進出碼頭裝卸，員工與叉車在月台搬貨；入夜亮燈，雨雪暴風會讓車變慢，有待處理事件時辦公室頂的警示燈會閃。</p>
           </div>
+        </Card>
+      )}
+      {tab === "room" && (
+        <Card title="🗾 分區管理" right={<Chip>全日本</Chip>}>
+          <LogisticsZoneMap v={v} st={st} level={s.level} minute={clock.hour * 60 + clock.minute} weather={wx.kind} temp={wx.temp} day={today} frameworkEvent={v.event?.id} act={act} />
         </Card>
       )}
       {tab === "board" && (
@@ -154,7 +160,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
             {[0, 7, 14, 30].map((d) => <Btn key={d} small onClick={() => act("policy", { hedge: d }, "已設定")}>{d === 0 ? "取消" : `${d} 天`}</Btn>)}</div>
         </div>
       </Card>}
-      <p class="small dim">商場等級 {s.level}；第 1 期許可固定 P{st.permit}，其他區域與政府標案之後開放。</p>
+      <p class="small dim">商場等級 {s.level}；許可 P{st.permit}；政府標案與入札資格之後開放。</p>
     </>
   );
 }

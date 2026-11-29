@@ -2,7 +2,7 @@
 // 這個檔案歸「logistics」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 狀態在 v.deep.logistics（可選欄位；沒有就是舊事業，走舊的 spec.day 公式，要玩家按「升級調度系統」才切換）。
 import { activeSupplyShocks, shockIsLive, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
-import { LG, ROUTE_BY_ID, VEHICLE_BY_ID, VEHICLE_REFUND, WAREHOUSE_BY_ID, WAREHOUSE_MAX, WAREHOUSE_REFUND, fuelIndex, strHash, u01 } from "../../../../shared/src/game/deep/logistics";
+import { LG, PERMITS, ZONE_BY_ID, ROUTE_BY_ID, VEHICLE_BY_ID, VEHICLE_REFUND, WAREHOUSE_BY_ID, WAREHOUSE_MAX, WAREHOUSE_REFUND, fuelIndex, strHash, u01 } from "../../../../shared/src/game/deep/logistics";
 import { LG_EVENTS, LG_EVENT_BY_ID, type LgEventOption } from "../../../../shared/src/game/deep/logisticsEvents";
 import { fleetCount, fleetTotal, routeUnlocked, runLogisticsDay, whCount, type ShockMap } from "../../../../shared/src/game/deep/logisticsSim";
 import { DEFAULT_CREW, type LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
@@ -242,6 +242,59 @@ export const logisticsSim: DeepSim = {
           else if (d === 7 || d === 14 || d === 30) st.hedge = { until: day + d, index: Math.round(Math.min(1.5, fuelIndex(day) * 1.03) * 100) / 100 };
           else return "避險天數只有 7／14／30";
         }
+        return null;
+      }
+      case "base": {
+        const z = ZONE_BY_ID[String(args.region ?? "")];
+        if (!z) return "沒有這個地方";
+        const has = st.bases.includes(z.id);
+        if (args.close) {
+          if (!has) return "這裡沒有營業所";
+          if (z.id === "kinki") return "總部所在的近畿不能關";
+          if (st.region === z.id) return "營運重心不能關，先改重心";
+          if (Object.entries(st.routes).some(([id, r]) => r.open && ROUTE_BY_ID[id]?.group === z.id)) return "這個地方還有開通的路線，先關線";
+          st.bases = st.bases.filter((b) => b !== z.id);
+          return null;
+        }
+        if (has) return "已經有營業所了";
+        if (z.permit === 0) return `${z.name}目前沒有可跑的路線`;
+        if (z.permit > st.permit) return `${z.name}要許可 P${z.permit} 才能設營業所`;
+        if (z.fee > 0) {
+          if (walletOf(s, v) < z.fee) return `資金不足（開辦費 ${money(z.fee)}）`;
+          spend(s, v, z.fee);
+        }
+        st.bases = [...st.bases, z.id];
+        st.qual = { ...(st.qual ?? {}), [z.id]: { grade: "D", pts: 0, since: day } };
+        addLog(s, "info", `🚚 物流：在${z.name}開了營業所（入札資格從 D 級起算）。`);
+        return null;
+      }
+      case "hub": {
+        const id = String(args.region ?? "");
+        if (!st.bases.includes(id)) return "要先在那裡設營業所";
+        st.region = id;
+        return null;
+      }
+      case "zone": {
+        const id = String(args.region ?? "");
+        const p = Number(args.priority);
+        if (!ZONE_BY_ID[id]) return "沒有這個地方";
+        if (!Number.isFinite(p) || p < 0.5 || p > 1.5) return "優先度要在 0.5–1.5 之間";
+        st.zonePri = { ...(st.zonePri ?? {}), [id]: Math.round(p * 100) / 100 };
+        return null;
+      }
+      case "permit": {
+        const to = Number(args.to);
+        const def = PERMITS.find((x) => x.to === to);
+        if (!def) return "沒有這個許可";
+        if (to !== st.permit + 1) return `要一階一階申請（下一階是 P${st.permit + 1}）`;
+        if (st.permitUntil) return "已經有一份許可在申請中";
+        if (level < def.minLevel) return `商場要 Lv.${def.minLevel} 才能申請 P${to}`;
+        if (st.rep < def.minRep) return `信用要 ${def.minRep} 以上（現在 ${Math.round(st.rep)}）`;
+        if (st.trips < def.minTrips) return `累計趟數要 ${def.minTrips.toLocaleString("en-US")}（現在 ${Math.round(st.trips)}）`;
+        if (walletOf(s, v) < def.fee) return `資金不足（申請費 ${money(def.fee)}）`;
+        spend(s, v, def.fee);
+        st.permitUntil = { to, at: day + def.days };
+        addLog(s, "info", `🚚 物流：送出 P${to}「${def.name}」申請，${def.days} 天後核發。`);
         return null;
       }
       case "event": {
