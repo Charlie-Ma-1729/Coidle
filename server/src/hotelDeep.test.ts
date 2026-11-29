@@ -202,4 +202,62 @@ describe("hotel deep, phase 1", () => {
     expect(hx(t).cond).toBeGreaterThan(hx(s).cond);
     expect(fails(opened(), { type: "ventureAct", kind: "hotel", action: "resolveEvent", args: { option: "a" } })).toMatch(/沒有待處理/);
   });
+
+  it("source development: survey → permit → drill takes time and money, and a success becomes an own spring or an external well", () => {
+    const run = (seed: number, use: "own" | "sell", site: string): MallState => {
+      let s = opened();
+      s.seed = seed;
+      if (site !== "arima") s = act(s, "chooseSite", { site });
+      const key = `${site}:0`;
+      const cash0 = vOf(s).cash!;
+      s = act(s, "survey", { key });
+      expect(cash0 - vOf(s).cash!).toBeGreaterThan(1_000_000);
+      expect(fails(s, { type: "ventureAct", kind: "hotel", action: "survey", args: { key } })).toMatch(/已經探勘過|進行中/);
+      expect(fails(s, { type: "ventureAct", kind: "hotel", action: "drillAt", args: { key, use } })).toMatch(/許可/);
+      let i = 0;
+      const step = (days: number): void => {
+        for (let d = 0; d < days; d++) s = advanceTo(s, START + ++i * DAY);
+      };
+      step(9);
+      expect(hx(s).prospects![key]!.stage).toBe("surveyed");
+      s = act(s, "applyPermit", { key });
+      step(16);
+      const st = hx(s).prospects![key]!.stage;
+      if (st === "denied") {
+        expect(fails(s, { type: "ventureAct", kind: "hotel", action: "applyPermit", args: { key } })).toMatch(/等到/);
+        return s;
+      }
+      expect(st).toBe("permitted");
+      s = act(s, "drillAt", { key, use });
+      step(23);
+      return s;
+    };
+    const outcomes = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = run(seed, "own", "arima");
+      const h = hx(s);
+      const st = h.prospects!["arima:0"]!.stage;
+      outcomes.add(st);
+      if (st === "done") {
+        expect(h.springs!.some((x) => x.own && x.temp !== undefined)).toBe(true);
+        expect(h.prospects!["arima:0"]!.result!.flow).toBeGreaterThan(0);
+      }
+      const v = vOf(s);
+      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + 18_000_000))).toBeLessThan(2);
+    }
+    expect([...outcomes].some((x) => x === "done")).toBe(true); // 12 顆種子裡至少有一次成功
+    // 外售：任何溫泉地都行，進 wells 並每日有收入
+    let sold: MallState | null = null;
+    for (let seed = 1; seed <= 20 && !sold; seed++) {
+      const s = run(seed, "sell", "arima");
+      if (hx(s).prospects!["arima:0"]!.stage === "done") sold = s;
+    }
+    expect(sold).not.toBeNull();
+    expect(hx(sold!).wells!.length).toBe(1);
+    const after = advanceTo(sold!, sold!.tick + DAY);
+    expect(hx(after).today2!.wellRev).toBeGreaterThan(0);
+    // 自家源泉只能用在自家溫泉地
+    const s = opened();
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "survey", args: { key: "arima:9" } })).toMatch(/沒有這個候補點/);
+  });
 });

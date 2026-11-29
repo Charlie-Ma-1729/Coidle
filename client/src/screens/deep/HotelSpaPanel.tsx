@@ -9,7 +9,6 @@ import {
   BATH_IDS,
   COURSES,
   DISHES,
-  DRILL_COST,
   FIRE_COST,
   LEASE_COST,
   MAX_SPRINGS,
@@ -48,7 +47,7 @@ export function HotelSpaPanel({ h, act, day }: { h: HotelDeep; act: Act; day: nu
           {springs.length === 0 && <p class="small dim">還沒有源泉。租賃便宜、湧出量小（60 L/分）；掘削貴且可能落空，成功時湧出量大（100–220 L/分）。有源泉才能蓋大浴場、露天風呂與溫泉客房。</p>}
           {springs.map((sp, i) => (
             <div key={i} class="row">
-              <span class="small">{SPRINGS[sp.kind].name}（{sp.own ? "自有" : "租賃"}・{sp.flow} L/分・磨耗 {Math.round(sp.wear)}）</span>
+              <span class="small">{SPRINGS[sp.kind].name}（{sp.own ? "自有" : "租賃"}・{sp.flow} L/分・{sp.temp ?? 45}°C・磨耗 {Math.round(sp.wear)}）</span>
               <select value={sp.mode} onChange={(e) => act("setSpring", { i, mode: (e.target as HTMLSelectElement).value })}>
                 <option value="flow">かけ流し</option>
                 <option value="mix">加水加溫（一半）</option>
@@ -61,7 +60,7 @@ export function HotelSpaPanel({ h, act, day }: { h: HotelDeep; act: Act; day: nu
               {SITE_SPRINGS[h.site].map((k) => (
                 <Btn key={k} small onClick={() => act("leaseSpring", { kind: k }, "已租賃源泉")}>租 {SPRINGS[k].name.split("（")[0]} {money(LEASE_COST)}</Btn>
               ))}
-              <Btn small onClick={() => act("drill", {}, "掘削完成（看日誌結果）")}>掘削 {money(DRILL_COST)}（成功率約 65%）</Btn>
+              <span class="small dim">想開自己的源泉？到「🗾 選址與源泉」分頁的地圖探勘、申請許可、掘削。</span>
             </div>
           )}
           <div class="row">

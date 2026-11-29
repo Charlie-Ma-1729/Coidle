@@ -51,6 +51,7 @@ export function rollEvent(h: HotelDeep, seed: number, env: EventEnv): string | n
     label_exposed: p(!labelHonest(h) ? 0.004 : 0),
     chef_poach: p(chef && chef.lv >= 3 && chef.n > 0 ? 0.0015 : 0),
     pipe_leak: p(env.cond < 60 ? 0.01 : 0),
+    spring_decline: p((h.springs ?? []).some((x) => x.own && x.wear > 40) ? 0.003 : 0),
   };
   for (const id of Object.keys(hits)) if (hits[id]) return id;
   return null;
@@ -98,6 +99,20 @@ export function applyHotelOption(s: MallState, v: GState, h: HotelDeep, optId: s
 
 function special(h: HotelDeep, opt: HotelEventOption, day: number, roll: number): void {
   switch (opt.special) {
+    case "declineFix":
+    case "declineIgnore": {
+      const sp = h.springs?.find((x) => x.own && x.wear > 40) ?? h.springs?.find((x) => x.own);
+      if (sp) sp.flow = Math.max(20, Math.round(sp.flow * (opt.special === "declineFix" ? 1.1 : 0.8)));
+      break;
+    }
+    case "declineEase": {
+      const sp = h.springs?.find((x) => x.own && x.wear > 40) ?? h.springs?.find((x) => x.own);
+      if (sp) {
+        sp.mode = "mix";
+        sp.wear = Math.max(0, sp.wear - 20);
+      }
+      break;
+    }
     case "raise":
       h.cookRaise = true;
       break;

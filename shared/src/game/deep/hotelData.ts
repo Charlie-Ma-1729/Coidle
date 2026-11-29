@@ -1,6 +1,7 @@
 // 飯店溫泉・第一期資料（見 docs/venture-hotel.md）。純資料與型別，沒有邏輯；所有數字都是暫定值（`// 暫定`），用 server/src/bots/hotelsweep.ts 掃描調整。
 // 狀態放在 `GState.deep.hotel`（可選欄位、不遷移）：沒有這份狀態的舊飯店照舊走 spec.day。
 
+import type { Prospect, Well } from "./hotelGeo";
 import type { BathId, BathOps, KitchenState, Lic, SpringState, StaffMap } from "./hotelSpa";
 
 export type SiteId = "arima" | "kinosaki" | "shirahama" | "hakone" | "kusatsu" | "beppu" | "gero" | "kinugawa" | "yufuin" | "noboribetsu";
@@ -289,6 +290,9 @@ export interface HotelDeep {
   escrow: number;
   stat: HotelStats;
   today?: HotelDay;
+  /** 源泉開發的候補點（key＝溫泉地:0–2）與外售的源泉 */
+  prospects?: Record<string, Prospect>;
+  wells?: Well[];
   // ── 第二期（全部可選；P1 的狀態第一次每日結算時自動補預設，不遷移）──
   springs?: SpringState[];
   baths?: Partial<Record<BathId, number>>;
@@ -314,7 +318,7 @@ export interface HotelDeep {
   /** 例行稽查前的合規加成（臨時整備） */
   prep?: number;
   /** 今日營收拆分（畫面用） */
-  today2?: { dayVisit: number; priv: number; spaScore: number; water: number; compliance: number; staffCost: number; cover: Record<string, number> };
+  today2?: { wellRev?: number; dayVisit: number; priv: number; spaScore: number; water: number; compliance: number; staffCost: number; cover: Record<string, number> };
 }
 
 export const DEFAULT_CHANNEL: Record<ChannelId, number> = { direct: 30, ota: 50, agent: 10, corp: 10 };

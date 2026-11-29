@@ -18,7 +18,7 @@ export function circFraction(h: Pick<HotelDeep, "springs" | "baths">): number {
   return need <= 0 ? 0 : clamp(1 - flowSupply(h) / need, 0, 1);
 }
 /** 招牌是否誠實：沒掛かけ流し，或真的 100% かけ流し */
-export const labelHonest = (h: Pick<HotelDeep, "springs" | "baths" | "labelFlow">): boolean => !h.labelFlow || circFraction(h) < 0.01;
+export const labelHonest = (h: Pick<HotelDeep, "springs" | "baths" | "labelFlow">): boolean => !h.labelFlow || (circFraction(h) < 0.01 && !(h.springs ?? []).some((s) => (s.temp ?? 45) < 38 && s.mode !== "circ"));
 export const bathCapHr = (h: Pick<HotelDeep, "baths">): number => BATH_IDS.reduce((a, b) => a + BATHS[b].cap * (h.baths?.[b] ?? 0), 0);
 /** 要用到水的浴場數（湯守需求） */
 export const wetBaths = (h: Pick<HotelDeep, "baths">): number => BATH_IDS.reduce((a, b) => a + (BATHS[b].units > 0 ? (h.baths?.[b] ?? 0) : 0), 0);

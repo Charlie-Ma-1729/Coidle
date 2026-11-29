@@ -58,6 +58,8 @@ export interface SpringState {
   wear: number;
   /** 掘削（自有）或租賃 */
   own: boolean;
+  /** 泉溫（°C）；沒有＝45。低於 42 要加溫，低於 38 且掛かけ流し招牌算標示不實 */
+  temp?: number;
 }
 export const FLOW_UNIT = 25;
 export const MAX_SPRINGS = 3;
@@ -279,7 +281,7 @@ export interface HotelEventOption {
   /** 風險：機率 p 時追加的後果 */
   risk?: { p: number; fine?: number; shut?: number; closeBath?: number; rep?: number };
   /** 特殊效果 */
-  special?: "raise" | "letgo" | "promote" | "delay" | "prep" | "inspect" | "fixLabel" | "confess" | "denyLabel";
+  special?: "declineFix" | "declineEase" | "declineIgnore" | "raise" | "letgo" | "promote" | "delay" | "prep" | "inspect" | "fixLabel" | "confess" | "denyLabel";
 }
 export interface HotelEventDef {
   id: string;
@@ -346,4 +348,21 @@ export const HOTEL_EVENTS: HotelEventDef[] = [
     ],
   },
 ];
+HOTEL_EVENTS.push(
+  {
+    id: "neighbor_dispute", icon: "🏘️", title: "鄰近旅館抗議源泉開發", text: "掘削沒出水，附近的旅館卻說你的工程影響了他們的湧出量。", defaultOption: "b",
+    options: [
+      { id: "a", label: "付補償金了事", hint: "2 天成本", costDays: 2 },
+      { id: "b", label: "置之不理", hint: "不花錢，30% 被提告（賠償 4 天成本、口碑 −）", costDays: 0, risk: { p: 0.3, fine: 4, rep: -5 } },
+    ],
+  },
+  {
+    id: "spring_decline", icon: "📉", title: "源泉湧出量衰退", text: "自有源泉的出水量變少了。", defaultOption: "c",
+    options: [
+      { id: "a", label: "補強工事", hint: "1.0 天成本，湧出量 +10%", costDays: 1, special: "declineFix" },
+      { id: "b", label: "降低使用（改加水加溫一半）", hint: "不花錢，避免繼續衰退", costDays: 0, special: "declineEase" },
+      { id: "c", label: "放著", hint: "不花錢，湧出量 −20%", costDays: 0, special: "declineIgnore" },
+    ],
+  },
+);
 export const EVENT_DEADLINE_DAYS = 2;

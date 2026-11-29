@@ -26,14 +26,13 @@ import { bookedByDay, newHotelDeep, roomCap, totalRooms } from "../../../../shar
 import { walletOf, credit, pay } from "../wallet";
 import { ensureP2, hotelDay, hotelOf, reconcileRooms } from "./hotelDaily";
 import { applyHotelOption } from "./hotelEventSim";
+import { geoAct } from "./hotelGeoSim";
 import { createRng, hash32 } from "../rng";
 import {
   ANALYSIS_COST,
   BATHS,
   COURSES,
   DISHES,
-  DRILL_COST,
-  DRILL_SUCCESS,
   FIRE_COST,
   LEASE_COST,
   MAX_SPRINGS,
@@ -129,26 +128,21 @@ export const hotelSim: DeepSim = {
     reconcileRooms(v, h);
     ensureP2(h, totalRooms(h), day);
     switch (action) {
-      case "leaseSpring":
-      case "drill": {
+      case "leaseSpring": {
         const springs = h.springs!;
         if (springs.length >= MAX_SPRINGS) return `源泉最多 ${MAX_SPRINGS} 條`;
         const allowed = SITE_SPRINGS[h.site];
-        const lease = action === "leaseSpring";
         const kind = String(args.kind ?? allowed[0]) as SpringKind;
-        if (lease && !allowed.includes(kind)) return "這個溫泉地沒有這種泉質";
-        const e = spend(s, v, lease ? LEASE_COST : DRILL_COST);
+        if (!allowed.includes(kind)) return "這個溫泉地沒有這種泉質";
+        const e = spend(s, v, LEASE_COST);
         if (e) return e;
-        if (lease) {
-          springs.push({ kind, flow: 60, mode: "flow", wear: 0, own: false });
-          return null;
-        }
-        const rng = createRng(hash32(hash32(s.seed ^ 0x5b17, day), springs.length * 977 + v.since));
-        const ok = rng.next() < DRILL_SUCCESS + (h.site === "beppu" ? 0.1 : 0);
-        if (ok) springs.push({ kind: allowed[rng.int(0, allowed.length - 1)]!, flow: rng.int(100, 220), mode: "flow", wear: 0, own: true });
-        addLog(s, "info", ok ? "♨️ 飯店：掘削成功，湧出了新的源泉！" : "♨️ 飯店：掘削沒有出水，費用白花了。");
+        springs.push({ kind, flow: 60, mode: "flow", wear: 0, own: false });
         return null;
       }
+      case "survey":
+      case "applyPermit":
+      case "drillAt":
+        return geoAct(s, v, h, action, args, day);
       case "setSpring": {
         const sp = h.springs![Number(args.i)];
         if (!sp) return "沒有這條源泉";

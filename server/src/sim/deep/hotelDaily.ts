@@ -34,6 +34,7 @@ import {
   type RoleId,
 } from "../../../../shared/src/game/deep/hotelSpa";
 import { analysisDue, bathCapHr, circFraction, complianceOf, spaScoreFor, wetBaths } from "../../../../shared/src/game/deep/hotelSpaRules";
+import { stepGeo } from "./hotelGeoSim";
 import { applyHotelOption, eventDef, newEvent, rollEvent } from "./hotelEventSim";
 import { createRng, hash32, type Rng } from "../rng";
 import { credit, pay } from "../wallet";
@@ -75,6 +76,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   const seed = hash32(hash32(s.seed ^ 0x4801, day), instHash(v, key));
   ensureP2(h, rooms, day);
   if (h.ev && h.ev.deadline <= day) applyHotelOption(s, v, h, eventDef(h.ev.id)?.defaultOption ?? "", day, seed, true);
+  const wellRev = stepGeo(s, v, h, day, seed, h.lic?.compliance ?? 90);
   const shutNow = (h.shut ?? 0) > day;
   for (const r of Object.keys(h.staff ?? {}) as RoleId[]) {
     const st = h.staff![r]!;
@@ -286,7 +288,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   addCost("fixed", fixedCostDay(h));
   addCost("variable", (TUNE.VAR_NIGHT2 + TUNE.UTIL_NIGHT) * soldRooms);
   if (h.rate.mode === "demand" && !h.manager) addCost("rms", TUNE.RMS_DAY);
-  const revenue = roomRev + mealRev + feeRev + dayVisitRev + privRev;
+  const revenue = roomRev + mealRev + feeRev + dayVisitRev + privRev + wellRev;
   h.stat.revenue += 0;
   if (h.manager) addCost("manager", revenue * TUNE.MANAGER_FEE);
   let cost = 0;
@@ -296,7 +298,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
     const id = rollEvent(h, seed, { day, dayCost: cost, cookCover: cv.cook, mealsServed: mealGuests > 0, water: h.water ?? 90, cond: h.cond, hasSprings: (h.springs?.length ?? 0) > 0, compliance: h.lic!.compliance });
     if (id) h.ev = newEvent(id, day);
   }
-  h.today2 = { dayVisit: Math.round(dayVisitRev), priv: Math.round(privRev), spaScore: Math.round(h.spaScore ?? 0), water: Math.round(h.water ?? 0), compliance: Math.round(h.lic!.compliance), staffCost: Math.round(costs.fixed ?? 0), cover: Object.fromEntries(Object.entries(cv).map(([k, x]) => [k, Math.round(x * 100) / 100])) };
+  h.today2 = { wellRev: Math.round(wellRev), dayVisit: Math.round(dayVisitRev), priv: Math.round(privRev), spaScore: Math.round(h.spaScore ?? 0), water: Math.round(h.water ?? 0), compliance: Math.round(h.lic!.compliance), staffCost: Math.round(costs.fixed ?? 0), cover: Object.fromEntries(Object.entries(cv).map(([k, x]) => [k, Math.round(x * 100) / 100])) };
 
   const adr = soldRooms > 0 ? roomRev / soldRooms : 0;
   const gop = revenue - cost;

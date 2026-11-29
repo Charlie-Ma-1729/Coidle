@@ -201,7 +201,7 @@ export function staffCostDay(h: HotelDeep, rooms = totalRooms(h)): number {
 export function facilityCostDay(h: HotelDeep): number {
   let sum = 0;
   for (const b of BATH_IDS) sum += (h.baths?.[b] ?? 0) * BATHS[b].run;
-  for (const s of h.springs ?? []) sum += 3_000 * SPRINGS[s.kind].wear * (1 + s.wear / 100) * (SPRINGS[s.kind].heat > 1 ? 1.2 : 1);
+  for (const s of h.springs ?? []) sum += 3_000 * SPRINGS[s.kind].wear * (1 + s.wear / 100) * (SPRINGS[s.kind].heat > 1 ? 1.2 : 1) * (s.temp === undefined ? 1 : 1 + Math.max(0, 42 - s.temp) / 40);
   return sum;
 }
 
