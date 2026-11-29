@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { GROUP_MIN_REVENUE, STARTER_QUESTS, type GState, type MallState } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
 import { energyOf, setEnergySalt } from "./sim/deep/energy";
+import { MONO, STRATEGIES, avg } from "./bots/energysweep";
 
 // 電力深度事業（第一期）整合：開辦 → 動作 → 逐日結算走事業自己的錢包、決定性、舊事業不受影響。
 
@@ -96,5 +97,26 @@ describe("電力深度事業（第一期）", () => {
     const cash = vOf(t).cash!;
     const u = act(t, "unitSell", { site: "s_kitashio", type: "solar", n: 1 });
     expect(vOf(u).cash!).toBeGreaterThan(cash);
+  });
+});
+
+describe("電力平衡（機器人掃描，第一期不變量 3、6）", () => {
+  it("各電源報酬接近（日淨利 ÷ 資本支出在 0.17%–0.30% 之間），回收天數都不低於 330 天", () => {
+    for (const c of MONO) {
+      const r = avg(c, 2, 540);
+      expect(r.roi, c.label).toBeGreaterThan(0.0017);
+      expect(r.roi, c.label).toBeLessThan(0.003);
+      expect(r.payback, c.label).toBeGreaterThan(330);
+    }
+  });
+  it("放置不是最優：不升級併網、不調度的日淨利 ≤ 認真經營的 70%", () => {
+    const by = (prefix: string) => avg(STRATEGIES.find((c) => c.label.startsWith(prefix))!, 2, 540);
+    const idle = by("idle: solar");
+    const diligent = by("diligent: +battery×2 arb");
+    expect(idle.net).toBeLessThanOrEqual(diligent.net * 0.7);
+    // 蓄電調度有用，但不是無腦必買：每單位資本的報酬沒有比不裝蓄電高出 20% 以上
+    const plain = by("diligent: solar×8 koga tier1 firm");
+    expect(diligent.roi).toBeLessThan(plain.roi * 1.2);
+    expect(by("idle battery").net).toBeLessThan(diligent.net);
   });
 });

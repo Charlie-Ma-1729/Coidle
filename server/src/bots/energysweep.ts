@@ -83,7 +83,8 @@ export function run(cfg: Cfg, seed: number, salt: number, days = 540, hook?: (e:
   const from = Math.floor(days / 2);
   for (let i = 0; i < days; i++) {
     const day = START_DAY + i;
-    if (i === 1 && !cfg.idle) for (const sc of cfg.sites) if (sc.battery) setDispatch(e, { site: sc.pool, mode: sc.battery.mode, curtailBelow: sc.battery.curtailBelow ?? 40 });
+    // 蓄電要等工程完成才存在；完成後一次設定調度模式（idle 配置不設，維持預設的閒置）
+    if (!cfg.idle) for (const sc of cfg.sites) if (sc.battery && e.sites.find((x) => x.id === sc.pool)?.battery?.mode === "idle" && sc.battery.mode !== "idle") setDispatch(e, { site: sc.pool, mode: sc.battery.mode, curtailBelow: sc.battery.curtailBelow ?? 40 });
     hook?.(e, env, day);
     const d = energyDaily(e, env, day);
     if (i >= from) {
@@ -148,5 +149,26 @@ if (process.argv[1]?.endsWith("energysweep.ts")) {
   for (const c of MONO) {
     const r = avg(c, seeds, days);
     console.log(`${r.label} | ${fmt(r.capex)} | ${fmt(r.net)} | ${fmt(r.revenue)} | ${(r.roi * 100).toFixed(3)} | ${fmt(r.payback)} | ${r.cv.toFixed(2)} | ${r.capture.toFixed(2)} | ${(r.curtailPct * 100).toFixed(1)}`);
+  }
+}
+
+// ───────── 策略比較（放置 vs 認真、蓄電、FIT）：node 直接跑 `strategies` ─────────
+export const STRATEGIES: Cfg[] = [
+  { label: "idle: solar×8 koga tier0 market（不升級、不調度）", rank: 3, sites: [{ pool: "s_koga", units: [{ type: "solar", n: 8 }] }] },
+  { label: "diligent: solar×8 koga tier1 firm", rank: 3, sites: [{ pool: "s_koga", units: [{ type: "solar", n: 8 }], tier: 1, firm: true }] },
+  { label: "diligent: +battery×2 arb", rank: 3, sites: [{ pool: "s_koga", units: [{ type: "solar", n: 8 }], tier: 1, firm: true, battery: { n: 2, mode: "arb", curtailBelow: 40 } }] },
+  { label: "diligent: +battery×2 shift", rank: 3, sites: [{ pool: "s_koga", units: [{ type: "solar", n: 8 }], tier: 1, firm: true, battery: { n: 2, mode: "shift", curtailBelow: 14 } }] },
+  { label: "idle battery×2 (mode idle)", rank: 3, idle: true, sites: [{ pool: "s_koga", units: [{ type: "solar", n: 8 }], tier: 1, firm: true, battery: { n: 2, mode: "idle" } }] },
+  { label: "solar×8 tier1 FIT", rank: 3, sites: [{ pool: "s_koga", units: [{ type: "solar", n: 8 }], tier: 1, route: "fit" }] },
+  { label: "solar×8 tier1 market non-firm", rank: 3, sites: [{ pool: "s_koga", units: [{ type: "solar", n: 8 }], tier: 1 }] },
+  { label: "brand yoen×8", rank: 3, sites: [{ pool: "s_koga", units: [{ type: "solar", n: 8, brand: "co:yoen_solar" }], tier: 1 }] },
+  { label: "brand mirai×8", rank: 3, sites: [{ pool: "s_koga", units: [{ type: "solar", n: 8, brand: "co:mirai_panel" }], tier: 1 }] },
+  { label: "offshore wind×4 tier2 (rank5)", rank: 5, sites: [{ pool: "s_offshore", units: [{ type: "wind", n: 4 }], tier: 2 }] },
+];
+if (process.argv[1]?.endsWith("energysweep.ts") && process.argv[4] === "strategies") {
+  console.log("# 策略比較");
+  for (const c of STRATEGIES) {
+    const r = avg(c, Number(process.argv[2] ?? 8), Number(process.argv[3] ?? 540));
+    console.log(`${r.label} | 資本 ${fmt(r.capex)} | 日淨利 ${fmt(r.net)} | 報酬 ${(r.roi * 100).toFixed(3)}%/日 | 回收 ${fmt(r.payback)} 天 | 捕獲 ${r.capture.toFixed(2)} | CV ${r.cv.toFixed(2)} | 棄電 ${(r.curtailPct * 100).toFixed(1)}%`);
   }
 }

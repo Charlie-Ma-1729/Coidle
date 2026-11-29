@@ -133,10 +133,10 @@ export const BALANCE = {
   unit: {
     solar: { capex: 4_000_000, kwhDay: 1500, opex: 6_000, deprDays: 480, build: 4 },
     wind: { capex: 11_000_000, kwhDay: 2000, opex: 10_000, deprDays: 480, build: 8 },
-    hydro: { capex: 11_000_000, kwhDay: 2400, opex: 7_000, deprDays: 600, build: 10 },
+    hydro: { capex: 12_000_000, kwhDay: 2400, opex: 7_000, deprDays: 600, build: 10 },
     geo: { capex: 14_000_000, kwhDay: 3600, opex: 14_000, deprDays: 420, build: 14 },
     bio: { capex: 8_000_000, kwhDay: 2880, opex: 9_000, deprDays: 360, build: 6 },
-    battery: { capex: 4_000_000, kwhDay: 0, opex: 1_500, deprDays: 240, build: 3 },
+    battery: { capex: 6_000_000, kwhDay: 0, opex: 1_500, deprDays: 240, build: 3 },
   } as Record<UnitType, UnitSpec>,
   /** 生質每組每小時最大發電、開機啟動費 */
   bioMaxH: 120,
@@ -144,7 +144,7 @@ export const BALANCE = {
   /** 蓄電：每組容量、最大功率（度／小時）、磨損（¥／度吞吐）、每循環劣化 */
   batCap: 1000,
   batPower: 250,
-  batWear: 1.2,
+  batWear: 2,
   batSohPerCycle: 0.0003,
   /** 併網上限（度／小時／場址）、工事費、排隊天數；非 firm 便宜 40% */
   gridCap: [500, 1200, 3000, 8000] as number[],

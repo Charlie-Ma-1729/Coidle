@@ -1,6 +1,6 @@
 # 事業深度計畫：電力與再生能源（`kind: "energy"`）
 
-> 狀態（2026-11-29）：**設計計畫，沒有任何實作**。目的：把階段 4 的「經濟模型骨架」（一條日公式：太陽能組數 × 日照 × 電價）補到 `group-world.md`「深度基準」A–H 要求的「至少商場的一半」。文件讀完就能開工；所有數字都是**暫定值**，每一組都寫了怎麼掃描調整（第 6 節）。
+> 狀態（2026-11-29）：**第一期（P1 模擬核心）已實作**（分支 `deep-energy`，見第 9 節「平衡紀錄與第一期交接」）；P2 之後仍是設計。原狀態：設計計畫。目的：把階段 4 的「經濟模型骨架」（一條日公式：太陽能組數 × 日照 × 電價）補到 `group-world.md`「深度基準」A–H 要求的「至少商場的一半」。文件讀完就能開工；所有數字都是**暫定值**，每一組都寫了怎麼掃描調整（第 6 節）。
 > 讀過的來源：`group-world.md`（深度基準、資金分配制）、`ventures-stage4.md`、`future-industries.md` ⑤ 與第 0／2 節、`shared/src/game/ventureSpecs.ts`（`ENERGY`、`powerPrice`、`PPA_PRICE`）、`ventureKit.ts`（shared／server）、`weather.ts`（`dayWeather`／`weatherAt`）、`tech.ts`（`t_bms`、`t_solar`、`t_esg`、`t_ev`、`t_storage`）、`ledger.ts dailyOverhead`、`market/stocks.ts`＋`market/signals.ts`、`equity.md` 原則 4、`roadmap-extensions.md` 不變量。
 > 命名範圍：事業內容的**場址、企業、廠牌全部虛構**，不點名真實地點與企業（股市標的 `瑞穂エナジー`、`ひかり再生エネルギー` 是遊戲內虛構集團，可以當世界觀角色出現）。日本制度（FIT／FIP、容量市場、非化石証書、環境アセス、小売電気事業者登録）貼近現實但簡化。
 
@@ -486,3 +486,48 @@ interface EnergySite {
 12. **（新增，來自 `fiction-world.md`）**：企業一律引用世界登記簿；登記簿 R0 要先於本計畫 P3，或 P3 先內建同形狀 `co:` 資料再改引用。文案走 OpenRouter 離線批次（B9）。
 13. **（新增，地理與擴張）**：登記總部限近畿圈、事業內容不限地點；距離分級、進入費、區域電價係數、50/60Hz 上限與擴張場址 6 項為暫定值，由 `energysweep.ts` 掃描；海外只預留 `country` 欄位。預設：起步與近畿外擴張都以 `distTier` 計價，遠地場址限 rank 門檻。
 14. **（新增，標案）**：政府標案 T1–T10 與入札資格 A–D 依各都道府縣各自計算（I 節）；預設：登記總部府縣起算 D、其他地方要先有場址運轉 30 天；等級線、預算上限與各案金額是暫定值，與標案文件的全服上限一起掃描。
+
+---
+
+## 9. 平衡紀錄與第一期交接（P1 模擬核心，2026-11-29）
+
+### 9.1 這期做了什麼（只動自己的檔案，沒碰框架檔）
+- **shared 純資料／純函式**（`shared/src/game/deep/`）：`energyTypes.ts`（型別、`BALANCE` 旋鈕）、`energyPool.ts`（場址 16、設備廠牌 9）、`energyPrice.ts`（逐小時電價、各電源逐小時發電、出力抑制、生質燃料價）、`energyCore.ts`（開辦、動作、每日結算）、`energy.ts`（`ENERGY_DEEP` 動作登記）。**重要**：`energyPrice／energyCore` 依賴 `ventureSpecs.powerPrice`，所以不能被 `deep/index.ts` 的靜態 import 鏈碰到（會循環）；`server`／`client` 用相對路徑 import（仿 `poolNews`）。
+- **server**（`server/src/sim/deep/energy.ts`）：`init` 建立 `v.deep.energy`、`daily` 走逐小時模擬並回傳 GDay、`act` 處理 6 個動作；金流全走 `sim/wallet`。沒有 `v.deep.energy` 的舊事業完全照舊（`daily` 直接回傳 base）。
+- **登記簿**（`companies/energy.ts`）：9 家設備廠牌 `co:`（陽炎ソーラー…地脈テクノ），每家都有 `kin` 連到既有上市集團，`validateRegistry` 通過。
+- **動作（`ventureAct`）**：`siteApply`、`unitBuild`（30/40/30 里程碑，錢不夠停工順延、不取消）、`gridApply`、`setRoute`（市場／FIT，FIT 鎖 360 天、現行價每季 −3% 有地板）、`setDispatch`（蓄電 idle／arb／shift、生質價差門檻）、`unitSell`（退 30%）。
+- **模擬**：`spotHourly`／`daHourly`（鴨子曲線、尖峰、世界誤差 ε ±6%）；太陽能（日出日落＋雲＋氣溫）、風力（月基準＋連續性＋颱風停機）、小水力（近 7 日雨量）、地熱（探勘成敗在申請時決定）、生質（可調度）、蓄電（RTE、SOH 劣化、磨損）；併網上限、non-firm 出力抑制、資本化折舊（日報有 `depr`，非現金）、人事／租金／保險／燃料。
+- **工具與測試**：`server/src/bots/energysweep.ts`（`npx tsx --tsconfig tsconfig.json server/src/bots/energysweep.ts 8 540 strategies`）、`shared/src/game/deep/energyCore.test.ts`、`server/src/energyDeep.test.ts`。
+
+### 9.2 A–H 對照（本期完成的打勾；其餘留給後續期）
+- A 日常決策：☑ 選址(1) ☑ 機組與廠牌(2) ☑ 電網併聯(3) ☑ 賣電制度 FIT／市場(4，FIP 留 P2) ☑ 蓄電調度(7) ☑ 生質調度(8) ☑ 拆除轉售(18)；☐ PPA、競標、避險、維護、地方關係、證書、容量拍賣、補助、供電、rankUp／研發、出力抑制應對（P2／P3）。
+- B 內容池：☑ 場址 16、廠牌 9（含登記簿 9 家）；☐ 買家、電網、政策、證書、燃料企業（P2／P3）。
+- C 成長：☐（`rank` 欄位與各 rank 的解鎖檢查已有，但 `rankUp` 與研發還沒做，P3）。
+- D 逐小時模擬：☑ D.1 電價、D.2 五電源＋蓄電、D.3 併網上限與出力抑制（抑制只對 non-firm、不能被蓄電吸收，事件選項留 P3）、D.5 世界鹽（見 9.4 的框架需求）。
+- E 事件、F 目標成就財報、G 畫面、H 連動：☐（本期不做）。
+
+### 9.3 平衡紀錄（`energysweep.ts`，8 種子 × 540 天，後半段穩定期；世界鹽固定）
+| 配置 | 資本支出 | 日淨利 | 報酬 %/日 | 回收天 | 捕獲價/均價 | 棄電 |
+|---|---|---|---|---|---|---|
+| 太陽能 ×8 古賀原 併網 tier1 | 34.1M | 79k | 0.233 | 429 | 0.90 | 10.9% |
+| 太陽能 ×4 北潮港屋頂 tier0 | 16.0M | 33k | 0.207 | 483 | 0.91 | 14.4% |
+| 風力 ×6 霧ヶ嶺 tier2 | 79.2M | 189k | 0.238 | 420 | 1.00 | 2.0% |
+| 小水力 ×3 碧水川 tier1 | 38.9M | 99k | 0.254 | 394 | 0.99 | 0 |
+| 地熱 ×2 湯ノ花 tier2（成功時） | 42.4M | 93k | 0.219 | 456 | 1.00 | 0 |
+| 生質 ×3 杉ノ森 tier1 | 26.4M | 70k | 0.264 | 379 | 1.04 | 0 |
+| 離岸風力 ×4 tier2（rank 5） | 78.3M | 148k | 0.189 | 530 | 1.00 | 2.0% |
+- **各電源報酬接近**：0.19–0.27 %/日（目標 0.24–0.32、±20%）：☑ 大致達成；整體略低於目標中心，所以最佳回收約 380–430 天、離岸／屋頂 480–530 天，**沒有任何配置 < 330 天**（測試把關）。地熱未計入 20–45% 探勘失敗，期望值略低於其他電源（高風險高報酬）。
+- **放置不是最優**（不變量 3）：不升級併網、不調度 ＝ 日淨利 43.7k，約為認真經營（併網 firm＋蓄電套利，112k）的 **39%**（≤ 70% ☑）；光是「沒升級併網」就棄電 38.6%（tier0 上限 500 度／小時）。
+- **蓄電調度**：套利 +蓄電 ×2：報酬 0.250 %/日，與不裝蓄電的 0.248 幾乎相同（沒有比較好的必買）；`shift` 模式 0.229；**裝了卻閒置** 0.184（比不裝還差）＝調度本身才是價值。蓄電容量單價 6M、磨損 ¥2／度吞吐是掃描後的結果（原 4M／¥1.2 的邊際報酬 0.37 %/日，太好）。
+- **廠牌**：陽炎 0.232、晴天 0.233、ミライ 0.252（便宜但劣化 2%／年；540 天內還看不出劣化的代價，第一期不再調，P3 加維護與故障後再看）。
+- **FIT 對市場**：同報酬（0.237 對 0.233），FIT 低波動；FIT 價每季遞減所以越晚鎖越吃虧——避險類工具（P2）才有意義，這期不調。
+- 單位數值（暫定）：太陽能 4M／組、風力 11M、小水力 12M、地熱 14M、生質 8M、蓄電 6M；生質燃料 ¥12.5–15／度。旋鈕全在 `BALANCE`。
+- 價格不變量測試：24 小時均價與 `powerPrice × (1+ε)` 差 < 3%（下限造成）、`ε` 360 天平均 < 0.5%、不同鹽價格不同。
+
+### 9.4 需要主對話決定／框架新增的事
+1. **世界鹽（worldSalt）的持久化**：目前 `server/src/sim/deep/energy.ts` 用 `COIDLE_ENERGY_SALT` 環境變數，沒設就用固定值（等於公開）。正式上線前需要框架在伺服器第一次啟動時用 `crypto.randomBytes` 產生、存進 DB（`MIGRATIONS` 尾端新增 key-value 表或 `world_meta`），並在 `MallService` 啟動時呼叫 `setEnergySalt(n)`（這個函式已匯出）；Overseer 不可外流。**這一點不補，水晶球風險（設計風險 #1）沒有解。**
+2. **舊 `ENERGY` 規格的資產（solar／battery／ppa）**：目前 `ventureOps` 仍可買舊資產，但有深度狀態的實例，`daily` **整個忽略**舊資產的結算（買了白花錢）。請框架：對 `v.deep?.energy` 存在的實例，在 `ventureOps` 擋掉 `assets`，或把 `ENERGY.assets` 清空（`ventureSpecs.ts` 不是我的檔案，且文件說「舊規格直接刪」）；`VenturePanel` 對電力要隱藏資產區塊。
+3. **折舊不進 `today.fixed`**：設計是折舊（非現金）進當日固定成本；`DeepSim.daily` 回傳的 `cost` 會被框架同時拿去 `credit` 現金，所以我只回傳現金成本、折舊放在 `GDay.m.depr` 與 `EnergyDeep.accProfit`。要讓日報／稅正確，需要框架提供「非現金成本」欄位（例如 `GDay.noncash?`）。
+4. **`deepFramework.test.ts` 的「shipped empty」斷言**（`expect(Object.keys(DEEP[k].actions)).toEqual([])`）會在任何事業登記動作後失敗——這是預期的（目前唯一的失敗測試，其餘 3 個相關測試檔通過）；請主對話改成只檢查「槽位存在」。
+5. **`ventureOps` 的 `rank` 與多開 rank 共用、`powerShare`、`dailyOverhead` 水電下限 0.55、`esgIdx`**：都是 P5，需要框架欄位；P1 不需要。
+6. **客戶端**：`GDay.m` 的指標只有 spec 的 `metrics`（gen／spot／sun／locked）會顯示；本期 `sun` 放的是容量因數、`locked` 為 0。P4 場景才會完整呈現 24 小時明細（`v.deep.energy.last.hours`）。

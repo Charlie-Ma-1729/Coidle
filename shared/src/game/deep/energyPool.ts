@@ -45,7 +45,7 @@ export const SITES: SiteDef[] = [
   { id: "s_satoyama", name: "里山ため池跡", area: "山地", node: "nanrei", allow: ["solar", "bio"], mult: {}, slots: 6, land: 800_000, lease: 800, permitDays: 10, oppose0: 35, rank: 1, desc: "便宜的山地，土砂災害風險高。" },
   { id: "s_kirigamine", name: "霧ヶ嶺ヒルズ山稜", area: "山稜", node: "hokushin", allow: ["wind"], mult: { wind: 1.25 }, slots: 6, land: 3_500_000, lease: 3_000, permitDays: 20, oppose0: 55, rank: 2, capexMult: 1.15, desc: "風況 A 的山稜，施工道路很貴。" },
   { id: "s_shiomi", name: "潮見灘護岸", area: "海岸", node: "hokushin", allow: ["wind", "solar"], mult: { wind: 1.1 }, slots: 5, land: 2_500_000, lease: 2_500, permitDays: 16, oppose0: 40, rank: 2, desc: "風況 B 的海岸，鹽害讓維護多花錢。" },
-  { id: "s_offshore", name: "灘外浮體式風力海域", area: "離岸", node: "hokushin", allow: ["wind"], mult: { wind: 1.45 }, slots: 4, land: 12_000_000, lease: 6_000, permitDays: 40, oppose0: 30, rank: 5, capexMult: 2.2, desc: "風況 S 的離岸海域，造價是陸上的兩倍以上。" },
+  { id: "s_offshore", name: "灘外浮體式風力海域", area: "離岸", node: "hokushin", allow: ["wind"], mult: { wind: 1.45 }, slots: 4, land: 12_000_000, lease: 6_000, permitDays: 40, oppose0: 30, rank: 5, capexMult: 1.5, desc: "風況 S 的離岸海域，造價是陸上的兩倍以上。" },
   { id: "s_aomizu", name: "碧水川第二用水路", area: "河川", node: "nanrei", allow: ["hydro"], mult: {}, slots: 3, land: 2_000_000, lease: 2_000, permitDays: 24, oppose0: 20, rank: 1, desc: "流量穩定的用水路，水利權許可要等。" },
   { id: "s_yukidoke", name: "雪解渓谷落差工", area: "河川", node: "nanrei", allow: ["hydro"], mult: {}, slots: 3, land: 2_400_000, lease: 2_000, permitDays: 28, oppose0: 25, rank: 2, hydroSeason: true, desc: "春融時水量大、冬天枯水。" },
   { id: "s_yunohana", name: "湯ノ花温泉郷熱水帯", area: "溫泉地", node: "nanrei", allow: ["geo"], mult: {}, slots: 2, land: 8_000_000, lease: 5_000, permitDays: 35, oppose0: 70, rank: 5, geology: 0.8, desc: "地質好，但溫泉旅館的反對聲浪極高。" },
@@ -73,8 +73,8 @@ export interface BrandDef {
 }
 
 export const BRANDS: BrandDef[] = [
-  { entity: "co:yoen_solar", types: ["solar"], capex: 1.25, out: 1.08, degrade: 0.004, fail: 0.8, lead: 1.0, note: "高效率單結晶，貴。" },
-  { entity: "co:mirai_panel", types: ["solar"], capex: 0.8, out: 0.93, degrade: 0.011, fail: 1.3, lead: 0.8, note: "便宜、劣化快。" },
+  { entity: "co:yoen_solar", types: ["solar"], capex: 1.15, out: 1.1, degrade: 0.004, fail: 0.8, lead: 1.0, note: "高效率單結晶，貴。" },
+  { entity: "co:mirai_panel", types: ["solar"], capex: 0.8, out: 0.93, degrade: 0.02, fail: 1.3, lead: 0.8, note: "便宜、劣化快。" },
   { entity: "co:seiten_kogyo", types: ["solar"], capex: 1.0, out: 1.0, degrade: 0.006, fail: 1.0, lead: 1.0, note: "均衡基準。" },
   { entity: "co:souran_wind", types: ["wind"], capex: 1.2, out: 1.12, degrade: 0.005, fail: 1.1, lead: 1.3, note: "大型高風況機，颱風停機門檻高。" },
   { entity: "co:kazamidori_heavy", types: ["wind"], capex: 0.95, out: 1.05, degrade: 0.007, fail: 0.9, lead: 1.0, note: "低風速型。" },
