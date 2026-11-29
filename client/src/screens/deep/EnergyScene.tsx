@@ -1,6 +1,7 @@
 // energy 的專屬畫面（第二期：24 小時價格與發電曲線、場址與機組、今日明細、合約與市場）。設計見 docs/venture-energy.md；框架見 docs/venture-deep-framework.md。
 // 送動作：run({ type: "ventureAct", kind: vkey, action: "…", args: {…} }, "已…")。
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
+import { EnergyMapView } from "./EnergyMapView";
 import { BUYERS, SITES, SITE_BY_ID, DEFAULT_BRAND, brandOf } from "../../../../shared/src/game/deep/energyPool";
 import { MAX_RANK, RANK_UP, fitPriceNow, ppaQuote, slotsUsed } from "../../../../shared/src/game/deep/energyCore";
 import { BALANCE, UNIT_NAME, type EnergyDay, type EnergyDeep, type EnergySite, type GenType, type UnitType } from "../../../../shared/src/game/deep/energyTypes";
@@ -47,6 +48,15 @@ const kwh = (x: number): string => `${Math.round(x).toLocaleString("en-US")} 度
 export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   const st = v.deep?.energy as EnergyDeep | undefined;
   const [pick, setPick] = useState<string>("");
+  const [tab, setTab] = useState<"map" | "report">("map");
+  const nowHour = (((s.tick * 300_000 + 9 * 3_600_000) % 86_400_000) / 3_600_000);
+  const [hourF, setHourF] = useState<number>(nowHour);
+  const [playing, setPlaying] = useState(true);
+  useEffect(() => {
+    if (!playing) return;
+    const id = setInterval(() => setHourF((x) => (x + 0.12) % 24), 100);
+    return () => clearInterval(id);
+  }, [playing]);
   const act = (action: string, args: Record<string, unknown>, ok: string) => run({ type: "ventureAct", kind: vkey, action, args }, ok);
   if (!st) return <Card title="⚡ 電廠"><p class="small dim">這間電力事業是舊版（沒有逐小時模擬），維持原本的簡易算法。</p></Card>;
   const day = dayOf(s);
@@ -59,8 +69,36 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
     const def = SITE_BY_ID[site.pool]!;
     return Math.round(BALANCE.unit[type].capex * (brandOf(DEFAULT_BRAND[type])?.capex ?? 1) * (def.capexMult ?? 1));
   };
+  const mapView = (
+    <Card title="🏭 發電場" right={<Chip tone="dim">{String(Math.floor(hourF)).padStart(2, "0")}:{String(Math.floor((hourF % 1) * 60)).padStart(2, "0")}・{d ? "重播昨日" : "預覽今日天氣"}</Chip>}>
+      <div class="stack">
+        <EnergyMapView sites={st.sites} last={st.last} today={day} hourF={hourF} />
+        <div class="row">
+          <Btn small kind="ghost" onClick={() => setPlaying(!playing)}>{playing ? "⏸ 暫停" : "▶ 播放"}</Btn>
+          <input type="range" min="0" max="23.9" step="0.1" value={hourF} style="flex:1" aria-label="一天中的時間" onInput={(ev) => { setPlaying(false); setHourF(Number((ev.currentTarget as HTMLInputElement).value)); }} />
+        </div>
+        <small class="dim">太陽能板依日照亮起、風車依風速轉動（颱風停機）、蓄電池充放電、電線光點顏色＝當小時電價（綠＜均價、黃≈、紅＞）。</small>
+      </div>
+    </Card>
+  );
   return (
     <>
+      {mapView}
+      <div class="row">
+        <Btn small kind={tab === "map" ? "primary" : "ghost"} onClick={() => setTab("map")}>概況</Btn>
+        <Btn small kind={tab === "report" ? "primary" : "ghost"} onClick={() => setTab("report")}>報表與設定</Btn>
+      </div>
+      {tab === "map" ? (
+        <Card title="⚡ 電廠" right={<Chip tone="cyan">{RANK_NAMES[st.rank] ?? "—"}（rank {st.rank}）</Chip>}>
+          <div class="kv-grid">
+            <div><small class="dim">事業現金</small><b>{money(cash)}</b></div>
+            <div><small class="dim">昨日發電</small><b>{d ? kwh(d.genTotal) : "—"}</b></div>
+            <div><small class="dim">昨日營收</small><b>{d ? money(d.revenue) : "—"}</b></div>
+            <div><small class="dim">電價</small><b>{d ? `¥${d.spotAvg.toFixed(1)}` : "—"}</b></div>
+          </div>
+          <small class="dim">場址、機組與合約的設定在「報表與設定」。</small>
+        </Card>
+      ) : (<>
       <Card title="⚡ 電廠" right={<Chip tone="cyan">{RANK_NAMES[st.rank] ?? "—"}（rank {st.rank}）</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -221,6 +259,7 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      </>)}
     </>
   );
 }
