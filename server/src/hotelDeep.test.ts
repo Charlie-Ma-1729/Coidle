@@ -69,7 +69,12 @@ describe("hotel deep, phase 1", () => {
     for (let i = 1; i <= 90; i++) {
       s = advanceTo(s, START + i * DAY);
       if (i === 30) s = act(s, "build", { room: "wayo", n: 2 });
-      if (i === 60) s = act(s, "demolish", { room: "single", n: 1 });
+      if (i === 60) {
+        // 有預約的房型不能拆（拆了會讓已收預約金的客人沒房）；沒預約的可以拆
+        const e = fails(s, { type: "ventureAct", kind: "hotel", action: "demolish", args: { room: "single", n: 1 } });
+        if (e) expect(e).toMatch(/已被預訂/);
+        else s = act(s, "demolish", { room: "single", n: 1 });
+      }
       const v = vOf(s);
       const h = hx(s);
       expect(h.escrow).toBeGreaterThanOrEqual(-0.5);

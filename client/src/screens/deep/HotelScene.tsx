@@ -1,7 +1,229 @@
-// hotel 的專屬畫面。設計見 docs/venture-hotel.md；框架見 docs/venture-deep-framework.md。歸「hotel」那個子對話所有。
-// 送動作：run({ type: "ventureAct", kind: vkey, action: "…", args: {…} }, "已…")。
+// hotel 的專屬畫面（第一期：收益管理）。設計見 docs/venture-hotel.md；框架見 docs/venture-deep-framework.md。歸「hotel」那個子對話所有。
+// 沒有深度狀態的舊飯店不顯示（回到共用面板）。送動作：run({ type: "ventureAct", kind: vkey, action, args }, "已…")。
+import { dayOfTick } from "@coidle/shared";
+import { Btn, Card, Chip, Field } from "../../components/ui";
+import { money } from "../../format";
+import { run } from "../../store";
+import {
+  BUILDABLE,
+  CHANNELS,
+  CHANNEL_IDS,
+  MEALS,
+  MEAL_IDS,
+  ROOM_TYPES,
+  SHIFTS,
+  SITES,
+  SITE_IDS,
+  type ChannelId,
+  type HotelDeep,
+  type MealId,
+  type RoomId,
+  type ShiftLevel,
+} from "../../../../shared/src/game/deep/hotelData";
+import { roomCap, totalRooms } from "../../../../shared/src/game/deep/hotelRules";
+import { buildCalendar, roomName } from "./HotelCalendar";
 import type { DeepSceneProps } from "./index";
 
-export function HotelScene(_props: DeepSceneProps) {
-  return null; // 還沒有場景：事業頁只顯示共用面板
+const pctText = (n: number): string => `${Math.round(n * 100)}%`;
+/** 改一個通路占比，差額由其他通路中最大的補（加總維持 100） */
+function rebalance(cur: Record<ChannelId, number>, c: ChannelId, to: number): Record<ChannelId, number> {
+  const next = { ...cur };
+  const want = Math.max(0, Math.min(100, Math.round(to) || 0));
+  let delta = want - cur[c];
+  next[c] = want;
+  const others = CHANNEL_IDS.filter((x) => x !== c).sort((x, y) => next[y] - next[x]);
+  for (const o of others) {
+    const take = delta > 0 ? Math.min(delta, next[o]) : delta;
+    next[o] -= take;
+    delta -= take;
+    if (delta === 0) break;
+  }
+  return next;
+}
+const TONE = { cheap: "#d9f0d0", ok: "transparent", pricey: "#f6d3d3" } as const;
+
+export function HotelScene({ s, v, vkey }: DeepSceneProps) {
+  const h = v.deep?.hotel as HotelDeep | undefined;
+  const act = (action: string, args: Record<string, unknown>, ok = "已更新") => run({ type: "ventureAct", kind: vkey, action, args }, ok);
+  if (!h) {
+    return (
+      <Card title="♨️ 升級為新版飯店">
+        <div class="stack">
+          <p class="small dim">這間飯店還是舊版：新版有預約日曆、收益管理、餐方案與通路。選一處溫泉地就升級（原有客房全部算雙床房）。</p>
+          <div class="row">
+            {SITE_IDS.map((id) => (
+              <Btn key={id} small onClick={() => act("chooseSite", { site: id }, "已升級")}>
+                {SITES[id].name}
+              </Btn>
+            ))}
+          </div>
+        </div>
+      </Card>
+    );
+  }
+  const today = dayOfTick(s.tick);
+  const cal = buildCalendar(h, today + 1);
+  const t = h.today;
+  const site = SITES[h.site];
+  const rooms = totalRooms(h);
+  const cap = roomCap(s.level, h.site);
+  const types = BUILDABLE.filter((r) => (h.rooms[r] ?? 0) > 0);
+  const fixedLeft = Math.max(1, (v.last?.cost ?? 1));
+  const buffer = Math.floor(((v.cash ?? 0) - h.escrow) / fixedLeft);
+  const opened = h.stat.nights > 0;
+  return (
+    <>
+      <Card title={`♨️ ${site.name}（${site.pref}）・${rooms} 間客房`} right={<Chip tone={buffer < 10 ? "red" : buffer < 30 ? "amber" : "green"}>緩衝 {buffer} 天</Chip>}>
+        <div class="stack">
+          <p class="small dim">{site.blurb}</p>
+          <div class="kv-grid">
+            <div><small class="dim">昨日住房率</small><b>{t ? pctText(t.occ) : "—"}</b></div>
+            <div><small class="dim">ADR（客房均價）</small><b>{t ? money(t.adr) : "—"}</b></div>
+            <div><small class="dim">RevPAR</small><b>{t ? money(t.revpar) : "—"}</b></div>
+            <div><small class="dim">TRevPAR（含餐）</small><b>{t ? money(t.trevpar) : "—"}</b></div>
+            <div><small class="dim">口碑評分</small><b>{h.rep.rating.toFixed(2)} ★</b></div>
+            <div><small class="dim">昨日取消／轉介他館</small><b>{t ? `${t.cancelled}／${t.walked}` : "—"}</b></div>
+            <div><small class="dim">預約金（負債）</small><b>{money(h.escrow)}</b></div>
+            <div><small class="dim">設備狀態</small><b>{Math.round(h.cond)}</b></div>
+          </div>
+          {!opened && (
+            <div class="row">
+              <Field label="還沒開張，可以換溫泉地" hint="換到遠的地方要付進入成本（開辦費×15%×距離）；開張後不能換">
+                <select value={h.site} onChange={(e) => act("chooseSite", { site: (e.target as HTMLSelectElement).value }, "已換溫泉地")}>
+                  {SITE_IDS.map((id) => (
+                    <option key={id} value={id}>{SITES[id].name}（距離 {SITES[id].dist}）</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      <Card title="📅 未來 14 天預約">
+        <div class="stack">
+          <div style="overflow-x:auto">
+            <table class="small" style="border-collapse:collapse;min-width:640px">
+              <thead>
+                <tr>
+                  <th style="text-align:left">房型</th>
+                  {cal.map((d) => (
+                    <th key={d.day} style={`padding:2px 4px;${d.off ? "color:#c05050" : ""}`}>{d.label}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {types.map((r) => (
+                  <tr key={r}>
+                    <td>{roomName(r)}（{h.rooms[r]}）</td>
+                    {cal.map((d) => {
+                      const c = d.cells.find((x) => x.room === r)!;
+                      return (
+                        <td key={d.day} title={`參考價 ${money(c.ref)}（×${c.ratio.toFixed(2)}）`} style={`text-align:center;padding:2px 4px;background:${TONE[c.advice]}`}>
+                          <div>{c.booked}/{c.cap}</div>
+                          <div class="dim">{Math.round(c.price / 100) / 10}k</div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+                <tr>
+                  <td>全館已訂</td>
+                  {cal.map((d) => (
+                    <td key={d.day} style="text-align:center">{pctText(d.share)}</td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small dim">綠底：已訂超過六成但價格低於參考價，可以漲；紅底：比同地區參考價貴 20% 以上，客人會跑。旺季與週末的參考價本身就比較高。</p>
+        </div>
+      </Card>
+
+      <Card title="📈 收益管理">
+        <div class="stack">
+          <div class="row">
+            <Field label="房價模式" hint="固定：不跟季節；季節：跟著參考價走；需求：再依預約進度浮動（每日系統費 ¥5,000）">
+              <select value={h.rate.mode} disabled={h.manager} onChange={(e) => act("setRates", { mode: (e.target as HTMLSelectElement).value })}>
+                <option value="fixed">固定</option>
+                <option value="season">季節調價</option>
+                <option value="demand">需求調價</option>
+              </select>
+            </Field>
+            {types.map((r) => (
+              <Field key={r} label={`${roomName(r)} 倍率`}>
+                <input type="number" min={0.7} max={1.5} step={0.05} value={h.rate.mult[r] ?? 1} disabled={h.manager} onChange={(e) => act("setRates", { mult: { [r]: Number((e.target as HTMLInputElement).value) } })} />
+              </Field>
+            ))}
+          </div>
+          <div class="row">
+            {types.map((r) => (
+              <Field key={r} label={`${roomName(r)} 餐方案`}>
+                <select value={h.plans[r] ?? "none"} onChange={(e) => act("setMealPlans", { plans: { [r]: (e.target as HTMLSelectElement).value as MealId } })}>
+                  {MEAL_IDS.map((m) => (
+                    <option key={m} value={m}>{MEALS[m].name}{MEALS[m].price > 0 ? `（+${money(MEALS[m].price)}/人）` : ""}</option>
+                  ))}
+                </select>
+              </Field>
+            ))}
+          </div>
+          <div class="row">
+            {CHANNEL_IDS.map((c) => (
+              <Field key={c} label={`${CHANNELS[c].name} %`} hint={CHANNELS[c].hint}>
+                <input type="number" min={0} max={100} step={5} value={h.channel[c]} onChange={(e) => act("setChannels", rebalance(h.channel, c, Number((e.target as HTMLInputElement).value)))} />
+              </Field>
+            ))}
+          </div>
+          <p class="small dim">改一格時，差額會自動由其他通路中占比最大的那格補上，加總永遠是 100。</p>
+          <div class="row">
+            <Field label="取消政策" hint="嚴格：取消留全額預約金但轉換率低；彈性相反">
+              <select value={h.policy.cancel} onChange={(e) => act("setPolicy", { cancel: (e.target as HTMLSelectElement).value })}>
+                <option value="flex">彈性</option>
+                <option value="std">標準</option>
+                <option value="strict">嚴格</option>
+              </select>
+            </Field>
+            <Field label="超賣 %" hint="賭取消；賭輸要轉介他館（付 1.2 倍房價＋口碑）">
+              <select value={h.policy.overbook} onChange={(e) => act("setPolicy", { overbook: Number((e.target as HTMLSelectElement).value) })}>
+                {[0, 5, 10, 15].map((n) => (
+                  <option key={n} value={n}>{n}%</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="排班強度" hint="精簡省人事但服務與整潔會掉">
+              <select value={h.shift} onChange={(e) => act("setShifts", { level: (e.target as HTMLSelectElement).value as ShiftLevel })}>
+                {(Object.keys(SHIFTS) as ShiftLevel[]).map((k) => (
+                  <option key={k} value={k}>{SHIFTS[k].name}</option>
+                ))}
+              </select>
+            </Field>
+            <Field label="維護計畫" hint="預防：每日花錢維持設備；事後：壞到 40 才大修（較貴、期間客人不滿）">
+              <select value={h.maintain} onChange={(e) => act("maintain", { mode: (e.target as HTMLSelectElement).value })}>
+                <option value="prevent">預防</option>
+                <option value="repair">事後</option>
+              </select>
+            </Field>
+          </div>
+          <div class="row">
+            <Btn small kind={h.manager ? "primary" : "ghost"} onClick={() => act("setManager", { on: !h.manager }, h.manager ? "已解除委任" : "已委任支配人")}>
+              {h.manager ? "✓ 委任支配人中（報酬 6% 營收，自動季節調價）" : "委任支配人（離線自動營運）"}
+            </Btn>
+          </div>
+        </div>
+      </Card>
+
+      <Card title="🏗️ 客房" right={<Chip>{rooms}／{cap} 間</Chip>}>
+        <div class="stack">
+          <div class="row">
+            {BUILDABLE.map((r: RoomId) => (
+              <Btn key={r} small disabled={rooms >= cap} onClick={() => act("build", { room: r, n: 1 }, `已新增${roomName(r)}`)}>
+                ＋{roomName(r)} {money(Math.round(ROOM_TYPES[r].cost * site.buildK))}
+              </Btn>
+            ))}
+          </div>
+          <p class="small dim">現有：{types.map((r) => `${roomName(r)} ${h.rooms[r]}`).join("、")}。錢從這個事業自己的現金出，不夠請先從集團撥款。拆除（掌權者）只退 30%。</p>
+        </div>
+      </Card>
+    </>
+  );
 }

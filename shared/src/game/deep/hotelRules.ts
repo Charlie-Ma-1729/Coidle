@@ -38,7 +38,7 @@ export function newHotelDeep(site: SiteId): HotelDeep {
     site,
     rooms: { ...STARTER_ROOMS },
     rate: { mode: "fixed", mult: {} },
-    plans: {},
+    plans: { single: "bkfst", twin: "bkfst" },
     channel: { ...DEFAULT_CHANNEL },
     policy: { cancel: "std", overbook: 0 },
     maintain: "repair",
@@ -140,7 +140,7 @@ export function segDemand(h: HotelDeep, seg: SegId, day: number, ctx: DemandCtx 
   const repMult = clamp(0.75 + 0.5 * ((h.rep.rating - 3) / 2), 0.6, 1.3);
   const chan = CHANNEL_IDS.reduce((a, c) => a + channelWeights(h, seg)[c], 0);
   const mgr = h.manager ? TUNE.MANAGER_EFF : 1;
-  return d.base * mixMult * season * cal * weather * size * repMult * condFactor(h.cond) * TUNE.CONV_POLICY[h.policy.cancel] * mgr * chan;
+  return d.base * site.vol * mixMult * season * cal * weather * size * repMult * condFactor(h.cond) * TUNE.CONV_POLICY[h.policy.cancel] * mgr * chan;
 }
 
 /** 餐方案契合度（客群對這個方案的需求倍率） */

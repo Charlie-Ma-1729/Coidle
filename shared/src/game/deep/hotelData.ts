@@ -28,20 +28,22 @@ export interface SiteDef {
   mix: Partial<Record<SegId, number>>;
   /** 月份偏好（旺季／淡季，疊在全國旅遊季上） */
   bias: Partial<Record<number, number>>;
+  /** 需求規模係數（平衡用：小鎮量大價低、都會近郊價高量少） */
+  vol: number;
   blurb: string;
 }
 
 export const SITES: Record<SiteId, SiteDef> = {
-  arima: { id: "arima", name: "有馬", pref: "兵庫縣", dist: 0, home: true, priceCoef: 1.08, buildK: 1.15, roomMax: 48, mix: { women: 25, couple: 25, biz: 10 }, bias: { 11: 1.1, 12: 1.05 }, blurb: "金泉・銀泉的老舖溫泉街，近關西都會，女子旅與情侶多（起步區）" },
-  kinosaki: { id: "kinosaki", name: "城崎", pref: "兵庫縣", dist: 0.5, home: true, priceCoef: 1, buildK: 1, roomMax: 44, mix: { couple: 25, women: 25, senior: 20, inbound: 10 }, bias: { 11: 1.35, 12: 1.3, 1: 1.2, 2: 1.1, 7: 0.85, 8: 0.9 }, blurb: "外湯巡遊的溫泉街，冬季蟹料理是主場、夏季偏淡（起步區）" },
-  shirahama: { id: "shirahama", name: "白濱", pref: "和歌山縣", dist: 0.5, home: true, priceCoef: 0.98, buildK: 0.95, roomMax: 64, mix: { family: 30, couple: 20, group: 15, inbound: 15 }, bias: { 7: 1.3, 8: 1.4, 12: 0.8, 1: 0.75, 2: 0.8 }, blurb: "海水浴場與海景露天風呂，夏旺冬淡、颱風敏感（起步區）" },
-  hakone: { id: "hakone", name: "箱根", pref: "神奈川縣", dist: 1.5, home: false, priceCoef: 1.1, buildK: 1.2, roomMax: 56, mix: { biz: 15, couple: 22, family: 18, inbound: 20 }, bias: { 11: 1.1, 5: 1.05 }, blurb: "近都會、交通方便，平穩，紅葉與連假旺" },
-  kusatsu: { id: "kusatsu", name: "草津", pref: "群馬縣", dist: 2, home: false, priceCoef: 1, buildK: 1, roomMax: 80, mix: { senior: 25, couple: 20, family: 15 }, bias: { 12: 1.2, 1: 1.25, 2: 1.2, 7: 1.1 }, blurb: "強酸性泉與湯畑，冬季旺、夏季涼爽小旺" },
-  beppu: { id: "beppu", name: "別府", pref: "大分縣", dist: 3, home: false, priceCoef: 0.92, buildK: 0.9, roomMax: 80, mix: { group: 25, family: 25, senior: 15 }, bias: { 3: 1.1, 10: 1.1 }, blurb: "多源泉、修學旅行，團客多、取消風險高" },
-  gero: { id: "gero", name: "下呂", pref: "岐阜縣", dist: 1.5, home: false, priceCoef: 0.97, buildK: 0.95, roomMax: 80, mix: { women: 30, family: 20, senior: 20, inbound: 3 }, bias: {}, blurb: "美肌泉，週末型需求、訪日客少" },
-  kinugawa: { id: "kinugawa", name: "鬼怒川", pref: "栃木縣", dist: 2, home: false, priceCoef: 0.88, buildK: 0.85, roomMax: 80, mix: { group: 35, senior: 25, family: 20 }, bias: {}, blurb: "團客型溫泉街，量大價低" },
-  yufuin: { id: "yufuin", name: "由布院", pref: "大分縣", dist: 3, home: false, priceCoef: 1.12, buildK: 1.1, roomMax: 40, mix: { women: 35, couple: 25, inbound: 15 }, bias: {}, blurb: "田園小街，單價高但房少" },
-  noboribetsu: { id: "noboribetsu", name: "登別", pref: "北海道", dist: 3, home: false, priceCoef: 1, buildK: 1.05, roomMax: 80, mix: { inbound: 28, family: 22, group: 18 }, bias: { 12: 1.15, 1: 1.2, 2: 1.2, 7: 0.9 }, blurb: "地獄谷與冬雪，訪日客多、交通斷絕風險高" },
+  arima: { id: "arima", vol: 0.97, name: "有馬", pref: "兵庫縣", dist: 0, home: true, priceCoef: 1.08, buildK: 1.15, roomMax: 48, mix: { women: 25, couple: 25, biz: 10 }, bias: { 11: 1.1, 12: 1.05 }, blurb: "金泉・銀泉的老舖溫泉街，近關西都會，女子旅與情侶多（起步區）" },
+  kinosaki: { id: "kinosaki", vol: 1, name: "城崎", pref: "兵庫縣", dist: 0.5, home: true, priceCoef: 1, buildK: 1, roomMax: 44, mix: { couple: 25, women: 25, senior: 20, inbound: 10 }, bias: { 11: 1.35, 12: 1.3, 1: 1.2, 2: 1.1, 7: 0.85, 8: 0.9 }, blurb: "外湯巡遊的溫泉街，冬季蟹料理是主場、夏季偏淡（起步區）" },
+  shirahama: { id: "shirahama", vol: 1.04, name: "白濱", pref: "和歌山縣", dist: 0.5, home: true, priceCoef: 0.98, buildK: 0.95, roomMax: 64, mix: { family: 30, couple: 20, group: 15, inbound: 15 }, bias: { 7: 1.3, 8: 1.4, 12: 0.8, 1: 0.75, 2: 0.8 }, blurb: "海水浴場與海景露天風呂，夏旺冬淡、颱風敏感（起步區）" },
+  hakone: { id: "hakone", vol: 0.96, name: "箱根", pref: "神奈川縣", dist: 1.5, home: false, priceCoef: 1.1, buildK: 1.2, roomMax: 56, mix: { biz: 15, couple: 22, family: 18, inbound: 20 }, bias: { 11: 1.1, 5: 1.05 }, blurb: "近都會、交通方便，平穩，紅葉與連假旺" },
+  kusatsu: { id: "kusatsu", vol: 1, name: "草津", pref: "群馬縣", dist: 2, home: false, priceCoef: 1, buildK: 1, roomMax: 80, mix: { senior: 25, couple: 20, family: 15 }, bias: { 12: 1.2, 1: 1.25, 2: 1.2, 7: 1.1 }, blurb: "強酸性泉與湯畑，冬季旺、夏季涼爽小旺" },
+  beppu: { id: "beppu", vol: 1.12, name: "別府", pref: "大分縣", dist: 3, home: false, priceCoef: 0.92, buildK: 0.9, roomMax: 80, mix: { group: 25, family: 25, senior: 15 }, bias: { 3: 1.1, 10: 1.1 }, blurb: "多源泉、修學旅行，團客多、取消風險高" },
+  gero: { id: "gero", vol: 1.06, name: "下呂", pref: "岐阜縣", dist: 1.5, home: false, priceCoef: 0.97, buildK: 0.95, roomMax: 80, mix: { women: 30, family: 20, senior: 20, inbound: 3 }, bias: {}, blurb: "美肌泉，週末型需求、訪日客少" },
+  kinugawa: { id: "kinugawa", vol: 1.2, name: "鬼怒川", pref: "栃木縣", dist: 2, home: false, priceCoef: 0.88, buildK: 0.85, roomMax: 80, mix: { group: 35, senior: 25, family: 20 }, bias: {}, blurb: "團客型溫泉街，量大價低" },
+  yufuin: { id: "yufuin", vol: 1.0, name: "由布院", pref: "大分縣", dist: 3, home: false, priceCoef: 1.12, buildK: 1.1, roomMax: 40, mix: { women: 35, couple: 25, inbound: 15 }, bias: {}, blurb: "田園小街，單價高但房少" },
+  noboribetsu: { id: "noboribetsu", vol: 1.08, name: "登別", pref: "北海道", dist: 3, home: false, priceCoef: 1, buildK: 1.05, roomMax: 80, mix: { inbound: 28, family: 22, group: 18 }, bias: { 12: 1.15, 1: 1.2, 2: 1.2, 7: 0.9 }, blurb: "地獄谷與冬雪，訪日客多、交通斷絕風險高" },
 };
 export const SITE_IDS = Object.keys(SITES) as SiteId[];
 export const HOME_SITES: SiteId[] = ["arima", "kinosaki", "shirahama"];
@@ -103,7 +105,7 @@ export interface SegDef {
   aff: Record<ChannelId, number>;
 }
 export const SEGMENTS: Record<SegId, SegDef> = {
-  biz: { id: "biz", name: "商務出差", base: 1.5, party: [1, 1], nights: [1, 2], lead: [1, 6], guests: 1, seasonK: 0, sens: 1.3, cancel: 0.12, pref: { single: 0.45, twin: 0.4, wayo: 0.05, tatami: 0.1 }, meal: { none: 1, bkfst: 1.15, dinner: 0.7, kaiseki: 0.45, grand: 0.25 }, w: [0.25, 0.2, 0.1, 0.05, 0.25, 0.15], aff: { direct: 0.9, ota: 1, agent: 0.3, corp: 2 } },
+  biz: { id: "biz", name: "商務出差", base: 8, party: [1, 1], nights: [1, 2], lead: [1, 6], guests: 1, seasonK: 0, sens: 0.8, cancel: 0.12, pref: { single: 0.45, twin: 0.4, wayo: 0.05, tatami: 0.1 }, meal: { none: 1, bkfst: 1.15, dinner: 0.7, kaiseki: 0.45, grand: 0.25 }, w: [0.25, 0.2, 0.1, 0.05, 0.25, 0.15], aff: { direct: 0.9, ota: 1, agent: 0.3, corp: 2 } },
   couple: { id: "couple", name: "情侶・夫婦", base: 1.2, party: [1, 1], nights: [1, 2], lead: [7, 21], guests: 2, seasonK: 1, sens: 1, cancel: 0.08, pref: { wayo: 0.45, twin: 0.3, tatami: 0.2, single: 0.05 }, meal: { none: 0.8, bkfst: 0.9, dinner: 1.15, kaiseki: 1.2, grand: 0.95 }, w: [0.2, 0.15, 0.2, 0.3, 0.1, 0.05], aff: { direct: 1.2, ota: 1.1, agent: 0.6, corp: 0.2 } },
   family: { id: "family", name: "家族", base: 1, party: [1, 2], nights: [1, 2], lead: [14, 21], guests: 3.5, seasonK: 1.2, sens: 1.1, cancel: 0.1, pref: { tatami: 0.5, wayo: 0.3, twin: 0.15, single: 0.05 }, meal: { none: 0.75, bkfst: 0.85, dinner: 1.15, kaiseki: 1, grand: 0.7 }, w: [0.15, 0.15, 0.25, 0.2, 0.1, 0.15], aff: { direct: 1, ota: 1.1, agent: 0.9, corp: 0.2 } },
   senior: { id: "senior", name: "銀髮・湯治", base: 0.8, party: [1, 1], nights: [2, 4], lead: [14, 21], guests: 2, seasonK: 0.5, sens: 1, cancel: 0.06, pref: { tatami: 0.45, wayo: 0.3, twin: 0.2, single: 0.05 }, meal: { none: 0.7, bkfst: 0.8, dinner: 1.15, kaiseki: 1.1, grand: 0.9 }, w: [0.1, 0.2, 0.2, 0.35, 0.1, 0.05], aff: { direct: 0.8, ota: 0.8, agent: 1.6, corp: 0.2 } },
@@ -148,9 +150,9 @@ export interface MealDef {
 export const MEALS: Record<MealId, MealDef> = {
   none: { id: "none", name: "素泊まり（不含餐）", tier: 0, price: 0, foodRate: 0, labor: 0, score: 40 },
   bkfst: { id: "bkfst", name: "附早餐", tier: 1, price: 1_800, foodRate: 0.38, labor: 250, score: 58 },
-  dinner: { id: "dinner", name: "一泊二食（標準）", tier: 2, price: 8_500, foodRate: 0.42, labor: 1_100, score: 70 },
-  kaiseki: { id: "kaiseki", name: "一泊二食（會席）", tier: 3, price: 14_500, foodRate: 0.44, labor: 1_900, score: 82 },
-  grand: { id: "grand", name: "特選會席", tier: 4, price: 24_000, foodRate: 0.46, labor: 3_000, score: 92 },
+  dinner: { id: "dinner", name: "一泊二食（標準）", tier: 2, price: 8_500, foodRate: 0.42, labor: 1_600, score: 70 },
+  kaiseki: { id: "kaiseki", name: "一泊二食（會席）", tier: 3, price: 14_500, foodRate: 0.44, labor: 3_800, score: 82 },
+  grand: { id: "grand", name: "特選會席", tier: 4, price: 24_000, foodRate: 0.46, labor: 6_000, score: 92 },
 };
 export const MEAL_IDS = Object.keys(MEALS) as MealId[];
 
@@ -166,16 +168,16 @@ export const TRAVEL_SEASON: Record<number, number> = { 1: 1.3, 2: 0.9, 4: 1.1, 5
 /** 旋鈕（暫定） */
 export const TUNE = {
   /** 規模可見度指數：需求 ∝ (房數/6)^EXP */
-  SIZE_EXP: 0.85,
+  SIZE_EXP: 0.72,
   /** 預約金比例與取消費留成 */
   DEPOSIT: 0.3,
   RETAIN: { flex: 0, std: 0.5, strict: 1 } as Record<CancelPolicy, number>,
   CANCEL_POLICY: { flex: 1.25, std: 1, strict: 0.8 } as Record<CancelPolicy, number>,
   CONV_POLICY: { flex: 1.06, std: 1, strict: 0.9 } as Record<CancelPolicy, number>,
   /** 每間房每日固定人事（標準班表） */
-  STAFF_ROOM: 3_400,
+  STAFF_ROOM: 2_800,
   /** 每個住客間夜的變動成本（清掃、備品、洗滌） */
-  VAR_NIGHT: 1_900,
+  VAR_NIGHT: 2_300,
   /** 每間房每日水電與雜支（固定／變動） */
   UTIL_ROOM: 380,
   UTIL_NIGHT: 420,
@@ -192,7 +194,7 @@ export const TUNE = {
   COND_PREVENT: 1.4,
   /** 委任支配人：報酬占營收比、需求與服務打折 */
   MANAGER_FEE: 0.06,
-  MANAGER_EFF: 0.95,
+  MANAGER_EFF: 0.97,
   /** 需求模式的系統使用費（每日） */
   RMS_DAY: 5_000,
   /** 翻房退房轉介：付給他館的倍數 */
