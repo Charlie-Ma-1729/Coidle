@@ -1,8 +1,16 @@
 // energy 的深度模組（共用資料層）。設計見 docs/venture-energy.md；框架見 docs/venture-deep-framework.md。
-// 這個檔案歸「energy」那個子對話所有：內容池、公式、動作清單、型別都寫在這裡（或同資料夾下 energy 開頭的新檔）。
+// 這個檔案歸「energy」那個子對話所有。注意：只放動作清單與型別，**不要** import energyCore／energyPrice（它們依賴 ventureSpecs，
+// 而這個檔案在 ventureKit 的靜態 import 鏈上，會造成循環）；server／client 直接用相對路徑 import 核心。
 import type { DeepModule } from "./index";
 
 export const ENERGY_DEEP: DeepModule = {
   kind: "energy",
-  actions: {},
+  actions: {
+    siteApply: { label: "申請場址", scope: "ops" },
+    unitBuild: { label: "蓋機組／蓄電", scope: "ops" },
+    gridApply: { label: "電網併聯", scope: "ops" },
+    setRoute: { label: "賣電制度", scope: "fin" },
+    setDispatch: { label: "蓄電與生質調度", scope: "ops" },
+    unitSell: { label: "賣出機組", scope: "ops" },
+  },
 };
