@@ -196,7 +196,9 @@ export const OBJECTIVE_PLACEMENTS: Record<AdObjective, Partial<Record<AdsPlaceme
 // ───────── 暫定參數（掃描旋鈕） ─────────
 export const ADS_TUNE = {
   /** 每面運轉成本 ¥/天（× 版位 opMult） */
-  opCost: 9500,
+  opCost: 5000,
+  /** 全部版位基準 CPM 的倍率（掃描旋鈕） */
+  cpmScale: 1.5,
   studioCost: 30_000,
   /** 每個來客組平均幾個人 */
   peoplePerGroup: 2.3,

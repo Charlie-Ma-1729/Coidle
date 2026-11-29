@@ -91,7 +91,7 @@ export function quoteAlloc(a: AdsDeep, v: GState, alloc: Partial<Record<AdsPlace
     const imp = n * boardImpressions(p, groups, passers);
     const rate = rateOf(a, p.id) * line;
     imps += imp;
-    money1000 += imp * p.cpm * rate;
+    money1000 += imp * p.cpm * ADS_TUNE.cpmScale * rate;
     rateWeighted += imp * rate;
   }
   const cpm = imps > 0 ? (money1000 / imps) * counterMult : 0;
@@ -149,7 +149,7 @@ function makeLead(a: AdsDeep, v: GState, ad: (typeof ADVERTISERS)[number], day: 
   const want: AdLead["want"] = {};
   const perKind = budget / Math.max(1, picks.length);
   for (const p of picks) {
-    const fee = (boardImpressions(p, groups, passers) / 1000) * p.cpm;
+    const fee = (boardImpressions(p, groups, passers) / 1000) * p.cpm * ADS_TUNE.cpmScale;
     want[p.id] = Math.max(1, Math.min(6, Math.round(perKind / Math.max(1, fee))));
   }
   const termDays = AD_ORDER_DAYS[rng.int(0, AD_ORDER_DAYS.length - 1)]!;

@@ -1,6 +1,6 @@
 # 廣告媒體（電子看板網）深度設計：`kind: "ads"`
 
-> 狀態（2026-11-29）：**計畫文件，沒有任何實作**。目標是把階段 4 的骨架（`ventureSpecs.ts` 的 `ADS`：看板數＋製作室＋兩條報價，深度約商場的 10–15%）補到「至少商場一半」，逐項對照 `docs/group-world.md`「深度基準」A–H。
+> 狀態（2026-11-29）：**第一期已實作（第 9 節）**，其餘期數為計畫。目標是把階段 4 的骨架（`ventureSpecs.ts` 的 `ADS`：看板數＋製作室＋兩條報價，深度約商場的 10–15%）補到「至少商場一半」，逐項對照 `docs/group-world.md`「深度基準」A–H。
 > 所有**數字都是暫定值**，第 6 節說明怎麼用 `ventsweep3.ts`（新）與純函式掃描調整；調完的結論寫進 `docs/balance-report.md`。
 > 2026-11-29 更新：依 `docs/fiction-world.md`，廣告主內容池改為引用世界登記簿 entity、新增政治廣告與選舉日程（2.5）、文案離線生成。
 > 2026-11-29 更新（地理）：**只有集團與子公司的總部限制在近畿圈（總部預設大阪府）**；版位、廣告主與市場內容不限地區，起步在近畿圈、往外擴張要付距離與進入成本，海外是超大後期（只預留可選的 `country` 欄位）——見 2.6；政府標案與入札資格見 2.7。
@@ -574,3 +574,38 @@ npx tsx --tsconfig tsconfig.json server/src/bots/ventsweep3.ts ads 20 6 5000
 - 服務／API：`server/src/api/routes.ts`、`world/adNetwork.ts`（期 6）；管理室：加入「廣告」總覽與稽核 `note()`。
 - 畫面：`client/src/screens/AdsVenture.tsx`、`client/src/stage/adsmap.ts`、`AdsMapView.tsx`、`adsmap.test.ts`；`GroupHome.tsx` 的事業卡顯示本週曝光與下一個黃金檔。
 - 掃描與測試：`server/src/bots/ventsweep3.ts`、`adsDeep.test.ts`（決定性、追趕等價、守恆、上限）、`ui.test.tsx` 增加事業頁。
+
+## 9. 平衡紀錄與進度（2026-11-29 起）
+
+### 第一期（合約與版位）：已實作
+- 檔案：`shared/src/game/deep/adsData.ts`（12 版位、29 位廣告主、階段、公式、狀態型別）、`ads.ts`（動作登記＋嫌吵 fx）、`server/src/sim/deep/ads.ts`（日結算、候選案、合約、動作）、`client/src/screens/deep/AdsScene.tsx`、`world/companies/ads.ts`（4 家 `co:`）、`server/src/bots/adssweep.ts`、測試 `server/src/adsDeep.test.ts`、`AdsScene.test.tsx`。
+- **沒改 `ventureSpecs.ts`**：規格殼（`screens`／`studio` 資產、`rate`／`premium` 報價、4 則事件）原樣沿用；深度狀態在 `v.deep.ads`，其他 10 種版位用 `setBoard` 動作買賣（`screens` 與製作室仍走 `ventureOps`）。`rate`／`premium` 報價當「零售／形象」全域倍率，再乘每版位的 `rate` 動作。舊事業沒有 `deep.ads` 就照原公式；`upgrade` 動作可自願升級（不強制）。
+- 與設計文的差異（第一期簡化）：①媒體網階段由「媒體分＋商場等級」自動決定（升階費與 `stage` 動作留到第三期）；②媒體分改成每 1 萬次曝光 +1（原文「每百萬」會讓 M2 要 4,000 天）；③合約只分「固定檔費 `flat`」與「CPM 曝光保證 `cpm`（M3 起）」，沒有早／午／晚時段（第二期）；④政治廣告主（`pol:`）與 `traffic_safety` 留到第五期；⑤`adRep` 先是單實例（集團共用留到多開時）；⑥嫌吵 fx 用「深度算法 ÷ 規格算法」的比值疊上去，避免與規格內建的 6 面門檻重複計算（`fx` 拿不到店數，用 `4+3×等級` 估門檻）。
+- 價格接受度：合約每日收入上限 `cap = 預算 × priceFactor(加權刊例倍率) × 還價倍率`，所以刊例倍率高於約 ×1.2 會被預算砍。
+
+### 第一期掃描（`adssweep.ts 100 120 1`，暖機 100 天的 54 店商場，強制 Lv.8；單種子、暫定）
+`opCost` 9,500→5,000／面、全版位 CPM ×1.5（`ADS_TUNE.cpmScale`）後：
+
+| 策略 | 日淨利 | 回收（估） | 備註 |
+|---|---|---|---|
+| idle（只買 8 面不簽約） | −40k | ∞ | 沒有剩餘聯播（第二期補），所以放著是虧的 |
+| **balanced**（10 屏＋多種小版位＋M3 起 CPM 保證） | **+166k** | ~300 天 | 含升階前的爬坡期 |
+| balanced-flat（全用固定檔費） | +177k | ~290 天 | CPM 保證在第一期略不划算（價格 +6% 抵不過上限 1.25×0.9） |
+| greedy-1.0（16 屏、不加價） | +129k | ~480 天 | 口碑與滿意度低（麻痺） |
+| overbuild（全版位全滿） | +64k | ~1,700 天 | 多買遞減成立 |
+| entrance-only／kiosk-only | +9k／+39k | 2,290／413 天 | 單押不穩賺（互動機要等 QR 技術，第三期） |
+| rate1.5 | −59k | ∞ | 全面漲價不是最優（預算被砍），符合設計 |
+
+**未達成／待辦**：設計文的 `idle` 應 >0（第二期剩餘聯播）；回收天數目標 150–200 天，目前 ~290–300（含爬坡），待第二期加黃金檔競標與審稿後再掃一輪；`balanced` 與 `balanced-flat` 差距在 CPM 保證補償（欠量）尚未壓力測試；只跑了 1 個種子。
+
+### A–H 對照（第一期完成的項目打勾）
+- A 日常決策：✅ #1 買賣版位（`screens` 走 ventureOps、其餘 `setBoard`）、#2 簽約、#3 還價（M2）、#4 婉拒、#5 刊例倍率（每版位）、#10 續約（含加價、讓位）、#11 撤檔（違約金 30%）；其餘留待後續期。
+- B 內容池：✅ B-1 廣告主 29 家（首批 30 家去掉 `pol:` 交通安全協會）、B-3 版位 12 種；B-2／B-4／B-5／B-6 未做。
+- C 成長線：△ C-1 階段 M1–M5 自動升階（無升階費）、C-3 口碑 `rep` 與等級名稱；技術樹未做。
+- D 每日模擬：△ 步驟 1（景氣與產業週期）、2（候選案）、4（曝光、麻痺、天氣）、7（結算、滿意度、欠量補償）；排檔競標、疲勞、歸因未做。
+- E 事件：未做（沿用規格殼的 4 則）。F 目標成就／日報：△ 日報指標（曝光、保證、飽和度、嫌吵）已進 `GDay.m`。G 畫面：△ 收件匣＋合約＋版位列表（`AdsScene.tsx`），地圖與檔期表是第三期。H 連動：✅ H-4 嫌吵 → 在地客流（上限 −4%）。
+
+### 框架需求（需要主對話處理）
+1. `shared/src/game/deep/index.ts` 沒有匯出各事業的資料檔；目前 server／client 用相對路徑 `../../../../shared/src/game/deep/adsData` 引入。請在 `deep/index.ts` 加 `export * from "./adsData"`（其他事業同理），之後我改成 `@coidle/shared`。
+2. `server/src/deepFramework.test.ts` 第一個測試斷言四個事業的 `actions` 都是空的，ads 已有動作會讓它失敗（預期內）；請主對話改成只檢查有登記模組。
+3. `spec.activeLines` 只看 `assets.screens > 0`：只買其他版位、沒有天吊屏時不會出事件也不累積專精。若要改，需動規格或給 `DeepModule` 一個 `activeLines` 掛點。
