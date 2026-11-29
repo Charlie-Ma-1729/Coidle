@@ -127,4 +127,49 @@ describe("logistics deep venture (phase 1)", () => {
     const after = advanceTo(ignored, START + 2 * DAY);
     expect(lgOf(vOf(after))!.ev?.id).not.toBe("cargo_claim");
   });
+
+  it("zone management: bases cost money and need permits; hub, priority and permit applications work", () => {
+    let s = opened();
+    const c0 = vOf(s).cash!;
+    expect(failsAct(s, "base", { region: "kanto" })).toMatch(/許可 P4/);
+    expect(failsAct(s, "base", { region: "chugoku" })).toMatch(/沒有可跑/);
+    s = act(s, "base", { region: "chubu" });
+    expect(vOf(s).cash).toBe(c0 - 3_000_000);
+    expect(lgOf(vOf(s))!.bases).toEqual(["kinki", "chubu"]);
+    expect(lgOf(vOf(s))!.qual!.chubu!.grade).toBe("D");
+    expect(failsAct(s, "base", { region: "chubu" })).toMatch(/已經/);
+    s = act(s, "route", { id: "r_karuizawa", open: true });
+    expect(failsAct(s, "base", { region: "chubu", close: true })).toMatch(/路線|重心/);
+    s = act(s, "hub", { region: "chubu" });
+    expect(lgOf(vOf(s))!.region).toBe("chubu");
+    expect(failsAct(s, "hub", { region: "kanto" })).toMatch(/營業所/);
+    s = act(s, "zone", { region: "kinki", priority: 1.3 });
+    expect(lgOf(vOf(s))!.zonePri!.kinki).toBe(1.3);
+    expect(failsAct(s, "zone", { region: "kinki", priority: 3 })).toMatch(/優先度/);
+    // 許可：一階一階，要付費、等天數
+    expect(failsAct(s, "permit", { to: 5 })).toMatch(/一階/);
+    const c1 = vOf(s).cash!;
+    s = act(s, "permit", { to: 4 });
+    expect(vOf(s).cash).toBe(c1 - 12_000_000);
+    expect(failsAct(s, "permit", { to: 5 })).toMatch(/一階|申請中/);
+    const done = advanceTo(structuredClone(s), START + 7 * DAY);
+    expect(lgOf(vOf(done))!.permit).toBe(4);
+    expect(lgOf(vOf(done))!.permitUntil).toBeUndefined();
+    const t = act(done, "base", { region: "kanto" });
+    expect(lgOf(vOf(t))!.bases).toContain("kanto");
+  });
+
+  it("a regional route with a base earns from regional shippers", () => {
+    let s = opened();
+    s = act(s, "permit", { to: 4 });
+    s = advanceTo(s, START + 7 * DAY);
+    s = act(s, "base", { region: "kanto" });
+    s = act(s, "fleet", { id: "trucks", n: 4 });
+    s = act(s, "fleet", { id: "van", n: 3 });
+    s = act(s, "route", { id: "r_city", open: true });
+    s = act(s, "route", { id: "r_tama", open: true });
+    const after = advanceTo(s, START + 12 * DAY);
+    const routes = lgOf(vOf(after))!.today!.routes;
+    expect(routes.r_city?.p ?? 0).toBeGreaterThan(0);
+  });
 });

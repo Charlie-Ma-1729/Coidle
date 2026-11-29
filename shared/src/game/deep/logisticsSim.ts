@@ -154,7 +154,8 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   for (const sh of SHIPPERS) {
     if (!shipperUnlocked(st, sh)) continue;
     const shock = shipperShock(sh, inp.shocks);
-    for (const [rid, w] of sh.routes) {
+    const entries: [string, number][] = [...sh.routes, ...(sh.ext ?? []).map(([id, x]): [string, number] => [id, x * LG.extDemand])];
+    for (const [rid, w] of entries) {
       const route = ROUTE_BY_ID[rid];
       if (!route) continue;
       if (!st.routes[rid]?.open || !routeUnlocked(st, route)) continue;
@@ -166,7 +167,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
       // 價格 → 市占
       const p = priceOfRoute(v, st, rid);
       const pool = rivalPool(route, sh.tags, sh.priceSens, week);
-      let wp = repQ * priceWeight(p, sh.priceSens) * share;
+      let wp = repQ * priceWeight(p, sh.priceSens) * share * (route.group === st.region ? 1.05 : 1);
       if (p > LG.expensive * Math.max(1, pool.avgPrice) + 1e-9) wp *= LG.expensiveMult;
       const mine = wp / (wp + pool.total);
       const placedWant = want * mine;
@@ -188,7 +189,8 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
     for (const p of pools) if (canCarry(p.veh, j.route, j.tags)) bestFuel = Math.min(bestFuel, p.veh.fuel * (j.tags.includes("parcel") ? 1 : p.veh.bulk));
     j.net = bestFuel === Infinity ? -1 : j.fare / j.slots - bestFuel * fuel * j.route.dist;
   }
-  jobs.sort((a, b) => b.net - a.net || (a.route.id + a.sh.entity < b.route.id + b.sh.entity ? -1 : 1));
+  const pri = (j: Job): number => (st.zonePri?.[j.route.group] ?? 1) * (j.net > 0 ? j.net : j.net);
+  jobs.sort((a, b) => pri(b) - pri(a) || (a.route.id + a.sh.entity < b.route.id + b.sh.entity ? -1 : 1));
   let placedJobs = 0;
   let revenue = 0;
   let fuelCost = 0;
@@ -294,7 +296,8 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   const premium = gross * (insure === 2 ? 0.022 : insure === 1 ? 0.008 : 0);
   const expAcc = slotsUsed * LG.accidentPerSlot * (1 + ((c.weather?.hours.storm ?? 0) >= 6 ? 1 : 0) + ((c.weather?.temp ?? 15) <= 2 ? 1.5 : 0) + crew.fatigue / 100) * (st.policy.maint === "prevent" ? 0.65 : 1) * (st.tech?.includes("recorder") ? 0.85 : 1);
   const accCost = expAcc * LG.accidentCost * (insure === 2 ? 0.2 : insure === 1 ? 0.5 : 1);
-  const baseCost = labor + fixed + fuelCost + whCost;
+  const extraBases = st.bases.filter((b) => b !== "kinki").length;
+  const baseCost = labor + fixed + fuelCost + whCost + extraBases * 6000;
   let major = false;
   let majorCost = 0;
   const pMajor = LG.majorP * (1 + crew.fatigue / 100 + ((c.weather?.hours.storm ?? 0) >= 6 ? 1 : 0)) * (st.policy.maint === "prevent" ? 0.65 : 1) * Math.min(3, slotsUsed / 10);
@@ -303,7 +306,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
     majorCost = baseCost * LG.majorDays * (insure === 2 ? 0.2 : insure === 1 ? 0.5 : 1);
     notes.push(`重大事故，損失約 ¥${r0(majorCost).toLocaleString("en-US")}`);
   }
-  const cost = baseCost + premium + accCost + damagePaid + majorCost + multiLineFee(lines, gross);
+  const cost = baseCost + premium + accCost + damagePaid + majorCost + multiLineFee(lines, gross) + gross * Math.min(0.04, 0.01 * Math.max(0, st.bases.length - 2));
 
   // ── 後處理：士氣、疲勞、信用、累計
   const targetMorale = 55 + (wage - 1) * 120 - Math.max(0, crew.fatigue - 50) * 0.4;
@@ -313,6 +316,11 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   st.rep = clamp(st.rep + (punctualRep - st.rep) * 0.03 - timedLate * 0.02, 0, 100);
   st.score = st.score * 0.9 + pOn * 0.1;
   st.trips += placedJobs;
+  if (st.permitUntil && st.permitUntil.at <= day) {
+    st.permit = Math.max(st.permit, st.permitUntil.to);
+    notes.push(`許可 P${st.permitUntil.to} 核發了`);
+    delete st.permitUntil;
+  }
   if (st.down && st.down.until <= day) delete st.down;
   if (st.hedge && st.hedge.until <= day) delete st.hedge;
   if (st.fx && st.fx.until <= day) delete st.fx;

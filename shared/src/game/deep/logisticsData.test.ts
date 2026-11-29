@@ -69,3 +69,16 @@ describe("logistics content pool", () => {
     expect(LG.defaultPrice).toBeLessThanOrEqual(1.2);
   });
 });
+
+import { PERMITS, ZONES, ZONE_BY_ID } from "./logisticsData";
+describe("logistics zones and permits", () => {
+  it("extension routes exist and every region route can be reached from a shipper", () => {
+    for (const s of SHIPPERS) for (const [id] of s.ext ?? []) expect(ROUTE_BY_ID[id], `${s.entity}→${id}`).toBeDefined();
+    const demanded = new Set(SHIPPERS.flatMap((s) => [...s.routes, ...(s.ext ?? [])].map(([id]) => id)));
+    for (const r of ROUTES) if (r.group !== "trunk" && ZONE_BY_ID[r.group]!.permit > 0 && r.permit <= 6 && r.id !== "r_oshima") expect(demanded.has(r.id), r.id).toBe(true);
+  });
+  it("zones match the map regions and permits climb one step at a time", () => {
+    expect(ZONES.map((z) => z.id)).toEqual(["kinki", "chubu", "kanto", "tohoku", "kyushu", "hokkaido", "chugoku", "shikoku"]);
+    expect(PERMITS.map((p) => p.to)).toEqual([4, 5, 6, 7, 8]);
+  });
+});

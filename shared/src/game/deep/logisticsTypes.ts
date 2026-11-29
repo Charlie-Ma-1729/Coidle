@@ -34,6 +34,12 @@ export interface LogisticsExt {
   /** 營運重心與營業所（第 5 期才會有第二個區域；沒寫＝近畿） */
   region: string;
   bases: string[];
+  /** 各地方的營運優先度（派車時的權重 0.5–1.5；沒寫＝1） */
+  zonePri?: Record<string, number>;
+  /** 各地方的入札資格（第 5 期的政府標案用；開營業所時從 D 起算） */
+  qual?: Record<string, { grade: "A" | "B" | "C" | "D"; pts: number; since: number }>;
+  /** 申請中的許可：目標階與完成日 */
+  permitUntil?: { to: number; at: number };
   /** 許可階（第 1 期固定 3：一般貨物＋冷凍冷藏；第 4 期做申請流程） */
   permit: number;
   /** 路線設定：open 才有單；price＝這條線的報價倍率；floor＝每 slot 最低淨收入（低於不接） */

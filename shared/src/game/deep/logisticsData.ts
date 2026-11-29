@@ -185,6 +185,8 @@ export interface ShipperDef {
   cargo: string;
   /** 主要走的路線與權重（總和 1） */
   routes: [string, number][];
+  /** 往其他區域的需求（要在當地設營業所、路線開通才會出現；權重不計入 routes 的總和 1） */
+  ext?: [string, number][];
   /** 價格敏感度 β */
   priceSens: number;
   payDays: number;
@@ -195,24 +197,24 @@ const flat = {} as Partial<Record<number, number>>;
 export const SHIPPERS: ShipperDef[] = [
   { entity: "sup:sea_asaichi", baseJobs: 6, season: { 12: 1.3, 1: 0.85 }, tags: ["cold", "timed"], cargo: "fresh", routes: [["rk_osaka", 0.4], ["rk_hanshin", 0.3], ["rk_kyoto", 0.3]], priceSens: 1.0, payDays: 7, permit: 3, minRep: 0 },
   { entity: "sup:meat_maru", baseJobs: 5, season: { 12: 1.2 }, tags: ["cold"], cargo: "fresh", routes: [["rk_osaka", 0.4], ["rk_hanshin", 0.3], ["rk_wakayama", 0.3]], priceSens: 0.9, payDays: 7, permit: 3, minRep: 0 },
-  { entity: "sup:prod_market", baseJobs: 7, season: { 7: 1.2, 8: 1.2 }, tags: ["cold"], cargo: "fresh", routes: [["rk_osaka", 0.3], ["rk_nara", 0.3], ["rk_kyoto", 0.4]], priceSens: 1.1, payDays: 7, permit: 3, minRep: 0 },
-  { entity: "sup:prod_north", baseJobs: 5, season: { 7: 1.15, 8: 1.15, 10: 1.1 }, tags: ["cold", "heavy"], cargo: "fresh", routes: [["r_nagoya", 0.6], ["rk_kyoto", 0.4]], priceSens: 1.2, payDays: 14, permit: 3, minRep: 30 },
+  { entity: "sup:prod_market", baseJobs: 7, season: { 7: 1.2, 8: 1.2 }, tags: ["cold"], cargo: "fresh", routes: [["rk_osaka", 0.3], ["rk_nara", 0.3], ["rk_kyoto", 0.4]], ext: [["r_karuizawa", 0.2]], priceSens: 1.1, payDays: 7, permit: 3, minRep: 0 },
+  { entity: "sup:prod_north", baseJobs: 5, season: { 7: 1.15, 8: 1.15, 10: 1.1 }, tags: ["cold", "heavy"], cargo: "fresh", routes: [["r_nagoya", 0.6], ["rk_kyoto", 0.4]], ext: [["r_niigata", 0.5], ["r_karuizawa", 0.3]], priceSens: 1.2, payDays: 14, permit: 3, minRep: 30 },
   { entity: "sup:grain_yoneda", baseJobs: 4, season: flat, tags: [], cargo: "dry_food", routes: [["rk_hanshin", 0.4], ["rk_nara", 0.3], ["rk_osaka", 0.3]], priceSens: 1.3, payDays: 14, permit: 2, minRep: 0 },
   { entity: "sup:sweet_kanmi", baseJobs: 3, season: { 2: 1.8, 12: 1.5 }, tags: ["fragile"], cargo: "dry_food", routes: [["rk_osaka", 0.5], ["rk_kyoto", 0.5]], priceSens: 0.9, payDays: 14, permit: 2, minRep: 0 },
   { entity: "sup:drink_nada", baseJobs: 4, season: { 12: 1.6, 7: 1.2 }, tags: ["heavy"], cargo: "drinks", routes: [["rk_hanshin", 0.5], ["rk_bay", 0.3], ["r_nagoya", 0.2]], priceSens: 1.2, payDays: 14, permit: 2, minRep: 0 },
-  { entity: "g:asagiri_foods", family: "grain", baseJobs: 8, season: { 12: 1.3, 8: 1.1 }, tags: ["frozen"], cargo: "frozen_food", routes: [["r_nagoya", 0.4], ["rk_hanshin", 0.3], ["r_osaka", 0.2], ["r_night", 0.1]], priceSens: 1.4, payDays: 30, permit: 3, minRep: 45 },
-  { entity: "g:seiryu_beverage", family: "drinks", baseJobs: 6, season: { 7: 1.5, 8: 1.5, 6: 1.25, 12: 1.2 }, tags: ["heavy"], cargo: "drinks", routes: [["rk_osaka", 0.3], ["rk_hanshin", 0.3], ["rk_wakayama", 0.2], ["rk_nara", 0.2]], priceSens: 1.3, payDays: 14, permit: 2, minRep: 0 },
+  { entity: "g:asagiri_foods", family: "grain", baseJobs: 8, season: { 12: 1.3, 8: 1.1 }, tags: ["frozen"], cargo: "frozen_food", routes: [["r_nagoya", 0.4], ["rk_hanshin", 0.3], ["r_osaka", 0.2], ["r_night", 0.1]], ext: [["r_city", 0.3], ["r_saitama", 0.2], ["r_sendai", 0.25], ["r_tama", 0.2]], priceSens: 1.4, payDays: 30, permit: 3, minRep: 45 },
+  { entity: "g:seiryu_beverage", family: "drinks", baseJobs: 6, season: { 7: 1.5, 8: 1.5, 6: 1.25, 12: 1.2 }, tags: ["heavy"], cargo: "drinks", routes: [["rk_osaka", 0.3], ["rk_hanshin", 0.3], ["rk_wakayama", 0.2], ["rk_nara", 0.2]], ext: [["r_city", 0.3], ["r_chiba", 0.2], ["r_sendai", 0.2], ["r_hakone", 0.15]], priceSens: 1.3, payDays: 14, permit: 2, minRep: 0 },
   { entity: "g:shirasagi_pharma", family: "medical", baseJobs: 3, season: { 1: 1.2, 2: 1.2 }, tags: ["timed", "fragile"], cargo: "pharma", routes: [["rk_hanshin", 0.5], ["rk_kyoto", 0.5]], priceSens: 0.6, payDays: 30, permit: 3, minRep: 55 },
-  { entity: "g:shinkai_medical", family: "medical", baseJobs: 3, season: flat, tags: ["timed"], cargo: "pharma", routes: [["rk_osaka", 0.6], ["rk_hanshin", 0.4]], priceSens: 0.6, payDays: 30, permit: 3, minRep: 60 },
-  { entity: "g:midori_drug", family: "beauty", baseJobs: 4, season: { 3: 1.2, 9: 1.2 }, tags: ["parcel"], cargo: "daily", routes: [["rk_osaka", 0.4], ["rk_kyoto", 0.3], ["rk_nara", 0.3]], priceSens: 1.2, payDays: 14, permit: 4, minRep: 0 },
-  { entity: "g:hinata_retail", family: "goods", baseJobs: 8, season: { 12: 1.25 }, tags: ["parcel", "timed"], cargo: "daily", routes: [["rk_osaka", 0.4], ["rk_hanshin", 0.3], ["rk_wakayama", 0.3]], priceSens: 1.3, payDays: 14, permit: 4, minRep: 40 },
-  { entity: "co:shonan_ec", family: "goods", baseJobs: 9, season: { 12: 2.2, 11: 1.4, 6: 1.15 }, tags: ["parcel"], cargo: "daily", routes: [["rk_osaka", 0.4], ["r_osaka", 0.3], ["r_nagoya", 0.3]], priceSens: 1.5, payDays: 30, permit: 4, minRep: 0 },
-  { entity: "sup:tec_denki", baseJobs: 4, season: { 12: 1.2 }, tags: ["fragile"], cargo: "electronics", routes: [["rk_osaka", 0.6], ["rk_bay", 0.4]], priceSens: 0.9, payDays: 14, permit: 2, minRep: 0 },
-  { entity: "sup:cul_toriji", baseJobs: 3, season: { 4: 1.2, 12: 1.2 }, tags: [], cargo: "books", routes: [["rk_kyoto", 0.5], ["rk_osaka", 0.5]], priceSens: 1.2, payDays: 14, permit: 2, minRep: 0 },
-  { entity: "g:nanbu_steel", family: "goods", baseJobs: 3, season: flat, tags: ["heavy"], cargo: "heavy_goods", routes: [["rk_bay", 0.5], ["r_nagoya", 0.5]], priceSens: 1.4, payDays: 30, permit: 2, minRep: 0 },
+  { entity: "g:shinkai_medical", family: "medical", baseJobs: 3, season: flat, tags: ["timed"], cargo: "pharma", routes: [["rk_osaka", 0.6], ["rk_hanshin", 0.4]], ext: [["r_city", 0.4], ["r_tama", 0.3]], priceSens: 0.6, payDays: 30, permit: 3, minRep: 60 },
+  { entity: "g:midori_drug", family: "beauty", baseJobs: 4, season: { 3: 1.2, 9: 1.2 }, tags: ["parcel"], cargo: "daily", routes: [["rk_osaka", 0.4], ["rk_kyoto", 0.3], ["rk_nara", 0.3]], ext: [["r_city", 0.3], ["r_saitama", 0.3], ["r_chiba", 0.2]], priceSens: 1.2, payDays: 14, permit: 4, minRep: 0 },
+  { entity: "g:hinata_retail", family: "goods", baseJobs: 8, season: { 12: 1.25 }, tags: ["parcel", "timed"], cargo: "daily", routes: [["rk_osaka", 0.4], ["rk_hanshin", 0.3], ["rk_wakayama", 0.3]], ext: [["r_city", 0.3], ["r_tama", 0.3], ["r_saitama", 0.2]], priceSens: 1.3, payDays: 14, permit: 4, minRep: 40 },
+  { entity: "co:shonan_ec", family: "goods", baseJobs: 9, season: { 12: 2.2, 11: 1.4, 6: 1.15 }, tags: ["parcel"], cargo: "daily", routes: [["rk_osaka", 0.4], ["r_osaka", 0.3], ["r_nagoya", 0.3]], ext: [["r_city", 0.5], ["r_bay", 0.4], ["r_chiba", 0.3], ["r_tama", 0.3], ["r_nikko", 0.2]], priceSens: 1.5, payDays: 30, permit: 4, minRep: 0 },
+  { entity: "sup:tec_denki", baseJobs: 4, season: { 12: 1.2 }, tags: ["fragile"], cargo: "electronics", routes: [["rk_osaka", 0.6], ["rk_bay", 0.4]], ext: [["r_city", 0.3], ["r_saitama", 0.2]], priceSens: 0.9, payDays: 14, permit: 2, minRep: 0 },
+  { entity: "sup:cul_toriji", baseJobs: 3, season: { 4: 1.2, 12: 1.2 }, tags: [], cargo: "books", routes: [["rk_kyoto", 0.5], ["rk_osaka", 0.5]], ext: [["r_city", 0.4]], priceSens: 1.2, payDays: 14, permit: 2, minRep: 0 },
+  { entity: "g:nanbu_steel", family: "goods", baseJobs: 3, season: flat, tags: ["heavy"], cargo: "heavy_goods", routes: [["rk_bay", 0.5], ["r_nagoya", 0.5]], ext: [["r_sendai", 0.3], ["r_chiba", 0.2]], priceSens: 1.4, payDays: 30, permit: 2, minRep: 0 },
   { entity: "co:tomoe_moving", family: "goods", baseJobs: 3, season: { 3: 3, 4: 3 }, tags: [], cargo: "moving", routes: [["rk_osaka", 0.4], ["rk_hanshin", 0.3], ["rk_nara", 0.3]], priceSens: 1.0, payDays: 0, permit: 2, minRep: 0 },
-  { entity: "g:sorakoh_air", family: "goods", baseJobs: 4, season: flat, tags: ["timed"], cargo: "electronics", routes: [["rk_bay", 1]], priceSens: 0.8, payDays: 14, permit: 6, minRep: 70 },
-  { entity: "g:kaiyo_shipping", family: "goods", baseJobs: 5, season: flat, tags: ["heavy"], cargo: "heavy_goods", routes: [["rk_bay", 1]], priceSens: 1.1, payDays: 30, permit: 6, minRep: 70 },
+  { entity: "g:sorakoh_air", family: "goods", baseJobs: 4, season: flat, tags: ["timed"], cargo: "electronics", routes: [["rk_bay", 1]], ext: [["r_hiroshima", 0.3]], priceSens: 0.8, payDays: 14, permit: 6, minRep: 70 },
+  { entity: "g:kaiyo_shipping", family: "goods", baseJobs: 5, season: flat, tags: ["heavy"], cargo: "heavy_goods", routes: [["rk_bay", 1]], ext: [["r_hiroshima", 0.4], ["r_hokkaido", 0.4]], priceSens: 1.1, payDays: 30, permit: 6, minRep: 70 },
 ];
 export const SHIPPER_BY_ENTITY: Record<string, ShipperDef> = Object.fromEntries(SHIPPERS.map((s) => [s.entity, s]));
 
@@ -245,6 +247,8 @@ export const LOCAL_RIVAL_WEIGHT = 0.7;
 export const LG = {
   /** 全體貨主需求倍率（平衡旋鈕） */
   demand: 2.8,
+  /** 往其他區域的需求倍率（平衡旋鈕：遠地需求池小、競爭多） */
+  extDemand: 0.4,
   /** 全體運價倍率（平衡旋鈕） */
   fare: 0.85,
   /** 新路線的預設報價（放置玩家的預設策略，約是調過價的 6 成收益） */
@@ -303,3 +307,51 @@ export function rivalTariff(r: RivalDef, week: number): number {
   return base * r.tariffBias * (priceWarWeek(week) ? 0.87 : 1);
 }
 export const priceWarWeek = (week: number): boolean => u01(0x7a12, week) < 0.08;
+
+// ───────── 分區管理（§J、§C）：地方、營業所、許可階 ─────────
+export interface ZoneDef {
+  /** 地方 id（和共用地圖的八大地方 id 一致） */
+  id: string;
+  name: string;
+  /** 開營業所要的許可階；0＝目前沒有路線可以開 */
+  permit: number;
+  fee: number;
+  /** 營業所每日成本 */
+  daily: number;
+  /** 距離係數（路線表已含，這裡只給畫面顯示） */
+  dist: number;
+  /** 地圖上的據點（營業所圖釘位置） */
+  hub: { name: string; lon: number; lat: number };
+}
+export const ZONES: ZoneDef[] = [
+  { id: "kinki", name: "近畿", permit: 1, fee: 0, daily: 0, dist: 1, hub: { name: "大阪總部", lon: 135.5, lat: 34.7 } },
+  { id: "chubu", name: "中部", permit: 2, fee: 3_000_000, daily: 6000, dist: 1.3, hub: { name: "名古屋營業所", lon: 136.9, lat: 35.18 } },
+  { id: "kanto", name: "關東", permit: 4, fee: 4_000_000, daily: 6000, dist: 1.6, hub: { name: "東京營業所", lon: 139.7, lat: 35.7 } },
+  { id: "tohoku", name: "東北", permit: 5, fee: 4_000_000, daily: 6000, dist: 1.9, hub: { name: "仙台營業所", lon: 140.87, lat: 38.27 } },
+  { id: "kyushu", name: "九州沖繩", permit: 5, fee: 4_000_000, daily: 6000, dist: 1.9, hub: { name: "福岡營業所", lon: 130.4, lat: 33.6 } },
+  { id: "hokkaido", name: "北海道", permit: 5, fee: 5_000_000, daily: 6000, dist: 2.2, hub: { name: "札幌營業所", lon: 141.35, lat: 43.06 } },
+  { id: "chugoku", name: "中國", permit: 0, fee: 0, daily: 0, dist: 1.5, hub: { name: "廣島", lon: 132.46, lat: 34.4 } },
+  { id: "shikoku", name: "四國", permit: 0, fee: 0, daily: 0, dist: 1.5, hub: { name: "高松", lon: 134.05, lat: 34.34 } },
+];
+export const ZONE_BY_ID: Record<string, ZoneDef> = Object.fromEntries(ZONES.map((z) => [z.id, z]));
+/** 路線群（RouteGroup）對應的地方：幹線不屬於任何地方 */
+export const zoneOfRoute = (r: RouteDef): string | undefined => (r.group === "trunk" ? undefined : r.group);
+
+export interface PermitDef {
+  to: number;
+  name: string;
+  fee: number;
+  days: number;
+  minLevel: number;
+  minRep: number;
+  minTrips: number;
+}
+/** 許可階梯 P4–P8（P1–P3 開辦即有；第 1 期的簡化條件，之後再補專精與事故條件） */
+export const PERMITS: PermitDef[] = [
+  { to: 4, name: "宅配網（拠点間輸送）", fee: 12_000_000, days: 5, minLevel: 6, minRep: 0, minTrips: 0 },
+  { to: 5, name: "3PL・倉儲代行", fee: 25_000_000, days: 6, minLevel: 7, minRep: 70, minTrips: 0 },
+  { to: 6, name: "利用運送（フォワーダー）", fee: 40_000_000, days: 7, minLevel: 7, minRep: 80, minTrips: 20_000 },
+  { to: 7, name: "自動化物流", fee: 80_000_000, days: 9, minLevel: 9, minRep: 80, minTrips: 20_000 },
+  { to: 8, name: "無人配送・離島網路", fee: 150_000_000, days: 12, minLevel: 10, minRep: 80, minTrips: 20_000 },
+];
+export const MAX_BASES_FEE_CAP = 0.04;

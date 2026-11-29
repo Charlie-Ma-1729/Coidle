@@ -27,16 +27,27 @@ describe("LogisticsScene", () => {
     render(<Scene {...props(base())} />, container);
     expect(container.textContent).toContain("升級調度系統");
   });
-  it("shows routes, fleet and policy for an upgraded venture, and a pending event", () => {
+  it("shows tabs for routes, fleet, warehouses and policy for an upgraded venture, and a pending event", async () => {
     const v = base();
     const st = newLogistics();
     st.ev = { id: "cargo_claim", deadline: 99999 };
     v.deep = { logistics: st };
     render(<Scene {...props(v)} />, container);
-    const t = container.textContent ?? "";
-    expect(t).toContain("調度室");
-    expect(t).toContain("大阪市內共同配送");
-    expect(t).toContain("冷凍冷藏車");
-    expect(t).toContain("貨主提出貨損索賠");
+    const text = () => container.textContent ?? "";
+    const go = async (label: string) => {
+      const b = [...container.querySelectorAll("button")].find((x) => x.textContent === label) as HTMLButtonElement;
+      b.click();
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    expect(text()).toContain("調度室");
+    expect(text()).toContain("貨主提出貨損索賠");
+    await go("路線");
+    expect(text()).toContain("大阪市內共同配送");
+    await go("車隊");
+    expect(text()).toContain("冷凍冷藏車");
+    await go("倉庫");
+    expect(text()).toContain("常溫倉庫");
+    await go("排班與保險");
+    expect(text()).toContain("預防保養");
   });
 });
