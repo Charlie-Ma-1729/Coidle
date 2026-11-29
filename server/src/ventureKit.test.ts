@@ -48,6 +48,7 @@ const fails = (s: MallState, c: Command): string | null => {
 };
 const withGroup = (): MallState => apply(mk(), { type: "foundGroup", name: "測試集團" });
 const KINDS = ["logistics", "ads", "hotel", "energy"] as const;
+const vOf = (s: MallState, key: string): GState => (s.ventures as Record<string, GState>)[key]!;
 const cashOf = (s: MallState, key: string): number => (s.ventures as Record<string, GState>)[key]!.cash!;
 /** 開辦後由集團撥 5 億到事業自己的現金（分配制） */
 const fund = (s: MallState, key: string, amount = 500_000_000): MallState => apply(s, { type: "groupTransfer", from: "mall", to: key, amount });
@@ -81,21 +82,22 @@ describe("buying and selling assets", () => {
       const spec = SPECS[kind]!;
       const s = fund(apply(withGroup(), { type: "foundVenture", kind }), kind);
       const a = spec.assets[0]!;
+      const have = (s.ventures as Record<string, GState>)[kind]!.assets[a.id] ?? 0; // 飯店開辦就有起始客房（深度版）
       expect(fails(s, { type: "ventureOps", kind, assets: { [a.id]: a.max(s.level) + 1 } })).toMatch(/最多/);
       expect(fails(s, { type: "ventureOps", kind, assets: { nope: 1 } })).toMatch(/沒有這種資產/);
       expect(fails(s, { type: "ventureOps", kind, assets: { [a.id]: -1 } })).toMatch(/無效/);
       expect(fails(s, { type: "ventureOps", kind, prices: { nope: 1 } })).toMatch(/沒有這個報價/);
       expect(fails(s, { type: "ventureOps", kind, focus: "nope" })).toMatch(/專攻/);
-      const bought = apply(s, { type: "ventureOps", kind, assets: { [a.id]: 2 } });
+      const bought = apply(s, { type: "ventureOps", kind, assets: { [a.id]: have + 2 } });
       expect(cashOf(s, kind) - cashOf(bought, kind)).toBe(2 * a.cost);
       expect(bought.funds).toBe(s.funds); // 商場現金不動
-      const sold = apply(bought, { type: "ventureOps", kind, assets: { [a.id]: 0 } });
+      const sold = apply(bought, { type: "ventureOps", kind, assets: { [a.id]: have } });
       // 買了再賣一定虧（來回套利沒用）
       expect(cashOf(sold, kind)).toBeLessThan(cashOf(s, kind));
       expect(cashOf(sold, kind) - cashOf(bought, kind)).toBe(Math.round(2 * a.cost * a.refund));
       const poor = structuredClone(s);
       (poor.ventures as Record<string, GState>)[kind]!.cash = 10;
-      expect(fails(poor, { type: "ventureOps", kind, assets: { [a.id]: 1 } })).toMatch(/資金不足/);
+      expect(fails(poor, { type: "ventureOps", kind, assets: { [a.id]: have + 1 } })).toMatch(/資金不足/);
     }
   });
 });
@@ -118,6 +120,7 @@ describe("daily settlement", () => {
 
   it("nothing owned means nothing earned or spent, and no events", () => {
     for (const kind of KINDS) {
+      if (kind === "hotel") continue; // 飯店開辦就有起始客房（深度版），不是空的
       const s = apply(withGroup(), { type: "foundVenture", kind });
       const d = advanceTo(structuredClone(s), s.tick + 3 * DAY);
       const v = (d.ventures as Record<string, GState>)[kind]!;
@@ -301,11 +304,12 @@ describe("group funds: each venture has its own cash and P&L, the group moves mo
     const funded = fund(v, "hotel", 100_000_000);
     expect(funded.funds).toBe(v.funds - 100_000_000);
     expect(cashOf(funded, "hotel")).toBe(100_000_000);
-    const withAssets = apply(funded, { type: "ventureOps", kind: "hotel", assets: { rooms: 10 } });
+    const r0 = vOf(v, "hotel").assets.rooms ?? 0; // 開辦就有起始客房
+    const withAssets = apply(funded, { type: "ventureOps", kind: "hotel", assets: { rooms: r0 + 10 } });
     expect(withAssets.funds).toBe(funded.funds); // 商場現金不受影響
     expect(cashOf(withAssets, "hotel")).toBe(100_000_000 - 10 * SPECS.hotel!.assets[0]!.cost);
     // 沒有撥錢的事業買不起資產
-    expect(fails(v, { type: "ventureOps", kind: "hotel", assets: { rooms: 1 } })).toMatch(/資金不足/);
+    expect(fails(v, { type: "ventureOps", kind: "hotel", assets: { rooms: r0 + 1 } })).toMatch(/資金不足/);
   });
 
   it("transfers are zero-sum, validated, and a negative venture balance cannot send money out", () => {
@@ -351,7 +355,7 @@ describe("group funds: each venture has its own cash and P&L, the group moves mo
     delete legacy.group!.treasury;
     delete (legacy.ventures as Record<string, GState>).hotel!.cash;
     // 舊事業買資產直接動商場現金
-    const bought = apply(legacy, { type: "ventureOps", kind: "hotel", assets: { rooms: 2 } });
+    const bought = apply(legacy, { type: "ventureOps", kind: "hotel", assets: { rooms: (vOf(legacy, "hotel").assets.rooms ?? 0) + 2 } });
     expect(legacy.funds - bought.funds).toBe(2 * SPECS.hotel!.assets[0]!.cost);
     expect(fails(legacy, { type: "groupTransfer", from: "mall", to: "hotel", amount: 1 })).toMatch(/資金分配制/);
     const up = apply(legacy, { type: "upgradeGroupFunds" });

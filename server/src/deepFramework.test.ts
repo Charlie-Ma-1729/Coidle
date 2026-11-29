@@ -43,10 +43,9 @@ const install = (mod: Partial<DeepModule>, sim: DeepSim): void => {
 };
 
 describe("deep venture foundation", () => {
-  it("has a slot for each stage-4 venture, shipped empty so nothing changes yet", () => {
+  it("has a module and a server slot for each stage-4 venture", () => {
     for (const k of ["logistics", "ads", "hotel", "energy"]) {
       expect(DEEP[k]?.kind).toBe(k);
-      expect(Object.keys(DEEP[k]!.actions)).toEqual([]);
       expect(DEEP_SIM[k]).toBeDefined();
     }
     const s = opened("hotel");
@@ -88,6 +87,7 @@ describe("deep venture foundation", () => {
   });
 
   it("daily can reshape the day's numbers and is deterministic", () => {
+    install({}, { daily: (_s, _v, _k, _c, base) => base }); // 基準：只用規格公式
     const plain = advanceTo(structuredClone(opened("hotel")), START + 3 * DAY);
     install({}, { daily: (_s, _v, _k, _c, base) => ({ ...base, revenue: base.revenue + 1_000_000, m: { ...base.m, deep: 1 } }) });
     const a = advanceTo(structuredClone(opened("hotel")), START + 3 * DAY);
