@@ -368,7 +368,7 @@ export class StageScene {
     this.umbrellaSprites.clear();
     this.spritePool = [];
     this.fx.setWeather(this.weather.kind);
-    this.fx.build(plan, !!this.floor.outdoor);
+    this.fx.build(plan, !!this.floor.outdoor, !!this.floor.ground, this.floor.zoneId === "b1");
     this.syncShops();
 
     for (const room of plan.rooms) {

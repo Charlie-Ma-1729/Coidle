@@ -40,6 +40,12 @@ export class WeatherFx {
   private plan: FloorPlan | null = null;
   private outdoor = false;
   private areas: Rect[] = [];
+  /** 真的會淋到雨的區域（areas 的子集：中庭天窗不在內，除非是露天樓層） */
+  private rainAreas: Rect[] = [];
+  /** 這層有沒有直接接觸外面的天氣（露天或地面層） */
+  private wet = true;
+  /** 地下室：看不到外面的閃電 */
+  private underground = false;
   private time = 0;
   private lamp = 0;
   private nextFlash = Infinity;
@@ -62,21 +68,30 @@ export class WeatherFx {
   }
 
   /** 換樓層或版型改變：重新決定哪裡看得到天空 */
-  build(plan: FloorPlan, outdoor: boolean): void {
+  build(plan: FloorPlan, outdoor: boolean, ground = true, underground = false): void {
     this.plan = plan;
     this.outdoor = outdoor;
+    this.underground = underground;
+    // 只有露天樓層與地面層（街門）會被雨打到；地下室、樓上的車站通道／停車場口都在室內
+    this.wet = outdoor || ground;
     const W = plan.width * TILE;
     const H = plan.height * TILE;
-    if (outdoor) this.areas = [{ x: 0, y: 0, w: W, h: H }];
-    else {
-      // 中庭是貫穿的天井，雨會直接落進來；街門與車站口只有一小條
-      this.areas = [{ x: plan.atrium.x0 * TILE, y: TILE, w: (plan.atrium.x1 - plan.atrium.x0) * TILE, h: H - 2 * TILE }];
+    this.rainAreas = [];
+    if (outdoor) {
+      this.areas = [{ x: 0, y: 0, w: W, h: H }];
+      this.rainAreas = this.areas;
+    } else {
+      // 中庭天窗只透色罩與光束，不下雨絲（樓上還有樓層，雨淋不到）；街門與車站口只有一小條會淋雨
+      // 地下室沒有天窗：不畫色罩與光束
+      this.areas = underground ? [] : [{ x: plan.atrium.x0 * TILE, y: TILE, w: (plan.atrium.x1 - plan.atrium.x0) * TILE, h: H - 2 * TILE }];
       const lane = plan.corridors[plan.mainCorridor]!;
       for (const side of ["left", "right"] as const) {
         const kind = plan.ends[side];
-        if (kind === "street" || kind === "rail" || kind === "parking") {
+        if (this.wet && (kind === "street" || kind === "rail" || kind === "parking")) {
           const w = 3 * TILE;
-          this.areas.push({ x: side === "left" ? 0 : W - w, y: lane.y * TILE, w, h: lane.h * TILE });
+          const r = { x: side === "left" ? 0 : W - w, y: lane.y * TILE, w, h: lane.h * TILE };
+          this.areas.push(r);
+          this.rainAreas.push(r);
         }
       }
     }
@@ -113,7 +128,7 @@ export class WeatherFx {
 
     // 入口的積水：下雨天從外面帶進來的水
     this.puddles.clear();
-    if (this.kind === "rain" || this.kind === "storm") {
+    if (this.wet && (this.kind === "rain" || this.kind === "storm")) {
       for (const e of plan.entrances) {
         const px = e.at.x * TILE;
         const py = e.at.y * TILE + 10;
@@ -133,18 +148,18 @@ export class WeatherFx {
 
   /** 雨絲的數量隨天氣與效能調整；依各區域面積分配 */
   private syncDrops(): void {
-    const total = dropCount(this.kind, this.perf, this.outdoor);
+    const total = this.rainAreas.length ? dropCount(this.kind, this.perf, this.outdoor) : 0;
     const cfg = FX[this.kind];
     // 先清掉不再需要的
     while (this.drops.length > total) this.drops.pop()!.s.destroy();
-    const totalArea = this.areas.reduce((a, r) => a + r.w * r.h, 0) || 1;
+    const totalArea = this.rainAreas.reduce((a, r) => a + r.w * r.h, 0) || 1;
     const pick = (): Rect => {
       let t = this.rnd() * totalArea;
-      for (const a of this.areas) {
+      for (const a of this.rainAreas) {
         t -= a.w * a.h;
         if (t <= 0) return a;
       }
-      return this.areas[0]!;
+      return this.rainAreas[0]!;
     };
     // 區域變了或天氣變了：全部重新分配
     for (const d of this.drops) this.place(d, pick(), true, cfg.speed);
@@ -206,7 +221,7 @@ export class WeatherFx {
     }
 
     // 閃電
-    if (cfg.flash) {
+    if (cfg.flash && !this.underground) {
       this.nextFlash -= dt;
       if (this.nextFlash <= 0) {
         this.nextFlash = nextFlashDelay(this.kind, this.rnd());
