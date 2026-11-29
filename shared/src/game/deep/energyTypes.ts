@@ -7,7 +7,7 @@ export const GEN_TYPES: GenType[] = ["solar", "wind", "hydro", "geo", "bio"];
 export const UNIT_NAME: Record<UnitType, string> = { solar: "太陽能", wind: "風力", hydro: "小水力", geo: "地熱", bio: "生質", battery: "蓄電" };
 
 export type GridTier = 0 | 1 | 2 | 3;
-export type Route = "market" | "fit";
+export type Route = "market" | "fit" | "fip";
 export type BatteryMode = "idle" | "arb" | "shift";
 
 /** 一組同廠牌的機組（發電） */
@@ -62,6 +62,11 @@ export interface EnergySite {
   grid: { tier: GridTier; firm: boolean; pending?: { tier: GridTier; firm: boolean; ready: number } };
   route: Route;
   fit?: { prices: Partial<Record<GenType, number>>; until: number };
+  /** FIP：基準價（鎖定 360 天）；市價低於基準時補差額，高於基準不補 */
+  fip?: { ref: Partial<Record<GenType, number>>; until: number };
+  /** 送電到另一個電力管內（跨區賣電，受連系線容量與周波數變換限制）；沒有＝在地賣 */
+  dest?: string;
+  destSince?: number;
   /** 生質：價差（小時價 − 燃料）至少多少才開機 */
   bioMinMargin: number;
 }
@@ -79,7 +84,13 @@ export interface EnergyDay {
   day: number;
   gen: Partial<Record<GenType, number>>;
   genTotal: number;
-  sold: { market: number; fit: number };
+  sold: { market: number; fit: number; ppa?: number };
+  /** 營收分項（第二期） */
+  rev?: { market: number; fit: number; fip: number; ppa: number; da: number; imbalance: number };
+  /** 跨區送電：調整額（含費用）與輸送費 */
+  wheel?: { delta: number; fee: number; kwh: number };
+  /** 當日新發的非化石証書（度） */
+  certs?: number;
   curtailed: number;
   spotAvg: number;
   captureAvg: number;
@@ -95,6 +106,18 @@ export interface EnergyDay {
   hours: EnergyHour[];
 }
 
+/** PPA：與企業買家的長期購電契約（照發電量供電，price 固定） */
+export interface PpaContract {
+  id: string;
+  buyer: string;
+  site: string;
+  /** 占該場址發電量的比例 */
+  share: number;
+  price: number;
+  start: number;
+  end: number;
+}
+
 export interface EnergyDeep {
   v: 1;
   rank: number;
@@ -104,6 +127,15 @@ export interface EnergyDeep {
   accProfit: number;
   stats: { genKWh: number; revenue: number };
   last?: EnergyDay;
+  contracts?: PpaContract[];
+  /** 日前競標（常駐，沿用昨日設定）：把市場部分發電量的 share 以日前價賣出，價低於 floor 的小時不報 */
+  bid?: { share: number; floor: number };
+  /** 持有的非化石証書（度）與累計賣出 */
+  certs?: { held: number; sold: number };
+  /** 已付過進入費的縣 */
+  prefs?: string[];
+  /** 每個 rank 的升級日（紀錄） */
+  rankAt?: number[];
 }
 
 /** 價格曲線（供畫面與競標；日前價是「公開部分」，client 只拿得到昨日與今日） */
@@ -173,6 +205,20 @@ export const BALANCE = {
   windCal: 1,
   /** 出力抑制：glut×節點偏壓 ≥ 此值才會被下令 */
   curtailThreshold: 1.2,
+  /** FIP：每度平衡費、可簽 PPA 的場址占比上限、日前不平衡倍率、預報誤差幅度 */
+  fipBalanceFee: 0.6,
+  ppaMaxShare: 0.8,
+  imbalanceMult: 1.3,
+  daForecastErr: 0.1,
+  /** PPA 價格＝近 30 日均價 ×（電源捕獲係數）× 0.97 ×（1＋買家溢價） */
+  ppaDiscount: 0.99,
+  /** 日前競標手續費（每度） */
+  daFee: 0.15,
+  /** FIP 基準價 ＝ 當時 FIT 現行價 × 此倍率 */
+  fipRefMult: 1.1,
+  /** 非化石証書：每度價格區間（¥） */
+  certLow: 0.2,
+  certHigh: 0.5,
 } as const;
 
 /** 風力發電倍率的月基準（冬強夏弱，與太陽能互補） */

@@ -1,0 +1,37 @@
+// 暫時的示範頁（不提交）：用核心產生一個有多種電源的電力事業，掛上 EnergyScene 看動態場景。
+import { render } from "preact";
+import type { GState, PublicMallState, VentureSpec } from "@coidle/shared";
+import { energyDaily, initEnergyDeep, siteApply, unitBuild, setDispatch, gridApply, type EnergyEnv } from "../../shared/src/game/deep/energyCore";
+import { EnergyScene } from "./screens/deep/EnergyScene";
+import "./style.css";
+
+const START = Math.floor(Date.UTC(2027, 5, 14) / 86_400_000);
+let cash = 1e11;
+const env: EnergyEnv = { seed: 3, salt: 77, cash: () => cash, pay: (n) => void (cash -= n), credit: (n) => void (cash += n) };
+const e = initEnergyDeep();
+e.rank = 5;
+const q = new URLSearchParams(location.search);
+const sites: [string, [string, number][]][] = [
+  ["s_koga", [["solar", Number(q.get("solar") ?? 8)]]],
+  ["s_kirigamine", [["wind", 5]]],
+  ["s_aomizu", [["hydro", 3]]],
+  ["s_sugi", [["bio", 3]]],
+  ["s_yunohana", [["geo", 2]]],
+];
+const SIM = Number(q.get("sim") ?? 50);
+const n = Number(q.get("n") ?? 5);
+for (const [pool, units] of sites.slice(0, n)) {
+  siteApply(e, env, { pool }, START);
+  for (const [type, k] of units) unitBuild(e, env, { site: pool, type, n: k }, START);
+  gridApply(e, env, { site: pool, tier: 2, firm: true }, START);
+}
+e.sites[0] && unitBuild(e, env, { site: "s_koga", type: "battery", n: 2 }, START);
+for (let d = START; d < START + SIM; d++) {
+  energyDaily(e, env, d);
+  if (d === START + 20 && e.sites[0]?.battery) setDispatch(e, { site: "s_koga", mode: "arb", curtailBelow: 40 });
+}
+if (q.get("build")) unitBuild(e, env, { site: "s_koga", type: "solar", n: 2 }, START + SIM - 1);
+const v: GState = { since: 0, assets: {}, prices: {}, xp: {}, hist: [], profit: 0, cash, deep: { energy: e } };
+const day = START + SIM;
+const tick = (day * 86_400_000 - 9 * 3_600_000 + 12 * 3_600_000) / 300_000;
+render(<EnergyScene s={{ tick, level: 6, funds: 1e8 } as unknown as PublicMallState} spec={{} as VentureSpec} v={v} vkey="energy" />, document.getElementById("app")!);

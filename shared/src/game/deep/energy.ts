@@ -5,6 +5,8 @@ import type { DeepModule } from "./index";
 
 export const ENERGY_DEEP: DeepModule = {
   kind: "energy",
+  /** 有深度狀態的實例不能再用 ventureOps 買舊資產（框架：ventureKit.ts） */
+  lockLegacyAssets: true,
   actions: {
     siteApply: { label: "申請場址", scope: "ops" },
     unitBuild: { label: "蓋機組／蓄電", scope: "ops" },
@@ -12,5 +14,10 @@ export const ENERGY_DEEP: DeepModule = {
     setRoute: { label: "賣電制度", scope: "fin" },
     setDispatch: { label: "蓄電與生質調度", scope: "ops" },
     unitSell: { label: "賣出機組", scope: "ops" },
+    ppaSign: { label: "簽 PPA", scope: "fin" },
+    bidSet: { label: "日前競標", scope: "ops" },
+    certSell: { label: "賣出証書", scope: "fin" },
+    setDest: { label: "跨區送電", scope: "fin" },
+    rankUp: { label: "升級資格", scope: "fin" },
   },
 };

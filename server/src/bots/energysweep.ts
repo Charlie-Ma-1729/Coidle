@@ -1,7 +1,7 @@
 // 電力深度事業的平衡掃描（純函式，不需要整座商場）。設計見 docs/venture-energy.md 第 6 節。
 // 用法：npx tsx --tsconfig tsconfig.json server/src/bots/energysweep.ts [種子數=8] [天數=540]
 // 每組配置：先一次付清資本支出（不受資金限制），跑 N 天，看穩定期（後半段）的日淨利、報酬率與回收天數。
-import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setDispatch, setRoute, energyAssets, type EnergyEnv } from "../../../shared/src/game/deep/energyCore";
+import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setDispatch, setRoute, energyAssets, ppaSign, bidSet, certSell, type EnergyEnv } from "../../../shared/src/game/deep/energyCore";
 import type { BatteryMode, EnergyDeep, GenType, Route } from "../../../shared/src/game/deep/energyTypes";
 import { priceCurves } from "../../../shared/src/game/deep/energyPrice";
 
@@ -21,6 +21,8 @@ export interface Cfg {
   sites: SiteCfg[];
   /** 不做任何調度與選擇（蓄電閒置、市場價）：用來量「放置」 */
   idle?: boolean;
+  /** 每天呼叫（要等機組完工才能做的事：簽 PPA、競標、賣証書） */
+  later?: (e: EnergyDeep, env: EnergyEnv, day: number) => void;
 }
 
 export interface Result {
@@ -80,15 +82,18 @@ export function run(cfg: Cfg, seed: number, salt: number, days = 540, hook?: (e:
   let genSum = 0;
   let curSum = 0;
   let stable = 0;
+  let certRev = 0;
   const from = Math.floor(days / 2);
   for (let i = 0; i < days; i++) {
     const day = START_DAY + i;
     // 蓄電要等工程完成才存在；完成後一次設定調度模式（idle 配置不設，維持預設的閒置）
     if (!cfg.idle) for (const sc of cfg.sites) if (sc.battery && e.sites.find((x) => x.id === sc.pool)?.battery?.mode === "idle" && sc.battery.mode !== "idle") setDispatch(e, { site: sc.pool, mode: sc.battery.mode, curtailBelow: sc.battery.curtailBelow ?? 40 });
+    cfg.later?.(e, env, day);
     hook?.(e, env, day);
     const d = energyDaily(e, env, day);
     if (i >= from) {
       daily.push(d.revenue - d.cashCost);
+      certRev += 0;
       stable += d.revenue - d.cashCost;
       revSum += d.revenue;
       const out = d.hours.reduce((p, h) => p + h.out, 0);
@@ -170,5 +175,28 @@ if (process.argv[1]?.endsWith("energysweep.ts") && process.argv[4] === "strategi
   for (const c of STRATEGIES) {
     const r = avg(c, Number(process.argv[2] ?? 8), Number(process.argv[3] ?? 540));
     console.log(`${r.label} | 資本 ${fmt(r.capex)} | 日淨利 ${fmt(r.net)} | 報酬 ${(r.roi * 100).toFixed(3)}%/日 | 回收 ${fmt(r.payback)} 天 | 捕獲 ${r.capture.toFixed(2)} | CV ${r.cv.toFixed(2)} | 棄電 ${(r.curtailPct * 100).toFixed(1)}%`);
+  }
+}
+
+// ───────── 第二期：PPA、FIP、日前競標、証書 ─────────
+const base8 = { pool: "s_koga", units: [{ type: "solar" as const, n: 8 }], tier: 1 as const };
+const later = (f: (e: EnergyDeep, env: EnergyEnv, day: number) => void): Cfg["later"] => f;
+export const P2: Cfg[] = [
+  { label: "P2 基準：solar×8 tier1 市場", rank: 4, sites: [base8] },
+  { label: "P2 PPA 50%（鐵道 A 級）", rank: 4, sites: [base8], later: later((e, _env, day) => { if (!e.contracts?.length && e.sites[0]!.units.length) ppaSign(e, { site: "s_koga", buyer: "g:hokurei_rail", share: 0.5, term: 360 }, day); }) },
+  { label: "P2 PPA 80%（兩份）", rank: 4, sites: [base8], later: later((e, _env, day) => { if (!e.contracts?.length && e.sites[0]!.units.length) { ppaSign(e, { site: "s_koga", buyer: "g:hokurei_rail", share: 0.4, term: 360 }, day); ppaSign(e, { site: "s_koga", buyer: "co:shirasagi_univ", share: 0.4, term: 360 }, day); } }) },
+  { label: "P2 FIP", rank: 4, sites: [{ ...base8, route: "fip" }] },
+  { label: "P2 FIT", rank: 4, sites: [{ ...base8, route: "fit" }] },
+  { label: "P2 日前競標 80%", rank: 4, sites: [base8], later: later((e) => { if (!e.bid) bidSet(e, { share: 0.8, floor: 0 }); }) },
+  { label: "P2 賣証書", rank: 4, sites: [base8], later: later((e, env, day) => { certSell(e, env, { qty: "all" }, day); }) },
+];
+if (process.argv[1]?.endsWith("energysweep.ts") && process.argv[4] === "p2") {
+  console.log("# 第二期：合約與市場工具");
+  for (const c of P2) {
+    const rs: Result[] = [];
+    for (let s = 1; s <= Number(process.argv[2] ?? 8); s++) rs.push(run(c, s * 7919, 0xabc123 + s, Number(process.argv[3] ?? 540)));
+    const m = (f: (r: Result) => number): number => rs.reduce((p, r) => p + f(r), 0) / rs.length;
+    const sd = (f: (r: Result) => number): number => { const mu = m(f); return Math.sqrt(rs.reduce((p, r) => p + (f(r) - mu) ** 2, 0) / rs.length); };
+    console.log(`${c.label} | 日淨利 ${fmt(m((r) => r.net))}（跨鹽 σ ${fmt(sd((r) => r.net))}） | 營收CV ${m((r) => r.cv).toFixed(3)} | 報酬 ${(m((r) => r.roi) * 100).toFixed(3)}%`);
   }
 }
