@@ -1,6 +1,6 @@
 # 共用日本互動地圖（GeoMap）
 
-> 狀態（2026-11-29）：元件、資料、測試、示範頁完成；尚未接進任何事業。物流（分區管理）、飯店溫泉（哪裡開飯店／挖溫泉）、電力（哪裡缺電／送電／蓋電廠）各自用資料驅動，不必改元件。地圖主視角是**全日本**，近畿只是特寫視角之一。
+> 狀態（2026-11-29）：**畫面已改成商場舞台的像素風**（見 `docs/venture-style.md`，該檔在 main，本分支未合併所以沒有）。元件、資料、測試、示範頁完成；尚未接進任何事業。物流（分區管理）、飯店溫泉（哪裡開飯店／挖溫泉）、電力（哪裡缺電／送電／蓋電廠）各自用資料驅動，不必改元件。地圖主視角是**全日本**，近畿只是特寫視角之一。
 
 ## 檔案
 | 位置 | 內容 |
@@ -9,7 +9,7 @@
 | `shared/src/game/geo/shapes.ts` + `geo.data.json` | 簡化後的縣界多邊形（約 31KB）與解碼、範圍框、重心、點在多邊形內 `prefectureAt` |
 | `shared/src/game/geo/project.ts` | 麥卡托投影、視角（`GeoView`）、縮放／平移、沖繩插圖座標轉換 |
 | `shared/src/game/geo/tools/build-geo.mjs` | 離線產生 `geo.data.json` 的腳本（手動跑，執行時不連外部） |
-| `client/src/ui/geomap/` | `GeoMapView.tsx`（Preact 包裝，動態載入 Pixi）、`geomapScene.ts`（Pixi 場景）、`geomapModel.ts`（純模型，有測試）、`icons.ts`、`types.ts`（props）、`geomap.css`、示範頁 |
+| `client/src/ui/geomap/` | `GeoMapView.tsx`（Preact 包裝，動態載入 Pixi）、`geomapScene.ts`（Pixi 場景）、`pixelmap.ts`（像素繪製：地形渲染、像素緩衝、位圖圖示）、`geomapModel.ts`（純模型，有測試）、`types.ts`（props）、`geomap.css`、示範頁 |
 | 示範頁 | `client/geomap-demo.html`（開發用，不進正式建置）：`npx vite --config client/vite.config.ts client` 後開 `/geomap-demo.html#logistics|hotel|energy` |
 
 `shared/src/index.ts` 已匯出 `./game/geo`（`GEO_PREFECTURES`、`GEO_REGIONS`、`GEO_POWER_AREAS`、`PrefId`、`makeProjection`、`prefectureAt`…）。名稱特意避開 `entities.ts` 的 `PREFECTURE_NAME`／`KANSAI_PREFECTURES`（id 一致，近畿五縣是 `KINKI_PREFECTURES` 七縣的子集）。
@@ -45,10 +45,11 @@ import { GeoMapView } from "../ui/geomap/GeoMapView";
 ```
 - 外層容器要有高度（`.gm-root` 是 100%×100%、min-height 240px）；元件自己用 ResizeObserver。
 - 每次 render 都可以丟新陣列：場景只重畫有變的縣填色，圖釘／連線每幀重畫（上限 `GEOMAP_CAPS`：400 圖釘、160 連線、60 圓圈、700 個移動物件、90 個標籤）。
-- 圖示 `GeoIcon`：dot、truck、box、bolt、plant、hotel、onsen、warehouse、port、ship、plane、flag、star、house、alert、drill、sun、wind（向量繪製）。連線上的 `mover`：truck／box／ship／plane 會沿線跑並依方向翻面，bolt／dot 是帶拖尾的光點。
+- 圖示 `GeoIcon`：dot、truck、box、bolt、plant、hotel、onsen、warehouse、port、ship、plane、flag、star、house、alert、drill、sun、wind（9×9 像素位圖，`pixelmap.ts` 的 `PIN_ICONS`；新增就加在同一份表：a／l／d＝主色亮暗、k＝深色、w＝白、y＝黃）。連線上的 `mover`：truck／box／ship／plane 會沿線跑並依方向翻面，bolt／dot 是帶拖尾的光點。
 - 色階 `scale`：`shortage`（藍＝過剩 → 暗 → 紅＝缺電）、`heat`、`seq`、`occupancy`，或自訂 `[{t, color}]`。`GeoColor` 可用 0xRRGGBB 或 "#rrggbb"。
 - `pulse` 的值一改就在該圖釘放一圈脈衝（用事件序號）；`alert` 持續閃爍（warn 黃、danger 紅）；`ring` 是 0–1 進度環（容量、稼動、住房率）。
-- 效能：離開頁面 `destroy`；看不到（IntersectionObserver）時停止 ticker；Pixi 只在掛載時動態 import，並先載入 `pixi.js/unsafe-eval`（CSP 不允許 eval）。
+- **像素風做法**：低解析度「邏輯像素」網格（cell＝2，很大的畫面用 3），整數倍放大、最近鄰。`terrain` 畫布把縣界光柵化後逐像素上色：陸地三階明暗＋Bayer 抖色（雜訊用世界座標，平移不游動）、海岸深色輪廓與淺水帶、縣界細線、會動的像素波紋、深海雜訊、夜色與黃昏暖色；`overlay` 畫布每幀重畫：新幹線鐵道、都市像素大樓（夜裡亮窗）、圓圈（棋盤格抖色）、連線（像素公路／電纜，粗細 1／2／3px 依流量）、移動物件（像素貨車／船／飛機位圖、光點拖尾）、來回航行的船、飄動的雲與雲影、圖釘（影子、深色底板、進度環、警示閃爍、脈衝圈）。文字標籤用 Pixi Text，雨雪是 cell 大小的方塊。
+- 效能：地形只在視角、資料、夜色改變時重畫（波紋每秒 2.5 次），疊加層每幀重畫；離開頁面 `destroy`；看不到（IntersectionObserver）時停止 ticker；Pixi 只在掛載時動態 import，並先載入 `pixi.js/unsafe-eval`（CSP 不允許 eval）。
 
 ## 三個事業怎麼接
 - **物流（分區管理）**：`groupBy="region"`（或自訂縣）＋ choropleth 顯示分區負載；倉庫／轉運站用 `warehouse`／`box`／`port` 圖釘（`ring`＝稼動），幹線用 `mover:"truck"` 的連線（`flow`＝運量、`state` 表示壅塞）；配送圈用 `circles`；點區塊 `onPick` 開分區設定面板。
@@ -61,4 +62,5 @@ import { GeoMapView } from "../ui/geomap/GeoMapView";
 - 簡化後鄰縣邊界各自簡化，極度放大（> 30×）會看到 0.5km 等級的縫隙。
 - 海外（超大後期）尚未支援：之後可加第二組底圖資料，`GeoView`／投影不變。
 - 標籤避讓是貪婪法；圖釘很密時靠 `priority`／`labelAlways` 控制。
-- 沒有自動化的 Pixi 畫面測試（單元測試只涵蓋純模型與資料）；畫面靠示範頁人工驗收，截圖放在協作筆記資料夾 `geomap-shots/`。
+- 像素化是邊緣光柵化後門檻化，細於 1 邏輯像素的半島與小島會被吃掉，放大即可看到。
+- 沒有自動化的 Pixi 畫面測試（單元測試只涵蓋純模型與資料）；畫面靠示範頁人工驗收，截圖放在協作筆記資料夾 `geomap-shots/`（`pixel-*.jpg` 是像素版；舊的向量版截圖已過時）。
