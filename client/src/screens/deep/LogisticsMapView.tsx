@@ -30,5 +30,5 @@ export function LogisticsMapView(props: { snap: StageSnap; day: number }) {
     scene.current?.setSnap(props.snap, props.day);
   }, [key]);
 
-  return <div class="st-facmap" ref={host} aria-label="物流調度室示意圖" style="min-height:200px" />;
+  return <div class="st-facmap" ref={host} aria-label="物流調度室示意圖" style="width:100%;aspect-ratio:8/5;min-height:200px" />;
 }

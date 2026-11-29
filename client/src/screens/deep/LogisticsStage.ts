@@ -1,7 +1,7 @@
 // 調度室的 Pixi 場景（320×200 邏輯座標、整數放大）：左側倉庫、車庫與待命車、右側近畿地圖與出勤車。
 // 只在事業頁打開時才動態載入（見 LogisticsMapView.tsx）。動畫只是示意，帳目以伺服器為準。
 import "pixi.js/unsafe-eval";
-import { Application, Container, Graphics } from "pixi.js";
+import { Application, Container, Graphics, Text } from "pixi.js";
 import { CITIES, GARAGE, ROUTE_PATHS, STAGE_H, STAGE_W, planVehicles, vehiclePos, type StageSnap, type StageVehicle } from "./LogisticsStage.sim";
 
 const VEH_COLOR: Record<string, number> = { van: 0xf2c14e, ebike: 0x7bd88f, t2: 0xe8985e, trucks: 0xc9d1e0, reefer: 0x7fd4f5, t10: 0xb085f5, trailer: 0xe06c75 };
@@ -12,6 +12,7 @@ export class LogisticsStage {
   private world = new Container();
   private bg = new Graphics();
   private dyn = new Graphics();
+  private labels = new Container();
   private snap: StageSnap | null = null;
   private plan: StageVehicle[] = [];
   private day = 0;
@@ -38,7 +39,7 @@ export class LogisticsStage {
       s.fit();
     });
     s.ro.observe(host);
-    s.world.addChild(s.bg, s.dyn);
+    s.world.addChild(s.bg, s.labels, s.dyn);
     app.stage.addChild(s.world);
     app.ticker.add((t) => s.tick(t.deltaMS / 1000));
     return s;
@@ -66,7 +67,7 @@ export class LogisticsStage {
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
     const raw = Math.min(sw / STAGE_W, sh / STAGE_H);
-    const scale = raw >= 1 ? Math.floor(raw) : raw;
+    const scale = raw >= 1 ? Math.floor(raw * 4) / 4 : raw; // 四分之一級距：夠銳利，又不會在窄畫面浪費空間
     this.world.scale.set(scale);
     this.world.position.set(Math.round((sw - STAGE_W * scale) / 2), Math.round((sh - STAGE_H * scale) / 2));
   }
@@ -74,6 +75,12 @@ export class LogisticsStage {
   private drawStatic(): void {
     const g = this.bg;
     g.clear();
+    for (const c of this.labels.removeChildren()) c.destroy();
+    const label = (text: string, x: number, y: number, fill = 0xdfe6f5, size = 7): void => {
+      const t = new Text({ text, style: { fontSize: size, fill, fontFamily: "sans-serif" }, resolution: 3 });
+      t.position.set(x, y);
+      this.labels.addChild(t);
+    };
     const snap = this.snap;
     // 地面與地圖底色
     g.rect(0, 0, STAGE_W, STAGE_H).fill(0x121a2e);
@@ -98,7 +105,19 @@ export class LogisticsStage {
         g.stroke({ width: r.open ? 1 + r.load * 2 : 1, color, alpha: r.open ? 0.9 : 0.4 });
       }
     }
-    for (const c of CITIES) g.circle(c.at[0], c.at[1], 2.5).fill(0xf2f4ff);
+    for (const c of CITIES) {
+      g.circle(c.at[0], c.at[1], 2.5).fill(0xf2f4ff);
+      label(c.name, c.at[0] + 4, c.at[1] - 4, 0xaab6d4, 6);
+    }
+    label("近畿・幹線", 184, 14, 0x7f8db0, 6);
+    label("車庫", GARAGE[0] - 34, GARAGE[1] - 6, 0xaab6d4, 6);
+    label("倉庫", 10, 92, 0x7f8db0, 6);
+    if (snap) {
+      const total = snap.routes.reduce((n, r) => n + r.demand, 0);
+      const placed = snap.routes.reduce((n, r) => n + r.placed, 0);
+      label(`今日貨單 ${Math.round(placed)}／${Math.round(total)} 趟　利用率 ${Math.round(snap.util * 100)}%`, 10, 12, 0x6ff0a8, 8);
+      label(snap.hasEvent ? "⚠ 有待處理事件" : `車隊 ${snap.total} 輛`, 10, 36, snap.hasEvent ? 0xff8f8f : 0x9fb0d0, 6);
+    }
     // 車庫
     g.rect(GARAGE[0] - 38, GARAGE[1] - 8, 76, 34).fill(0x2a3350).stroke({ width: 1, color: 0x55618a });
     // 倉庫：一種一棟，格數＝數量，填色＝使用率
@@ -127,9 +146,9 @@ export class LogisticsStage {
     this.plan.forEach((v, i) => {
       const [x, y] = vehiclePos(v, i, this.time);
       const col = VEH_COLOR[v.kind] ?? 0xc9d1e0;
-      const s = v.kind === "ebike" || v.kind === "van" ? 2 : v.kind === "trailer" || v.kind === "t10" ? 4 : 3;
+      const s = v.kind === "ebike" || v.kind === "van" ? 3 : v.kind === "trailer" || v.kind === "t10" ? 5 : 4;
       g.rect(Math.round(x) - s / 2, Math.round(y) - s / 2, s, s).fill(col);
     });
-    if (this.snap.fatigue >= 70) g.rect(10, 36, 4, 4).fill(0xff9f43);
+    if (this.snap.fatigue >= 70) g.rect(168, 36, 4, 4).fill(0xff9f43);
   }
 }

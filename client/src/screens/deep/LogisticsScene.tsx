@@ -92,7 +92,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
                 {locked ? <Chip tone="amber">需許可 P{r.permit}</Chip> : (
                   <>
                     <Btn small kind={cfg?.open ? "primary" : "ghost"} onClick={() => act("route", { id: r.id, open: !cfg?.open }, cfg?.open ? "已關線" : "已開線")}>{cfg?.open ? "開通中" : "開線"}</Btn>
-                    {cfg?.open && [1, 1.1, 1.2].map((p) => (
+                    {cfg?.open && [1, 1.1, 1.15, 1.2].map((p) => (
                       <Btn key={p} small kind={(cfg.price ?? 1) === p ? "primary" : "ghost"} onClick={() => act("route", { id: r.id, price: p }, `報價 ×${p}`)}>×{p}</Btn>
                     ))}
                   </>
