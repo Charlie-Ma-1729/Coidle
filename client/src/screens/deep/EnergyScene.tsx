@@ -45,6 +45,19 @@ export function PriceChart({ d }: { d: EnergyDay }) {
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const kwh = (x: number): string => `${Math.round(x).toLocaleString("en-US")} 度`;
 
+/** 預留：全日本電力地圖（共用地圖元件 client/src/ui/geomap/ 完成後接上：電力管內分區上色、連系線、50／60Hz 分界、缺電與送電）。 */
+export interface GridMapSlotProps {
+  /** 各場址所在的都道府縣與出力，之後餵給共用地圖當圖釘 */
+  pins?: { id: string; pref: string; kwh: number }[];
+}
+export function GridMapSlot(_props: GridMapSlotProps) {
+  return (
+    <p class="small dim" data-slot="energy-grid-map" style="border:1px dashed var(--line, #4a5068);border-radius:6px;padding:6px 8px;margin:0">
+      🗾 全日本電力地圖（預留）：之後在共用地圖上看各電力管內的缺電與送電、連系線與 50／60Hz 分界，並從地圖選址蓋電廠。
+    </p>
+  );
+}
+
 export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   const st = v.deep?.energy as EnergyDeep | undefined;
   const [pick, setPick] = useState<string>("");
@@ -52,6 +65,7 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   const nowHour = (((s.tick * 300_000 + 9 * 3_600_000) % 86_400_000) / 3_600_000);
   const [hourF, setHourF] = useState<number>(nowHour);
   const [playing, setPlaying] = useState(true);
+  const [siteIdx, setSiteIdx] = useState(0);
   useEffect(() => {
     if (!playing) return;
     const id = setInterval(() => setHourF((x) => (x + 0.12) % 24), 100);
@@ -72,18 +86,26 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   const mapView = (
     <Card title="🏭 發電場" right={<Chip tone="dim">{String(Math.floor(hourF)).padStart(2, "0")}:{String(Math.floor((hourF % 1) * 60)).padStart(2, "0")}・{d ? "重播昨日" : "預覽今日天氣"}</Chip>}>
       <div class="stack">
-        <EnergyMapView sites={st.sites} last={st.last} today={day} hourF={hourF} />
+        {st.sites.length > 1 && (
+          <div class="row">
+            {st.sites.map((x, i) => (
+              <Btn key={x.id} small kind={i === Math.min(siteIdx, st.sites.length - 1) ? "primary" : "ghost"} onClick={() => setSiteIdx(i)}>{SITE_BY_ID[x.pool]?.name ?? x.id}</Btn>
+            ))}
+          </div>
+        )}
+        <EnergyMapView sites={st.sites} siteIndex={siteIdx} last={st.last} today={day} hourF={hourF} />
         <div class="row">
           <Btn small kind="ghost" onClick={() => setPlaying(!playing)}>{playing ? "⏸ 暫停" : "▶ 播放"}</Btn>
           <input type="range" min="0" max="23.9" step="0.1" value={hourF} style="flex:1" aria-label="一天中的時間" onInput={(ev) => { setPlaying(false); setHourF(Number((ev.currentTarget as HTMLInputElement).value)); }} />
         </div>
-        <small class="dim">太陽能板依日照亮起、風車依風速轉動（颱風停機）、蓄電池充放電、電線光點顏色＝當小時電價（綠＜均價、黃≈、紅＞）。</small>
+        <small class="dim">單一場址的詳細畫面：太陽能板依日照亮起、風機依風速轉動（颱風停機）、蓄電貨櫃燈號與電量、電線光點顏色＝當小時電價（綠＜均價、黃≈、紅＞）。紅色警示燈＝颱風或棄電。</small>
       </div>
     </Card>
   );
   return (
     <>
       {mapView}
+      <GridMapSlot />
       <div class="row">
         <Btn small kind={tab === "map" ? "primary" : "ghost"} onClick={() => setTab("map")}>概況</Btn>
         <Btn small kind={tab === "report" ? "primary" : "ghost"} onClick={() => setTab("report")}>報表與設定</Btn>

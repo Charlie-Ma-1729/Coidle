@@ -32,5 +32,5 @@ export function EnergyMapView(props: MapInput) {
     scene.current?.setInput(props);
   });
 
-  return <div class="en-map" ref={host} aria-label="發電場動態示意圖" style="position:relative;width:100%;aspect-ratio:16/9;max-height:56vh;background:#070b1f;border-radius:6px;overflow:hidden" />;
+  return <div class="en-map" ref={host} aria-label="發電場動態示意圖" style="position:relative;width:100%;aspect-ratio:16/9;background:#070b1f;border-radius:6px;overflow:hidden" />;
 }
