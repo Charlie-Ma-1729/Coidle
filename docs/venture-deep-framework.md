@@ -1,0 +1,51 @@
+# 深度事業地基：四個事業怎麼平行開發而不互相踩
+
+> 狀態（2026-11-29）：**地基已完成**（框架掛點、四個事業的空檔案、登記簿的企業位置、共用動作指令）。各事業的深度內容由各自的子對話在自己的檔案裡長出來。設計看 `venture-logistics.md`／`venture-ads.md`／`venture-hotel.md`／`venture-energy.md`，世界一致性看 `fiction-world.md`，標案看 `group-interaction.md`。
+
+## 掛點（框架提供，各事業不用改框架檔案）
+| 層 | 掛點 | 說明 |
+|---|---|---|
+| shared（純資料） | `shared/src/game/deep/index.ts` 的 `DeepModule` | `actions`（玩家能做的動作與職能 ops／fin／authority）、`fx`（對商場的額外影響，仍受 `mergeFx` 上限夾限） |
+| server（模擬） | `server/src/sim/deep/index.ts` 的 `DeepSim` | `init`（開辦時）、`daily`（每日，`spec.day` 之後、入帳之前，可改當天的營收／成本／指標）、`act`（處理動作） |
+| 指令 | `ventureAct { kind: 實例鍵, action, args? }` | 一個通用指令；action 沒登記在 `DeepModule.actions` 就被擋；職能依動作的 `scope`（預設 ops）；核決額度仍用「現金減少量」估算（含各口袋） |
+| 狀態 | `GState.deep?: Record<種類, unknown>` | 各模組自己的專屬狀態，鍵是事業種類；**沒有就用預設**（`?? 預設值`），舊存檔不遷移 |
+| client | `client/src/screens/deep/index.ts` 的 `DEEP_SCENES` | 專屬場景元件，事業頁會放在共用面板上方；沒做＝只有共用面板 |
+| 登記簿 | `shared/src/game/world/companies/<kind>.ts` | 該事業新增的虛構企業（`co:`），自動併入 `COMPANY_ENTITIES`，由 `validateRegistry` 把關 |
+
+## 每個子對話只擁有這些檔案（互不重疊）
+把 `<kind>` 換成 `logistics`／`ads`／`hotel`／`energy`：
+- `shared/src/game/deep/<kind>.ts`，以及同資料夾下 `<kind>` 開頭的新檔（例如 `hotelOnsen.ts`、`hotelRates.ts`）
+- `server/src/sim/deep/<kind>.ts`，以及同資料夾下 `<kind>` 開頭的新檔
+- `client/src/screens/deep/<Kind>Scene.tsx`，以及同資料夾下 `<Kind>` 開頭的新檔
+- `shared/src/game/world/companies/<kind>.ts`
+- 測試：`shared/src/game/deep/<kind>*.test.ts`、`server/src/<kind>Deep*.test.ts`、`client` 的場景測試放在 `client/src/screens/deep/<Kind>*.test.tsx`
+- 平衡腳本：`server/src/bots/<kind>sweep.ts`
+- 文件：`docs/venture-<kind>.md`（平衡結論先寫在這份文件的「平衡紀錄」一節，不直接改 `balance-report.md`；由主對話統一整理）
+- 文案資料檔：`shared/src/game/deep/<kind>.data.json` 之類（離線生成、Claude 審過）
+
+## 不准碰的檔案（要改先回報主對話）
+`shared/src/game/ventureKit.ts`、`ventureSpecs.ts`（現有的規格公式，除非設計文件要求改規格本身，要先說）、`ventures.ts`、`commands.ts`、`permissions.ts`、`valuation.ts`、`server/src/sim/ventureKit.ts`、`sim/ventures.ts`、`sim/commands.ts`、`services/mallService.ts`、`GroupHome.tsx`、`VenturePanel.tsx`、`world/entities.ts`、`client/src/ui.test.tsx`、`CLAUDE.md`。
+需要框架多一個掛點（例如新的 `MallFx` 欄位、新的指令職能）→ 停下來，把需求寫給主對話，由主對話一次加好。
+
+## 開發規則
+1. **熱更新**：新狀態全是可選欄位（放進 `v.deep[kind]`），舊事業沒有深度狀態也要能算；不升狀態版本、不寫遷移。client 不認得的欄位忽略。
+2. **決定性**：同 `(seed, tick)` 同結果，只用 `sim/rng` 與 `hash32`，不碰真實時間與 `Math.random`。
+3. **錢**：一律走 `sim/wallet.ts` 的 `credit`／`pay`／`walletOf`，記到 `s.today`；**不新增**進出商場的資金路徑（`equity.md` 原則 4）；系統發放的獲利（NPC 客人、標案）要有上限，並在 `docs/venture-<kind>.md` 的平衡紀錄寫出機器人驗證。
+4. **對商場的影響有上限**：疊進 `mergeFx`，不能繞過上限（觀光客合計 +4%、進貨 −3% 等）。
+5. **世界一致**：內容池引用登記簿 id，不另編孤立名字；新增企業放自己的 `companies/<kind>.ts`，通過 `validateRegistry`。
+6. **文案**：離線用 OpenRouter 生成（腳本放 `server/src/ai/`，沿用既有做法），Claude 審過才進資料檔；執行時不呼叫外部服務。金鑰只放伺服器環境變數，不讀、不印、不提交 `.env`。
+7. **每個對話都要自己證明深度達標**：`docs/venture-<kind>.md` 的 A–H 逐項過關清單隨進度打勾；每期結束寫測試與機器人驗證結果。
+8. **權限**：動作預設是 ops；牽涉資金調度或規模方向才標 fin／authority，並寫測試。
+
+## 驗證與提交（平行開發要避免互相干擾）
+- **每個子對話在自己的 git worktree 上做**（獨立分支，例如 `deep-hotel`），不要直接改 `Z:` 上的 main；這樣別人寫到一半的檔案不會讓你的 typecheck 失敗。
+- 驗證：在自己的 worktree 跑 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/mirror.ps1 -Dir "$env:TEMP\coidle-mirror-<kind>" -Tests "…"`（**必須指定自己的 `-Dir`**，否則多個對話會互相覆蓋鏡像）。第一次會 `npm ci`，要等一下。
+- 不要在 `Z:` 正式資料夾跑 npm、tsc、vitest；不要動 `.env` 與 `data/`。
+- 提交在自己的分支，訊息結尾加 `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`；**不推送、不合併**。每完成一期就 commit 一次，回報「這期做了什麼、哪些測試過、哪些沒驗證」。
+- 合併由主對話在使用者同意後逐一進行（檔案不重疊，衝突應該只會出現在登記簿與文件）。
+
+## 還沒有的框架能力（需要時由主對話加）
+- 新的 `MallFx` 欄位（目前只有進貨、損耗、水電、觀光客、在地客）。
+- 事業之間互相委託與內部記帳的共用函式（`group-interaction.md` 的集團內交易）。
+- 標案框架（`group-interaction.md`）：先在主對話做通用的公告／投標／開標，各事業再提供自己的標案類型與評分。
+- 專屬場景的共用繪圖元件（Pixi 場景的共用基底）：第一個做場景的事業做出來之後再抽。

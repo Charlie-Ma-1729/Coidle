@@ -3,6 +3,8 @@ import {
   EVENT_DAYS,
   GKIND_MAX_HIST,
   MIN_EVENT_COST,
+  baseKind,
+  deepOf,
   specOfKey,
   summarizeWeatherDay,
   taxPortion,
@@ -14,6 +16,7 @@ import {
 } from "@coidle/shared";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
+import { DEEP_SIM } from "./deep";
 import { credit, pay, walletOf } from "./wallet";
 
 type Err = string | null;
@@ -23,7 +26,9 @@ const stateOf = (s: MallState, kind: string): GState | undefined => (s.ventures 
 /** 開辦通用事業（扣開辦費，建立空的資產表）。條件檢查在 foundVenture 做過了 */
 export function initGeneric(s: MallState, spec: VentureSpec, key: string, day: number, cost: number): void {
   s.ventures ??= {};
-  (s.ventures as Record<string, GState>)[key] = { since: day, assets: {}, prices: {}, xp: {}, hist: [], profit: -cost };
+  const v: GState = { since: day, assets: {}, prices: {}, xp: {}, hist: [], profit: -cost };
+  (s.ventures as Record<string, GState>)[key] = v;
+  DEEP_SIM[spec.kind]?.init?.(s, v, key, day);
 }
 
 export interface VentureOpsCmd {
@@ -111,6 +116,19 @@ export function resolveVentureEvent(s: MallState, kind: string, optionId: string
   return applyOption(s, spec, v, String(optionId), day, false);
 }
 
+/** 深度事業的專屬動作：action 要登記在 shared 的 DEEP 模組，實際處理交給 sim/deep/<kind>.ts */
+export function ventureAct(s: MallState, cmd: { kind: string; action: string; args?: Record<string, unknown> }, day: number): Err {
+  const spec = specOfKey(cmd.kind);
+  const v = spec && stateOf(s, cmd.kind);
+  if (!spec || !v) return "還沒有開辦這個事業";
+  const mod = deepOf(baseKind(cmd.kind));
+  if (!mod || !Object.hasOwn(mod.actions, String(cmd.action))) return "沒有這個動作";
+  const args = cmd.args && typeof cmd.args === "object" && !Array.isArray(cmd.args) ? cmd.args : {};
+  const handler = DEEP_SIM[baseKind(cmd.kind)]?.act;
+  if (!handler) return "這個事業還不能做這個動作";
+  return handler(s, v, cmd.kind, String(cmd.action), args, day);
+}
+
 /** 每日結算（日報之前）：營收與成本進同一套每日帳，事件出現與逾時處理，專精度累積 */
 export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
   if (!s.ventures) return;
@@ -126,7 +144,8 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     }
     if (v.slump && v.slump.until <= day) delete v.slump;
     const c: GCtx = { day, shops: s.shops.length, level: s.level, groups: s.today.groups, weather: summarizeWeatherDay(s.today.wx, s.today.temp) };
-    const base = spec.day(v, c);
+    const raw = spec.day(v, c);
+    const base = DEEP_SIM[spec.kind]?.daily?.(s, v, key, c, raw) ?? raw;
     const mult = v.slump?.mult ?? 1;
     const r = mult === 1 ? base : { ...base, revenue: Math.round(base.revenue * mult) };
     credit(s, v, r.revenue - r.cost); // 分配制：進事業自己的現金；舊事業進商場現金

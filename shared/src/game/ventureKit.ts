@@ -1,5 +1,6 @@
 import { specMult, DISTRACTION_MULT, MULTI_LINE_FEE } from "./ventures";
 import type { MallState } from "./types";
+import { deepOf } from "./deep";
 import type { WeatherSummary } from "./types";
 
 // ───────── 通用事業框架（階段 4：物流、廣告、飯店溫泉、電力） ─────────
@@ -90,6 +91,8 @@ export interface GState {
   /** 事件造成的營收倍率（<1 打折、>1 加成；until 是遊戲日序） */
   slump?: { until: number; mult: number };
   event?: { id: string; deadline: number };
+  /** 深度模組的專屬狀態（鍵是事業種類，內容由各模組自己定；沒有就用預設，舊存檔不用遷移） */
+  deep?: Record<string, unknown>;
   last?: GDay;
   hist: GDay[];
   profit: number;
@@ -219,6 +222,8 @@ export function ventureFx(s: WithVentures): Required<MallFx> {
   for (const [key, raw] of Object.entries(vs)) {
     const spec = specOfKey(key);
     if (spec?.fx && raw) list.push(spec.fx(raw as GState, s.level ?? 1));
+    const deepFx = spec && raw ? deepOf(spec.kind)?.fx : undefined;
+    if (deepFx) list.push(deepFx(raw as GState, s.level ?? 1));
   }
   return list.length === 0 ? NO_FX : mergeFx(list);
 }

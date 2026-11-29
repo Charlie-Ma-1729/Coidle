@@ -3,6 +3,7 @@ import { dayOfTick, instanceName, type GMetric, type GState, type MallFx, type P
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { run } from "../store";
+import { DEEP_SCENES } from "./deep";
 
 const fmtMetric = (m: GMetric, v: number | undefined): string => {
   if (v === undefined) return "—";
@@ -50,8 +51,10 @@ export function VenturePanel({ s, spec, v, vkey }: { s: PublicMallState; spec: V
   const changed = spec.assets.some((a) => (target[a.id] ?? v.assets[a.id] ?? 0) !== (v.assets[a.id] ?? 0));
   const fx = fxLines(spec.fx ? spec.fx(v, s.level) : {});
   const slump = v.slump && v.slump.until > day ? v.slump : null;
+  const Scene = DEEP_SCENES[spec.kind];
   return (
     <>
+      {Scene && <Scene s={s} spec={spec} v={v} vkey={key} />}
       {ev && (
         <Card title={`${ev.icon} ${ev.title}`} right={<Chip tone="amber">要處理</Chip>}>
           <div class="stack">

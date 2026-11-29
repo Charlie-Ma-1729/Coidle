@@ -95,6 +95,8 @@ export type Command =
   | { type: "resolveStaffingEvent"; optionId: string }
   | { type: "ventureOps"; kind: string; assets?: Record<string, number>; prices?: Record<string, number>; focus?: string | "none" }
   | { type: "resolveVentureEvent"; kind: string; optionId: string }
+  /** 深度事業的專屬動作：kind 是實例鍵，action 要先登記在 shared 的 DEEP 模組；內容由各事業的 sim/deep/<kind>.ts 處理 */
+  | { type: "ventureAct"; kind: string; action: string; args?: Record<string, unknown> }
   | { type: "cancelRnd"; shopId: string }
   | { type: "resolveRndEvent"; shopId: string; optionId: string }
   | { type: "tastingAction"; uid: string; action: "list" | "keep" | "discard"; slotIndex?: number }

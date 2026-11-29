@@ -80,6 +80,8 @@ import {
   mallBookValue,
   netAssets,
   groupCashOf,
+  baseKind,
+  deepOf,
   APPROVAL_TTL_MS,
   DAILY_LIMIT_MULT,
   DEFAULT_LIMIT,
@@ -89,6 +91,7 @@ import {
   effectiveLimit,
   isPermLevel,
   scopeOf,
+  type CommandScope,
   type ApprovalView,
   type PermDomain,
   type PermLevel,
@@ -323,6 +326,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 調整了事業的經營`;
     case "resolveVentureEvent":
       return `${actor} 處理了事業的狀況`;
+    case "ventureAct":
+      return `${actor} 在事業裡執行了「${deepOf(baseKind(String(cmd.kind)))?.actions[String(cmd.action)]?.label ?? "專屬動作"}」`;
     case "resolveStaffingEvent":
       return `${actor} 處理了人力派遣・教育的狀況`;
     case "resolveRndEvent":
@@ -1647,7 +1652,7 @@ export class MallService {
     if (this.authorityOf(mallId) === user.id) return { kind: "pass" };
     const perm = this.repo.memberPerm(mallId, user.id);
     if (!perm) return { kind: "pass" }; // 沒有被授權＝維持現狀
-    const scope = scopeOf(cmd.type);
+    const scope = cmd.type === "ventureAct" ? ((deepOf(baseKind(String(cmd.kind)))?.actions[String(cmd.action)]?.scope as CommandScope | undefined) ?? "ops") : scopeOf(cmd.type);
     if (scope === "free") return { kind: "pass" };
     if (scope === "authority") return { kind: "deny", error: `開店、關店、擴建、蓋設施這類改變規模與方向的決定，只有${CONTROLLER_TITLE}可以做` };
     const level = perm[scope];
