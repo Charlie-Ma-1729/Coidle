@@ -2,7 +2,19 @@
 // 這個檔案歸「logistics」那個子對話所有：內容池、公式、動作清單、型別都寫在這裡（或同資料夾下 logistics 開頭的新檔）。
 import type { DeepModule } from "./index";
 
+export * from "./logisticsData";
+export * from "./logisticsEvents";
+export * from "./logisticsTypes";
+
 export const LOGISTICS_DEEP: DeepModule = {
   kind: "logistics",
-  actions: {},
+  actions: {
+    upgrade: { label: "升級調度系統" },
+    route: { label: "路線設定（開關、報價、最低接單價）" },
+    fleet: { label: "買賣車輛" },
+    warehouse: { label: "買賣倉庫" },
+    rent: { label: "倉庫租金" },
+    policy: { label: "排班、維修、保險、油料避險" },
+    event: { label: "處理調度事件" },
+  },
 };

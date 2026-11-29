@@ -1,0 +1,65 @@
+// 物流深度狀態（v.deep.logistics）。全部是可選欄位／預設值，舊事業沒有也能跑（熱更新，不遷移）。
+export interface LogiTodayRoute {
+  /** 需求 */
+  d: number;
+  /** 成交 */
+  p: number;
+  /** 營收 */
+  r: number;
+}
+export interface LogiToday {
+  day: number;
+  demand: number;
+  placed: number;
+  share: number;
+  util: number;
+  onTime: number;
+  fuel: number;
+  freightRev: number;
+  storageRev: number;
+  best?: { id: string; v: number };
+  worst?: { id: string; v: number };
+  routes: Record<string, LogiTodayRoute>;
+  baselineSlots: number;
+}
+export interface LogiSales {
+  until: number;
+  /** 全部貨運營收的市占倍率 */
+  share?: number;
+  /** 宅配貨主需求倍率 */
+  shipperMult?: number;
+}
+export interface LogisticsExt {
+  v: 1;
+  /** 營運重心與營業所（第 5 期才會有第二個區域；沒寫＝近畿） */
+  region: string;
+  bases: string[];
+  /** 許可階（第 1 期固定 3：一般貨物＋冷凍冷藏；第 4 期做申請流程） */
+  permit: number;
+  /** 路線設定：open 才有單；price＝這條線的報價倍率；floor＝每 slot 最低淨收入（低於不接） */
+  routes: Record<string, { open: boolean; price?: number; floor?: number }>;
+  /** 第 1 期以外的車型數量（4t 貨車用 v.assets.trucks） */
+  fleet: Record<string, number>;
+  /** 倉庫數量（冷藏倉庫用 v.assets.cold） */
+  wh: Record<string, number>;
+  /** 各倉庫的租金倍率；沒寫＝共用的 v.prices.rent */
+  rent: Record<string, number>;
+  crew: { wage: number; overtime: number; morale: number; fatigue: number };
+  policy: { maint: "prevent" | "repair"; insure: 0 | 1 | 2 };
+  hedge?: { until: number; index: number };
+  tech?: string[];
+  /** 信用 0–100（第 4 期會拆成各貨主） */
+  rep: number;
+  /** 近期準點率 EMA（0–1） */
+  score: number;
+  trips: number;
+  /** 貨損累積（理賠事件用） */
+  claims?: number;
+  /** 車輛送修：until 之前運力 ×(1−frac) */
+  down?: { until: number; frac: number };
+  fx?: LogiSales;
+  /** 待處理的專屬事件（和框架的 v.event 分開，兩邊可以同時有） */
+  ev?: { id: string; deadline: number };
+  today?: LogiToday;
+}
+export const DEFAULT_CREW = { wage: 1, overtime: 0, morale: 60, fatigue: 0 } as const;

@@ -1,5 +1,257 @@
 // logistics 的深度模擬（server 端）。設計見 docs/venture-logistics.md；框架見 docs/venture-deep-framework.md。
 // 這個檔案歸「logistics」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
+// 狀態在 v.deep.logistics（可選欄位；沒有就是舊事業，走舊的 spec.day 公式，要玩家按「升級調度系統」才切換）。
+import { activeSupplyShocks, shockIsLive, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
+import { LG, ROUTE_BY_ID, VEHICLE_BY_ID, VEHICLE_REFUND, WAREHOUSE_BY_ID, WAREHOUSE_MAX, WAREHOUSE_REFUND, fuelIndex, strHash, u01 } from "../../../../shared/src/game/deep/logistics";
+import { LG_EVENTS, LG_EVENT_BY_ID, type LgEventOption } from "../../../../shared/src/game/deep/logisticsEvents";
+import { fleetCount, fleetTotal, routeUnlocked, runLogisticsDay, whCount, type ShockMap } from "../../../../shared/src/game/deep/logisticsSim";
+import { DEFAULT_CREW, type LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
+import { addLog } from "../state";
+import { credit, pay, walletOf } from "../wallet";
 import type { DeepSim } from "./index";
 
-export const logisticsSim: DeepSim = {};
+type Err = string | null;
+const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
+const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
+
+export const lgOf = (v: GState): LogisticsExt | undefined => v.deep?.logistics as LogisticsExt | undefined;
+
+export function newLogistics(): LogisticsExt {
+  return {
+    v: 1,
+    region: "kinki",
+    bases: ["kinki"],
+    permit: 3,
+    routes: { rk_osaka: { open: true, price: LG.defaultPrice }, rk_bay: { open: true, price: LG.defaultPrice } },
+    fleet: {},
+    wh: {},
+    rent: {},
+    crew: { ...DEFAULT_CREW },
+    policy: { maint: "repair", insure: 0 },
+    rep: LG.repStart,
+    score: 0.95,
+    trips: 0,
+  };
+}
+
+/** 全服供應衝擊 → 貨量倍率表（供應商 id 與 family:<家族>） */
+export function shockMap(tick: number): ShockMap {
+  const out: ShockMap = {};
+  for (const [supId, sh] of activeSupplyShocks(tick)) {
+    if (!shockIsLive(sh, tick)) continue;
+    if (sh.kind === "price_spike" || sh.kind === "typhoon") continue;
+    const m = clamp(sh.fill, 0.3, 1);
+    out[supId] = m;
+    const fk = `family:${sh.family}`;
+    out[fk] = Math.min(out[fk] ?? 1, m);
+  }
+  return out;
+}
+
+/** 付費並記帳（和 ventureOps 同一套：進當日固定成本、記到事業損益） */
+function spend(s: MallState, v: GState, n: number): void {
+  pay(s, v, n);
+  s.today.fixed += n;
+  v.profit -= n;
+}
+function receive(s: MallState, v: GState, n: number): void {
+  credit(s, v, n);
+  s.today.repairs = Math.max(0, s.today.repairs - n); // 賣出回收款沖掉當天費用，不當營收
+  v.profit += n;
+}
+
+function applyOption(s: MallState, v: GState, st: LogisticsExt, opt: LgEventOption, evId: string, day: number, auto: boolean): Err {
+  const ev = LG_EVENT_BY_ID[evId];
+  if (!ev) return "沒有這個事件";
+  const dayCost = Math.max(v.last?.cost ?? 0, 50_000);
+  const cost = Math.round(opt.costDays * dayCost);
+  if (cost > 0) {
+    if (!auto && walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
+    spend(s, v, cost);
+  }
+  let note = "";
+  if (opt.rep) st.rep = clamp(st.rep + opt.rep, 0, 100);
+  if (opt.fatigue) st.crew.fatigue = clamp(st.crew.fatigue + opt.fatigue, 0, 100);
+  if (opt.sales) st.fx = { until: day + opt.sales.days, share: opt.sales.share, shipperMult: opt.sales.shipperMult };
+  if (opt.down) st.down = { until: day + opt.down.days, frac: opt.down.frac };
+  if (opt.risk) {
+    const roll = u01(s.seed ^ strHash(evId + opt.id), day, st.trips | 0);
+    if (roll < opt.risk.p) {
+      if (opt.risk.fineDays) {
+        const fine = Math.round(opt.risk.fineDays * dayCost);
+        spend(s, v, fine);
+        note += `，花了 ${money(fine)}`;
+      }
+      if (opt.risk.rep) st.rep = clamp(st.rep + opt.risk.rep, 0, 100);
+      if (opt.risk.sales) st.fx = { until: day + opt.risk.sales.days, share: opt.risk.sales.share };
+      if (opt.risk.down) st.down = { until: day + opt.risk.down.days, frac: opt.risk.down.frac };
+      if (!note) note = "，狀況沒有完全避開";
+    }
+  }
+  delete st.ev;
+  addLog(s, "info", `${ev.icon} 物流：${ev.title}→${opt.label}${auto ? "（沒人處理，自動採預設）" : ""}${note}。`);
+  return null;
+}
+
+export const logisticsSim: DeepSim = {
+  init(_s, v) {
+    v.deep ??= {};
+    v.deep.logistics ??= newLogistics();
+  },
+
+  daily(s: MallState, v: GState, key: string, c: GCtx, base: GDay): GDay {
+    const st = lgOf(v);
+    if (!st) return base; // 舊事業：照舊
+    const day = c.day;
+    // 逾時的專屬事件採預設
+    if (st.ev && st.ev.deadline <= day) {
+      const ev = LG_EVENT_BY_ID[st.ev.id];
+      const opt = ev?.options.find((o) => o.id === ev.defaultOption);
+      if (ev && opt) applyOption(s, v, st, opt, ev.id, day, true);
+      else delete st.ev;
+    }
+    const out = runLogisticsDay(v, st, { day, c, seed: s.seed, shocks: shockMap(s.tick), salt: strHash(key) });
+    for (const n of out.notes) addLog(s, "info", `🚚 物流：${n}。`);
+    // 抽新的專屬事件
+    const active = fleetTotal(v, st) > 0;
+    if (!st.ev && active && u01(s.seed ^ strHash(key), day, 0x11e7) * 100 < LG.eventPct) {
+      const eligible = LG_EVENTS.filter((e) => e.when({ c, st }));
+      if (eligible.length > 0) {
+        const ev = eligible[Math.floor(u01(s.seed ^ strHash(key), day, 0x22e8) * eligible.length)]!;
+        st.ev = { id: ev.id, deadline: day + LG.eventDays };
+        addLog(s, "info", `${ev.icon} 物流：${ev.title}。${LG.eventDays} 天內處理，沒處理就採預設。`);
+      }
+    }
+    return out.day;
+  },
+
+  act(s, v, _key, action, args, day): Err {
+    const st = lgOf(v);
+    if (action === "upgrade") {
+      if (st) return "已經是新版調度系統";
+      v.deep ??= {};
+      v.deep.logistics = newLogistics();
+      addLog(s, "info", "🚚 物流：升級調度系統，改用貨單撮合。");
+      return null;
+    }
+    if (!st) return "請先升級調度系統";
+    const level = s.level;
+    switch (action) {
+      case "route": {
+        const id = String(args.id ?? "");
+        const r = ROUTE_BY_ID[id];
+        if (!r) return "沒有這條路線";
+        const cur = (st.routes[id] ??= { open: false });
+        cur.price ??= LG.defaultPrice;
+        if (args.open !== undefined) {
+          const open = !!args.open;
+          if (open && !cur.open) {
+            if (!routeUnlocked(st, r)) return r.permit > st.permit ? `需要許可 P${r.permit}` : "這個區域要先設營業所才能跑（之後的版本開放）";
+            if (r.openFee > 0) {
+              if (walletOf(s, v) < r.openFee) return `資金不足（開線費 ${money(r.openFee)}）`;
+              spend(s, v, r.openFee);
+            }
+          }
+          cur.open = open;
+        }
+        if (args.price !== undefined) {
+          const p = Number(args.price);
+          if (!Number.isFinite(p) || p < 0.7 || p > 1.5) return "倍率要在 0.7–1.5 之間";
+          cur.price = Math.round(p * 100) / 100;
+        }
+        if (args.floor !== undefined) {
+          const f = Number(args.floor);
+          if (!Number.isFinite(f) || f < 0 || f > 20_000) return "最低接單價要在 0–20,000 之間";
+          cur.floor = Math.round(f);
+        }
+        return null;
+      }
+      case "fleet": {
+        const id = String(args.id ?? "");
+        const def = VEHICLE_BY_ID[id];
+        if (!def) return "沒有這種車";
+        const n = Number(args.n);
+        if (!Number.isInteger(n) || n < 0) return "數量無效";
+        const cur = fleetCount(v, st, id);
+        if (n > cur) {
+          if (def.permit > st.permit) return `需要許可 P${def.permit}`;
+          if (fleetTotal(v, st) - cur + n > LG.fleetMax(level)) return `以現在的規模，車隊最多 ${LG.fleetMax(level)} 輛`;
+          const cost = (n - cur) * def.price;
+          if (walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
+          spend(s, v, cost);
+        } else if (n < cur) {
+          receive(s, v, (cur - n) * def.price * (id === "trucks" ? 0.35 : VEHICLE_REFUND));
+        }
+        if (id === "trucks") v.assets.trucks = n;
+        else st.fleet[id] = n;
+        return null;
+      }
+      case "warehouse": {
+        const id = String(args.id ?? "");
+        const def = WAREHOUSE_BY_ID[id];
+        if (!def) return "沒有這種倉庫";
+        const n = Number(args.n);
+        if (!Number.isInteger(n) || n < 0) return "數量無效";
+        const max = id === "cold" ? Math.max(0, Math.min(WAREHOUSE_MAX, level - 3)) : WAREHOUSE_MAX;
+        const cur = whCount(v, st, id);
+        if (n > cur) {
+          if (def.permit > st.permit) return `需要許可 P${def.permit}`;
+          if (n > max) return `以現在的規模，${def.name}最多 ${max} 座`;
+          const cost = (n - cur) * def.price;
+          if (walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
+          spend(s, v, cost);
+        } else if (n < cur) {
+          receive(s, v, (cur - n) * def.price * WAREHOUSE_REFUND);
+        }
+        if (id === "cold") v.assets.cold = n;
+        else st.wh[id] = n;
+        return null;
+      }
+      case "rent": {
+        const id = String(args.id ?? "");
+        const def = WAREHOUSE_BY_ID[id];
+        const m = Number(args.mult);
+        if (!def || def.pallets <= 0) return "這種倉庫不出租";
+        if (!Number.isFinite(m) || m < 0.7 || m > 1.5) return "倍率要在 0.7–1.5 之間";
+        st.rent[id] = Math.round(m * 100) / 100;
+        return null;
+      }
+      case "policy": {
+        if (args.wage !== undefined) {
+          const w = Number(args.wage);
+          if (!Number.isFinite(w) || w < 0.85 || w > 1.25) return "薪資倍率要在 0.85–1.25 之間";
+          st.crew.wage = Math.round(w * 100) / 100;
+        }
+        if (args.overtime !== undefined) {
+          const o = Number(args.overtime);
+          if (!Number.isFinite(o) || o < 0 || o > 0.3) return "加班上限要在 0–0.3 之間";
+          st.crew.overtime = Math.round(o * 100) / 100;
+        }
+        if (args.maint !== undefined) {
+          if (args.maint !== "prevent" && args.maint !== "repair") return "維修策略無效";
+          st.policy.maint = args.maint;
+        }
+        if (args.insure !== undefined) {
+          const i = Number(args.insure);
+          if (i !== 0 && i !== 1 && i !== 2) return "保險等級無效";
+          st.policy.insure = i;
+        }
+        if (args.hedge !== undefined) {
+          const d = Number(args.hedge);
+          if (d === 0) delete st.hedge;
+          else if (d === 7 || d === 14 || d === 30) st.hedge = { until: day + d, index: Math.round(Math.min(1.5, fuelIndex(day) * 1.03) * 100) / 100 };
+          else return "避險天數只有 7／14／30";
+        }
+        return null;
+      }
+      case "event": {
+        if (!st.ev) return "現在沒有待處理的調度事件";
+        const ev = LG_EVENT_BY_ID[st.ev.id];
+        const opt = ev?.options.find((o) => o.id === String(args.option ?? ""));
+        if (!ev || !opt) return "沒有這個選項";
+        return applyOption(s, v, st, opt, ev.id, day, false);
+      }
+    }
+    return "沒有這個動作";
+  },
+};

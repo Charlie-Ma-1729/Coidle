@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+import { GROUP_MIN_REVENUE, STARTER_QUESTS, type GState, type MallState } from "@coidle/shared";
+import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
+import { lgOf } from "./sim/deep/logistics";
+
+const START = (Date.UTC(2027, 3, 1) - 9 * 3_600_000) / 300_000;
+const DAY = 288;
+const mk = (): MallState => {
+  const s = createInitialState(7, START, 0);
+  for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
+  s.level = 8;
+  s.funds = 2_000_000_000;
+  s.totalRevenue = GROUP_MIN_REVENUE + 1;
+  return s;
+};
+const apply = (s: MallState, c: Command): MallState => {
+  const r = applyCommand(s, c);
+  if (!r.ok) throw new Error(r.error);
+  return r.state;
+};
+const failsAct = (s: MallState, action: string, args: Record<string, unknown> = {}): string | null => {
+  const r = applyCommand(s, { type: "ventureAct", kind: "logistics", action, args });
+  return r.ok ? null : r.error;
+};
+const vOf = (s: MallState, key = "logistics"): GState => (s.ventures as Record<string, GState>)[key]!;
+const act = (s: MallState, action: string, args: Record<string, unknown> = {}): MallState => apply(s, { type: "ventureAct", kind: "logistics", action, args });
+const opened = (): MallState => {
+  const g = apply(mk(), { type: "foundGroup", name: "測試集團" });
+  return apply(apply(g, { type: "foundVenture", kind: "logistics" }), { type: "groupTransfer", from: "mall", to: "logistics", amount: 300_000_000 });
+};
+
+describe("logistics deep venture (phase 1)", () => {
+  it("a new venture gets the dispatch system; buying and selling go through the venture's own wallet", () => {
+    let s = opened();
+    expect(lgOf(vOf(s))).toBeDefined();
+    const cash0 = vOf(s).cash!;
+    const funds0 = s.funds;
+    s = act(s, "fleet", { id: "trucks", n: 4 });
+    s = act(s, "fleet", { id: "reefer", n: 2 });
+    expect(vOf(s).assets.trucks).toBe(4);
+    expect(lgOf(vOf(s))!.fleet.reefer).toBe(2);
+    expect(vOf(s).cash).toBe(cash0 - 4 * 2_400_000 - 2 * 3_600_000);
+    expect(s.funds).toBe(funds0);
+    const sold = act(s, "fleet", { id: "reefer", n: 1 });
+    expect(vOf(sold).cash!).toBeGreaterThan(vOf(s).cash!);
+    expect(vOf(sold).cash!).toBeLessThan(vOf(s).cash! + 3_600_000 * 0.5);
+  });
+
+  it("refuses bad input, locked things and overspending", () => {
+    const s = act(opened(), "fleet", { id: "trucks", n: 2 });
+    expect(failsAct(s, "fleet", { id: "trailer", n: 1 })).toMatch(/許可/);
+    expect(failsAct(s, "fleet", { id: "van", n: -1 })).toMatch(/數量/);
+    expect(failsAct(s, "fleet", { id: "van", n: 999 })).toMatch(/最多/);
+    expect(failsAct(s, "route", { id: "r_city", open: true })).toMatch(/營業所|許可/);
+    expect(failsAct(s, "route", { id: "rk_osaka", price: 3 })).toMatch(/倍率/);
+    expect(failsAct(s, "policy", { hedge: 5 })).toMatch(/避險/);
+    const poor = structuredClone(s);
+    vOf(poor).cash = 1000;
+    expect(failsAct(poor, "fleet", { id: "trucks", n: 9 })).toMatch(/資金不足/);
+  });
+
+  it("opening a route charges its fee once, from the venture's cash", () => {
+    const s = opened();
+    const c0 = vOf(s).cash!;
+    const t = act(s, "route", { id: "rk_hanshin", open: true });
+    expect(vOf(t).cash).toBe(c0 - 150_000);
+    expect(lgOf(vOf(t))!.routes.rk_hanshin!.open).toBe(true);
+    const u = act(t, "route", { id: "rk_hanshin", open: true });
+    expect(vOf(u).cash).toBe(vOf(t).cash);
+  });
+
+  it("runs days deterministically and earns revenue from outside", () => {
+    let s = opened();
+    s = act(s, "fleet", { id: "trucks", n: 6 });
+    s = act(s, "fleet", { id: "reefer", n: 2 });
+    s = act(s, "route", { id: "rk_hanshin", open: true });
+    const a = advanceTo(structuredClone(s), START + 10 * DAY);
+    const b = advanceTo(structuredClone(s), START + 10 * DAY);
+    expect(vOf(a).hist).toEqual(vOf(b).hist);
+    expect(lgOf(vOf(a))).toEqual(lgOf(vOf(b)));
+    const last = vOf(a).last!;
+    expect(last.revenue).toBeGreaterThan(0);
+    expect(last.m.ontime).toBeGreaterThan(0.5);
+    expect(lgOf(vOf(a))!.trips).toBeGreaterThan(0);
+  });
+
+  it("catching up in one go equals stepping day by day", () => {
+    let s = opened();
+    s = act(s, "fleet", { id: "trucks", n: 4 });
+    const one = advanceTo(structuredClone(s), START + 6 * DAY);
+    let step = structuredClone(s);
+    for (let d = 1; d <= 6; d++) step = advanceTo(step, START + d * DAY);
+    expect(vOf(one).hist).toEqual(vOf(step).hist);
+  });
+
+  it("an old venture without deep state keeps the old formula until upgraded", () => {
+    const s = act(opened(), "fleet", { id: "trucks", n: 4 });
+    const old = structuredClone(s);
+    delete vOf(old).deep;
+    const oldDays = advanceTo(structuredClone(old), START + 3 * DAY);
+    expect(vOf(oldDays).deep).toBeUndefined();
+    expect(vOf(oldDays).last!.revenue).toBeGreaterThan(0);
+    expect(failsAct(old, "fleet", { id: "van", n: 1 })).toMatch(/升級/);
+    const up = act(old, "upgrade");
+    expect(lgOf(vOf(up))).toBeDefined();
+    expect(vOf(up).assets.trucks).toBe(4);
+    expect(failsAct(up, "upgrade")).toMatch(/已經/);
+    expect(() => advanceTo(up, START + 3 * DAY)).not.toThrow();
+  });
+
+  it("the venture's cash moves only by its own profit (no other path in or out)", () => {
+    let s = opened();
+    s = act(s, "fleet", { id: "trucks", n: 6 });
+    const after = advanceTo(structuredClone(s), START + 5 * DAY);
+    expect(vOf(after).cash! - vOf(s).cash!).toBeCloseTo(vOf(after).profit - vOf(s).profit, 0);
+  });
+
+  it("an event can be resolved with an option, and an ignored one falls to its default", () => {
+    let s = opened();
+    s = act(s, "fleet", { id: "trucks", n: 6 });
+    lgOf(vOf(s))!.ev = { id: "cargo_claim", deadline: Math.floor(START / DAY) + 100 };
+    const t = act(s, "event", { option: "pay" });
+    expect(lgOf(vOf(t))!.ev).toBeUndefined();
+    expect(failsAct(t, "event", { option: "pay" })).toMatch(/沒有待處理/);
+    const ignored = structuredClone(s);
+    lgOf(vOf(ignored))!.ev = { id: "cargo_claim", deadline: 0 };
+    const after = advanceTo(ignored, START + 2 * DAY);
+    expect(lgOf(vOf(after))!.ev?.id).not.toBe("cargo_claim");
+  });
+});
