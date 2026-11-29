@@ -33,15 +33,19 @@ describe("hotel stage sim", () => {
     const run = (minute: number) => {
       const c = new HotelCrowd(5);
       const inp = { ...input(h, 21000, minute), arrivals: 6, baths: { main: 1, open: 1, priv: 0, sauna: 0, foot: 0 }, steam: 0.8 };
-      for (let i = 0; i < 600; i++) c.update(0.1, inp, L);
-      return c;
+      let seen = false;
+      for (let i = 0; i < 600; i++) {
+        c.update(0.1, inp, L);
+        if (c.agents.some((x) => x.role === "arrive")) seen = true;
+      }
+      return Object.assign(c, { seen });
     };
     const a = run(16 * 60);
     const b = run(16 * 60);
     expect(JSON.stringify(a.agents)).toBe(JSON.stringify(b.agents));
     expect(a.agents.length).toBeLessThanOrEqual(40);
     expect(a.parts.length).toBeLessThanOrEqual(260);
-    expect(a.agents.some((x) => x.role === "arrive")).toBe(true);
-    expect(run(3 * 60).agents.some((x) => x.role === "arrive")).toBe(false);
+    expect(a.seen).toBe(true);
+    expect(run(3 * 60).seen).toBe(false);
   });
 });
