@@ -24,7 +24,31 @@ import {
 } from "../../../../shared/src/game/deep/hotelData";
 import { bookedByDay, newHotelDeep, roomCap, totalRooms } from "../../../../shared/src/game/deep/hotelRules";
 import { walletOf, credit, pay } from "../wallet";
-import { hotelDay, hotelOf, reconcileRooms } from "./hotelDaily";
+import { ensureP2, hotelDay, hotelOf, reconcileRooms } from "./hotelDaily";
+import { applyHotelOption } from "./hotelEventSim";
+import { geoAct } from "./hotelGeoSim";
+import { createRng, hash32 } from "../rng";
+import {
+  ANALYSIS_COST,
+  BATHS,
+  COURSES,
+  DISHES,
+  FIRE_COST,
+  LEASE_COST,
+  MAX_SPRINGS,
+  ROLES,
+  SITE_SPRINGS,
+  SOURCING,
+  STYLES,
+  type BathId,
+  type RoleId,
+  type SpringKind,
+  type SpringMode,
+  type Sourcing,
+  type StyleId,
+} from "../../../../shared/src/game/deep/hotelSpa";
+import { analysisDue } from "../../../../shared/src/game/deep/hotelSpaRules";
+import { addLog } from "../state";
 import type { DeepSim } from "./index";
 
 type Err = string | null;
@@ -102,7 +126,117 @@ export const hotelSim: DeepSim = {
     }
     if (!h) return "這間飯店還是舊版，先在「溫泉地」選一處升級";
     reconcileRooms(v, h);
+    ensureP2(h, totalRooms(h), day);
     switch (action) {
+      case "leaseSpring": {
+        const springs = h.springs!;
+        if (springs.length >= MAX_SPRINGS) return `源泉最多 ${MAX_SPRINGS} 條`;
+        const allowed = SITE_SPRINGS[h.site];
+        const kind = String(args.kind ?? allowed[0]) as SpringKind;
+        if (!allowed.includes(kind)) return "這個溫泉地沒有這種泉質";
+        const e = spend(s, v, LEASE_COST);
+        if (e) return e;
+        springs.push({ kind, flow: 60, mode: "flow", wear: 0, own: false });
+        return null;
+      }
+      case "survey":
+      case "applyPermit":
+      case "drillAt":
+        return geoAct(s, v, h, action, args, day);
+      case "setSpring": {
+        const sp = h.springs![Number(args.i)];
+        if (!sp) return "沒有這條源泉";
+        const mode = String(args.mode ?? "") as SpringMode;
+        if (mode !== "flow" && mode !== "mix" && mode !== "circ") return "利用方式無效";
+        sp.mode = mode;
+        return null;
+      }
+      case "setLabel":
+        h.labelFlow = !!args.flow;
+        return null;
+      case "buildBath": {
+        const b = String(args.bath ?? "") as BathId;
+        const n = Number(args.n ?? 1);
+        const def = BATHS[b];
+        if (!def) return "沒有這種浴場設施";
+        if (!Number.isInteger(n) || n < 1 || n > 4) return "一次最多蓋 4 座";
+        if (def.units > 0 && (h.springs?.length ?? 0) === 0) return "要先有源泉（租賃或掘削）";
+        if ((h.baths![b] ?? 0) + n > 4) return "同一種設施最多 4 座";
+        const e = spend(s, v, def.cost * n);
+        if (e) return e;
+        h.baths![b] = (h.baths![b] ?? 0) + n;
+        if (def.units > 0 && (h.staff!.yumori?.n ?? 0) === 0) h.staff!.yumori = { n: 1, lv: 1 };
+        return null;
+      }
+      case "setBathOps": {
+        const o = { ...h.bathOps! };
+        if (args.dayVisit !== undefined) o.dayVisit = !!args.dayVisit;
+        if (args.dayPrice !== undefined) {
+          const n = Number(args.dayPrice);
+          if (!Number.isFinite(n) || n < 500 || n > 3000) return "日歸り入浴價格要在 ¥500–3,000";
+          o.dayPrice = Math.round(n / 50) * 50;
+        }
+        if (args.privatePrice !== undefined) {
+          const n = Number(args.privatePrice);
+          if (!Number.isFinite(n) || n < 1500 || n > 6000) return "貸切風呂價格要在 ¥1,500–6,000";
+          o.privatePrice = Math.round(n / 100) * 100;
+        }
+        h.bathOps = o;
+        return null;
+      }
+      case "setKitchen": {
+        const k = { ...h.kitchen! };
+        if (args.style !== undefined) {
+          if (!STYLES[String(args.style) as StyleId]) return "沒有這種料理風格";
+          k.style = String(args.style) as StyleId;
+        }
+        if (args.sourcing !== undefined) {
+          if (!SOURCING[String(args.sourcing) as Sourcing]) return "沒有這種食材來源";
+          k.sourcing = String(args.sourcing) as Sourcing;
+        }
+        if (args.theme !== undefined) {
+          if (args.theme === "" || args.theme === null) delete k.theme;
+          else if (!DISHES.some((d) => d.id === args.theme)) return "沒有這個菜單主題";
+          else k.theme = String(args.theme);
+        }
+        h.kitchen = k;
+        return null;
+      }
+      case "hire": {
+        const role = String(args.role ?? "") as RoleId;
+        const n = Number(args.n);
+        if (!ROLES[role]) return "沒有這個職位";
+        if (!Number.isInteger(n * 2) || n < 0 || n > 40) return "人數要在 0–40 之間（可以半人，代表兼職）";
+        (h.staff![role] ??= { n: 0, lv: 1 }).n = n;
+        return null;
+      }
+      case "train": {
+        const role = String(args.role ?? "") as RoleId;
+        const course = COURSES.find((c) => c.id === args.course);
+        const st = h.staff![role];
+        if (!course || course.role !== role) return "沒有這門課，或這門課不是這個職位的";
+        if (!st || st.n < 1) return "這個職位沒有人可以派去研修";
+        if (st.train && st.train.until > day) return "已經有人在研修了";
+        if (st.lv >= 5) return "這個職位已經是最高等級";
+        if (st.done?.includes(course.id)) return "這門課修過了";
+        const e = spend(s, v, course.cost);
+        if (e) return e;
+        st.train = { course: course.id, until: day + course.days };
+        return null;
+      }
+      case "renewLicense": {
+        const which = String(args.which ?? "");
+        if (which !== "analysis" && which !== "fire") return "要更新的是成分分析書還是消防點檢";
+        const e = spend(s, v, which === "analysis" ? ANALYSIS_COST : FIRE_COST);
+        if (e) return e;
+        if (which === "analysis") h.lic!.analysis = analysisDue(day);
+        else h.lic!.fire = day;
+        return null;
+      }
+      case "resolveEvent": {
+        if (!h.ev) return "現在沒有待處理的事";
+        return applyHotelOption(s, v, h, String(args.option ?? ""), day, s.seed, false);
+      }
       case "setRates": {
         const mode = args.mode === undefined ? h.rate.mode : (String(args.mode) as RateMode);
         if (mode !== "fixed" && mode !== "season" && mode !== "demand") return "房價模式無效";
@@ -169,6 +303,7 @@ export const hotelSim: DeepSim = {
         const room = String(args.room ?? "") as RoomId;
         const n = Number(args.n ?? 1);
         if (!BUILDABLE.includes(room)) return ROOM_TYPES[room] ? "這種房型還不能蓋" : "沒有這個房型";
+        if ((room === "bathview" || room === "open_air") && (h.springs?.length ?? 0) === 0) return "溫泉客房要先有源泉";
         if (!Number.isInteger(n) || n < 1 || n > 20) return "一次最多蓋 20 間";
         const cap = roomCap(s.level, h.site);
         if (totalRooms(h) + n > cap) return `以現在的規模與溫泉地，客房最多 ${cap} 間`;

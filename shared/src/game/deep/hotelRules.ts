@@ -24,6 +24,8 @@ import {
   type SegId,
   type SiteId,
 } from "./hotelData";
+import { BATHS, BATH_IDS, ROLES, ROLE_IDS, SPRINGS, wageOf } from "./hotelSpa";
+import { spaDemand } from "./hotelSpaRules";
 
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
 const r0 = Math.round;
@@ -37,7 +39,7 @@ export function newHotelDeep(site: SiteId): HotelDeep {
     v: 1,
     site,
     rooms: { ...STARTER_ROOMS },
-    rate: { mode: "fixed", mult: {} },
+    rate: { mode: "season", mult: {} },
     plans: { single: "bkfst", twin: "bkfst" },
     channel: { ...DEFAULT_CHANNEL },
     policy: { cancel: "std", overbook: 0 },
@@ -140,7 +142,7 @@ export function segDemand(h: HotelDeep, seg: SegId, day: number, ctx: DemandCtx 
   const repMult = clamp(0.75 + 0.5 * ((h.rep.rating - 3) / 2), 0.6, 1.3);
   const chan = CHANNEL_IDS.reduce((a, c) => a + channelWeights(h, seg)[c], 0);
   const mgr = h.manager ? TUNE.MANAGER_EFF : 1;
-  return d.base * site.vol * mixMult * season * cal * weather * size * repMult * condFactor(h.cond) * TUNE.CONV_POLICY[h.policy.cancel] * mgr * chan;
+  return d.base * site.vol * mixMult * season * cal * weather * size * repMult * condFactor(h.cond) * TUNE.CONV_POLICY[h.policy.cancel] * mgr * chan * spaDemand(h, seg);
 }
 
 /** 餐方案契合度（客群對這個方案的需求倍率） */
@@ -172,12 +174,35 @@ export const entryRoomRev = (e: PipeEntry): number => e.p * e.k * e.n;
 export function fixedCostDay(h: HotelDeep): number {
   const rooms = totalRooms(h);
   if (rooms === 0) return 0;
-  const stf = TUNE.STAFF_ROOM * rooms * SHIFTS[h.shift].cost;
+  const stf = staffCostDay(h, rooms);
   let build = 0;
   for (const r of ROOM_IDS) build += (h.rooms[r] ?? 0) * ROOM_TYPES[r].cost * SITES[h.site].buildK;
+  for (const b of BATH_IDS) build += (h.baths?.[b] ?? 0) * BATHS[b].cost;
   const raw =
-    stf + rooms * TUNE.UTIL_ROOM + TUNE.INSURE_BASE + TUNE.INSURE_ROOM * rooms + TUNE.MARKET_BASE + TUNE.MARKET_ROOM * rooms + build * TUNE.TAX_RATE / 365;
+    stf + facilityCostDay(h) + rooms * TUNE.UTIL_ROOM + TUNE.INSURE_BASE + TUNE.INSURE_ROOM * rooms + TUNE.MARKET_BASE + TUNE.MARKET_ROOM * rooms + build * TUNE.TAX_RATE / 365;
   return raw * (1 + TUNE.DIST_COST * SITES[h.site].dist);
 }
 
 export const mealTier = (m: MealId): number => MEALS[m].tier;
+
+/** 人事費（每日）：有員工名冊就逐職位算，否則用第一期的每房固定費 */
+export function staffCostDay(h: HotelDeep, rooms = totalRooms(h)): number {
+  const shift = SHIFTS[h.shift].cost;
+  if (!h.staff) return TUNE.STAFF_ROOM * rooms * shift;
+  let sum = 0;
+  for (const r of ROLE_IDS) {
+    const st = h.staff[r];
+    if (st) sum += st.n * wageOf(r, st.lv) * (r === "cook" && h.cookRaise ? 1.15 : 1);
+  }
+  return sum * shift;
+}
+
+/** 浴場運轉與源泉維護（每日） */
+export function facilityCostDay(h: HotelDeep): number {
+  let sum = 0;
+  for (const b of BATH_IDS) sum += (h.baths?.[b] ?? 0) * BATHS[b].run;
+  for (const s of h.springs ?? []) sum += 3_000 * SPRINGS[s.kind].wear * (1 + s.wear / 100) * (SPRINGS[s.kind].heat > 1 ? 1.2 : 1) * (s.temp === undefined ? 1 : 1 + Math.max(0, 42 - s.temp) / 40);
+  return sum;
+}
+
+export const roleName = (r: keyof typeof ROLES): string => ROLES[r].name;
