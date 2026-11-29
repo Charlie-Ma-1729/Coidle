@@ -1466,8 +1466,8 @@ export class MallService {
         }
       }
     }
-    // 樓層空地化（階段 C）：環境變數 OPEN_PLAN_ENABLED=1 對全服啟用；否則只有管理室開了旗標的商場（sandbox 先試）
-    if (process.env.OPEN_PLAN_ENABLED === "1" && !openPlanEnabled(s)) {
+    // 樓層空地化（階段 C）：已對全服開放（大店、拆除重排）；載入時把旗標補給還沒有的商場
+    if (!openPlanEnabled(s)) {
       s = s === before ? structuredClone(s) : s;
       s.flags[OPEN_PLAN_FLAG] = true;
     }

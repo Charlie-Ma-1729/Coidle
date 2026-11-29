@@ -6,6 +6,7 @@
 - **模型簡化（和下面 §1 的草案不同）**：**格＝slot**。大店開在一個 slot 上，並**吸收**同區 1 個空的 slot（變成 `span: 0` 的墓碑，墓碑記 `into`＝吸收它的店）；樓板面積 `floorArea` ＝ 同區 slot 的 span 總和，resize／拆除只在店與墓碑之間搬格子，**面積不變，只有擴建 +1**，所以不需要 `floorExtra`、`expandZone` 不用改（`expansionsOf` 改成面積差，舊存檔結果相同）。
 - `shared/src/game/floor.ts`：`slotSpan`、`liveSlots`、`floorArea`／`usedCells`／`freeCells`、`planResize`／`applyResize`（client／server 共用的可放置判定）、`availableSpans`、`FOOTPRINT_BY_CATEGORY`、`SPAN_FACTOR`（容量 1／2／3.6）、`spanDraw`／`spanBasket`／`spanCostFactor`／`spanWageFactor`（大店經濟，見 balance-report「大店」第二版）、拆除費 25%、冷卻 1 遊戲日、`mergeCapacity`（版面上限）。
 - 指令：`buildShop` 可帶 `span`／`cells`（旗標關或業態不允許就拒絕）、新增 `demolishShop`；建造費與翻新費 ×格數、工期 ×√格數、人事與容量 ×`SPAN_FACTOR`、固定資產評價 ×格數；完工時店帶 `span`。
+- **2026-11-30 起已對全服開放**：商場載入時自動補上旗標（不再看 `OPEN_PLAN_ENABLED`）。以下為原灰度設計。
 - 旗標：`flags["feature:open_plan"]`（管理室「商場旗標」可對單一商場開，先 sandbox）；環境變數 `OPEN_PLAN_ENABLED=1` 對全服開。
 - **只開放 1／2 格**。4 格（2×2）要背靠背房間合併，而機器人模擬顯示 4 格邊際營收近乎零（見 balance-report「大店」），暫不開放；型別與係數保留，`planResize` 對 4 回「目前不開放」。
 - **版面上限（`mergeCapacity(n)`）**：2 格店必須是平面圖上「同一排、同一群（隔著中庭的左／右）內左右相鄰」的兩個位置，所以一區能併幾間受版面限制（8 格以內的壓縮型最多 4 間；10 格島型 2 間；14 格 3 間…）。超過就拒絕（「這一區的版面最多併 N 間大店」）。擴建若會讓版面從壓縮型變島型、放不下現有大店，`expandInfo` 會擋下並提示先拆一間。

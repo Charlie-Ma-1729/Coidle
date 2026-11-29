@@ -3,7 +3,7 @@
  * 場景只認 StageModel；真實資料與示範資料（fixtures）走同一條路。
  * 純函式、不依賴 DOM／Pixi。
  */
-import { CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, mallStars, techFx, timeInfo, weatherNow, type CategoryDef, type PublicMallState, type Shop } from "@coidle/shared";
+import { CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, mallStars, moveQuote, techFx, timeInfo, weatherNow, type CategoryDef, type PublicMallState, type Shop } from "@coidle/shared";
 import { dateText } from "../format";
 import { buildAttention, shopFlagsFrom, type PendingInvite } from "../ui/attention";
 import type { FloorLinkKind } from "./floorplan";
@@ -75,7 +75,7 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
   const shopBySlot = new Map<number, Shop>();
   for (const sh of s.shops) shopBySlot.set(sh.slot, sh);
   const buildBySlot = new Map<number, (typeof s.builds)[number]>();
-  for (const b of s.builds) if (b.kind === "open") buildBySlot.set(b.slot, b);
+  for (const b of s.builds) if (b.kind === "open" || b.kind === "move") buildBySlot.set(b.slot, b);
 
   const floors: StageFloor[] = ZONES.map((z) => {
     const unlocked = isZoneUnlocked(s, z.id);
@@ -88,18 +88,21 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
       if (shop) return { slot: slot.id, shop: toStageShop(s, shop, flagMap.get(shop.id) ?? new Set()) };
       const task = buildBySlot.get(slot.id);
       if (task) {
-        const cat = CATEGORY_BY_ID[task.category ?? ""];
-        const total = Math.max(1, (cat?.buildTicks ?? 144) + 0);
+        // 搬遷：目的地顯示成「搬遷中」的工地，業態取自要搬的店
+        const moving = task.kind === "move" ? s.shops.find((x) => x.id === task.shopId) : undefined;
+        const catId = moving?.category ?? task.category ?? "";
+        const cat = CATEGORY_BY_ID[catId];
+        const total = Math.max(1, moving && cat ? moveQuote(cat.buildCost, cat.buildTicks, 1).ticks : (cat?.buildTicks ?? 144) + 0);
         const left = Math.max(0, task.completeTick - s.tick);
         return {
           slot: slot.id,
           shop: {
             id: `build:${task.id}`,
             slot: slot.id,
-            name: cat?.name ?? "新店",
+            name: moving ? `${moving.name}（搬遷中）` : (cat?.name ?? "新店"),
             category: cat?.name ?? "",
             archetype: cat ? archetypeOf(cat) : "shelf",
-            color: colorOfCategory(task.category ?? ""),
+            color: colorOfCategory(catId),
             level: 1,
             mode: "direct",
             state: "building",

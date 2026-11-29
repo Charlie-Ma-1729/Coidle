@@ -75,7 +75,7 @@ export function RealShopPanel(props: {
   }
 
   if (stage?.state === "building" && s) {
-    const task = s.builds.find((b) => b.kind === "open" && b.slot === props.slot);
+    const task = s.builds.find((b) => (b.kind === "open" || b.kind === "move") && b.slot === props.slot);
     return (
       <aside class="st-side st-panel" aria-label="施工中">
         <Head color={hex(stage.color)} title={stage.name} sub={`${floorName}・施工中`} onClose={props.onClose} />
