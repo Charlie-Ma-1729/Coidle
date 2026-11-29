@@ -22,6 +22,7 @@ import {
 } from "../../../../shared/src/game/deep/hotelData";
 import { roomCap, totalRooms } from "../../../../shared/src/game/deep/hotelRules";
 import { buildCalendar, roomName } from "./HotelCalendar";
+import { HotelSpaPanel } from "./HotelSpaPanel";
 import type { DeepSceneProps } from "./index";
 
 const pctText = (n: number): string => `${Math.round(n * 100)}%`;
@@ -40,7 +41,7 @@ function rebalance(cur: Record<ChannelId, number>, c: ChannelId, to: number): Re
   }
   return next;
 }
-const TONE = { cheap: "#d9f0d0", ok: "transparent", pricey: "#f6d3d3" } as const;
+const TONE = { cheap: "background:#d9f0d0;color:#14301a", ok: "background:transparent", pricey: "background:#f6d3d3;color:#4a1414" } as const;
 
 export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const h = v.deep?.hotel as HotelDeep | undefined;
@@ -76,6 +77,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
       <Card title={`♨️ ${site.name}（${site.pref}）・${rooms} 間客房`} right={<Chip tone={buffer < 10 ? "red" : buffer < 30 ? "amber" : "green"}>緩衝 {buffer} 天</Chip>}>
         <div class="stack">
           <p class="small dim">{site.blurb}</p>
+          {rooms < 12 && <p class="small dim">起步館只有 {rooms} 間客房，單靠它很難回本（每年約賺開辦費的一成以下）；擴建客房、設餐方案、租源泉蓋浴場才是成長路線。</p>}
           <div class="kv-grid">
             <div><small class="dim">昨日住房率</small><b>{t ? pctText(t.occ) : "—"}</b></div>
             <div><small class="dim">ADR（客房均價）</small><b>{t ? money(t.adr) : "—"}</b></div>
@@ -119,9 +121,9 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
                     {cal.map((d) => {
                       const c = d.cells.find((x) => x.room === r)!;
                       return (
-                        <td key={d.day} title={`參考價 ${money(c.ref)}（×${c.ratio.toFixed(2)}）`} style={`text-align:center;padding:2px 4px;background:${TONE[c.advice]}`}>
+                        <td key={d.day} title={`參考價 ${money(c.ref)}（×${c.ratio.toFixed(2)}）`} style={`text-align:center;padding:2px 4px;${TONE[c.advice]}`}>
                           <div>{c.booked}/{c.cap}</div>
-                          <div class="dim">{Math.round(c.price / 100) / 10}k</div>
+                          <div style={c.advice === "ok" ? "opacity:.7" : "opacity:.8"}>{Math.round(c.price / 100) / 10}k</div>
                         </td>
                       );
                     })}
@@ -136,7 +138,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
               </tbody>
             </table>
           </div>
-          <p class="small dim">綠底：已訂超過六成但價格低於參考價，可以漲；紅底：比同地區參考價貴 20% 以上，客人會跑。旺季與週末的參考價本身就比較高。</p>
+          <p class="small dim">（顏色只是提示）綠底：已訂超過六成但價格低於參考價，可以漲；紅底：比同地區參考價貴 20% 以上，客人會跑。旺季與週末的參考價本身就比較高。</p>
         </div>
       </Card>
 
@@ -211,6 +213,8 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+
+      <HotelSpaPanel h={h} act={act} day={today} />
 
       <Card title="🏗️ 客房" right={<Chip>{rooms}／{cap} 間</Chip>}>
         <div class="stack">

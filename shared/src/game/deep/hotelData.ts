@@ -1,6 +1,8 @@
 // 飯店溫泉・第一期資料（見 docs/venture-hotel.md）。純資料與型別，沒有邏輯；所有數字都是暫定值（`// 暫定`），用 server/src/bots/hotelsweep.ts 掃描調整。
 // 狀態放在 `GState.deep.hotel`（可選欄位、不遷移）：沒有這份狀態的舊飯店照舊走 spec.day。
 
+import type { BathId, BathOps, KitchenState, Lic, SpringState, StaffMap } from "./hotelSpa";
+
 export type SiteId = "arima" | "kinosaki" | "shirahama" | "hakone" | "kusatsu" | "beppu" | "gero" | "kinugawa" | "yufuin" | "noboribetsu";
 export type RoomId = "single" | "twin" | "tatami" | "wayo" | "bathview" | "open_air" | "hanare" | "suite";
 export type SegId = "biz" | "couple" | "family" | "senior" | "group" | "women" | "inbound";
@@ -72,7 +74,7 @@ export const ROOM_TYPES: Record<RoomId, RoomDef> = {
 };
 export const ROOM_IDS = Object.keys(ROOM_TYPES) as RoomId[];
 /** 這一期開放的房型 */
-export const PHASE = 1;
+export const PHASE = 2;
 export const BUILDABLE: RoomId[] = ROOM_IDS.filter((r) => ROOM_TYPES[r].phase <= PHASE);
 /** 開辦即送的基本館 */
 export const STARTER_ROOMS: Partial<Record<RoomId, number>> = { twin: 4, single: 2 };
@@ -99,19 +101,21 @@ export interface SegDef {
   pref: Partial<Record<RoomId, number>>;
   /** 餐方案契合度（對應 MealId 順序） */
   meal: Record<MealId, number>;
+  /** 溫泉魅力對需求的影響（每 100 分的溫泉分數） */
+  spaK: number;
   /** 滿意度權重 [房間, 服務, 餐飲, 溫泉, 整潔, 性價比] */
   w: [number, number, number, number, number, number];
   /** 通路親和度 */
   aff: Record<ChannelId, number>;
 }
 export const SEGMENTS: Record<SegId, SegDef> = {
-  biz: { id: "biz", name: "商務出差", base: 8, party: [1, 1], nights: [1, 2], lead: [1, 6], guests: 1, seasonK: 0, sens: 0.8, cancel: 0.12, pref: { single: 0.45, twin: 0.4, wayo: 0.05, tatami: 0.1 }, meal: { none: 1, bkfst: 1.15, dinner: 0.7, kaiseki: 0.45, grand: 0.25 }, w: [0.25, 0.2, 0.1, 0.05, 0.25, 0.15], aff: { direct: 0.9, ota: 1, agent: 0.3, corp: 2 } },
-  couple: { id: "couple", name: "情侶・夫婦", base: 1.2, party: [1, 1], nights: [1, 2], lead: [7, 21], guests: 2, seasonK: 1, sens: 1, cancel: 0.08, pref: { wayo: 0.45, twin: 0.3, tatami: 0.2, single: 0.05 }, meal: { none: 0.8, bkfst: 0.9, dinner: 1.15, kaiseki: 1.2, grand: 0.95 }, w: [0.2, 0.15, 0.2, 0.3, 0.1, 0.05], aff: { direct: 1.2, ota: 1.1, agent: 0.6, corp: 0.2 } },
-  family: { id: "family", name: "家族", base: 1, party: [1, 2], nights: [1, 2], lead: [14, 21], guests: 3.5, seasonK: 1.2, sens: 1.1, cancel: 0.1, pref: { tatami: 0.5, wayo: 0.3, twin: 0.15, single: 0.05 }, meal: { none: 0.75, bkfst: 0.85, dinner: 1.15, kaiseki: 1, grand: 0.7 }, w: [0.15, 0.15, 0.25, 0.2, 0.1, 0.15], aff: { direct: 1, ota: 1.1, agent: 0.9, corp: 0.2 } },
-  senior: { id: "senior", name: "銀髮・湯治", base: 0.8, party: [1, 1], nights: [2, 4], lead: [14, 21], guests: 2, seasonK: 0.5, sens: 1, cancel: 0.06, pref: { tatami: 0.45, wayo: 0.3, twin: 0.2, single: 0.05 }, meal: { none: 0.7, bkfst: 0.8, dinner: 1.15, kaiseki: 1.1, grand: 0.9 }, w: [0.1, 0.2, 0.2, 0.35, 0.1, 0.05], aff: { direct: 0.8, ota: 0.8, agent: 1.6, corp: 0.2 } },
-  group: { id: "group", name: "團體（旅行社）", base: 0.7, party: [5, 10], nights: [1, 2], lead: [14, 21], guests: 2.5, seasonK: 0.6, sens: 1.6, cancel: 0.18, pref: { twin: 0.4, tatami: 0.3, single: 0.2, wayo: 0.1 }, meal: { none: 0.7, bkfst: 0.8, dinner: 1.1, kaiseki: 1, grand: 0.6 }, w: [0.1, 0.15, 0.3, 0.2, 0.05, 0.2], aff: { direct: 0.3, ota: 0.5, agent: 3, corp: 0.8 } },
-  women: { id: "women", name: "女子旅・獨旅", base: 0.7, party: [1, 2], nights: [1, 2], lead: [10, 21], guests: 2, seasonK: 0.8, sens: 0.7, cancel: 0.07, pref: { twin: 0.3, wayo: 0.4, tatami: 0.2, single: 0.1 }, meal: { none: 0.8, bkfst: 0.9, dinner: 1.1, kaiseki: 1.2, grand: 1.05 }, w: [0.2, 0.15, 0.25, 0.25, 0.1, 0.05], aff: { direct: 1.1, ota: 1.2, agent: 0.7, corp: 0.1 } },
-  inbound: { id: "inbound", name: "訪日外國客", base: 0.5, party: [1, 1], nights: [2, 3], lead: [14, 21], guests: 2, seasonK: 0.9, sens: 1, cancel: 0.09, pref: { twin: 0.35, wayo: 0.35, tatami: 0.25, single: 0.05 }, meal: { none: 0.9, bkfst: 1, dinner: 1.1, kaiseki: 1.1, grand: 1 }, w: [0.15, 0.15, 0.2, 0.3, 0.1, 0.1], aff: { direct: 0.5, ota: 1.5, agent: 1.4, corp: 0.1 } },
+  biz: { id: "biz", spaK: 0, name: "商務出差", base: 8, party: [1, 1], nights: [1, 2], lead: [1, 6], guests: 1, seasonK: 0, sens: 0.8, cancel: 0.12, pref: { single: 0.45, twin: 0.4, wayo: 0.05, tatami: 0.1 }, meal: { none: 1, bkfst: 1.15, dinner: 0.7, kaiseki: 0.45, grand: 0.25 }, w: [0.25, 0.2, 0.1, 0.05, 0.25, 0.15], aff: { direct: 0.9, ota: 1, agent: 0.3, corp: 2 } },
+  couple: { id: "couple", spaK: 0.5, name: "情侶・夫婦", base: 1.2, party: [1, 1], nights: [1, 2], lead: [7, 21], guests: 2, seasonK: 1, sens: 1, cancel: 0.08, pref: { wayo: 0.3, twin: 0.2, tatami: 0.1, single: 0.03, bathview: 0.2, open_air: 0.17 }, meal: { none: 0.8, bkfst: 0.9, dinner: 1.15, kaiseki: 1.2, grand: 0.95 }, w: [0.2, 0.15, 0.2, 0.3, 0.1, 0.05], aff: { direct: 1.2, ota: 1.1, agent: 0.6, corp: 0.2 } },
+  family: { id: "family", spaK: 0.25, name: "家族", base: 1, party: [1, 2], nights: [1, 2], lead: [14, 21], guests: 3.5, seasonK: 1.2, sens: 1.1, cancel: 0.1, pref: { tatami: 0.45, wayo: 0.27, twin: 0.15, single: 0.03, bathview: 0.1 }, meal: { none: 0.75, bkfst: 0.85, dinner: 1.15, kaiseki: 1, grand: 0.7 }, w: [0.15, 0.15, 0.25, 0.2, 0.1, 0.15], aff: { direct: 1, ota: 1.1, agent: 0.9, corp: 0.2 } },
+  senior: { id: "senior", spaK: 0.6, name: "銀髮・湯治", base: 0.8, party: [1, 1], nights: [2, 4], lead: [14, 21], guests: 2, seasonK: 0.5, sens: 1, cancel: 0.06, pref: { tatami: 0.33, wayo: 0.2, twin: 0.12, single: 0.03, bathview: 0.22, open_air: 0.1 }, meal: { none: 0.7, bkfst: 0.8, dinner: 1.15, kaiseki: 1.1, grand: 0.9 }, w: [0.1, 0.2, 0.2, 0.35, 0.1, 0.05], aff: { direct: 0.8, ota: 0.8, agent: 1.6, corp: 0.2 } },
+  group: { id: "group", spaK: 0.1, name: "團體（旅行社）", base: 0.7, party: [5, 10], nights: [1, 2], lead: [14, 21], guests: 2.5, seasonK: 0.6, sens: 1.6, cancel: 0.18, pref: { twin: 0.4, tatami: 0.3, single: 0.2, wayo: 0.1 }, meal: { none: 0.7, bkfst: 0.8, dinner: 1.1, kaiseki: 1, grand: 0.6 }, w: [0.1, 0.15, 0.3, 0.2, 0.05, 0.2], aff: { direct: 0.3, ota: 0.5, agent: 3, corp: 0.8 } },
+  women: { id: "women", spaK: 0.5, name: "女子旅・獨旅", base: 0.7, party: [1, 2], nights: [1, 2], lead: [10, 21], guests: 2, seasonK: 0.8, sens: 0.7, cancel: 0.07, pref: { twin: 0.2, wayo: 0.3, tatami: 0.1, single: 0.05, bathview: 0.22, open_air: 0.13 }, meal: { none: 0.8, bkfst: 0.9, dinner: 1.1, kaiseki: 1.2, grand: 1.05 }, w: [0.2, 0.15, 0.25, 0.25, 0.1, 0.05], aff: { direct: 1.1, ota: 1.2, agent: 0.7, corp: 0.1 } },
+  inbound: { id: "inbound", spaK: 0.4, name: "訪日外國客", base: 0.5, party: [1, 1], nights: [2, 3], lead: [14, 21], guests: 2, seasonK: 0.9, sens: 1, cancel: 0.09, pref: { twin: 0.25, wayo: 0.25, tatami: 0.15, single: 0.03, bathview: 0.17, open_air: 0.15 }, meal: { none: 0.9, bkfst: 1, dinner: 1.1, kaiseki: 1.1, grand: 1 }, w: [0.15, 0.15, 0.2, 0.3, 0.1, 0.1], aff: { direct: 0.5, ota: 1.5, agent: 1.4, corp: 0.1 } },
 };
 export const SEG_IDS = Object.keys(SEGMENTS) as SegId[];
 
@@ -178,12 +182,14 @@ export const TUNE = {
   STAFF_ROOM: 2_800,
   /** 每個住客間夜的變動成本（清掃、備品、洗滌） */
   VAR_NIGHT: 2_300,
+  /** 有員工名冊時的變動成本（清掃人力已在人事裡） */
+  VAR_NIGHT2: 1_300,
   /** 每間房每日水電與雜支（固定／變動） */
   UTIL_ROOM: 380,
   UTIL_NIGHT: 420,
-  INSURE_BASE: 1_500,
+  INSURE_BASE: 800,
   INSURE_ROOM: 350,
-  MARKET_BASE: 2_500,
+  MARKET_BASE: 1_200,
   MARKET_ROOM: 250,
   /** 固定資產稅：建設費 ×0.8 ×1.4%/365 */
   TAX_RATE: 0.8 * 0.014,
@@ -283,6 +289,32 @@ export interface HotelDeep {
   escrow: number;
   stat: HotelStats;
   today?: HotelDay;
+  // ── 第二期（全部可選；P1 的狀態第一次每日結算時自動補預設，不遷移）──
+  springs?: SpringState[];
+  baths?: Partial<Record<BathId, number>>;
+  bathOps?: BathOps;
+  kitchen?: KitchenState;
+  staff?: StaffMap;
+  /** 浴槽水質 0–100 */
+  water?: number;
+  lic?: Lic;
+  /** 待處理的事件 */
+  ev?: { id: string; deadline: number };
+  /** 停業到哪天（不含）、浴場停用到哪天（不含） */
+  shut?: number;
+  closeBath?: number;
+  /** 掛著「かけ流し」招牌 */
+  labelFlow?: boolean;
+  /** 最近一次的溫泉魅力分數（0–100，影響需求） */
+  spaScore?: number;
+  mealPen?: { until: number; pts: number };
+  cookRaise?: boolean;
+  /** 下次例行稽查日 */
+  inspectAt?: number;
+  /** 例行稽查前的合規加成（臨時整備） */
+  prep?: number;
+  /** 今日營收拆分（畫面用） */
+  today2?: { dayVisit: number; priv: number; spaScore: number; water: number; compliance: number; staffCost: number; cover: Record<string, number> };
 }
 
 export const DEFAULT_CHANNEL: Record<ChannelId, number> = { direct: 30, ota: 50, agent: 10, corp: 10 };

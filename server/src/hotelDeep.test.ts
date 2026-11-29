@@ -146,4 +146,60 @@ describe("hotel deep, phase 1", () => {
     expect(t.costs.manager).toBeGreaterThan(0);
     expect(t.costs.manager! / (t.roomRev + t.mealRev + t.feeRev)).toBeCloseTo(0.06, 1);
   });
+
+  it("phase 2: springs, baths, kitchen, staff, training, licences and events", () => {
+    let s = opened();
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "buildBath", args: { bath: "main_bath" } })).toMatch(/源泉/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "build", args: { room: "open_air" } })).toMatch(/源泉/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "leaseSpring", args: { kind: "acid" } })).toMatch(/沒有這種泉質/);
+    s = act(s, "leaseSpring", { kind: "iron" });
+    s = act(s, "buildBath", { bath: "main_bath" });
+    s = act(s, "buildBath", { bath: "open_bath" });
+    s = act(s, "build", { room: "bathview", n: 2 });
+    s = act(s, "setBathOps", { dayVisit: true, dayPrice: 1500 });
+    s = act(s, "setKitchen", { style: "wagyu", sourcing: "local", theme: "shabu" });
+    s = act(s, "hire", { role: "front", n: 2.5 });
+    s = act(s, "train", { role: "front", course: "manner_front" });
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "train", args: { role: "front", course: "multilang" } })).toMatch(/研修/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "hire", args: { role: "front", n: 1.3 } })).toMatch(/人數/);
+    s = act(s, "setLabel", { flow: true });
+    expect(hx(s).springs).toHaveLength(1);
+    expect(hx(s).staff!.yumori!.n).toBe(1);
+    for (let i = 1; i <= 60; i++) {
+      s = advanceTo(s, START + i * DAY);
+      const v = vOf(s);
+      const h = hx(s);
+      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + 18_000_000))).toBeLessThan(2);
+      if (h.ev) s = act(s, "resolveEvent", { option: "b" });
+    }
+    const h = hx(s);
+    expect(h.staff!.front!.lv).toBe(2); // 研修完成
+    expect(h.water).toBeGreaterThan(0);
+    expect(h.spaScore).toBeGreaterThan(30);
+    expect(h.lic!.compliance).toBeGreaterThan(0);
+    const t = act(s, "renewLicense", { which: "fire" });
+    expect(hx(t).lic!.fire).toBeGreaterThan(h.lic!.fire - 1);
+  });
+
+  it("phase 2 is deterministic and a P1-era state (no staff, springs) is upgraded in place on its next day", () => {
+    const base = advanceTo(opened(), START + 10 * DAY);
+    const old = structuredClone(base);
+    const h = hx(old);
+    for (const k of ["springs", "baths", "bathOps", "kitchen", "staff", "water", "lic", "inspectAt", "today2", "spaScore"] as const) delete (h as unknown as Record<string, unknown>)[k];
+    const a = advanceTo(structuredClone(old), START + 14 * DAY);
+    const b = advanceTo(structuredClone(old), START + 14 * DAY);
+    expect(JSON.stringify(hx(a))).toBe(JSON.stringify(hx(b)));
+    expect(hx(a).staff).toBeDefined();
+    expect(vOf(a).last!.revenue).toBeGreaterThan(0);
+  });
+
+  it("events: a pending event can be resolved, and unresolved ones fall to the default option", () => {
+    let s = opened();
+    s = act(s, "setPolicy", {});
+    hx(s).ev = { id: "pipe_leak", deadline: START / DAY + 50 };
+    const t = act(s, "resolveEvent", { option: "a" });
+    expect(hx(t).ev).toBeUndefined();
+    expect(hx(t).cond).toBeGreaterThan(hx(s).cond);
+    expect(fails(opened(), { type: "ventureAct", kind: "hotel", action: "resolveEvent", args: { option: "a" } })).toMatch(/沒有待處理/);
+  });
 });

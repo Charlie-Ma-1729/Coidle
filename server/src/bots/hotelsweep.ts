@@ -6,15 +6,38 @@
 import type { GCtx, GDay, GState, MallState } from "@coidle/shared";
 import { calendarDay } from "@coidle/shared";
 import { SITES, SITE_IDS, ROOM_TYPES, TUNE, type HotelDeep, type RoomId, type SiteId } from "../../../shared/src/game/deep/hotelData";
+import { BATHS, LEASE_COST, SITE_SPRINGS, defaultStaff, type BathId, type RoleId } from "../../../shared/src/game/deep/hotelSpa";
+import { wetBaths } from "../../../shared/src/game/deep/hotelSpaRules";
 import { fixedCostDay, newHotelDeep, roomCap, totalRooms } from "../../../shared/src/game/deep/hotelRules";
-import { hotelDay } from "../sim/deep/hotelDaily";
+import { ensureP2, hotelDay } from "../sim/deep/hotelDaily";
 
 const START_DAY = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
 
 type Strategy = (h: HotelDeep, ctx: { day: number; cash: number; level: number }) => RoomId | null;
 
+interface Step {
+  cost: number;
+  apply: (h: HotelDeep, site: SiteId) => void;
+}
+const bath = (b: BathId): Step => ({ cost: BATHS[b].cost, apply: (h) => (h.baths![b] = (h.baths![b] ?? 0) + 1) });
+const room = (r: RoomId): Step => ({ cost: ROOM_TYPES[r].cost, apply: (h, site) => ((h.rooms[r] = (h.rooms[r] ?? 0) + 1), void site) });
+/** 溫泉升級路線：租源泉→大浴場→露天→溫泉客房→日歸り入浴 */
+const SPA_STEPS: Step[] = [
+  { cost: LEASE_COST, apply: (h, site) => h.springs!.push({ kind: SITE_SPRINGS[site][0]!, flow: 60, mode: "flow", wear: 0, own: false }) },
+  bath("main_bath"),
+  bath("open_bath"),
+  room("bathview"),
+  room("bathview"),
+  room("open_air"),
+  { cost: 0, apply: (h) => (h.bathOps = { ...h.bathOps!, dayVisit: true }) },
+  bath("private_bath"),
+  room("open_air"),
+];
+
 interface Bot {
   setup: (h: HotelDeep) => void;
+  /** 溫泉升級步驟（照順序，錢夠就做） */
+  steps?: Step[];
   /** 要新增的下一間房型（null＝不蓋） */
   grow?: Strategy;
   /** 目標房數上限（沒寫＝商場等級上限） */
@@ -64,6 +87,19 @@ const BOTS: Record<string, Bot> = {
     grow: mixGrow(["twin", "tatami", "wayo", "single"]),
     maxRooms: 24,
   },
+  // 用心＋溫泉投資
+  spa: {
+    setup: (h) => {
+      h.rate = { mode: "demand", mult: { single: 1.1, twin: 1.1, tatami: 1.1, wayo: 1.12, bathview: 1.1, open_air: 1.1 } };
+      h.plans = { twin: "bkfst", single: "bkfst", tatami: "dinner", wayo: "kaiseki", bathview: "kaiseki", open_air: "kaiseki" };
+      h.channel = { direct: 35, ota: 40, agent: 10, corp: 15 };
+      h.policy = { cancel: "std", overbook: 5 };
+      h.maintain = "prevent";
+    },
+    steps: SPA_STEPS,
+    grow: mixGrow(["twin", "tatami", "wayo", "single"]),
+    maxRooms: 24,
+  },
   // 只做商務
   biz: {
     setup: (h) => {
@@ -84,6 +120,7 @@ const BOTS: Record<string, Bot> = {
       h.channel = { direct: 40, ota: 40, agent: 20, corp: 0 };
       h.maintain = "prevent";
     },
+    steps: SPA_STEPS,
     grow: mixGrow(["wayo", "tatami", "twin"]),
     maxRooms: 24,
   },
@@ -142,8 +179,10 @@ function simulate(site: SiteId, botName: string, years: number, seed: number, le
   const bot = BOTS[botName]!;
   const h = newHotelDeep(site);
   bot.setup(h);
+  ensureP2(h, totalRooms(h), START_DAY);
+  let stepIdx = 0;
   const v: GState = { since: START_DAY, assets: { rooms: totalRooms(h) }, prices: {}, xp: {}, hist: [], profit: 0, cash: 200_000_000, deep: { hotel: h } };
-  const s = { seed, funds: 0, today: { fixed: 0, repairs: 0 } } as unknown as MallState;
+  const s = { seed, funds: 0, tick: 0, log: [], today: { fixed: 0, repairs: 0 } } as unknown as MallState;
   let invest = 0;
   const days = 365 * years;
   const monthNet = new Map<string, number>();
@@ -160,6 +199,25 @@ function simulate(site: SiteId, botName: string, years: number, seed: number, le
     if (i >= days - 365) {
       const t = h.today!;
       last.push({ rev: r.revenue, cost: r.cost, occ: t.occ, sold: t.sold, roomRev: t.roomRev, rooms: t.rooms, n: 1, rating: t.rating });
+    }
+    // 玩家會隨規模補人手
+    if (botName !== "idle" && i % 15 === 0) {
+      const d = defaultStaff(totalRooms(h), wetBaths(h) > 0, Object.values(h.plans).some((m) => m && m !== "none"), Object.values(h.plans).some((m) => m && m !== "none" && m !== "bkfst"));
+      for (const r of Object.keys(d) as RoleId[]) {
+        const st = (h.staff![r] ??= { n: 0, lv: 1 });
+        st.n = Math.max(st.n, d[r]!.n);
+      }
+    }
+    // 溫泉升級
+    if (bot.steps && stepIdx < bot.steps.length && i % 3 === 0) {
+      const st = bot.steps[stepIdx]!;
+      if ((v.cash ?? 0) - h.escrow > st.cost + 60 * fixedCostDay(h)) {
+        v.cash = (v.cash ?? 0) - st.cost;
+        st.apply(h, site);
+        v.assets.rooms = totalRooms(h);
+        invest += st.cost;
+        stepIdx++;
+      }
     }
     // 擴建：買得起（留 60 天固定成本當緩衝）就蓋下一間
     if (bot.grow && i % 3 === 0) {
@@ -217,4 +275,20 @@ for (const site of sites) {
       `${SITES[site].name.padEnd(6, "　")} ${b.padEnd(10)} ${String(Math.round(avg((r) => r.rooms))).padStart(4)}  ${pct(avg((r) => r.occ)).padStart(5)}  ${f0(avg((r) => r.adr)).padStart(6)}  ${f0(avg((r) => r.revpar)).padStart(6)}  ${f0(avg((r) => r.trevpar)).padStart(7)}  ${pct(avg((r) => r.gop)).padStart(5)}  ${(avg((r) => r.yearNet) / 1e6).toFixed(1).padStart(8)}  ${(pay >= 99_999 ? "∞" : f0(pay)).padStart(8)}  ${(avg((r) => r.worstMonth) / 1e6).toFixed(1).padStart(10)}  ${avg((r) => r.rating).toFixed(2)}`,
     );
   }
+}
+
+if (process.env.HOTEL_DBG) {
+  // 診斷：印最後一天的覆蓋率與各項成本
+  const site = sites[0]!;
+  const bot = BOTS[bots[0]!]!;
+  const h = newHotelDeep(site);
+  bot.setup(h);
+  ensureP2(h, totalRooms(h), START_DAY);
+  h.rooms = { twin: 8, tatami: 6, wayo: 6, single: 4 };
+  h.staff = undefined;
+  ensureP2(h, totalRooms(h), START_DAY);
+  const v: GState = { since: START_DAY, assets: { rooms: 24 }, prices: {}, xp: {}, hist: [], profit: 0, cash: 9e9, deep: { hotel: h } };
+  const s = { seed: 5, funds: 0, tick: 0, log: [], today: { fixed: 0, repairs: 0 } } as unknown as MallState;
+  for (let i = 0; i < 200; i++) hotelDay(s, v, "hotel", { day: START_DAY + i, shops: 20, level: 7, groups: 0 }, { day: 0, revenue: 0, cost: 0, m: {} });
+  console.log(JSON.stringify({ staff: h.staff, cover: h.today2, costs: h.today!.costs, rating: h.rep.rating }, null, 1));
 }
