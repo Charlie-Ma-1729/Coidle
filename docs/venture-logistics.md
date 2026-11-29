@@ -607,3 +607,28 @@ export interface Contract { id: string; shipper: string; route: string; perDay: 
 
 **新增**：`shared/src/game/logistics/{types,data,sim,fuel,tech,events,goals}.ts`＋同名測試、`server/src/sim/logistics.ts`、`server/src/logistics.test.ts`、`server/src/bots/logisweep.ts`、`client/src/stage/venture/{logistics,logistics.sim,registry,venturescene}.ts`＋測試、`client/src/stage/VentureMapView.tsx`、`client/src/screens/venture/Logi*.tsx`。
 **修改**：`shared/src/game/ventureKit.ts`（`GState.lg?`、`dayX`、事件 `fx`、`MallFx` 新欄位與夾限）、`shared/src/game/ventureSpecs.ts`（`LOGISTICS` 引入新內容；保留舊 `day` 供舊實例）、`shared/src/game/commands.ts`（`logiUpgrade`／`logiOps`）、`server/src/sim/commands.ts`、`server/src/sim/ventureKit.ts`（外部／內部營收拆分、`dayX` 分派）、`server/src/sim/step.ts`（`buyFrom`）、`server/src/sim/suppliers.ts`（`deliveryTerms`）、`server/src/sim/inventory.ts`、`shared/src/game/supplyShock.ts`（`shockFill` 加成）、`client/src/screens/GroupHome.tsx`（卡片徽章）、`docs/ventures-stage4.md`（連回本文）、`docs/balance-report.md`（調整結論）。
+
+
+---
+
+## 平衡紀錄與進度（深度對話維護）
+
+### 第 1 期實作狀態（2026-11-29）
+**與設計不同的實作取捨**（因為框架掛點是 `ventureAct`＋`v.deep.logistics`，且不能改 `ventureKit`／`commands`／`ventureSpecs`）：
+- 指令改用 `ventureAct`：`upgrade`／`route`／`fleet`／`warehouse`／`rent`／`policy`／`event`（取代 §5.3 的 `logiUpgrade`／`logiOps`）。狀態在 `v.deep.logistics`（取代 `GState.lg`）；舊事業沒有就走舊公式，按「升級調度系統」才切換；新開辦的直接建立。
+- 4t 貨車與冷藏倉庫仍存在 `v.assets.trucks／cold`（舊面板相容），其他車型與倉庫存 `deep.fleet／wh`。
+- 專屬事件另開通道 `deep.logistics.ev`（不碰框架的 `v.event`）：第 1 期做 7 個新事件（勞檢、降雪封路、連休塞車、價格戰、貨損索賠、車檢、電商大促），加上框架原有的 5 個共 12 個；E9／E11／E13／E15 與 E3 ③ 等依賴後期系統的未做。
+- 許可固定 P3（第 4 期才有申請流程）；貨主 permit>3（宅配電商、超市、藥妝、空運、海運）因此暫不出現；其他區域路線要營業所（第 5 期），所以只開近畿 6 線＋3 條幹線。
+- 信用 `rep` 第 1 期是單一數字（第 4 期拆成各貨主）；同業價（`rivalTariff`）與油價（`fuelIndex`）是日期純函式。
+- 沒有 Pixi 場景（第 2 期），只有 `LogisticsScene.tsx` 的調度面板。商場接點（H1、公開價記帳）、AR、技術樹、目標成就、標案都是後面幾期。
+- 登記簿新增 5 家 `co:`（湘南通販センター、引越しのトモエ、鶴亀運輸、山吹ロジ、まごころ便），`validateRegistry` 通過。
+
+**A–H 打勾（本期）**：A 日常決策：A1 買賣車輛✅ A2 開關路線✅ A3 路線報價✅ A4 最低接單價✅（車型偏好未做）A9 薪資與加班✅ A10 油料避險✅ A11 維修✅ A12 保險✅ A13 專攻（沿用）✅ A16 事件✅；A5–A8、A14–A15 未做。B 內容池：貨主 20、貨品 12、路線 24（含近畿 6）、車型 7（無 ev）、倉庫 6、同業 6 ✅。C 成長線：未做（第 4 期）。D 每日模擬：步驟 1–7、10、11 ✅（8 AR、9 內部運量未做）。E：12/16。F、G、H：未做。
+
+### 平衡掃描（`server/src/bots/logisticssweep.ts`，店數 20、Lv.6，全年）
+旋鈕：`LG.demand`＝2.8、`LG.fare`＝0.85、`LG.defaultPrice`＝1.15（新路線預設報價）。
+- **報價**（8 貨車＋2 冷藏＋4 軽バン＋1 冷庫）：×0.9 淨利 45.6M／×1.0 64.1M／×1.1 81.8M／**×1.2 97.2M（回收 226 天）**／×1.3 −41.9M／×1.5 −65.2M。**×1.2 最佳、×1.3 起崩潰**，符合全服規律 ✅。
+- **策略（24 個天氣種子，12 輛車的中型配置）**：放置（預設報價 ×1.15、不維修不保險）平均 56.9M ＝照顧型（×1.2＋預防維修＋保險＋專攻）98.5M 的 **58%**（目標 55–70% ✅）；激進（加班 0.3）24.8M、準點 71%、疲勞 100，**遠不如照顧型** ✅；貪多（含幹線全開）85.4M＜照顧型；全壓一條 10.5M。
+- **回收天數**：照顧型 215 天、報價 ×1.2 最佳配置 226 天，落在目標 200–260 天 ✅；不優於廣告（140–180）✅。
+- 未達標／未驗證：全壓一條的**波動**（標準差 0.2M，天氣影響小，沒達到「≥1.8 倍標準差」，目前它只是穩定地賺得少）；各專精報酬接近（第 1 期只有貨運／倉儲兩線）；多開的 2.2 倍上限；事件選項期望值比較（未做 1,000 次檢驗）；商場好處上限（第 3 期）；冷藏倉庫在「專攻貨運」下略不划算（要專攻倉儲或兩線都做才賺，可在第 4 期調租金／需求）。
+- 框架測試 `server/src/deepFramework.test.ts` 有一項斷言「logistics 的 actions 是空的」，本期上線後會失敗，需主對話更新（改成只檢查其他三個事業）。

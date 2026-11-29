@@ -1,7 +1,128 @@
-// logistics 的專屬畫面。設計見 docs/venture-logistics.md；框架見 docs/venture-deep-framework.md。歸「logistics」那個子對話所有。
+// logistics 的專屬畫面（第 1 期：調度面板，沒有 Pixi 場景）。設計見 docs/venture-logistics.md；框架見 docs/venture-deep-framework.md。
 // 送動作：run({ type: "ventureAct", kind: vkey, action: "…", args: {…} }, "已…")。
+import { LG_EVENT_BY_ID } from "../../../../shared/src/game/deep/logisticsEvents";
+import { ROUTES, VEHICLES, WAREHOUSES, ROUTE_BY_ID } from "../../../../shared/src/game/deep/logisticsData";
+import { fleetCount, fleetTotal, whCount, routeUnlocked } from "../../../../shared/src/game/deep/logisticsSim";
+import type { LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
+import { Btn, Card, Chip } from "../../components/ui";
+import { money } from "../../format";
+import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
 
-export function LogisticsScene(_props: DeepSceneProps) {
-  return null; // 還沒有場景：事業頁只顯示共用面板
+export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
+  const st = v.deep?.logistics as LogisticsExt | undefined;
+  const act = (action: string, args: Record<string, unknown>, ok: string) => run({ type: "ventureAct", kind: vkey, action, args }, ok);
+  if (!st) {
+    return (
+      <Card title="🚚 調度系統">
+        <div class="stack">
+          <p class="small dim">這間物流還在用舊的簡易算法。升級後改成貨主貨單撮合：路線、車型、倉庫、薪資與維修都能調，車與貨（4t 貨車、冷藏倉庫）原樣保留。</p>
+          <Btn kind="primary" small onClick={() => act("upgrade", {}, "已升級調度系統")}>升級調度系統</Btn>
+        </div>
+      </Card>
+    );
+  }
+  const t = st.today;
+  const ev = st.ev ? LG_EVENT_BY_ID[st.ev.id] : undefined;
+  return (
+    <>
+      {ev && (
+        <Card title={`${ev.icon} ${ev.title}`} right={<Chip tone="amber">要處理</Chip>}>
+          <div class="stack">
+            <p class="small dim">{ev.text}　沒處理的話，期限到了會自動採預設選項。</p>
+            {ev.options.map((o) => (
+              <Btn key={o.id} small kind={o.id === ev.defaultOption ? "ghost" : "primary"} onClick={() => act("event", { option: o.id }, "已處理")}>
+                {o.label}　<span class="small dim">{o.hint}{o.id === ev.defaultOption ? "（預設）" : ""}</span>
+              </Btn>
+            ))}
+          </div>
+        </Card>
+      )}
+      <Card title="🚚 調度室" right={<Chip tone={st.rep >= 60 ? "green" : "amber"}>信用 {Math.round(st.rep)}</Chip>}>
+        <div class="stack">
+          {t ? (
+            <>
+              <div class="kv-grid">
+                <div><small class="dim">昨日需求／成交（趟）</small><b>{t.demand}／{t.placed}</b></div>
+                <div><small class="dim">車隊利用率</small><b>{Math.round(t.util * 100)}%</b></div>
+                <div><small class="dim">準點率</small><b>{(t.onTime * 100).toFixed(1)}%</b></div>
+                <div><small class="dim">油價指數</small><b>×{t.fuel.toFixed(2)}</b></div>
+                <div><small class="dim">疲勞／士氣</small><b>{Math.round(st.crew.fatigue)}／{Math.round(st.crew.morale)}</b></div>
+                <div><small class="dim">累計趟數</small><b>{Math.round(st.trips).toLocaleString("en-US")}</b></div>
+              </div>
+              <p class="small dim">
+                {t.best ? `最賺：${ROUTE_BY_ID[t.best.id]?.name ?? t.best.id}（${money(t.best.v)}）` : "還沒有成交"}
+                {t.worst ? `　最差：${ROUTE_BY_ID[t.worst.id]?.name ?? t.worst.id}（${money(t.worst.v)}）` : ""}
+              </p>
+            </>
+          ) : (
+            <p class="small dim">還沒有結算過；先開路線、買車，明天就有日報。</p>
+          )}
+        </div>
+      </Card>
+      <Card title="路線與報價（約 ×1.2 內貨主接受）">
+        <div class="stack">
+          {ROUTES.filter((r) => r.group === "kinki" || r.group === "trunk").map((r) => {
+            const cfg = st.routes[r.id];
+            const locked = !routeUnlocked(st, r);
+            return (
+              <div key={r.id} class="row">
+                <span style="flex:1">{r.name}　<small class="dim">¥{r.fare.toLocaleString("en-US")}／趟{r.openFee ? `，開線 ${money(r.openFee)}` : ""}</small></span>
+                {locked ? <Chip tone="amber">需許可 P{r.permit}</Chip> : (
+                  <>
+                    <Btn small kind={cfg?.open ? "primary" : "ghost"} onClick={() => act("route", { id: r.id, open: !cfg?.open }, cfg?.open ? "已關線" : "已開線")}>{cfg?.open ? "開通中" : "開線"}</Btn>
+                    {cfg?.open && [1, 1.1, 1.2].map((p) => (
+                      <Btn key={p} small kind={(cfg.price ?? 1) === p ? "primary" : "ghost"} onClick={() => act("route", { id: r.id, price: p }, `報價 ×${p}`)}>×{p}</Btn>
+                    ))}
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+      <Card title="車隊與倉庫" right={<Chip>{fleetTotal(v, st)} 輛</Chip>}>
+        <div class="stack">
+          {VEHICLES.map((d) => {
+            const n = fleetCount(v, st, d.id);
+            return (
+              <div key={d.id} class="row">
+                <span style="flex:1">{d.icon} {d.name}　<small class="dim">{money(d.price)}，{d.hint}</small></span>
+                <Btn small disabled={n <= 0} onClick={() => act("fleet", { id: d.id, n: n - 1 }, "已賣出")}>−</Btn>
+                <b>{n}</b>
+                <Btn small kind="primary" disabled={d.permit > st.permit} onClick={() => act("fleet", { id: d.id, n: n + 1 }, "已購買")}>＋</Btn>
+              </div>
+            );
+          })}
+          {WAREHOUSES.map((d) => {
+            const n = whCount(v, st, d.id);
+            return (
+              <div key={d.id} class="row">
+                <span style="flex:1">{d.icon} {d.name}　<small class="dim">{money(d.price)}，{d.hint}</small></span>
+                <Btn small disabled={n <= 0} onClick={() => act("warehouse", { id: d.id, n: n - 1 }, "已賣出")}>−</Btn>
+                <b>{n}</b>
+                <Btn small kind="primary" disabled={d.permit > st.permit} onClick={() => act("warehouse", { id: d.id, n: n + 1 }, "已購買")}>＋</Btn>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+      <Card title="排班、維修與保險">
+        <div class="stack">
+          <div class="row"><span style="flex:1">維修</span>
+            <Btn small kind={st.policy.maint === "repair" ? "primary" : "ghost"} onClick={() => act("policy", { maint: "repair" }, "已設定")}>壞了再修</Btn>
+            <Btn small kind={st.policy.maint === "prevent" ? "primary" : "ghost"} onClick={() => act("policy", { maint: "prevent" }, "已設定")}>預防保養</Btn></div>
+          <div class="row"><span style="flex:1">貨物保險</span>
+            {([0, 1, 2] as const).map((i) => <Btn key={i} small kind={st.policy.insure === i ? "primary" : "ghost"} onClick={() => act("policy", { insure: i }, "已設定")}>{["無", "基本", "全額"][i]}</Btn>)}</div>
+          <div class="row"><span style="flex:1">薪資倍率</span>
+            {[0.9, 1, 1.1, 1.2].map((w) => <Btn key={w} small kind={st.crew.wage === w ? "primary" : "ghost"} onClick={() => act("policy", { wage: w }, "已設定")}>×{w}</Btn>)}</div>
+          <div class="row"><span style="flex:1">加班上限（疲勞累積）</span>
+            {[0, 0.1, 0.2, 0.3].map((o) => <Btn key={o} small kind={st.crew.overtime === o ? "primary" : "ghost"} onClick={() => act("policy", { overtime: o }, "已設定")}>{o === 0 ? "不加班" : `+${o * 100}%`}</Btn>)}</div>
+          <div class="row"><span style="flex:1">油料避險{st.hedge ? `（鎖 ×${st.hedge.index}）` : ""}</span>
+            {[0, 7, 14, 30].map((d) => <Btn key={d} small onClick={() => act("policy", { hedge: d }, "已設定")}>{d === 0 ? "取消" : `${d} 天`}</Btn>)}</div>
+        </div>
+      </Card>
+      <p class="small dim">商場等級 {s.level}；第 1 期許可固定 P{st.permit}，其他區域與政府標案之後開放。</p>
+    </>
+  );
 }
