@@ -22,6 +22,8 @@ export interface DeepModule {
   kind: string;
   /** 玩家可以做的動作（`ventureAct` 指令的 action）；沒登記的 action 一律被擋 */
   actions: Record<string, DeepAction>;
+  /** 有深度狀態的實例不能再用 `ventureOps` 買賣規格上的舊資產（深度版自己管資產；否則買了白花錢） */
+  lockLegacyAssets?: boolean;
   /** 對商場的額外影響（疊在 spec.fx 之後，仍受 mergeFx 的上限夾限） */
   fx?: (v: GState, level: number) => MallFx;
 }

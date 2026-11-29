@@ -127,6 +127,8 @@ import {
   type SpeedId,
 } from "@coidle/shared";
 import { newInviteCode } from "../auth/password";
+import { ensureWorldSalt } from "../sim/deep/salt";
+import { ventureLab } from "../sim/ventureLab";
 import { applyMail } from "../sim/mail";
 import { WorldService } from "../world/world";
 import { AllianceService } from "../world/alliances";
@@ -390,6 +392,7 @@ export class MallService {
     private notifier: Notifier | null = null,
   ) {
     this.initServerClock();
+    ensureWorldSalt(repo);
     this.market = new MarketService(repo, now, () => this.serverClock);
     this.market.setCorporateSink((mallId, gross, exempt, note) => {
       this.mutate(mallId, (s) => {
@@ -1872,6 +1875,17 @@ export class MallService {
   private logActivity(mallId: number, actor: string, text: string): void {
     const entry = this.repo.addActivity(mallId, this.now(), actor, text);
     this.emit(mallId, { type: "activity", mallId, entry });
+  }
+
+  /** Overseer 的測試商場專用：事業實驗室（開集團與四個事業並模擬 N 天，見 sim/ventureLab.ts） */
+  runVentureLab(mallId: number, days: number): { notes: string[]; state: PublicMallState } {
+    if (!this.repo.isSandbox(mallId)) throw new ServiceError(403, "只有測試商場可以用事業實驗室");
+    const r = ventureLab(structuredClone(this.sync(mallId)), days);
+    this.cache.set(mallId, r.state);
+    this.persist(mallId, r.state);
+    const state = this.pub(mallId, r.state);
+    this.emit(mallId, { type: "state", mallId, state });
+    return { notes: r.notes, state };
   }
 
   /** 開發用：設定功能／區域旗標（需 ADMIN_TOKEN） */

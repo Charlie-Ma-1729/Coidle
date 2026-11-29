@@ -43,6 +43,7 @@ export function ventureOps(s: MallState, cmd: VentureOpsCmd): Err {
   const spec = specOfKey(cmd.kind);
   const v = spec && stateOf(s, cmd.kind);
   if (!spec || !v) return "還沒有開辦這個事業";
+  if (cmd.assets && Object.keys(cmd.assets).length > 0 && deepOf(spec.kind)?.lockLegacyAssets && v.deep?.[spec.kind]) return "這個事業的資產要在專屬畫面裡買賣";
   let cost = 0;
   let refund = 0;
   const next: Record<string, number> = { ...v.assets };
@@ -148,7 +149,8 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     const base = DEEP_SIM[spec.kind]?.daily?.(s, v, key, c, raw) ?? raw;
     const mult = v.slump?.mult ?? 1;
     const r = mult === 1 ? base : { ...base, revenue: Math.round(base.revenue * mult) };
-    credit(s, v, r.revenue - r.cost); // 分配制：進事業自己的現金；舊事業進商場現金
+    const noncash = Math.max(0, Math.min(r.cost, r.noncash ?? 0)); // 折舊：算費用、不動現金
+    credit(s, v, r.revenue - r.cost + noncash); // 分配制：進事業自己的現金；舊事業進商場現金
     s.today.revenue += r.revenue;
     s.totalRevenue += r.revenue;
     s.today.fixed += r.cost;

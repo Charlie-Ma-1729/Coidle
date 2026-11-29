@@ -108,6 +108,25 @@ function MallDrawer(props: { m: AdminMall; ov: Overview; mine: boolean; reload: 
         </div>
       </Section>
 
+      {m.sandbox ? (
+        <Section title="事業實驗室（測試商場專用）">
+          <p class="ad-sub">一鍵開設集團與四個事業（物流、廣告、飯店溫泉、電力）、撥款、買好起步資產，並把時間往回撥再模擬到現在，讓事業頁一打開就有報表與歷史。會改動這座測試商場的資金與等級。</p>
+          <div class="ad-row">
+            {[7, 30, 90].map((d) => (
+              <button
+                key={d}
+                class="ad-btn"
+                onClick={async () => {
+                  if (await confirmBox("要布置事業實驗室嗎？", `會開集團與四個事業並模擬 ${d} 天。`)) void act(() => post("/venture-lab", { days: d }), `已布置事業並模擬 ${d} 天`);
+                }}
+              >
+                布置並模擬 {d} 天
+              </button>
+            ))}
+          </div>
+        </Section>
+      ) : null}
+
       <Section title="對這座商場發通知">
         <div class="ad-row" style={{ flexWrap: "nowrap" }}>
           <input type="text" style={{ flex: 1, width: "100%" }} maxLength={120} placeholder="通知內容（4–120 字）" value={notice} onInput={(e) => setNotice((e.target as HTMLInputElement).value)} />

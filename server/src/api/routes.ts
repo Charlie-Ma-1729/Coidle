@@ -613,6 +613,17 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return service.setFlag(mallId, flag, b.value);
   });
 
+  // ── 管理：事業實驗室（只限測試商場）：開集團與四個事業、撥款、買好起步資產，再把時間模擬 N 天讓報表有東西可看
+  app.post("/api/admin/malls/:id/venture-lab", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const b = body(req);
+    const days = typeof b.days === "number" && Number.isFinite(b.days) ? Math.floor(b.days) : 30;
+    if (days < 1 || days > 120) throw new ServiceError(400, "天數要在 1–120 之間");
+    note(req, "mall.ventureLab", `mall#${mallId}`, { days });
+    const r = service.runVentureLab(mallId, days);
+    return { ok: true, notes: r.notes };
+  });
+
   // ── 玩家端：AI 事件的定義（顯示待決事件卡片要用）
   app.get("/api/content/events", async (req) => {
     requireUser(req, repo, now());

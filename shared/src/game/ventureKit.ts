@@ -75,6 +75,8 @@ export interface GDay {
   cost: number;
   /** 當天的指標（畫面依規格的 metrics 顯示） */
   m: Record<string, number>;
+  /** cost 裡面不動現金的部分（折舊）：進日報與稅（算費用），但不從事業現金扣 */
+  noncash?: number;
 }
 
 export interface GState {
