@@ -8,7 +8,7 @@ import { AdsScene, defaultAlloc } from "./AdsScene";
 const base = (deep?: object): GState => ({ since: 0, assets: { screens: 4, studio: 1 }, prices: {}, xp: {}, hist: [], profit: 0, cash: 1e8, deep: deep ? { ads: deep } : undefined });
 const mount = (v: GState): HTMLElement => {
   const el = document.createElement("div");
-  render(<AdsScene s={{ tick: 288 * 20000, level: 6, funds: 1e8 } as unknown as PublicMallState} spec={{} as VentureSpec} v={v} vkey="ads" />, el);
+  render(<AdsScene s={{ tick: 288 * 20000, level: 6, funds: 1e8, modifiers: [] } as unknown as PublicMallState} spec={{} as VentureSpec} v={v} vkey="ads" />, el);
   return el;
 };
 
@@ -16,12 +16,16 @@ describe("AdsScene", () => {
   it("offers an upgrade for legacy ventures", () => {
     expect(mount(base()).textContent).toContain("升級為媒體網");
   });
-  it("shows leads with a default allocation limited to boards owned", () => {
+  it("shows leads with a default allocation limited to boards owned", async () => {
     const a = emptyAds(19990);
     a.leads.push({ id: "L1", advertiser: "g:asagiri_foods", objective: "traffic", budget: 50000, termDays: 7, want: { screens: 9, foodcourt: 2 }, eagerness: 0.6, expireDay: 20003 });
     const v = base(a);
     expect(defaultAlloc(a, v.assets, a.leads[0]!)).toEqual({ screens: 4 });
-    const t = mount(v).textContent!;
+    const el = mount(v);
+    expect(el.textContent).toContain("街景");
+    (Array.from(el.querySelectorAll("button")).find((b) => b.textContent?.startsWith("報表與設定")) as HTMLButtonElement).click();
+    await Promise.resolve();
+    const t = el.textContent!;
     expect(t).toContain("朝霧フーズ");
     expect(t).toContain("簽約");
   });

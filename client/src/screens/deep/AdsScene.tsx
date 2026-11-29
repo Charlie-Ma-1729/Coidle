@@ -1,7 +1,7 @@
 // ads 的專屬畫面（候選案收件匣、事件、在檔合約、黃金檔競標與政策、版位與刊例倍率）。設計見 docs/venture-ads.md；框架見 docs/venture-deep-framework.md。
 // 歸「ads」那個子對話所有。送動作：run({ type: "ventureAct", kind: vkey, action, args }, "已…")。
 import { useState } from "preact/hooks";
-import { dayOfTick, worldEntity, type GState } from "@coidle/shared";
+import { dayOfTick, hourlyTraffic, timeInfo, weatherNow, worldEntity, type GState } from "@coidle/shared";
 import {
   AD_EVENT_BY_ID,
   AD_STAGES,
@@ -31,6 +31,8 @@ import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
+import { AdsMapView } from "./AdsMapView";
+import { slotBitOfMinute, slotNameOfBit, type SlotView } from "./AdsMap";
 
 const nameOf = (entity: string): string => worldEntity(entity)?.name ?? entity;
 const LINE = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px";
@@ -134,6 +136,8 @@ function LeadCard({ a, v, l, day, act }: { a: AdsDeep; v: GState; l: AdLead; day
 
 export function AdsScene({ s, v, vkey }: DeepSceneProps) {
   const a = v.deep?.ads as AdsDeep | undefined;
+  const [tab, setTab] = useState<"map" | "report">("map");
+  const [sel, setSel] = useState<SlotView | null>(null);
   const day = dayOfTick(s.tick);
   const act: Act = (action, args, ok) => run({ type: "ventureAct", kind: vkey, action, args }, ok);
   if (!a) {
@@ -149,6 +153,7 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
   const stage = AD_STAGES.find((x) => x.n === a.stage);
   const next = AD_STAGES.find((x) => x.n === a.stage + 1);
   const ev = a.event && AD_EVENT_BY_ID[a.event.id];
+  const ti = timeInfo(s.tick);
   return (
     <div class="ads-scene">
       <Card title={`📺 媒體網 M${a.stage}・${stage?.name ?? ""}`} right={<Chip tone="cyan">口碑 {a.rep.toFixed(1)}（{repName(a.rep)}）</Chip>}>
@@ -175,6 +180,42 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
         </Card>
       )}
 
+      <div style={LINE}>
+        <Btn small kind={tab === "map" ? "primary" : "ghost"} onClick={() => setTab("map")}>街景</Btn>
+        <Btn small kind={tab === "report" ? "primary" : "ghost"} onClick={() => setTab("report")}>
+          報表與設定{a.leads.length > 0 ? `（候選案 ${a.leads.length}）` : ""}
+        </Btn>
+      </div>
+
+      {tab === "map" && (
+        <Card title="近畿商圈・看板網">
+          <AdsMapView
+            data={{ a, assets: v.assets, level: s.level, day, minute: ti.hour * 60 + ti.minute, weather: weatherNow(s).kind, weekend: ti.weekend || ti.offDay, hourly: hourlyTraffic(ti.weekend || ti.offDay), selected: sel ? `${sel.type}:${sel.idx}` : undefined }}
+            onSelect={setSel}
+          />
+          <div class="dim" style="margin-top:6px">
+            {sel ? (
+              <>
+                <strong>{PLACEMENT_BY_ID[sel.type]?.name} #{sel.idx + 1}</strong>：
+                {!sel.owned
+                  ? `還沒買（${money(PLACEMENT_BY_ID[sel.type]!.cost)}／面）`
+                  : sel.content.kind === "contract"
+                    ? `正在播 ${nameOf(sel.content.advertiser)}（滿意 ${Math.round(sel.content.sat)}、疲勞 ${sel.content.fatigue.toFixed(1)}）`
+                    : sel.content.kind === "remnant"
+                      ? "剩餘聯播中"
+                      : sel.content.kind === "idle"
+                        ? "沒有合約，待機中"
+                        : `現在不是檔期（${slotNameOfBit(slotBitOfMinute(ti.hour * 60 + ti.minute))}）`}
+              </>
+            ) : (
+              "點一面看板看它在播什麼。亮著的是有合約的檔，灰的是空檔，虛線框是還沒買的位置，金框是上架競標中。"
+            )}
+          </div>
+        </Card>
+      )}
+
+      {tab === "report" && (
+        <>
       <Card title={`候選案（${a.leads.length}/5）`}>
         {a.leads.length === 0 && <p class="dim">今天沒有廣告主上門。口碑與媒體網階段越高，上門的越多。</p>}
         {a.leads.map((l) => (
@@ -309,6 +350,8 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
               </div>
             ))}
         </Card>
+      )}
+        </>
       )}
     </div>
   );
