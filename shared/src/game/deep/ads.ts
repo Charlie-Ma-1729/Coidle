@@ -16,6 +16,11 @@ export const ADS_DEEP: DeepModule = {
     rate: { label: "版位刊例倍率" },
     renew: { label: "續約" },
     terminate: { label: "撤檔" },
+    resolveEvent: { label: "處理廣告事件" },
+    policy: { label: "營運政策（安靜時段、剩餘聯播）" },
+    auction: { label: "上架黃金檔競標" },
+    cancelAuction: { label: "撤下競標" },
+    refresh: { label: "換版素材" },
   },
   /**
    * 嫌吵 → 在地客流：和規格本身的 fx（只算天吊屏超過 6 面）疊在一起會算兩次，

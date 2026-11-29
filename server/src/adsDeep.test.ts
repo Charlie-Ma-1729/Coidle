@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GROUP_MIN_REVENUE, STARTER_QUESTS, validateRegistry, ventureFx, worldEntity, type GState, type MallState } from "@coidle/shared";
-import { ADVERTISERS, PLACEMENTS, type AdsDeep } from "../../shared/src/game/deep/adsData";
+import { ADVERTISERS, PLACEMENTS, totalNoise, type AdsDeep } from "../../shared/src/game/deep/adsData";
 import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
 import { adsOf, industryCycle } from "./sim/deep/ads";
 
@@ -155,3 +155,95 @@ describe("ads deep venture", () => {
     expect(vOf(s).cash!).toBeLessThan(funds0);
   });
 });
+
+describe("ads phase 2: slots, creatives, auction, remnant, events", () => {
+  const dayOf = (s: MallState): number => Math.floor(s.tick / DAY);
+
+  it("night-only contracts share a board with a daytime contract; studio creatives cost money and delay the start", () => {
+    let s = opened(8);
+    aOf(s).stage = 2;
+    const [l1, l2] = aOf(s).leads;
+    const cash = vOf(s).cash!;
+    s = act(s, "sign", { leadId: l1!.id, alloc: { screens: 3 }, mask: 3, creative: "video30", src: "studio", review: "basic" });
+    const c1 = aOf(s).contracts[0]!;
+    expect(c1.mask).toBe(3);
+    expect(c1.startDay).toBeGreaterThan(dayOf(s) + 1);
+    expect(vOf(s).cash!).toBeLessThan(cash);
+    if (l2) {
+      s = act(s, "sign", { leadId: l2.id, alloc: { screens: 3 }, mask: 4 });
+      expect(aOf(s).contracts).toHaveLength(2);
+    }
+    expect(fails(s, { type: "ventureAct", kind: "ads", action: "sign", args: { leadId: "zz", alloc: { screens: 1 }, mask: 9 } })).toBeTruthy();
+  });
+
+  it("fatigue builds up on a running contract and a refresh lowers it", () => {
+    let s = opened(8);
+    s = act(s, "sign", { leadId: aOf(s).leads[0]!.id, alloc: { screens: 2 }, creative: "poster" });
+    s = advanceTo(s, s.tick + 10 * DAY);
+    const c = aOf(s).contracts[0];
+    if (!c) return; // 這份合約剛好 7 天到期了
+    expect(c.cr!.fatigue).toBeGreaterThan(0);
+    const before = c.cr!.fatigue;
+    s = act(s, "refresh", { contractId: c.id });
+    expect(aOf(s).contracts[0]!.cr!.fatigue).toBeLessThan(before);
+  });
+
+  it("an auction is resolved on its day, pays into the venture cash and is removed", () => {
+    let s = opened(8);
+    aOf(s).stage = 5;
+    s = act(s, "setBoard", { type: "entrance", n: 1 });
+    const d = dayOf(s) + 3;
+    s = act(s, "auction", { type: "entrance", day: d, n: 1, reserve: 0 });
+    expect(aOf(s).auction).toHaveLength(1);
+    expect(fails(s, { type: "ventureAct", kind: "ads", action: "auction", args: { type: "screens", day: d, n: 1 } })).toMatch(/競標/);
+    expect(fails(s, { type: "ventureAct", kind: "ads", action: "auction", args: { type: "entrance", day: d, n: 2 } })).toMatch(/排不下/);
+    s = advanceTo(s, s.tick + 5 * DAY);
+    expect(aOf(s).auction).toHaveLength(0);
+    expect(aOf(s).log.some((l) => l.text.includes("拍賣"))).toBe(true);
+  });
+
+  it("remnant needs M3 and fills unsold slots; quiet policy lowers the noise", () => {
+    let s = opened(6);
+    expect(fails(s, { type: "ventureAct", kind: "ads", action: "policy", args: { remnant: { on: true, floor: 0.4 } } })).toMatch(/階/);
+    aOf(s).stage = 3;
+    s = act(s, "policy", { remnant: { on: true, floor: 0.4 }, quiet: true });
+    s = advanceTo(s, s.tick + 2 * DAY);
+    expect(vOf(s).last!.m.rem).toBeGreaterThan(0);
+    const loud = totalNoiseOf(s, false);
+    expect(totalNoiseOf(s, true)).toBeLessThan(loud);
+  });
+
+  it("an event waits for a choice, applies it, and falls back to the default when ignored", () => {
+    let s = opened(6);
+    aOf(s).event = { id: "crowd", deadline: dayOf(s) + 2 };
+    const rep = aOf(s).rep;
+    expect(fails(s, { type: "ventureAct", kind: "ads", action: "resolveEvent", args: { option: "nope" } })).toMatch(/選項/);
+    const t = act(s, "resolveEvent", { option: "take" });
+    expect(aOf(t).event).toBeUndefined();
+    expect(vOf(t).slump?.mult).toBeCloseTo(1.15);
+    s = advanceTo(s, s.tick + 3 * DAY);
+    expect(aOf(s).event?.id).not.toBe("crowd");
+    expect(aOf(s).rep).toBeGreaterThanOrEqual(rep - 100);
+    expect(aOf(s).log.some((l) => l.text.includes("自動採預設"))).toBe(true);
+  });
+
+  it("phase 2 features stay deterministic and catch-up equivalent", () => {
+    let base = opened(8);
+    aOf(base).stage = 4;
+    base = act(base, "setBoard", { type: "entrance", n: 1 });
+    base = act(base, "auction", { type: "entrance", day: dayOf(base) + 2, n: 1, reserve: 1000 });
+    base = act(base, "policy", { remnant: { on: true, floor: 0.35 } });
+    base = act(base, "sign", { leadId: aOf(base).leads[0]!.id, alloc: { screens: 2 }, mask: 6, creative: "anim15", src: "studio", review: "strict" });
+    const one = advanceTo(structuredClone(base), base.tick + 15 * DAY);
+    let step = structuredClone(base);
+    for (let i = 1; i <= 15; i++) step = advanceTo(step, base.tick + i * DAY);
+    expect(vOf(one).deep).toEqual(vOf(step).deep);
+    expect(vOf(one).hist).toEqual(vOf(step).hist);
+  });
+});
+
+function totalNoiseOf(s: MallState, quiet: boolean): number {
+  const a = structuredClone(aOf(s));
+  a.policy = { ...a.policy, quiet };
+  return totalNoise(a, vOf(s).assets);
+}

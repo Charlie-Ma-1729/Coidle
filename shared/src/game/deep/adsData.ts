@@ -298,6 +298,10 @@ export interface AdContract {
   lowDays: number;
   /** 續約是否已被處理 */
   renewed?: boolean;
+  /** 時段遮罩（1 早、2 午、4 晚；沒有＝全天 7）——第二期 */
+  mask?: number;
+  /** 素材（第二期）：種類、來源、品質、疲勞、審稿 */
+  cr?: { kind: CreativeId; src: CreativeSource; q: number; fatigue: number; review: ReviewLevel; since: number };
 }
 
 export interface AdsDeep {
@@ -322,13 +326,27 @@ export interface AdsDeep {
   /** 累計交付曝光（成就用） */
   imps: number;
   nextId: number;
+  /** 上架的黃金檔競標（第二期）：某天的晚檔 */
+  auction?: AdAuction[];
+  /** 營運政策（第二期） */
+  policy?: { quiet?: boolean; remnant?: { on: boolean; floor: number } };
+  /** 待處理的廣告事業事件（第二期；和規格殼的 v.event 各自獨立） */
+  event?: { id: string; deadline: number; contractId?: string };
+}
+
+export interface AdAuction {
+  id: string;
+  type: AdsPlacementId;
+  day: number;
+  n: number;
+  reserve: number;
 }
 
 export const emptyAds = (day: number): AdsDeep => ({ v: 1, stage: 1, score: 0, rep: 0, boards: {}, rate: {}, leads: [], contracts: [], closed: [], log: [{ day, text: "廣告媒體網開張。" }], imps: 0, nextId: 1 });
 export const rateOf = (a: AdsDeep, id: AdsPlacementId): number => Math.min(1.5, Math.max(0.7, a.rate[id] ?? 1));
 /** 某種版位現有幾面（screens 在 v.assets） */
 export const boardCount = (a: AdsDeep, assets: Record<string, number>, id: AdsPlacementId): number => (id === "screens" ? assets.screens ?? 0 : a.boards[id] ?? 0);
-export const totalNoise = (a: AdsDeep, assets: Record<string, number>): number => PLACEMENTS.reduce((t, p) => t + boardCount(a, assets, p.id) * p.noise, 0);
+export const totalNoise = (a: AdsDeep, assets: Record<string, number>): number => PLACEMENTS.reduce((t, p) => t + boardCount(a, assets, p.id) * p.noise, 0) * (a.policy?.quiet ? 0.85 : 1);
 export const allocTotal = (alloc: Partial<Record<AdsPlacementId, number>>): number => Object.values(alloc).reduce<number>((t, n) => t + (n ?? 0), 0);
 
 export const REP_LEVELS = [
@@ -340,3 +358,171 @@ export const REP_LEVELS = [
   { at: 90, name: "業界標竿" },
 ];
 export const repName = (rep: number): string => [...REP_LEVELS].reverse().find((l) => rep >= l.at)!.name;
+
+// ───────── 第二期：時段、素材、審稿、競標、事件 ─────────
+export const SLOTS = [
+  { bit: 1, name: "早", share: 0.28 },
+  { bit: 2, name: "午", share: 0.4 },
+  { bit: 4, name: "晚", share: 0.32 },
+] as const;
+export const ALL_SLOTS = 7;
+export const maskShare = (mask: number | undefined): number => SLOTS.reduce((t, s) => t + (((mask ?? ALL_SLOTS) & s.bit) !== 0 ? s.share : 0), 0);
+export const maskName = (mask: number | undefined): string => ((mask ?? ALL_SLOTS) === ALL_SLOTS ? "全天" : SLOTS.filter((s) => ((mask ?? ALL_SLOTS) & s.bit) !== 0).map((s) => s.name).join(""));
+
+export type CreativeId = "poster" | "anim15" | "video30" | "seasonal" | "qr" | "flash" | "retro" | "interactive" | "ar" | "product" | "talent" | "psa";
+export type CreativeSource = "client" | "studio";
+export type ReviewLevel = "none" | "basic" | "strict";
+
+export interface CreativeKind {
+  id: CreativeId;
+  name: string;
+  /** 製作室製作的費用（客戶自備免費） */
+  cost: number;
+  studioDays: number;
+  /** 品質範圍（製作室取上半、客戶自備取下半） */
+  q: [number, number];
+  /** 疲勞累積倍率 */
+  fatigue: number;
+  /** 違規風險倍率 */
+  reg: number;
+  /** 需要的媒體網階段 */
+  stage: number;
+  hint: string;
+}
+export const CREATIVES: CreativeKind[] = [
+  { id: "poster", name: "靜態海報", cost: 60_000, studioDays: 1, q: [0.8, 1.0], fatigue: 1.5, reg: 1, stage: 1, hint: "便宜，但很快看膩" },
+  { id: "anim15", name: "15 秒動畫", cost: 180_000, studioDays: 2, q: [0.9, 1.1], fatigue: 1, reg: 1, stage: 1, hint: "標準款" },
+  { id: "video30", name: "30 秒影片", cost: 420_000, studioDays: 4, q: [1.0, 1.2], fatigue: 0.8, reg: 1.1, stage: 2, hint: "品質高、耐看，製作久" },
+  { id: "seasonal", name: "季節限定動畫", cost: 260_000, studioDays: 3, q: [0.95, 1.15], fatigue: 0.9, reg: 1, stage: 1, hint: "應景、不易疲勞" },
+  { id: "qr", name: "QR 優惠券", cost: 150_000, studioDays: 2, q: [0.9, 1.1], fatigue: 1.1, reg: 1.2, stage: 2, hint: "導客型廣告主喜歡" },
+  { id: "flash", name: "快閃限定檔", cost: 120_000, studioDays: 1, q: [0.85, 1.05], fatigue: 1.3, reg: 1, stage: 1, hint: "做得快" },
+  { id: "retro", name: "老街復古風圖像", cost: 200_000, studioDays: 3, q: [0.95, 1.15], fatigue: 0.8, reg: 0.9, stage: 2, hint: "和昭和老街很搭，不易疲勞" },
+  { id: "interactive", name: "互動遊戲", cost: 520_000, studioDays: 5, q: [1.0, 1.25], fatigue: 0.6, reg: 1.3, stage: 3, hint: "最耐看，但製作貴又久" },
+  { id: "ar", name: "AR 體感", cost: 900_000, studioDays: 7, q: [1.1, 1.3], fatigue: 0.5, reg: 1.2, stage: 4, hint: "形象旗艦" },
+  { id: "product", name: "商品實拍", cost: 220_000, studioDays: 3, q: [0.95, 1.15], fatigue: 1, reg: 1.1, stage: 1, hint: "食品、餐飲最有感" },
+  { id: "talent", name: "藝人代言", cost: 700_000, studioDays: 6, q: [1.05, 1.3], fatigue: 0.7, reg: 1.4, stage: 3, hint: "貴、風險高、效果好" },
+  { id: "psa", name: "公益訊息", cost: 40_000, studioDays: 1, q: [0.9, 1.0], fatigue: 0.8, reg: 0.3, stage: 1, hint: "幾乎不會違規" },
+];
+export const CREATIVE_BY_ID: Record<string, CreativeKind> = Object.fromEntries(CREATIVES.map((c) => [c.id, c]));
+
+export const REVIEWS: Record<ReviewLevel, { name: string; cost: number; days: number; catch: number }> = {
+  none: { name: "不審稿", cost: 0, days: 0, catch: 0 },
+  basic: { name: "法務掃描", cost: 25_000, days: 1, catch: 0.7 },
+  strict: { name: "外部律師", cost: 120_000, days: 2, catch: 0.95 },
+};
+/** 違規相關標籤 → 事件 id */
+export const REG_EVENT: Record<RegTag, string> = { keihyo: "keihyo", yakki: "yakki", alcohol: "alcohol", finance: "finance", realestate: "keihyo" };
+/** 每份帶規範標籤的合約開檔時，違規事件的基準機率（× 素材風險 × (1−審稿抓出率)） */
+export const REG_BASE_RISK = 0.35;
+
+/** 各種版位的黃金檔（晚檔）競標：只開放形象向的大版位 */
+export const PRIME_TYPES: AdsPlacementId[] = ["entrance", "atrium", "arcade", "street"];
+export const AUCTION_MAX = 6;
+export const AUCTION_AHEAD_DAYS = 14;
+
+export const FATIGUE_MAX = 2;
+export const fatigueEffect = (f: number): number => Math.min(1, f / 1.5);
+/** 疲勞累積：f' = f×0.93 + 0.13×freq×素材倍率（freq＝當日曝光 ÷ 來客人數） */
+export const fatigueNext = (f: number, freq: number, mult: number): number => Math.min(FATIGUE_MAX, f * 0.93 + 0.13 * freq * mult);
+
+// ───────── 事件（廣告事業自己的事件系統，不依賴規格殼的 GEventOption） ─────────
+export type AdFx =
+  | { t: "pay"; days: number } /* 付費：事業一天成本的倍數（至少 5 萬） */
+  | { t: "rep"; v: number }
+  | { t: "sat"; scope: "contract" | "all"; v: number }
+  | { t: "cancel" } /* 撤掉該合約（不收違約金） */
+  | { t: "slump"; mult: number; days: number }
+  | { t: "fatigue"; v: number }
+  | { t: "moveNight" };
+export interface AdEventOption {
+  id: string;
+  label: string;
+  hint: string;
+  fx: AdFx[];
+  /** 機率性的後果 */
+  risk?: { p: number; fx: AdFx[]; note: string };
+}
+export interface AdEventDef {
+  id: string;
+  icon: string;
+  title: string;
+  text: string;
+  defaultOption: string;
+  options: AdEventOption[];
+  /** 需要一份合約當對象 */
+  needsContract?: boolean;
+}
+export const AD_EVENTS: AdEventDef[] = [
+  { id: "keihyo", icon: "⚖️", title: "景品表示法：「全日本第一」沒有根據", text: "客戶的文案寫了無法佐證的最高級表現，消費者廳可能找上門。", needsContract: true, defaultOption: "ignore",
+    options: [
+      { id: "revise", label: "退稿請客戶改稿", hint: "客戶不悅（滿意 −10）", fx: [{ t: "sat", scope: "contract", v: -10 }] },
+      { id: "proof", label: "要求提供佐證", hint: "花 0.3 天法務費", fx: [{ t: "pay", days: 0.3 }] },
+      { id: "ignore", label: "照播", hint: "40% 被調查：罰 6 天成本、口碑 −8", fx: [], risk: { p: 0.4, fx: [{ t: "pay", days: 6 }, { t: "rep", v: -8 }], note: "被消費者廳調查" } },
+    ] },
+  { id: "yakki", icon: "💊", title: "藥機法：誇大療效", text: "美妝或藥品的文案暗示了醫療效果。", needsContract: true, defaultOption: "ignore",
+    options: [
+      { id: "revise", label: "改稿", hint: "客戶不悅（滿意 −12）", fx: [{ t: "sat", scope: "contract", v: -12 }] },
+      { id: "lawyer", label: "法務審稿換素材", hint: "花 0.5 天", fx: [{ t: "pay", days: 0.5 }] },
+      { id: "ignore", label: "照播", hint: "50% 被罰並作廢合約，口碑 −10", fx: [], risk: { p: 0.5, fx: [{ t: "pay", days: 5 }, { t: "cancel" }, { t: "rep", v: -10 }], note: "被主管機關處分" } },
+    ] },
+  { id: "alcohol", icon: "🍺", title: "酒類廣告出現在親子時段", text: "酒類廣告排在白天的家庭客人面前。", needsContract: true, defaultOption: "ignore",
+    options: [
+      { id: "night", label: "改排晚檔", hint: "客戶沒意見，曝光少一些", fx: [{ t: "moveNight" }] },
+      { id: "ignore", label: "照播", hint: "35% 有人陳情（營收 3 天 95 折、口碑 −2）", fx: [], risk: { p: 0.35, fx: [{ t: "slump", mult: 0.95, days: 3 }, { t: "rep", v: -2 }], note: "收到陳情" } },
+      { id: "refuse", label: "拒絕該案", hint: "付違約金，口碑 +1", fx: [{ t: "cancel" }, { t: "pay", days: 0.6 }, { t: "rep", v: 1 }] },
+    ] },
+  { id: "finance", icon: "🏦", title: "金融商品風險標示不足", text: "金融廣告的風險提示字太小，金融廳提醒要改善。", needsContract: true, defaultOption: "ignore",
+    options: [
+      { id: "revise", label: "請客戶補上標示", hint: "客戶不悅（滿意 −8）", fx: [{ t: "sat", scope: "contract", v: -8 }] },
+      { id: "lawyer", label: "法務確認", hint: "花 0.3 天", fx: [{ t: "pay", days: 0.3 }] },
+      { id: "ignore", label: "照播", hint: "30% 被行政指導：罰 3 天成本、口碑 −5", fx: [], risk: { p: 0.3, fx: [{ t: "pay", days: 3 }, { t: "rep", v: -5 }], note: "被行政指導" } },
+    ] },
+  { id: "neighbors", icon: "🏮", title: "老街自治會陳情：光害與聲音", text: "看板太亮太吵，鄰居來抱怨。", defaultOption: "ignore",
+    options: [
+      { id: "dim", label: "調暗並設安靜時段", hint: "營收 5 天 95 折", fx: [{ t: "slump", mult: 0.95, days: 5 }] },
+      { id: "festival", label: "贊助祭典", hint: "花 0.8 天，口碑 +2", fx: [{ t: "pay", days: 0.8 }, { t: "rep", v: 2 }] },
+      { id: "ignore", label: "無視", hint: "口碑 −3，營收 4 天 97 折", fx: [{ t: "rep", v: -3 }, { t: "slump", mult: 0.97, days: 4 }] },
+    ] },
+  { id: "outdoor", icon: "📏", title: "屋外廣告物條例稽查", text: "拱廊或街頭看板的尺寸與許可被查。", defaultOption: "gamble",
+    options: [
+      { id: "permit", label: "補辦許可並縮小尺寸", hint: "花 1 天", fx: [{ t: "pay", days: 1 }] },
+      { id: "dim", label: "自主降低亮度", hint: "營收 5 天 92 折", fx: [{ t: "slump", mult: 0.92, days: 5 }] },
+      { id: "gamble", label: "賭沒被查", hint: "25% 罰 4 天成本、口碑 −4", fx: [], risk: { p: 0.25, fx: [{ t: "pay", days: 4 }, { t: "rep", v: -4 }], note: "被查到違規" } },
+    ] },
+  { id: "rival", icon: "🥊", title: "同業看板網降價搶客", text: "對手開出更低的價碼，你的大客戶在猶豫。", needsContract: true, defaultOption: "let",
+    options: [
+      { id: "match", label: "跟進降價 8%", hint: "營收 3 天 92 折，客戶留下（滿意 +5）", fx: [{ t: "slump", mult: 0.92, days: 3 }, { t: "sat", scope: "contract", v: 5 }] },
+      { id: "data", label: "強調曝光數據", hint: "50% 說服成功；失敗客戶離開", fx: [], risk: { p: 0.5, fx: [{ t: "cancel" }], note: "客戶被搶走" } },
+      { id: "let", label: "放走", hint: "該案離開，口碑不變", fx: [{ t: "cancel" }] },
+    ] },
+  { id: "roadblock", icon: "🛍️", title: "百貨要求「全館霸屏」大拍賣", text: "有大型零售想在檔期內買下所有版位的晚檔。", defaultOption: "decline",
+    options: [
+      { id: "accept", label: "全接", hint: "營收 3 天 +25%，其他客戶不悅（全體滿意 −6）", fx: [{ t: "slump", mult: 1.25, days: 3 }, { t: "sat", scope: "all", v: -6 }] },
+      { id: "partial", label: "只給入口與中庭", hint: "營收 3 天 +10%", fx: [{ t: "slump", mult: 1.1, days: 3 }] },
+      { id: "decline", label: "婉拒", hint: "沒有變化", fx: [] },
+    ] },
+  { id: "viral", icon: "🔥", title: "某則廣告在網路爆紅", text: "有人把你的看板拍下來，在社群上被轉了很多次。", needsContract: true, defaultOption: "ride",
+    options: [
+      { id: "boost", label: "加碼投放", hint: "花 0.3 天，客戶更滿意（+15）；35% 反而看膩", fx: [{ t: "pay", days: 0.3 }, { t: "sat", scope: "contract", v: 15 }], risk: { p: 0.35, fx: [{ t: "fatigue", v: 0.8 }], note: "反而看膩了" } },
+      { id: "ride", label: "順其自然", hint: "口碑 +1，客戶滿意 +8", fx: [{ t: "rep", v: 1 }, { t: "sat", scope: "contract", v: 8 }] },
+    ] },
+  { id: "stale", icon: "😴", title: "客戶抱怨素材太舊", text: "同一支廣告播太久，客戶覺得沒效果。", needsContract: true, defaultOption: "ignore",
+    options: [
+      { id: "refresh", label: "付費換版", hint: "花 0.3 天，疲勞降低", fx: [{ t: "pay", days: 0.3 }, { t: "fatigue", v: -1.2 }] },
+      { id: "ignore", label: "不理", hint: "滿意 −8", fx: [{ t: "sat", scope: "contract", v: -8 }] },
+    ] },
+  { id: "brandsafety", icon: "🎯", title: "品牌安全：剩餘聯播播到不適當的廣告", text: "程序化填補的檔期，播出了和旁邊內容不搭的廣告。", defaultOption: "quiet",
+    options: [
+      { id: "audit", label: "全面檢查並換掉來源", hint: "花 0.5 天，口碑 +1", fx: [{ t: "pay", days: 0.5 }, { t: "rep", v: 1 }] },
+      { id: "quiet", label: "低調處理", hint: "30% 被報導，口碑 −4", fx: [], risk: { p: 0.3, fx: [{ t: "rep", v: -4 }], note: "被報導" } },
+    ] },
+  { id: "crowd", icon: "🎪", title: "活動日人潮爆滿", text: "館內活動讓看板前擠滿了人，廣告主都說要加碼。", defaultOption: "take",
+    options: [
+      { id: "take", label: "加價承接", hint: "營收 3 天 +15%", fx: [{ t: "slump", mult: 1.15, days: 3 }] },
+      { id: "keep", label: "維持原價換好感", hint: "全體滿意 +4", fx: [{ t: "sat", scope: "all", v: 4 }] },
+    ] },
+];
+export const AD_EVENT_BY_ID: Record<string, AdEventDef> = Object.fromEntries(AD_EVENTS.map((e) => [e.id, e]));
+/** 每天出一則事件的機率（%） */
+export const AD_EVENT_PCT = 8;
+export const AD_EVENT_DAYS = 2;
