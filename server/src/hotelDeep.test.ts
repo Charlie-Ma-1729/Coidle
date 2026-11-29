@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import { GROUP_MIN_REVENUE, STARTER_QUESTS, type GState, type MallState } from "@coidle/shared";
+import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
+import type { HotelDeep } from "../../shared/src/game/deep/hotelData";
+import { totalRooms } from "../../shared/src/game/deep/hotelRules";
+
+// 飯店溫泉第一期：預約管線、收益管理、資金守恆、決定性。
+
+const START = (Date.UTC(2027, 3, 1) - 9 * 3_600_000) / 300_000;
+const DAY = 288;
+const TRANSFER = 300_000_000;
+const mk = (): MallState => {
+  const s = createInitialState(7, START, 0);
+  for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
+  s.level = 8;
+  s.funds = 2_000_000_000;
+  s.totalRevenue = GROUP_MIN_REVENUE + 1;
+  return s;
+};
+const apply = (s: MallState, c: Command): MallState => {
+  const r = applyCommand(s, c);
+  if (!r.ok) throw new Error(r.error);
+  return r.state;
+};
+const fails = (s: MallState, c: Command): string | null => {
+  const r = applyCommand(s, c);
+  return r.ok ? null : r.error;
+};
+const vOf = (s: MallState, key = "hotel"): GState => (s.ventures as Record<string, GState>)[key]!;
+const hx = (s: MallState, key = "hotel"): HotelDeep => vOf(s, key).deep!.hotel as HotelDeep;
+const act = (s: MallState, action: string, args: Record<string, unknown> = {}, kind = "hotel"): MallState => apply(s, { type: "ventureAct", kind, action, args });
+const opened = (): MallState => {
+  const g = apply(mk(), { type: "foundGroup", name: "測試集團" });
+  return apply(apply(g, { type: "foundVenture", kind: "hotel" }), { type: "groupTransfer", from: "mall", to: "hotel", amount: TRANSFER });
+};
+
+describe("hotel deep, phase 1", () => {
+  it("founding creates the deep state with the starter inn in a home-region site", () => {
+    const s = opened();
+    const h = hx(s);
+    expect(h.site).toBe("arima");
+    expect(totalRooms(h)).toBe(6);
+    expect(vOf(s).assets.rooms).toBe(6);
+    expect(h.channel.direct + h.channel.ota + h.channel.agent + h.channel.corp).toBe(100);
+  });
+
+  it("runs a booking pipeline: reservations, deposits as escrow, revenue and a rating", () => {
+    let s = advanceTo(opened(), START + 40 * DAY);
+    const h = hx(s);
+    expect(h.stat.nights).toBeGreaterThan(0);
+    expect(h.stat.bookings).toBeGreaterThan(0);
+    expect(h.pipe.length).toBeGreaterThan(0);
+    expect(h.pipe.length).toBeLessThanOrEqual(300);
+    expect(h.escrow).toBeGreaterThan(0);
+    const last = vOf(s).last!;
+    expect(last.revenue).toBeGreaterThan(0);
+    expect(last.m.occ).toBeGreaterThan(0);
+    expect(last.m.occ).toBeLessThanOrEqual(1);
+    expect(h.rep.rating).toBeGreaterThanOrEqual(1);
+    expect(h.rep.rating).toBeLessThanOrEqual(5);
+    s = advanceTo(s, START + 41 * DAY);
+    expect(hx(s).today!.rooms).toBe(6);
+  });
+
+  it("conserves money: cash minus escrow equals the transfer plus the venture's profit (plus its opening cost)", () => {
+    let s = opened();
+    s = act(s, "setPolicy", { cancel: "strict", overbook: 10 });
+    s = act(s, "setChannels", { direct: 10, ota: 70, agent: 10, corp: 10 });
+    for (let i = 1; i <= 90; i++) {
+      s = advanceTo(s, START + i * DAY);
+      if (i === 30) s = act(s, "build", { room: "wayo", n: 2 });
+      if (i === 60) {
+        // 有預約的房型不能拆（拆了會讓已收預約金的客人沒房）；沒預約的可以拆
+        const e = fails(s, { type: "ventureAct", kind: "hotel", action: "demolish", args: { room: "single", n: 1 } });
+        if (e) expect(e).toMatch(/已被預訂/);
+        else s = act(s, "demolish", { room: "single", n: 1 });
+      }
+      const v = vOf(s);
+      const h = hx(s);
+      expect(h.escrow).toBeGreaterThanOrEqual(-0.5);
+      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + 18_000_000))).toBeLessThan(2);
+    }
+  });
+
+  it("is deterministic: the same seed gives the same hotel, and stepping day by day equals stepping in big chunks", () => {
+    // advanceTo 一次最多補算幾天（追趕上限），所以兩邊都分段走
+    const run = (step: number): MallState => {
+      let x = opened();
+      for (let i = step; i <= 60; i += step) x = advanceTo(x, START + i * DAY);
+      return x;
+    };
+    const a = run(3);
+    expect(JSON.stringify(hx(run(3)))).toBe(JSON.stringify(hx(a)));
+    expect(JSON.stringify(hx(run(1)))).toBe(JSON.stringify(hx(a)));
+  });
+
+  it("validates actions", () => {
+    const s = opened();
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "setChannels", args: { direct: 50, ota: 50, agent: 10, corp: 10 } })).toMatch(/100/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "setRates", args: { mult: { twin: 2 } } })).toMatch(/0\.7/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "setRates", args: { mode: "wild" } })).toMatch(/模式/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "setPolicy", args: { overbook: 7 } })).toMatch(/超賣/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "setMealPlans", args: { plans: { twin: "ramen" } } })).toMatch(/餐方案/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "build", args: { room: "suite" } })).toMatch(/還不能/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "build", args: { room: "twin", n: 99 } })).toMatch(/最多/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "chooseSite", args: { site: "nowhere" } })).toMatch(/沒有這個溫泉地/);
+    const t = act(s, "setRates", { mode: "demand", mult: { twin: 1.15 } });
+    expect(hx(t).rate).toEqual({ mode: "demand", mult: { twin: 1.15 } });
+  });
+
+  it("building costs the venture's own cash and is refused when it is short", () => {
+    const s = opened();
+    const before = vOf(s).cash!;
+    const t = act(s, "build", { room: "tatami", n: 2 });
+    expect(before - vOf(t).cash!).toBe(Math.round(2_200_000 * 1.15 * 2));
+    expect(totalRooms(hx(t))).toBe(8);
+    expect(vOf(t).assets.rooms).toBe(8);
+    const broke = structuredClone(s);
+    vOf(broke).cash = 1000;
+    expect(fails(broke, { type: "ventureAct", kind: "hotel", action: "build", args: { room: "twin", n: 1 } })).toMatch(/資金不足/);
+  });
+
+  it("choosing another site before opening costs an entry fee; a second hotel cannot take the same site", () => {
+    const s = opened();
+    const t = act(s, "chooseSite", { site: "hakone" });
+    expect(hx(t).site).toBe("hakone");
+    expect(vOf(s).cash! - vOf(t).cash!).toBe(Math.round(18_000_000 * 0.15 * 1.5));
+    const u = advanceTo(s, START + 20 * DAY);
+    expect(fails(u, { type: "ventureAct", kind: "hotel", action: "chooseSite", args: { site: "gero" } })).toMatch(/不能換/);
+  });
+
+  it("an old hotel without deep state keeps running and can be upgraded", () => {
+    const s = opened();
+    const legacy = structuredClone(s);
+    delete vOf(legacy).deep;
+    expect(() => advanceTo(legacy, legacy.tick + 3 * DAY)).not.toThrow();
+    expect(fails(legacy, { type: "ventureAct", kind: "hotel", action: "setPolicy", args: { cancel: "flex" } })).toMatch(/舊版/);
+    const up = act(legacy, "chooseSite", { site: "kinosaki" });
+    expect(hx(up).site).toBe("kinosaki");
+  });
+
+  it("manager mode costs 6% of revenue and prices on the seasonal reference", () => {
+    let s = act(opened(), "setManager", { on: true });
+    s = advanceTo(s, START + 30 * DAY);
+    const t = hx(s).today!;
+    expect(t.costs.manager).toBeGreaterThan(0);
+    expect(t.costs.manager! / (t.roomRev + t.mealRev + t.feeRev)).toBeCloseTo(0.06, 1);
+  });
+});
