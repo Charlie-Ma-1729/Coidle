@@ -54,6 +54,14 @@ const cashOf = (s: MallState, key: string): number => (s.ventures as Record<stri
 const fund = (s: MallState, key: string, amount = 500_000_000): MallState => apply(s, { type: "groupTransfer", from: "mall", to: key, amount });
 const open = (kind: string, assets: Record<string, number>, extra: Partial<Extract<Command, { type: "ventureOps" }>> = {}): MallState => {
   const s = fund(apply(withGroup(), { type: "foundVenture", kind }), kind);
+  if (kind === "energy") {
+    // 電力的資產要在專屬畫面買賣（lockLegacyAssets），測試直接放進狀態
+    const c = structuredClone(s);
+    const v = (c.ventures as Record<string, GState>)[kind]!;
+    v.assets = { ...v.assets, ...assets };
+    const { assets: _a, ...rest } = extra as Record<string, unknown>;
+    return Object.keys(rest).length ? apply(c, { type: "ventureOps", kind, ...rest } as Command) : c;
+  }
   return apply(s, { type: "ventureOps", kind, assets, ...extra });
 };
 const ctx = (over: Partial<GCtx> = {}): GCtx => ({ day: Math.floor(START / DAY) + 5, shops: 20, level: 8, groups: 5000, ...over });
@@ -79,6 +87,7 @@ describe("opening a venture", () => {
 describe("buying and selling assets", () => {
   it("charges per unit, caps by level, refunds only part of the price, and validates input", () => {
     for (const kind of KINDS) {
+      if (kind === "energy") continue; // 電力鎖了舊資產指令，改在專屬測試涵蓋
       const spec = SPECS[kind]!;
       const s = fund(apply(withGroup(), { type: "foundVenture", kind }), kind);
       const a = spec.assets[0]!;
