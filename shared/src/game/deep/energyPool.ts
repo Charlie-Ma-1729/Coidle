@@ -97,3 +97,29 @@ export const DEFAULT_BRAND: Record<UnitType, string> = {
   battery: "co:volt_cube",
 };
 export const brandOf = (entity: string): BrandDef | undefined => (entity === "std" ? STANDARD_BRAND : BRAND_BY_ENTITY[entity]);
+
+// ───────── PPA 買家（企業一律引用世界登記簿；信用與溢價是本事業專屬欄位） ─────────
+export interface BuyerDef {
+  entity: string;
+  /** 信用等級：A 穩、B 有違約風險 */
+  credit: "A" | "B";
+  /** 價格溢價（買家願意多付或要折價） */
+  premium: number;
+  /** 最短合約天數 */
+  minTerm: number;
+  /** 需要的認證階級 */
+  rank: number;
+  note: string;
+}
+export const BUYERS: BuyerDef[] = [
+  { entity: "g:hokurei_rail", credit: "A", premium: -0.02, minTerm: 180, rank: 1, note: "私鐵，日間與尖峰用電，穩定。" },
+  { entity: "g:minato_rail", credit: "A", premium: -0.02, minTerm: 180, rank: 1, note: "另一家私鐵，價格敏感度低。" },
+  { entity: "co:shirasagi_univ", credit: "A", premium: -0.04, minTerm: 120, rank: 1, note: "低價長約但極穩。" },
+  { entity: "g:hinata_retail", credit: "B", premium: -0.01, minTerm: 90, rank: 2, note: "小單，在地零售商。" },
+  { entity: "g:momiji_hotels", credit: "B", premium: -0.02, minTerm: 120, rank: 2, note: "飯店連鎖，夏冬雙峰。" },
+  { entity: "g:ginsei_warehouse", credit: "B", premium: -0.03, minTerm: 180, rank: 2, note: "冷鏈倉庫，夜間基載。" },
+  { entity: "g:nanbu_steel", credit: "B", premium: -0.05, minTerm: 180, rank: 2, note: "價格敏感，違約風險中。" },
+  { entity: "co:akatsuki_dc", credit: "A", premium: -0.03, minTerm: 240, rank: 3, note: "資料中心，要綠電、要長約。" },
+  { entity: "g:tokai_semi", credit: "A", premium: 0.02, minTerm: 240, rank: 3, note: "願意付溢價，要求穩定供電。" },
+];
+export const BUYER_BY_ENTITY: Record<string, BuyerDef> = Object.fromEntries(BUYERS.map((b) => [b.entity, b]));

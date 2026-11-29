@@ -184,3 +184,16 @@ export function curtailKeep(day: number, node: number, salt: number, firm: boole
   for (let h = 10; h < 16; h++) keep[h] = 1 - frac;
   return keep;
 }
+
+/** 近 30 天的公開均價（powerPrice 的平均；PPA 與 FIP 的參考，client 也算得出來） */
+export function avgPublic30(day: number): number {
+  let s = 0;
+  for (let k = 1; k <= 30; k++) s += powerPrice(day - k);
+  return s / 30;
+}
+
+/** 非化石証書的每度價格（決定性序列，緩慢起伏） */
+export function certPrice(day: number, salt: number): number {
+  const w = 0.5 + 0.5 * Math.sin(day / 35 + u01(salt, 0xce, 1) * 6.28);
+  return BALANCE.certLow + (BALANCE.certHigh - BALANCE.certLow) * (0.8 * w + 0.2 * u01(salt, Math.floor(day / 3), 0xce2));
+}

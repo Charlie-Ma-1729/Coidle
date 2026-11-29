@@ -2,7 +2,7 @@
 // 這個檔案歸「energy」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 有深度狀態（v.deep.energy）的實例走逐小時模擬，沒有的（舊事業）維持原本的 spec.day 結果。
 import type { GCtx, GDay, GState, MallState } from "@coidle/shared";
-import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setRoute, setDispatch, unitSell, type EnergyEnv } from "../../../../shared/src/game/deep/energyCore";
+import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setRoute, setDispatch, unitSell, ppaSign, bidSet, certSell, rankUp, type EnergyEnv } from "../../../../shared/src/game/deep/energyCore";
 import type { EnergyDeep } from "../../../../shared/src/game/deep/energyTypes";
 import type { DeepSim } from "./index";
 import { credit, pay, walletOf } from "../wallet";
@@ -38,13 +38,12 @@ export const energySim: DeepSim = {
     const e = energyOf(v);
     if (!e) return base; // 舊事業：沒有深度狀態，維持原本的規格結算
     const env = envOf(s, v);
-    const before = v.profit;
     const d = energyDaily(e, env, c.day);
-    v.profit = before - d.capexPaid; // v.profit 是現金基礎：施工款算支出（框架稍後會再加上營收與成本）
     return {
       day: c.day,
       revenue: Math.round(d.revenue),
-      cost: Math.round(d.cashCost),
+      cost: Math.round(d.cashCost + d.depr),
+      noncash: Math.round(d.depr), // 折舊算費用與稅，但不從事業現金扣
       m: { gen: Math.round(d.genTotal), spot: Math.round(d.spotAvg * 10) / 10, sun: Math.round(d.cf * 100) / 100, locked: 0, capture: Math.round(d.captureAvg * 10) / 10, curtailed: Math.round(d.curtailed), depr: Math.round(d.depr) },
     };
   },
@@ -52,7 +51,6 @@ export const energySim: DeepSim = {
     const e = energyOf(v);
     if (!e) return "這個事業還沒有電力深度（舊事業不支援）";
     const env = envOf(s, v);
-    const cashBefore = env.cash();
     let err: string | null;
     switch (action) {
       case "siteApply": err = siteApply(e, env, args, day); break;
@@ -61,9 +59,12 @@ export const energySim: DeepSim = {
       case "setRoute": err = setRoute(e, args, day); break;
       case "setDispatch": err = setDispatch(e, args); break;
       case "unitSell": err = unitSell(e, env, args); break;
+      case "ppaSign": err = ppaSign(e, args, day); break;
+      case "bidSet": err = bidSet(e, args); break;
+      case "certSell": err = certSell(e, env, args, day); break;
+      case "rankUp": err = rankUp(e, env, day); break;
       default: err = "沒有這個動作";
     }
-    if (!err) v.profit += env.cash() - cashBefore; // 現金基礎：付款算支出、賣出退款算收入
     return err;
   },
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { powerPrice } from "../ventureSpecs";
-import { energyDaily, initEnergyDeep, siteApply, unitBuild, unitSell, gridApply, setRoute, fitPriceNow, type EnergyEnv } from "./energyCore";
+import { RANK_UP, bidSet, certSell, energyDaily, ppaQuote, ppaSign, rankUp, initEnergyDeep, siteApply, unitBuild, unitSell, gridApply, setRoute, fitPriceNow, type EnergyEnv } from "./energyCore";
 import { SITES, BRANDS } from "./energyPool";
 import { priceCurves, worldEps, genHourly } from "./energyPrice";
 import { BALANCE } from "./energyTypes";
@@ -184,5 +184,78 @@ describe("世界登記簿（廠牌企業）", () => {
   it("廠牌的企業都在登記簿，且登記簿通過健檢", () => {
     for (const b of BRANDS) expect(worldEntity(b.entity), b.entity).toBeDefined();
     expect(validateRegistry(WORLD_ENTITIES)).toEqual([]);
+  });
+});
+
+describe("第二期：PPA、FIP、日前競標、証書、升級", () => {
+  const ready = (rank = 4) => {
+    const env = walletEnv(1e10);
+    const e = initEnergyDeep();
+    e.rank = rank;
+    siteApply(e, env, { pool: "s_koga" }, START);
+    unitBuild(e, env, { site: "s_koga", type: "solar", n: 8 }, START);
+    gridApply(e, env, { site: "s_koga", tier: 1, firm: false }, START);
+    for (let d = START; d < START + 30; d++) energyDaily(e, env, d);
+    return { env, e };
+  };
+  it("PPA：規則檢查（rank、占比、期間、重複），報價在公平價附近", () => {
+    const { e } = ready();
+    const d = START + 30;
+    expect(ppaSign(e, { site: "s_koga", buyer: "nope", share: 0.3, term: 360 }, d)).toMatch(/買家/);
+    expect(ppaSign(e, { site: "s_koga", buyer: "g:hokurei_rail", share: 0.95, term: 360 }, d)).toMatch(/占比/);
+    expect(ppaSign(e, { site: "s_koga", buyer: "g:hokurei_rail", share: 0.3, term: 10 }, d)).toMatch(/期間/);
+    expect(ppaSign(e, { site: "s_koga", buyer: "g:hokurei_rail", share: 0.3, term: 360 }, d)).toBeNull();
+    expect(ppaSign(e, { site: "s_koga", buyer: "g:hokurei_rail", share: 0.3, term: 360 }, d)).toMatch(/已有合約/);
+    expect(ppaSign(e, { site: "s_koga", buyer: "co:shirasagi_univ", share: 0.6, term: 360 }, d)).toMatch(/超過上限/);
+    const q = ppaQuote("g:hokurei_rail", e.sites[0]!, d, 360)!;
+    expect(q).toBeGreaterThan(14);
+    expect(q).toBeLessThan(22);
+    expect(e.contracts![0]!.price).toBe(q);
+    const low = initEnergyDeep();
+    expect(low.rank).toBe(0);
+  });
+  it("PPA 到期後自動移除；有 PPA 的日子營收分項有 ppa", () => {
+    const { env, e } = ready();
+    ppaSign(e, { site: "s_koga", buyer: "g:hokurei_rail", share: 0.5, term: 180 }, START + 30);
+    const day = energyDaily(e, env, START + 31);
+    expect(day.rev!.ppa).toBeGreaterThan(0);
+    expect(day.sold.ppa!).toBeGreaterThan(0);
+    for (let d = START + 32; d < START + 30 + 181; d++) energyDaily(e, env, d);
+    expect(e.contracts).toEqual([]);
+  });
+  it("FIP：需要 rank 3，期間鎖定；日前競標與証書需要 rank 3", () => {
+    const low = ready(2);
+    expect(setRoute(low.e, { site: "s_koga", route: "fip" }, START + 30)).toMatch(/rank 3/);
+    expect(bidSet(low.e, { share: 0.5 })).toMatch(/rank 3/);
+    expect(certSell(low.e, low.env, {}, START)).toMatch(/rank 3/);
+    const hi = ready(4);
+    expect(setRoute(hi.e, { site: "s_koga", route: "fip" }, START + 30)).toBeNull();
+    expect(setRoute(hi.e, { site: "s_koga", route: "market" }, START + 31)).toMatch(/期間/);
+    expect(bidSet(hi.e, { share: 1.5 })).toMatch(/比例/);
+    expect(bidSet(hi.e, { share: 0.5, floor: 10 })).toBeNull();
+  });
+  it("証書：發電會累積，賣出換現金，賣完歸零", () => {
+    const { env, e } = ready();
+    expect(e.certs!.held).toBeGreaterThan(0);
+    const before = env.cashNow();
+    const held = e.certs!.held;
+    expect(certSell(e, env, { qty: "all" }, START + 30)).toBeNull();
+    expect(env.cashNow()).toBeGreaterThan(before);
+    expect(e.certs!.held).toBe(0);
+    expect(e.certs!.sold).toBeCloseTo(held, 6);
+    expect(certSell(e, env, { qty: 5 }, START + 30)).toMatch(/沒有那麼多/);
+  });
+  it("升級資格：條件、費用與最高階", () => {
+    const env = walletEnv(1e10);
+    const e = initEnergyDeep();
+    expect(rankUp(e, env, START)).toMatch(/條件未達/);
+    e.stats.genKWh = 200_000;
+    e.rep = 25;
+    const cash = env.cashNow();
+    expect(rankUp(e, env, START)).toBeNull();
+    expect(e.rank).toBe(1);
+    expect(cash - env.cashNow()).toBe(RANK_UP[0]!.cost);
+    e.rank = RANK_UP.length;
+    expect(rankUp(e, env, START)).toMatch(/最高/);
   });
 });

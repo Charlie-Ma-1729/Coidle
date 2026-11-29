@@ -3,14 +3,14 @@
 // 第一期只登記設備廠牌（9 家，對應 docs/venture-energy.md B2）；買家、電網、燃料供應等隨之後的期數再補。
 import type { WorldEntity } from "../entities";
 
-const co = (id: string, name: string, blurb: string, sector: string, kin: WorldEntity["kin"]): WorldEntity => ({
+const co = (id: string, name: string, blurb: string, sector: string, kin: WorldEntity["kin"], roles: WorldEntity["roles"] = ["equipmentMaker"]): WorldEntity => ({
   id: `co:${id}`,
   kind: "company",
   name,
   blurb,
   sector,
   kin,
-  roles: ["equipmentMaker"],
+  roles,
 });
 
 export const ENERGY_COMPANIES: WorldEntity[] = [
@@ -23,4 +23,6 @@ export const ENERGY_COMPANIES: WorldEntity[] = [
   co("suisei_cell", "彗星セル", "北斗化学旗下的電池廠，電解液自己做，貴但耐用、效率高。", "蓄電池", [{ rel: "subsidiaryOf", to: "g:hokuto_chem" }]),
   co("suisha_koubou", "水車の里工房", "與鷹ノ巣建設長期合作的水車與引水管工房，小水力設備的老字號。", "小水力", [{ rel: "supplierOf", to: "g:takanosu_const" }]),
   co("chimyaku_techno", "地脈テクノ", "鷹ノ巣建設的鑽井子公司，擅長還原井，能減少地熱井結垢。", "地熱", [{ rel: "subsidiaryOf", to: "g:takanosu_const" }]),
+  co("akatsuki_dc", "暁光データセンター", "灯台ソフト旗下的資料中心，二十四小時不停機，想用長約買綠電。", "資料中心", [{ rel: "subsidiaryOf", to: "g:todai_soft" }, { rel: "customerOf", to: "g:tsubame_tel" }], ["powerBuyer"]),
+  co("shirasagi_univ", "白鷺大学", "與白鷺製薬有產學合作的私立大學，日間用電、付款穩，願意簽低價長約。", "大學", [{ rel: "affiliate", to: "g:shirasagi_pharma" }], ["powerBuyer"]),
 ];

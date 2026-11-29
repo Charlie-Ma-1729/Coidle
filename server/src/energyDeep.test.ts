@@ -51,8 +51,21 @@ describe("電力深度事業（第一期）", () => {
     s = act(s, "unitBuild", { site: "s_koga", type: "solar", n: 4 });
     expect(s.funds).toBe(mall0);
     expect(vOf(s).cash!).toBeLessThan(cash0);
-    expect(vOf(s).profit).toBeLessThan(vOf(s0).profit); // 現金基礎：資本支出算支出
     expect(fails(s, { type: "ventureAct", kind: "energy", action: "unitBuild", args: { site: "s_koga", type: "solar", n: 99 } })).toMatch(/數量/);
+  });
+
+  it("折舊算費用與稅、但不動事業現金（noncash）；舊資產被鎖", () => {
+    let s = opened();
+    s = act(s, "siteApply", { pool: "s_kitashio" });
+    s = act(s, "unitBuild", { site: "s_kitashio", type: "solar", n: 4 });
+    expect(fails(s, { type: "ventureOps", kind: "energy", assets: { solar: 2 } })).toMatch(/專屬畫面/);
+    const t = advanceTo(structuredClone(s), s.tick + 30 * DAY);
+    const last = vOf(t).last!;
+    expect(last.noncash).toBeGreaterThan(0);
+    expect(last.cost).toBeGreaterThanOrEqual(last.noncash!);
+    const e = energyOf(vOf(t))!;
+    // 現金成本 = cost − 折舊
+    expect(last.cost - last.noncash!).toBeCloseTo(Math.round(e.last!.cashCost), -1);
   });
 
   it("逐日結算：工程完成後開始賣電，營收進事業現金，每天有日報與 24 小時明細", () => {
