@@ -11,7 +11,6 @@ import {
   DISHES,
   DRILL_COST,
   FIRE_COST,
-  HOTEL_EVENTS,
   LEASE_COST,
   MAX_SPRINGS,
   ROLES,
@@ -29,7 +28,6 @@ type Act = (action: string, args: Record<string, unknown>, ok?: string) => unkno
 const tone = (n: number): "green" | "amber" | "red" => (n >= 75 ? "green" : n >= 55 ? "amber" : "red");
 
 export function HotelSpaPanel({ h, act, day }: { h: HotelDeep; act: Act; day: number }) {
-  const ev = h.ev ? HOTEL_EVENTS.find((e) => e.id === h.ev!.id) : undefined;
   const springs = h.springs ?? [];
   const baths = h.baths ?? {};
   const kit = h.kitchen ?? { style: "washoku" as StyleId, sourcing: "market" as Sourcing };
@@ -39,19 +37,6 @@ export function HotelSpaPanel({ h, act, day }: { h: HotelDeep; act: Act; day: nu
   const lie = !labelHonest(h);
   return (
     <>
-      {ev && (
-        <Card title={`${ev.icon} ${ev.title}`} right={<Chip tone="amber">要處理（第 {h.ev!.deadline} 天前）</Chip>}>
-          <div class="stack">
-            <p class="small dim">{ev.text}　沒處理的話，期限到了會自動採預設選項。</p>
-            {ev.options.map((o) => (
-              <Btn key={o.id} small kind={o.id === ev.defaultOption ? "ghost" : "primary"} onClick={() => act("resolveEvent", { option: o.id }, "已處理")}>
-                {o.label}　<span class="small dim">{o.hint}{o.id === ev.defaultOption ? "（預設）" : ""}</span>
-              </Btn>
-            ))}
-          </div>
-        </Card>
-      )}
-
       <Card title="♨️ 溫泉" right={<Chip tone={tone(h.spaScore ?? 30)}>魅力 {Math.round(h.spaScore ?? 30)}</Chip>}>
         <div class="stack">
           <div class="kv-grid">

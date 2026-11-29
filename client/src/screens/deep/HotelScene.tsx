@@ -1,6 +1,7 @@
 // hotel 的專屬畫面（第一期：收益管理）。設計見 docs/venture-hotel.md；框架見 docs/venture-deep-framework.md。歸「hotel」那個子對話所有。
 // 沒有深度狀態的舊飯店不顯示（回到共用面板）。送動作：run({ type: "ventureAct", kind: vkey, action, args }, "已…")。
-import { dayOfTick } from "@coidle/shared";
+import { calendarDay, dayOfTick, dayWeather, timeInfo } from "@coidle/shared";
+import { useState } from "preact/hooks";
 import { Btn, Card, Chip, Field } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -23,6 +24,10 @@ import {
 import { roomCap, totalRooms } from "../../../../shared/src/game/deep/hotelRules";
 import { buildCalendar, roomName } from "./HotelCalendar";
 import { HotelSpaPanel } from "./HotelSpaPanel";
+import { HotelStageView } from "./HotelStageView";
+import { buildInput } from "./HotelStage.sim";
+import { ratePrice } from "../../../../shared/src/game/deep/hotelRules";
+import { HOTEL_EVENTS } from "../../../../shared/src/game/deep/hotelSpa";
 import type { DeepSceneProps } from "./index";
 
 const pctText = (n: number): string => `${Math.round(n * 100)}%`;
@@ -44,6 +49,7 @@ function rebalance(cur: Record<ChannelId, number>, c: ChannelId, to: number): Re
 const TONE = { cheap: "background:#d9f0d0;color:#14301a", ok: "background:transparent", pricey: "background:#f6d3d3;color:#4a1414" } as const;
 
 export function HotelScene({ s, v, vkey }: DeepSceneProps) {
+  const [tab, setTab] = useState<"map" | "revenue" | "ops">("map");
   const h = v.deep?.hotel as HotelDeep | undefined;
   const act = (action: string, args: Record<string, unknown>, ok = "已更新") => run({ type: "ventureAct", kind: vkey, action, args }, ok);
   if (!h) {
@@ -72,6 +78,17 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const fixedLeft = Math.max(1, (v.last?.cost ?? 1));
   const buffer = Math.floor(((v.cash ?? 0) - h.escrow) / fixedLeft);
   const opened = h.stat.nights > 0;
+  const clock = timeInfo(s.tick);
+  const wx = dayWeather(today);
+  const input = buildInput(h, today, clock.hour * 60 + clock.minute, { kind: wx.kind, temp: wx.temp }, calendarDay(today).m, (r) => ratePrice(h, r, today));
+  const evDef = h.ev ? HOTEL_EVENTS.find((e) => e.id === h.ev!.id) : undefined;
+  const tabs = (
+    <div class="row">
+      {([["map", "🏨 館內"], ["revenue", "📈 收益與預約"], ["ops", "♨️ 溫泉・餐飲・員工"]] as const).map(([k, label]) => (
+        <Btn key={k} small kind={tab === k ? "primary" : "ghost"} onClick={() => setTab(k)}>{label}</Btn>
+      ))}
+    </div>
+  );
   return (
     <>
       <Card title={`♨️ ${site.name}（${site.pref}）・${rooms} 間客房`} right={<Chip tone={buffer < 10 ? "red" : buffer < 30 ? "amber" : "green"}>緩衝 {buffer} 天</Chip>}>
@@ -102,6 +119,28 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
 
+      {tabs}
+      {tab === "map" && (
+        <>
+          {evDef && (
+            <Card title={`${evDef.icon} ${evDef.title}`} right={<Chip tone="amber">要處理</Chip>}>
+              <div class="stack">
+                <p class="small dim">{evDef.text}　沒處理的話，期限到了會自動採預設選項。</p>
+                {evDef.options.map((o) => (
+                  <Btn key={o.id} small kind={o.id === evDef.defaultOption ? "ghost" : "primary"} onClick={() => act("resolveEvent", { option: o.id }, "已處理")}>
+                    {o.label}　<span class="small dim">{o.hint}{o.id === evDef.defaultOption ? "（預設）" : ""}</span>
+                  </Btn>
+                ))}
+              </div>
+            </Card>
+          )}
+          <Card title="🏨 館內剖面圖">
+            <HotelStageView input={input} />
+          </Card>
+        </>
+      )}
+      {tab === "revenue" && (
+        <>
       <Card title="📅 未來 14 天預約">
         <div class="stack">
           <div style="overflow-x:auto">
@@ -214,6 +253,10 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
 
+        </>
+      )}
+      {tab === "ops" && (
+        <>
       <HotelSpaPanel h={h} act={act} day={today} />
 
       <Card title="🏗️ 客房" right={<Chip>{rooms}／{cap} 間</Chip>}>
@@ -228,6 +271,8 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">現有：{types.map((r) => `${roomName(r)} ${h.rooms[r]}`).join("、")}。錢從這個事業自己的現金出，不夠請先從集團撥款。拆除（掌權者）只退 30%。</p>
         </div>
       </Card>
+        </>
+      )}
     </>
   );
 }
