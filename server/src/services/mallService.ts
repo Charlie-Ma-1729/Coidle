@@ -77,6 +77,7 @@ import {
   RELATED_STAKE_PCT,
   buybackPrice,
   clampToAnchor,
+  marketConfidence,
   mallBookValue,
   netAssets,
   groupCashOf,
@@ -833,13 +834,13 @@ export class MallService {
   }
 
   /**
-   * 商場的股權估值（淨資產＋獲利溢價，再夾進前一個遊戲日收盤估值的 ±10%，見 valuation.ts）。
+   * 商場的股權估值（淨資產＋獲利溢價，再夾進前一個遊戲日收盤估值的 ±PRICE_DAILY_BAND，最後乘上市場信心係數，見 valuation.ts）。
    * 回購、注資換股、出價、持股價值都用它；股利與回購的「上限」仍以現金為準。不推進時間；傳 s 就用那份已同步的狀態。
    */
   private valueOf(mallId: number, s?: MallState): number {
     try {
       const st = s ?? this.load(mallId);
-      return clampToAnchor(mallBookValue(st), st.valuationAnchor);
+      return Math.round(clampToAnchor(mallBookValue(st), st.valuationAnchor) * marketConfidence(this.market.marketTrend()));
     } catch {
       return 0;
     }

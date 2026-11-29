@@ -3,10 +3,12 @@ import { CATEGORY_BY_ID } from "./data";
 import type { FinanceState } from "./finance";
 import type { DailyReport, Shop } from "./types";
 import {
+  CONFIDENCE_MAX,
   PRICE_DAILY_BAND,
   PROFIT_MULTIPLE_DAYS,
   PROFIT_WINDOW_DAYS,
   clampToAnchor,
+  marketConfidence,
   fixedAssetValue,
   inventoryValue,
   mallBookValue,
@@ -108,12 +110,23 @@ describe("daily band", () => {
   it("limits the move to ±PRICE_DAILY_BAND of the anchor", () => {
     expect(clampToAnchor(2_000_000, 1_000_000)).toBe(Math.round(1_000_000 * (1 + PRICE_DAILY_BAND)));
     expect(clampToAnchor(100_000, 1_000_000)).toBe(Math.round(1_000_000 * (1 - PRICE_DAILY_BAND)));
-    expect(clampToAnchor(1_050_000, 1_000_000)).toBe(1_050_000);
+    expect(clampToAnchor(1_020_000, 1_000_000)).toBe(1_020_000);
   });
 
   it("stops a one-day cash hoard from jumping the price", () => {
     const anchor = mallBookValue(input({ funds: 1_000_000 }));
     const hoarded = mallBookValue(input({ funds: 5_000_000 }));
-    expect(clampToAnchor(hoarded, anchor)).toBe(Math.round(anchor * 1.1));
+    expect(clampToAnchor(hoarded, anchor)).toBe(Math.round(anchor * (1 + PRICE_DAILY_BAND)));
+  });
+});
+
+describe("market confidence", () => {
+  it("is 1 with no trend, and moves with the market but never beyond ±CONFIDENCE_MAX", () => {
+    expect(marketConfidence(0)).toBe(1);
+    expect(marketConfidence(0.04)).toBeCloseTo(1.04, 10);
+    expect(marketConfidence(-0.04)).toBeCloseTo(0.96, 10);
+    expect(marketConfidence(5)).toBeCloseTo(1 + CONFIDENCE_MAX, 10);
+    expect(marketConfidence(-5)).toBeCloseTo(1 - CONFIDENCE_MAX, 10);
+    expect(marketConfidence(Number.NaN)).toBe(1);
   });
 });

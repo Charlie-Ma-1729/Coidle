@@ -641,7 +641,7 @@ function rollover(s: MallState, time: TimeInfo): void {
   patrolDaily(s); // 巡店：沒處理的問題造成影響、惡化、冒出新問題
   legalDaily(s); // 保險費、管理不善的商場可能收到請求書（要在各店當日統計重置之前）
   inventoryDaily(s); // 日均銷量、放太久的貨會壞（要在各店當日統計重置之前）
-  s.valuationAnchor = mallBookValue(s); // 股權估值的收盤錨點（隔天價格最多從這裡浮動 ±10%）
+  s.valuationAnchor = mallBookValue(s); // 股權估值的收盤錨點（隔天價格最多從這裡浮動 ±PRICE_DAILY_BAND）
   for (const shop of s.shops) {
     shop.day = newShopDayStats();
     shop.spentToday = 0;

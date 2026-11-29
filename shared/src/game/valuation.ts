@@ -17,16 +17,19 @@ import { groupCashOf } from "./ventures";
 /** 店面／設備折舊係數：帳面＝建造費 × 等級 × （BASE ＋ 設備狀況 0–100% × EQUIP） */
 export const ASSET_DEPR_BASE = 0.4;
 export const ASSET_DEPR_EQUIP = 0.4;
-/** 獲利取近幾個遊戲日的平均 */
-export const PROFIT_WINDOW_DAYS = 6;
+/** 獲利取近幾個遊戲日的平均（拉長一點，單日暴賺暴賠不會讓估值跳動） */
+export const PROFIT_WINDOW_DAYS = 10;
 /** 獲利價值＝平均每日利潤 × 這個倍數（天） */
 export const PROFIT_MULTIPLE_DAYS = 30;
 /** 獲利價值超過淨資產的部分，只算這個比例進估值 */
 export const PROFIT_PREMIUM_SHARE = 0.5;
 /** 獲利溢價最多不超過淨資產的這個倍數（估值最多 ≈ 淨資產 × 2） */
 export const PROFIT_PREMIUM_CAP = 1;
-/** 每遊戲日價格最多從前一日收盤估值上下浮動這個比例 */
-export const PRICE_DAILY_BAND = 0.1;
+/** 每遊戲日價格最多從前一日收盤估值上下浮動這個比例（1 遊戲日＝真實 4 小時，所以一個真實日最多約 ±18%） */
+export const PRICE_DAILY_BAND = 0.03;
+/** 市場信心：全市場近期股價相對近 20 個交易日均價的偏離（0.05＝高於均價 5%）乘上這個敏感度，再夾在 ±CONFIDENCE_MAX 內 */
+export const CONFIDENCE_SENSITIVITY = 1;
+export const CONFIDENCE_MAX = 0.1;
 
 export type ValuationInput = Pick<MallState, "funds" | "shops" | "reports" | "equipment"> & Partial<Pick<MallState, "finance" | "holdMark" | "group" | "ventures">>;
 
@@ -71,6 +74,16 @@ export function mallBookValue(s: ValuationInput): number {
   const na = Math.max(0, netAssets(s));
   const premium = Math.min(na * PROFIT_PREMIUM_CAP, Math.max(0, profitValue(s) - na) * PROFIT_PREMIUM_SHARE);
   return Math.max(0, Math.round(na + premium));
+}
+
+/**
+ * 市場信心係數（約 0.9～1.1，乘在已夾進浮動帶的估值上）。
+ * trend＝全市場股價相對近期均價的偏離。它本身是 20 日均線的偏離，變動很慢，所以估值不會因此日日大跳；
+ * 大盤長期走強，估值慢慢被推高，長期走弱就慢慢壓低——對應現實裡未上市公司的重估是看大環境、低頻發生。
+ */
+export function marketConfidence(trend: number): number {
+  if (!Number.isFinite(trend)) return 1;
+  return 1 + Math.min(CONFIDENCE_MAX, Math.max(-CONFIDENCE_MAX, trend * CONFIDENCE_SENSITIVITY));
 }
 
 /** 把即時估值夾在錨點（前一遊戲日收盤估值）±PRICE_DAILY_BAND 內；沒有錨點（舊存檔／新商場）就用即時值 */

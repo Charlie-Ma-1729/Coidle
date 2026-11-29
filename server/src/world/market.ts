@@ -292,6 +292,19 @@ export class MarketService {
     return avg > 0 ? this.price(key) / avg - 1 : 0;
   }
 
+  /** 全市場的平均走勢（各檔 trend 的等權平均）：商場估值的「市場信心」用。同一個交易日內結果固定，所以只算一次 */
+  private confTrendCache: { i: number; value: number } | null = null;
+  marketTrend(days = 20): number {
+    const pos = this.nowPos(this.v2());
+    if (!pos) return 0; // 股市 v2 還沒開張：沒有信心可言，估值照舊
+    const i = pos.i;
+    if (this.confTrendCache && this.confTrendCache.i === i) return this.confTrendCache.value;
+    const keys = STOCK_GROUPS.map((g) => g.key);
+    const value = keys.reduce((a, k) => a + this.trend(k, days), 0) / Math.max(1, keys.length);
+    this.confTrendCache = { i, value };
+    return value;
+  }
+
   private watchOf(key: string): string[] {
     return (stockGroupOf(key)?.signals ?? []).map(([id]) => SIGNALS[id].label);
   }

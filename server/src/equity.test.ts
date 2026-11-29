@@ -8,6 +8,7 @@ import {
   FOUNDING_COST,
   INITIAL_FUNDS,
   INITIAL_SHARES,
+  PRICE_DAILY_BAND,
   RELATED_STAKE_PCT,
   RELATED_TAIL_MS,
   STARTER_QUESTS,
@@ -416,15 +417,15 @@ describe("cash-out / buy-in never profits", () => {
 });
 
 describe("valuation band", () => {
-  it("keeps the share price within ±10% of yesterday's closing valuation, whatever today's cash does", async () => {
+  it("keeps the share price within ±PRICE_DAILY_BAND of yesterday's closing valuation, whatever today's cash does", async () => {
     const a = make();
     const w = await world(a);
     const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
     const live = worth(a, w.A);
-    cache.get(w.A)!.valuationAnchor = Math.round(live / 2); // 昨天收盤只有現在的一半：今天最多只能漲 10%
+    cache.get(w.A)!.valuationAnchor = Math.round(live / 2); // 昨天收盤只有現在的一半：今天最多只能漲 PRICE_DAILY_BAND
     const view = a.service.holdings(w.A);
-    expect(view.equityValue).toBe(Math.round((live / 2) * 1.1));
-    expect(view.sharePrice).toBeCloseTo(((live / 2) * 1.1) / 10_000, 1);
+    expect(view.equityValue).toBe(Math.round((live / 2) * (1 + PRICE_DAILY_BAND)));
+    expect(view.sharePrice).toBeCloseTo(((live / 2) * (1 + PRICE_DAILY_BAND)) / 10_000, 1);
     expect(view.mallCash).toBe(10_000_000); // 現金照實顯示，只是不再等於股價基準
   });
 });
