@@ -17,6 +17,7 @@ export const ENERGY_DEEP: DeepModule = {
     ppaSign: { label: "簽 PPA", scope: "fin" },
     bidSet: { label: "日前競標", scope: "ops" },
     certSell: { label: "賣出証書", scope: "fin" },
+    setDest: { label: "跨區送電", scope: "fin" },
     rankUp: { label: "升級資格", scope: "fin" },
   },
 };

@@ -3,6 +3,8 @@
 // 決定性：只用 h32／u01 與日期；追趕與一次補算等價。
 import { BRAND_BY_ENTITY, BUYER_BY_ENTITY, DEFAULT_BRAND, NODE_CURTAIL, SITE_BY_ID, brandOf, type SiteDef } from "./energyPool";
 import { powerPrice } from "../ventureSpecs";
+import { DEST_COOLDOWN, TIER_RULES, areaOfSite, deliverAdjust, distTier, entryFeeOf, gridDay, pathBetween, prefOfSite, type PowerAreaId } from "./energyGrid";
+import { POWER_AREA_IDS } from "../geo/prefectures";
 import { avgPublic30, certPrice, curtailKeep, fuelPrice, genHourly, priceCurves, u01 } from "./energyPrice";
 import {
   BALANCE,
@@ -76,14 +78,21 @@ export function siteApply(e: EnergyDeep, env: EnergyEnv, args: Record<string, un
   if (!def) return "沒有這個場址";
   if (e.sites.some((s) => s.pool === def.id)) return "這個場址已經在你手上了";
   if (def.rank > e.rank) return `需要電氣事業資格 rank ${def.rank}`;
+  const pref = prefOfSite(def);
+  const tier = distTier(pref);
+  const rule = TIER_RULES[tier]!;
+  if (e.rank < rule.rank) return `在這麼遠的地方開場址需要 rank ${rule.rank}`;
   if (e.sites.length >= (BALANCE.sitesByRank[e.rank] ?? 1)) return `目前資格最多 ${BALANCE.sitesByRank[e.rank] ?? 1} 個場址`;
-  if (env.cash() < def.land) return `現金不足：土地費 ${yen(def.land)}`;
-  env.pay(def.land);
+  const land = Math.round(def.land * rule.cost);
+  const entry = (e.prefs ?? []).includes(pref) ? 0 : entryFeeOf(pref);
+  if (env.cash() < land + entry) return `現金不足：土地費 ${yen(land)}${entry ? `＋進入費 ${yen(entry)}` : ""}`;
+  env.pay(land + entry);
+  if (entry > 0) (e.prefs ??= []).push(pref);
   const s: EnergySite = {
     id: def.id,
     pool: def.id,
     opened: day,
-    permit: { doneDay: day + def.permitDays },
+    permit: { doneDay: day + def.permitDays + rule.days },
     units: [],
     builds: [],
     grid: { tier: def.gridTier ?? 0, firm: false },
@@ -92,6 +101,25 @@ export function siteApply(e: EnergyDeep, env: EnergyEnv, args: Record<string, un
   };
   if (def.geology !== undefined) s.geoOk = u01(env.salt, hashStr(def.id), 0x6e0) < def.geology;
   e.sites.push(s);
+  return null;
+}
+
+/** 跨區送電：把這個場址的（市場部分）電力送到另一個電力管內，受連系線容量限制，跨 50／60Hz 的變換站容量最小；30 天才能改一次 */
+export function setDest(e: EnergyDeep, args: Record<string, unknown>, day: number): Err {
+  const s = siteOf(e, args.site);
+  if (!s) return "沒有這個場址";
+  if (e.rank < 3) return "跨區送電需要 rank 3（蓄電・需給調整者）";
+  const to = args.area === null || args.area === undefined || args.area === "" ? undefined : String(args.area);
+  if (to !== undefined && !(POWER_AREA_IDS as readonly string[]).includes(to)) return "沒有這個電力管內";
+  const from = areaOfSite(SITE_BY_ID[s.pool]!);
+  if (to !== undefined) {
+    if (to === from) return "這個場址本來就在這個管內";
+    if (!pathBetween(from, to as PowerAreaId)) return "沒有連系線可以送到那裡（離島）";
+  }
+  if (s.destSince !== undefined && day - s.destSince < DEST_COOLDOWN) return `送電對象 ${DEST_COOLDOWN} 天只能改一次（還要 ${DEST_COOLDOWN - (day - s.destSince)} 天）`;
+  if (to === undefined) delete s.dest;
+  else s.dest = to;
+  s.destSince = day;
   return null;
 }
 
@@ -308,7 +336,7 @@ function runSite(
   da: number[],
   hours: EnergyHour[],
   gen: Partial<Record<GenType, number>>,
-): { sold: { market: number; fit: number; ppa: number }; rev: { market: number; fit: number; fip: number; ppa: number; da: number; imbalance: number }; revenue: number; revMarket: number; curtailed: number; cost: number; fuel: number; batteryNet: number; genTotal: number; certs: number } {
+): { sold: { market: number; fit: number; ppa: number }; rev: { market: number; fit: number; fip: number; ppa: number; da: number; imbalance: number }; revenue: number; revMarket: number; curtailed: number; cost: number; fuel: number; batteryNet: number; genTotal: number; certs: number; peakOut: number } {
   const def = SITE_BY_ID[s.pool]!;
   const cap = gridCapOf(s, day);
   const keep = curtailKeep(day, NODE_CURTAIL[def.node], env.salt, s.grid.firm || (s.grid.pending !== undefined && day >= s.grid.pending.ready && s.grid.pending.firm));
@@ -352,6 +380,7 @@ function runSite(
   let fuelCost = 0;
   let batteryNet = 0;
   let genTotal = 0;
+  let peakOut = 0;
   let bioOn = false;
   const reserveKwh = bat ? (capKwh * bat.reserve) / 100 : 0;
   for (let h = 0; h < 24; h++) {
@@ -421,6 +450,7 @@ function runSite(
     // 併網上限：超出的發電白白棄電（蓄電的放電也要走併網）
     const total = exportable + battOut;
     const sentOut = Math.min(total, cap);
+    peakOut = Math.max(peakOut, sentOut);
     curtailed += curt + (total - sentOut);
     // 賣出：發電部分走 FIT 或市場，蓄電放電一律賣市場
     const genShare = total > 0 ? exportable / total : 0;
@@ -471,7 +501,7 @@ function runSite(
   }
   rev.market += revBat;
   revenue = rev.market + rev.fit + rev.fip + rev.ppa;
-  return { sold, rev, revenue, revMarket, curtailed, cost, fuel: fuelCost, batteryNet, genTotal, certs };
+  return { sold, rev, revenue, revMarket, curtailed, cost, fuel: fuelCost, batteryNet, genTotal, certs, peakOut };
 }
 
 /** 某小時各電源的 FIT 價加權（沒有 FIT 快照的電源用現行價） */
@@ -526,6 +556,9 @@ export function energyDaily(e: EnergyDeep, env: EnergyEnv, day: number): EnergyD
   const sold = { market: 0, fit: 0, ppa: 0 };
   const revParts = { market: 0, fit: 0, fip: 0, ppa: 0, da: 0, imbalance: 0 };
   let certDay = 0;
+  const grid = gridDay(day);
+  const usedLinks = new Map<string, number>();
+  const wheel = { delta: 0, fee: 0, kwh: 0 };
   for (const s of e.sites) {
     const def = SITE_BY_ID[s.pool]!;
     if (s.grid.pending && day >= s.grid.pending.ready) {
@@ -540,10 +573,21 @@ export function energyDaily(e: EnergyDeep, env: EnergyEnv, day: number): EnergyD
       cashCost += def.lease + BALANCE.laborDay * 0.5;
       continue;
     }
+    const before = cashCost;
     const r = runSite(e, s, env, day, pc.spot, pc.da, hours, gen);
     for (const k of Object.keys(revParts) as (keyof typeof revParts)[]) revParts[k] += r.rev[k];
     certDay += r.certs;
     revenue += r.revenue;
+    if (s.dest && e.rank >= 3) {
+      const adj = deliverAdjust(areaOfSite(def), s.dest as PowerAreaId, grid, r.peakOut, r.rev.market, r.sold.market, usedLinks);
+      if (adj.frac > 0) {
+        revenue += adj.delta;
+        revParts.market += adj.delta;
+        wheel.delta += adj.delta;
+        wheel.fee += adj.fee;
+        wheel.kwh += r.sold.market * adj.frac;
+      }
+    }
     cashCost += r.cost;
     fuel += r.fuel;
     curtailed += r.curtailed;
@@ -567,6 +611,8 @@ export function energyDaily(e: EnergyDeep, env: EnergyEnv, day: number): EnergyD
       if (day - s.battery.since < BALANCE.unit.battery.deprDays) depr += s.battery.capex / BALANCE.unit.battery.deprDays;
     }
     cashCost += def.lease + BALANCE.laborDay + (assets * BALANCE.insuranceYear) / 360;
+    // 遠地的運維加成（巡檢出差、備品運送）
+    cashCost += (cashCost - before) * TIER_RULES[distTier(prefOfSite(def))]!.opex;
   }
   cashCost += fuel;
   const spotAvg = sum(pc.spot) / 24;
@@ -578,6 +624,7 @@ export function energyDaily(e: EnergyDeep, env: EnergyEnv, day: number): EnergyD
     genTotal,
     sold,
     rev: revParts,
+    wheel,
     certs: certDay,
     curtailed,
     spotAvg,

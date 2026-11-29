@@ -2,6 +2,7 @@
 // 送動作：run({ type: "ventureAct", kind: vkey, action: "…", args: {…} }, "已…")。
 import { useEffect, useState } from "preact/hooks";
 import { EnergyMapView } from "./EnergyMapView";
+import { EnergyGridMap } from "./EnergyGridMap";
 import { BUYERS, SITES, SITE_BY_ID, DEFAULT_BRAND, brandOf } from "../../../../shared/src/game/deep/energyPool";
 import { MAX_RANK, RANK_UP, fitPriceNow, ppaQuote, slotsUsed } from "../../../../shared/src/game/deep/energyCore";
 import { BALANCE, UNIT_NAME, type EnergyDay, type EnergyDeep, type EnergySite, type GenType, type UnitType } from "../../../../shared/src/game/deep/energyTypes";
@@ -44,19 +45,6 @@ export function PriceChart({ d }: { d: EnergyDay }) {
 
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const kwh = (x: number): string => `${Math.round(x).toLocaleString("en-US")} 度`;
-
-/** 預留：全日本電力地圖（共用地圖元件 client/src/ui/geomap/ 完成後接上：電力管內分區上色、連系線、50／60Hz 分界、缺電與送電）。 */
-export interface GridMapSlotProps {
-  /** 各場址所在的都道府縣與出力，之後餵給共用地圖當圖釘 */
-  pins?: { id: string; pref: string; kwh: number }[];
-}
-export function GridMapSlot(_props: GridMapSlotProps) {
-  return (
-    <p class="small dim" data-slot="energy-grid-map" style="border:1px dashed var(--line, #4a5068);border-radius:6px;padding:6px 8px;margin:0">
-      🗾 全日本電力地圖（預留）：之後在共用地圖上看各電力管內的缺電與送電、連系線與 50／60Hz 分界，並從地圖選址蓋電廠。
-    </p>
-  );
-}
 
 export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   const st = v.deep?.energy as EnergyDeep | undefined;
@@ -104,8 +92,8 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   );
   return (
     <>
+      <EnergyGridMap st={st} day={day} minute={nowHour * 60} act={act} />
       {mapView}
-      <GridMapSlot />
       <div class="row">
         <Btn small kind={tab === "map" ? "primary" : "ghost"} onClick={() => setTab("map")}>概況</Btn>
         <Btn small kind={tab === "report" ? "primary" : "ghost"} onClick={() => setTab("report")}>報表與設定</Btn>

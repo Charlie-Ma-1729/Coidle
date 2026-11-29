@@ -7,6 +7,8 @@ export type GridNode = "hokushin" | "hinoto" | "nanrei";
 export const NODE_CURTAIL: Record<GridNode, number> = { hokushin: 1.15, hinoto: 1.1, nanrei: 0.5 };
 
 export interface SiteDef {
+  /** 所在都道府縣（沒寫＝近畿；見 energyGrid.ts 的 SITE_PREF） */
+  pref?: string;
   id: string;
   name: string;
   area: string;
@@ -54,7 +56,14 @@ export const SITES: SiteDef[] = [
   { id: "s_konan", name: "港南工業団地跡", area: "工業", node: "hinoto", allow: ["solar", "bio"], mult: {}, slots: 8, land: 4_000_000, lease: 3_000, permitDays: 8, oppose0: 15, rank: 2, gridTier: 1, desc: "併網容量大，高壓免排隊。" },
   { id: "s_asahi", name: "朝日パーキング跡", area: "平地", node: "hinoto", allow: ["solar"], mult: {}, slots: 4, land: 2_000_000, lease: 2_000, permitDays: 5, oppose0: 5, rank: 0, desc: "商場鄰地，之後可以把電直接供給商場。" },
   { id: "s_kazami", name: "風見台牧場跡", area: "高原", node: "hokushin", allow: ["wind", "solar"], mult: { wind: 1.1, solar: 1.03 }, slots: 6, land: 2_200_000, lease: 2_000, permitDays: 18, oppose0: 35, rank: 3, desc: "風況 B 加上日照好，冬天有雪害。" },
-];
+  // 擴張期場址（全國，名稱虛構；docs/venture-energy.md §J）
+  { id: "s_tomakomai", pref: "hokkaido", name: "勇払原野風力団地", area: "平原", node: "hokushin", allow: ["wind"], mult: { wind: 1.3 }, slots: 8, land: 4_500_000, lease: 3_000, permitDays: 24, oppose0: 25, rank: 4, desc: "北海道的平原風場，風況 A，冬季積雪。" },
+  { id: "s_aomori", pref: "aomori", name: "津軽平野風力", area: "平原", node: "hokushin", allow: ["wind"], mult: { wind: 1.28 }, slots: 6, land: 3_800_000, lease: 2_800, permitDays: 22, oppose0: 25, rank: 4, desc: "津輕平原的風場，冬強夏弱更明顯。" },
+  { id: "s_niigata", pref: "niigata", name: "魚沼雪解の渓谷", area: "河川", node: "nanrei", allow: ["hydro"], mult: {}, slots: 3, land: 2_600_000, lease: 2_000, permitDays: 26, oppose0: 20, rank: 2, hydroSeason: true, desc: "春融時水量豐沛、冬天枯水。" },
+  { id: "s_shizuoka", pref: "shizuoka", name: "遠州灘のメガソーラー", area: "平地", node: "hinoto", allow: ["solar"], mult: { solar: 1.1 }, slots: 10, land: 3_000_000, lease: 2_500, permitDays: 10, oppose0: 15, rank: 2, gridTier: 1, desc: "日照多、併網容量大的大型太陽能用地。" },
+  { id: "s_oita", pref: "oita", name: "九重の地熱帯", area: "溫泉地", node: "nanrei", allow: ["geo"], mult: {}, slots: 3, land: 7_000_000, lease: 4_500, permitDays: 34, oppose0: 60, rank: 5, geology: 0.9, desc: "地質評分高的地熱帶，居民反對聲浪不小。" },
+  { id: "s_miyazaki", pref: "miyazaki", name: "日向灘の沿岸太陽光", area: "海岸", node: "hinoto", allow: ["solar"], mult: { solar: 1.12 }, slots: 10, land: 2_800_000, lease: 2_400, permitDays: 12, oppose0: 20, rank: 3, desc: "日照最好的海岸用地，颱風季要小心。" },
+]
 export const SITE_BY_ID: Record<string, SiteDef> = Object.fromEntries(SITES.map((s) => [s.id, s]));
 
 export interface BrandDef {

@@ -64,6 +64,9 @@ export interface EnergySite {
   fit?: { prices: Partial<Record<GenType, number>>; until: number };
   /** FIP：基準價（鎖定 360 天）；市價低於基準時補差額，高於基準不補 */
   fip?: { ref: Partial<Record<GenType, number>>; until: number };
+  /** 送電到另一個電力管內（跨區賣電，受連系線容量與周波數變換限制）；沒有＝在地賣 */
+  dest?: string;
+  destSince?: number;
   /** 生質：價差（小時價 − 燃料）至少多少才開機 */
   bioMinMargin: number;
 }
@@ -84,6 +87,8 @@ export interface EnergyDay {
   sold: { market: number; fit: number; ppa?: number };
   /** 營收分項（第二期） */
   rev?: { market: number; fit: number; fip: number; ppa: number; da: number; imbalance: number };
+  /** 跨區送電：調整額（含費用）與輸送費 */
+  wheel?: { delta: number; fee: number; kwh: number };
   /** 當日新發的非化石証書（度） */
   certs?: number;
   curtailed: number;
@@ -127,6 +132,8 @@ export interface EnergyDeep {
   bid?: { share: number; floor: number };
   /** 持有的非化石証書（度）與累計賣出 */
   certs?: { held: number; sold: number };
+  /** 已付過進入費的縣 */
+  prefs?: string[];
   /** 每個 rank 的升級日（紀錄） */
   rankAt?: number[];
 }

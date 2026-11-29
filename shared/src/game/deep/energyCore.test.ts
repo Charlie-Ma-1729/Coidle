@@ -148,7 +148,7 @@ describe("核心動作與每日結算", () => {
       siteApply(e, env, { pool: "s_jigoku" }, START);
       const ok = e.sites[0]!.geoOk!;
       outcomes.add(ok);
-      const err = unitBuild(e, env, { site: "s_jigoku", type: "geo", n: 1 }, START + 40);
+      const err = unitBuild(e, env, { site: "s_jigoku", type: "geo", n: 1 }, START + 80);
       expect(err === null).toBe(ok);
     }
     expect(outcomes.size).toBe(2);

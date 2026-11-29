@@ -50,9 +50,26 @@ export function ventureLab(input: MallState, days: number): LabResult {
     const assets = STARTER_ASSETS[kind];
     if (assets) step({ type: "ventureOps", kind, assets });
   }
-  // 電力：選一個場址、蓋幾座太陽能
-  if ((s.ventures as Record<string, GState> | undefined)?.energy) {
-    if (step({ type: "ventureAct", kind: "energy", action: "siteApply", args: { pool: "s_koga" } })) step({ type: "ventureAct", kind: "energy", action: "unitBuild", args: { site: "s_koga", type: "solar", n: 4 } });
+  // 電力：直接給 rank 5 的資格（實驗室專用），布置多種電源的場址（太陽能、風力、小水力、生質、蓄電池、遠地的靜岡太陽能），讓各種畫面都有真實資料
+  const energy = (s.ventures as Record<string, GState> | undefined)?.energy;
+  if (energy) {
+    if (s.group?.treasury !== undefined) step({ type: "groupTransfer", from: "mall", to: "treasury", amount: 600_000_000 });
+    if (s.group?.treasury !== undefined) step({ type: "groupTransfer", from: "treasury", to: "energy", amount: 600_000_000 });
+    const deepE = (s.ventures as Record<string, GState>).energy!.deep?.energy as { rank: number; rep: number } | undefined;
+    if (deepE) {
+      deepE.rank = 5;
+      deepE.rep = 60;
+    }
+    const act = (action: string, args: Record<string, unknown>): boolean => step({ type: "ventureAct", kind: "energy", action, args });
+    const plan: [string, string, number][] = [["s_koga", "solar", 8], ["s_kirigamine", "wind", 4], ["s_aomizu", "hydro", 2], ["s_sugi", "bio", 2], ["s_shizuoka", "solar", 6]];
+    for (const [pool, type, num] of plan) {
+      if (act("siteApply", { pool })) {
+        act("unitBuild", { site: pool, type, n: num });
+        act("gridApply", { site: pool, tier: 1, firm: false });
+      }
+    }
+    act("unitBuild", { site: "s_koga", type: "battery", n: 2 });
+    act("setRoute", { site: "s_koga", route: "fit" });
   }
 
   for (let d = 0; d < n; d++) {
@@ -62,6 +79,10 @@ export function ventureLab(input: MallState, days: number): LabResult {
     if (leads[0] && (d % 3 === 0)) {
       const want = leads[0].want?.screens ?? 1;
       step({ type: "ventureAct", kind: "ads", action: "sign", args: { leadId: leads[0].id, alloc: { screens: Math.max(1, Math.min(want, 3)) } } });
+    }
+    if (d === Math.min(25, n - 1)) {
+      step({ type: "ventureAct", kind: "energy", action: "setDispatch", args: { site: "s_koga", mode: "arb" } });
+      step({ type: "ventureAct", kind: "energy", action: "setDest", args: { site: "s_shizuoka", area: "kansai" } });
     }
     s = advanceTo(s, Math.min(end, s.tick + DAY));
   }
