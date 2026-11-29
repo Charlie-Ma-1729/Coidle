@@ -21,7 +21,7 @@ import {
   type RoomId,
   type ShiftLevel,
 } from "../../../../shared/src/game/deep/hotelData";
-import { roomCap, totalRooms } from "../../../../shared/src/game/deep/hotelRules";
+import { fixedCostDay, roomCap, totalRooms } from "../../../../shared/src/game/deep/hotelRules";
 import { buildCalendar, roomName } from "./HotelCalendar";
 import { HotelSpaPanel } from "./HotelSpaPanel";
 import { HotelStageView } from "./HotelStageView";
@@ -76,7 +76,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const rooms = totalRooms(h);
   const cap = roomCap(s.level, h.site);
   const types = BUILDABLE.filter((r) => (h.rooms[r] ?? 0) > 0);
-  const fixedLeft = Math.max(1, (v.last?.cost ?? 1));
+  const fixedLeft = Math.max(1, fixedCostDay(h));
   const buffer = Math.floor(((v.cash ?? 0) - h.escrow) / fixedLeft);
   const opened = h.stat.nights > 0;
   const clock = timeInfo(s.tick);
