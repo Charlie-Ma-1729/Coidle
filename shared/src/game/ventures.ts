@@ -49,6 +49,21 @@ export function cleanGroupName(raw: unknown): string | null {
 export interface GroupState {
   name: string;
   foundedTick: number;
+  /**
+   * 集團庫（母公司的資金池）。有這個欄位＝「分配制」：商場與每個事業各有自己的現金，
+   * 集團用 groupTransfer 在它們之間撥款；事業的收支只動自己的現金。沒有＝舊集團（事業的收支直接進商場現金）。
+   */
+  treasury?: number;
+}
+
+/** 分配制：集團庫存在 */
+export const groupMode = (s: { group?: GroupState }): boolean => s.group?.treasury !== undefined;
+
+/** 集團內所有口袋（集團庫＋各事業現金）的合計，不含商場現金；估值與額度試算要把它算進去，資金在口袋之間搬不會讓估值變動 */
+export function groupCashOf(s: { group?: GroupState; ventures?: object }): number {
+  let sum = s.group?.treasury ?? 0;
+  for (const raw of Object.values(s.ventures ?? {})) sum += (raw as { cash?: number } | undefined)?.cash ?? 0;
+  return sum;
 }
 
 // ───────── 專攻（通用層，之後的事業共用） ─────────
@@ -91,6 +106,9 @@ export interface StaffingDay {
 }
 
 export interface StaffingState {
+  /** 實例名稱與自己的現金（分配制；沒有 cash＝舊事業，收支直接進商場現金） */
+  name?: string;
+  cash?: number;
   /** 開辦的遊戲日序 */
   since: number;
   workers: number;

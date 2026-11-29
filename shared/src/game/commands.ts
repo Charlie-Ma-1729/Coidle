@@ -87,7 +87,10 @@ export type Command =
   | { type: "startRnd"; shopId: string; picks: Partial<Record<SlotKind, string>>; /** 小遊戲的輸入（沒有＝自動，不加成） */ play?: PlayInput }
   | { type: "foundGroup"; name: string }
   | { type: "renameGroup"; name: string }
-  | { type: "foundVenture"; kind: string }
+  | { type: "foundVenture"; kind: string; name?: string; from?: "mall" | "treasury" }
+  | { type: "renameVenture"; kind: string; name: string }
+  | { type: "groupTransfer"; from: string; to: string; amount: number }
+  | { type: "upgradeGroupFunds" }
   | { type: "staffingOps"; workers?: number; classes?: number; priceMult?: number; tuitionMult?: number; focus?: "dispatch" | "training" | "none" }
   | { type: "resolveStaffingEvent"; optionId: string }
   | { type: "ventureOps"; kind: string; assets?: Record<string, number>; prices?: Record<string, number>; focus?: string | "none" }

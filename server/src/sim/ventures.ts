@@ -15,9 +15,12 @@ import {
   EXTRA_MIN_LEVEL,
   EXTRA_PROFIT_MULT,
   MAX_INSTANCES,
+  groupMode,
   instanceCost,
   instanceKeys,
+  instanceName,
   nextInstanceKey,
+  specOfKey,
   SPECS,
   cleanGroupName,
   maxClasses,
@@ -33,6 +36,7 @@ import {
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
 import { genericVenturesDaily, initGeneric } from "./ventureKit";
+import { addTo, balanceOf, credit, pay, walletOf } from "./wallet";
 
 type Err = string | null;
 
@@ -49,7 +53,7 @@ export function foundGroup(s: MallState, rawName: string): Err {
   if (s.funds < GROUP_FEE) return `資金不足（設立費 ${money(GROUP_FEE)}）`;
   s.funds -= GROUP_FEE;
   s.today.fixed += GROUP_FEE;
-  s.group = { name, foundedTick: s.tick };
+  s.group = { name, foundedTick: s.tick, treasury: 0 };
   addLog(s, "build", `🏢 設立集團「${name}」！商場成為母公司，之後可以開辦事業。`);
   return null;
 }
@@ -62,7 +66,19 @@ export function renameGroup(s: MallState, rawName: string): Err {
   return null;
 }
 
-export function foundVenture(s: MallState, kind: string, time: { day: number }): Err {
+/** 集團裡已經用掉的名稱（事業實例名稱不能重複） */
+function takenNames(s: MallState, except?: string): Set<string> {
+  const out = new Set<string>();
+  for (const [key, raw] of Object.entries(s.ventures ?? {})) {
+    if (key === except) continue;
+    const spec = specOfKey(key);
+    const def = ALL_VENTURE_BY_KIND[key.split("#")[0]!];
+    out.add(spec ? instanceName(spec, key, raw as { name?: string }) : ((raw as { name?: string }).name ?? def?.name ?? key));
+  }
+  return out;
+}
+
+export function foundVenture(s: MallState, kind: string, time: { day: number }, opts: { name?: string; from?: "mall" | "treasury" } = {}): Err {
   const def = ALL_VENTURE_BY_KIND[kind];
   if (!def) return "沒有這種事業";
   if (!s.group) return "要先設立集團才能開辦事業";
@@ -79,19 +95,77 @@ export function foundVenture(s: MallState, kind: string, time: { day: number }):
     const need = def.cost * EXTRA_PROFIT_MULT;
     if (last.profit < need) return `再開第 ${have.length + 1} 間要先讓上一間累計淨利達到 ${money(need)}（目前 ${money(last.profit)}）`;
   }
-  if (s.funds < cost) return `資金不足（開辦費 ${money(cost)}）`;
-  s.funds -= cost;
+  // 名稱：可以自己取（1–16 字、集團內不重複）；沒取就用規格名（第 2 間起加序號）
+  const key = nextInstanceKey(s.ventures, def.kind);
+  let name: string | undefined;
+  if (opts.name !== undefined && opts.name.trim() !== "") {
+    const n = cleanGroupName(opts.name);
+    if (!n) return "事業名稱要 1–16 個字";
+    if (takenNames(s).has(n)) return "集團裡已經有同名的事業了";
+    name = n;
+  }
+  // 開辦費誰出：分配制可以選集團庫或商場（預設集團庫夠就用集團庫）；舊集團一律商場
+  const mode = groupMode(s);
+  const from = !mode ? "mall" : (opts.from ?? ((s.group.treasury ?? 0) >= cost ? "treasury" : "mall"));
+  if (from !== "mall" && from !== "treasury") return "開辦費的出資方無效";
+  if ((balanceOf(s, from) ?? 0) < cost) return `${from === "treasury" ? "集團庫" : "商場"}資金不足（開辦費 ${money(cost)}）`;
+  if (mode) addTo(s, from, -cost);
+  else s.funds -= cost;
   s.today.fixed += cost;
   if (spec) {
-    const key = nextInstanceKey(s.ventures, def.kind);
     initGeneric(s, spec, key, time.day, cost);
-    addLog(s, "build", `${def.icon} 集團開辦${have.length > 0 ? `第 ${have.length + 1} 間` : "新事業"}「${def.name}」！`);
+    const gv = (s.ventures as Record<string, { name?: string; cash?: number }>)[key]!;
+    if (name) gv.name = name;
+    if (mode) gv.cash = 0;
+    addLog(s, "build", `${def.icon} 集團開辦${have.length > 0 ? `第 ${have.length + 1} 間` : "新事業"}「${name ?? def.name}」！`);
     return null;
   }
   s.ventures ??= {};
-  const v: StaffingState = { since: time.day, workers: 0, classes: 0, xp: { dispatch: 0, training: 0 }, hist: [], profit: -def.cost };
+  const v: StaffingState = { since: time.day, workers: 0, classes: 0, xp: { dispatch: 0, training: 0 }, hist: [], profit: -def.cost, ...(name ? { name } : {}), ...(mode ? { cash: 0 } : {}) };
   s.ventures.staffing = v;
-  addLog(s, "build", `${def.icon} 集團開辦新事業「${def.name}」！`);
+  addLog(s, "build", `${def.icon} 集團開辦新事業「${name ?? def.name}」！`);
+  return null;
+}
+
+/** 替事業實例改名（掌權者）：1–16 字、集團內不重複 */
+export function renameVenture(s: MallState, key: string, rawName: string): Err {
+  const v = (s.ventures as Record<string, { name?: string }> | undefined)?.[key];
+  if (!v) return "找不到這個事業";
+  const name = cleanGroupName(rawName);
+  if (!name) return "事業名稱要 1–16 個字";
+  if (takenNames(s, key).has(name)) return "集團裡已經有同名的事業了";
+  v.name = name;
+  return null;
+}
+
+/**
+ * 集團撥款：在商場現金、集團庫與各事業現金之間搬錢（總量不變）。
+ * 來源要有足夠的錢（事業現金為負＝欠集團，不能再撥出）；商場撥出後自己的現金不能低於 0。
+ */
+export function groupTransfer(s: MallState, from: string, to: string, amount: number): Err {
+  if (!s.group) return "還沒有設立集團";
+  if (!groupMode(s)) return "這個集團還沒啟用資金分配（掌權者要先「升級成資金分配制」）";
+  if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1 || amount > 100_000_000_000) return "金額要是正整數";
+  if (from === to) return "來源和目的不能相同";
+  const a = balanceOf(s, from);
+  const b = balanceOf(s, to);
+  if (a === null) return "來源帳戶不存在";
+  if (b === null) return "目的帳戶不存在";
+  if (a < amount) return `${from === "mall" ? "商場" : from === "treasury" ? "集團庫" : "這個事業"}的現金不夠（目前 ${money(a)}）`;
+  addTo(s, from, -amount);
+  addTo(s, to, amount);
+  const label = (n: string) => (n === "mall" ? "商場" : n === "treasury" ? "集團庫" : "事業");
+  addLog(s, "info", `🏦 集團撥款：${label(from)} → ${label(to)} ${money(amount)}。`);
+  return null;
+}
+
+/** 舊集團升級成資金分配制：集團庫從 0 開始、每個事業有自己的現金（0）。已經進商場現金的錢留在商場 */
+export function upgradeGroupFunds(s: MallState): Err {
+  if (!s.group) return "還沒有設立集團";
+  if (groupMode(s)) return "已經是資金分配制了";
+  s.group.treasury = 0;
+  for (const raw of Object.values(s.ventures ?? {})) (raw as { cash?: number }).cash ??= 0;
+  addLog(s, "build", "🏦 集團改為資金分配制：商場、集團庫與各事業各有自己的現金。");
   return null;
 }
 
@@ -127,9 +201,9 @@ export function staffingOps(s: MallState, cmd: StaffingOpsCmd): Err {
   if (cmd.priceMult !== undefined && (!isNum(cmd.priceMult) || cmd.priceMult < 0.7 || cmd.priceMult > 1.5)) return "報價倍率要在 0.7–1.5 之間";
   if (cmd.tuitionMult !== undefined && (!isNum(cmd.tuitionMult) || cmd.tuitionMult < 0.7 || cmd.tuitionMult > 1.5)) return "學費倍率要在 0.7–1.5 之間";
   if (cmd.focus !== undefined && cmd.focus !== "none" && cmd.focus !== "dispatch" && cmd.focus !== "training") return "專攻無效";
-  if (cost > 0 && s.funds < cost) return `資金不足（要 ${money(cost)}）`;
+  if (cost > 0 && walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
   if (cost > 0) {
-    s.funds -= cost;
+    pay(s, v, cost);
     s.today.fixed += cost;
     v.profit -= cost;
   }
@@ -152,8 +226,8 @@ function applyStaffingOption(s: MallState, v: StaffingState, optionId: string, d
   const payroll = Math.max(staffingPayroll(v), STAFF_WAGE);
   const cost = Math.round(opt.costDays * payroll);
   if (cost > 0) {
-    if (s.funds < cost) return `資金不足（要 ${money(cost)}）`;
-    s.funds -= cost;
+    if (walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
+    pay(s, v, cost);
     s.today.fixed += cost;
     v.profit -= cost;
   }
@@ -163,7 +237,7 @@ function applyStaffingOption(s: MallState, v: StaffingState, optionId: string, d
     if (roll < opt.risk.p) {
       if (opt.risk.effect === "fine") {
         const fine = Math.round(opt.risk.value * payroll);
-        s.funds -= fine;
+        pay(s, v, fine);
         s.today.fixed += fine;
         v.profit -= fine;
         note = `，被罰款 ${money(fine)}`;
@@ -203,7 +277,7 @@ export function venturesDaily(s: MallState, time: TimeInfo): void {
   }
   if (v.slump && v.slump.until <= day) delete v.slump;
   const r = staffingDay(v, day, s.shops.length, v.slump?.mult ?? 1);
-  s.funds += r.revenue - r.cost;
+  credit(s, v, r.revenue - r.cost); // 分配制：進事業自己的現金；舊事業進商場現金
   s.today.revenue += r.revenue;
   s.totalRevenue += r.revenue;
   s.today.fixed += r.cost;

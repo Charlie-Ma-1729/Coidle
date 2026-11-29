@@ -14,6 +14,7 @@ import {
 } from "@coidle/shared";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
+import { credit, pay, walletOf } from "./wallet";
 
 type Err = string | null;
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
@@ -55,8 +56,8 @@ export function ventureOps(s: MallState, cmd: VentureOpsCmd): Err {
     if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0.7 || raw > 1.5) return "倍率要在 0.7–1.5 之間";
   }
   if (cmd.focus !== undefined && cmd.focus !== "none" && !spec.lines.some((l) => l.id === cmd.focus)) return "專攻無效";
-  if (cost > 0 && s.funds < cost) return `資金不足（要 ${money(cost)}）`;
-  s.funds += refund - cost;
+  if (cost > 0 && walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
+  credit(s, v, refund - cost);
   if (cost > 0) s.today.fixed += cost;
   if (refund > 0) s.today.repairs = Math.max(0, s.today.repairs - refund); // 賣出的回收款沖掉當天費用，不當營收
   v.profit += refund - cost;
@@ -76,8 +77,8 @@ function applyOption(s: MallState, spec: VentureSpec, v: GState, optionId: strin
   const dayCost = Math.max(v.last?.cost ?? 0, MIN_EVENT_COST);
   const cost = Math.round(opt.costDays * dayCost);
   if (cost > 0) {
-    if (s.funds < cost) return `資金不足（要 ${money(cost)}）`;
-    s.funds -= cost;
+    if (walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
+    pay(s, v, cost);
     s.today.fixed += cost;
     v.profit -= cost;
   }
@@ -87,7 +88,7 @@ function applyOption(s: MallState, spec: VentureSpec, v: GState, optionId: strin
     if (roll < opt.risk.p) {
       if (opt.risk.effect === "fine") {
         const fine = Math.round(opt.risk.value * dayCost);
-        s.funds -= fine;
+        pay(s, v, fine);
         s.today.fixed += fine;
         v.profit -= fine;
         note = `，花了 ${money(fine)}`;
@@ -128,7 +129,7 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     const base = spec.day(v, c);
     const mult = v.slump?.mult ?? 1;
     const r = mult === 1 ? base : { ...base, revenue: Math.round(base.revenue * mult) };
-    s.funds += r.revenue - r.cost;
+    credit(s, v, r.revenue - r.cost); // 分配制：進事業自己的現金；舊事業進商場現金
     s.today.revenue += r.revenue;
     s.totalRevenue += r.revenue;
     s.today.fixed += r.cost;

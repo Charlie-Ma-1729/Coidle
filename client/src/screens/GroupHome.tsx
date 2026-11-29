@@ -1,3 +1,4 @@
+import { useState } from "preact/hooks";
 import {
   ALL_VENTURE_DEFS,
   EXTRA_MIN_LEVEL,
@@ -5,6 +6,10 @@ import {
   MAX_INSTANCES,
   SPECS,
   baseKind,
+  cleanGroupName,
+  groupCashOf,
+  groupMode,
+  GROUP_NAME_MAX,
   instanceCost,
   instanceKeys,
   instanceName,
@@ -13,7 +18,7 @@ import {
   type PublicMallState,
   type StaffingState,
 } from "@coidle/shared";
-import { Btn, Card, Chip } from "../components/ui";
+import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { groupPage, leaveMall, run, state } from "../store";
 import { Staffing } from "./Group";
@@ -30,6 +35,8 @@ export function GroupHome() {
   const total = last?.profit ?? 0;
   const mallNet = total - ventureNet;
   const pendingEvents = vents.filter(([, v]) => !!v.event).length + s.pending.length + s.inspections.pending.length;
+  const funds = groupMode(s);
+  const groupCash = s.funds + groupCashOf(s);
   return (
     <div class="group-home">
       <div class="group-head">
@@ -43,8 +50,13 @@ export function GroupHome() {
       </div>
       <div class="group-kpis">
         <div>
-          <small class="dim">集團現金</small>
-          <b>{money(s.funds)}</b>
+          <small class="dim">集團現金合計</small>
+          <b>{money(groupCash)}</b>
+          {funds && (
+            <small class="dim">
+              商場 {money(s.funds)}・集團庫 {money(s.group.treasury ?? 0)}
+            </small>
+          )}
         </div>
         <div>
           <small class="dim">昨日全集團損益</small>
@@ -64,6 +76,7 @@ export function GroupHome() {
           <span class="c-ico">🏬</span>
           <span class="c-name">商場</span>
           <small class="dim">Lv.{s.level}・{s.shops.length} 間店</small>
+          <small>現金 {money(s.funds)}</small>
           <small>昨日本業約 {money(mallNet)}</small>
           {s.pending.length + s.inspections.pending.length > 0 && <Chip tone="amber">{s.pending.length + s.inspections.pending.length} 件待處理</Chip>}
         </button>
@@ -76,20 +89,82 @@ export function GroupHome() {
             <button type="button" key={key} class={`company-card ${v.event ? "alert" : ""}`} onClick={() => (groupPage.value = key)}>
               <span class="c-ico">{def?.icon ?? "🏢"}</span>
               <span class="c-name">{name}</span>
-              <small class="dim">累計 {money(v.profit)}</small>
+              {v.cash !== undefined && <small>現金 {money(v.cash)}{v.cash < 0 ? "（欠集團）" : ""}</small>}
+              <small class="dim">累計損益 {money(v.profit)}</small>
               <small>昨日 {v.last ? money(net) : "—"}</small>
               {v.event && <Chip tone="amber">有狀況要處理</Chip>}
             </button>
           );
         })}
       </div>
+      <FundsCard s={s} />
       <OpenNew s={s} />
     </div>
   );
 }
 
+/** 資金分配：商場、集團庫與各事業各有自己的現金，集團在它們之間撥款（總量不變）；各事業的損益自己算 */
+export function FundsCard({ s, to, from }: { s: PublicMallState; to?: string; from?: string }) {
+  const [src, setSrc] = useState(from ?? "mall");
+  const [dst, setDst] = useState(to ?? "treasury");
+  const [amount, setAmount] = useState("");
+  if (!groupMode(s)) {
+    return (
+      <Card title="🏦 集團資金">
+        <div class="stack">
+          <p class="small dim">這個集團還是舊的資金方式：事業的收支直接進商場現金。改成「資金分配制」後，商場、集團庫與各事業各有自己的現金，集團再用撥款分配，各事業的損益自己算。只有掌權者可以升級；升級後商場現金照舊、集團庫與各事業現金從 0 開始。</p>
+          <Btn kind="primary" onClick={() => run({ type: "upgradeGroupFunds" }, "已改成資金分配制")}>
+            升級成資金分配制
+          </Btn>
+        </div>
+      </Card>
+    );
+  }
+  const nodes: { id: string; label: string; cash: number }[] = [
+    { id: "mall", label: "🏬 商場", cash: s.funds },
+    { id: "treasury", label: "🏦 集團庫", cash: s.group?.treasury ?? 0 },
+    ...Object.entries(s.ventures ?? {})
+      .filter(([, v]) => (v as { cash?: number }).cash !== undefined)
+      .map(([key, raw]) => {
+        const spec = specOfKey(key);
+        const v = raw as GState;
+        return { id: key, label: `${spec?.icon ?? "🏢"} ${spec ? instanceName(spec, key, v) : (v.name ?? key)}`, cash: v.cash ?? 0 };
+      }),
+  ];
+  const n = Math.floor(Number(amount));
+  const ok = Number.isFinite(n) && n >= 1 && src !== dst && (nodes.find((x) => x.id === src)?.cash ?? 0) >= n;
+  const sel = (value: string, set: (v: string) => void, fixed?: string) => (
+    <select value={value} disabled={fixed !== undefined} onChange={(e) => set((e.target as HTMLSelectElement).value)}>
+      {nodes.map((x) => (
+        <option key={x.id} value={x.id}>
+          {x.label}（{money(x.cash)}）
+        </option>
+      ))}
+    </select>
+  );
+  return (
+    <Card title="🏦 集團資金分配">
+      <div class="stack">
+        <p class="small dim">每個事業有自己的現金與損益：收入進自己的現金、買資產與付罰款都從自己的現金出，不夠就要集團撥款（事業現金為負＝欠集團，不能再撥出）。撥款只是把錢從一個口袋搬到另一個，總量不變；上繳利潤、補貼虧損、開新事業的本錢都靠它。集團層的總損益是各家加總。</p>
+        <div class="row">
+          <Field label="從">{sel(src, setSrc, from)}</Field>
+          <Field label="撥到">{sel(dst, setDst, to)}</Field>
+          <Field label="金額">
+            <input type="number" min={1} step={1_000_000} value={amount} onInput={(e) => setAmount((e.target as HTMLInputElement).value)} />
+          </Field>
+        </div>
+        <Btn kind="primary" disabled={!ok} onClick={() => run({ type: "groupTransfer", from: src, to: dst, amount: n }, "已撥款").then((r) => r && setAmount(""))}>
+          撥款
+        </Btn>
+      </div>
+    </Card>
+  );
+}
+
 /** 開辦新事業（含同類多開，門檻極高） */
 function OpenNew({ s }: { s: PublicMallState }) {
+  const [names, setNames] = useState<Record<string, string>>({});
+  const mode = groupMode(s);
   return (
     <Card title="➕ 開辦事業">
       <div class="company-grid">
@@ -113,8 +188,20 @@ function OpenNew({ s }: { s: PublicMallState }) {
               <span class="c-ico">{def.icon}</span>
               <span class="c-name">{def.name}</span>
               <small class="dim">{n > 0 ? `已有 ${n} 間，再開第 ${n + 1} 間` : "尚未開辦"}・{money(cost)}</small>
-              <Btn small kind="primary" disabled={!!why} onClick={() => run({ type: "foundVenture", kind: def.kind }, `開辦了「${def.name}」`)}>
-                開辦
+              <input
+                type="text"
+                maxLength={GROUP_NAME_MAX}
+                placeholder={`事業名稱（可不填，預設「${def.name}${n > 0 ? ` ${n + 1}` : ""}」）`}
+                value={names[def.kind] ?? ""}
+                onInput={(e) => setNames({ ...names, [def.kind]: (e.target as HTMLInputElement).value })}
+              />
+              <Btn
+                small
+                kind="primary"
+                disabled={!!why || (!!names[def.kind]?.trim() && !cleanGroupName(names[def.kind]))}
+                onClick={() => run({ type: "foundVenture", kind: def.kind, ...(names[def.kind]?.trim() ? { name: names[def.kind]!.trim() } : {}) }, `開辦了「${names[def.kind]?.trim() || def.name}」`)}
+              >
+                開辦{mode ? `（${(s.group?.treasury ?? 0) >= cost ? "集團庫出資" : "商場出資"}）` : ""}
               </Btn>
               {why && <small class="dim">{why}。只有掌權者可以開辦。</small>}
             </div>
@@ -152,7 +239,24 @@ export function VenturePage({ vkey }: { vkey: string }) {
   return (
     <div class="venture-page">
       {back}
+      <RenameRow vkey={vkey} name={(v as { name?: string }).name} fallback={spec ? instanceName(spec, vkey, v as GState) : "人力派遣・教育"} cash={(v as { cash?: number }).cash} />
       {spec ? <VenturePanel s={s} spec={spec} v={v as GState} vkey={vkey} /> : <Staffing s={s} v={v as StaffingState} />}
+      {(v as { cash?: number }).cash !== undefined && <FundsCard s={s} to={vkey} from="treasury" />}
+    </div>
+  );
+}
+
+
+/** 事業名稱與自己的現金（掌權者可以改名） */
+function RenameRow({ vkey, name, fallback, cash }: { vkey: string; name?: string; fallback: string; cash?: number }) {
+  const [text, setText] = useState(name ?? fallback);
+  return (
+    <div class="row">
+      <input type="text" value={text} maxLength={GROUP_NAME_MAX} onInput={(e) => setText((e.target as HTMLInputElement).value)} />
+      <Btn small disabled={!cleanGroupName(text) || text.trim() === (name ?? fallback)} onClick={() => run({ type: "renameVenture", kind: vkey, name: text }, "已改名")}>
+        改名
+      </Btn>
+      {cash !== undefined && <Chip tone={cash >= 0 ? "cyan" : "red"}>自己的現金 {money(cash)}{cash < 0 ? "（欠集團）" : ""}</Chip>}
     </div>
   );
 }

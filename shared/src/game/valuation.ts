@@ -12,6 +12,7 @@
 import { CATEGORY_BY_ID } from "./data";
 import { debtOf } from "./finance";
 import type { MallState } from "./types";
+import { groupCashOf } from "./ventures";
 
 /** 店面／設備折舊係數：帳面＝建造費 × 等級 × （BASE ＋ 設備狀況 0–100% × EQUIP） */
 export const ASSET_DEPR_BASE = 0.4;
@@ -27,7 +28,7 @@ export const PROFIT_PREMIUM_CAP = 1;
 /** 每遊戲日價格最多從前一日收盤估值上下浮動這個比例 */
 export const PRICE_DAILY_BAND = 0.1;
 
-export type ValuationInput = Pick<MallState, "funds" | "shops" | "reports" | "equipment"> & Partial<Pick<MallState, "finance" | "holdMark">>;
+export type ValuationInput = Pick<MallState, "funds" | "shops" | "reports" | "equipment"> & Partial<Pick<MallState, "finance" | "holdMark" | "group" | "ventures">>;
 
 /** 庫存（含在途）按進貨成本計 */
 export function inventoryValue(s: Pick<ValuationInput, "shops">): number {
@@ -55,7 +56,7 @@ export function fixedAssetValue(s: Pick<ValuationInput, "shops" | "equipment">):
 
 /** 淨資產（可為負） */
 export function netAssets(s: ValuationInput): number {
-  return s.funds + inventoryValue(s) + fixedAssetValue(s) + Math.max(0, s.holdMark ?? 0) - debtOf(s.finance);
+  return s.funds + groupCashOf(s) + inventoryValue(s) + fixedAssetValue(s) + Math.max(0, s.holdMark ?? 0) - debtOf(s.finance);
 }
 
 /** 近 PROFIT_WINDOW_DAYS 日平均每日利潤 × 倍數（不為負；沒有日報＝0）。日報不足時照滿窗口平均，新商場的獲利溢價是逐日爬升，不會第一天就跳 */

@@ -46,9 +46,9 @@ export type CommandScope = "authority" | "fin" | "ops" | "free";
 
 const AUTHORITY = new Set([
   "buildShop", "closeShop", "demolishShop", "moveShop", "expandZone", "buildFacility", "endFacilityLease", "setConcept",
-  "foundGroup", "renameGroup", "foundVenture",
+  "foundGroup", "renameGroup", "foundVenture", "renameVenture", "upgradeGroupFunds",
 ]);
-const FIN = new Set(["takeLoan", "repayLoan", "setInsurance", "setBizInsurance"]);
+const FIN = new Set(["takeLoan", "repayLoan", "setInsurance", "setBizInsurance", "groupTransfer"]);
 const FREE = new Set(["touch"]);
 
 export function scopeOf(type: Command["type"] | string): CommandScope {

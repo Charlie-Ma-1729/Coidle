@@ -41,7 +41,9 @@ const fails = (s: MallState, c: Command): string | null => {
   return r.ok ? null : r.error;
 };
 const withGroup = (s = mk()): MallState => apply(s, { type: "foundGroup", name: "測試集團" });
-const withVenture = (s = withGroup()): MallState => apply(s, { type: "foundVenture", kind: "staffing" });
+const cash = (s: MallState): number => s.ventures!.staffing!.cash!;
+/** 開辦後由集團撥 3 億到事業自己的現金（分配制：事業的收支只動自己的現金） */
+const withVenture = (s = withGroup()): MallState => apply(apply(s, { type: "foundVenture", kind: "staffing" }), { type: "groupTransfer", from: "mall", to: "staffing", amount: 300_000_000 });
 
 describe("group founding", () => {
   it("needs level, cumulative revenue, cash and a valid name; only once", () => {
@@ -89,12 +91,14 @@ describe("staffing operations", () => {
     expect(fails(s, { type: "staffingOps", workers: -1 })).toMatch(/無效/);
     expect(fails(s, { type: "staffingOps", priceMult: 3 })).toMatch(/倍率/);
     const a = apply(s, { type: "staffingOps", workers: 10, classes: 2, focus: "dispatch" });
-    expect(s.funds - a.funds).toBe(10 * STAFF_HIRE_COST + 2 * CLASS_OPEN_COST);
+    expect(cash(s) - cash(a)).toBe(10 * STAFF_HIRE_COST + 2 * CLASS_OPEN_COST);
+    expect(s.funds).toBe(a.funds); // 商場現金不動
     expect(a.ventures!.staffing).toMatchObject({ workers: 10, classes: 2, focus: "dispatch" });
     const b = apply(a, { type: "staffingOps", workers: 4, focus: "none" });
-    expect(a.funds - b.funds).toBe(6 * STAFF_WAGE * 5);
+    expect(cash(a) - cash(b)).toBe(6 * STAFF_WAGE * 5);
     expect(b.ventures!.staffing!.focus).toBeUndefined();
-    const broke = { ...structuredClone(a), funds: 10 };
+    const broke = structuredClone(a);
+    broke.ventures!.staffing!.cash = 10;
     expect(fails(broke, { type: "staffingOps", workers: 20 })).toMatch(/資金不足/);
   });
 
@@ -112,7 +116,8 @@ describe("daily settlement", () => {
     expect(v.hist.length).toBeGreaterThanOrEqual(2);
     // 事業的累計損益 = 每日（營收 − 成本）的總和 − 當初開辦與調整的花費
     const ops = apply(withGroup(), { type: "foundVenture", kind: "staffing" });
-    const spent = ops.funds - base.funds; // 招募與開班
+    const spent = 300_000_000 - cash(base); // 招募與開班（從撥來的 3 億扣）
+    expect(cash(ops)).toBe(0);
     const sum = v.hist.reduce((a, r) => a + r.revenue - r.cost, 0);
     expect(Math.round(v.profit)).toBe(Math.round(-VENTURE_BY_KIND.staffing!.cost - spent + sum));
     // 閒置照付：沒有人也沒有班，成本是 0；有人有班但需求為 0 的情況成本仍在
@@ -193,7 +198,7 @@ describe("events", () => {
     const paid = ev.options.find((o) => o.costDays > 0)!;
     const done = apply(s!, { type: "resolveStaffingEvent", optionId: paid.id });
     expect(done.ventures!.staffing!.event).toBeUndefined();
-    expect(done.funds).toBeLessThan(s!.funds);
+    expect(cash(done)).toBeLessThan(cash(s!));
     expect(fails(done, { type: "resolveStaffingEvent", optionId: paid.id })).toMatch(/沒有待處理/);
     // 不理它：兩天後自動採預設
     const later = advanceTo(structuredClone(s!), s!.tick + 3 * DAY);

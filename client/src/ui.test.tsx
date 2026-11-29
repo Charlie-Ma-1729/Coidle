@@ -1882,4 +1882,28 @@ describe("stage UI panels with real state", () => {
     store.groupPage.value = "home";
   });
 
+  it("GroupHome funds: wallets per company and a transfer card; a legacy group is offered the upgrade", async () => {
+    store.state.value = publicState(2, (s) => {
+      s.level = 6;
+      s.funds = 50_000_000;
+      s.group = { name: "朝日集團", foundedTick: 0, treasury: 8_000_000 };
+      s.ventures = { hotel: { name: "湯之宿", cash: -1_000_000, since: 0, assets: {}, prices: {}, xp: {}, hist: [], profit: -2_000_000 } };
+    });
+    const { GroupHome } = await import("./screens/GroupHome");
+    await mount(<GroupHome />);
+    expect(container.textContent).toContain("集團庫");
+    expect(container.textContent).toContain("湯之宿");
+    expect(container.textContent).toContain("欠集團");
+    expect(container.textContent).toContain("集團資金分配");
+    expect(Array.from(container.querySelectorAll("button")).some((x) => x.textContent === "撥款")).toBe(true);
+
+    store.state.value = publicState(2, (s) => {
+      s.level = 6;
+      s.group = { name: "舊集團", foundedTick: 0 };
+    });
+    await mount(<GroupHome key="legacy" />);
+    expect(container.textContent).toContain("升級成資金分配制");
+    store.groupPage.value = "home";
+  });
+
 });

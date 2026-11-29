@@ -79,6 +79,7 @@ import {
   clampToAnchor,
   mallBookValue,
   netAssets,
+  groupCashOf,
   APPROVAL_TTL_MS,
   DAILY_LIMIT_MULT,
   DEFAULT_LIMIT,
@@ -312,6 +313,12 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 開辦了新事業`;
     case "staffingOps":
       return `${actor} 調整了人力派遣・教育的經營`;
+    case "renameVenture":
+      return `${actor} 把事業改名為「${String(cmd.name).slice(0, 16)}」`;
+    case "groupTransfer":
+      return `${actor} 在集團內撥款 ¥${Math.round(cmd.amount).toLocaleString("en-US")}`;
+    case "upgradeGroupFunds":
+      return `${actor} 把集團改成資金分配制`;
     case "ventureOps":
       return `${actor} 調整了事業的經營`;
     case "resolveVentureEvent":
@@ -1648,7 +1655,9 @@ export class MallService {
     // 經辦：用試算的資金變化當成這筆的金額，超過額度（單筆或一天累計）就送待核准
     const r = applyCommand(current, cmd, { id: String(user.id), name: user.displayName });
     if (!r.ok) return { kind: "pass" }; // 這道指令本來就不能做，交給後面回報原本的錯誤
-    const cost = Math.max(0, Math.round(current.funds - r.state.funds));
+    // 金額＝商場現金＋集團庫＋各事業現金的減少量（集團內撥款是零和，另外以撥款金額計）
+    const total = (x: MallState) => x.funds + groupCashOf(x);
+    const cost = cmd.type === "groupTransfer" ? Math.max(0, Math.round(cmd.amount)) : Math.max(0, Math.round(total(current) - total(r.state)));
     const day = dayOfTick(this.serverTick());
     const limit = effectiveLimit(scope === "ops" ? perm.opsLimit : perm.finLimit, current.funds);
     const spent = perm.spentDay === day ? (scope === "ops" ? perm.opsSpent : perm.finSpent) : 0;

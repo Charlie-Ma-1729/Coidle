@@ -69,7 +69,7 @@ import { cancelTech, startTech, techExperiment } from "./tech";
 import { cancelRnd, resolveRndEvent, discardDish, listDish, startRnd, syncWorkshop, tastingAction, unlistDish } from "./workshop";
 import { addLog, isFeatureEnabled, isZoneUnlocked, nextId } from "./state";
 import { completeBuilds, isOpen, placeOrder } from "./step";
-import { foundGroup, foundVenture, renameGroup, resolveStaffingEvent, staffingOps } from "./ventures";
+import { foundGroup, foundVenture, groupTransfer, renameGroup, renameVenture, resolveStaffingEvent, staffingOps, upgradeGroupFunds } from "./ventures";
 import { resolveVentureEvent, ventureOps } from "./ventureKit";
 
 /** 「建造立刻完工」旗標：把所有施工中的案子改成現在完工並當場收尾（開店、翻新） */
@@ -621,7 +621,25 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
     }
 
     case "foundVenture": {
-      const e = foundVenture(s, cmd.kind, { day: dayOfTick(s.tick) });
+      const e = foundVenture(s, cmd.kind, { day: dayOfTick(s.tick) }, { name: cmd.name, from: cmd.from });
+      if (e) return err(e);
+      break;
+    }
+
+    case "renameVenture": {
+      const e = renameVenture(s, cmd.kind, cmd.name);
+      if (e) return err(e);
+      break;
+    }
+
+    case "groupTransfer": {
+      const e = groupTransfer(s, String(cmd.from), String(cmd.to), cmd.amount);
+      if (e) return err(e);
+      break;
+    }
+
+    case "upgradeGroupFunds": {
+      const e = upgradeGroupFunds(s);
       if (e) return err(e);
       break;
     }
