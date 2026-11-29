@@ -4,12 +4,20 @@ import { LG_EVENT_BY_ID } from "../../../../shared/src/game/deep/logisticsEvents
 import { ROUTES, VEHICLES, WAREHOUSES, ROUTE_BY_ID } from "../../../../shared/src/game/deep/logisticsData";
 import { fleetCount, fleetTotal, whCount, routeUnlocked } from "../../../../shared/src/game/deep/logisticsSim";
 import type { LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
+import { useState } from "preact/hooks";
+import { dayOfTick } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
+import { LogisticsMapView } from "./LogisticsMapView";
+import { snapshotOf } from "./LogisticsStage.sim";
+
+const TABS = [["room", "調度室"], ["board", "貨單板"], ["fleet", "車隊"], ["wh", "倉庫"], ["routes", "路線"], ["crew", "排班與保險"]] as const;
+type Tab = (typeof TABS)[number][0];
 
 export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
+  const [tab, setTab] = useState<Tab>("room");
   const st = v.deep?.logistics as LogisticsExt | undefined;
   const act = (action: string, args: Record<string, unknown>, ok: string) => run({ type: "ventureAct", kind: vkey, action, args }, ok);
   if (!st) {
@@ -38,7 +46,20 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </Card>
       )}
-      <Card title="🚚 調度室" right={<Chip tone={st.rep >= 60 ? "green" : "amber"}>信用 {Math.round(st.rep)}</Chip>}>
+      <div class="row" style="flex-wrap:wrap;gap:4px">
+        {TABS.map(([id, label]) => <Btn key={id} small kind={tab === id ? "primary" : "ghost"} onClick={() => setTab(id)}>{label}</Btn>)}
+      </div>
+      {tab === "room" && <Card title="🎞️ 調度室"><LogisticsMapView snap={snapshotOf(v, st)} day={dayOfTick(s.tick)} /></Card>}
+      {tab === "board" && (
+        <Card title="📋 昨日貨單（需求→成交）">
+          <div class="stack">
+            {t && Object.keys(t.routes).length > 0 ? Object.entries(t.routes).sort((a, b) => b[1].r - a[1].r).map(([id, r]) => (
+              <div key={id} class="row"><span style="flex:1">{ROUTE_BY_ID[id]?.name ?? id}</span><small class="dim">{r.d}→{r.p} 趟</small><b>{money(r.r)}</b></div>
+            )) : <p class="small dim">還沒有貨單：先開路線並買車。</p>}
+          </div>
+        </Card>
+      )}
+      {tab === "room" && <Card title="🚚 概況" right={<Chip tone={st.rep >= 60 ? "green" : "amber"}>信用 {Math.round(st.rep)}</Chip>}>
         <div class="stack">
           {t ? (
             <>
@@ -59,8 +80,8 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
             <p class="small dim">還沒有結算過；先開路線、買車，明天就有日報。</p>
           )}
         </div>
-      </Card>
-      <Card title="路線與報價（約 ×1.2 內貨主接受）">
+      </Card>}
+      {tab === "routes" && <Card title="路線與報價（約 ×1.2 內貨主接受）">
         <div class="stack">
           {ROUTES.filter((r) => r.group === "kinki" || r.group === "trunk").map((r) => {
             const cfg = st.routes[r.id];
@@ -80,10 +101,10 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
             );
           })}
         </div>
-      </Card>
-      <Card title="車隊與倉庫" right={<Chip>{fleetTotal(v, st)} 輛</Chip>}>
+      </Card>}
+      {(tab === "fleet" || tab === "wh") && <Card title={tab === "fleet" ? "車隊" : "倉庫"} right={<Chip>{fleetTotal(v, st)} 輛車</Chip>}>
         <div class="stack">
-          {VEHICLES.map((d) => {
+          {tab === "fleet" && VEHICLES.map((d) => {
             const n = fleetCount(v, st, d.id);
             return (
               <div key={d.id} class="row">
@@ -94,7 +115,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
               </div>
             );
           })}
-          {WAREHOUSES.map((d) => {
+          {tab === "wh" && WAREHOUSES.map((d) => {
             const n = whCount(v, st, d.id);
             return (
               <div key={d.id} class="row">
@@ -106,8 +127,8 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
             );
           })}
         </div>
-      </Card>
-      <Card title="排班、維修與保險">
+      </Card>}
+      {tab === "crew" && <Card title="排班、維修與保險">
         <div class="stack">
           <div class="row"><span style="flex:1">維修</span>
             <Btn small kind={st.policy.maint === "repair" ? "primary" : "ghost"} onClick={() => act("policy", { maint: "repair" }, "已設定")}>壞了再修</Btn>
@@ -121,7 +142,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
           <div class="row"><span style="flex:1">油料避險{st.hedge ? `（鎖 ×${st.hedge.index}）` : ""}</span>
             {[0, 7, 14, 30].map((d) => <Btn key={d} small onClick={() => act("policy", { hedge: d }, "已設定")}>{d === 0 ? "取消" : `${d} 天`}</Btn>)}</div>
         </div>
-      </Card>
+      </Card>}
       <p class="small dim">商場等級 {s.level}；第 1 期許可固定 P{st.permit}，其他區域與政府標案之後開放。</p>
     </>
   );
