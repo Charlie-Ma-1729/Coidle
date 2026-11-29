@@ -30,6 +30,7 @@ export * from "./game/rivals";
 export * from "./game/workshop";
 export * from "./game/workshopPlay";
 export * from "./game/workshopMid";
+export * from "./game/world/entities";
 export * from "./game/ventures";
 export * from "./game/ventureKit";
 export * from "./game/ventureSpecs";

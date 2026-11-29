@@ -95,3 +95,6 @@
 3. **R2**：選舉日曆（`election.ts`，純函式）與集團首頁的日曆卡；政治廣告案跟廣告事業的期程。
 4. **R3**：文案生成腳本與審核流程；批次產出各事業的內容池文案。
 5. **R4**：跨事業連動（登記簿的 `kin` 作為訊號的傳遞路徑）與「這家企業還出現在哪裡」的玩家介面。
+
+## 實作進度
+- **R0（2026-11-29 已實作，尚未部署）**：`shared/src/game/world/entities.ts`（登記簿型別、地理常數 `KANSAI_PREFECTURES`、讀取函式 `worldEntity`／`entitiesOfKind`／`entitiesWithRole`／`subsidiariesOf`／`appearsIn`、健檢 `validateRegistry`）與 `entities.test.ts`。已登記 40 檔上市集團（`g:`）、8 家 NPC 商場（`m:`，含近畿圈所在地與集團歸屬）、全部供應商（`sup:`）；`COMPANY_ENTITIES`（`co:`）目前是空的，R1 各事業內容池落地時加入，**加入時必須通過 `validateRegistry`**（名稱唯一、至少一條 kin、關係指向存在的項目、歸屬不成環）。純資料，不改任何現有行為。
