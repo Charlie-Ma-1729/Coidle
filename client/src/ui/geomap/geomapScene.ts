@@ -27,6 +27,8 @@ export interface SceneCallbacks {
   onHover(hit: GeoHit | null, x: number, y: number): void;
   onPick(hit: GeoHit): void;
   onView(view: GeoView): void;
+  /** 滾輪被擋下（沒按 Ctrl）時通知外層顯示提示 */
+  onWheelBlocked?(): void;
 }
 
 interface PinFrame {
@@ -142,7 +144,7 @@ export class GeoMapScene {
     s.app = app;
     host.appendChild(app.canvas);
     app.canvas.style.display = "block";
-    app.canvas.style.touchAction = "none";
+    app.canvas.style.touchAction = "pan-y";
     app.canvas.style.cursor = "grab";
     s.w = Math.max(1, app.screen.width);
     s.h = Math.max(1, app.screen.height);
@@ -361,6 +363,13 @@ export class GeoMapScene {
     on(
       "wheel",
       (e) => {
+        const mode = this.props.wheelZoom ?? "ctrl";
+        const ok = mode === "always" || (mode === "ctrl" && (e.ctrlKey || e.metaKey));
+        if (!ok) {
+          // 不攔截：讓頁面正常捲動，只提示一下怎麼縮放
+          if (mode === "ctrl") this.cb.onWheelBlocked?.();
+          return;
+        }
         e.preventDefault();
         const p = pos(e);
         this.cancelAnim();
@@ -442,6 +451,9 @@ export class GeoMapScene {
 
     // 螢幕座標的投影（標籤、點選、圖釘位置用）；邏輯座標＝螢幕 ÷ cell
     const proj = makeProjection(this.view, this.w, this.h);
+    // 未放大時單指垂直拖曳讓頁面捲動；放大後（或 touchPan=always）地圖自己接管手勢
+    const ta = this.view.zoom > 1.25 || this.props.touchPan === "always" ? "none" : "pan-y";
+    if (this.app.canvas.style.touchAction !== ta) this.app.canvas.style.touchAction = ta;
     const layers = this.props.layers ?? {};
     const night = nightAmount(this.props.minute);
     this.renderTerrain(proj, layers, night);

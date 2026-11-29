@@ -40,6 +40,8 @@ import { GeoMapView } from "../ui/geomap/GeoMapView";
   selected={hit}  onPick={(hit) => …}  onHover={(hit) => …}   // GeoHit：pin | link | circle | region | sea
   tooltip={(hit) => string | null}                              // 預設顯示圖釘／區塊名稱
   minute={clock.minute}  weather="rain" weatherIntensity={0.6} // 日夜色調（遊戲分鐘）、天氣粒子（clear/cloud/rain/snow）
+  wheelZoom="ctrl"             // 滾輪縮放："ctrl"(預設，按 Ctrl/⌘ 才縮放，否則頁面照常捲動並在地圖上提示) | "always" | "off"
+  touchPan="auto"              // 手機單指："auto"(預設，未放大時讓頁面捲動，放大後或雙指才平移縮放) | "always"
   controls={true}  flow={1}                                     // 縮放與「全日本／近畿」按鈕；動畫速度倍率（0＝凍結）
 />
 ```

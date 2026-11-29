@@ -33,6 +33,8 @@ export function GeoMapView(props: GeoMapProps) {
   const scene = useRef<GeoMapScene | null>(null);
   const latest = useRef(props);
   latest.current = props;
+  const [hint, setHint] = useState(false);
+  const hintTimer = useRef<number | undefined>(undefined);
   const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -47,6 +49,11 @@ export function GeoMapView(props: GeoMapProps) {
         },
         onPick: (hit) => latest.current.onPick?.(hit),
         onView: (v: GeoView) => latest.current.onViewChange?.(v),
+        onWheelBlocked: () => {
+          setHint(true);
+          window.clearTimeout(hintTimer.current);
+          hintTimer.current = window.setTimeout(() => setHint(false), 1400);
+        },
       });
       if (dead) return sc.destroy();
       scene.current = sc;
@@ -54,6 +61,7 @@ export function GeoMapView(props: GeoMapProps) {
     });
     return () => {
       dead = true;
+      window.clearTimeout(hintTimer.current);
       scene.current?.destroy();
       scene.current = null;
     };
@@ -74,6 +82,7 @@ export function GeoMapView(props: GeoMapProps) {
   return (
     <div class={`gm-root ${props.class ?? ""}`} role="img" aria-label={props.ariaLabel ?? "日本地圖"}>
       <div class="gm-host" ref={host} />
+      {hint ? <div class="gm-hint">按住 Ctrl（Mac 為 ⌘）並滾動滾輪來縮放</div> : null}
       {tip ? (
         <div class="gm-tip" style={{ left: tip.x, top: tip.y }}>
           {tip.text}

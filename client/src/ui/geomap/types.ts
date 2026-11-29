@@ -169,6 +169,10 @@ export interface GeoMapProps {
   weather?: GeoWeatherKind;
   /** 天氣強度 0–1，預設 0.6 */
   weatherIntensity?: number;
+  /** 滾輪縮放：ctrl（預設，要按 Ctrl／⌘ 才縮放，否則頁面正常捲動並提示）、always、off */
+  wheelZoom?: "ctrl" | "always" | "off";
+  /** 手機單指拖曳：auto（預設，未放大時讓頁面捲動、放大後平移）、always（永遠由地圖接管） */
+  touchPan?: "auto" | "always";
   /** 預設 true：顯示縮放按鈕與視角切換 */
   controls?: boolean | { japan?: boolean; kinki?: boolean };
   /** 時間流速倍率（動畫用），預設 1；0＝凍結 */
