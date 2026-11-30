@@ -90,8 +90,9 @@ describe("政府標案：投標與開標", () => {
       // 合約可能已在這段時間內開始；有的話價格、成本比例要對
       if (c) {
         expect(c.price).toBe(price);
-        expect(c.costRatio).toBeGreaterThanOrEqual(0.82);
-        expect(c.costRatio).toBeLessThanOrEqual(0.97);
+        expect(c.costRatio).toBeGreaterThanOrEqual(0.72);
+        expect(c.costRatio).toBeLessThanOrEqual(0.86);
+        expect(c.cost).toBe(Math.round(t.budget * c.costRatio)); // 工作量成本由預算決定，不隨報價變
       }
       // 再跑完整個履約期：保證金退回、實績 +1（除非違約）
       s = advanceTo(structuredClone(s), s.tick + (t.period + 3) * DAY);

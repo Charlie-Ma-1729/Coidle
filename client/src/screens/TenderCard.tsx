@@ -3,10 +3,13 @@ import {
   PREFECTURE_NAME,
   TENDER,
   checkBid,
+  contractCostRatio,
+  contractMargin,
   creditOf,
   dayOfTick,
   depositFor,
   gradeFor,
+  normalMarginOf,
   openOn,
   qualityOf,
   scoreOf,
@@ -128,6 +131,7 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
   const rivalScores = t.rivals.map((r) => scoreOf(t.weights, Math.round(t.budget * r.priceRatio), t.budget, r.quality, r.credit));
   const err = checkBid(book, t, price, { day, avgRevenue: avgRevenue(v), cash: cashOf(s, v), groupAlreadyBid: groupBids(s, t.id, vkey) });
   const better = rivalScores.filter((x) => x >= myScore).length;
+  const mg = contractMargin(price, t.budget, contractCostRatio(normalMarginOf(v.hist)));
   return (
     <div class="card-inner" style={{ border: "1px solid var(--line, #2a3150)", borderRadius: 8, padding: 8 }}>
       <div class="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
@@ -150,6 +154,9 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
       </div>
       <p class="small dim">
         你的評分約 {myScore}（品質 {Math.round(q)}・信用 {Math.round(c)}）・{better === 0 ? "目前領先全部對手" : `落後 ${better} 家對手`}・保證金 {money(depositFor(price, t.period))}・合約總額 {money(price * t.period)}
+      </p>
+      <p class="small" style={{ color: mg.perDay < 0 ? "var(--warn, #f0a35e)" : undefined }}>
+        預估每日毛利 {money(mg.perDay)}（{(mg.rate * 100).toFixed(1)}%）{mg.perDay < 0 ? "：報價低於履約成本，會虧本" : ""}
       </p>
       {err && <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>{err}</p>}
       <Btn small kind="primary" disabled={!!err} onClick={() => run({ type: "tenderBid", kind: vkey, tenderId: t.id, price }, "已投標")}>

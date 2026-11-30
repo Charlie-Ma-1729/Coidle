@@ -17,8 +17,10 @@ export const TENDER = {
   floorRatio: 0.7,
   /** 合約每日金額加總 ≤ 事業近 7 日平均日營收 × 這個比例（docs：每集團每日得標金額 ≤ 事業日營收 30%） */
   capShare: 0.3,
-  /** 政府案毛利 ≤ 事業日常毛利 × 這個倍數 */
+  /** 政府案毛利 ≤ 事業日常毛利 × 這個倍數（以參考報價計） */
   marginMult: 1.15,
+  /** 參考報價（占預算上限的比例，約等於 NPC 對手的平均報價）：履約成本照它定，報得比它高才賺得更多，壓得比它低就虧 */
+  refPrice: 0.88,
   /** 保證金：合約總額的幾成（得標後履約完成才退） */
   depositShare: 0.03,
   /** 同一事業同時最多幾件投標中 */
@@ -238,8 +240,10 @@ export interface TenderContract {
   start: number;
   end: number;
   price: number;
-  /** 成本占收入的比例（固定在簽約當下） */
+  /** 成本占「預算上限」的比例（簽約當下依事業日常毛利決定） */
   costRatio: number;
+  /** 每日履約成本（¥）＝預算上限 × costRatio：工作量由案子決定，不隨報價變，所以壓價會壓縮甚至吃掉毛利 */
+  cost: number;
   deposit: number;
   slips: number;
 }
@@ -340,8 +344,23 @@ export function checkBid(book: TenderBook | undefined, tender: Tender, price: nu
   return null;
 }
 
-/** 政府案的成本比例：毛利 ≤ 日常毛利 × 1.15，且在 3%–18% 之間（公共案件薄利穩定） */
+/** 事業近 14 日的日常毛利率（沒營運紀錄＝0；不低於 0） */
+export function normalMarginOf(hist: { revenue: number; cost: number }[]): number {
+  const last = hist.slice(-14);
+  const rev = last.reduce((a, r) => a + r.revenue, 0);
+  if (rev <= 0) return 0;
+  return Math.max(0, last.reduce((a, r) => a + r.revenue - r.cost, 0) / rev);
+}
+
+/** 政府案的履約成本占預算上限的比例：照「參考報價」定——報在參考報價時毛利＝日常毛利×1.15（夾在 3%–18%，公共案件薄利穩定）。
+ *  工作量由案子決定：報得比參考價高毛利更多（但更容易輸），壓得比它低毛利變負（這就是「低價調查基準」的意義） */
 export function contractCostRatio(normalMargin: number): number {
   const m = clamp(normalMargin * TENDER.marginMult, 0.03, 0.18);
-  return Math.round((1 - m) * 1000) / 1000;
+  return Math.round(TENDER.refPrice * (1 - m) * 1000) / 1000;
+}
+
+/** 報價下的日毛利（¥）與毛利率 */
+export function contractMargin(price: number, budget: number, costRatio: number): { perDay: number; rate: number } {
+  const cost = Math.round(budget * costRatio);
+  return { perDay: price - cost, rate: price > 0 ? (price - cost) / price : 0 };
 }

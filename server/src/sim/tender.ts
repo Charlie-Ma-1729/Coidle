@@ -5,6 +5,7 @@ import {
   TENDER,
   checkBid,
   contractCostRatio,
+  normalMarginOf,
   creditOf,
   depositFor,
   emptyBook,
@@ -34,12 +35,6 @@ export function baseRevenue(v: GState): number {
   const avg = last.reduce((a, r) => a + r.revenue, 0) / last.length;
   const contracts = (v.tn?.contracts ?? []).reduce((a, c) => a + c.price, 0);
   return Math.max(0, avg - contracts);
-}
-function normalMargin(v: GState): number {
-  const last = v.hist.slice(-14);
-  const rev = last.reduce((a, r) => a + r.revenue, 0);
-  if (rev <= 0) return 0;
-  return Math.max(0, last.reduce((a, r) => a + r.revenue - r.cost, 0) / rev);
 }
 
 export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; price: number }, day: number): Err {
@@ -110,7 +105,7 @@ export function tendersDaily(s: MallState, key: string, v: GState, day: number, 
     delete book.bids[bid.tenderId];
     const op = openBid(tender, bid);
     if (op.playerWon) {
-      const costRatio = contractCostRatio(normalMargin(v));
+      const costRatio = contractCostRatio(normalMarginOf(v.hist));
       book.contracts.push({
         tenderId: tender.id,
         title: tender.title,
@@ -120,6 +115,7 @@ export function tendersDaily(s: MallState, key: string, v: GState, day: number, 
         end: day + tender.period,
         price: bid.price,
         costRatio,
+        cost: Math.round(tender.budget * costRatio),
         deposit: bid.deposit,
         slips: 0,
       });
@@ -138,7 +134,7 @@ export function tendersDaily(s: MallState, key: string, v: GState, day: number, 
   for (const c of [...book.contracts]) {
     if (day < c.start || day > c.end) continue;
     revenue += c.price;
-    cost += Math.round(c.price * c.costRatio);
+    cost += c.cost;
     if (h32(h32(s.seed, idHash(c.tenderId)), day) % 100 < TENDER.slipPct) {
       c.slips++;
       cost += Math.round(c.price * TENDER.slipFine);

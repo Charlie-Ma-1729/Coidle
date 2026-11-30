@@ -6,6 +6,7 @@ import {
   announcedOn,
   checkBid,
   contractCostRatio,
+  contractMargin,
   creditOf,
   depositFor,
   emptyBook,
@@ -122,9 +123,14 @@ describe("投標檢查與評分", () => {
   });
 
   it("政府案毛利受壓：日常毛利的 1.15 倍、上下限 3%–18%；保證金與品質公式", () => {
-    expect(contractCostRatio(0.1)).toBeCloseTo(1 - 0.115, 3);
-    expect(contractCostRatio(0)).toBeCloseTo(0.97, 3);
-    expect(contractCostRatio(0.9)).toBeCloseTo(0.82, 3);
+    expect(contractCostRatio(0.1)).toBeCloseTo(0.88 * (1 - 0.115), 3);
+    expect(contractCostRatio(0)).toBeCloseTo(0.88 * 0.97, 3);
+    expect(contractCostRatio(0.9)).toBeCloseTo(0.88 * 0.82, 3);
+    // 報在參考價毛利就是 m；壓價變負、抬價更高
+    const ratio = contractCostRatio(0.1);
+    expect(contractMargin(88_000, 100_000, ratio).rate).toBeCloseTo(0.115, 2);
+    expect(contractMargin(72_000, 100_000, ratio).rate).toBeLessThan(0);
+    expect(contractMargin(98_000, 100_000, ratio).rate).toBeGreaterThan(0.18);
     expect(depositFor(100_000, 20)).toBe(Math.round(100_000 * 20 * TENDER.depositShare));
     expect(qualityOf(0, undefined)).toBe(35);
     expect(qualityOf(100, undefined)).toBe(60);
