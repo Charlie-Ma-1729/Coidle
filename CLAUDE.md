@@ -25,6 +25,12 @@
 - `client/src/`：`store.ts`、`api.ts`、`ws.ts`、`stage/`（PixiJS 主畫面）、`screens/`、`ui/`、`admin/`（Overseer，樣式 `admin.css` 以 `.ad-root` 為範圍）、`serverTime.ts`。
 - 測試放在被測程式旁（`*.test.ts(x)`）。
 
+## 事業（集團）程式地圖
+- 規格與共用：`shared/src/game/ventures.ts`、`ventureSpecs.ts`（各事業骨架規格）、`ventureKit.ts`；深度模擬：`shared/src/game/deep/<kind>*.ts`（ads／energy／hotel／logistics）→ 伺服器 `server/src/sim/deep/<kind>*.ts`、`sim/ventures.ts`、`ventureKit.ts`、`ventureLab.ts`。
+- 畫面：`client/src/screens/VenturePanel.tsx`（通用面板）、`GroupHome.tsx`／`Group.tsx`（集團首頁）、`screens/deep/<Kind>Scene|Stage|Map*.tsx`（Pixi 場景，風格見 `docs/venture-style.md`）、`ui/pixiLife.ts`、`ui/geomap/`（共用日本地圖）。
+- 其他：`shared/src/game/tender/`（標案）、`talent/`（藝人）、`geo/`、`world/`；`server/src/sim/deep/index.ts`、`client/src/screens/deep/index.ts` 是各事業的註冊點。
+- 新增／改事業先讀 `docs/venture-deep-framework.md`＋該事業文件的「實作紀錄／交接」章節即可，不要整份讀。
+
 ## 指令
 ```
 npm test | npm run typecheck | npm run build:client | npm run dev
@@ -51,10 +57,12 @@ npm run admin -- create-overseer | rotate-overseer-key | sandbox-mall <帳號> [
 - 改規則或數字後：跑機器人模擬確認，結論寫進 `docs/balance-report.md`（開頭有「速查」，新結論加在對應章節）。
 
 ## 文件（按需讀；大檔用 Grep，別整檔讀）
-`docs/` 下：`workshop-play`（研發小遊戲：工坊三關手藝＋科技立項／實驗事件／數據判讀、伺服器重放驗證）、`regulars-patrol`（熟客 45 位與類型／階段／意見、會員制點數卡、巡店隱藏問題與行動點）、`supply`（供應商 84 家 14 族、全服供應衝擊、補貨／倉儲／損耗／智慧補貨）、`finance`（貸款／營業中斷險／重整＝破產保護：三家股市金融企業放款、授信審查與氣候、第六條資金路徑）、`stock-market`（股市 v2：開市時間、引擎、40 檔、預約單、配息、法人入股）、`market-news`（消息庫格式與審核）、`talent-roster`（藝人名冊內容池）、`group-ma`（集團／併購／入股設計）、`venture-staffing`（階段 3：集團設立與第一個事業「人力派遣・教育」、事業骨架怎麼加）、`delegation`（集團內授權：營運／財務／掌權者、核決額度與待核准）、`ventures-stage4`（物流、廣告、飯店溫泉、電力：通用事業框架與四份規格、七項深度對照、平衡）、`venture-deep-framework`（四個事業平行開發的掛點與檔案所有權）、`fiction-world`（虛構企業登記簿、選舉日程、文案生成，各事業內容池要引用）、`group-interaction`（NPC 集團、標案、跨集團互動，設計底稿）、`future-industries`（未來產業提案）、`balance-report`（平衡紀錄，先讀開頭速查）、`cross-mall`（時間軸＋聯名／貿易／搶客／NPC，14KB）、`stage-ui-feature-map`（畫面對照，17KB）、`stage-ui-dev`、`overseer`（管理室／稽核／指標／sandbox）、`roadmap-extensions`（未來玩法必須遵守的不變量）、`equity`、`calendar`、`weather`、`japan-law`、`tech-leasing`、`concept`、`content-expansion`（業態）、`goals-achievements`、`ai-content`、`accounts-admin-onboarding`；部署看 `deploy/README.md`。
+`docs/` 下：`workshop-play`（研發小遊戲：工坊三關手藝＋科技立項／實驗事件／數據判讀、伺服器重放驗證）、`regulars-patrol`（熟客 45 位與類型／階段／意見、會員制點數卡、巡店隱藏問題與行動點）、`supply`（供應商 84 家 14 族、全服供應衝擊、補貨／倉儲／損耗／智慧補貨）、`finance`（貸款／營業中斷險／重整＝破產保護：三家股市金融企業放款、授信審查與氣候、第六條資金路徑）、`stock-market`（股市 v2：開市時間、引擎、40 檔、預約單、配息、法人入股）、`market-news`（消息庫格式與審核）、`talent-roster`（藝人名冊內容池）、`group-world`（集團世界定案與分期）、`roadmap-phases`（階段 0–9 未來計畫，32KB）、`facilities`（大型設施：停車場／電影院／旅館層）、`floor-open-plan`（樓層空地化與店面可變大小，34KB）、`geomap`（共用日本互動地圖）、`venture-style`（事業畫面統一風格）、`group-ma`（集團／併購／入股設計）、`venture-staffing`（階段 3：集團設立與第一個事業「人力派遣・教育」、事業骨架怎麼加）、`delegation`（集團內授權：營運／財務／掌權者、核決額度與待核准）、`ventures-stage4`（通用事業框架與四份規格、七項深度對照、平衡）、`venture-ads`／`venture-energy`／`venture-hotel`／`venture-logistics`（各約 90–100KB，**只能 Grep 章節標題再 offset 讀**，文末有實作紀錄與交接）、`venture-deep-framework`（四個事業平行開發的掛點與檔案所有權）、`fiction-world`（虛構企業登記簿、選舉日程、文案生成，各事業內容池要引用）、`group-interaction`（NPC 集團、標案、跨集團互動，設計底稿）、`future-industries`（未來產業提案）、`balance-report`（平衡紀錄，先讀開頭速查）、`cross-mall`（時間軸＋聯名／貿易／搶客／NPC，14KB）、`stage-ui-feature-map`（畫面對照，17KB）、`stage-ui-dev`、`overseer`（管理室／稽核／指標／sandbox）、`roadmap-extensions`（未來玩法必須遵守的不變量）、`equity`、`calendar`、`weather`、`japan-law`、`tech-leasing`、`concept`、`content-expansion`（業態）、`goals-achievements`、`ai-content`、`accounts-admin-onboarding`；部署看 `deploy/README.md`。
 
 ## 省 token
-- 先 Grep 再 offset/limit 讀片段：`mallService.ts`（67KB）、`routes.ts`（50KB）、`repo.ts`（48KB）、`data.ts`（44KB）、`types.ts`（33KB）、`client/src/ui.test.tsx`（73KB）。
+- 先 Grep 再 offset/limit 讀片段：`mallService.ts`（99KB）、`routes.ts`、`repo.ts`、`data.ts`（44KB）、`types.ts`（48KB）、`shared/src/game/supply.ts`（30KB）、`client/src/ui.test.tsx`（73KB），一律 Grep。`docs/` 底下 `img/`、`stage-ui/`、`venture-*-shots/` 是截圖，不要讀（除非要比對畫面）。
 - 不要大範圍遞迴搜尋（網路磁碟會逾時）；不要讀 `package-lock.json`、`data/`、`backups/`、`node_modules/`（已設定拒讀）。
 - 只跑相關測試；全部（約 50 檔、800+ 項、約 50 秒）留到收尾跑一次。
+- 找東西：先看上面「結構」「事業程式地圖」直接定位檔案，不要 Glob 整棵樹；`docs/` 先 `Grep ^#` 看標題。
+- 工作區常有未提交的並行修改（git status 非空），別 `git add -A`／`git checkout .`，只動自己的檔案。
 - 一次性的實驗腳本與暫存資料放 scratchpad，別放專案裡。

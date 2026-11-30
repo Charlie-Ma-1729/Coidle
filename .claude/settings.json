@@ -7,7 +7,11 @@
       "Read(./data/**)",
       "Read(./backups/**)",
       "Read(./node_modules/**)",
-      "Read(**/dist/**)"
+      "Read(**/dist/**)",
+      "Read(./.claude/worktrees/**)",
+      "Read(./docs/img/**)",
+      "Read(./docs/stage-ui/**)",
+      "Read(./docs/venture-*-shots/**)"
     ]
   }
 }
