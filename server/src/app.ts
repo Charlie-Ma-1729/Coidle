@@ -4,6 +4,7 @@ import Fastify from "fastify";
 import type { HealthResponse } from "@coidle/shared";
 import { registerRoutes } from "./api/routes";
 import { registerWs } from "./api/ws";
+import * as webpush from "web-push";
 import { loadConfig, type Config } from "./config";
 import { openDb } from "./db/db";
 import { Repo } from "./db/repo";
@@ -30,6 +31,21 @@ export function buildApp(opts: BuildOptions = {}) {
   const now = opts.now ?? Date.now;
   const db = openDb(config.dbPath);
   const repo = new Repo(db);
+  // .env 沒設推播金鑰時，自動產生一組存進資料庫（只產生一次，之後重啟沿用），不用手動改 .env
+  if (!opts.pushSender && !process.env.VITEST && !(config.vapidPublicKey && config.vapidPrivateKey)) {
+    try {
+      let keys = JSON.parse(repo.getMeta("vapid_keys") ?? "null") as { publicKey: string; privateKey: string } | null;
+      if (!keys?.publicKey || !keys.privateKey) {
+        keys = webpush.generateVAPIDKeys();
+        repo.setMeta("vapid_keys", JSON.stringify(keys));
+        console.log("已自動產生推播（VAPID）金鑰並存入資料庫");
+      }
+      config.vapidPublicKey = keys.publicKey;
+      config.vapidPrivateKey = keys.privateKey;
+    } catch (e) {
+      console.warn("推播金鑰自動產生失敗：", e);
+    }
+  }
   const push = new PushService(repo, config, now, opts.pushSender ?? null);
   const service = new MallService(repo, now, push);
   const content = new ContentService(repo, config.ai, now);

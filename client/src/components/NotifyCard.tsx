@@ -91,7 +91,7 @@ export function NotifyCard() {
             📲 這台裝置：{pushOn.value ? "已允許" : "尚未允許"}
             {!supported && <span class="dim">（{iOS ? "iPhone 要先把網頁安裝到主畫面才能收通知" : "這個瀏覽器不支援推播"}）</span>}
             {pushPermission.value === "denied" && <span class="dim">（通知被瀏覽器封鎖了，請到網站設定開啟）</span>}
-            {data && !data.serverReady && <span class="dim">（伺服器還沒設定推播金鑰，管理員要在 .env 設定 VAPID 後重啟）</span>}
+            {data && !data.serverReady && <span class="dim">（伺服器還沒有推播金鑰，請管理員重啟伺服器一次，會自動產生）</span>}
           </span>
           <span class="row" style={{ gap: "6px" }}>
             {pushOn.value && (

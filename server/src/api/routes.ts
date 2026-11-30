@@ -603,7 +603,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   // 送一則測試通知給自己的裝置（不看分類設定），確認推播有通
   app.post("/api/notify/test", async (req) => {
     const user = requireUser(req, repo, now());
-    if (!push.enabled) throw new ServiceError(503, "伺服器還沒設定推播金鑰（.env 的 VAPID_PUBLIC_KEY／VAPID_PRIVATE_KEY）");
+    if (!push.enabled) throw new ServiceError(503, "伺服器還沒有推播金鑰（重啟後會自動產生）");
     const n = push.sendTest(user.id);
     if (n === 0) throw new ServiceError(409, "這個帳號還沒有任何裝置開啟通知");
     return { ok: true, devices: n };
