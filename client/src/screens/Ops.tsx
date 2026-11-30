@@ -36,6 +36,7 @@ import { ConceptCard } from "../ui/ConceptCard";
 import { FacilityCard } from "../ui/FacilityCard";
 import { forecastAdvice, forecastText } from "../ui/weatherUi";
 import { DeviceCard } from "../components/DeviceCard";
+import { NotifyCard } from "../components/NotifyCard";
 import { InspectionCard } from "../components/InspectionCard";
 import { Btn, Card, Chip, Field, Meter } from "../components/ui";
 import { lagText, money } from "../format";
@@ -341,6 +342,7 @@ export function Ops() {
   return (
     <>
       <DeviceCard />
+      <NotifyCard />
       <TimeSettings />
       <HoursCards />
       <FacilityCards />

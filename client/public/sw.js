@@ -78,7 +78,7 @@ self.addEventListener("push", (event) => {
       body,
       icon: "/icons/icon-192.png",
       badge: "/icons/icon-192.png",
-      tag: `coidle-mall-${data.mallId ?? "x"}`,
+      tag: `coidle-${data.mallId ?? "x"}-${typeof data.tag === "string" ? data.tag.slice(0, 20) : "n"}`, // 緊急與一般分開，不會互相蓋掉
       renotify: true,
       data: { url: "/" },
     }),

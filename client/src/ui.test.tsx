@@ -307,15 +307,44 @@ describe("screens render with real simulated state", () => {
     expect(workshopFocus.value).toBeNull();
   });
 
-  it("DeviceCard explains install and notifications, and degrades when push is unsupported", async () => {
+  it("DeviceCard explains install and points to the notification tab", async () => {
     store.state.value = publicState(0);
     const { DeviceCard } = await import("./components/DeviceCard");
     await mount(<DeviceCard />);
     expect(container.textContent).toContain("這台裝置");
-    expect(container.textContent).toContain("遇事暫停通知");
-    const btn = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("開啟通知")) as HTMLButtonElement | undefined;
-    expect(btn).toBeDefined();
-    expect(btn!.disabled).toBe(true); // 測試環境沒有 Push API
+    expect(container.textContent).toContain("「通知」分頁");
+  });
+
+  it("NotifyCard: every category starts off, toggling saves, and push is disabled without Push API", async () => {
+    const originalFetch = globalThis.fetch;
+    const puts: unknown[] = [];
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+      const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200, headers: { "content-type": "application/json" } });
+      if (init?.method === "PUT") {
+        const body = JSON.parse(String(init.body)) as { cats: Record<string, boolean> };
+        puts.push(body);
+        return json({ prefs: body });
+      }
+      return json({ prefs: { cats: {} }, serverReady: true, devices: 0 });
+    }) as typeof fetch;
+    try {
+      const { NotifyCard } = await import("./components/NotifyCard");
+      await mount(<NotifyCard />);
+      await tick();
+      expect(container.textContent).toContain("全部關閉");
+      const boxes = Array.from(container.querySelectorAll('input[type="checkbox"]')) as HTMLInputElement[];
+      expect(boxes.length).toBeGreaterThanOrEqual(10);
+      expect(boxes.every((b) => !b.checked)).toBe(true);
+      const dev = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("允許這台裝置")) as HTMLButtonElement | undefined;
+      expect(dev?.disabled).toBe(true); // 測試環境沒有 Push API
+      boxes[0]!.checked = true;
+      boxes[0]!.dispatchEvent(new Event("change", { bubbles: true }));
+      await tick();
+      expect(puts).toHaveLength(1);
+      expect(Object.values((puts[0] as { cats: Record<string, boolean> }).cats)).toEqual([true]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 
   it("Tax screen shows bills, the rules summary and the disclaimer", async () => {

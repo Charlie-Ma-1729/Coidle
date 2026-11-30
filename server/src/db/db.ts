@@ -510,6 +510,14 @@ export const MIGRATIONS: string[] = [
     since INTEGER NOT NULL
   );
   `,
+  // 通知設定：每位玩家自己決定哪些事要推播（沒有資料列＝全部關閉）
+  `
+  CREATE TABLE notify_prefs (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    prefs TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {

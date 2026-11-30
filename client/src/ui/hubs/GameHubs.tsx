@@ -7,6 +7,7 @@ import type { ComponentChildren } from "preact";
 import type { PublicMallState } from "@coidle/shared";
 import { AccountCard } from "../../components/AccountCard";
 import { DeviceCard } from "../../components/DeviceCard";
+import { NotifyCard } from "../../components/NotifyCard";
 import { EventChoiceCard } from "../../components/EventCards";
 import { InspectionCard } from "../../components/InspectionCard";
 import { SubTabs } from "../../components/SubTabs";
@@ -246,6 +247,7 @@ function SettingsWindow(props: { onClose: () => void }) {
       icon="gear"
       tabs={[
         { id: "time", label: "遊戲時間" },
+        { id: "notify", label: "通知" },
         { id: "team", label: "團隊" },
         { id: "mall", label: "商場與帳號" },
       ]}
@@ -255,6 +257,8 @@ function SettingsWindow(props: { onClose: () => void }) {
     >
       {tab === "time" ? (
         <TimeSettings />
+      ) : tab === "notify" ? (
+        <NotifyCard />
       ) : tab === "team" ? (
         <TeamMembers />
       ) : (

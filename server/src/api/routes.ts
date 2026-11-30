@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
+import { EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
 import type { ContentService, ContentKind } from "../ai/service";
 import { hashPassword, hashToken, newInviteCode, newSessionToken, verifyPassword } from "../auth/password";
 import type { Config } from "../config";
@@ -585,6 +585,28 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.get("/api/push/key", async (req) => {
     requireUser(req, repo, now());
     return { publicKey: push.publicKey };
+  });
+
+  // ── 通知設定：每位玩家自己的分類開關（預設全關）。subscribed＝這位玩家有幾台裝置訂閱了推播
+  app.get("/api/notify/prefs", async (req) => {
+    const user = requireUser(req, repo, now());
+    return { prefs: repo.notifyPrefs(user.id), serverReady: push.enabled, devices: repo.pushSubsForUser(user.id).length };
+  });
+
+  app.put("/api/notify/prefs", async (req) => {
+    const user = requireUser(req, repo, now());
+    const prefs = normalizeNotifyPrefs(body(req));
+    repo.setNotifyPrefs(user.id, prefs, now());
+    return { prefs };
+  });
+
+  // 送一則測試通知給自己的裝置（不看分類設定），確認推播有通
+  app.post("/api/notify/test", async (req) => {
+    const user = requireUser(req, repo, now());
+    if (!push.enabled) throw new ServiceError(503, "伺服器還沒設定推播金鑰（.env 的 VAPID_PUBLIC_KEY／VAPID_PRIVATE_KEY）");
+    const n = push.sendTest(user.id);
+    if (n === 0) throw new ServiceError(409, "這個帳號還沒有任何裝置開啟通知");
+    return { ok: true, devices: n };
   });
 
   app.post("/api/push/subscribe", async (req) => {

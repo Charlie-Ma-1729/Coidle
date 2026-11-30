@@ -1,4 +1,4 @@
-import { DEFAULT_SERVER_CLOCK, INITIAL_SHARES, serverTickAt, type ActivityEntry, type EquityStanding, type LedgerEntry, type LedgerKind, type MemberInfo, type MemberPerm, type PermDomain, type PermLevel, type RoleId, type ServerClock } from "@coidle/shared";
+import { DEFAULT_SERVER_CLOCK, INITIAL_SHARES, normalizeNotifyPrefs, serverTickAt, type ActivityEntry, type EquityStanding, type LedgerEntry, type LedgerKind, type MemberInfo, type MemberPerm, type NotifyPrefs, type PermDomain, type PermLevel, type RoleId, type ServerClock } from "@coidle/shared";
 import type { Db } from "./db";
 
 export type UserRole = "player" | "overseer";
@@ -271,12 +271,33 @@ export class Repo {
     if (userId === undefined) this.db.prepare("DELETE FROM push_subscriptions WHERE endpoint = ?").run(endpoint);
     else this.db.prepare("DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?").run(endpoint, userId);
   }
-  pushSubsForMall(mallId: number): { endpoint: string; p256dh: string; auth: string }[] {
-    return this.db
-      .prepare(
-        "SELECT p.endpoint, p.p256dh, p.auth FROM push_subscriptions p JOIN memberships m ON m.user_id = p.user_id WHERE m.mall_id = ?",
-      )
-      .all(mallId) as { endpoint: string; p256dh: string; auth: string }[];
+  pushSubsForMall(mallId: number): { userId: number; endpoint: string; p256dh: string; auth: string }[] {
+    return (
+      this.db
+        .prepare(
+          "SELECT p.user_id AS userId, p.endpoint, p.p256dh, p.auth FROM push_subscriptions p JOIN memberships m ON m.user_id = p.user_id WHERE m.mall_id = ?",
+        )
+        .all(mallId) as { userId: number; endpoint: string; p256dh: string; auth: string }[]
+    );
+  }
+  pushSubsForUser(userId: number): { endpoint: string; p256dh: string; auth: string }[] {
+    return this.db.prepare("SELECT endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?").all(userId) as { endpoint: string; p256dh: string; auth: string }[];
+  }
+
+  // ── 通知設定（沒有資料列＝預設全關）
+  notifyPrefs(userId: number): NotifyPrefs {
+    const r = this.db.prepare("SELECT prefs FROM notify_prefs WHERE user_id = ?").get(userId) as { prefs: string } | undefined;
+    if (!r) return { cats: {} };
+    try {
+      return normalizeNotifyPrefs(JSON.parse(r.prefs));
+    } catch {
+      return { cats: {} };
+    }
+  }
+  setNotifyPrefs(userId: number, prefs: NotifyPrefs, now: number): void {
+    this.db
+      .prepare("INSERT INTO notify_prefs (user_id, prefs, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET prefs = excluded.prefs, updated_at = excluded.updated_at")
+      .run(userId, JSON.stringify(normalizeNotifyPrefs(prefs)), now);
   }
 
   // ── activity feed

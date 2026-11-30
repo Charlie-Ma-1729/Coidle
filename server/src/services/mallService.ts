@@ -33,7 +33,6 @@ import {
   gstepAt,
   STEPS_PER_DAY,
   stepOfDayOf,
-  EVENT_BY_ID,
   INSPECTIONS,
   PRESENCE_WINDOW_MS,
   PROMO_BY_ID,
@@ -116,7 +115,8 @@ import {
   hoursRangeLabel,
   presetOfSpeed,
   speedPreset,
-  tickAt,
+  tickAt,
+  type NotifyAlert,
   type MallState,
   type ServerClock,
   type MemberInfo,
@@ -130,6 +130,7 @@ import { newInviteCode } from "../auth/password";
 import { ensureWorldSalt } from "../sim/deep/salt";
 import { ventureLab } from "../sim/ventureLab";
 import { applyMail } from "../sim/mail";
+import { deriveAlerts } from "../sim/alerts";
 import { WorldService } from "../world/world";
 import { AllianceService } from "../world/alliances";
 import { TradeService } from "../world/trade";
@@ -151,7 +152,7 @@ export type Broadcast = (mallId: number, msg: ServerMessage) => void;
 
 /** 事件導致暫停時要「跳通知」。實際的推播實作在 push.ts，這裡只依賴介面。 */
 export interface Notifier {
-  notify(mallId: number, payload: { title: string; body: string }): void;
+  notifyAlerts(mallId: number, alerts: NotifyAlert[]): void;
 }
 
 type PermGate =
@@ -1572,7 +1573,7 @@ export class MallService {
     if (s !== before) {
       this.cache.set(mallId, s);
       this.persist(mallId, s);
-      this.announceNewHolds(mallId, before, s);
+      this.announceAlerts(mallId, before, s);
       if (this.lastEmittedTick.get(mallId) !== s.tick) {
         this.lastEmittedTick.set(mallId, s.tick);
         this.emit(mallId, { type: "state", mallId, state: this.pub(mallId, s) });
@@ -1616,18 +1617,11 @@ export class MallService {
     });
   }
 
-  /** 新出現的「事件暫停」→ 跳通知 */
-  private announceNewHolds(mallId: number, before: MallState, after: MallState): void {
-    const known = new Set(before.clock.holds.events);
-    for (const uid of after.clock.holds.events) {
-      if (known.has(uid)) continue;
-      const pending = after.pending.find((p) => p.uid === uid);
-      const def = pending ? EVENT_BY_ID[pending.defId] : undefined;
-      const notice = after.inspections.pending.find((p) => p.uid === uid);
-      const title = def?.title ?? (notice ? `${INSPECTIONS[notice.kind].name}預告` : null);
-      if (!title) continue;
-      this.notifier?.notify(mallId, { title: `⏸ 商場已暫停：${title}`, body: "有一件重要的事需要你決定，處理後時間會自動繼續。" });
-    }
+  /** 這段時間新發生的事 → 依每位玩家的通知設定推播（預設全關） */
+  private announceAlerts(mallId: number, before: MallState, after: MallState): void {
+    if (!this.notifier || this.repo.isSandbox(mallId)) return;
+    const alerts = deriveAlerts(before, after);
+    if (alerts.length > 0) this.notifier.notifyAlerts(mallId, alerts);
   }
 
   /** 玩家開啟畫面：記下造訪；若是因為久未上線而暫停，現在恢復（不補算暫停期間） */
