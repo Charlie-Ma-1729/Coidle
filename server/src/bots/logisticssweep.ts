@@ -4,6 +4,7 @@
 import { summarizeWeatherDay, weatherAt, type GCtx, type GState, type WeatherKind } from "@coidle/shared";
 import { VEHICLE_BY_ID, WAREHOUSE_BY_ID } from "../../../shared/src/game/deep/logistics";
 import { runLogisticsDay } from "../../../shared/src/game/deep/logisticsSim";
+import { TECHS } from "../../../shared/src/game/deep/logisticsTech";
 import { DEFAULT_CREW, type LogisticsExt } from "../../../shared/src/game/deep/logisticsTypes";
 
 const shops = Number(process.argv[2] ?? 20);
@@ -39,6 +40,10 @@ interface Plan {
   focus?: string;
   bases?: string[];
   permit?: number;
+  /** 啟用營業所常駐制：各營業所常駐的車（營運重心拿剩下的） */
+  home?: Record<string, Record<string, number>>;
+  tech?: string[];
+  contracts?: import("../../../shared/src/game/deep/logisticsTech").Contract[];
 }
 
 const ALL_KINKI = ["rk_osaka", "rk_bay", "rk_hanshin", "rk_kyoto", "rk_nara", "rk_wakayama"];
@@ -61,6 +66,9 @@ function mkState(p: Plan): { v: GState; st: LogisticsExt; invest: number } {
     score: 0.95,
     trips: 0,
   };
+  if (p.home) st.home = p.home;
+  if (p.tech) st.tech = p.tech;
+  if (p.contracts) st.contracts = p.contracts;
   const v: GState = { since: 0, assets: {}, prices: { freight: p.price ?? 1, rent: p.rent ?? 1 }, xp: {}, hist: [], profit: 0, ...(p.focus ? { focus: p.focus } : {}) };
   let invest = FOUND_COST;
   for (const [id, n] of Object.entries(p.fleet)) {
@@ -184,5 +192,44 @@ if (mode === "expand") {
     const extra = (p.bases ?? []).filter((b) => b !== "kinki");
     const r = runYear(p);
     console.log(row(p, r) + `  （營業所 ${extra.length} 個${p.permit && p.permit > 3 ? "、含許可費 12M+" : ""}）`);
+  }
+}
+
+if (mode === "home") {
+  // 營業所專屬車隊：同樣的車隊跑近畿＋關東，全國共用（舊）vs 全留總部（遠方外地車）vs 分一半到關東常駐
+  const KANTO = ["r_city", "r_bay", "r_tama", "r_saitama", "r_chiba"];
+  const big = process.argv[5] === "big";
+  const fleet = big ? { trucks: 16, reefer: 5, van: 8, t2: 4 } : { trucks: 8, reefer: 3, van: 4, t2: 2 };
+  const base = { fleet, routes: [...WITH_TRUNK, ...KANTO], bases: ["kinki", "kanto"], permit: 4, price: 1.2, focus: "freight" };
+  const plans: Plan[] = [
+    { ...base, label: "全國共用（沒調派）" },
+    { ...base, label: "常駐制、車全留近畿", home: { kinki: {}, kanto: {} } },
+    { ...base, label: "常駐制、一半車到關東", home: { kinki: {}, kanto: { trucks: 4, reefer: 1, van: 2, t2: 1 } } },
+    { ...base, label: "常駐制、近畿 2:關東 6（偏關東）", home: { kinki: {}, kanto: { trucks: 6, reefer: 2, van: 3, t2: 1 } } },
+  ];
+  for (const p of plans) console.log(row(p, runYear(p)));
+}
+
+if (mode === "growth") {
+  // 技術投資報酬：每項技術一年增加的淨利 vs 研發費（P7 專屬的給 P7 起點）
+  const fleet = { trucks: 8, reefer: 3, van: 4, t2: 2 };
+  const base: Plan = { label: "基準（無技術）", fleet, wh: { cold: 1 }, routes: WITH_TRUNK, price: 1.2, focus: "freight" };
+  const b = runYear(base);
+  console.log(row(base, b));
+  for (const t of TECHS) {
+    const p: Plan = { ...base, label: `+${t.name}`, tech: [t.id], permit: t.permit ?? 3 };
+    const ref = t.permit ? runYear({ ...base, permit: t.permit }) : b;
+    const r = runYear(p);
+    const gain = r.year - ref.year;
+    console.log(`${p.label.padEnd(24)} 年增 ${M(gain)}M  研發費 ${M(t.cost)}M  回本 ${gain > 0 ? Math.round((t.cost / gain) * 365) + " 天" : "不回本"}`);
+  }
+  // 長約：同車隊、有長約 vs 沒有，各 24 個天氣種子的平均與標準差
+  const ctr = (id: string, route: string, jobs: number) => ({ id: id + "|" + route, entity: id, route, jobs, price: 1.1, since: 0, until: 1e9 });
+  const withC: Plan = { ...base, contracts: [ctr("sup:sea_asaichi", "rk_osaka", 3), ctr("sup:meat_maru", "rk_osaka", 2), ctr("sup:prod_market", "rk_kyoto", 3)] };
+  const small: Plan = { ...base, fleet: { trucks: 3, reefer: 1, van: 2 } };
+  const one = [ctr("co:shonan_ec", "rk_osaka", 2)];
+  for (const p of [base, withC, small, { ...small, contracts: withC.contracts }, { ...small, contracts: one }]) {
+    const ys = Array.from({ length: 24 }, (_, i) => runYear(p, i * 53).year);
+    console.log(`${p.fleet.trucks === 3 ? "小車隊 " : "大車隊 "}${p.contracts ? `有 ${p.contracts.length} 張長約` : "沒有長約"}  平均 ${M(mean(ys))}M  標準差 ${M(sd(ys))}M  最差 ${M(Math.min(...ys))}M`);
   }
 }

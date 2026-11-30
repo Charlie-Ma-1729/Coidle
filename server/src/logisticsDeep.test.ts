@@ -149,6 +149,7 @@ describe("logistics deep venture (phase 1)", () => {
     // 許可：一階一階，要付費、等天數
     expect(failsAct(s, "permit", { to: 5 })).toMatch(/一階/);
     const c1 = vOf(s).cash!;
+    vOf(s).xp = { ...vOf(s).xp, freight: 100, storage: 100 };
     s = act(s, "permit", { to: 4 });
     expect(vOf(s).cash).toBe(c1 - 12_000_000);
     expect(failsAct(s, "permit", { to: 5 })).toMatch(/一階|申請中/);
@@ -161,6 +162,7 @@ describe("logistics deep venture (phase 1)", () => {
 
   it("a regional route with a base earns from regional shippers", () => {
     let s = opened();
+    vOf(s).xp = { ...vOf(s).xp, freight: 100, storage: 100 };
     s = act(s, "permit", { to: 4 });
     s = advanceTo(s, START + 7 * DAY);
     s = act(s, "base", { region: "kanto" });
@@ -171,5 +173,123 @@ describe("logistics deep venture (phase 1)", () => {
     const after = advanceTo(s, START + 12 * DAY);
     const routes = lgOf(vOf(after))!.today!.routes;
     expect(routes.r_city?.p ?? 0).toBeGreaterThan(0);
+  });
+});
+
+describe("logistics base fleets and qualification (phase 3)", () => {
+  it("dispatch moves vehicles between bases for a fee, with travel days; stationing is switched on by the first dispatch", () => {
+    let s = opened();
+    vOf(s).xp = { ...vOf(s).xp, freight: 100, storage: 100 };
+    s = act(s, "permit", { to: 4 });
+    s = advanceTo(s, START + 7 * DAY);
+    s = act(s, "base", { region: "kanto" });
+    s = act(s, "fleet", { id: "trucks", n: 4 });
+    s = act(s, "fleet", { id: "van", n: 3 });
+    expect(lgOf(vOf(s))!.home).toBeUndefined();
+    expect(failsAct(s, "dispatch", { id: "van", from: "kinki", to: "tohoku", n: 1 })).toMatch(/營業所/);
+    expect(failsAct(s, "dispatch", { id: "van", from: "kinki", to: "kinki", n: 1 })).toMatch(/同一個/);
+    expect(failsAct(s, "dispatch", { id: "van", from: "kinki", to: "kanto", n: 9 })).toMatch(/只有/);
+    const c0 = vOf(s).cash!;
+    s = act(s, "dispatch", { id: "van", from: "kinki", to: "kanto", n: 2 });
+    expect(vOf(s).cash!).toBeLessThan(c0);
+    const st = lgOf(vOf(s))!;
+    expect(st.moving).toHaveLength(1);
+    expect(st.moving![0]!.n).toBe(2);
+    // 途中的車不能再調、也不算在營運重心
+    expect(failsAct(s, "dispatch", { id: "van", from: "kinki", to: "kanto", n: 2 })).toMatch(/只有/);
+    // 還有車常駐／在路上時不能關營業所
+    expect(failsAct(s, "base", { region: "kanto", close: true })).toMatch(/常駐|路線/);
+    const after = advanceTo(structuredClone(s), START + 14 * DAY);
+    const st2 = lgOf(vOf(after))!;
+    expect(st2.moving).toHaveLength(0);
+    expect(st2.home!.kanto!.van).toBe(2);
+    // 改營運重心時，車不會跟著搬家
+    const hub = act(after, "hub", { region: "kanto" });
+    const st3 = lgOf(vOf(hub))!;
+    expect(st3.home!.kinki!.trucks).toBe(4);
+    expect(st3.home!.kanto!.van).toBe(2);
+  });
+
+  it("a day of the venture records qualification per base and trips by region", () => {
+    let s = opened();
+    s = act(s, "fleet", { id: "trucks", n: 6 });
+    const after = advanceTo(s, START + 30 * DAY);
+    const q = lgOf(vOf(after))!.qual!.kinki!;
+    expect(q.trips).toBeGreaterThan(0);
+    expect(["D", "C", "B", "A"]).toContain(q.grade);
+    expect(q.pts).toBeGreaterThan(0);
+  });
+});
+
+describe("logistics growth line (phase 4): tech, permits, contracts, outsourcing", () => {
+  it("permit P4 needs freight experience; later steps need techs, holding time and no accidents", () => {
+    let s = opened();
+    expect(failsAct(s, "permit", { to: 4 })).toMatch(/專精/);
+    vOf(s).xp = { freight: 40, storage: 0 };
+    s = act(s, "permit", { to: 4 });
+    s = advanceTo(s, START + 7 * DAY);
+    lgOf(vOf(s))!.rep = 90;
+    expect(failsAct(s, "permit", { to: 5 })).toMatch(/專精/);
+    const st = lgOf(vOf(s))!;
+    st.permit = 6;
+    st.permitAt = Math.floor(START / DAY) + 5;
+    vOf(s).xp = { freight: 400, storage: 400 };
+    st.trips = 30_000;
+    st.rep = 90;
+    s.level = 10;
+    expect(failsAct(s, "permit", { to: 7 })).toMatch(/技術/);
+    st.tech = ["recorder", "eco", "ev", "wms", "gps", "portal"];
+    s = act(s, "permit", { to: 7 });
+    expect(lgOf(vOf(s))!.permitUntil!.to).toBe(7);
+  });
+
+  it("researching a tech costs money and days, one at a time, and applies when done", () => {
+    let s = opened();
+    const c0 = vOf(s).cash!;
+    expect(failsAct(s, "tech", { id: "nope" })).toMatch(/沒有/);
+    expect(failsAct(s, "tech", { id: "autowh" })).toMatch(/P7/);
+    s = act(s, "tech", { id: "gps" });
+    expect(vOf(s).cash!).toBe(c0 - 4_000_000);
+    expect(failsAct(s, "tech", { id: "wms" })).toMatch(/研發中/);
+    const done = advanceTo(s, START + 6 * DAY);
+    expect(lgOf(vOf(done))!.tech).toContain("gps");
+    expect(failsAct(done, "tech", { id: "gps" })).toMatch(/已經/);
+    expect(() => act(done, "tech", { id: "wms" })).not.toThrow();
+  });
+
+  it("long contracts guarantee trips at a fixed price, cap by permit and penalize shortfalls", () => {
+    let s = opened();
+    s = act(s, "fleet", { id: "trucks", n: 6 });
+    s = act(s, "fleet", { id: "van", n: 4 });
+    s = act(s, "route", { id: "rk_hanshin", open: true });
+    s = advanceTo(s, START + 30 * DAY);
+    const st = lgOf(vOf(s))!;
+    st.rep = 80;
+    s = act(s, "fleet", { id: "reefer", n: 3 });
+    s = act(s, "route", { id: "rk_kyoto", open: true });
+    s = act(s, "contract", { op: "sign", id: "sup:sea_asaichi|rk_osaka", days: 30 });
+    expect(failsAct(s, "contract", { op: "sign", id: "sup:sea_asaichi|rk_osaka", days: 30 })).toMatch(/已經/);
+    s = act(s, "contract", { op: "sign", id: "sup:meat_maru|rk_osaka", days: 60 });
+    s = act(s, "contract", { op: "sign", id: "sup:prod_market|rk_kyoto", days: 60 });
+    expect(lgOf(vOf(s))!.contracts).toHaveLength(3);
+    expect(failsAct(s, "contract", { op: "sign", id: "sup:prod_market|rk_osaka", days: 60 })).toMatch(/已滿/);
+    const c1 = vOf(s).cash!;
+    s = act(s, "contract", { op: "renew", id: "sup:meat_maru|rk_osaka", days: 30 });
+    expect(lgOf(vOf(s))!.contracts!.find((x) => x.id === "sup:meat_maru|rk_osaka")!.until - lgOf(vOf(s))!.contracts![1]!.since).toBe(90);
+    const cut = act(s, "contract", { op: "cut", id: "sup:prod_market|rk_kyoto" });
+    expect(vOf(cut).cash!).toBeLessThan(c1);
+    expect(lgOf(vOf(cut))!.contracts).toHaveLength(2);
+    const run = advanceTo(s, START + 40 * DAY);
+    expect(lgOf(vOf(run))!.contracts!.length).toBeLessThanOrEqual(3);
+    expect(vOf(run).last!.revenue).toBeGreaterThan(0);
+    expect(failsAct(s, "contract", { op: "sign", id: "nobody|rk_osaka", days: 30 })).toMatch(/沒有這份/);
+    expect(failsAct(s, "contract", { op: "sign", id: "x", days: 7 })).toMatch(/30／60／90/);
+    expect(failsAct(s, "contract", { op: "renew", id: "x", days: 30 })).toMatch(/沒有這份/);
+  });
+
+  it("outsourcing needs P6", () => {
+    const s = opened();
+    expect(failsAct(s, "policy", { outsource: 0.5 })).toMatch(/P6/);
+    expect(failsAct(s, "policy", { outsource: 2 })).toMatch(/0–1/);
   });
 });

@@ -345,13 +345,21 @@ export interface PermitDef {
   minLevel: number;
   minRep: number;
   minTrips: number;
+  /** 專精經驗（v.xp[line]）門檻 */
+  minXp?: { line: "freight" | "storage"; n: number };
+  /** 已研發的技術數 */
+  minTechs?: number;
+  /** 前一階許可要持有幾天 */
+  holdDays?: number;
+  /** 持有期間不能有重大事故 */
+  noMajor?: boolean;
 }
 /** 許可階梯 P4–P8（P1–P3 開辦即有；第 1 期的簡化條件，之後再補專精與事故條件） */
 export const PERMITS: PermitDef[] = [
-  { to: 4, name: "宅配網（拠点間輸送）", fee: 12_000_000, days: 5, minLevel: 6, minRep: 0, minTrips: 0 },
-  { to: 5, name: "3PL・倉儲代行", fee: 25_000_000, days: 6, minLevel: 7, minRep: 70, minTrips: 0 },
+  { to: 4, name: "宅配網（拠点間輸送）", fee: 12_000_000, days: 5, minLevel: 6, minRep: 0, minTrips: 0, minXp: { line: "freight", n: 30 } },
+  { to: 5, name: "3PL・倉儲代行", fee: 25_000_000, days: 6, minLevel: 7, minRep: 70, minTrips: 0, minXp: { line: "storage", n: 60 } },
   { to: 6, name: "利用運送（フォワーダー）", fee: 40_000_000, days: 7, minLevel: 7, minRep: 80, minTrips: 20_000 },
-  { to: 7, name: "自動化物流", fee: 80_000_000, days: 9, minLevel: 9, minRep: 80, minTrips: 20_000 },
-  { to: 8, name: "無人配送・離島網路", fee: 150_000_000, days: 12, minLevel: 10, minRep: 80, minTrips: 20_000 },
+  { to: 7, name: "自動化物流", fee: 80_000_000, days: 9, minLevel: 9, minRep: 80, minTrips: 20_000, minTechs: 6 },
+  { to: 8, name: "無人配送・離島網路", fee: 150_000_000, days: 12, minLevel: 10, minRep: 80, minTrips: 20_000, holdDays: 60, noMajor: true },
 ];
 export const MAX_BASES_FEE_CAP = 0.04;

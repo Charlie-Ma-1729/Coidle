@@ -29,6 +29,15 @@ export interface LogiSales {
   /** 宅配貨主需求倍率 */
   shipperMult?: number;
 }
+export type LogiGrade = "A" | "B" | "C" | "D";
+export interface LogiQual {
+  grade: LogiGrade;
+  /** 經營審查分 0–100（最近一次審查） */
+  pts: number;
+  since: number;
+  /** 在該地方履約的累計趟數 */
+  trips?: number;
+}
 export interface LogisticsExt {
   v: 1;
   /** 營運重心與營業所（第 5 期才會有第二個區域；沒寫＝近畿） */
@@ -37,7 +46,14 @@ export interface LogisticsExt {
   /** 各地方的營運優先度（派車時的權重 0.5–1.5；沒寫＝1） */
   zonePri?: Record<string, number>;
   /** 各地方的入札資格（第 5 期的政府標案用；開營業所時從 D 起算） */
-  qual?: Record<string, { grade: "A" | "B" | "C" | "D"; pts: number; since: number }>;
+  qual?: Record<string, LogiQual>;
+  /** 各營業所常駐的車（沒寫＝全國共用；一旦調派過就啟用：營運重心拿剩下的，遠方路線要在地車才有效率） */
+  home?: Record<string, Record<string, number>>;
+  /** 轉運中的車（到站日才進該營業所；途中不能出車） */
+  moving?: { id: string; n: number; to: string; at: number }[];
+  /** 最近一次違規／重大事故的日期（入札審查用） */
+  lastViol?: number;
+  lastMajor?: number;
   /** 申請中的許可：目標階與完成日 */
   permitUntil?: { to: number; at: number };
   /** 許可階（第 1 期固定 3：一般貨物＋冷凍冷藏；第 4 期做申請流程） */
@@ -54,6 +70,14 @@ export interface LogisticsExt {
   policy: { maint: "prevent" | "repair"; insure: 0 | 1 | 2 };
   hedge?: { until: number; index: number };
   tech?: string[];
+  /** 研發中的技術（一次一項） */
+  techUntil?: { id: string; at: number };
+  /** 長約（A5） */
+  contracts?: import("./logisticsTech").Contract[];
+  /** 轉包比例 0–1：做不完的單轉給同業（A14，P6 起） */
+  outsource?: number;
+  /** 取得目前許可階的日期（P8 要滿 60 天） */
+  permitAt?: number;
   /** 信用 0–100（第 4 期會拆成各貨主） */
   rep: number;
   /** 近期準點率 EMA（0–1） */
