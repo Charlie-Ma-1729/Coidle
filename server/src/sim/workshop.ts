@@ -388,7 +388,7 @@ function improvementTips(c: { group: CategoryGroup; picks: Picks; totals: Record
   if (c.pace !== "fine") tips.push("改用「精工」節奏：時間 +25%、費用 +20%，品質 +4。");
   if (c.auto) tips.push("一鍵研發的素材是隨機搭的，自己挑素材通常會更好。");
   if (c.skill < 4) tips.push("店員手藝越高，品質越好（店面升級、做更多次研發都會累積）。");
-  tips.push("想做出隱藏的招牌風味？看看「線索」分頁，或參考上面的 💡 提示。");
+  tips.push("想做出隱藏的招牌風味？看看「筆記」分頁裡的線索簿，或參考上面的 💡 提示。");
   return tips.slice(0, 4);
 }
 
