@@ -8,7 +8,7 @@ import { GeoMapView } from "../../ui/geomap/GeoMapView";
 import type { GeoHit } from "../../ui/geomap/types";
 import { Btn } from "../../components/ui";
 import { money } from "../../format";
-import { actionOf, allView, backgroundLinks, lineView, mapLinks, mapPins, nodesOf, ownerText, pickLinks, pickPins, stationShares, type MapInput } from "./RailMap.model";
+import { actionOf, allView, type PickRegion, backgroundLinks, lineView, mapLinks, mapPins, nodesOf, ownerText, pickLinks, pickPins, stationShares, type MapInput } from "./RailMap.model";
 
 const NODE_COST_TRACKS = 6_000_000;
 const NODE_COST_STATIONS = 3_000_000;
@@ -29,7 +29,7 @@ export interface RailMapProps {
 export function RailMap({ input: m, eventSeq, build, lock, claim, claiming }: RailMapProps) {
   const [sel, setSel] = useState<string | null>(null);
   const [pickedLine, setPickedLine] = useState<RailLineId | null>(null);
-  const [region, setRegion] = useState<RailRegionId>("kinki");
+  const [region, setRegion] = useState<PickRegion>("kinki");
   const [size, setSize] = useState({ w: 730, h: 460 });
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -90,10 +90,13 @@ export function RailMap({ input: m, eventSeq, build, lock, claim, claiming }: Ra
     const def = pickedLine ? RAIL_LINE_BY_ID[pickedLine] : undefined;
     const lv = pickedLine ? m.lines.find((l) => l.id === pickedLine) : undefined;
     const free = !!def && !def.listed && !lv?.owner;
-    const freeIn = (r: RailRegionId): number => RAIL_LINES.filter((l) => l.region === r && !l.listed && !m.lines.find((x) => x.id === l.id)?.owner).length;
+    const freeIn = (r: PickRegion): number => RAIL_LINES.filter((l) => (r === "all" || l.region === r) && !l.listed && !m.lines.find((x) => x.id === l.id)?.owner).length;
     return (
       <div class="stack">
         <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <Btn small kind={region === "all" ? "primary" : "ghost"} onClick={() => { setRegion("all"); setPickedLine(null); }}>
+            全日本（空線 {freeIn("all")}）
+          </Btn>
           {RAIL_REGIONS.map((r) => (
             <Btn key={r.id} small kind={region === r.id ? "primary" : "ghost"} onClick={() => { setRegion(r.id); setPickedLine(null); }}>
               {r.name}（空線 {freeIn(r.id)}）
@@ -118,7 +121,7 @@ export function RailMap({ input: m, eventSeq, build, lock, claim, claiming }: Ra
           </div>
         ) : (
           <p class="small dim">
-            全國共 {RAIL_LINES.length} 條預設路線（分 {RAIL_REGIONS.length} 個區域，上面切換），每條只能由一家集團（或一組合資）營運。青藍＝空線、橘＝別家集團、紫＝上市私鐵（北嶺／湊）、青綠＝你的。點一條線看詳情，空線可以付許可費取得；取得後只能在這條線上蓋區間與車站。
+            全國共 {RAIL_LINES.length} 條預設路線（涵蓋北海道到沖繩，分 {RAIL_REGIONS.length} 個區域，上面切換），每條只能由一家集團（或一組合資）營運。青藍＝空線、橘＝別家集團、紫＝上市私鐵（北嶺／湊）、青綠＝你的。點一條線看詳情，空線可以付許可費取得；取得後只能在這條線上蓋區間與車站。
           </p>
         )}
       </div>

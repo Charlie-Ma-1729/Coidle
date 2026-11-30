@@ -90,7 +90,9 @@ export function viewOf(points: { lon: number; lat: number }[], w = 730, h = 460)
 /** 單線畫面的視角：自己的整條線＋商場 */
 export const lineView = (def: RailLineDef, w?: number, h?: number) => viewOf([...def.nodes, mallOf(def.region)], w, h);
 /** 選線畫面的視角：所有路線 */
-export const allView = (region: RailRegionId, w?: number, h?: number) => viewOf(RAIL_LINES.filter((l) => l.region === region).flatMap((l) => l.nodes), w, h);
+export type PickRegion = RailRegionId | "all";
+/** 選線畫面的視角：一個區域，或「全日本」 */
+export const allView = (region: PickRegion, w?: number, h?: number) => viewOf(RAIL_LINES.filter((l) => region === "all" || l.region === region).flatMap((l) => l.nodes), w, h);
 
 export const trainSpeedOf = (service: 1 | 2 | 3, suspended: boolean): number => (suspended ? 0 : [0, 0.7, 1, 1.35][service]!);
 
@@ -112,11 +114,11 @@ export function ownerText(v: RailLineView | undefined, def: RailLineDef): string
 }
 
 /** 選線畫面：每條線的節點小點與區間線；點圖釘或線選一條路線 */
-export function pickPins(lines: RailLineView[], sel: RailLineId | null, region: RailRegionId): GeoPin[] {
+export function pickPins(lines: RailLineView[], sel: RailLineId | null, region: PickRegion): GeoPin[] {
   const by = new Map(lines.map((l) => [l.id, l]));
   const out: GeoPin[] = [];
   for (const def of RAIL_LINES) {
-    if (def.region !== region) continue;
+    if (region !== "all" && def.region !== region) continue;
     const st = statusOf(by.get(def.id), def);
     const on = sel === def.id;
     def.nodes.forEach((n, i) => {
@@ -127,11 +129,11 @@ export function pickPins(lines: RailLineView[], sel: RailLineId | null, region: 
   return out;
 }
 
-export function pickLinks(lines: RailLineView[], sel: RailLineId | null, region: RailRegionId, suspended = false): GeoLink[] {
+export function pickLinks(lines: RailLineView[], sel: RailLineId | null, region: PickRegion, suspended = false): GeoLink[] {
   const by = new Map(lines.map((l) => [l.id, l]));
   const out: GeoLink[] = [];
   for (const def of RAIL_LINES) {
-    if (def.region !== region) continue;
+    if (region !== "all" && def.region !== region) continue;
     const v = by.get(def.id);
     const st = statusOf(v, def);
     const on = sel === def.id;

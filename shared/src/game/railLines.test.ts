@@ -21,18 +21,18 @@ import {
 const gs = (assets: Record<string, number>, rail?: Record<string, unknown>): GState => ({ assets, deep: rail ? { rail } : undefined }) as unknown as GState;
 
 describe("私鐵路線目錄", () => {
-  it("42 條線、7 個區域、代號唯一、節點代號唯一", () => {
-    expect(RAIL_LINES).toHaveLength(42);
-    expect(new Set(RAIL_LINES.map((l) => l.id)).size).toBe(42);
-    for (const r of RAIL_REGIONS) expect(RAIL_LINES.filter((l) => l.region === r.id).length).toBeGreaterThanOrEqual(4);
+  it("65 條線、9 個區域、代號唯一、節點代號唯一", () => {
+    expect(RAIL_LINES).toHaveLength(65);
+    expect(new Set(RAIL_LINES.map((l) => l.id)).size).toBe(65);
+    for (const r of RAIL_REGIONS) expect(RAIL_LINES.filter((l) => l.region === r.id).length).toBeGreaterThanOrEqual(3);
     const nodes = RAIL_LINES.flatMap((l) => l.nodes);
     expect(new Set(nodes.map((n) => n.id)).size).toBe(nodes.length);
     expect(Object.keys(RAIL_NODE_BY_ID)).toHaveLength(nodes.length);
     expect(RAIL_LINES.every((l) => l.nodes.length >= 4 && l.nodes.length <= 9)).toBe(true);
   });
-  it("4 條被上市私鐵占用（北嶺 2、湊 2）、38 條開放；許可費＝每段單價 × 區間數", () => {
+  it("4 條被上市私鐵占用（北嶺 2、湊 2）、61 條開放；許可費＝每段單價 × 區間數", () => {
     expect(RAIL_LINES.filter((l) => l.listed).map((l) => l.listed!.stock).sort()).toEqual(["hokurei_rail", "hokurei_rail", "minato_rail", "minato_rail"]);
-    expect(RAIL_OPEN_LINES).toHaveLength(38);
+    expect(RAIL_OPEN_LINES).toHaveLength(61);
     for (const l of RAIL_LINES) expect(l.license % (l.nodes.length - 1)).toBe(0);
     expect(RAIL_LINE_BY_ID.kotou!.license).toBe(8_000_000);
   });
@@ -40,11 +40,11 @@ describe("私鐵路線目錄", () => {
     for (const l of RAIL_LINES) {
       const mall = RAIL_REGION_BY_ID[l.region].mall;
       for (const n of l.nodes) {
-        expect(n.lon).toBeGreaterThan(129);
-        expect(n.lon).toBeLessThan(144.5);
-        expect(n.lat).toBeGreaterThan(31);
-        expect(n.lat).toBeLessThan(43.6);
-        expect(Math.abs(n.lon - mall.lon)).toBeLessThan(3.5);
+        expect(n.lon).toBeGreaterThan(123.5);
+        expect(n.lon).toBeLessThan(146);
+        expect(n.lat).toBeGreaterThan(24);
+        expect(n.lat).toBeLessThan(45.5);
+        expect(Math.abs(n.lon - mall.lon)).toBeLessThan(4.5);
         expect(Math.abs(n.lat - mall.lat)).toBeLessThan(3);
       }
     }
