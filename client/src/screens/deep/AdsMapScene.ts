@@ -6,6 +6,7 @@ import { TIME_SCALE } from "@coidle/shared";
 import type { WeatherKind } from "@coidle/shared";
 import { ADVERTISER_BY_ENTITY, PLACEMENT_BY_ID, type AdsDeep } from "../../../../shared/src/game/deep/adsData";
 import { mix } from "../../stage/color";
+import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { CROWD_CAP, FPS_CAP, FX, PerfGovernor, lampWithWeather, stageTint, nextFlashDelay } from "../../stage/lighting";
 import { PERSON_H, UMBRELLA_H, getBubbleTexture, getGlowTexture, getPersonTexture, getUmbrellaTexture, type IconKey } from "../../stage/sprites";
 import { MAP_H, MAP_W, SPLIT_Y, heatAt, hitSlot, slotBitOfMinute, slotNameOfBit, slotViews, type SlotView } from "./AdsMap";
@@ -92,9 +93,16 @@ export class AdsMapScene {
   static async create(host: HTMLElement): Promise<AdsMapScene> {
     const s = new AdsMapScene(host);
     const app = new Application();
-    await app.init({ background: 0x0a0e1d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    lifeBegin();
+    try {
+      await app.init({ background: 0x0a0e1d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    } catch (e) {
+      lifeEnd(null);
+      throw e;
+    }
+    lifeEnd(app);
     if (s.destroyed) {
-      app.destroy(true, { children: true });
+      retireApp(app, true, { children: true });
       return s;
     }
     s.app = app;
@@ -178,8 +186,8 @@ export class AdsMapScene {
     this.destroyed = true;
     this.ro?.disconnect();
     if (this.app) {
-      this.app.ticker.stop();
-      this.app.destroy(true, { children: true });
+      const app = this.app;
+      retireApp(app, true, { children: true });
     }
   }
 
