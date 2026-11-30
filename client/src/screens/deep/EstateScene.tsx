@@ -1,0 +1,139 @@
+// 不動產開發（estate）的專屬畫面：街區動態場景＋地塊與工程面板。規則見 shared/src/game/estate.ts；設計見 docs/venture-estate.md。
+import { ESTATE, calendarDay, dayOfTick, dayWeather, landIndex, lotsMax, lotsOf, tieUpOf, timeInfo, type EstateBuilding, type EstateDistrict, type EstateLot } from "@coidle/shared";
+import { Btn, Card, Chip } from "../../components/ui";
+import { money } from "../../format";
+import { run } from "../../store";
+import type { DeepSceneProps } from "./index";
+import { EstateStageView } from "./EstateStageView";
+import { snapshotOf } from "./EstateStage.sim";
+
+const DISTRICTS = Object.keys(ESTATE.districts) as EstateDistrict[];
+const KINDS = Object.keys(ESTATE.buildings) as EstateBuilding[];
+const DISTRICT_NOTE: Record<EstateDistrict, string> = { front: "租金高、入居穩，地最貴", town: "住宅最穩，商辦偏冷", suburb: "地便宜，但商辦很難租出去" };
+
+export function EstateScene({ s, v, vkey }: DeepSceneProps) {
+  const today = dayOfTick(s.tick);
+  const clock = timeInfo(s.tick);
+  const wx = dayWeather(today);
+  const input = snapshotOf(v, { day: today, minute: clock.hour * 60 + clock.minute, weather: wx.kind }, !!v.event);
+  const act = (action: string, args: Record<string, unknown>, ok: string) => run({ type: "ventureAct", kind: vkey, action, args }, ok);
+  const lots = lotsOf(v);
+  const max = lotsMax(s.level);
+  const m = v.last?.m ?? {};
+  const queue = lots.filter((l) => l.build).length;
+  const tie = tieUpOf(v);
+  const idx = landIndex(today);
+  const month = calendarDay(today).m;
+  const state = (l: EstateLot): string => {
+    if (l.build) return `${ESTATE.buildings[l.build.kind].name}施工中，剩 ${Math.max(0, l.build.due - today)} 天`;
+    if (l.building) {
+      const view = input.lots.find((x) => x.id === l.id);
+      return `${ESTATE.buildings[l.building].name}　入居 ${Math.round((view?.occ ?? 0) * 100)}%${view?.leasing ? "（招租期）" : ""}`;
+    }
+    return "空地";
+  };
+  return (
+    <>
+      <Card title="🏙️ 街區實景" right={<Chip tone={lots.length ? (idx >= 1 ? "green" : "dim") : "dim"}>{lots.length ? `地價指數 ${idx.toFixed(2)}` : "尚未買地"}</Chip>}>
+        <div class="stack">
+          <EstateStageView input={input} />
+          <p class="small dim">
+            一排地塊依駅前、住宅街、郊外排開：空地圍著籬笆掛出售牌，施工中有鷹架與吊車，完工的大樓依入居率亮窗，新築掛招租旗；右上是地價 60 天走勢（金＝高於 1、紅＝低於 1）。
+            {month === 3 || month === 4 ? "現在是搬家旺季，住宅最好租。" : month === 8 ? "盛夏商辦偏淡。" : ""}
+          </p>
+        </div>
+      </Card>
+      <Card title="📐 地塊與工程" right={<Chip tone="dim">{`${lots.length}／${max} 塊・施工 ${queue}／${ESTATE.maxQueue}`}</Chip>}>
+        <div class="stack">
+          <div class="kv-grid">
+            <div>
+              <small class="dim">住宅入居率</small>
+              <b>{m.occHouse ? `${Math.round(m.occHouse * 100)}%` : "—"}</b>
+            </div>
+            <div>
+              <small class="dim">商辦入居率</small>
+              <b>{m.occOffice ? `${Math.round(m.occOffice * 100)}%` : "—"}</b>
+            </div>
+            <div>
+              <small class="dim">昨日空置損失</small>
+              <b>{money(m.vacancy ?? 0)}</b>
+            </div>
+            <div>
+              <small class="dim">昨日固定資產稅</small>
+              <b>{money(m.tax ?? 0)}</b>
+            </div>
+          </div>
+          <div class="stack">
+            <b class="small">買地</b>
+            <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              {DISTRICTS.map((d) => {
+                const why = lots.length >= max ? `最多 ${max} 塊` : null;
+                return (
+                  <Btn key={d} small kind="primary" disabled={!!why} onClick={() => act("buyLot", { district: d }, `已買下${ESTATE.districts[d].name}的土地`)}>
+                    {why ? `${ESTATE.districts[d].name}（${why}）` : `${ESTATE.districts[d].name} ${money(ESTATE.districts[d].lotCost)}`}
+                  </Btn>
+                );
+              })}
+            </div>
+            <p class="small dim">{DISTRICTS.map((d) => `${ESTATE.districts[d].name}：${DISTRICT_NOTE[d]}`).join("；")}。持有地每年要繳固定資產稅（地價＋建物造價的 {(ESTATE.taxYear * 100).toFixed(1)}%），空地也一樣。</p>
+          </div>
+          {lots.length === 0 && <p class="small dim">先買一塊地再發包蓋大樓。住宅街的住宅大樓最穩；駅前租金高但地貴；郊外便宜，適合住宅，商辦很難租。</p>}
+          {lots.map((l) => (
+            <div key={l.id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
+              <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <span class="small">
+                  <b>
+                    {l.id}・{ESTATE.districts[l.district].name}
+                  </b>
+                  　{state(l)}
+                </span>
+                <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                  {!l.building &&
+                    !l.build &&
+                    KINDS.map((k) => {
+                      const b = ESTATE.buildings[k];
+                      const why = queue >= ESTATE.maxQueue ? `同時施工最多 ${ESTATE.maxQueue} 件` : null;
+                      return (
+                        <Btn key={k} small kind="primary" disabled={!!why} onClick={() => act("build", { lot: l.id, kind: k }, `已發包${b.name}`)}>
+                          {why ?? `蓋${b.name} ${money(b.cost)}・${b.days} 天`}
+                        </Btn>
+                      );
+                    })}
+                  {l.build && (
+                    <Btn small kind="ghost" onClick={() => act("cancelBuild", { lot: l.id }, "已中止，退 50% 工程款")}>
+                      中止（退 50%）
+                    </Btn>
+                  )}
+                  {l.building && (
+                    <Btn small kind="ghost" onClick={() => act("demolish", { lot: l.id }, "已拆除，退 20% 造價")}>
+                      拆除（退 20%）
+                    </Btn>
+                  )}
+                  {!l.building && !l.build && (
+                    <Btn small kind="ghost" onClick={() => act("sellLot", { lot: l.id }, "已賣地")}>
+                      賣地 {money(Math.round(ESTATE.districts[l.district].lotCost * ESTATE.landSale * idx))}
+                    </Btn>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+          <div class="stack">
+            <b class="small">商場連動契約（住民優待，商場在地客加成）</b>
+            <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              {([0, 1, 2] as const).map((n) => (
+                <Btn key={n} small kind={tie === n ? "primary" : "ghost"} onClick={() => act("setTieUp", { tier: n }, "已調整契約")}>
+                  {n === 0 ? "不簽" : n === 1 ? `標準 +1%（${money(ESTATE.tieUpFee[1]!)}/日）` : `加強 +2%（${money(ESTATE.tieUpFee[2]!)}/日）`}
+                </Btn>
+              ))}
+            </div>
+            <p class="small dim">要蓋了住宅、入居率過半才有效，兩棟以上拿滿，最多 +3%（和其他客流加成共用上限）。商場越大越划算。</p>
+          </div>
+          <p class="small dim">
+            新築大樓有招租期：完工後 {ESTATE.leaseDays} 天入居率才從 {Math.round(ESTATE.leaseStart * 100)}% 爬到滿。租金倍率在下方「定價」調：略高於 1 賺最多，到 1.2 以上客人嫌貴。賣地只能賣空地，價格跟著地價指數浮動，指數低時賣會虧。
+          </p>
+        </div>
+      </Card>
+    </>
+  );
+}

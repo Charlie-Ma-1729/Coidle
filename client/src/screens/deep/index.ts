@@ -4,6 +4,7 @@ import type { ComponentType } from "preact";
 import type { GState, PublicMallState, VentureSpec } from "@coidle/shared";
 import { AdsScene } from "./AdsScene";
 import { EnergyScene } from "./EnergyScene";
+import { EstateScene } from "./EstateScene";
 import { HotelScene } from "./HotelScene";
 import { LogisticsScene } from "./LogisticsScene";
 import { RailScene } from "./RailScene";
@@ -22,4 +23,5 @@ export const DEEP_SCENES: Record<string, ComponentType<DeepSceneProps>> = {
   hotel: HotelScene,
   energy: EnergyScene,
   rail: RailScene,
+  estate: EstateScene,
 };

@@ -6,6 +6,7 @@ import { energySim } from "./energy";
 import { hotelSim } from "./hotel";
 import { logisticsSim } from "./logistics";
 import { railSim } from "./rail";
+import { estateSim } from "./estate";
 
 type Err = string | null;
 
@@ -31,4 +32,5 @@ export const DEEP_SIM: Record<string, DeepSim> = {
   hotel: hotelSim,
   energy: energySim,
   rail: railSim,
+  estate: estateSim,
 };
