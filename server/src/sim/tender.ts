@@ -22,6 +22,7 @@ import {
 } from "@coidle/shared";
 import { addLog } from "./state";
 import { credit, pay, walletOf } from "./wallet";
+import { jointBid, jointWithdraw } from "./tenderJoint";
 
 type Err = string | null;
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
@@ -38,7 +39,8 @@ export function baseRevenue(v: GState): number {
   return Math.max(0, avg - contracts);
 }
 
-export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; price: number }, day: number): Err {
+export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; price: number; shares?: Record<string, number> }, day: number): Err {
+  if (cmd.kind === "joint") return jointBid(s, cmd, day); // 集團的共同企業體投標
   const spec = specOfKey(cmd.kind);
   const v = spec && ventures(s)[cmd.kind];
   if (!spec || !v) return "還沒有開辦這個事業";
@@ -58,6 +60,7 @@ export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; p
 }
 
 export function tenderWithdraw(s: MallState, cmd: { kind: string; tenderId: string }, day: number): Err {
+  if (cmd.kind === "joint") return jointWithdraw(s, cmd, day);
   const spec = specOfKey(cmd.kind);
   const v = spec && ventures(s)[cmd.kind];
   if (!spec || !v) return "還沒有開辦這個事業";

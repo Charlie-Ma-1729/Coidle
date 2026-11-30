@@ -2,6 +2,7 @@ import { EMPLOYER_SOCIAL_RATE } from "./tax";
 import { priceFactor } from "./facilityOps";
 import { calendarDay } from "./calendar";
 import type { GState } from "./ventureKit";
+import type { JointBook } from "./tender/joint";
 
 // ───────── 集團與事業（階段 3） ─────────
 // 商場長成「集團」之後，可以開辦事業（子公司）。事業是 `MallState.ventures` 的選填欄位，收支進同一套每日帳／稅／報表。
@@ -54,6 +55,8 @@ export interface GroupState {
    * 集團用 groupTransfer 在它們之間撥款；事業的收支只動自己的現金。沒有＝舊集團（事業的收支直接進商場現金）。
    */
   treasury?: number;
+  /** 共同企業體投標的帳（集團層級；沒有就是空的）。見 tender/joint.ts */
+  tj?: JointBook;
 }
 
 /** 分配制：集團庫存在 */

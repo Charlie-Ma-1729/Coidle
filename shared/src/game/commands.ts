@@ -98,7 +98,8 @@ export type Command =
   /** 深度事業的專屬動作：kind 是實例鍵，action 要先登記在 shared 的 DEEP 模組；內容由各事業的 sim/deep/<kind>.ts 處理 */
   | { type: "ventureAct"; kind: string; action: string; args?: Record<string, unknown> }
   /** 政府標案：事業出面投標（price＝每日金額），保證金從事業現金出；撤標要扣一部分保證金 */
-  | { type: "tenderBid"; kind: string; tenderId: string; price: number }
+  /** kind 是事業 key；kind＝"joint" 時是集團的共同企業體投標，shares 是 {事業 key: 出資比例 %}（加總 100） */
+  | { type: "tenderBid"; kind: string; tenderId: string; price: number; shares?: Record<string, number> }
   | { type: "tenderWithdraw"; kind: string; tenderId: string }
   | { type: "cancelRnd"; shopId: string }
   | { type: "resolveRndEvent"; shopId: string; optionId: string }

@@ -18,6 +18,7 @@ import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
 import { DEEP_SIM } from "./deep";
 import { tendersDaily } from "./tender";
+import { jointDaily } from "./tenderJoint";
 import { credit, pay, walletOf } from "./wallet";
 
 type Err = string | null;
@@ -135,6 +136,7 @@ export function ventureAct(s: MallState, cmd: { kind: string; action: string; ar
 export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
   if (!s.ventures) return;
   const day = time.day;
+  jointDaily(s, day); // 共同企業體標案開標（簽約的合約隔天起履約）
   for (const key of Object.keys(s.ventures)) {
     const spec = specOfKey(key);
     const v = spec && stateOf(s, key);

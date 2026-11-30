@@ -35,6 +35,7 @@ export * from "./game/deep";
 export * from "./game/relation";
 export * from "./game/tender";
 export * from "./game/tender/hooks";
+export * from "./game/tender/joint";
 export * from "./game/ventures";
 export * from "./game/ventureKit";
 export * from "./game/ventureSpecs";

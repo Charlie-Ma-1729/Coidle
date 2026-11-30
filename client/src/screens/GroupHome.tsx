@@ -24,6 +24,7 @@ import { groupPage, leaveMall, run, state } from "../store";
 import { Staffing } from "./Group";
 import { VenturePanel } from "./VenturePanel";
 import { TenderSummary } from "./TenderCard";
+import { JointTenderCard } from "./JointTenderCard";
 import { RelationCard } from "./RelationCard";
 
 /** 集團首頁：開設集團之後的新首頁。商場與每個事業都是一張卡，點進去就是各自的頁面 */
@@ -100,6 +101,7 @@ export function GroupHome() {
         })}
       </div>
       <TenderSummary s={s} />
+      <JointTenderCard s={s} />
       <RelationCard />
       <FundsCard s={s} />
       <OpenNew s={s} />

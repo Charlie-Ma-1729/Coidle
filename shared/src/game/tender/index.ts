@@ -130,7 +130,7 @@ export interface Tender {
   rivals: Rival[];
 }
 
-const WORLD_SEED = 0x7e4d3b1;
+export const WORLD_SEED = 0x7e4d3b1;
 /** 與 server/src/sim/rng.ts 的 hash32 相同（shared 不能依賴 server） */
 export function h32(a: number, b: number): number {
   let h = (a ^ 0x9e3779b9) >>> 0;
@@ -140,15 +140,15 @@ export function h32(a: number, b: number): number {
   h ^= h >>> 16;
   return h >>> 0;
 }
-const hs = (s: string): number => {
+export const hs = (s: string): number => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
   return h >>> 0;
 };
-const rnd = (seed: number, k: number): number => h32(seed, k) / 4294967296;
-const roundTo = (n: number, step: number): number => Math.max(step, Math.round(n / step) * step);
+export const rnd = (seed: number, k: number): number => h32(seed, k) / 4294967296;
+export const roundTo = (n: number, step: number): number => Math.max(step, Math.round(n / step) * step);
 
-function rivalPool(): string[] {
+export function rivalPool(): string[] {
   return entitiesOfKind("group").map((e) => e.name);
 }
 
@@ -204,7 +204,7 @@ export function announcedOn(day: number): Tender[] {
   }
   return out;
 }
-const round2 = (n: number): number => Math.round(n * 100) / 100;
+export const round2 = (n: number): number => Math.round(n * 100) / 100;
 
 /** 這一天還能投標的案子（已公告、截止日還沒過；今天截止的算最後一天，當天開標前還能投） */
 export function openOn(day: number, kind?: string): Tender[] {
