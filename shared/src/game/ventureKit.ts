@@ -2,6 +2,7 @@ import { specMult, DISTRACTION_MULT, MULTI_LINE_FEE } from "./ventures";
 import type { MallState } from "./types";
 import { deepOf } from "./deep";
 import type { WeatherSummary } from "./types";
+import type { TenderBook } from "./tender";
 
 // ───────── 通用事業框架（階段 4：物流、廣告、飯店溫泉、電力） ─────────
 // 每個事業是一份「規格」（VentureSpec）：資產（車、看板、客房、發電設備…）、報價、專攻線、事件、每日結算公式與對商場的影響。
@@ -95,6 +96,8 @@ export interface GState {
   event?: { id: string; deadline: number };
   /** 深度模組的專屬狀態（鍵是事業種類，內容由各模組自己定；沒有就用預設，舊存檔不用遷移） */
   deep?: Record<string, unknown>;
+  /** 政府標案的帳（投標、合約、實績；沒有就是空的，舊存檔不用遷移）。見 tender/index.ts */
+  tn?: TenderBook;
   last?: GDay;
   hist: GDay[];
   profit: number;

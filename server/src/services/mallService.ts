@@ -331,6 +331,10 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 處理了事業的狀況`;
     case "ventureAct":
       return `${actor} 在事業裡執行了「${deepOf(baseKind(String(cmd.kind)))?.actions[String(cmd.action)]?.label ?? "專屬動作"}」`;
+    case "tenderBid":
+      return `${actor} 替事業投了政府標案`;
+    case "tenderWithdraw":
+      return `${actor} 撤回了一份政府標案的投標`;
     case "resolveStaffingEvent":
       return `${actor} 處理了人力派遣・教育的狀況`;
     case "resolveRndEvent":
