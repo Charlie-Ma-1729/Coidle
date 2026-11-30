@@ -285,7 +285,8 @@ export function Members({ s }: { s: PublicMallState }) {
 
 // ───────── 熟客名冊 ─────────
 
-export function Regulars() {
+/** part：roster＝名冊；voices＝熟客心聲；members＝會員制；all＝全部 */
+export function Regulars({ part = "all" }: { part?: "all" | "roster" | "voices" | "members" } = {}) {
   const s = state.value;
   if (!s) return null;
   const [zone, setZone] = useState<string>("all");
@@ -297,8 +298,9 @@ export function Regulars() {
   const total = metList.reduce((a, r) => a + (r.contrib?.revenue ?? 0) + r.tipsTotal, 0);
   return (
     <>
-      <Voices s={s} />
-      <Members s={s} />
+      {(part === "all" || part === "voices") && <Voices s={s} />}
+      {(part === "all" || part === "members") && <Members s={s} />}
+      {(part === "all" || part === "roster") && (
       <Card title={`🏮 熟客（${metList.length}/${REGULARS.length}）`} right={<span class="small dim">開的店越多元、越有機會認識各樓層的熟客</span>}>
         {metList.length === 0 ? (
           <Empty>還沒有熟客。客人喜歡上你的店之後，會漸漸變成熟面孔。</Empty>
@@ -334,6 +336,7 @@ export function Regulars() {
           </details>
         )}
       </Card>
+      )}
     </>
   );
 }

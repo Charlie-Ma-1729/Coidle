@@ -10,7 +10,8 @@ import { ShopPlCard } from "./ShopPl";
  * 財務 → 資金與損益。取代舊總覽頁：數字與狀態都在這裡，
  * 提醒與警告已集中到待辦中心，不在這裡重複。
  */
-export function FinanceSummary() {
+/** part：today＝今日數字與損益明細；costs＝固定成本與最近發生的事（口碑與狀態放在 today，常看）；all＝全部 */
+export function FinanceSummary({ part = "all" }: { part?: "all" | "today" | "costs" } = {}) {
   const s = state.value;
   if (!s) return null;
   const t = timeInfo(s.tick);
@@ -26,6 +27,8 @@ export function FinanceSummary() {
 
   return (
     <>
+      {part !== "costs" && (
+        <>
       <div class="row">
         <Chip tone={t.offDay ? "pink" : "cyan"}>{t.holiday ?? (t.offDay ? "假日" : "平日")}</Chip>
         <Chip tone={period === "peak" ? "amber" : period === "quiet" ? "dim" : "green"}>{period === "peak" ? "尖峰時段" : period === "quiet" ? "離峰時段" : "一般時段"}</Chip>
@@ -116,6 +119,15 @@ export function FinanceSummary() {
         </p>
       </Card>
 
+      <Card title="口碑與狀態">
+        <StatusMeters />
+      </Card>
+
+        </>
+      )}
+
+      {part !== "today" && (
+        <>
       <Card title="固定成本：打烊了也照常算">
         <div class="ledger">
           <div>
@@ -155,10 +167,6 @@ export function FinanceSummary() {
         </p>
       </Card>
 
-      <Card title="口碑與狀態">
-        <StatusMeters />
-      </Card>
-
       <Card title="最近發生的事">
         {s.log.length === 0 ? (
           <Empty>還很平靜。</Empty>
@@ -178,6 +186,8 @@ export function FinanceSummary() {
           </div>
         )}
       </Card>
+        </>
+      )}
     </>
   );
 }

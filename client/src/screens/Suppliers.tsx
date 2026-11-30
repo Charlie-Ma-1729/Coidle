@@ -1,3 +1,4 @@
+import { useState } from "preact/hooks";
 import {
   CONTRACT_CANCEL_FEE,
   CONTRACT_DAYS,
@@ -241,34 +242,61 @@ function ShockOverview({ s }: { s: PublicMallState }) {
   );
 }
 
-export function Suppliers() {
+/** part：list＝設定＋各貨品的供應商（一次看一種貨）；events＝全服供應動態＋還沒用到的貨品；all＝全部（舊版） */
+export function Suppliers({ part = "all" }: { part?: "all" | "list" | "events" }) {
   const s = state.value;
+  const [fam, setFam] = useState<SupplyFamily | null>(null);
   if (!s) return null;
   const used = FAMILY_ORDER.filter((f) => familyShopCount(s, f) > 0);
   const unused = FAMILY_ORDER.filter((f) => familyShopCount(s, f) === 0);
+  const curFam = (fam && used.includes(fam) ? fam : used[0]) ?? null;
+  const prefs = (
+    <Card title="📦 供應商與進貨">
+      <div class="stack">
+        <p class="small dim">進貨不再只有一個行情價：每種貨品（餐飲、零售的庫存，以及娛樂、服務、旅宿的耗材）都有一位主力供應商，價格、品質、可靠度各不相同。長期合作能換到折扣；而當供應商出狀況——罷工、颱風、食安回收、海關延誤、倒閉——全服商場一起受影響，貨量會依長約與關係好壞優先分配。</p>
+        <label class="row">
+          <input type="checkbox" checked={s.supply.autoFallback} onChange={(e) => run({ type: "setSupplyPrefs", autoFallback: (e.target as HTMLInputElement).checked })} />
+          <span>主力無法出貨或湊不齊貨時，自動向備用供應商補缺口／買現貨（貴一成到一成半），避免店家斷貨</span>
+        </label>
+      </div>
+    </Card>
+  );
+  const unusedNote = unused.length > 0 && (
+    <details class="unmet">
+      <summary>目前還沒用到的貨品（{unused.length}）</summary>
+      <p class="small dim" style={{ marginTop: "8px" }}>
+        {unused.map((f) => `${SUPPLY_FAMILIES[f].icon}${SUPPLY_FAMILIES[f].name}`).join("、")}——開了對應的店，就會用到這些供應商。
+      </p>
+    </details>
+  );
+  if (part === "events") {
+    return (
+      <>
+        <ShockOverview s={s} />
+        {unusedNote}
+      </>
+    );
+  }
   return (
     <>
-      <Card title="📦 供應商與進貨">
-        <div class="stack">
-          <p class="small dim">進貨不再只有一個行情價：每種貨品（餐飲、零售的庫存，以及娛樂、服務、旅宿的耗材）都有一位主力供應商，價格、品質、可靠度各不相同。長期合作能換到折扣；而當供應商出狀況——罷工、颱風、食安回收、海關延誤、倒閉——全服商場一起受影響，貨量會依長約與關係好壞優先分配。</p>
-          <label class="row">
-            <input type="checkbox" checked={s.supply.autoFallback} onChange={(e) => run({ type: "setSupplyPrefs", autoFallback: (e.target as HTMLInputElement).checked })} />
-            <span>主力無法出貨或湊不齊貨時，自動向備用供應商補缺口／買現貨（貴一成到一成半），避免店家斷貨</span>
-          </label>
-        </div>
-      </Card>
-      <ShockOverview s={s} />
-      {used.map((f) => (
-        <FamilyCard key={f} s={s} family={f} />
-      ))}
-      {unused.length > 0 && (
-        <details class="unmet">
-          <summary>目前還沒用到的貨品（{unused.length}）</summary>
-          <p class="small dim" style={{ marginTop: "8px" }}>
-            {unused.map((f) => `${SUPPLY_FAMILIES[f].icon}${SUPPLY_FAMILIES[f].name}`).join("、")}——開了對應的店，就會用到這些供應商。
-          </p>
-        </details>
+      {prefs}
+      {part === "all" && <ShockOverview s={s} />}
+      {part === "all" ? (
+        used.map((f) => <FamilyCard key={f} s={s} family={f} />)
+      ) : (
+        <>
+          {/* 一次看一種貨：貨品種類多的時候不用一直往下滑 */}
+          <nav class="zones" aria-label="選擇貨品">
+            {used.map((f) => (
+              <button key={f} class={`zone-tab ${curFam === f ? "active" : ""}`} onClick={() => setFam(f)}>
+                {SUPPLY_FAMILIES[f].icon} {SUPPLY_FAMILIES[f].name}
+              </button>
+            ))}
+          </nav>
+          {curFam && <FamilyCard key={curFam} s={s} family={curFam} />}
+        </>
       )}
+      {part === "all" && unusedNote}
     </>
   );
 }

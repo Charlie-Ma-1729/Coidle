@@ -148,6 +148,7 @@ function ShopRow({ s, shop }: { s: PublicMallState; shop: Shop }) {
 
 export function Restock() {
   const s = state.value;
+  const [floorId, setFloorId] = useState<string | null>(null);
   if (!s) return null;
   const all = s.shops.filter(needsStock);
   if (all.length === 0) {
@@ -158,10 +159,12 @@ export function Restock() {
     );
   }
   const floors = ZONES.map((z) => ({ id: z.id, shops: all.filter((x) => zoneOfShop(s, x) === z.id) })).filter((f) => f.shops.length > 0);
-  const low = all.filter((x) => {
+  const isLow = (x: Shop) => {
     const c = coverDays(x);
     return x.stock < 1 || (c !== null && c < 1);
-  }).length;
+  };
+  const low = all.filter(isLow).length;
+  const cur = floors.find((f) => f.id === floorId) ?? floors.find((f) => f.shops.some(isLow)) ?? floors[0]!;
   const off = all.filter((x) => !x.restock.enabled).length;
   return (
     <>
@@ -175,17 +178,24 @@ export function Restock() {
           <RuleEditor label="全部樓層" shops={all} />
         </details>
       </Card>
-      {floors.map((f) => (
-        <Card key={f.id} title={floorTitle(f.id)} right={<span class="small dim">{f.shops.length} 間店</span>}>
-          <details>
-            <summary>這一層的補貨規則</summary>
-            <RuleEditor label="這一層" shops={f.shops} />
-          </details>
-          {f.shops.map((x) => (
-            <ShopRow key={x.id} s={s} shop={x} />
-          ))}
-        </Card>
-      ))}
+      {/* 一次只看一層：樓層一多就不用一直往下滑。快沒貨的樓層標 ⚠，預設先看有警訊的那層 */}
+      <nav class="zones" aria-label="選擇樓層">
+        {floors.map((f) => (
+          <button key={f.id} class={`zone-tab ${cur.id === f.id ? "active" : ""}`} onClick={() => setFloorId(f.id)}>
+            {floorTitle(f.id)}
+            {f.shops.some(isLow) ? " ⚠" : ""}
+          </button>
+        ))}
+      </nav>
+      <Card key={cur.id} title={floorTitle(cur.id)} right={<span class="small dim">{cur.shops.length} 間店</span>}>
+        <details>
+          <summary>這一層的補貨規則</summary>
+          <RuleEditor label="這一層" shops={cur.shops} />
+        </details>
+        {cur.shops.map((x) => (
+          <ShopRow key={x.id} s={s} shop={x} />
+        ))}
+      </Card>
     </>
   );
 }

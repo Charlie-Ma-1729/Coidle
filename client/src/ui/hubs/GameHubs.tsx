@@ -9,6 +9,7 @@ import { AccountCard } from "../../components/AccountCard";
 import { DeviceCard } from "../../components/DeviceCard";
 import { EventChoiceCard } from "../../components/EventCards";
 import { InspectionCard } from "../../components/InspectionCard";
+import { SubTabs } from "../../components/SubTabs";
 import { Achievements } from "../../screens/Achievements";
 import { Finance } from "../../screens/Finance";
 import { FinanceSummary } from "../../screens/FinanceSummary";
@@ -55,11 +56,15 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
       {
         id: "supply",
         label: "補貨與供應",
+        // 內容很長，拆成小分頁：補貨（一次看一層）／供應商（一次看一種貨）／供應動態
         render: () => (
-          <>
-            <Restock />
-            <Suppliers />
-          </>
+          <SubTabs
+            tabs={[
+              { id: "restock", label: "📦 補貨", render: () => <Restock /> },
+              { id: "suppliers", label: "🚚 供應商", render: () => <Suppliers part="list" /> },
+              { id: "shocks", label: "🌐 供應動態", render: () => <Suppliers part="events" /> },
+            ]}
+          />
         ),
       },
       { id: "promo", label: "行銷", render: () => <Marketing /> },
@@ -73,15 +78,37 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
         id: "inbox",
         label: "客訴與評價",
         render: (s) => (
-          <>
-            <TodoCard s={s} />
-            <Legal />
-            <ReviewLog s={s} />
-            <GuestPrefs s={s} />
-          </>
+          <SubTabs
+            tabs={[
+              {
+                id: "todo",
+                label: "📬 待處理",
+                render: () => (
+                  <>
+                    <TodoCard s={s} />
+                    <Legal />
+                  </>
+                ),
+              },
+              { id: "reviews", label: "⭐ 評價", render: () => <ReviewLog s={s} /> },
+              { id: "prefs", label: "⚙️ 離線偏好", render: () => <GuestPrefs s={s} /> },
+            ]}
+          />
         ),
       },
-      { id: "regulars", label: "熟客", render: () => <Regulars /> },
+      {
+        id: "regulars",
+        label: "熟客",
+        render: (s) => (
+          <SubTabs
+            tabs={[
+              { id: "roster", label: "🏮 名冊", render: () => <Regulars part="roster" /> },
+              { id: "voices", label: "🗣️ 心聲", badge: (s.voices ?? []).length, render: () => <Regulars part="voices" /> },
+              { id: "members", label: "🪪 會員制", render: () => <Regulars part="members" /> },
+            ]}
+          />
+        ),
+      },
       { id: "walk", label: "巡店", render: () => <PatrolTab /> },
     ],
   },
@@ -97,7 +124,18 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
   finance: {
     title: "財務",
     tabs: [
-      { id: "cash", label: "資金與損益", render: () => <FinanceSummary /> },
+      {
+        id: "cash",
+        label: "資金與損益",
+        render: () => (
+          <SubTabs
+            tabs={[
+              { id: "today", label: "💴 今日損益", render: () => <FinanceSummary part="today" /> },
+              { id: "costs", label: "🧾 成本與近況", render: () => <FinanceSummary part="costs" /> },
+            ]}
+          />
+        ),
+      },
       { id: "reports", label: "日報", render: () => <Reports /> },
       { id: "tax", label: "稅務與帳單", render: () => <Tax /> },
       { id: "loan", label: "融資與保險", render: () => <Finance /> },
