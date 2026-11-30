@@ -26,6 +26,7 @@ import { VenturePanel } from "./VenturePanel";
 import { TenderSummary } from "./TenderCard";
 import { JointTenderCard } from "./JointTenderCard";
 import { RelationCard } from "./RelationCard";
+import { JvCard } from "./JvCard";
 
 /** 集團首頁：開設集團之後的新首頁。商場與每個事業都是一張卡，點進去就是各自的頁面 */
 export function GroupHome() {
@@ -103,6 +104,7 @@ export function GroupHome() {
       <TenderSummary s={s} />
       <JointTenderCard s={s} />
       <RelationCard />
+      <JvCard s={s} />
       <FundsCard s={s} />
       <OpenNew s={s} />
     </div>

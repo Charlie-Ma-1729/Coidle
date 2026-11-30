@@ -136,6 +136,7 @@ import { TradeService } from "../world/trade";
 import { CompeteService } from "../world/compete";
 import { NpcActor } from "../world/npcActor";
 import { RelationService } from "../world/relations";
+import { JvService } from "../world/jv";
 import { MarketService } from "../world/market";
 import { ServiceError } from "./errors";
 import { balanceRow } from "./balance";
@@ -389,6 +390,8 @@ export class MallService {
   /** NPC 商場的自動出手與回覆 */
   readonly npcActor: NpcActor;
   readonly relations: RelationService;
+  /** 合資事業 */
+  readonly jv: JvService;
   /** 股票市場：玩家用個人錢包買賣虛構集團的股票（和商場無關） */
   readonly market: MarketService;
   private lastSnapshotDay = -1;
@@ -456,6 +459,22 @@ export class MallService {
     });
     this.relations = new RelationService(repo, now);
     this.npcActor.relationOf = (a, b) => this.relations.value(a, b);
+    this.jv = new JvService(
+      repo,
+      now,
+      {
+        peek: (id) => this.sync(id),
+        mutate: (id, fn) => this.mutate(id, fn),
+        deliver: (id) => {
+          this.sync(id);
+        },
+        assertCanInteract: (id) => this.assertCanInteract(id),
+        related: (a, b) => this.related(a, b),
+        assertInWorld: (id) => this.assertInWorld(id),
+      },
+      this.relations,
+      (id) => this.repo.mallById(id)?.name ?? "合資夥伴",
+    );
   }
 
   /**
@@ -1943,6 +1962,7 @@ export class MallService {
       // 賽季結算要用剛更新過的名錄；有發出獎勵就立刻讓各商場收下
       if (this.world.settleSeasons().length > 0) run();
       this.alliances.tick();
+      this.jv.tick();
       this.npcActor.tick();
     } catch (e) {
       console.error("world tick failed", e);

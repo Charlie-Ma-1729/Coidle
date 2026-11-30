@@ -1,6 +1,6 @@
 # 合資事業（JV）規格——集團之間第一個「一起出錢」的玩法
 
-> 狀態：**規格（2026-11-30），尚未實作。** 這是玩家集團之間的**新資金路徑**，`roadmap-phases.md` 與 `roadmap-extensions.md` 規定這類功能要「先定原則、先寫守恆測試、再實作」，所以先寫規格、列出待決，不先動程式。前置已備好：關係值 ≥ 60 才能合資（`RELATION_JV_MIN`、`RelationService.meetsJointVenture`）、`areRelated`（共同經營者）、貿易的淨流量上限與信箱 `at_tick` 機制。
+> 狀態：**J1–J3 已實作（2026-11-30，預設五項決定）；尚未部署。**（原為規格） 這是玩家集團之間的**新資金路徑**，`roadmap-phases.md` 與 `roadmap-extensions.md` 規定這類功能要「先定原則、先寫守恆測試、再實作」，所以先寫規格、列出待決，不先動程式。前置已備好：關係值 ≥ 60 才能合資（`RELATION_JV_MIN`、`RelationService.meetsJointVenture`）、`areRelated`（共同經營者）、貿易的淨流量上限與信箱 `at_tick` 機制。
 
 ## 一、原則（不重新討論）
 1. **零和**：合資的錢只在兩個玩家集團之間搬，**系統不出資、不補貼**；損益都來自事業自己的營運（NPC 客人付的，和一般事業同類）。
@@ -36,3 +36,13 @@
 3. 夥伴能否在中途追加出資：預設不能（要加就解散重開），避免稀釋糾紛。
 4. 可合資的事業種類：預設四個深度事業，人力派遣不行。
 5. 是否允許 NPC 集團當夥伴：預設**不行**（NPC 不出錢也不收錢，會變成系統出資）。
+
+## 六、實作紀錄／交接（2026-11-30）
+- 規則：`shared/src/game/jv.ts`（常數 `JV`、`jvPayout`／`jvLiquidation`／`jvAssetValue`／`jvCapitalSplit`／`jvTenderCredit`、`JvInfo`／`JvStake`／`JvView`）。事業側 `GState.jv`，夥伴側 `GroupState.jvStakes`（皆可選欄位，舊資料不受影響）。
+- 伺服器：`server/src/world/jv.ts`（`JvService`：發起／回覆／撤回／提解散／同意／`tick`）、`server/src/sim/jv.ts`（`jvDaily` 每日算應分配，寫進 `outbox`）、`mail.ts` 的 `jv_payout`／`jv_settle`、`repo` 的 `jv_deals` 表。路由 `GET|POST /api/malls/:id/world/jv`、`…/jv/:jid/respond|cancel|end|agree`。
+- 資金路徑：出資時夥伴集團庫 → 經營者集團庫 → 開辦費＋事業現金；分配與清算由事業現金付、清算不夠由經營者集團庫補；夥伴收到的都走信箱 `at_tick`，扣 5%（系統回收）。合資事業現金不能 `groupTransfer` 轉出（轉入可）。
+- 利潤高水位 `hwm` 從開辦後的累計淨損益起算（含 −開辦費），所以夥伴也分擔開辦費的回收；現金不夠全分時 `hwm` 只前進已分掉的份。
+- 冷卻只算成立過或邀請中的合資；婉拒／撤回／逾時不算。標案信用：合資事業的信用 ×（1＋最多 3%，關係值 60→100 線性），伺服器與前端同一函式。
+- 畫面：集團首頁 `JvCard`（邀請、進行中、夥伴唯讀報表、解散）、事業頁標題的「🤝 與「…」合資」徽章，沿用該事業的 Pixi 場景。驗收截圖已看過（夥伴接受後集團庫 −3.6 億、事業現金 11.8 億＝總出資−開辦費）。
+- 測試：`server/src/jv.test.ts`（出資／現金鎖／分配／虧損不分／清算／逾期視同意／門檻）。
+- 未做：夥伴追加出資、NPC 夥伴、人力派遣合資（皆依預設不做）；單方提前解散的關係值 −4（`ended` 事件）已由 `relationEvents` 讀取。

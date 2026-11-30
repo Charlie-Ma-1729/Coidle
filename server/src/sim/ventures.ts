@@ -147,6 +147,7 @@ export function groupTransfer(s: MallState, from: string, to: string, amount: nu
   if (!groupMode(s)) return "這個集團還沒啟用資金分配（掌權者要先「升級成資金分配制」）";
   if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1 || amount > 100_000_000_000) return "金額要是正整數";
   if (from === to) return "來源和目的不能相同";
+  if ((s.ventures as Record<string, { jv?: unknown } | undefined> | undefined)?.[from]?.jv) return "合資事業的現金不能轉出（利潤依合資約定分配給夥伴）";
   const a = balanceOf(s, from);
   const b = balanceOf(s, to);
   if (a === null) return "來源帳戶不存在";

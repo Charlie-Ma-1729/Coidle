@@ -710,6 +710,45 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, `調了 ${r.sent} 份貨給友好商場${r.rescue ? "（缺貨救援）" : ""}`);
     return r;
   });
+  // ── 合資事業
+  const jidOf = (params: unknown): number => Number((params as { jid: string }).jid);
+  app.get("/api/malls/:id/world/jv", async (req) => {
+    const { mallId } = memberOf(req, req.params);
+    return { deals: service.jv.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/jv", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const d = service.jv.propose(mallId, service.world.resolve(str(b.target, "target", 3, 40)), str(b.kind, "kind", 2, 20), Number(b.sharePct), Number(b.total));
+    service.logWorld(mallId, user.display_name, `向「${d.otherName}」提出合資邀請（${d.kindName}）`);
+    return { deal: d, deals: service.jv.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/jv/:jid/respond", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    if (typeof b.accept !== "boolean") throw new ServiceError(400, "請選擇接受或婉拒");
+    const d = service.jv.respond(mallId, jidOf(req.params), b.accept);
+    service.logWorld(mallId, user.display_name, b.accept ? `接受了與「${d.otherName}」的合資` : "婉拒了一份合資邀請");
+    return { deal: d, deals: service.jv.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/jv/:jid/cancel", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const d = service.jv.cancel(mallId, jidOf(req.params));
+    service.logWorld(mallId, user.display_name, "撤回了一份合資邀請");
+    return { deal: d, deals: service.jv.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/jv/:jid/end", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const d = service.jv.requestEnd(mallId, jidOf(req.params));
+    service.logWorld(mallId, user.display_name, `提出解散與「${d.otherName}」的合資`);
+    return { deal: d, deals: service.jv.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/jv/:jid/agree", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const d = service.jv.agreeEnd(mallId, jidOf(req.params));
+    service.logWorld(mallId, user.display_name, `同意解散與「${d.otherName}」的合資`);
+    return { deal: d, deals: service.jv.list(mallId) };
+  });
   app.post("/api/malls/:id/world/alliance/:aid/joint", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
     const out = service.alliances.joint(mallId, aidOf(req.params));

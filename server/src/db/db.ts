@@ -463,6 +463,27 @@ export const MIGRATIONS: string[] = [
   `,
   // 名錄：所屬集團名稱（小字標註；空字串＝沒有集團）
   `ALTER TABLE mall_directory ADD COLUMN group_name TEXT NOT NULL DEFAULT '';`,
+  // 合資事業（兩個玩家集團出資、一個集團經營）：邀請、生效、解散的紀錄；錢與持分在兩邊的商場狀態裡，這裡只管握手與時間
+  `
+  CREATE TABLE jv_deals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    op_mall INTEGER NOT NULL,
+    partner_mall INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    share_pct INTEGER NOT NULL,
+    capital INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    vkey TEXT,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    started_at INTEGER,
+    ended_at INTEGER,
+    end_by INTEGER,
+    end_deadline INTEGER
+  );
+  CREATE INDEX idx_jv_op ON jv_deals (op_mall, status);
+  CREATE INDEX idx_jv_partner ON jv_deals (partner_mall, status);
+  `,
 ];
 
 export function openDb(path: string): Db {

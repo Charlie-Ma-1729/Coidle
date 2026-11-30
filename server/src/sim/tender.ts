@@ -12,6 +12,7 @@ import {
   creditOf,
   depositFor,
   emptyBook,
+  jvTenderCredit,
   h32,
   openBid,
   qualityOf,
@@ -59,7 +60,7 @@ export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; p
   const fee = collude ? collusionFeeFor(price, tender.period) : 0;
   if (collude && walletOf(s, v) < deposit + fee) return `保證金加談合費不夠：要 ${money(deposit + fee)}`;
   pay(s, v, deposit + fee);
-  book.bids[tender.id] = { tenderId: tender.id, price, deposit, quality: qualityOf(v.hist.length, book), credit: creditOf(book), at: day, ...(collude ? { collude: true, fee } : {}) };
+  book.bids[tender.id] = { tenderId: tender.id, price, deposit, quality: qualityOf(v.hist.length, book), credit: jvTenderCredit(creditOf(book), v.jv?.rel), at: day, ...(collude ? { collude: true, fee } : {}) };
   addLog(s, "info", `${spec.name}：對「${tender.issuer.name}」的「${tender.title}」投標，報價 ${money(price)}／日，保證金 ${money(deposit)}${collude ? `，談合費 ${money(fee)}` : ""}。${tender.closes} 日開標。`);
   return null;
 }

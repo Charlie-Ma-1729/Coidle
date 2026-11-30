@@ -3,6 +3,23 @@ import type { Db } from "./db";
 
 export type UserRole = "player" | "overseer";
 
+export interface JvRow {
+  id: number;
+  op_mall: number;
+  partner_mall: number;
+  kind: string;
+  share_pct: number;
+  capital: number;
+  status: "pending" | "active" | "ending" | "ended" | "declined" | "expired" | "cancelled";
+  vkey: string | null;
+  created_at: number;
+  expires_at: number;
+  started_at: number | null;
+  ended_at: number | null;
+  end_by: number | null;
+  end_deadline: number | null;
+}
+
 export interface UserRow {
   id: number;
   username: string;
@@ -995,9 +1012,40 @@ export class Repo {
     return this.db.prepare("SELECT target_key, MAX(ts) AS last FROM attacks WHERE ts > ? GROUP BY target_key").all(since) as never;
   }
 
+  // ── 合資事業（jv_deals）：握手與時間；錢與持分在兩邊商場的狀態裡
+  addJv(op: number, partner: number, kind: string, sharePct: number, capital: number, now: number, expiresAt: number): number {
+    const r = this.db.prepare("INSERT INTO jv_deals (op_mall, partner_mall, kind, share_pct, capital, status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)").run(op, partner, kind, sharePct, capital, now, expiresAt);
+    return Number(r.lastInsertRowid);
+  }
+  jvById(id: number): JvRow | undefined {
+    return this.db.prepare("SELECT * FROM jv_deals WHERE id = ?").get(id) as JvRow | undefined;
+  }
+  /** 這座商場參與的合資（邀請中、生效、解散中；不含已結束） */
+  jvOpenOf(mallId: number): JvRow[] {
+    return this.db.prepare("SELECT * FROM jv_deals WHERE (op_mall = ? OR partner_mall = ?) AND status IN ('pending','active','ending') ORDER BY id").all(mallId, mallId) as unknown as JvRow[];
+  }
+  /** 這座商場參與過的所有合資（含已結束，新的在前，給畫面歷史用） */
+  jvAllOf(mallId: number, limit = 20): JvRow[] {
+    return this.db.prepare("SELECT * FROM jv_deals WHERE op_mall = ? OR partner_mall = ? ORDER BY id DESC LIMIT ?").all(mallId, mallId, limit) as unknown as JvRow[];
+  }
+  /** 全服還在跑的合資（排程要處理逾時與分配寄信） */
+  jvRunning(): JvRow[] {
+    return this.db.prepare("SELECT * FROM jv_deals WHERE status IN ('pending','active','ending') ORDER BY id").all() as unknown as JvRow[];
+  }
+  setJv(id: number, patch: Partial<Pick<JvRow, "status" | "vkey" | "started_at" | "ended_at" | "end_by" | "end_deadline">>): void {
+    const keys = Object.keys(patch) as (keyof typeof patch)[];
+    if (keys.length === 0) return;
+    this.db.prepare(`UPDATE jv_deals SET ${keys.map((k) => `${k} = ?`).join(", ")} WHERE id = ?`).run(...keys.map((k) => patch[k] ?? null), id);
+  }
+  /** 這座商場最近一次發起合資的時間（冷卻用） */
+  lastJvProposed(mallId: number): number {
+    const r = this.db.prepare("SELECT MAX(created_at) AS t FROM jv_deals WHERE op_mall = ? AND status IN ('pending', 'active', 'ending', 'ended')").get(mallId) as { t: number | null };
+    return r.t ?? 0;
+  }
+
   // ── 關係值用的往來紀錄（唯讀；key 是 m:<商場編號> 或 n:<NPC>）
-  relationEvents(a: string, b: string): { kind: "alliance" | "joint" | "trade" | "attack"; ts: number }[] {
-    const out: { kind: "alliance" | "joint" | "trade" | "attack"; ts: number }[] = [];
+  relationEvents(a: string, b: string): { kind: "alliance" | "joint" | "trade" | "attack" | "ended"; ts: number }[] {
+    const out: { kind: "alliance" | "joint" | "trade" | "attack" | "ended"; ts: number }[] = [];
     const al = this.db
       .prepare("SELECT started_at, last_joint_at FROM alliances WHERE ((a_key = ? AND b_key = ?) OR (a_key = ? AND b_key = ?)) AND started_at IS NOT NULL")
       .all(a, b, b, a) as { started_at: number; last_joint_at: number }[];
@@ -1016,6 +1064,14 @@ export class Repo {
       if (x === null) continue;
       const at = this.db.prepare("SELECT ts FROM attacks WHERE attacker = ? AND target_key = ?").all(x, y) as { ts: number }[];
       for (const r of at) out.push({ kind: "attack", ts: Number(r.ts) });
+    }
+    if (ia !== null && ib !== null) {
+      // 合資：生效算一次聯名等級的加分；解散時發起解散的一方有「提前結束」扣分
+      const jv = this.db.prepare("SELECT started_at, ended_at, end_by FROM jv_deals WHERE ((op_mall = ? AND partner_mall = ?) OR (op_mall = ? AND partner_mall = ?)) AND started_at IS NOT NULL").all(ia, ib, ib, ia) as { started_at: number; ended_at: number | null; end_by: number | null }[];
+      for (const r of jv) {
+        out.push({ kind: "alliance", ts: Number(r.started_at) });
+        if (r.ended_at !== null && r.end_by !== null) out.push({ kind: "ended", ts: Number(r.ended_at) });
+      }
     }
     return out;
   }

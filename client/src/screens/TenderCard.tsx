@@ -9,6 +9,7 @@ import {
   contractCostRatio,
   contractMargin,
   creditOf,
+  jvTenderCredit,
   dayOfTick,
   depositFor,
   gradeFor,
@@ -134,7 +135,7 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
   const [collude, setCollude] = useState(false);
   const book = v.tn;
   const q = qualityOf(v.hist.length, book);
-  const c = creditOf(book);
+  const c = jvTenderCredit(creditOf(book), v.jv?.rel);
   const myScore = scoreOf(t.weights, price, t.budget, q, c);
   const rivalScores = t.rivals.map((r) => scoreOf(t.weights, Math.round(t.budget * r.priceRatio), t.budget, r.quality, r.credit));
   const err = checkBid(book, t, price, { day, avgRevenue: avgRevenue(v), cash: cashOf(s, v), groupAlreadyBid: groupBids(s, t.id, vkey), gradeOf: ventureGradeHook(vkey, v) });

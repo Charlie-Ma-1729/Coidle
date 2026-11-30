@@ -3,6 +3,7 @@ import { priceFactor } from "./facilityOps";
 import { calendarDay } from "./calendar";
 import type { GState } from "./ventureKit";
 import type { JointBook } from "./tender/joint";
+import type { JvStake } from "./jv";
 
 // ───────── 集團與事業（階段 3） ─────────
 // 商場長成「集團」之後，可以開辦事業（子公司）。事業是 `MallState.ventures` 的選填欄位，收支進同一套每日帳／稅／報表。
@@ -57,6 +58,8 @@ export interface GroupState {
   treasury?: number;
   /** 共同企業體投標的帳（集團層級；沒有就是空的）。見 tender/joint.ts */
   tj?: JointBook;
+  /** 夥伴方的合資持分（鍵是合資編號；沒有就是空的）。見 jv.ts */
+  jvStakes?: Record<string, JvStake>;
 }
 
 /** 分配制：集團庫存在 */

@@ -68,7 +68,7 @@ export function VenturePanel({ s, spec, v, vkey }: { s: PublicMallState; spec: V
           </div>
         </Card>
       )}
-      <Card title={`${spec.icon} ${instanceName(spec, key, v)}`} right={<Chip tone={month30 >= 0 ? "green" : "red"}>近 {v.hist.length} 天 {money(month30)}</Chip>}>
+      <Card title={`${spec.icon} ${instanceName(spec, key, v)}`} right={<span class="row" style={{ gap: 4 }}>{v.jv && <Chip tone="cyan" title={`夥伴出資 ${Math.round(v.jv.share * 100)}%：利潤分給夥伴，現金不能轉出`}>🤝 與「{v.jv.partnerName}」合資</Chip>}<Chip tone={month30 >= 0 ? "green" : "red"}>近 {v.hist.length} 天 {money(month30)}</Chip></span>}>
         <div class="stack">
           <div class="kv-grid">
             {spec.assets.map((a) => (

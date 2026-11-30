@@ -43,6 +43,20 @@ export function applyMail(s: MallState, mail: Mail): void {
     case "notice":
       notice(s, str(p.text));
       break;
+    // 合資：夥伴收到利潤分配（net 已經扣過手續費）或解散清算；進集團庫（沒有分配制就進商場現金）
+    case "jv_payout":
+    case "jv_settle": {
+      const net = Math.round(num(p.net, 0, 1e13));
+      const id = String(Math.round(num(p.dealId, 0, 1e9)));
+      const name = str(p.ventureName, 40) || "合資事業";
+      if (s.group && s.group.treasury !== undefined) s.group.treasury += net;
+      else s.funds += net;
+      const st = s.group?.jvStakes?.[id];
+      if (st) st.received += net;
+      if (mail.kind === "jv_settle" && s.group?.jvStakes) delete s.group.jvStakes[id];
+      if (net > 0 || mail.kind === "jv_settle") notice(s, mail.kind === "jv_settle" ? `合資事業「${name}」已解散，清算收到 ¥${net.toLocaleString("en-US")}（已扣手續費）。` : `合資事業「${name}」分配利潤 ¥${net.toLocaleString("en-US")}（已扣手續費）。`);
+      break;
+    }
     // Overseer 調整天氣：用現有的 weather 效果（會取代原本的天氣修飾值）
     case "admin_weather": {
       const kind = str(p.kind, 10);
