@@ -1,7 +1,7 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { CINEMA_SHOWS_PER_DAY, FACILITY_BY_KIND, cinemaBaseViewers, venueDailyVisitors } from "@coidle/shared";
-import { FacilityMapView } from "./FacilityMapView";
-import { VENUE_KINDS, type FacilitySpec } from "./facilityspec";
+import type { StageScene } from "./scene";
+import { VENUE_KINDS, specKey, type FacilitySpec } from "./facilityspec";
 
 /**
  * 開發用：`#facility-demo/<kind>`（parking、cinema、bowling、hotel、capsule_hotel、conference、event_space）。
@@ -16,6 +16,28 @@ export function FacilityDemo() {
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState(6);
   const [weekend, setWeekend] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const scene = useRef<StageScene | null>(null);
+  const [ready, setReady] = useState(false);
+
+  // 和正式遊戲一樣：設施地圖畫在主場景（StageScene）裡，不另開 Pixi Application
+  useEffect(() => {
+    let dead = false;
+    let sc: StageScene | null = null;
+    void import("./scene").then(async ({ StageScene }) => {
+      if (dead || !host.current) return;
+      const s = await StageScene.create(host.current, { onTap: () => {} });
+      if (dead) return s.destroy();
+      sc = s;
+      scene.current = s;
+      setReady(true);
+    });
+    return () => {
+      dead = true;
+      scene.current = null;
+      sc?.destroy();
+    };
+  }, []);
 
   // 時間流動：遊戲時間＝真實時間 × speed（預設 6，和正式遊戲一樣）
   useEffect(() => {
@@ -24,17 +46,30 @@ export function FacilityDemo() {
     return () => clearInterval(t);
   }, [playing, speed]);
 
-  if (!def) return <p style={{ padding: 20 }}>沒有這種設施：{kind}</p>;
-  const n = Math.max(1, Math.min(units, def.units.length));
-  let spec: FacilitySpec;
-  if (kind === "parking") spec = { kind: "parking", spaces: def.units[Math.min(n, def.units.length) - 1]!.amount, built: true };
-  else if (kind === "cinema") {
-    const rooms = Array.from({ length: Math.min(4, n) }, (_, i) => ({ seats: def.units[i]!.amount, built: true }));
-    spec = { kind: "cinema", rooms, showBase: cinemaBaseViewers(n, level) / (n * CINEMA_SHOWS_PER_DAY) };
-  } else {
-    const us = Array.from({ length: n }, (_, i) => ({ amount: def.units[i]!.amount, built: true }));
-    spec = { kind: kind as (typeof VENUE_KINDS)[number], units: us, daily: venueDailyVisitors(kind, n, level) };
+  // hooks 都要在提早 return 之前（def 不存在時 spec 為 null）
+  const n = def ? Math.max(1, Math.min(units, def.units.length)) : 1;
+  let spec: FacilitySpec | null = null;
+  if (def) {
+    if (kind === "parking") spec = { kind: "parking", spaces: def.units[Math.min(n, def.units.length) - 1]!.amount, built: true };
+    else if (kind === "cinema") {
+      const rooms = Array.from({ length: Math.min(4, n) }, (_, i) => ({ seats: def.units[i]!.amount, built: true }));
+      spec = { kind: "cinema", rooms, showBase: cinemaBaseViewers(n, level) / (n * CINEMA_SHOWS_PER_DAY) };
+    } else {
+      const us = Array.from({ length: n }, (_, i) => ({ amount: def.units[i]!.amount, built: true }));
+      spec = { kind: kind as (typeof VENUE_KINDS)[number], units: us, daily: venueDailyVisitors(kind, n, level) };
+    }
   }
+  const specRef = useRef<FacilitySpec | null>(spec);
+  specRef.current = spec;
+  const specKeyNow = spec ? specKey(spec) : "";
+  useEffect(() => {
+    const sc = scene.current;
+    if (!sc || !ready || !specRef.current) return;
+    sc.setClock(minute, 10, 22, weekend);
+    sc.setTimeScale(playing ? 1 : 0);
+    sc.setFacility(specRef.current);
+  }, [ready, specKeyNow, minute, weekend, playing]);
+  if (!def || !spec) return <p style={{ padding: 20 }}>沒有這種設施：{kind}</p>;
   const label = (s: string) => <span style={{ marginRight: 6 }}>{s}</span>;
   return (
     <div style={{ position: "fixed", inset: 0, display: "grid", gridTemplateRows: "auto 1fr", background: "#0a0e1d", color: "#e9edff" }}>
@@ -66,7 +101,7 @@ export function FacilityDemo() {
           <input type="checkbox" checked={weekend} onChange={(e) => setWeekend((e.target as HTMLInputElement).checked)} /> 假日
         </label>
       </div>
-      <FacilityMapView spec={spec} minute={minute} open={10} close={22} weekend={weekend} flow={playing ? 1 : 0} />
+      <div class="st-facmap" ref={host} aria-label="設施示意圖" />
     </div>
   );
 }

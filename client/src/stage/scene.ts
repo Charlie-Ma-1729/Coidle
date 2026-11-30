@@ -10,6 +10,9 @@ import { WeatherFx } from "./weatherfx";
 import { TILE, layoutFloor, type FloorPlan, type RoomRect } from "./floorplan";
 import { isShopActive, lotSignature, planKey, type ShopFlag, type StageFloor, type StageShop } from "./model";
 import { FURNITURE } from "./furniture";
+import { createFacilityView } from "./facility/registry";
+import type { FacilityClock, FacilityView } from "./facility/types";
+import { specKey, type FacilitySpec } from "./facilityspec";
 import {
   ROOM_PX_H,
   ROOM_PX_W,
@@ -31,6 +34,10 @@ export interface SceneEvents {
   /** WebGL 畫面已遺失（手機回前景時常見）：請上層銷毀這個場景並重建 */
   onLost?(): void;
 }
+
+/** 設施樓層：頂部 HUD 與底部設施列各留的高度（和 scene 其他地方的 56 一致） */
+const FAC_TOP = 56;
+const FAC_BAR = 64;
 
 const FLAG_ICON: Record<ShopFlag, IconKey> = {
   stockout: "box",
@@ -76,6 +83,13 @@ export class StageScene {
   private markerLayer = new Container();
   private selectSprite = new Sprite();
   private night = new Graphics();
+  /** 設施樓層（停車場、影城…）：沒有店面格，直接在這個場景裡換成設施地圖，不另開 Application */
+  private facWorld = new Container();
+  private facBg = new Graphics();
+  private facDyn = new Graphics();
+  private facView: FacilityView | null = null;
+  private facKey = "";
+  private facActive = false;
   private lightLayer = new Container();
   private fx = new WeatherFx();
   private weather: Weather = { kind: "clear", temp: 20 };
@@ -159,7 +173,9 @@ export class StageScene {
     this.selectSprite.texture = getSelectTexture();
     this.selectSprite.visible = false;
     this.selectSprite.tint = 0xffe29a;
-    app.stage.addChild(this.world, this.labels);
+    this.facWorld.addChild(this.facBg, this.facDyn);
+    this.facWorld.visible = false;
+    app.stage.addChild(this.world, this.labels, this.facWorld);
 
     app.ticker.add((t) => this.tick(t.deltaMS / 1000));
     // 分頁在背景時停掉 ticker（省電）；回來時 start() 會重設時間基準，不會一次補一大段
@@ -254,6 +270,68 @@ export class StageScene {
     this.buildDynamic();
   }
 
+  /**
+   * 切到設施樓層（spec）或回到商業樓層（null）。設施地圖畫在同一個 Application 裡，
+   * 換樓層就是換內容；不要為設施另開 Pixi Application（批次物件池全域共用，銷毀會弄壞這個場景）。
+   */
+  setFacility(spec: FacilitySpec | null): void {
+    if (!this.app) return;
+    if (!spec) {
+      if (!this.facActive) return;
+      this.facActive = false;
+      this.facView = null;
+      this.facKey = "";
+      this.facBg.clear();
+      this.facDyn.clear();
+      this.facWorld.visible = false;
+      this.world.visible = true;
+      this.labels.visible = true;
+      this.fit();
+      return;
+    }
+    const key = specKey(spec);
+    if (this.facActive && key === this.facKey) return;
+    this.facActive = true;
+    this.facKey = key;
+    this.pointers.clear();
+    this.pinchDist = 0;
+    this.vel.x = this.vel.y = 0;
+    this.world.visible = false;
+    this.labels.visible = false;
+    this.facWorld.visible = true;
+    this.facBg.clear();
+    this.facDyn.clear();
+    this.facView = createFacilityView(spec, makeRng(0x5eed + key.length * 131 + key.charCodeAt(2) * 17), this.facClock());
+    this.facView.drawStatic(this.facBg);
+    this.fitFacility();
+  }
+
+  private facClock(): FacilityClock {
+    const { minute, open, close, weekend } = this.clock;
+    return { minute, open, close, weekend, flow: this.flow };
+  }
+
+  /** 設施地圖整數倍放大（像素圖才不會糊），放不下才縮小；置中在 HUD 與設施列之間 */
+  private fitFacility(): void {
+    if (!this.facView || !this.app) return;
+    const { w, h } = this.facView.size;
+    const vw = this.app.screen.width - this.insetR;
+    const vh = this.app.screen.height - this.insetB - FAC_TOP - FAC_BAR;
+    const raw = Math.max(0.1, Math.min(vw / w, vh / h));
+    const scale = raw >= 1 ? Math.floor(raw) : raw;
+    this.facWorld.scale.set(scale);
+    this.facWorld.position.set(Math.round((vw - w * scale) / 2), FAC_TOP + Math.round((vh - h * scale) / 2));
+  }
+
+  private tickFacility(dt: number): void {
+    if (!this.facView) return;
+    const c = this.facClock();
+    this.fitFacility();
+    this.facView.update(Math.min(dt, 0.1) * c.flow, c);
+    this.facDyn.clear();
+    this.facView.drawDynamic(this.facDyn, c);
+  }
+
   setCleaning(level: 0 | 1 | 2): void {
     this.cleaningLevel = level;
   }
@@ -300,7 +378,7 @@ export class StageScene {
   }
 
   zoomBy(factor: number): void {
-    if (!this.app) return;
+    if (!this.app || this.facActive) return;
     this.zoomAt(this.app.screen.width / 2, this.app.screen.height / 2, factor);
   }
 
@@ -327,6 +405,7 @@ export class StageScene {
   }
 
   fit(): void {
+    if (this.facActive) return this.fitFacility();
     if (!this.plan || !this.app) return;
     const vw = this.app.screen.width - this.insetR;
     const vh = this.app.screen.height - this.insetB - 56; // 56：頂部 HUD
@@ -613,6 +692,11 @@ export class StageScene {
 
   /** real：由 ticker 驅動（才量幀率）；debugAdvance 的快轉不算 */
   private tick(dt: number, real = true): void {
+    if (this.facActive) {
+      this.time += dt;
+      this.tickFacility(dt);
+      return;
+    }
     if (!this.plan || !this.crowd) return;
     this.time += dt;
     if (real) {
@@ -695,6 +779,7 @@ export class StageScene {
   // ───────── 攝影機與輸入 ─────────
 
   private applyCamera(): void {
+    if (this.facActive) return this.fitFacility();
     this.world.scale.set(this.zoom);
     this.world.position.set(Math.round(this.ox), Math.round(this.oy));
     this.updateLabels();
@@ -708,7 +793,7 @@ export class StageScene {
   }
 
   private clampCamera(): void {
-    if (!this.plan || !this.app) return;
+    if (this.facActive || !this.plan || !this.app) return;
     const vw = this.app.screen.width - this.insetR;
     const vh = this.app.screen.height - this.insetB;
     const mw = this.plan.width * TILE * this.zoom;
@@ -739,6 +824,7 @@ export class StageScene {
     };
 
     const down = (e: PointerEvent) => {
+      if (this.facActive) return;
       el.setPointerCapture(e.pointerId);
       this.pointers.set(e.pointerId, local(e));
       this.vel.x = this.vel.y = 0;
@@ -808,6 +894,7 @@ export class StageScene {
     const noMenu = (e: Event) => e.preventDefault();
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
+      if (this.facActive) return;
       const p = local(e);
       this.zoomAt(p.x, p.y, e.deltaY < 0 ? 1.12 : 1 / 1.12);
     };
