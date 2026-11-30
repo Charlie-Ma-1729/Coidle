@@ -4,6 +4,7 @@
 import {
   TENDER,
   checkBid,
+  ventureGradeHook,
   contractCostRatio,
   normalMarginOf,
   creditOf,
@@ -46,7 +47,7 @@ export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; p
   if (tender.kind !== spec.kind) return "這份標案不是這個事業能投的";
   const price = Math.round(Number(cmd.price));
   const groupAlreadyBid = Object.entries(ventures(s)).some(([k, o]) => k !== cmd.kind && !!o.tn?.bids[tender.id]);
-  const err = checkBid(v.tn, tender, price, { day, avgRevenue: baseRevenue(v), cash: walletOf(s, v), groupAlreadyBid });
+  const err = checkBid(v.tn, tender, price, { day, avgRevenue: baseRevenue(v), cash: walletOf(s, v), groupAlreadyBid, gradeOf: ventureGradeHook(cmd.kind, v) });
   if (err) return err;
   const book = (v.tn ??= emptyBook());
   const deposit = depositFor(price, tender.period);

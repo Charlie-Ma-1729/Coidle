@@ -172,3 +172,7 @@
 - 伺服器 `server/src/world/relations.ts`（`RelationService`，資料來自 `Repo.relationEvents/relationPartners`）；`NpcActor.relationOf` 讓 NPC 答應聯名的機率＝0.85＋`relationAcceptMod`（≥70 → +10%、≤30 → −10%，50 不變）。合資資格用 `meetsJointVenture`（≥60）；目前合資玩法尚未做，先備好。
 - API：`GET /api/malls/:id/world/relations`（集團成立初期繼承的關係偏離 50 的部分 ×0.8，10 真實天內回到 1.0）。畫面：集團首頁「🤝 往來」卡（`RelationCard.tsx`），只顯示標籤與數字。
 - 未做：標案信用小加成（僅合資）、關係值對玩家與玩家之間的邀約修正（真人無接受率可調）、「提前結束」事件尚無紀錄來源（`ended` 權重已定義）。
+
+### 標案入札資格掛鉤（2026-11-30）
+- 物流本來就有按區域審查的入札資格（A–D，`LogisticsExt.qual`），和標案通用的「各府縣履約實績等級」不能並存。做法：`BidCheckCtx.gradeOf` 讓事業提供自己的等級，**有掛鉤就取代通用等級**（`shared/src/game/tender/hooks.ts` 的 `ventureGradeHook`，目前只有物流，標案府縣都在近畿，對應物流區域 `kinki`）。伺服器 `tenderBid` 與事業頁的標案面板都用同一個掛鉤，畫面顯示的級別與投標檢查一致。
+- 還沒切換深度版的舊物流事業沒有 `deep.logistics`，仍走通用等級。其他事業之後要自己的資格，在 `ventureGradeHook` 加一個分支即可。

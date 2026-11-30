@@ -9,6 +9,7 @@ import {
   dayOfTick,
   depositFor,
   gradeFor,
+  ventureGradeHook,
   normalMarginOf,
   openOn,
   qualityOf,
@@ -37,7 +38,9 @@ export function TenderPanel({ s, v, vkey, kind }: { s: PublicMallState; v: GStat
   const day = dayOfTick(s.tick);
   const book = v.tn;
   // 能投的排前面，資格或上限不夠的排後面
-  const ctxOf = (t: Tender) => ({ day, avgRevenue: avgRevenue(v), cash: cashOf(s, v), groupAlreadyBid: groupBids(s, t.id, vkey) });
+  const hook = ventureGradeHook(vkey, v);
+  const gradeIn = (p: string) => hook?.(p) ?? gradeFor(book, p);
+  const ctxOf = (t: Tender) => ({ day, avgRevenue: avgRevenue(v), cash: cashOf(s, v), groupAlreadyBid: groupBids(s, t.id, vkey), gradeOf: hook });
   const open = openOn(day, kind)
     .filter((t) => !book?.bids[t.id])
     .map((t) => ({ t, ok: !checkBid(book, t, defaultPrice(v, t), ctxOf(t)) }))
@@ -45,15 +48,15 @@ export function TenderPanel({ s, v, vkey, kind }: { s: PublicMallState; v: GStat
     .map((x) => x.t);
   const prefs = ["osaka", "hyogo", "kyoto", "nara", "wakayama"];
   return (
-    <Card title="🏛️ 政府標案" right={<Chip tone="cyan">資格 大阪府 {gradeFor(book, "osaka")} 級</Chip>}>
+    <Card title="🏛️ 政府標案" right={<Chip tone="cyan">資格 大阪府 {gradeIn("osaka")} 級</Chip>}>
       <div class="stack">
         <p class="small dim">
           政府案由事業出面投標、集團背書（保證金從事業自己的現金出）。總合評価＝價格＋品質＋信用；對手是幾家一起投標的集團。合約收入有上限（合約合計 ≤ 事業日營收 {Math.round(TENDER.capShare * 100)}%），毛利比日常營運薄；不影響名錄排名與賽季分數。履約完成累積實績，各府縣各自升級。
         </p>
         <div class="row" style={{ flexWrap: "wrap", gap: 6 }}>
           {prefs.map((p) => (
-            <Chip key={p} tone={gradeFor(book, p) === "D" ? "dim" : "green"}>
-              {PREFECTURE_NAME[p] ?? p} {gradeFor(book, p)}・實績 {book?.done[p] ?? 0}
+            <Chip key={p} tone={gradeIn(p) === "D" ? "dim" : "green"}>
+              {PREFECTURE_NAME[p] ?? p} {gradeIn(p)}・實績 {book?.done[p] ?? 0}
             </Chip>
           ))}
           <Chip tone="dim">信用 {Math.round(creditOf(book))}</Chip>
@@ -129,7 +132,7 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
   const c = creditOf(book);
   const myScore = scoreOf(t.weights, price, t.budget, q, c);
   const rivalScores = t.rivals.map((r) => scoreOf(t.weights, Math.round(t.budget * r.priceRatio), t.budget, r.quality, r.credit));
-  const err = checkBid(book, t, price, { day, avgRevenue: avgRevenue(v), cash: cashOf(s, v), groupAlreadyBid: groupBids(s, t.id, vkey) });
+  const err = checkBid(book, t, price, { day, avgRevenue: avgRevenue(v), cash: cashOf(s, v), groupAlreadyBid: groupBids(s, t.id, vkey), gradeOf: ventureGradeHook(vkey, v) });
   const better = rivalScores.filter((x) => x >= myScore).length;
   const mg = contractMargin(price, t.budget, contractCostRatio(normalMarginOf(v.hist)));
   return (

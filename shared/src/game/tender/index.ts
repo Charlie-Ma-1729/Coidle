@@ -321,6 +321,8 @@ export interface BidCheckCtx {
   cash: number;
   /** 同集團其他事業已經對這份標案投標了 */
   groupAlreadyBid: boolean;
+  /** 事業自己的入札等級（物流等）；有值就取代通用的 gradeFor */
+  gradeOf?: (pref: string) => TenderGrade | undefined;
 }
 export const depositFor = (price: number, period: number): number => Math.round(price * period * TENDER.depositShare);
 
@@ -334,7 +336,8 @@ export function checkBid(book: TenderBook | undefined, tender: Tender, price: nu
   if (price > tender.budget) return `報價不能超過預算上限 ¥${tender.budget.toLocaleString("en-US")}`;
   if (price < Math.ceil(tender.budget * TENDER.floorRatio)) return `報價低於低價調查基準 ¥${Math.ceil(tender.budget * TENDER.floorRatio).toLocaleString("en-US")}，會被判定不適當`;
   const pref = tender.issuer.pref;
-  if (!gradeAtLeast(gradeFor(book, pref), tender.minGrade)) return `入札資格不足：這個案子要 ${tender.minGrade} 級以上，你在這個府縣目前是 ${gradeFor(book, pref)} 級`;
+  const grade = ctx.gradeOf?.(pref) ?? gradeFor(book, pref);
+  if (!gradeAtLeast(grade, tender.minGrade)) return `入札資格不足：這個案子要 ${tender.minGrade} 級以上，你在這個府縣目前是 ${grade} 級`;
   if (Object.keys(book?.bids ?? {}).length >= TENDER.maxOpenBids) return `同時最多投 ${TENDER.maxOpenBids} 件`;
   const active = (book?.contracts ?? []).reduce((a, c) => a + c.price, 0);
   if (ctx.avgRevenue <= 0) return "事業還沒有營運紀錄，無法投標";
