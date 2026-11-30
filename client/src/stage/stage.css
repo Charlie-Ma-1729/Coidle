@@ -350,13 +350,14 @@
 }
 
 /* ───── 設施樓層（停車場、影城）的面板 ───── */
-.st-facfloor { position: absolute; z-index: 8; left: 64px; right: 12px; top: 64px; bottom: calc(var(--st-dock-h) + 24px); overflow: hidden; display: grid; gap: 8px; grid-template-rows: minmax(150px, 1fr) auto; grid-template-columns: minmax(0, 1fr); background: #0a0e1d; border-radius: 6px; }
-.st-facbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; }
+/* 設施樓層：地圖畫在主場景裡（scene.ts 的 FAC_TOP／FAC_BAR 要和這裡的留白一致），下方一條設施列 */
+.st-faccover { position: absolute; inset: 0; z-index: 7; background: #0a0e1d; }
+.st-facbar { position: absolute; z-index: 8; left: 64px; right: 12px; bottom: calc(var(--st-dock-h) + 12px); display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; }
 .st-facmap { position: relative; min-width: 0; min-height: 0; background: #0a0e1d; border-radius: 4px; overflow: hidden; }
 .st-facmap canvas { position: absolute; inset: 0; image-rendering: pixelated; }
 .st-facinfo { max-height: 28vh; overflow: auto; }
-.st-facfloor h3 { font-size: 1rem; }
-@media (max-width: 720px) { .st-facfloor { left: 8px; right: 8px; } }
+.st-facbar h3 { font-size: 1rem; }
+@media (max-width: 720px) { .st-facbar { left: 8px; right: 8px; } }
 
 /* 「其他」大型設施清單：從樓層列旁彈出 */
 .st-floors-more { position: absolute; left: 64px; top: calc(var(--st-top-h) + 14px); z-index: 12; display: grid; gap: 4px; padding: 8px; min-width: 190px; max-height: calc(100% - var(--st-top-h) - var(--st-dock-h) - 60px); overflow-y: auto; }
