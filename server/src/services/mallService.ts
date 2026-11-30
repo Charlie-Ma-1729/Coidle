@@ -138,6 +138,7 @@ import { NpcActor } from "../world/npcActor";
 import { RelationService } from "../world/relations";
 import { JvService } from "../world/jv";
 import { VentureSaleService } from "../world/ventureSale";
+import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
 import { ServiceError } from "./errors";
 import { balanceRow } from "./balance";
@@ -399,6 +400,7 @@ export class MallService {
   readonly jv: JvService;
   /** 事業出售 */
   readonly sales: VentureSaleService;
+  readonly railLines: RailLineService;
   /** 股票市場：玩家用個人錢包買賣虛構集團的股票（和商場無關） */
   readonly market: MarketService;
   private lastSnapshotDay = -1;
@@ -497,6 +499,21 @@ export class MallService {
       },
       this.relations,
       (id) => this.repo.mallById(id)?.name ?? "買方",
+    );
+    this.railLines = new RailLineService(
+      repo,
+      now,
+      {
+        peek: (id) => this.sync(id),
+        mutate: (id, fn) => this.mutate(id, fn),
+        deliver: (id) => {
+          this.sync(id);
+        },
+        assertCanInteract: (id) => this.assertCanInteract(id),
+        related: (a, b) => this.related(a, b),
+        assertInWorld: (id) => this.assertInWorld(id),
+      },
+      (id) => this.repo.mallById(id)?.name ?? "某集團",
     );
   }
 

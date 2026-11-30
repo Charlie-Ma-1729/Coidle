@@ -1,7 +1,7 @@
 // 私鐵與沿線（階段 5 ①）：蓋區間、設車站、買編成，通車後載通勤客與行楽客；站前導流契約讓商場多一點客流（有上限）。
 // 設計見 docs/venture-rail.md。規格是純函式（給 spec.day 用）；施工佇列與動作在 server/src/sim/deep/rail.ts。
 import { calendarDay } from "./calendar";
-import type { RailNetState, RailQueueItem } from "./railNet";
+import { railLineDemand, type RailNetState, type RailQueueItem } from "./railLines";
 import { priceFactor } from "./facilityOps";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState, type VentureSpec } from "./ventureKit";
 
@@ -40,7 +40,7 @@ export const RAIL = {
 } as const;
 
 export interface RailDeep extends RailNetState {
-  /** 施工中的案子：資產種類、完工日（遊戲日序）、開工日；區間帶 route、車站帶 node（路網見 railNet.ts） */
+  /** 施工中的案子：資產種類、完工日（遊戲日序）、開工日；車站帶 node（路線與路網見 railLines.ts） */
   queue?: RailQueueItem[];
   /** 班次密度 1 疏／2 標準／3 密（預設 2） */
   service?: 1 | 2 | 3;
@@ -80,7 +80,7 @@ export function railDay(v: GState, c: GCtx): GDay {
   const suspended = storm >= 6;
   const pf = priceFactor(Math.min(priceOf(v, "fare"), RAIL.fareCap));
   const price = Math.min(priceOf(v, "fare"), RAIL.fareCap);
-  const scale = scaleOf(c);
+  const scale = scaleOf(c) * railLineDemand(v); // 路線需求倍率：沿線人口與市況（railLines.ts）
   const commuters = running ? commuterBase(stations, tracks) * (off ? 0.4 : 1) * (rain >= 8 ? 0.95 : 1) * scale * pf : 0;
   const leisure = running ? stations * RAIL.leisurePerStation * leisureSeason(c.day) * (off ? 1.6 : 0.6) * (rain >= 8 ? 0.6 : 1) * scale * pf : 0;
   const cap = running && !suspended ? capacityOf(trains, tracks, service) : 0;

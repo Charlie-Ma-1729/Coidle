@@ -501,6 +501,15 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX idx_vsale_seller ON venture_sales (seller_mall, status);
   CREATE INDEX idx_vsale_buyer ON venture_sales (buyer_mall, status);
   `,
+  // 私鐵路線登記：每條路線全服只有一個經營的事業（主鍵＝路線代號）；事業被撤退／解散後登記變舊，下次有人申請時才清掉
+  `
+  CREATE TABLE rail_lines (
+    line_id TEXT PRIMARY KEY,
+    mall_id INTEGER NOT NULL,
+    vkey TEXT NOT NULL,
+    since INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {

@@ -710,6 +710,18 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, `調了 ${r.sent} 份貨給友好商場${r.rescue ? "（缺貨救援）" : ""}`);
     return r;
   });
+  // ── 私鐵路線（誰在經營、領營業許可）
+  app.get("/api/malls/:id/world/rail-lines", async (req) => {
+    const { mallId } = memberOf(req, req.params);
+    return { lines: service.railLines.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/rail-lines", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const lines = service.railLines.claim(mallId, str(b.vkey, "vkey", 2, 30), str(b.line, "line", 2, 30));
+    service.logWorld(mallId, user.display_name, `取得了私鐵路線「${str(b.line, "line", 2, 30)}」的營業許可`);
+    return { lines };
+  });
   // ── 合資事業
   const jidOf = (params: unknown): number => Number((params as { jid: string }).jid);
   app.get("/api/malls/:id/world/jv", async (req) => {

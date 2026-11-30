@@ -1,8 +1,10 @@
 // 私鐵（rail）的專屬畫面：沿線動態場景＋工程與營運面板。規則見 shared/src/game/rail.ts；設計見 docs/venture-rail.md。
-import { calendarDay, dayOfTick, dayWeather, railOf, RAIL, RAIL_ROUTES, RAIL_ROUTE_IDS, railCanExtend, railNetOf, railPlannedSegs, RAIL_NODE_BY_ID as NODE_BY_ID, timeInfo, assetOf } from "@coidle/shared";
+import { calendarDay, dayOfTick, dayWeather, railOf, RAIL, RAIL_LINE_BY_ID, railCanExtend, railNetOf, railPlannedSegs, RAIL_NODE_BY_ID as NODE_BY_ID, timeInfo, assetOf, type RailLineView } from "@coidle/shared";
+import { useEffect, useState } from "preact/hooks";
+import { api } from "../../api";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
-import { run } from "../../store";
+import { errMsg, mallId, run, toast } from "../../store";
 import type { DeepSceneProps } from "./index";
 import { RailMap } from "./RailMap";
 import { RailStageView } from "./RailStageView";
@@ -33,7 +35,30 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
   const net = railNetOf(v);
   const mapQueue = queue.map((q) => ({ ...q, progress: Math.max(0, Math.min(1, (today - q.start) / Math.max(1, q.due - q.start))) }));
   const plan = railPlannedSegs(v);
-  const buildOnMap = (asset: "tracks" | "stations", args: { route?: string; node?: string }, ok: string): void => void act("build", { asset, ...args }, ok);
+  const buildOnMap = (asset: "tracks" | "stations", args: { node?: string }, ok: string): void => void act("build", { asset, ...args }, ok);
+  const id = mallId.value;
+  const [lines, setLines] = useState<RailLineView[]>([]);
+  const [claiming, setClaiming] = useState(false);
+  const reload = (): void => {
+    if (id !== null) api.railLines(id).then((r) => setLines(r.lines), () => undefined);
+  };
+  useEffect(reload, [id, net.line, s.tick > 0 ? Math.floor(s.tick / 288) : 0]);
+  const claim = (line: string): void => {
+    if (id === null || claiming) return;
+    setClaiming(true);
+    api.railClaim(id, vkey, line).then(
+      (r) => {
+        setLines(r.lines);
+        toast(`已取得${RAIL_LINE_BY_ID[line]?.name ?? line}的營業許可`, "ok");
+        setClaiming(false);
+      },
+      (e) => {
+        toast(errMsg(e), "error");
+        setClaiming(false);
+      },
+    );
+  };
+  const lineDef = net.line ? RAIL_LINE_BY_ID[net.line] : undefined;
   const serv = st.service ?? 2;
   const contract = st.contract ?? 0;
   const running = assetOf(v, "tracks") > 0 && assetOf(v, "stations") >= 2 && assetOf(v, "trains") > 0;
@@ -41,7 +66,7 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
   return (
     <>
       <Card title="🗺️ 路線圖" right={<Chip tone={running ? (input.suspended ? "red" : "green") : "dim"}>{running ? (input.suspended ? "颱風停駛" : "營運中") : "尚未通車"}</Chip>}>
-        <RailMap input={{ stage: input, net, queue: mapQueue }} eventSeq={today} build={buildOnMap} lock={lock} />
+        <RailMap input={{ stage: input, net, queue: mapQueue, lines }} eventSeq={today} build={buildOnMap} lock={lock} claim={claim} claiming={claiming} />
       </Card>
       <Card title="🚃 沿線實景" right={<Chip tone={running ? (input.suspended ? "red" : "green") : "dim"}>{running ? (input.suspended ? "颱風停駛" : "營運中") : "尚未通車"}</Chip>}>
         <div class="stack">
@@ -77,16 +102,14 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
                   <b>{ASSET_NAMES[id]}</b>　已通車 {have(id)}／施工中 {queue.filter((q) => q.asset === id).length}／上限 {maxOf(id)}　工期 {RAIL.buildDays[id]} 天
                 </span>
                 {id === "tracks" ? (
-                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                    {RAIL_ROUTE_IDS.map((r) => {
-                      const why = err ?? railCanExtend(r, net.segs, plan);
-                      return (
-                        <Btn key={r} small kind="primary" disabled={!!why} onClick={() => act("build", { asset: "tracks", route: r }, `已發包${RAIL_ROUTES[r].name}的區間`)}>
-                          {why ? `${RAIL_ROUTES[r].name}：${why}` : `延伸${RAIL_ROUTES[r].name}（${net.segs[r]}／${RAIL_ROUTES[r].maxSegs}）${money(COSTS.tracks!)}`}
-                        </Btn>
-                      );
-                    })}
-                  </div>
+                  (() => {
+                    const why = err ?? railCanExtend(net.line, plan);
+                    return (
+                      <Btn small kind="primary" disabled={!!why} onClick={() => act("build", { asset: "tracks" }, `已發包${lineDef?.name ?? ""}的區間`)}>
+                        {why ?? `延伸${lineDef!.name}（${net.segs}／${lineDef!.nodes.length - 1}）${money(COSTS.tracks!)}`}
+                      </Btn>
+                    );
+                  })()
                 ) : (
                   <Btn small kind="primary" disabled={!!err} onClick={() => act("build", { asset: id }, `已發包${ASSET_NAMES[id]}`)}>
                     {err ?? `${id === "stations" ? "自動選址設站" : "發包"} ${money(COSTS[id]!)}`}
@@ -102,7 +125,7 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
                 <div key={q.id} class="row" style={{ justifyContent: "space-between", gap: 8 }}>
                   <span class="small">
                     {ASSET_NAMES[q.asset]}
-                    {q.asset === "tracks" ? `（${RAIL_ROUTES[q.route ?? "a"].name}）` : q.node ? `（${NODE_BY_ID[q.node]?.name ?? q.node}）` : ""}　剩 {Math.max(0, q.due - today)} 天完工
+                    {q.asset === "tracks" ? `（${lineDef?.name ?? ""}）` : q.node ? `（${NODE_BY_ID[q.node]?.name ?? q.node}）` : ""}　剩 {Math.max(0, q.due - today)} 天完工
                   </span>
                   <Btn small kind="ghost" onClick={() => act("cancelBuild", { id: q.id }, "已中止，退 50% 工程款")}>
                     中止（退 50%）

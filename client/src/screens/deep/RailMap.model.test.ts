@@ -1,64 +1,85 @@
 import { describe, expect, it } from "vitest";
-import type { RailNet } from "@coidle/shared";
-import { actionOf, mapLinks, mapPins, nodesOf, plannedOf, stationShares, viewOf, type MapInput, type MapQueueItem } from "./RailMap.model";
+import { RAIL_LINES, type RailLineView, type RailNet } from "@coidle/shared";
+import { actionOf, allView, backgroundLinks, lineView, mapLinks, mapPins, nodesOf, ownerText, pickLinks, pickPins, plannedOf, stationShares, viewOf, type MapInput, type MapQueueItem } from "./RailMap.model";
 import type { StageInput } from "./RailStage.sim";
 
 const stage: StageInput = { day: 10, minute: 600, weather: "clear", tracks: 3, stations: 4, trains: 4, building: [], service: 2, contract: 0, riders: 1000, util: 0.6, suspended: false, event: false };
-const net = (segs: Partial<RailNet["segs"]>, stations: string[]): RailNet => ({ segs: { a: 0, b: 0, c: 0, ...segs }, stations });
-const input = (n: RailNet, queue: MapQueueItem[] = [], over: Partial<StageInput> = {}): MapInput => ({ stage: { ...stage, ...over }, net: n, queue });
+const net = (segs: number, stations: string[], line: string | null = "kotou"): RailNet => ({ line, segs, stations });
+const input = (n: RailNet, queue: MapQueueItem[] = [], over: Partial<StageInput> = {}, lines: RailLineView[] = []): MapInput => ({ stage: { ...stage, ...over }, net: n, queue, lines });
 const q = (x: Partial<MapQueueItem> & Pick<MapQueueItem, "asset">): MapQueueItem => ({ id: "q", start: 0, due: 10, progress: 0.4, ...x });
 
-describe("私鐵路網圖模型", () => {
-  it("剛開始只有起點湊町與下一個延伸候補", () => {
-    const n = nodesOf(net({}, []), []);
-    expect(n.map((x) => [x.id, x.kind])).toEqual([["a0", "junction"], ["a1", "candidate"]]);
+describe("私鐵路網圖模型：單線", () => {
+  it("沒有路線時沒有節點；剛領許可只有起點與下一個延伸候補", () => {
+    expect(nodesOf(net(0, [], null), [])).toEqual([]);
+    const n = nodesOf(net(0, []), []);
+    expect(n.slice(0, 3).map((x) => [x.id, x.kind])).toEqual([["kotou.0", "junction"], ["kotou.1", "candidate"], ["kotou.2", "future"]]);
     expect(actionOf(n[0])).toEqual({ kind: "station" });
-    expect(actionOf(n[1])).toEqual({ kind: "extend", route: "a" });
+    expect(actionOf(n[1])).toEqual({ kind: "extend" });
+    expect(actionOf(n[2])).toBeNull();
   });
-  it("昭和橋通車後才出現生駒線的候補；梅北通車後才出現臨海線的候補", () => {
-    const ids = (s: Partial<RailNet["segs"]>) => nodesOf(net(s, ["a0"]), []).filter((x) => x.kind === "candidate").map((x) => x.id);
-    expect(ids({ a: 1 })).toEqual(["a2", "b1"]);
-    expect(ids({ a: 2 })).toEqual(["a3", "b1", "c1"]);
+  it("車站、施工中的車站、施工中的區間都算進節點狀態", () => {
+    const n = nodesOf(net(2, ["kotou.0"]), [q({ asset: "stations", node: "kotou.2" }), q({ asset: "tracks" })]);
+    expect(n.slice(0, 5).map((x) => x.kind)).toEqual(["station", "junction", "building", "junction", "candidate"]);
+    expect(n[0]!.rank).toBe(0);
+    expect(plannedOf(net(2, []), [q({ asset: "tracks" }), q({ asset: "stations" })])).toBe(3);
   });
-  it("營運車站、施工中的車站、經過的點各自分類；施工中的區間算進可到達", () => {
-    const n = nodesOf(net({ a: 2, b: 1 }, ["a0", "a2", "b1"]), [q({ asset: "stations", node: "a1" }), q({ asset: "tracks", route: "c" })]);
-    const kind = (id: string) => n.find((x) => x.id === id)?.kind;
-    expect(kind("a0")).toBe("station");
-    expect(kind("a1")).toBe("building");
-    expect(kind("b1")).toBe("station");
-    expect(kind("c1")).toBe("junction"); // 臨海線的區間在施工中
-    expect(kind("a4")).toBeUndefined();
-    expect(plannedOf(net({ a: 2 }, []), [q({ asset: "tracks" })]).a).toBe(3);
+  it("蓋到終點就沒有延伸候補", () => {
+    const n = nodesOf(net(8, []), []);
+    expect(n.some((x) => x.kind === "candidate")).toBe(false);
   });
-  it("區間連線：通車的實線有列車、施工中的虛線帶進度；分支從接點出發", () => {
-    const m = input(net({ a: 2, b: 1 }, ["a0", "a2"]), [q({ asset: "tracks", route: "b" })]);
+  it("圖釘與連線：營運區間有列車、施工中是虛線、契約連到最近的車站", () => {
+    const m = input(net(2, ["kotou.0", "kotou.2"]), [q({ asset: "tracks" })], { contract: 1 });
     const nodes = nodesOf(m.net, m.queue);
+    const pins = mapPins(m, nodes, { sel: null });
+    expect(pins.filter((p) => p.icon === "station")).toHaveLength(2);
+    expect(pins.find((p) => p.id === "mall")).toBeTruthy();
     const links = mapLinks(m, nodes);
-    expect(links.filter((l) => l.mover === "train").map((l) => l.id).sort()).toEqual(["seg:a1", "seg:a2", "seg:b1"]);
-    const b1 = links.find((l) => l.id === "seg:b1")!;
-    expect(b1.from).toBe("node:a1");
-    const b2 = links.find((l) => l.id === "seg:b2")!;
-    expect(b2.dashed).toBe(true);
-    expect(b2.label).toBe("施工 40%");
-    const ids = new Set(mapPins(m, nodes, {}).map((p) => p.id));
-    for (const l of links) {
-      expect(ids.has(l.from as string)).toBe(true);
-      expect(ids.has(l.to as string)).toBe(true);
-    }
+    expect(links.filter((l) => l.id.startsWith("seg:") && l.mover === "train")).toHaveLength(2);
+    expect(links.find((l) => l.id === "seg:3")).toMatchObject({ dashed: true, label: "施工 40%" });
+    expect(links.find((l) => l.id === "contract")).toBeTruthy();
+    expect(mapLinks(input(net(0, [], null)), [])).toEqual([]);
   });
-  it("颱風停駛時列車不動、轉警示色；契約連線連到離商場最近的車站", () => {
-    const m = input(net({ a: 2 }, ["a0", "a1", "a2"]), [], { suspended: true, contract: 1 });
-    const links = mapLinks(m, nodesOf(m.net, m.queue));
-    expect(links.filter((l) => l.mover === "train").every((l) => l.speed === 0 && l.state === "warn")).toBe(true);
-    expect(links.find((l) => l.id === "contract")!.to).toBe("node:a1");
-    expect(mapLinks(input(net({ a: 2 }, ["a0"])), nodesOf(net({ a: 2 }, ["a0"]), [])).some((l) => l.id === "contract")).toBe(false);
+  it("停駛時列車不動；載客依車站遞減分配", () => {
+    const m = input(net(1, ["kotou.0"]), [], { suspended: true });
+    expect(mapLinks(m, nodesOf(m.net, m.queue))[0]!.speed).toBe(0);
+    const sh = stationShares(1000, 3);
+    expect(sh[0]!).toBeGreaterThan(sh[1]!);
+    expect(sh.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(998);
+    expect(stationShares(10, 0)).toEqual([]);
   });
-  it("視角：路網越大放得越小；客流分配加總回到載客量", () => {
-    const small = viewOf(nodesOf(net({ a: 1 }, ["a0"]), []));
-    const big = viewOf(nodesOf(net({ a: 8, b: 5, c: 5 }, ["a0"]), []));
-    expect(small.zoom).toBeGreaterThan(big.zoom);
-    const s = stationShares(1000, 4);
-    expect(Math.abs(s.reduce((a, b) => a + b, 0) - 1000)).toBeLessThanOrEqual(2);
-    expect(s[0]).toBeGreaterThan(s[3]!);
+  it("視角框住整條線；全部路線的視角涵蓋所有節點", () => {
+    const v1 = lineView(RAIL_LINES[0]!);
+    expect(v1.zoom).toBeGreaterThan(1);
+    const all = allView();
+    expect(all.zoom).toBeLessThan(v1.zoom);
+    const one = viewOf([{ lon: 135, lat: 35 }]);
+    expect(one.zoom).toBeLessThanOrEqual(55);
+  });
+});
+
+describe("私鐵路網圖模型：選線", () => {
+  const lines: RailLineView[] = [
+    { id: "kotou", segs: 3, owner: { kind: "group", name: "甲集團", mine: false, vkey: "rail" } },
+    { id: "ikoma", segs: 2, owner: { kind: "group", name: "乙集團", partner: "丙集團" } },
+  ];
+  it("每條路線每個節點一顆圖釘、每段區間一條連線；選中的線高亮", () => {
+    const pins = pickPins(lines, "umikaze");
+    expect(pins).toHaveLength(RAIL_LINES.length * 2); // 只畫起點與終點
+    expect(pins.filter((p) => p.label).length).toBe(RAIL_LINES.length); // 每條線只在起點標線名
+    const ls = pickLinks(lines, "umikaze");
+    expect(ls).toHaveLength(RAIL_LINES.reduce((n, l) => n + l.nodes.length - 1, 0));
+    expect(new Set(ls.map((l) => l.id)).size).toBe(ls.length);
+  });
+  it("經營者文字：上市／集團／合資／空線", () => {
+    const by = (id: string) => RAIL_LINES.find((l) => l.id === id)!;
+    expect(ownerText(undefined, by("hokurei_main"))).toMatch(/北嶺鉄道グループ.*上市/);
+    expect(ownerText(lines[0], by("kotou"))).toBe("甲集團");
+    expect(ownerText(lines[1], by("ikoma"))).toBe("乙集團 × 丙集團（合資）");
+    expect(ownerText(undefined, by("umikaze"))).toBe("空線");
+  });
+  it("單線畫面的背景：不重複畫自己的線，其他線都在", () => {
+    const bg = backgroundLinks(lines, "kotou");
+    expect(bg.some((l) => l.id.startsWith("bg:kotou:"))).toBe(false);
+    expect(bg.some((l) => l.id.startsWith("bg:hokurei_main:"))).toBe(true);
   });
 });

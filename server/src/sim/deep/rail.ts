@@ -1,11 +1,11 @@
-// rail（私鐵與沿線）的深度模擬：施工佇列、路網（哪條線蓋到哪、哪個節點設站）、班次與導流契約的動作。
-// 規則與每日營收在 shared/src/game/rail.ts（spec.day，純函式）；路網在 shared/src/game/railNet.ts。
+// rail（私鐵與沿線）的深度模擬：施工佇列、單一路線的路網（蓋到第幾段、哪些節點設站）、班次與導流契約的動作。
+// 規則與每日營收在 shared/src/game/rail.ts（spec.day，純函式）；路線目錄在 shared/src/game/railLines.ts。
+// 路線的營業許可（全服每條線只有一家）由 server/src/world/railLines.ts 的服務登記，成功後呼叫這裡的 grantLicense 寫進事業。
 // 錢一律走 wallet；工程款發包時一次付清（退場只退 50%）；颱風日工期順延一天。
 import {
   ALL_VENTURE_BY_KIND,
   RAIL,
-  RAIL_ROUTES,
-  RAIL_ROUTE_IDS,
+  RAIL_LINE_BY_ID,
   SPECS,
   parseRailNode,
   railCanExtend,
@@ -18,7 +18,6 @@ import {
   type GState,
   type MallState,
   type RailDeep,
-  type RailRouteId,
 } from "@coidle/shared";
 import { addLog } from "../state";
 import { pay, walletOf } from "../wallet";
@@ -35,13 +34,13 @@ const railOf = (v: GState): RailDeep => {
   return (v.deep.rail ??= {}) as RailDeep;
 };
 
-/** 舊存檔第一次動到路網時，把推出來的 segs／nodes 寫進狀態（之後才會精確追蹤） */
+/** 把推出來的 segs／nodes 寫進狀態（舊存檔第一次動到路網時）；segs 一律存成數字 */
 function materialize(v: GState): void {
   const st = railOf(v);
-  if (st.segs && st.nodes) return;
+  if (typeof st.segs === "number" && st.nodes) return;
   const net = railNetOf(v);
-  st.segs ??= { ...net.segs };
-  st.nodes ??= [...net.stations];
+  st.segs = net.segs;
+  st.nodes = [...net.stations];
 }
 
 /** 現有＋施工中的數量 */
@@ -50,15 +49,40 @@ function planned(v: GState, a: Asset): number {
   return (v.assets[a] ?? 0) + q;
 }
 
+/** 這個事業能不能取得這條線的營業許可（登記由 world 服務做）：回傳不能的理由；fee＝許可費 */
+export function licenseBlocker(s: MallState, v: GState, lineId: string): Err {
+  const def = RAIL_LINE_BY_ID[lineId];
+  if (!def) return "沒有這條路線";
+  if (def.listed) return `${def.name}已經由上市的${def.listed.company}經營`;
+  if (railOf(v).line) return "這個事業已經有路線了（一個事業只經營一條線）";
+  if ((v.assets.tracks ?? 0) > def.nodes.length - 1) return "事業現有的區間比這條線還長，換一條更長的線";
+  if ((v.assets.stations ?? 0) > def.nodes.length) return "事業現有的車站比這條線的節點還多，換一條更長的線";
+  if (walletOf(s, v) < def.license) return `資金不足（許可費 ${money(def.license)}）`;
+  return null;
+}
+
+/** 領許可：付許可費（系統回收）、記下路線。舊存檔既有的區間與車站接到這條線的起點。 */
+export function grantLicense(s: MallState, v: GState, lineId: string): void {
+  const def = RAIL_LINE_BY_ID[lineId]!;
+  const net = railNetOf(v); // 領許可前先看舊資料（舊存檔的區間數與車站）
+  const st = railOf(v);
+  pay(s, v, def.license);
+  s.today.fixed += def.license;
+  v.profit -= def.license;
+  st.line = lineId;
+  st.segs = Math.min(net.segs, def.nodes.length - 1);
+  st.nodes = net.line === null ? net.stations.map((id) => `${lineId}.${id.split(".")[1]}`) : [];
+  addLog(s, "build", `🚃 「${v.name ?? ALL_VENTURE_BY_KIND.rail!.name}」取得了「${def.name}」的營業許可。`);
+}
+
 export interface BuildOpts {
-  route?: string;
   node?: string;
 }
 
 /**
  * 發包施工：先檢查數量上限（等級、編成≤區間×2）與同時施工上限，付款後排進佇列。
- * 區間要指定路線（預設湖東線 a）：要先接得到接點、沒到終點；車站要指定節點（沒指定就挑第一個接得到的空節點）：
- * 節點要接得到（含施工中的區間）、還沒有車站、也沒有別件工程在蓋它。
+ * 區間：沿著這條線從起點一段段往下蓋，要先領到路線許可、沒到終點。
+ * 車站：要指定節點（沒指定就挑第一個接得到的空節點）：節點要接得到（含施工中的區間）、還沒有車站、也沒有別件工程在蓋它。
  */
 export function buildProject(s: MallState, v: GState, asset: string, day: number, opts: BuildOpts = {}): Err {
   if (!ASSETS.includes(asset as Asset)) return "沒有這種工程";
@@ -69,28 +93,26 @@ export function buildProject(s: MallState, v: GState, asset: string, day: number
   const have = planned(v, a);
   if (have >= def.max(s.level)) return `以現在的規模，${def.name}最多 ${def.max(s.level)} ${def.unit}`;
   if (a === "trains" && have + 1 > planned(v, "tracks") * 2) return "編成最多是區間的兩倍：先蓋區間";
-  let route: RailRouteId | undefined;
-  let node: string | undefined;
   const net = railNetOf(v);
   const plan = railPlannedSegs(v);
+  let node: string | undefined;
   if (a === "tracks") {
-    route = (opts.route ?? "a") as RailRouteId;
-    if (!RAIL_ROUTE_IDS.includes(route)) return "沒有這條路線";
-    const why = railCanExtend(route, net.segs, plan);
+    const why = railCanExtend(st.line ?? null, plan);
     if (why) return why;
   } else if (a === "stations") {
+    if (!st.line) return "還沒取得路線的營業許可";
     const taken = [...net.stations, ...(st.queue ?? []).filter((q) => q.asset === "stations" && q.node).map((q) => q.node!)];
-    node = opts.node ?? railFirstFreeNode(plan, taken) ?? undefined;
+    node = opts.node ?? railFirstFreeNode(st.line, plan, taken) ?? undefined;
     if (!node || !parseRailNode(node)) return "沒有這個節點";
-    if (!railNodeReachable(node, plan)) return "這個節點還沒有軌道連到：先蓋區間";
+    if (!railNodeReachable(node, st.line, plan)) return "這個節點還沒有軌道連到：先蓋區間";
     if (taken.includes(node)) return "這個節點已經有車站了";
   }
   if (walletOf(s, v) < def.cost) return `資金不足（工程款 ${money(def.cost)}）`;
-  materialize(v);
+  if (st.line) materialize(v);
   pay(s, v, def.cost);
   s.today.fixed += def.cost;
   v.profit -= def.cost;
-  (st.queue ??= []).push({ id: `${a}${day}${st.queue.length}`, asset: a, start: day, due: day + RAIL.buildDays[a]!, ...(route ? { route } : {}), ...(node ? { node } : {}) });
+  (st.queue ??= []).push({ id: `${a}${day}${st.queue.length}`, asset: a, start: day, due: day + RAIL.buildDays[a]!, ...(node ? { node } : {}) });
   return null;
 }
 
@@ -107,16 +129,16 @@ export function cancelProject(s: MallState, v: GState, id: string): Err {
   return null;
 }
 
-/** 完工：資產數量＋路網（區間算進該線、車站記下節點） */
+/** 完工：資產數量＋路網（區間數、車站記下節點） */
 function complete(v: GState, p: NonNullable<RailDeep["queue"]>[number]): void {
-  materialize(v);
   const st = railOf(v);
-  if (p.asset === "tracks") {
-    const r = p.route ?? "a";
-    st.segs![r] = (st.segs![r] ?? 0) + 1;
-  } else if (p.asset === "stations") {
-    const node = p.node ?? railFirstFreeNode(railPlannedSegs(v), st.nodes!) ?? undefined;
-    if (node && !st.nodes!.includes(node)) st.nodes!.push(node);
+  if (st.line) {
+    materialize(v);
+    if (p.asset === "tracks") st.segs = (st.segs ?? 0) + 1;
+    else if (p.asset === "stations") {
+      const node = p.node ?? railFirstFreeNode(st.line, railPlannedSegs(v), st.nodes!) ?? undefined;
+      if (node && !st.nodes!.includes(node)) st.nodes!.push(node);
+    }
   }
   v.assets[p.asset] = (v.assets[p.asset] ?? 0) + 1;
 }
@@ -124,7 +146,7 @@ function complete(v: GState, p: NonNullable<RailDeep["queue"]>[number]): void {
 export const railSim: DeepSim = {
   init(_s, v) {
     v.deep ??= {};
-    v.deep.rail = { service: 2, contract: 0, queue: [], segs: { a: 0, b: 0, c: 0 }, nodes: [] } satisfies RailDeep;
+    v.deep.rail = { service: 2, contract: 0, queue: [] } satisfies RailDeep;
   },
   daily(s, v, _key, c: GCtx, base: GDay): GDay {
     const st = railOf(v);
@@ -134,8 +156,7 @@ export const railSim: DeepSim = {
       if (c.day >= p.due) {
         st.queue = st.queue!.filter((x) => x !== p);
         complete(v, p);
-        const where = p.asset === "tracks" ? `（${RAIL_ROUTES[p.route ?? "a"].name}）` : "";
-        addLog(s, "build", `🚃 「${v.name ?? ALL_VENTURE_BY_KIND.rail!.name}」的${specAsset(p.asset).name}${where}完工了。`);
+        addLog(s, "build", `🚃 「${v.name ?? ALL_VENTURE_BY_KIND.rail!.name}」的${specAsset(p.asset).name}完工了。`);
       }
     }
     return base;
@@ -144,7 +165,7 @@ export const railSim: DeepSim = {
     const st = railOf(v);
     switch (action) {
       case "build":
-        return buildProject(s, v, String(args.asset), day, { route: args.route === undefined ? undefined : String(args.route), node: args.node === undefined ? undefined : String(args.node) });
+        return buildProject(s, v, String(args.asset), day, { node: args.node === undefined ? undefined : String(args.node) });
       case "cancelBuild":
         return cancelProject(s, v, String(args.id));
       case "setService": {

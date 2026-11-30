@@ -43,6 +43,7 @@ export function saleBlocker(s: MallState, key: string): string | null {
   if (!v || !SPECS[kindOf(key)]) return "沒有這個事業";
   if (!s.group || !groupMode(s)) return "要有分配制集團才能出售事業";
   if (v.jv) return "合資事業要先解散合資才能出售";
+  if (kindOf(key) === "rail" && (v.deep?.rail as { line?: string } | undefined)?.line) return "私鐵路線的營業許可不能轉讓（要退出就撤退事業）";
   if (v.tn && (v.tn.contracts.length > 0 || Object.keys(v.tn.bids).length > 0)) return "還有履約中的標案合約或投標中的案子，不能出售";
   if (Object.values(s.group.tj?.bids ?? {}).some((b) => key in b.shares)) return "這個事業還在共同企業體的投標裡，不能出售";
   if (v.rv?.plan) return "這個事業有待決定的改善計畫，先決定再說";

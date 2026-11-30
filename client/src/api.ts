@@ -1,6 +1,7 @@
 import type {
   ActivityEntry,
   JvView,
+  RailLineView,
   SaleView,
   EventDef,
   RegularDef,
@@ -116,6 +117,8 @@ export const api = {
   alliances: (id: number) => request<{ alliances: AllianceView[]; related?: string[] }>("GET", `/api/malls/${id}/world/alliances`),
   relations: (id: number) =>
     request<{ relations: { key: string; name: string; value: number; label: string; jointVenture: boolean }[]; scale: number; grouped: boolean }>("GET", `/api/malls/${id}/world/relations`),
+  railLines: (id: number) => request<{ lines: RailLineView[] }>("GET", `/api/malls/${id}/world/rail-lines`),
+  railClaim: (id: number, vkey: string, line: string) => request<{ lines: RailLineView[] }>("POST", `/api/malls/${id}/world/rail-lines`, { vkey, line }),
   jvDeals: (id: number) => request<{ deals: JvView[] }>("GET", `/api/malls/${id}/world/jv`),
   jvPropose: (id: number, target: string, kind: string, sharePct: number, total: number) => request<{ deals: JvView[] }>("POST", `/api/malls/${id}/world/jv`, { target, kind, sharePct, total }),
   jvRespond: (id: number, jid: number, accept: boolean) => request<{ deals: JvView[] }>("POST", `/api/malls/${id}/world/jv/${jid}/respond`, { accept }),

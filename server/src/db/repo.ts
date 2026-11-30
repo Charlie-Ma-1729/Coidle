@@ -16,6 +16,13 @@ export interface SaleRow {
   done_at: number | null;
 }
 
+export interface RailLineRow {
+  line_id: string;
+  mall_id: number;
+  vkey: string;
+  since: number;
+}
+
 export interface JvRow {
   id: number;
   op_mall: number;
@@ -1072,6 +1079,21 @@ export class Repo {
   }
   setSale(id: number, status: SaleRow["status"], doneAt: number | null): void {
     this.db.prepare("UPDATE venture_sales SET status = ?, done_at = ? WHERE id = ?").run(status, doneAt, id);
+  }
+
+  // ── 私鐵路線登記（rail_lines）：每條路線全服只有一個經營的事業
+  railLineAll(): RailLineRow[] {
+    return this.db.prepare("SELECT * FROM rail_lines ORDER BY line_id").all() as unknown as RailLineRow[];
+  }
+  railLineGet(line: string): RailLineRow | undefined {
+    return this.db.prepare("SELECT * FROM rail_lines WHERE line_id = ?").get(line) as RailLineRow | undefined;
+  }
+  /** 登記；路線已經有人就丟錯（主鍵衝突） */
+  railLineInsert(line: string, mall: number, vkey: string, now: number): void {
+    this.db.prepare("INSERT INTO rail_lines (line_id, mall_id, vkey, since) VALUES (?, ?, ?, ?)").run(line, mall, vkey, now);
+  }
+  railLineDelete(line: string): void {
+    this.db.prepare("DELETE FROM rail_lines WHERE line_id = ?").run(line);
   }
 
   // ── 關係值用的往來紀錄（唯讀；key 是 m:<商場編號> 或 n:<NPC>）

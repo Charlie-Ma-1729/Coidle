@@ -1,34 +1,32 @@
-// 私鐵路網圖的純邏輯（可測）：把事業狀態（路網、施工佇列、營運數字）轉成共用地圖的圖釘與連線。
-// 路線與節點定義在 shared/src/game/railNet.ts（虛構站名，近畿）。這裡不碰 Pixi。
+// 私鐵路線圖的純邏輯（可測）：把事業狀態與全服路線現況轉成共用地圖的圖釘與連線。
+// 兩種畫面：還沒領許可時是「選線」（全部路線，點一條看誰在經營、領許可）；領了之後是「單線」（自己這條的車站、區間、施工，其他路線淡淡地當背景）。
+// 路線目錄在 shared/src/game/railLines.ts。這裡不碰 Pixi。
 import {
-  RAIL_NODES,
-  RAIL_ROUTES,
-  RAIL_ROUTE_IDS,
-  parseRailNode,
+  RAIL_LINES,
+  RAIL_LINE_BY_ID,
   railCanExtend,
-  railNodeReachable,
   railSegEnds,
+  type RailLineDef,
+  type RailLineId,
+  type RailLineView,
   type RailNet,
   type RailNode,
   type RailQueueItem,
-  type RailRouteId,
 } from "@coidle/shared";
 import type { GeoLink, GeoPin } from "../../ui/geomap/types";
 import type { StageInput } from "./RailStage.sim";
 
-/** 商場圖釘放在昭和橋與梅北之間（契約簽了就用虛線連到最近的車站） */
-export const MALL_POS = { lon: 135.47, lat: 34.67 };
+/** 商場圖釘（契約簽了就用虛線連到最近的車站）：放在大阪灣的商業區 */
+export const MALL_POS = { lon: 135.46, lat: 34.68 };
 
-export type MapNodeKind = "station" | "building" | "junction" | "candidate";
+export type MapNodeKind = "station" | "building" | "junction" | "candidate" | "future";
 export interface MapNode extends RailNode {
   kind: MapNodeKind;
   /** 營運車站的順位（0 起算，給客流示意用） */
   rank?: number;
-  /** candidate：延伸哪條線 */
-  extend?: RailRouteId;
 }
 
-/** 施工中的案子加上進度（0–1），給地圖畫虛線與進度 */
+/** 施工中的案子加上進度（0–1） */
 export interface MapQueueItem extends RailQueueItem {
   progress: number;
 }
@@ -37,32 +35,28 @@ export interface MapInput {
   stage: StageInput;
   net: RailNet;
   queue: MapQueueItem[];
+  /** 全服路線現況（還沒載入就是空的） */
+  lines: RailLineView[];
 }
-
-const sum = (r: Record<RailRouteId, number>): number => r.a + r.b + r.c;
 
 /** 含施工中的區間數 */
-export function plannedOf(net: RailNet, queue: MapQueueItem[]): Record<RailRouteId, number> {
-  const out = { ...net.segs };
-  for (const q of queue) if (q.asset === "tracks") out[q.route ?? "a"] += 1;
-  return out;
-}
+export const plannedOf = (net: RailNet, queue: MapQueueItem[]): number => net.segs + queue.filter((q) => q.asset === "tracks").length;
 
-/** 路網上每個節點現在是什麼；還接不到的節點不畫 */
+/** 自己這條線上每個節點現在是什麼 */
 export function nodesOf(net: RailNet, queue: MapQueueItem[]): MapNode[] {
+  if (!net.line) return [];
+  const def = RAIL_LINE_BY_ID[net.line]!;
   const plan = plannedOf(net, queue);
   const pending = queue.filter((q) => q.asset === "stations" && q.node).map((q) => q.node!);
-  const next = new Map<string, RailRouteId>();
-  for (const r of RAIL_ROUTE_IDS) if (!railCanExtend(r, net.segs, plan)) next.set(`${r}${plan[r] + 1}`, r);
-  const out: MapNode[] = [];
-  for (const nd of RAIL_NODES) {
+  const canExtend = railCanExtend(net.line, plan) === null;
+  return def.nodes.map((nd, i): MapNode => {
     const rank = net.stations.indexOf(nd.id);
-    if (rank >= 0) out.push({ ...nd, kind: "station", rank });
-    else if (pending.includes(nd.id)) out.push({ ...nd, kind: "building" });
-    else if (railNodeReachable(nd.id, plan)) out.push({ ...nd, kind: "junction" });
-    else if (next.has(nd.id)) out.push({ ...nd, kind: "candidate", extend: next.get(nd.id) });
-  }
-  return out;
+    if (rank >= 0) return { ...nd, kind: "station", rank };
+    if (pending.includes(nd.id)) return { ...nd, kind: "building" };
+    if (i <= plan) return { ...nd, kind: "junction" };
+    if (i === plan + 1 && canExtend) return { ...nd, kind: "candidate" };
+    return { ...nd, kind: "future" };
+  });
 }
 
 /** 每座營運車站分到的載客：越前面的站越多（和引擎的 0.88 遞減同方向，只用來示意） */
@@ -74,25 +68,93 @@ export function stationShares(riders: number, count: number, decay = 0.88): numb
 }
 
 /**
- * 視角：框住已蓋（含施工中、延伸候補）的路網與商場，路網越小放大越多。
- * 經驗值（地圖寬 W px、高 H px，約在日本緯度；基準縮放由高度決定，實測 H=460）：每度緯度 ≈ 0.0397·zoom·H px、每度經度 ≈ 0.0325·zoom·H px（麥卡托）。
- * 所以緯度方向能放多大只和路網的緯度跨度有關，經度方向才看寬高比。
+ * 視角：框住一組點。經驗值（地圖寬 W px、高 H px，約在日本緯度；基準縮放由高度決定，實測 H=460）：
+ * 每度緯度 ≈ 0.0397·zoom·H px、每度經度 ≈ 0.0325·zoom·H px（麥卡托）。
+ * 所以緯度方向能放多大只和緯度跨度有關，經度方向才看寬高比。
  */
-export function viewOf(nodes: MapNode[], w = 730, h = 460): { lon: number; lat: number; zoom: number } {
-  const pts = [...nodes, MALL_POS];
-  const lons = pts.map((p) => p.lon);
-  const lats = pts.map((p) => p.lat);
+export function viewOf(points: { lon: number; lat: number }[], w = 730, h = 460): { lon: number; lat: number; zoom: number } {
+  const lons = points.map((p) => p.lon);
+  const lats = points.map((p) => p.lat);
   const lonSpan = Math.max(...lons) - Math.min(...lons);
   const latSpan = Math.max(...lats) - Math.min(...lats);
-  const latNeed = Math.max(0.3, latSpan * 1.5);
-  const lonNeed = Math.max(0.3, lonSpan * 1.5);
+  const latNeed = Math.max(0.3, latSpan * 1.35);
+  const lonNeed = Math.max(0.3, lonSpan * 1.35);
   const zoom = Math.min(55, 1 / (0.0397 * latNeed), w / (0.0325 * h * lonNeed));
   const round = (x: number): number => Math.round(x * 1000) / 1000;
   return { lon: round((Math.max(...lons) + Math.min(...lons)) / 2), lat: round((Math.max(...lats) + Math.min(...lats)) / 2), zoom: Math.round(zoom * 10) / 10 };
 }
 
+/** 單線畫面的視角：自己的整條線＋商場 */
+export const lineView = (def: RailLineDef, w?: number, h?: number) => viewOf([...def.nodes, MALL_POS], w, h);
+/** 選線畫面的視角：所有路線 */
+export const allView = (w?: number, h?: number) => viewOf(RAIL_LINES.flatMap((l) => l.nodes), w, h);
+
 export const trainSpeedOf = (service: 1 | 2 | 3, suspended: boolean): number => (suspended ? 0 : [0, 0.7, 1, 1.35][service]!);
 
+const OWN = 0x59d6d6; // 自己的線
+const LISTED = 0xb58cff; // 上市私鐵
+const OTHER = 0xff9f5a; // 別的玩家集團
+const FREE = 0x8fb8ff; // 空線
+const SEL = 0xffd166;
+
+const statusOf = (v: RailLineView | undefined, def: RailLineDef): "listed" | "group" | "mine" | "free" =>
+  def.listed ? "listed" : v?.owner ? (v.owner.mine ? "mine" : "group") : "free";
+const colorOf = (st: ReturnType<typeof statusOf>): number => ({ listed: LISTED, group: OTHER, mine: OWN, free: FREE })[st];
+
+/** 路線的標籤：線名（誰在經營） */
+export function ownerText(v: RailLineView | undefined, def: RailLineDef): string {
+  if (def.listed) return `${def.listed.company}（上市）`;
+  if (!v?.owner) return "空線";
+  return v.owner.partner ? `${v.owner.name} × ${v.owner.partner}（合資）` : v.owner.name;
+}
+
+/** 選線畫面：每條線的節點小點與區間線；點圖釘或線選一條路線 */
+export function pickPins(lines: RailLineView[], sel: RailLineId | null): GeoPin[] {
+  const by = new Map(lines.map((l) => [l.id, l]));
+  const out: GeoPin[] = [];
+  for (const def of RAIL_LINES) {
+    const st = statusOf(by.get(def.id), def);
+    const on = sel === def.id;
+    def.nodes.forEach((n, i) => {
+      if (i !== 0 && i !== def.nodes.length - 1) return; // 中間站不畫圖釘：一覽圖只要看得出路線起訖與走向（線本身可以點）
+      out.push({ id: `line:${def.id}:${i}`, lon: n.lon, lat: n.lat, icon: "dot", color: on ? SEL : colorOf(st), dim: st !== "free" && !on && st !== "mine", size: on ? 0.8 : 0.28, ...(i === 0 ? { label: def.name, sub: ownerText(by.get(def.id), def), priority: on ? 90 : st === "free" ? 40 : 30, labelAlways: on } : { priority: 1 }) });
+    });
+  }
+  return out;
+}
+
+export function pickLinks(lines: RailLineView[], sel: RailLineId | null, suspended = false): GeoLink[] {
+  const by = new Map(lines.map((l) => [l.id, l]));
+  const out: GeoLink[] = [];
+  for (const def of RAIL_LINES) {
+    const v = by.get(def.id);
+    const st = statusOf(v, def);
+    const on = sel === def.id;
+    const live = st === "listed" ? def.nodes.length - 1 : st === "free" ? 0 : (v?.segs ?? 0);
+    for (let k = 1; k < def.nodes.length; k++) {
+      const A = def.nodes[k - 1]!;
+      const B = def.nodes[k]!;
+      const built = k <= live;
+      out.push({
+        id: `line:${def.id}:${k}`,
+        from: { lon: A.lon, lat: A.lat },
+        to: { lon: B.lon, lat: B.lat },
+        flow: built ? 0.25 : 0.05,
+        mover: built && st !== "free" ? "train" : undefined,
+        speed: built && !suspended ? 0.8 : 0,
+        both: true,
+        curve: 0,
+        dashed: !built,
+        state: "idle",
+        color: on ? SEL : colorOf(st),
+        priority: on ? 60 : 10,
+      });
+    }
+  }
+  return out;
+}
+
+/** 單線畫面的圖釘：自己這條線的節點，加上商場，還有別條線的線名（背景） */
 export function mapPins(m: MapInput, nodes: MapNode[], opts: { sel?: string | null; eventSeq?: number }): GeoPin[] {
   const { stage: input } = m;
   const shares = stationShares(input.riders, m.net.stations.length);
@@ -106,7 +168,7 @@ export function mapPins(m: MapInput, nodes: MapNode[], opts: { sel?: string | nu
         lon: n.lon,
         lat: n.lat,
         icon: "station",
-        color: input.suspended ? 0x9aa3b8 : 0x59d6d6,
+        color: input.suspended ? 0x9aa3b8 : OWN,
         label: n.name,
         sub: input.riders > 0 ? `${(shares[n.rank ?? 0] ?? 0).toLocaleString("en-US")} 人/日` : undefined,
         size: sel ? 1.5 : 1.2,
@@ -117,11 +179,13 @@ export function mapPins(m: MapInput, nodes: MapNode[], opts: { sel?: string | nu
         labelAlways: true,
       });
     } else if (n.kind === "building") {
-      pins.push({ id, lon: n.lon, lat: n.lat, icon: "station", color: 0xffd166, dim: true, label: `${n.name}（施工中）`, size: sel ? 1.4 : 1.1, priority: 30, labelAlways: true });
+      pins.push({ id, lon: n.lon, lat: n.lat, icon: "station", color: SEL, dim: true, label: `${n.name}（施工中）`, size: sel ? 1.4 : 1.1, priority: 30, labelAlways: true });
     } else if (n.kind === "junction") {
       pins.push({ id, lon: n.lon, lat: n.lat, icon: "dot", color: 0x8a93aa, label: sel ? n.name : undefined, size: sel ? 1.1 : 0.7, priority: 5 });
+    } else if (n.kind === "candidate") {
+      pins.push({ id, lon: n.lon, lat: n.lat, icon: "dot", color: SEL, dim: true, label: sel ? `${n.name}（可延伸）` : undefined, size: sel ? 1.1 : 0.7, priority: 4 });
     } else {
-      pins.push({ id, lon: n.lon, lat: n.lat, icon: "dot", color: 0xffd166, dim: true, label: sel ? `${n.name}（可延伸）` : undefined, size: sel ? 1.1 : 0.7, priority: 4 });
+      pins.push({ id, lon: n.lon, lat: n.lat, icon: "dot", color: 0x5b6579, dim: true, label: sel ? n.name : undefined, size: sel ? 0.9 : 0.45, priority: 2 });
     }
   }
   pins.push({
@@ -143,45 +207,53 @@ export function mapPins(m: MapInput, nodes: MapNode[], opts: { sel?: string | nu
 export function mapLinks(m: MapInput, nodes: MapNode[]): GeoLink[] {
   const { stage: input, net, queue } = m;
   const links: GeoLink[] = [];
-  const speed = trainSpeedOf(input.service, input.suspended);
-  const built = sum(net.segs);
-  const flow = Math.max(0.12, Math.min(1, (built > 0 ? input.trains / built : 0) / 3));
-  const have = new Set(nodes.map((n) => n.id));
-  const ends = (r: RailRouteId, k: number): [string, string] | null => {
-    const e = railSegEnds(r, k);
-    return have.has(e[0]) && have.has(e[1]) ? e : null;
-  };
-  for (const r of RAIL_ROUTE_IDS) {
-    for (let k = 1; k <= net.segs[r]; k++) {
-      const e = ends(r, k);
-      if (!e) continue;
-      links.push({ id: `seg:${r}${k}`, from: `node:${e[0]}`, to: `node:${e[1]}`, flow, mover: "train", speed, both: true, curve: 0, state: input.suspended || input.util > 0.95 ? "warn" : "ok", color: 0x59d6d6, priority: 20 });
+  if (net.line) {
+    const def = RAIL_LINE_BY_ID[net.line]!;
+    const speed = trainSpeedOf(input.service, input.suspended);
+    const flow = Math.max(0.12, Math.min(1, (net.segs > 0 ? input.trains / net.segs : 0) / 3));
+    const qTracks = queue.filter((x) => x.asset === "tracks");
+    for (let k = 1; k < def.nodes.length; k++) {
+      const [a, b] = railSegEnds(net.line, k);
+      if (k <= net.segs) {
+        links.push({ id: `seg:${k}`, from: `node:${a}`, to: `node:${b}`, flow, mover: "train", speed, both: true, curve: 0, state: input.suspended || input.util > 0.95 ? "warn" : "ok", color: OWN, priority: 20 });
+      } else if (k - net.segs <= qTracks.length) {
+        const x = qTracks[k - net.segs - 1]!;
+        links.push({ id: `seg:${k}`, from: `node:${a}`, to: `node:${b}`, flow: 0.05, speed: 0, dashed: true, curve: 0, state: "idle", color: SEL, label: `施工 ${Math.round(x.progress * 100)}%`, priority: 25 });
+      } else {
+        links.push({ id: `seg:${k}`, from: `node:${a}`, to: `node:${b}`, flow: 0.04, speed: 0, dashed: true, curve: 0, state: "idle", color: 0x5b6579, priority: 3 });
+      }
     }
-    const q = queue.filter((x) => x.asset === "tracks" && (x.route ?? "a") === r);
-    q.forEach((x, j) => {
-      const e = ends(r, net.segs[r] + j + 1);
-      if (!e) return;
-      links.push({ id: `seg:${r}${net.segs[r] + j + 1}`, from: `node:${e[0]}`, to: `node:${e[1]}`, flow: 0.05, speed: 0, dashed: true, curve: 0, state: "idle", color: 0xffd166, label: `施工 ${Math.round(x.progress * 100)}%`, priority: 25 });
-    });
-  }
-  const dist = (n: RailNode): number => (n.lon - MALL_POS.lon) ** 2 + (n.lat - MALL_POS.lat) ** 2;
-  const st = nodes.filter((n) => n.kind === "station").sort((a, b) => dist(a) - dist(b))[0];
-  if (input.contract > 0 && st) {
-    links.push({ id: "contract", from: "mall", to: `node:${st.id}`, flow: input.contract === 2 ? 0.6 : 0.3, mover: "dot", speed: 0.6, both: true, state: "ok", color: 0xffc857, dashed: true, priority: 10 });
+    const dist = (n: RailNode): number => (n.lon - MALL_POS.lon) ** 2 + (n.lat - MALL_POS.lat) ** 2;
+    const st = nodes.filter((n) => n.kind === "station").sort((a, b) => dist(a) - dist(b))[0];
+    if (input.contract > 0 && st) {
+      links.push({ id: "contract", from: "mall", to: `node:${st.id}`, flow: input.contract === 2 ? 0.6 : 0.3, mover: "dot", speed: 0.6, both: true, state: "ok", color: 0xffc857, dashed: true, priority: 10 });
+    }
   }
   return links;
 }
 
+/** 單線畫面的背景：別條線淡淡地畫出來（標線名），自己的線不重複 */
+export function backgroundLinks(lines: RailLineView[], own: RailLineId | null): GeoLink[] {
+  const by = new Map(lines.map((l) => [l.id, l]));
+  const out: GeoLink[] = [];
+  for (const def of RAIL_LINES) {
+    if (def.id === own) continue;
+    const st = statusOf(by.get(def.id), def);
+    const live = st === "listed" ? def.nodes.length - 1 : st === "free" ? 0 : (by.get(def.id)?.segs ?? 0);
+    for (let k = 1; k < def.nodes.length; k++) {
+      const A = def.nodes[k - 1]!;
+      const B = def.nodes[k]!;
+      out.push({ id: `bg:${def.id}:${k}`, from: { lon: A.lon, lat: A.lat }, to: { lon: B.lon, lat: B.lat }, flow: 0.04, speed: 0, dashed: k > live, curve: 0, state: "idle", color: colorOf(st), priority: 1, ...(k === 1 ? { label: `${def.name}・${ownerText(by.get(def.id), def)}` } : {}) });
+    }
+  }
+  return out;
+}
+
 /** 這個節點上現在能做什麼（地圖下方的動作按鈕用） */
-export type NodeAction = { kind: "extend"; route: RailRouteId } | { kind: "station" } | null;
+export type NodeAction = { kind: "extend" } | { kind: "station" } | null;
 export function actionOf(n: MapNode | undefined): NodeAction {
   if (!n) return null;
-  if (n.kind === "candidate" && n.extend) return { kind: "extend", route: n.extend };
+  if (n.kind === "candidate") return { kind: "extend" };
   if (n.kind === "junction") return { kind: "station" };
   return null;
 }
-
-export const routeNameOf = (id: string): string => {
-  const p = parseRailNode(id);
-  return p ? RAIL_ROUTES[p.route].name : "";
-};

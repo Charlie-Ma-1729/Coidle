@@ -42,7 +42,7 @@ export * from "./game/ventures";
 export * from "./game/ventureKit";
 export * from "./game/ventureSpecs";
 export * from "./game/rail";
-export * from "./game/railNet";
+export * from "./game/railLines";
 export * from "./game/permissions";
 export * from "./game/techPlay";
 export * from "./game/tax";
