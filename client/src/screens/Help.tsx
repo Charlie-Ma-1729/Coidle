@@ -2,7 +2,7 @@ import { useState } from "preact/hooks";
 import { STARTER_QUESTS } from "@coidle/shared";
 import { Btn, Card, Chip, Meter } from "../components/ui";
 import { money } from "../format";
-import { resetHints } from "../ui/hints";
+import { questsHidden, resetHints, setQuestsHidden } from "../ui/hints";
 import { mallId, state, toast, user } from "../store";
 
 const FAQ: [string, string][] = [
@@ -39,11 +39,25 @@ export function Help() {
   const s = state.value;
   const [open, setOpen] = useState<number | null>(null);
   if (!s) return null;
+  const hidden = questsHidden(user.value?.id, mallId.value);
   const done = STARTER_QUESTS.filter((q) => s.meta.achievements[q.id] !== undefined).length;
   return (
     <>
-      <Card title="🌱 新手任務" right={<Chip tone={done === STARTER_QUESTS.length ? "green" : "amber"}>{done}／{STARTER_QUESTS.length}</Chip>}>
+      <Card
+        title="🌱 新手任務"
+        right={
+          <span class="row">
+            <Chip tone={done === STARTER_QUESTS.length ? "green" : "amber"}>{done}／{STARTER_QUESTS.length}</Chip>
+            {done < STARTER_QUESTS.length && (
+              <Btn small onClick={() => setQuestsHidden(user.value?.id, mallId.value, !hidden)}>
+                {hidden ? "恢復提示" : "不再提示"}
+              </Btn>
+            )}
+          </span>
+        }
+      >
         <div class="stack">
+          {hidden && done < STARTER_QUESTS.length && <p class="small dim">已隱藏：待辦中心不會再提示新手任務（任務仍可在這裡完成並領獎金）。</p>}
           <Meter label="" value={(done / STARTER_QUESTS.length) * 100} hint={`${done}／${STARTER_QUESTS.length}`} tone="green" />
           {STARTER_QUESTS.map((q) => {
             const ok = s.meta.achievements[q.id] !== undefined;

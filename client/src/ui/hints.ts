@@ -146,6 +146,21 @@ export function disableHints(userId: number | undefined, mallId: number | null):
   markSeen(userId, mallId, OFF);
 }
 
+const QUEST_HIDDEN = "quest_hidden";
+
+/** 玩家是否選了「隱藏新手任務提示」（待辦中心不再顯示新手任務） */
+export function questsHidden(userId: number | undefined, mallId: number | null): boolean {
+  void hintsVersion.value; // 讓畫面訂閱變化
+  return loadSeen(userId, mallId).has(QUEST_HIDDEN);
+}
+
+export function setQuestsHidden(userId: number | undefined, mallId: number | null, hidden: boolean): void {
+  const seen = loadSeen(userId, mallId);
+  if (hidden) seen.add(QUEST_HIDDEN);
+  else seen.delete(QUEST_HIDDEN);
+  save(userId, mallId, seen);
+}
+
 /** 「重看新手提示」：清掉所有已看過與關閉的標記 */
 export function resetHints(userId: number | undefined, mallId: number | null): void {
   try {

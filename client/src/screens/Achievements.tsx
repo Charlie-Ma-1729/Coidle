@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { ACHIEVEMENTS, CLUES, mallScore, mallStars, type PublicMallState } from "@coidle/shared";
+import { ACHIEVEMENTS, CLUES, mallScore, mallScoreParts, mallStars, repTrend, type PublicMallState } from "@coidle/shared";
 import { Btn, Card, Chip, Meter } from "../components/ui";
 import { dateText, money } from "../format";
 import { run, state } from "../store";
@@ -11,12 +11,43 @@ export function Stars({ n }: { n: number }) {
 function Rating({ s }: { s: PublicMallState }) {
   const score = mallScore(s as never);
   const stars = mallStars(s as never);
+  const parts = mallScoreParts(s as never);
+  const trend = repTrend(s as never);
   const titles = ACHIEVEMENTS.filter((a) => a.title && s.meta.achievements[a.id] !== undefined).map((a) => a.title!);
   return (
     <Card title="⭐ 商場評鑑" right={<span style={{ color: "var(--amber, #ffcb52)", fontSize: "1.2em" }}><Stars n={stars} /></span>}>
       <div class="stack">
         <Meter label="綜合評分" value={score} hint={`${Math.round(score)}／100`} tone="amber" />
-        <p class="small dim">由商場等級、整體口碑、稽查合規、店家規模與多樣性、成就數量綜合而成。</p>
+        <div class="stack" data-testid="score-parts">
+          {parts.map((p) => (
+            <div key={p.id}>
+              <Meter label={p.label} value={(p.score / p.max) * 100} hint={`${p.score.toFixed(1)}／${p.max}`} tone={p.score / p.max >= 0.7 ? "green" : p.score / p.max >= 0.4 ? "amber" : "red"} />
+              <p class="small dim">{p.tip}</p>
+            </div>
+          ))}
+        </div>
+        <div data-testid="rep-trend">
+          <p class="small">
+            <b>口碑走向：</b>
+            {trend.delta === null
+              ? "還沒有日報，過一個遊戲日就看得到。"
+              : trend.direction === "up"
+                ? `近 ${trend.days} 天上升 ${trend.delta.toFixed(1)} 點 📈`
+                : trend.direction === "down"
+                  ? `近 ${trend.days} 天下降 ${Math.abs(trend.delta).toFixed(1)} 點 📉`
+                  : `近 ${trend.days} 天大致持平 ➖`}
+          </p>
+          {trend.causes.length > 0 ? (
+            <ul class="small dim" style={{ margin: "4px 0 0", paddingLeft: "1.2em" }}>
+              {trend.causes.map((c) => (
+                <li key={c.text}>{c.text}</li>
+              ))}
+            </ul>
+          ) : (
+            <p class="small dim">目前沒有明顯拖累口碑的因素。</p>
+          )}
+        </div>
+        <p class="small dim">口碑會慢慢往「客人的平均滿意度」靠攏：滿意度高於 50 就上升，低於 50 就下滑。</p>
         {titles.length > 0 && (
           <div class="row">
             <span class="small dim">稱號：</span>

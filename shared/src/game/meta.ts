@@ -222,13 +222,101 @@ export const PLACE_REWARD = 3_000_000;
 // ───────── 商場評鑑星級 ─────────
 /** 綜合分數 0–100：等級、口碑、合規、成就、規模與多樣性 */
 export function mallScore(s: MallState): number {
-  const lv = (s.level / LEVELS.length) * 35;
-  const idx = (((s.localRep + s.touristHeat) / 2) / 100) * 25;
-  const comp = (s.inspections.compliance / 100) * 10;
-  const ach = (Object.keys(s.meta.achievements).filter((k) => ACHIEVEMENT_BY_ID[k]).length / ACHIEVEMENTS.length) * 15;
+  const sum = mallScoreParts(s).reduce((a, p) => a + p.score, 0);
+  return Math.max(0, Math.min(100, sum));
+}
+
+export interface ScorePart {
+  id: "level" | "rep" | "compliance" | "achievements" | "scale";
+  label: string;
+  score: number;
+  max: number;
+  /** 還能怎麼補（給玩家看的一句話） */
+  tip: string;
+}
+
+/** 綜合分數的 5 個項目（加總＝mallScore，沒夾限之前） */
+export function mallScoreParts(s: MallState): ScorePart[] {
+  const maxLv = LEVELS.length;
+  const next = LEVELS.find((l) => l.level === s.level + 1);
+  const avg = (s.localRep + s.touristHeat) / 2;
+  let lvTip = "已是最高等級";
+  if (next) {
+    const needs: string[] = [];
+    if (s.totalRevenue < next.minRevenue) needs.push(`累計營收還差 ${Math.ceil((next.minRevenue - s.totalRevenue) / 10_000).toLocaleString("en-US")} 萬`);
+    if (avg < next.minIndexAvg) needs.push(`口碑平均要到 ${next.minIndexAvg}（現在 ${avg.toFixed(0)}）`);
+    lvTip = needs.length ? `升 Lv.${next.level}：${needs.join("、")}` : `升 Lv.${next.level} 的條件已達成，下個日結算會升級`;
+  }
+  const doneAch = Object.keys(s.meta.achievements).filter((k) => ACHIEVEMENT_BY_ID[k]).length;
   const cats = new Set(s.shops.map((x) => CATEGORY_BY_ID[x.category]?.group)).size;
-  const div = (Math.min(cats, 4) / 4) * 5 + Math.min(1, s.shops.length / 30) * 10;
-  return Math.max(0, Math.min(100, lv + idx + comp + ach + div));
+  const compliance = s.inspections.compliance;
+  const scaleTips: string[] = [];
+  if (cats < 4) scaleTips.push(`再開 ${4 - cats} 個不同大類的業態`);
+  if (s.shops.length < 30) scaleTips.push(`店數 ${s.shops.length}／30`);
+  return [
+    { id: "level", label: "商場等級", score: (s.level / maxLv) * 35, max: 35, tip: lvTip },
+    {
+      id: "rep",
+      label: "整體口碑",
+      score: (avg / 100) * 25,
+      max: 25,
+      tip: avg >= 80 ? "口碑很高，維持就好" : `在地 ${s.localRep.toFixed(0)}・觀光 ${s.touristHeat.toFixed(0)}；提高客人滿意度（品質、新鮮感、整潔、價格）`,
+    },
+    {
+      id: "compliance",
+      label: "稽查合規",
+      score: (compliance / 100) * 10,
+      max: 10,
+      tip: compliance >= 90 ? "合規良好" : `合規度 ${compliance.toFixed(0)}：稅單準時繳、稽查前做好準備、巡店時選專業處理`,
+    },
+    { id: "achievements", label: "成就", score: (doneAch / ACHIEVEMENTS.length) * 15, max: 15, tip: `已完成 ${doneAch}／${ACHIEVEMENTS.length}（新手任務不算）` },
+    {
+      id: "scale",
+      label: "規模與多樣性",
+      score: (Math.min(cats, 4) / 4) * 5 + Math.min(1, s.shops.length / 30) * 10,
+      max: 15,
+      tip: scaleTips.length ? scaleTips.join("、") : "規模與多樣性已滿",
+    },
+  ];
+}
+
+export interface RepCause {
+  /** 越高越嚴重 */
+  severity: number;
+  text: string;
+}
+export interface RepTrend {
+  /** 近幾日口碑平均的變化（沒有日報時為 null） */
+  delta: number | null;
+  days: number;
+  direction: "up" | "flat" | "down";
+  causes: RepCause[];
+}
+
+/** 口碑走向：用近 5 份日報看趨勢，再從現況找出拖累滿意度的原因（由重到輕） */
+export function repTrend(s: MallState): RepTrend {
+  const rs = s.reports.slice(-5);
+  const first = rs[0];
+  const last = rs[rs.length - 1];
+  const delta = first && last ? (last.localRep.end + last.touristHeat.end) / 2 - (first.localRep.start + first.touristHeat.start) / 2 : null;
+  const direction = delta === null || Math.abs(delta) < 0.5 ? "flat" : delta > 0 ? "up" : "down";
+
+  const causes: RepCause[] = [];
+  if (s.cleanliness < 60) causes.push({ severity: 60 - s.cleanliness, text: `整潔度只有 ${s.cleanliness.toFixed(0)}，所有客人的滿意度都被打折（簽清潔、提高等級）` });
+  if (s.equipment < 60) causes.push({ severity: 60 - s.equipment, text: `設備度只有 ${s.equipment.toFixed(0)}，滿意度被打折且容易故障（簽維護）` });
+  const own = s.shops.filter((x) => x.mode !== "lease" && !x.tenant);
+  const stale = own.filter((x) => x.freshness < 50);
+  if (stale.length > 0) causes.push({ severity: 40 + stale.length, text: `${stale.length} 間店新鮮感低於 50（如「${stale[0]!.name}」），品質大打折扣：換菜單或辦活動補回來` });
+  const pricey = own.filter((x) => {
+    const ref = CATEGORY_BY_ID[x.category]?.refPrice;
+    return ref ? x.price > ref * 1.25 : false;
+  });
+  if (pricey.length > 0) causes.push({ severity: 35 + pricey.length, text: `${pricey.length} 間店標價高過參考價 1.25 倍（如「${pricey[0]!.name}」），客人買了也不開心` });
+  if (s.inspections.compliance < 60) causes.push({ severity: 30, text: `稽查合規度只有 ${s.inspections.compliance.toFixed(0)}，要注意稅單與稽查` });
+  const lastDay = rs[rs.length - 1];
+  if (lastDay && lastDay.groups === 0 && s.shops.length > 0) causes.push({ severity: 25, text: "昨天沒有任何客人上門，口碑被慢慢淡忘" });
+  causes.sort((a, b) => b.severity - a.severity);
+  return { delta, days: rs.length, direction, causes: causes.slice(0, 4) };
 }
 export function mallStars(s: MallState): number {
   return Math.max(1, Math.min(5, Math.ceil(mallScore(s) / 20)));

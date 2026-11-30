@@ -9,6 +9,9 @@ import {
   TICKS_PER_DAY,
   ZONES,
   mallStars,
+  mallScore,
+  mallScoreParts,
+  repTrend,
   goalProgress,
   type MallState,
 } from "@coidle/shared";
@@ -250,6 +253,18 @@ describe("achievements, stars and clues", () => {
     expect(mallStars(a)).toBeLessThanOrEqual(2);
     expect(mallStars(b)).toBeGreaterThan(mallStars(a));
     expect(mallStars(b)).toBeLessThanOrEqual(5);
+  });
+
+  it("score parts sum to the score; repTrend names what drags reputation down", () => {
+    const s = mk(7, 3);
+    const sum = mallScoreParts(s).reduce((a, p) => a + p.score, 0);
+    expect(mallScoreParts(s)).toHaveLength(5);
+    expect(Math.abs(mallScore(s) - Math.min(100, sum))).toBeLessThan(1e-9);
+    s.cleanliness = 20;
+    s.equipment = 20;
+    const t = repTrend(s);
+    expect(t.causes.some((c) => c.text.includes("整潔度"))).toBe(true);
+    expect(t.causes.some((c) => c.text.includes("設備度"))).toBe(true);
   });
 
   it("clues are found as the story unfolds and never disappear; every clue text is clean", () => {

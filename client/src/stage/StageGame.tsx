@@ -6,7 +6,7 @@ import { AttentionCenter } from "../ui/AttentionCenter";
 import { hubBadges, tabBadges } from "../ui/attention";
 import { hubVisible } from "../ui/reveal";
 import { HintBar } from "../ui/HintBar";
-import { disableHints, hintsVersion, loadSeen, markSeen, pickHint } from "../ui/hints";
+import { disableHints, hintsVersion, loadSeen, markSeen, pickHint, questsHidden } from "../ui/hints";
 import { StatusPopover } from "../ui/StatusPanel";
 import { Dock } from "../ui/Dock";
 import { FloorSwitcher, TopBar, ZoomControls, type SpeedOption } from "../ui/Hud";
@@ -46,7 +46,13 @@ function StageGameInner() {
   const u = user.value;
   const info = mallInfo.value;
   const pendingInvites = invites.value;
-  const model = useMemo(() => ({ ...toStageModel(s, u?.id, pendingInvites), mallName: info?.name ?? "" }), [s, u?.id, info?.name, pendingInvites]);
+  const hideQuests = questsHidden(u?.id, mallId.value);
+  const model = useMemo(() => {
+    const m = toStageModel(s, u?.id, pendingInvites);
+    // 玩家選了「不再提示」：待辦中心不顯示新手任務（說明頁仍可看）
+    const attention = hideQuests ? m.attention.filter((a) => a.id !== "starter-quest") : m.attention;
+    return { ...m, attention, mallName: info?.name ?? "" };
+  }, [s, u?.id, info?.name, pendingInvites, hideQuests]);
   // 逐分鐘的時間：tick 之間依流速內插（暫停就停住），HUD 時鐘與場景的日夜光線都用它
   const liveMinute = useLiveMinute(s, model.minuteOfDay);
 

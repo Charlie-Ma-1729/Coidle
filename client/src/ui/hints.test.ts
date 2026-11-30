@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { TICKS_PER_DAY, TICK_MINUTES, type PublicMallState } from "@coidle/shared";
 import { advanceTo, createInitialState } from "../../../server/src/sim";
 import { buildAttention } from "./attention";
-import { HINTS, OFF, disableHints, hintsVersion, loadSeen, markSeen, pickHint, resetHints, type HintCtx } from "./hints";
+import { HINTS, OFF, disableHints, hintsVersion, loadSeen, markSeen, pickHint, questsHidden, resetHints, setQuestsHidden, type HintCtx } from "./hints";
 
 const START = (Date.UTC(2026, 2, 2) - 9 * 3_600_000) / (TICK_MINUTES * 60_000);
 type Mutable = ReturnType<typeof createInitialState>;
@@ -110,6 +110,15 @@ describe("提示的儲存", () => {
 
     resetHints(5, 9);
     expect(loadSeen(5, 9).size).toBe(0);
+  });
+
+  it("「不再提示新手任務」依使用者與商場分開記錄，可恢復", () => {
+    expect(questsHidden(5, 9)).toBe(false);
+    setQuestsHidden(5, 9, true);
+    expect(questsHidden(5, 9)).toBe(true);
+    expect(questsHidden(5, 10)).toBe(false);
+    setQuestsHidden(5, 9, false);
+    expect(questsHidden(5, 9)).toBe(false);
   });
 
   it("localStorage 壞掉時不會丟錯", () => {
