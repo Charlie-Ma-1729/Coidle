@@ -4,6 +4,8 @@ import {
   RAIL_LINES,
   RAIL_LINE_BY_ID,
   RAIL_NODE_BY_ID,
+  RAIL_REGIONS,
+  RAIL_REGION_BY_ID,
   RAIL_OPEN_LINES,
   lineMaxSegs,
   legacyStationIdx,
@@ -19,26 +21,32 @@ import {
 const gs = (assets: Record<string, number>, rail?: Record<string, unknown>): GState => ({ assets, deep: rail ? { rail } : undefined }) as unknown as GState;
 
 describe("私鐵路線目錄", () => {
-  it("12 條線、代號唯一、節點代號唯一、站名不重複", () => {
-    expect(RAIL_LINES).toHaveLength(12);
-    expect(new Set(RAIL_LINES.map((l) => l.id)).size).toBe(12);
+  it("42 條線、7 個區域、代號唯一、節點代號唯一", () => {
+    expect(RAIL_LINES).toHaveLength(42);
+    expect(new Set(RAIL_LINES.map((l) => l.id)).size).toBe(42);
+    for (const r of RAIL_REGIONS) expect(RAIL_LINES.filter((l) => l.region === r.id).length).toBeGreaterThanOrEqual(4);
     const nodes = RAIL_LINES.flatMap((l) => l.nodes);
     expect(new Set(nodes.map((n) => n.id)).size).toBe(nodes.length);
     expect(Object.keys(RAIL_NODE_BY_ID)).toHaveLength(nodes.length);
     expect(RAIL_LINES.every((l) => l.nodes.length >= 4 && l.nodes.length <= 9)).toBe(true);
   });
-  it("4 條被上市私鐵占用（北嶺 2、湊 2）、8 條開放；許可費＝每段單價 × 區間數", () => {
+  it("4 條被上市私鐵占用（北嶺 2、湊 2）、38 條開放；許可費＝每段單價 × 區間數", () => {
     expect(RAIL_LINES.filter((l) => l.listed).map((l) => l.listed!.stock).sort()).toEqual(["hokurei_rail", "hokurei_rail", "minato_rail", "minato_rail"]);
-    expect(RAIL_OPEN_LINES).toHaveLength(8);
+    expect(RAIL_OPEN_LINES).toHaveLength(38);
     for (const l of RAIL_LINES) expect(l.license % (l.nodes.length - 1)).toBe(0);
     expect(RAIL_LINE_BY_ID.kotou!.license).toBe(8_000_000);
   });
-  it("節點座標都在近畿與周邊（地圖看得到）", () => {
-    for (const n of RAIL_LINES.flatMap((l) => l.nodes)) {
-      expect(n.lon).toBeGreaterThan(134);
-      expect(n.lon).toBeLessThan(137);
-      expect(n.lat).toBeGreaterThan(33.9);
-      expect(n.lat).toBeLessThan(35.7);
+  it("節點座標都在日本範圍內，而且離自己區域的商場不會太遠", () => {
+    for (const l of RAIL_LINES) {
+      const mall = RAIL_REGION_BY_ID[l.region].mall;
+      for (const n of l.nodes) {
+        expect(n.lon).toBeGreaterThan(129);
+        expect(n.lon).toBeLessThan(144.5);
+        expect(n.lat).toBeGreaterThan(31);
+        expect(n.lat).toBeLessThan(43.6);
+        expect(Math.abs(n.lon - mall.lon)).toBeLessThan(3.5);
+        expect(Math.abs(n.lat - mall.lat)).toBeLessThan(3);
+      }
     }
   });
   it("節點代號解析與可延伸規則", () => {

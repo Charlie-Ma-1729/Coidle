@@ -3,6 +3,8 @@
 // 路線目錄在 shared/src/game/railLines.ts。這裡不碰 Pixi。
 import {
   RAIL_LINES,
+  RAIL_REGION_BY_ID,
+  type RailRegionId,
   RAIL_LINE_BY_ID,
   railCanExtend,
   railSegEnds,
@@ -17,7 +19,8 @@ import type { GeoLink, GeoPin } from "../../ui/geomap/types";
 import type { StageInput } from "./RailStage.sim";
 
 /** 商場圖釘（契約簽了就用虛線連到最近的車站）：放在大阪灣的商業區 */
-export const MALL_POS = { lon: 135.46, lat: 34.68 };
+export const mallOf = (region: RailRegionId): { lon: number; lat: number } => RAIL_REGION_BY_ID[region].mall;
+const regionOfNet = (net: RailNet): RailRegionId => (net.line ? RAIL_LINE_BY_ID[net.line]!.region : "kinki");
 
 export type MapNodeKind = "station" | "building" | "junction" | "candidate" | "future";
 export interface MapNode extends RailNode {
@@ -85,9 +88,9 @@ export function viewOf(points: { lon: number; lat: number }[], w = 730, h = 460)
 }
 
 /** 單線畫面的視角：自己的整條線＋商場 */
-export const lineView = (def: RailLineDef, w?: number, h?: number) => viewOf([...def.nodes, MALL_POS], w, h);
+export const lineView = (def: RailLineDef, w?: number, h?: number) => viewOf([...def.nodes, mallOf(def.region)], w, h);
 /** 選線畫面的視角：所有路線 */
-export const allView = (w?: number, h?: number) => viewOf(RAIL_LINES.flatMap((l) => l.nodes), w, h);
+export const allView = (region: RailRegionId, w?: number, h?: number) => viewOf(RAIL_LINES.filter((l) => l.region === region).flatMap((l) => l.nodes), w, h);
 
 export const trainSpeedOf = (service: 1 | 2 | 3, suspended: boolean): number => (suspended ? 0 : [0, 0.7, 1, 1.35][service]!);
 
@@ -109,10 +112,11 @@ export function ownerText(v: RailLineView | undefined, def: RailLineDef): string
 }
 
 /** 選線畫面：每條線的節點小點與區間線；點圖釘或線選一條路線 */
-export function pickPins(lines: RailLineView[], sel: RailLineId | null): GeoPin[] {
+export function pickPins(lines: RailLineView[], sel: RailLineId | null, region: RailRegionId): GeoPin[] {
   const by = new Map(lines.map((l) => [l.id, l]));
   const out: GeoPin[] = [];
   for (const def of RAIL_LINES) {
+    if (def.region !== region) continue;
     const st = statusOf(by.get(def.id), def);
     const on = sel === def.id;
     def.nodes.forEach((n, i) => {
@@ -123,10 +127,11 @@ export function pickPins(lines: RailLineView[], sel: RailLineId | null): GeoPin[
   return out;
 }
 
-export function pickLinks(lines: RailLineView[], sel: RailLineId | null, suspended = false): GeoLink[] {
+export function pickLinks(lines: RailLineView[], sel: RailLineId | null, region: RailRegionId, suspended = false): GeoLink[] {
   const by = new Map(lines.map((l) => [l.id, l]));
   const out: GeoLink[] = [];
   for (const def of RAIL_LINES) {
+    if (def.region !== region) continue;
     const v = by.get(def.id);
     const st = statusOf(v, def);
     const on = sel === def.id;
@@ -190,8 +195,8 @@ export function mapPins(m: MapInput, nodes: MapNode[], opts: { sel?: string | nu
   }
   pins.push({
     id: "mall",
-    lon: MALL_POS.lon,
-    lat: MALL_POS.lat,
+    lon: mallOf(regionOfNet(m.net)).lon,
+    lat: mallOf(regionOfNet(m.net)).lat,
     icon: "star",
     color: 0xffc857,
     label: "自家商場",
@@ -223,7 +228,8 @@ export function mapLinks(m: MapInput, nodes: MapNode[]): GeoLink[] {
         links.push({ id: `seg:${k}`, from: `node:${a}`, to: `node:${b}`, flow: 0.04, speed: 0, dashed: true, curve: 0, state: "idle", color: 0x5b6579, priority: 3 });
       }
     }
-    const dist = (n: RailNode): number => (n.lon - MALL_POS.lon) ** 2 + (n.lat - MALL_POS.lat) ** 2;
+    const mp = mallOf(regionOfNet(net));
+    const dist = (n: RailNode): number => (n.lon - mp.lon) ** 2 + (n.lat - mp.lat) ** 2;
     const st = nodes.filter((n) => n.kind === "station").sort((a, b) => dist(a) - dist(b))[0];
     if (input.contract > 0 && st) {
       links.push({ id: "contract", from: "mall", to: `node:${st.id}`, flow: input.contract === 2 ? 0.6 : 0.3, mover: "dot", speed: 0.6, both: true, state: "ok", color: 0xffc857, dashed: true, priority: 10 });
@@ -236,8 +242,9 @@ export function mapLinks(m: MapInput, nodes: MapNode[]): GeoLink[] {
 export function backgroundLinks(lines: RailLineView[], own: RailLineId | null): GeoLink[] {
   const by = new Map(lines.map((l) => [l.id, l]));
   const out: GeoLink[] = [];
+  const ownRegion = own ? RAIL_LINE_BY_ID[own]?.region : undefined;
   for (const def of RAIL_LINES) {
-    if (def.id === own) continue;
+    if (def.id === own || def.region !== ownRegion) continue;
     const st = statusOf(by.get(def.id), def);
     const live = st === "listed" ? def.nodes.length - 1 : st === "free" ? 0 : (by.get(def.id)?.segs ?? 0);
     for (let k = 1; k < def.nodes.length; k++) {

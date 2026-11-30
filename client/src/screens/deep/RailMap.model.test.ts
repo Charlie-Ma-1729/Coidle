@@ -50,7 +50,7 @@ describe("私鐵路網圖模型：單線", () => {
   it("視角框住整條線；全部路線的視角涵蓋所有節點", () => {
     const v1 = lineView(RAIL_LINES[0]!);
     expect(v1.zoom).toBeGreaterThan(1);
-    const all = allView();
+    const all = allView("kinki");
     expect(all.zoom).toBeLessThan(v1.zoom);
     const one = viewOf([{ lon: 135, lat: 35 }]);
     expect(one.zoom).toBeLessThanOrEqual(55);
@@ -63,11 +63,12 @@ describe("私鐵路網圖模型：選線", () => {
     { id: "ikoma", segs: 2, owner: { kind: "group", name: "乙集團", partner: "丙集團" } },
   ];
   it("每條路線每個節點一顆圖釘、每段區間一條連線；選中的線高亮", () => {
-    const pins = pickPins(lines, "umikaze");
-    expect(pins).toHaveLength(RAIL_LINES.length * 2); // 只畫起點與終點
-    expect(pins.filter((p) => p.label).length).toBe(RAIL_LINES.length); // 每條線只在起點標線名
-    const ls = pickLinks(lines, "umikaze");
-    expect(ls).toHaveLength(RAIL_LINES.reduce((n, l) => n + l.nodes.length - 1, 0));
+    const kinki = RAIL_LINES.filter((l) => l.region === "kinki");
+    const pins = pickPins(lines, "umikaze", "kinki");
+    expect(pins).toHaveLength(kinki.length * 2); // 只畫起點與終點，而且只畫這個區域的線
+    expect(pins.filter((p) => p.label).length).toBe(kinki.length); // 每條線只在起點標線名
+    const ls = pickLinks(lines, "umikaze", "kinki");
+    expect(ls).toHaveLength(kinki.reduce((n, l) => n + l.nodes.length - 1, 0));
     expect(new Set(ls.map((l) => l.id)).size).toBe(ls.length);
   });
   it("經營者文字：上市／集團／合資／空線", () => {
@@ -77,9 +78,10 @@ describe("私鐵路網圖模型：選線", () => {
     expect(ownerText(lines[1], by("ikoma"))).toBe("乙集團 × 丙集團（合資）");
     expect(ownerText(undefined, by("umikaze"))).toBe("空線");
   });
-  it("單線畫面的背景：不重複畫自己的線，其他線都在", () => {
+  it("單線畫面的背景：不重複畫自己的線，只畫同區域的其他線", () => {
     const bg = backgroundLinks(lines, "kotou");
     expect(bg.some((l) => l.id.startsWith("bg:kotou:"))).toBe(false);
     expect(bg.some((l) => l.id.startsWith("bg:hokurei_main:"))).toBe(true);
+    expect(bg.some((l) => l.id.startsWith("bg:shinto:"))).toBe(false); // 關東的線不在近畿的畫面上
   });
 });

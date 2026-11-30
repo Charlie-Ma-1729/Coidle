@@ -2,7 +2,7 @@
 // 還沒取得路線 → 「選線」：12 條預設路線全部畫出來（空線／別家集團／合資／上市私鐵），點一條看誰在經營，空線可以付許可費取得。
 // 取得之後 → 「單線」：只放大自己這條線，點節點直接蓋（延伸軌道、設站），別條線淡淡當背景。
 // 規則見 shared/src/game/railLines.ts；設計見 docs/venture-rail.md。
-import { RAIL, RAIL_LINES, RAIL_LINE_BY_ID, type RailLineId } from "@coidle/shared";
+import { RAIL, RAIL_LINES, RAIL_LINE_BY_ID, RAIL_REGIONS, type RailLineId, type RailRegionId } from "@coidle/shared";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { GeoMapView } from "../../ui/geomap/GeoMapView";
 import type { GeoHit } from "../../ui/geomap/types";
@@ -29,6 +29,7 @@ export interface RailMapProps {
 export function RailMap({ input: m, eventSeq, build, lock, claim, claiming }: RailMapProps) {
   const [sel, setSel] = useState<string | null>(null);
   const [pickedLine, setPickedLine] = useState<RailLineId | null>(null);
+  const [region, setRegion] = useState<RailRegionId>("kinki");
   const [size, setSize] = useState({ w: 730, h: 460 });
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -44,9 +45,9 @@ export function RailMap({ input: m, eventSeq, build, lock, claim, claiming }: Ra
   const nodes = nodesOf(m.net, m.queue);
   const picking = !own;
 
-  const view = useMemo(() => (own ? lineView(RAIL_LINE_BY_ID[own]!, w, h) : allView(w, h)), [own, w, h]);
-  const pins = picking ? pickPins(m.lines, pickedLine) : mapPins(m, nodes, { sel, eventSeq });
-  const links = picking ? pickLinks(m.lines, pickedLine, m.stage.suspended) : [...backgroundLinks(m.lines, own), ...mapLinks(m, nodes)];
+  const view = useMemo(() => (own ? lineView(RAIL_LINE_BY_ID[own]!, w, h) : allView(region, w, h)), [own, region, w, h]);
+  const pins = picking ? pickPins(m.lines, pickedLine, region) : mapPins(m, nodes, { sel, eventSeq });
+  const links = picking ? pickLinks(m.lines, pickedLine, region, m.stage.suspended) : [...backgroundLinks(m.lines, own), ...mapLinks(m, nodes)];
 
   const lineTip = (hit: GeoHit): string | null => {
     if (hit.kind !== "pin" && hit.kind !== "link") return null;
@@ -89,13 +90,21 @@ export function RailMap({ input: m, eventSeq, build, lock, claim, claiming }: Ra
     const def = pickedLine ? RAIL_LINE_BY_ID[pickedLine] : undefined;
     const lv = pickedLine ? m.lines.find((l) => l.id === pickedLine) : undefined;
     const free = !!def && !def.listed && !lv?.owner;
+    const freeIn = (r: RailRegionId): number => RAIL_LINES.filter((l) => l.region === r && !l.listed && !m.lines.find((x) => x.id === l.id)?.owner).length;
     return (
       <div class="stack">
+        <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          {RAIL_REGIONS.map((r) => (
+            <Btn key={r.id} small kind={region === r.id ? "primary" : "ghost"} onClick={() => { setRegion(r.id); setPickedLine(null); }}>
+              {r.name}（空線 {freeIn(r.id)}）
+            </Btn>
+          ))}
+        </div>
         {mapEl}
         {def ? (
           <div class="stack">
             <p class="small">
-              <b>{def.name}</b>（{def.nodes[0]!.name}→{def.nodes[def.nodes.length - 1]!.name}，{def.nodes.length - 1} 段區間）・{def.blurb}
+              <b>{def.name}</b>（{RAIL_REGIONS.find((r) => r.id === def.region)!.name}・{def.nodes[0]!.name}→{def.nodes[def.nodes.length - 1]!.name}，{def.nodes.length - 1} 段區間）・{def.blurb}
               <br />
               經營：<b>{ownerText(lv, def)}</b>　需求 ×{def.demand.toFixed(2)}　營業許可費 {money(def.license)}
             </p>
@@ -109,7 +118,7 @@ export function RailMap({ input: m, eventSeq, build, lock, claim, claiming }: Ra
           </div>
         ) : (
           <p class="small dim">
-            共 {RAIL_LINES.length} 條預設路線，每條只能由一家集團（或一組合資）營運。青藍＝空線、橘＝別家集團、紫＝上市私鐵（北嶺／湊）、青綠＝你的。點一條線看詳情，空線可以付許可費取得；取得後只能在這條線上蓋區間與車站。
+            全國共 {RAIL_LINES.length} 條預設路線（分 {RAIL_REGIONS.length} 個區域，上面切換），每條只能由一家集團（或一組合資）營運。青藍＝空線、橘＝別家集團、紫＝上市私鐵（北嶺／湊）、青綠＝你的。點一條線看詳情，空線可以付許可費取得；取得後只能在這條線上蓋區間與車站。
           </p>
         )}
       </div>
