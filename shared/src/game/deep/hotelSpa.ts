@@ -278,6 +278,11 @@ export interface HotelEventOption {
   /** 設備狀態變動 */
   cond?: number;
   water?: number;
+  /** 臨時需求變動（pct＝−0.3 即 −30%，持續 days 天）與取消率增加（add＝0.3 即 +30 個百分點） */
+  dem?: { pct: number; days: number };
+  cancel?: { add: number; days: number };
+  /** 達成計數（成就用） */
+  count?: string;
   /** 風險：機率 p 時追加的後果 */
   risk?: { p: number; fine?: number; shut?: number; closeBath?: number; rep?: number };
   /** 特殊效果 */
@@ -365,4 +370,6 @@ HOTEL_EVENTS.push(
     ],
   },
 );
+import { EVENTS_P3 } from "./hotelEvents3";
+HOTEL_EVENTS.push(...EVENTS_P3);
 export const EVENT_DEADLINE_DAYS = 2;

@@ -35,6 +35,8 @@ import {
 } from "../../../../shared/src/game/deep/hotelSpa";
 import { analysisDue, bathCapHr, circFraction, complianceOf, spaScoreFor, wetBaths } from "../../../../shared/src/game/deep/hotelSpaRules";
 import { stepGeo } from "./hotelGeoSim";
+import { ensureP3, stepGrowth, type DayMetrics } from "./hotelGrowthSim";
+import { gradeExpect } from "../../../../shared/src/game/deep/hotelGrowth";
 import { applyHotelOption, eventDef, newEvent, rollEvent } from "./hotelEventSim";
 import { createRng, hash32, type Rng } from "../rng";
 import { credit, pay } from "../wallet";
@@ -75,6 +77,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   const rooms = totalRooms(h);
   const seed = hash32(hash32(s.seed ^ 0x4801, day), instHash(v, key));
   ensureP2(h, rooms, day);
+  ensureP3(h, day);
   if (h.ev && h.ev.deadline <= day) applyHotelOption(s, v, h, eventDef(h.ev.id)?.defaultOption ?? "", day, seed, true);
   const wellRev = stepGeo(s, v, h, day, seed, h.lic?.compliance ?? 90);
   const shutNow = (h.shut ?? 0) > day;
@@ -102,7 +105,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   let arrivals = 0;
   for (const e of h.pipe) {
     if (e.a !== day) continue;
-    const p = shutNow ? 1 : cancelRate(h, e.s, e.c, ctxToday);
+    const p = shutNow ? 1 : cancelRate(h, e.s, e.c, ctxToday, day);
     let kc = 0;
     for (let i = 0; i < e.k; i++) if (rngC.next() < p) kc++;
     arrivals += e.k;
@@ -242,7 +245,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
       ];
       let sat = 0;
       for (let i = 0; i < 6; i++) sat += seg.w[i]! * comp[i]!;
-      sat = clamp(sat + rngS.gauss() * 6, 0, 100);
+      sat = clamp(sat + rngS.gauss() * 6 - gradeExpect(h), 0, 100);
       reviews.push({ w: e.k * TUNE.REVIEW_RATE, r: 1 + 4 * Math.pow(sat / 100, 1.4) });
     }
   }
@@ -293,10 +296,14 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   if (h.manager) addCost("manager", revenue * TUNE.MANAGER_FEE);
   let cost = 0;
   for (const k of Object.keys(costs)) cost += costs[k]!;
+  let evToday = false;
   // 事件：今天有沒有新事件（用今天的成本當費用基準）
   if (!h.ev) {
-    const id = rollEvent(h, seed, { day, dayCost: cost, cookCover: cv.cook, mealsServed: mealGuests > 0, water: h.water ?? 90, cond: h.cond, hasSprings: (h.springs?.length ?? 0) > 0, compliance: h.lic!.compliance });
-    if (id) h.ev = newEvent(id, day);
+    const id = rollEvent(h, seed, { day, dayCost: cost, cookCover: cv.cook, mealsServed: mealGuests > 0, water: h.water ?? 90, cond: h.cond, hasSprings: (h.springs?.length ?? 0) > 0, compliance: h.lic!.compliance, storm: ctxToday.storm, rating: h.rep.rating });
+    if (id) {
+      h.ev = newEvent(id, day);
+      evToday = true;
+    }
   }
   h.today2 = { wellRev: Math.round(wellRev), dayVisit: Math.round(dayVisitRev), priv: Math.round(privRev), spaScore: Math.round(h.spaScore ?? 0), water: Math.round(h.water ?? 0), compliance: Math.round(h.lic!.compliance), staffCost: Math.round(costs.fixed ?? 0), cover: Object.fromEntries(Object.entries(cv).map(([k, x]) => [k, Math.round(x * 100) / 100])) };
 
@@ -321,6 +328,32 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
     gop: Math.round(gop),
   };
   h.stat.revenue += revenue;
+  const sr = Math.max(1, soldRooms);
+  const revW = reviews.reduce((a, x) => a + x.w, 0);
+  const dm: DayMetrics = {
+    occ: h.today.occ,
+    adr: h.today.adr,
+    roomRev,
+    mealRev,
+    spaRev: dayVisitRev + privRev,
+    wellRev,
+    revenue,
+    cost,
+    arrivals,
+    cancelled,
+    sold: soldRooms,
+    rooms,
+    mealShare: inHouse.filter((e) => MEALS[e.m].tier >= 1).reduce((a, e) => a + e.k, 0) / sr,
+    fancyShare: inHouse.filter((e) => MEALS[e.m].tier >= 2).reduce((a, e) => a + e.k, 0) / sr,
+    directShare: inHouse.filter((e) => e.c === "direct").reduce((a, e) => a + e.k, 0) / sr,
+    minReview: reviews.length ? Math.min(...reviews.map((x) => x.r)) : 5,
+    avgReview: revW > 0 ? reviews.reduce((a, x) => a + x.w * x.r, 0) / revW : 0,
+    coverMin: Math.min(...(Object.keys(need) as RoleId[]).filter((r) => need[r] > 0).map((r) => cv[r as keyof typeof cv] ?? 1), 1),
+    dayVisitors,
+    segs: [...new Set(inHouse.map((e) => e.s))],
+    newEvent: evToday,
+  };
+  stepGrowth(s, v, h, day, seed, dm);
   return {
     day,
     revenue: Math.round(revenue),

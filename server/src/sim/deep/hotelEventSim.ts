@@ -5,7 +5,9 @@ import { createRng, hash32 } from "../rng";
 import { pay } from "../wallet";
 import { HOTEL_EVENTS, EVENT_DEADLINE_DAYS, type HotelEventDef, type HotelEventOption } from "../../../../shared/src/game/deep/hotelSpa";
 import { labelHonest } from "../../../../shared/src/game/deep/hotelSpaRules";
-import type { HotelDeep } from "../../../../shared/src/game/deep/hotelData";
+import { SITES, type HotelDeep } from "../../../../shared/src/game/deep/hotelData";
+import { gradeOf } from "../../../../shared/src/game/deep/hotelGrowth";
+import { markIncident } from "./hotelGrowthSim";
 
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
 export const eventDef = (id: string): HotelEventDef | undefined => HOTEL_EVENTS.find((e) => e.id === id);
@@ -30,6 +32,8 @@ export interface EventEnv {
   cond: number;
   hasSprings: boolean;
   compliance: number;
+  storm?: boolean;
+  rating?: number;
 }
 
 /** 今天會不會出事件（最多一件待處理）。回傳事件 id 或 null */
@@ -52,6 +56,16 @@ export function rollEvent(h: HotelDeep, seed: number, env: EventEnv): string | n
     chef_poach: p(chef && chef.lv >= 3 && chef.n > 0 ? 0.0015 : 0),
     pipe_leak: p(env.cond < 60 ? 0.01 : 0),
     spring_decline: p((h.springs ?? []).some((x) => x.own && x.wear > 40) ? 0.003 : 0),
+    typhoon: p(env.storm && month >= 7 && month <= 10 ? 0.4 : 0),
+    epidemic: p(month === 12 || month <= 2 ? 0.0018 : 0),
+    group_tour: p(h.channel.agent >= 10 ? 0.0025 : 0),
+    celeb: p(gradeOf(h) >= 3 ? 0.0012 : 0),
+    volcano: p(["hakone", "kusatsu", "beppu", "noboribetsu"].includes(h.site) ? 0.0007 : 0),
+    snow_stranded: p((month === 12 || month <= 2) && ["kusatsu", "noboribetsu", "kinosaki", "kinugawa"].includes(h.site) ? 0.004 : 0),
+    review_storm: p((env.rating ?? 4) < 3.4 ? 0.01 : 0.0006),
+    inbound_tour: p((SITES[h.site].mix.inbound ?? 0) >= 10 ? 0.0025 : 0),
+    fireworks: p(month === 8 ? 0.03 : 0),
+    rival_cut: p(0.0018),
   };
   for (const id of Object.keys(hits)) if (hits[id]) return id;
   return null;
@@ -89,6 +103,11 @@ export function applyHotelOption(s: MallState, v: GState, h: HotelDeep, optId: s
   }
   const cb = (opt.closeBath ?? 0) + (hit ? opt.risk?.closeBath ?? 0 : 0);
   if (cb > 0) h.closeBath = Math.max(h.closeBath ?? 0, day + cb);
+  if (opt.dem) h.mod = { until: day + opt.dem.days, dem: opt.dem.pct, cancel: h.mod && h.mod.until > day ? h.mod.cancel : 0, label: ev.title };
+  if (opt.cancel) h.mod = { until: Math.max(day + opt.cancel.days, h.mod?.until ?? 0), dem: h.mod && h.mod.until > day ? h.mod.dem : 0, cancel: opt.cancel.add, label: ev.title };
+  if (opt.count) h.cnt = { ...h.cnt, [opt.count]: (h.cnt?.[opt.count] ?? 0) + 1 };
+  if (ev.id === "label_exposed") h.exposed = true;
+  if (shut > 0 || (hit && fineDays > 0) || cb >= 7) markIncident(h, day);
   if (opt.cond) h.cond = Math.min(100, Math.max(0, h.cond + opt.cond));
   if (opt.water) h.water = Math.min(100, (h.water ?? 90) + opt.water);
   special(h, opt, day, roll);

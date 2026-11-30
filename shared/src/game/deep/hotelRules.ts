@@ -26,12 +26,15 @@ import {
 } from "./hotelData";
 import { BATHS, BATH_IDS, ROLES, ROLE_IDS, SPRINGS, wageOf } from "./hotelSpa";
 import { spaDemand } from "./hotelSpaRules";
+import { campMult, gradeCap, gradeDemand, modCancel, modDemand, regsMult } from "./hotelGrowth";
 
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
 const r0 = Math.round;
 
 /** 商場等級能蓋的客房上限（和通用規格的客房資產上限同一條，client 與舊面板看到的數字一致）；再受溫泉地地形限制 */
 export const roomCap = (level: number, site: SiteId): number => Math.min(SITES[site].roomMax, Math.min(80, 16 + 8 * Math.max(0, level - 4)));
+/** 實際客房上限：商場等級、溫泉地地形、旅館格三者取小 */
+export const roomCapOf = (h: Pick<HotelDeep, "grade" | "site">, level: number): number => Math.min(roomCap(level, h.site), gradeCap(h));
 export const totalRooms = (h: Pick<HotelDeep, "rooms">): number => ROOM_IDS.reduce((a, r) => a + (h.rooms[r] ?? 0), 0);
 
 export function newHotelDeep(site: SiteId): HotelDeep {
@@ -142,16 +145,16 @@ export function segDemand(h: HotelDeep, seg: SegId, day: number, ctx: DemandCtx 
   const repMult = clamp(0.75 + 0.5 * ((h.rep.rating - 3) / 2), 0.6, 1.3);
   const chan = CHANNEL_IDS.reduce((a, c) => a + channelWeights(h, seg)[c], 0);
   const mgr = h.manager ? TUNE.MANAGER_EFF : 1;
-  return d.base * site.vol * mixMult * season * cal * weather * size * repMult * condFactor(h.cond) * TUNE.CONV_POLICY[h.policy.cancel] * mgr * chan * spaDemand(h, seg);
+  return d.base * site.vol * mixMult * season * cal * weather * size * repMult * condFactor(h.cond) * TUNE.CONV_POLICY[h.policy.cancel] * mgr * chan * spaDemand(h, seg) * gradeDemand(h) * campMult(h, seg, day) * regsMult(h) * modDemand(h, day);
 }
 
 /** 餐方案契合度（客群對這個方案的需求倍率） */
 export const mealFit = (seg: SegId, meal: MealId): number => SEGMENTS[seg].meal[meal];
 
 /** 取消機率（抵達日擲） */
-export function cancelRate(h: Pick<HotelDeep, "policy">, seg: SegId, ch: ChannelId, ctx: DemandCtx): number {
+export function cancelRate(h: Pick<HotelDeep, "policy" | "mod">, seg: SegId, ch: ChannelId, ctx: DemandCtx, day = -1): number {
   const w = ctx.storm ? 3 : ctx.rain ? 1.15 : 1;
-  return clamp(SEGMENTS[seg].cancel * TUNE.CANCEL_POLICY[h.policy.cancel] * CHANNELS[ch].cancel * w, 0, 0.9);
+  return clamp(SEGMENTS[seg].cancel * TUNE.CANCEL_POLICY[h.policy.cancel] * CHANNELS[ch].cancel * w + (day >= 0 ? modCancel(h, day) : 0), 0, 0.95);
 }
 
 /** 價格契合度：標價相對參考價的需求倍率（和商場店面同一條曲線，>1.2 倍急劇流失），再乘客群敏感度 */

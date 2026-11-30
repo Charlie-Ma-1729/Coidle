@@ -22,11 +22,15 @@ import {
   type ShiftLevel,
   type SiteId,
 } from "../../../../shared/src/game/deep/hotelData";
-import { bookedByDay, newHotelDeep, roomCap, totalRooms } from "../../../../shared/src/game/deep/hotelRules";
+import { bookedByDay, newHotelDeep, roomCapOf, totalRooms } from "../../../../shared/src/game/deep/hotelRules";
 import { walletOf, credit, pay } from "../wallet";
 import { ensureP2, hotelDay, hotelOf, reconcileRooms } from "./hotelDaily";
 import { applyHotelOption } from "./hotelEventSim";
 import { geoAct } from "./hotelGeoSim";
+import { ensureP3 } from "./hotelGrowthSim";
+import { CAMP_BY_ID, POINTS_REP, POINTS_TRAIN, REVIEW_DAYS, campCost, campReady, campSlots, gradeCheck, gradeOf } from "../../../../shared/src/game/deep/hotelGrowth";
+import { calendarDay } from "../../../../shared/src/game/calendar";
+import { addRep } from "./hotelEventSim";
 import { createRng, hash32 } from "../rng";
 import {
   ANALYSIS_COST,
@@ -305,7 +309,7 @@ export const hotelSim: DeepSim = {
         if (!BUILDABLE.includes(room)) return ROOM_TYPES[room] ? "這種房型還不能蓋" : "沒有這個房型";
         if ((room === "bathview" || room === "open_air") && (h.springs?.length ?? 0) === 0) return "溫泉客房要先有源泉";
         if (!Number.isInteger(n) || n < 1 || n > 20) return "一次最多蓋 20 間";
-        const cap = roomCap(s.level, h.site);
+        const cap = roomCapOf(h, s.level);
         if (totalRooms(h) + n > cap) return `以現在的規模與溫泉地，客房最多 ${cap} 間`;
         const e = spend(s, v, Math.round(ROOM_TYPES[room].cost * SITES[h.site].buildK * n));
         if (e) return e;
@@ -330,6 +334,58 @@ export const hotelSim: DeepSim = {
         h.rooms[room] = have - n;
         setRooms(v, h);
         return null;
+      }
+      case "stageUp": {
+        ensureP3(h, day);
+        if (h.up) return "升格審查中";
+        const chk = gradeCheck(h, day, s.level);
+        if (!chk) return "已經是最高格";
+        const bad = chk.needs.find((x) => !x.ok);
+        if (bad) return `還沒達成條件：${bad.label}（現在 ${bad.have}）`;
+        const e = spend(s, v, chk.def.cost);
+        if (e) return e;
+        h.up = { to: chk.to, at: day + REVIEW_DAYS, cost: chk.def.cost, from: gradeOf(h) };
+        return null;
+      }
+      case "startCampaign": {
+        ensureP3(h, day);
+        const def = CAMP_BY_ID[String(args.id ?? "")];
+        if (!def) return "沒有這個企劃";
+        h.camp = (h.camp ?? []).filter((c) => c.until > day);
+        if (h.camp.length >= campSlots(h)) return `企劃槽已滿（目前最多 ${campSlots(h)} 個，旅館格越高越多）`;
+        if (h.camp.some((c) => c.id === def.id)) return "這個企劃正在進行";
+        if (!campReady(h, def.id, day)) return "這個企劃剛結束不久，過 30 天才能再辦";
+        if (def.months && !def.months.includes(calendarDay(day).m)) return `這個企劃只能在 ${def.months.join("、")} 月開始`;
+        const e = spend(s, v, campCost(def, totalRooms(h)));
+        if (e) return e;
+        h.camp.push({ id: def.id, from: day + 1, until: day + 1 + def.days });
+        (h.campLast ??= {})[def.id] = day + 1 + def.days;
+        return null;
+      }
+      case "redeem": {
+        ensureP3(h, day);
+        const what = String(args.what ?? "");
+        const pts = h.points ?? 0;
+        if (what === "rep") {
+          if (pts < POINTS_REP) return `おもてなしポイントが足りません（要 ${POINTS_REP} 點）`;
+          h.points = pts - POINTS_REP;
+          addRep(h, 0.15);
+          return null;
+        }
+        if (what === "train") {
+          const role = String(args.role ?? "") as RoleId;
+          const course = COURSES.find((c) => c.id === String(args.course ?? "") && c.role === role);
+          const st = h.staff?.[role];
+          if (!course || !st || st.n < 1) return "沒有這個研修課程，或這個職位沒有人";
+          if (st.lv >= 5) return "這個職位已經是最高等級";
+          if (st.train && st.train.until > day) return "這個職位正在研修";
+          if (st.done?.includes(course.id)) return "這門課已經修過了";
+          if (pts < POINTS_TRAIN) return `おもてなしポイントが足りません（要 ${POINTS_TRAIN} 點）`;
+          h.points = pts - POINTS_TRAIN;
+          st.train = { course: course.id, until: day + course.days };
+          return null;
+        }
+        return "沒有這個兌換項目";
       }
       default:
         return "沒有這個動作";

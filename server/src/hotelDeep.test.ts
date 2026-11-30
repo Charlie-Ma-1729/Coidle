@@ -261,3 +261,79 @@ describe("hotel deep, phase 1", () => {
     expect(fails(s, { type: "ventureAct", kind: "hotel", action: "survey", args: { key: "arima:9" } })).toMatch(/沒有這個候補點/);
   });
 });
+
+describe("hotel deep, phase 3", () => {
+  it("grade caps the room count; stageUp needs the hard conditions, costs money and takes a 7-day review", () => {
+    let s = opened();
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "build", args: { room: "twin", n: 7 } })).toMatch(/最多 12 間/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "stageUp", args: {} })).toMatch(/還沒達成條件/);
+    s = advanceTo(s, START + 120 * DAY);
+    const h = hx(s);
+    h.rep.rating = 3.6;
+    h.stat.nights = Math.max(h.stat.nights, 150);
+    const cash0 = vOf(s).cash ?? 0;
+    s = act(s, "stageUp", {});
+    expect(hx(s).up!.to).toBe(2);
+    expect(cash0 - (vOf(s).cash ?? 0)).toBe(3_000_000);
+    expect(hx(s).grade ?? 1).toBe(1);
+    s = advanceTo(s, s.tick + 9 * DAY);
+    expect(hx(s).grade).toBe(2);
+    s = act(s, "build", { room: "twin", n: 7 });
+    expect(totalRooms(hx(s))).toBe(13);
+  });
+
+  it("an incident during the review fails the upgrade and refunds half", () => {
+    let s = advanceTo(opened(), START + 120 * DAY);
+    const h = hx(s);
+    h.rep.rating = 3.6;
+    h.stat.nights = Math.max(h.stat.nights, 150);
+    s = act(s, "stageUp", {});
+    hx(s).ev = { id: "food_poison", deadline: START / DAY + 500 };
+    s = act(s, "resolveEvent", { option: "a" }); // 自主休業 2 天＝重大事故
+    s = advanceTo(s, s.tick + 9 * DAY);
+    expect(hx(s).up).toBeUndefined();
+    expect(hx(s).grade ?? 1).toBe(1);
+  });
+
+  it("campaigns are seasonal, take a slot, cost money per room and have a cooldown", () => {
+    let s = advanceTo(opened(), START + 5 * DAY); // 4 月
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "startCampaign", args: { id: "hanabi" } })).toMatch(/月開始/);
+    const cash0 = vOf(s).cash ?? 0;
+    s = act(s, "startCampaign", { id: "sakura" });
+    expect(cash0 - (vOf(s).cash ?? 0)).toBe(6 * 6_000);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "startCampaign", args: { id: "workation" } })).toMatch(/企劃槽已滿/);
+    expect(hx(s).camp!.length).toBe(1);
+  });
+
+  it("daily goals, monthly report and achievements accumulate; points are not cash", () => {
+    const s = advanceTo(opened(), START + 70 * DAY);
+    const h = hx(s);
+    expect(h.goals!.ids.length).toBe(3);
+    expect(h.months!.length).toBeGreaterThanOrEqual(1);
+    expect(h.ach).toContain("first");
+    expect(h.points!).toBeGreaterThanOrEqual(0);
+    // 資金守恆不受目標點數影響
+    const v = vOf(s);
+    expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + 18_000_000))).toBeLessThan(2);
+  });
+
+  it("new events apply temporary demand or cancel modifiers and count toward achievements", () => {
+    let s = opened();
+    hx(s).ev = { id: "typhoon", deadline: START / DAY + 500 };
+    s = act(s, "resolveEvent", { option: "a" });
+    expect(hx(s).cnt!.shelter).toBe(1);
+    hx(s).ev = { id: "volcano", deadline: START / DAY + 500 };
+    s = act(s, "resolveEvent", { option: "b" });
+    expect(hx(s).mod!.dem).toBeLessThan(0);
+  });
+
+  it("phase 3 stays deterministic", () => {
+    const run = (): string => {
+      let s = opened();
+      for (let i = 0; i < 6; i++) s = advanceTo(s, START + (i + 1) * 15 * DAY);
+      const h = hx(s);
+      return JSON.stringify([h.goals, h.points, h.ach, h.acc, h.regs, h.rgiQ]);
+    };
+    expect(run()).toBe(run());
+  });
+});
