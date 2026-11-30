@@ -3,7 +3,10 @@
 // 看的是：標案多賺多少（相對不投標）、占事業營收多少、得標率、違約、入札資格進度；
 // 目標：標案是「小幅穩定的加成」，不是最優解——照顧型玩家投標只多賺不到 6% 營收，且壓價搶標（×0.72）不會比合理報價賺更多。
 import { GROUP_MIN_REVENUE, STARTER_QUESTS, TENDER, dayOfTick, openOn, type GState, type MallState } from "@coidle/shared";
+import { PLACEMENTS, boardCount, isImageObjective, placementMax, type AdsDeep } from "../../../shared/src/game/deep/adsData";
 import { advanceTo, applyCommand, createInitialState, type Command } from "../sim";
+import { adsOf } from "../sim/deep/ads";
+import { STRATEGIES, build } from "./energysweep";
 
 const DAYS = Number(process.argv[2] ?? 180);
 const SEEDS = Number(process.argv[3] ?? 4);
@@ -24,6 +27,51 @@ const ap = (s: MallState, c: Command): MallState => {
   return r.state;
 };
 
+/** 廣告要有版位、簽到客戶合約才會有營收：照 adssweep 的「balanced」策略每天跑一次（有標案與沒標案兩邊完全相同） */
+function adsPolicy(s: MallState): MallState {
+  const tryAct = (t: MallState, c: Command): MallState => {
+    const r = applyCommand(t, c);
+    return r.ok ? r.state : t;
+  };
+  const vOf = (t: MallState): GState => (t.ventures as Record<string, GState>).ads!;
+  const aOf = (t: MallState): AdsDeep => adsOf(vOf(t)) as AdsDeep;
+  const act = (t: MallState, action: string, args: Record<string, unknown>): MallState => tryAct(t, { type: "ventureAct", kind: "ads", action, args });
+  let t = s;
+  if (!adsOf(vOf(t))) return t;
+  if (aOf(t).stage < 5) t = act(t, "advance", {});
+  const want: Record<string, number> = { elevator: 3, foodcourt: 3, escalator: aOf(t).stage >= 2 ? 2 : 0, directory: aOf(t).stage >= 2 ? 2 : 0, entrance: aOf(t).stage >= 4 ? 1 : 0 };
+  const assets = { ...vOf(t).assets, screens: Math.min(10, placementMax("screens", t.level)), studio: 1 };
+  t = tryAct(t, { type: "ventureOps", kind: "ads", assets });
+  for (const p of PLACEMENTS) {
+    if (p.id === "screens") continue;
+    const n = Math.min(want[p.id] ?? 0, placementMax(p.id, t.level));
+    if (n > (aOf(t).boards[p.id] ?? 0)) t = act(t, "setBoard", { type: p.id, n });
+  }
+  for (const p of PLACEMENTS) if (aOf(t).rate[p.id] !== 1.2) t = act(t, "rate", { type: p.id, mult: 1.2 });
+  const today = Math.floor(t.tick / DAY);
+  for (const lead of [...aOf(t).leads]) {
+    const cur = aOf(t);
+    const alloc: Record<string, number> = {};
+    let left = Object.values(lead.want).reduce((n, x) => n + (x ?? 0), 0);
+    const order = PLACEMENTS.map((p) => p.id).sort((x, y) => (lead.want[y] ?? 0) - (lead.want[x] ?? 0));
+    for (const id of order) {
+      if (left <= 0) break;
+      const used = cur.contracts.reduce((n, c) => n + (c.alloc[id] ?? 0), 0);
+      const n = Math.min(left, Math.max(0, boardCount(cur, vOf(t).assets, id) - used));
+      if (n > 0) {
+        alloc[id] = n;
+        left -= n;
+      }
+    }
+    if (Object.keys(alloc).length === 0) continue;
+    if (isImageObjective(lead.objective) && (vOf(t).assets.studio ?? 0) === 0) continue;
+    t = act(t, "sign", { leadId: lead.id, alloc, billing: "flat", src: "client", review: "none", creative: "anim15" });
+  }
+  for (const c of aOf(t).contracts) if (!c.renewed && today >= c.endDay - 3) t = act(t, "renew", { contractId: c.id, mode: "renew" });
+  return t;
+}
+const tickPolicy = (s: MallState, kind: string): MallState => (kind === "ads" ? adsPolicy(s) : s);
+
 function setup(seed: number, kind: string): MallState {
   let s = createInitialState(seed, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
@@ -34,13 +82,17 @@ function setup(seed: number, kind: string): MallState {
   s = ap(s, { type: "foundVenture", kind });
   s = ap(s, { type: "groupTransfer", from: "mall", to: kind, amount: 500_000_000 });
   if (kind === "energy") {
+    // 電力要有場址與機組才有營收：用 energysweep 的「solar×8 tier1 firm」起手（直接放進狀態，不扣建置費）
     const c = structuredClone(s);
-    (c.ventures as Record<string, GState>)[kind]!.assets = { ...BIG[kind] };
+    const v = (c.ventures as Record<string, GState>)[kind]!;
+    v.assets = { ...BIG[kind] };
+    v.deep = { ...(v.deep ?? {}), energy: build(STRATEGIES[1]!, seed, 0xabc123).e };
     s = c;
   } else {
     s = ap(s, { type: "ventureOps", kind, assets: BIG[kind]! });
   }
-  return advanceTo(structuredClone(s), s.tick + 10 * DAY); // 先跑 10 天累積營運紀錄
+  for (let i = 0; i < 10; i++) s = advanceTo(tickPolicy(s, kind), s.tick + DAY); // 先跑 10 天累積營運紀錄
+  return s;
 }
 
 interface Policy {
@@ -93,7 +145,7 @@ function run(seed: number, kind: string, p: Policy): Result {
     }
     const d0 = dayOfTick(s.tick);
     for (const c of (s.ventures as Record<string, GState>)[kind]!.tn?.contracts ?? []) if (c.start <= d0 && c.end >= d0) net += c.price - c.cost;
-    s = advanceTo(s, s.tick + DAY);
+    s = advanceTo(tickPolicy(s, kind), s.tick + DAY);
     const v = (s.ventures as Record<string, GState>)[kind]!;
     for (const c of v.tn?.contracts ?? []) signed.add(c.tenderId);
     for (const r of v.tn?.recent ?? []) if (r.won && r.winner === undefined) signed.add(r.tenderId);
