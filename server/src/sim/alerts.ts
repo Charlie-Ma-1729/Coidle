@@ -1,4 +1,4 @@
-import { CATEGORY_BY_ID, EVENT_BY_ID, INSPECTIONS, categoryHasStock, type MallState, type NotifyAlert } from "@coidle/shared";
+import { CATEGORY_BY_ID, EVENT_BY_ID, MID_BY_ID, INSPECTIONS, categoryHasStock, type MallState, type NotifyAlert } from "@coidle/shared";
 
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
 
@@ -43,6 +43,15 @@ export function deriveAlerts(before: MallState, after: MallState): NotifyAlert[]
     if (knownEv.has(p.uid) || held.has(p.uid)) continue;
     const def = EVENT_BY_ID[p.defId];
     add({ cat: "event", title: `⚡ ${def?.title ?? "新事件"}`, body: "有一件事等你決定處理方式，不處理的話到期會照預設方式處理。" }, counts);
+  }
+
+  // 研發中途出狀況（還沒選處理方式的新事件）
+  const hadMid = new Set(before.workshop.jobs.filter((j) => j.mid).map((j) => j.uid));
+  for (const j of after.workshop.jobs) {
+    if (!j.mid || j.mid.pick || hadMid.has(j.uid)) continue;
+    const ev = MID_BY_ID[j.mid.kind];
+    const shop = after.shops.find((x) => x.id === j.shopId);
+    add({ cat: "rndevent", title: `${ev?.icon ?? "🧪"} 「${shop?.name ?? "工坊"}」研發出狀況：${ev?.title ?? "需要你決定"}`, body: "到研發完成前都可以處理，沒處理就照預設方式。" }, counts);
   }
 
   // 稽查預告

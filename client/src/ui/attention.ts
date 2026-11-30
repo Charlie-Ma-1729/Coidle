@@ -7,6 +7,7 @@ import {
   CATEGORY_BY_ID,
   EVENT_BY_ID,
   FAMILY_ORDER,
+  MID_BY_ID,
   LEGAL_KINDS,
   LEGAL_STAGES,
   REGULAR_BY_ID,
@@ -191,6 +192,13 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
   }
   if (s.leasing.renewals.length > 0) {
     add({ id: "renewals", severity: "decision", icon: "lease", title: `有 ${s.leasing.renewals.length} 份租約到期等你決定`, detail: "沒處理的話，滿意度夠高的租戶會自動續約。", cta: "去看看", target: { kind: "hub", hub: "develop", tab: "leasing" } });
+  }
+  // 研發中途出了狀況：到完成前可以處理，沒處理就照預設
+  for (const j of s.workshop.jobs) {
+    if (!j.mid || j.mid.pick) continue;
+    const ev = MID_BY_ID[j.mid.kind];
+    const shop = s.shops.find((x) => x.id === j.shopId);
+    add({ id: `rndmid:${j.uid}`, severity: "decision", icon: "event", title: `${ev?.icon ?? "🧪"} 研發出狀況：${ev?.title ?? "需要你決定"}`, detail: `「${shop?.name ?? "工坊"}」的研發要你選處理方式，沒處理就照預設。`, cta: "去處理", target: { kind: "hub", hub: "develop", tab: "workshop" } });
   }
   if (s.workshop.tastings.length > 0) {
     add({ id: "tastings", severity: "decision", icon: "event", title: `有 ${s.workshop.tastings.length} 道試做結果等你決定`, detail: "要上架、留著還是丟掉。", cta: "去看看", target: { kind: "hub", hub: "develop", tab: "workshop" } });

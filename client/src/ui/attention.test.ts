@@ -136,6 +136,18 @@ describe("buildAttention", () => {
     expect(items.find((i) => i.id === "inbox:i2")!.severity).toBe("decision");
   });
 
+  it("研發中途出狀況而且還沒選 → 需要你決定；選過就不再提醒", () => {
+    const mk = (pick?: string) =>
+      buildAttention(
+        stateAt(0, (s) => {
+          const sh = s.shops.find((x) => x.mode === "direct")!;
+          s.workshop.jobs.push({ uid: "rj1", shopId: sh.id, picks: {}, startTick: 0, endTick: 999, cost: 0, sig: "x", mid: { kind: "equipment", ...(pick ? { pick } : {}), skill: 0 } } as never);
+        }),
+      );
+    expect(ids(mk())).toContain("rndmid:rj1");
+    expect(ids(mk("repair"))).not.toContain("rndmid:rj1");
+  });
+
   it("太老氣的直營店 → 需要你決定；髒與設備舊也會提醒", () => {
     let id = "";
     const items = buildAttention(

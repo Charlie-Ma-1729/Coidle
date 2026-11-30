@@ -53,6 +53,21 @@ describe("deriveAlerts（比對前後狀態找出新發生的事）", () => {
     expect(cats.filter((c) => c === "stockout").length).toBeLessThanOrEqual(1);
   });
 
+  it("a research job that just ran into a mid-way event is reported once, only while unanswered", () => {
+    const a = base();
+    const b = clone(a);
+    const shop = b.shops[0]!;
+    const job = { uid: "rj1", shopId: shop.id, picks: {}, startTick: 0, endTick: 999, cost: 0, sig: "x", mid: { kind: "equipment", skill: 0 } } as never;
+    a.workshop.jobs.push({ ...(job as object), mid: undefined } as never);
+    b.workshop.jobs.push(job);
+    const out = deriveAlerts(a, b);
+    expect(out.map((x) => x.cat)).toEqual(["rndevent"]);
+    expect(deriveAlerts(b, clone(b))).toEqual([]); // 已經報過
+    const c = clone(b);
+    c.workshop.jobs[0]!.mid!.pick = "repair";
+    expect(deriveAlerts(a, c)).toEqual([]); // 已經處理就不報
+  });
+
   it("a long catch-up never floods: at most 3 per category", () => {
     const a = base();
     const b = clone(a);
