@@ -2,6 +2,7 @@
 // 車隊進出倒車卸貨、員工搬貨、叉車、雲與鳥與貓，日夜（窗燈、路燈、車頭燈）、雨雪暴風、事件警示。
 // 沿用商場舞台的做法：整數倍放大、ResizeObserver、進到事業頁才載入 Pixi；人物用 getPersonTexture（staff）。
 import "pixi.js/unsafe-eval";
+import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { Application, Container, Graphics, Sprite, Texture } from "pixi.js";
 import { lampWithWeather, stageTint } from "../../stage/lighting";
 import { getBubbleTexture, getGlowTexture, getPersonTexture, mix } from "../../stage/sprites";
@@ -43,9 +44,16 @@ export class LogisticsStage {
   static async create(host: HTMLElement): Promise<LogisticsStage> {
     const s = new LogisticsStage(host);
     const app = new Application();
-    await app.init({ background: 0x0a0e1d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    lifeBegin();
+    try {
+      await app.init({ background: 0x0a0e1d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    } catch (e) {
+      lifeEnd(null);
+      throw e;
+    }
+    lifeEnd(app);
     if (s.destroyed) {
-      app.destroy(true, { children: true });
+      retireApp(app, true, { children: true });
       return s;
     }
     s.app = app;
@@ -83,8 +91,7 @@ export class LogisticsStage {
     this.destroyed = true;
     this.ro?.disconnect();
     if (this.app) {
-      this.app.ticker.stop();
-      this.app.destroy(true, { children: true });
+      retireApp(this.app, true, { children: true });
     }
   }
 
