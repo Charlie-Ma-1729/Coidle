@@ -7,6 +7,7 @@ import { ADS_DEEP } from "./ads";
 import { ENERGY_DEEP } from "./energy";
 import { HOTEL_DEEP } from "./hotel";
 import { LOGISTICS_DEEP } from "./logistics";
+import { RAIL_DEEP } from "./rail";
 
 /** 職能：和 permissions.ts 的 CommandScope 對應（動作預設是日常營運 ops；牽涉資金或規模才標 fin／authority） */
 export type DeepActionScope = "ops" | "fin" | "authority";
@@ -34,7 +35,7 @@ export function registerDeep(m: DeepModule): void {
 }
 export const deepOf = (kind: string): DeepModule | undefined => DEEP[kind];
 
-for (const m of [LOGISTICS_DEEP, ADS_DEEP, HOTEL_DEEP, ENERGY_DEEP]) registerDeep(m);
+for (const m of [LOGISTICS_DEEP, ADS_DEEP, HOTEL_DEEP, ENERGY_DEEP, RAIL_DEEP]) registerDeep(m);
 
 /** 讀事業的深度狀態（沒有就是 undefined）；各模組自己斷言型別 */
 export const deepStateOf = <T>(v: { deep?: Record<string, unknown> }, kind: string): T | undefined => v.deep?.[kind] as T | undefined;

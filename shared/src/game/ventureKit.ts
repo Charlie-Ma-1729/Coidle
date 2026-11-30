@@ -121,6 +121,8 @@ export interface MallFx {
   touristTraffic?: number;
   /** 在地客客流倍率（廣告看板太多會讓人嫌煩） */
   localTraffic?: number;
+  /** 站前導流（私鐵）：全客群的客流倍率，最多 +4% */
+  stationTraffic?: number;
 }
 
 export interface VentureSpec {
@@ -168,23 +170,25 @@ export const multiLineFee = (active: string[], gross: number): number => (active
 
 /** 把幾個事業對商場的影響疊在一起並夾限（疊再多也不會失控） */
 export function mergeFx(list: MallFx[]): Required<MallFx> {
-  const out = { purchaseMult: 1, spoilMult: 1, utilityMult: 1, touristTraffic: 1, localTraffic: 1 };
+  const out = { purchaseMult: 1, spoilMult: 1, utilityMult: 1, touristTraffic: 1, localTraffic: 1, stationTraffic: 1 };
   for (const f of list) {
     out.purchaseMult *= f.purchaseMult ?? 1;
     out.spoilMult *= f.spoilMult ?? 1;
     out.utilityMult *= f.utilityMult ?? 1;
     out.touristTraffic *= f.touristTraffic ?? 1;
     out.localTraffic *= f.localTraffic ?? 1;
+    out.stationTraffic *= f.stationTraffic ?? 1;
   }
   out.purchaseMult = Math.max(0.97, out.purchaseMult);
   out.spoilMult = Math.max(0.6, out.spoilMult);
   out.utilityMult = Math.max(0.8, out.utilityMult);
   out.touristTraffic = Math.min(1.04, out.touristTraffic);
   out.localTraffic = Math.max(0.96, out.localTraffic);
+  out.stationTraffic = Math.min(1.04, out.stationTraffic);
   return out;
 }
 
-export const NO_FX: Required<MallFx> = { purchaseMult: 1, spoilMult: 1, utilityMult: 1, touristTraffic: 1, localTraffic: 1 };
+export const NO_FX: Required<MallFx> = { purchaseMult: 1, spoilMult: 1, utilityMult: 1, touristTraffic: 1, localTraffic: 1, stationTraffic: 1 };
 
 /** 規格登錄（由 ventureSpecs.ts 填入；放在這裡讓 fx 查詢不用 import 具體規格，避免循環） */
 export const SPECS: Record<string, VentureSpec> = {};

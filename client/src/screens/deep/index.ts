@@ -6,6 +6,7 @@ import { AdsScene } from "./AdsScene";
 import { EnergyScene } from "./EnergyScene";
 import { HotelScene } from "./HotelScene";
 import { LogisticsScene } from "./LogisticsScene";
+import { RailScene } from "./RailScene";
 
 export interface DeepSceneProps {
   s: PublicMallState;
@@ -20,4 +21,5 @@ export const DEEP_SCENES: Record<string, ComponentType<DeepSceneProps>> = {
   ads: AdsScene,
   hotel: HotelScene,
   energy: EnergyScene,
+  rail: RailScene,
 };
