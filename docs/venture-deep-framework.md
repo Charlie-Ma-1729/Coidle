@@ -8,6 +8,10 @@
 - A–H 的 **G（專屬畫面）不是選項**，每一期都要往上推進；沒有場景的期數，要先補場景再做別的。
 - **驗收必須附瀏覽器實際截圖**：用 mirror 建置後在本機起伺服器、用 Browser 看過（桌面寬度與手機寬度約 677px 都要看），單元測試過不算數。
 - 場景要有效能意識（物件數量上限、離開事業頁就停止更新）。
+- **Pixi Application 規則（使用者 2026-11-30 定案）**：Pixi v8 的批次物件池全域共用，銷毀任何一個 Application，同頁其他 Application 可能下一格出錯（`reading 'clear'`、黑屏）。所以：
+  - 能畫在既有場景裡就不要另開 Application（見 `facilities.md` 的 `StageScene.setFacility`）。
+  - 必須獨立畫布時，建立前後用 `lifeBegin()`／`lifeEnd(app)`，離開時用 `retireApp(app, true, { children: true })`（`client/src/ui/pixiLife.ts`），**不要自己 `app.destroy()`**：頁面上還有別的 Application 時只封存（停 ticker、移出 DOM），最後一個退場才一起銷毀。
+  - 驗收：在事業頁連續切換 4 次（含分頁、回集團首頁、回商場）截圖，主控台沒有錯誤。
 
 ## 掛點（框架提供，各事業不用改框架檔案）
 | 層 | 掛點 | 說明 |
