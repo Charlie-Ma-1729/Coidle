@@ -994,4 +994,42 @@ export class Repo {
   recentAttackTargets(since: number): { target_key: string; last: number }[] {
     return this.db.prepare("SELECT target_key, MAX(ts) AS last FROM attacks WHERE ts > ? GROUP BY target_key").all(since) as never;
   }
+
+  // ── 關係值用的往來紀錄（唯讀；key 是 m:<商場編號> 或 n:<NPC>）
+  relationEvents(a: string, b: string): { kind: "alliance" | "joint" | "trade" | "attack"; ts: number }[] {
+    const out: { kind: "alliance" | "joint" | "trade" | "attack"; ts: number }[] = [];
+    const al = this.db
+      .prepare("SELECT started_at, last_joint_at FROM alliances WHERE ((a_key = ? AND b_key = ?) OR (a_key = ? AND b_key = ?)) AND started_at IS NOT NULL")
+      .all(a, b, b, a) as { started_at: number; last_joint_at: number }[];
+    for (const r of al) {
+      out.push({ kind: "alliance", ts: Number(r.started_at) });
+      if (Number(r.last_joint_at) > 0) out.push({ kind: "joint", ts: Number(r.last_joint_at) });
+    }
+    const idOf = (k: string): number | null => (k.startsWith("m:") ? Number(k.slice(2)) : null);
+    const ia = idOf(a);
+    const ib = idOf(b);
+    if (ia !== null && ib !== null) {
+      const tr = this.db.prepare("SELECT ts FROM trades WHERE (from_mall = ? AND to_mall = ?) OR (from_mall = ? AND to_mall = ?)").all(ia, ib, ib, ia) as { ts: number }[];
+      for (const r of tr) out.push({ kind: "trade", ts: Number(r.ts) });
+    }
+    for (const [x, y] of [[ia, b], [ib, a]] as [number | null, string][]) {
+      if (x === null) continue;
+      const at = this.db.prepare("SELECT ts FROM attacks WHERE attacker = ? AND target_key = ?").all(x, y) as { ts: number }[];
+      for (const r of at) out.push({ kind: "attack", ts: Number(r.ts) });
+    }
+    return out;
+  }
+  /** 和這個對象有過往來的所有對象（聯名生效過、貿易過、搶客過） */
+  relationPartners(key: string): string[] {
+    const set = new Set<string>();
+    for (const r of this.db.prepare("SELECT a_key, b_key FROM alliances WHERE (a_key = ? OR b_key = ?) AND started_at IS NOT NULL").all(key, key) as { a_key: string; b_key: string }[]) set.add(r.a_key === key ? r.b_key : r.a_key);
+    if (key.startsWith("m:")) {
+      const id = Number(key.slice(2));
+      for (const r of this.db.prepare("SELECT from_mall, to_mall FROM trades WHERE from_mall = ? OR to_mall = ?").all(id, id) as { from_mall: number; to_mall: number }[]) set.add(`m:${r.from_mall === id ? r.to_mall : r.from_mall}`);
+      for (const r of this.db.prepare("SELECT DISTINCT target_key FROM attacks WHERE attacker = ?").all(id) as { target_key: string }[]) set.add(r.target_key);
+    }
+    for (const r of this.db.prepare("SELECT DISTINCT attacker FROM attacks WHERE target_key = ?").all(key) as { attacker: number }[]) set.add(`m:${r.attacker}`);
+    set.delete(key);
+    return [...set];
+  }
 }

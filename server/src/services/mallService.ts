@@ -135,6 +135,7 @@ import { AllianceService } from "../world/alliances";
 import { TradeService } from "../world/trade";
 import { CompeteService } from "../world/compete";
 import { NpcActor } from "../world/npcActor";
+import { RelationService } from "../world/relations";
 import { MarketService } from "../world/market";
 import { ServiceError } from "./errors";
 import { balanceRow } from "./balance";
@@ -301,6 +302,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return null;
     case "resolveRenewal":
       return `${actor} 處理了一份租約續約`;
+    case "inviteTenant":
+      return `${actor} 發出了招商邀約`;
     case "terminateLease":
       return `${actor} 提前解除了「${shopName(cmd.shopId)}」的租約`;
     case "renameShop":
@@ -385,6 +388,7 @@ export class MallService {
   readonly compete: CompeteService;
   /** NPC 商場的自動出手與回覆 */
   readonly npcActor: NpcActor;
+  readonly relations: RelationService;
   /** 股票市場：玩家用個人錢包買賣虛構集團的股票（和商場無關） */
   readonly market: MarketService;
   private lastSnapshotDay = -1;
@@ -450,6 +454,8 @@ export class MallService {
         this.sync(id);
       },
     });
+    this.relations = new RelationService(repo, now);
+    this.npcActor.relationOf = (a, b) => this.relations.value(a, b);
   }
 
   /**

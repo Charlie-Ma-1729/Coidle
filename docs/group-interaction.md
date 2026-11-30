@@ -166,3 +166,9 @@
 ## 還要決定的事（之後問）
 - 共同企業體的利潤分配方式（出資比例或約定比例）。
 - 稽查對圍標的機率公式（等標案上線、有資料再定）。
+
+## 實作紀錄：集團關係值 R1（2026-11-30）
+- 純函式 `shared/src/game/relation.ts`：由聯名生效（+8）／聯名活動（+3）／貿易（+2）／搶客（−8）／提前結束（−4）的紀錄現算，**同一個 UTC 日加總上限 +3／−8**（防刷）、半衰期真實 10 天、夾在 0–100，無往來＝50。不存新狀態、不遷移、不給錢。
+- 伺服器 `server/src/world/relations.ts`（`RelationService`，資料來自 `Repo.relationEvents/relationPartners`）；`NpcActor.relationOf` 讓 NPC 答應聯名的機率＝0.85＋`relationAcceptMod`（≥70 → +10%、≤30 → −10%，50 不變）。合資資格用 `meetsJointVenture`（≥60）；目前合資玩法尚未做，先備好。
+- API：`GET /api/malls/:id/world/relations`（集團成立初期繼承的關係偏離 50 的部分 ×0.8，10 真實天內回到 1.0）。畫面：集團首頁「🤝 往來」卡（`RelationCard.tsx`），只顯示標籤與數字。
+- 未做：標案信用小加成（僅合資）、關係值對玩家與玩家之間的邀約修正（真人無接受率可調）、「提前結束」事件尚無紀錄來源（`ended` 權重已定義）。

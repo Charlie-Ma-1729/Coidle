@@ -1,4 +1,4 @@
-import { NPC_BY_ID, PERSONAS, afterFee, categoryHasStock, CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, internalKey, npcAcceptsAlliance, npcIdFromNumeric, npcNumericId, publicKey, type DirectoryEntry, type MallState } from "@coidle/shared";
+import { NPC_BY_ID, PERSONAS, relationAcceptMod, afterFee, categoryHasStock, CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, internalKey, npcAcceptsAlliance, npcIdFromNumeric, npcNumericId, publicKey, type DirectoryEntry, type MallState } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 import { createRng, hash32, type Rng } from "../sim/rng";
@@ -56,6 +56,8 @@ const keyToId = (key: string): number | null => (/^m:\d+$/.test(key) ? Number(ke
 export class NpcActor {
   /** 每次 NPC 做了一件事就呼叫（營運指標用） */
   onAction: ((e: NpcActionLog) => void) | null = null;
+  /** 兩個對象（內部 key）之間的關係值；沒接就當 50 */
+  relationOf: ((a: string, b: string) => number) | null = null;
 
   constructor(
     private readonly repo: Repo,
@@ -92,7 +94,9 @@ export class NpcActor {
   /** NPC 會不會答應：分數落差要在範圍內，再加一點個性（由邀請編號決定，不用擲骰） */
   wouldAccept(allianceId: number, npc: DirectoryEntry, mall: DirectoryEntry | undefined): boolean {
     if (!mall || !npcAcceptsAlliance(npc.score, mall.score)) return false;
-    return hash32(allianceId, 91) % 100 < NPC_ACCEPT_P * 100;
+    // 關係值：友好的對象更容易答應、交惡的更容易婉拒（±10%；沒有往來＝50＝不變）
+    const mod = this.relationOf ? relationAcceptMod(this.relationOf(npc.key, mall.key)) : 0;
+    return hash32(allianceId, 91) % 100 < (NPC_ACCEPT_P + mod) * 100;
   }
 
   private answerInvites(): void {

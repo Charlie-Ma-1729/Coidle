@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, publicKey, shocksStartingOnDay, speedPreset, type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
+import { EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
 import type { ContentService, ContentKind } from "../ai/service";
 import { hashPassword, hashToken, newInviteCode, newSessionToken, verifyPassword } from "../auth/password";
 import type { Config } from "../config";
@@ -652,6 +652,21 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const { mallId } = memberOf(req, req.params, false);
     // related：和你有共同經營者的真人商場（名錄用它標示「關係企業」，不能聯名、貿易、搶客）
     return { alliances: service.alliances.list(mallId), related: service.relatedMalls(mallId).map((id) => `m:${id}`) };
+  });
+  // 集團關係值：和這座商場（集團）有過往來的對象與關係值。集團成立初期，繼承來的關係打 8 折，之後慢慢回到 1.0。
+  app.get("/api/malls/:id/world/relations", async (req) => {
+    const { mallId } = memberOf(req, req.params, false);
+    const st = service.sync(mallId);
+    const scale = st.group ? groupScale((st.tick - st.group.foundedTick) * 50_000) : 1;
+    const names = new Map(service.world.entries().map((e) => [e.key, e.name]));
+    const rows = service.relations
+      .partners(`m:${mallId}`)
+      .filter((r) => names.has(r.key))
+      .map((r) => {
+        const value = scaleRelation(r.value, scale);
+        return { key: publicKey(r.key), name: names.get(r.key)!, value, label: relationLabel(value), jointVenture: value >= RELATION_JV_MIN };
+      });
+    return { relations: rows, scale, grouped: !!st.group };
   });
   app.post("/api/malls/:id/world/alliance", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
