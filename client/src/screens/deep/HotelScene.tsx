@@ -21,11 +21,12 @@ import {
   type RoomId,
   type ShiftLevel,
 } from "../../../../shared/src/game/deep/hotelData";
-import { fixedCostDay, roomCap, totalRooms } from "../../../../shared/src/game/deep/hotelRules";
+import { fixedCostDay, roomCapOf, totalRooms } from "../../../../shared/src/game/deep/hotelRules";
 import { buildCalendar, roomName } from "./HotelCalendar";
 import { HotelSpaPanel } from "./HotelSpaPanel";
 import { HotelStageView } from "./HotelStageView";
 import { HotelMap } from "./HotelMap";
+import { HotelGrowthPanel } from "./HotelGrowthPanel";
 import { buildInput } from "./HotelStage.sim";
 import { ratePrice } from "../../../../shared/src/game/deep/hotelRules";
 import { HOTEL_EVENTS } from "../../../../shared/src/game/deep/hotelSpa";
@@ -50,7 +51,7 @@ function rebalance(cur: Record<ChannelId, number>, c: ChannelId, to: number): Re
 const TONE = { cheap: "background:#d9f0d0;color:#14301a", ok: "background:transparent", pricey: "background:#f6d3d3;color:#4a1414" } as const;
 
 export function HotelScene({ s, v, vkey }: DeepSceneProps) {
-  const [tab, setTab] = useState<"map" | "revenue" | "ops" | "geo">("map");
+  const [tab, setTab] = useState<"map" | "revenue" | "ops" | "geo" | "growth">("map");
   const h = v.deep?.hotel as HotelDeep | undefined;
   const act = (action: string, args: Record<string, unknown>, ok = "已更新") => run({ type: "ventureAct", kind: vkey, action, args }, ok);
   if (!h) {
@@ -74,7 +75,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const t = h.today;
   const site = SITES[h.site];
   const rooms = totalRooms(h);
-  const cap = roomCap(s.level, h.site);
+  const cap = roomCapOf(h, s.level);
   const types = BUILDABLE.filter((r) => (h.rooms[r] ?? 0) > 0);
   const fixedLeft = Math.max(1, fixedCostDay(h));
   const buffer = Math.floor(((v.cash ?? 0) - h.escrow) / fixedLeft);
@@ -85,7 +86,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const evDef = h.ev ? HOTEL_EVENTS.find((e) => e.id === h.ev!.id) : undefined;
   const tabs = (
     <div class="row">
-      {([["map", "🏨 館內"], ["revenue", "📈 收益與預約"], ["ops", "♨️ 溫泉・餐飲・員工"], ["geo", "🗾 選址與源泉"]] as const).map(([k, label]) => (
+      {([["map", "🏨 館內"], ["revenue", "📈 收益與預約"], ["ops", "♨️ 溫泉・餐飲・員工"], ["growth", "🏯 旅館格・目標"], ["geo", "🗾 選址與源泉"]] as const).map(([k, label]) => (
         <Btn key={k} small kind={tab === k ? "primary" : "ghost"} onClick={() => setTab(k)}>{label}</Btn>
       ))}
     </div>
@@ -256,6 +257,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
 
         </>
       )}
+      {tab === "growth" && <HotelGrowthPanel h={h} act={act} day={today} level={s.level} cash={v.cash ?? 0} />}
       {tab === "geo" && <HotelMap h={h} act={act} day={today} minute={input.minute} />}
       {tab === "ops" && (
         <>

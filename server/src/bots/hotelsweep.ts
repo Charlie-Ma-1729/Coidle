@@ -8,8 +8,9 @@ import { calendarDay } from "@coidle/shared";
 import { SITES, SITE_IDS, ROOM_TYPES, TUNE, type HotelDeep, type RoomId, type SiteId } from "../../../shared/src/game/deep/hotelData";
 import { BATHS, LEASE_COST, SITE_SPRINGS, defaultStaff, type BathId, type RoleId } from "../../../shared/src/game/deep/hotelSpa";
 import { wetBaths } from "../../../shared/src/game/deep/hotelSpaRules";
-import { fixedCostDay, newHotelDeep, roomCap, totalRooms } from "../../../shared/src/game/deep/hotelRules";
+import { fixedCostDay, newHotelDeep, roomCapOf, totalRooms } from "../../../shared/src/game/deep/hotelRules";
 import { ensureP2, hotelDay } from "../sim/deep/hotelDaily";
+import { CAMPAIGNS, campCost, campReady, campSlots, gradeCheck, gradeOf, GRADES } from "../../../shared/src/game/deep/hotelGrowth";
 
 const START_DAY = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
 
@@ -42,6 +43,8 @@ interface Bot {
   grow?: Strategy;
   /** 目標房數上限（沒寫＝商場等級上限） */
   maxRooms?: number;
+  /** 會開季節企劃 */
+  camps?: boolean;
 }
 
 const mixGrow =
@@ -86,6 +89,7 @@ const BOTS: Record<string, Bot> = {
     },
     grow: mixGrow(["twin", "tatami", "wayo", "single"]),
     maxRooms: 24,
+    camps: true,
   },
   // 用心＋溫泉投資
   spa: {
@@ -99,6 +103,7 @@ const BOTS: Record<string, Bot> = {
     steps: SPA_STEPS,
     grow: mixGrow(["twin", "tatami", "wayo", "single"]),
     maxRooms: 24,
+    camps: true,
   },
   // 只做商務
   biz: {
@@ -123,6 +128,7 @@ const BOTS: Record<string, Bot> = {
     steps: SPA_STEPS,
     grow: mixGrow(["wayo", "tatami", "twin"]),
     maxRooms: 24,
+    camps: true,
   },
   // 薄利多銷：全面降價、OTA 為主、只蓋便宜房
   volume: {
@@ -148,6 +154,7 @@ const BOTS: Record<string, Bot> = {
       h.rate = { mode: "demand", mult: {} };
       h.maintain = "prevent";
     },
+    steps: SPA_STEPS.slice(0, 1),
     grow: mixGrow(["twin", "tatami", "wayo", "single"]),
   },
   // 不維護、不排班：設備爛掉
@@ -173,6 +180,7 @@ interface Result {
   rating: number;
   rooms: number;
   invest: number;
+  grade: number;
 }
 
 function simulate(site: SiteId, botName: string, years: number, seed: number, level: number): Result {
@@ -219,9 +227,34 @@ function simulate(site: SiteId, botName: string, years: number, seed: number, le
         stepIdx++;
       }
     }
+    // 升格（條件齊了、錢夠、房間快蓋滿了就申請）與季節企劃
+    if (bot.grow && i % 3 === 0 && !h.up) {
+      const chk = gradeCheck(h, day, level);
+      if (chk?.ok && (bot.maxRooms ?? 99) > GRADES[gradeOf(h) - 1]!.cap && totalRooms(h) >= GRADES[gradeOf(h) - 1]!.cap - 2 && (v.cash ?? 0) - h.escrow > chk.def.cost + 60 * fixedCostDay(h)) {
+        v.cash = (v.cash ?? 0) - chk.def.cost;
+        invest += chk.def.cost;
+        h.up = { to: chk.to, at: day + 7, cost: chk.def.cost, from: gradeOf(h) };
+      }
+    }
+    if (bot.camps && i % 3 === 0) {
+      h.camp = (h.camp ?? []).filter((x) => x.until > day);
+      if (h.camp.length < campSlots(h)) {
+        const m = calendarDay(day).m;
+        const pick = CAMPAIGNS.find((x) => x.months?.includes(m) && !h.camp!.some((y) => y.id === x.id) && campReady(h, x.id, day)) ?? CAMPAIGNS.find((x) => !x.months && !h.camp!.some((y) => y.id === x.id) && campReady(h, x.id, day) && h.campDone!.length >= 4);
+        if (pick) {
+          const cost = campCost(pick, totalRooms(h));
+          if ((v.cash ?? 0) - h.escrow > cost + 60 * fixedCostDay(h)) {
+            v.cash = (v.cash ?? 0) - cost;
+            invest += cost;
+            h.camp.push({ id: pick.id, from: day + 1, until: day + 1 + pick.days });
+            (h.campLast ??= {})[pick.id] = day + 1 + pick.days;
+          }
+        }
+      }
+    }
     // 擴建：買得起（留 60 天固定成本當緩衝）就蓋下一間
     if (bot.grow && i % 3 === 0) {
-      const cap = Math.min(bot.maxRooms ?? 99, roomCap(level, site));
+      const cap = Math.min(bot.maxRooms ?? 99, roomCapOf(h, level));
       const next = bot.grow(h, { day, cash: v.cash ?? 0, level });
       if (next && totalRooms(h) < cap) {
         const cost = ROOM_TYPES[next].cost * SITES[site].buildK;
@@ -252,6 +285,7 @@ function simulate(site: SiteId, botName: string, years: number, seed: number, le
     rating: last[last.length - 1]!.rating,
     rooms: totalRooms(h),
     invest,
+    grade: gradeOf(h),
   };
 }
 
@@ -264,7 +298,7 @@ const f0 = (n: number): string => Math.round(n).toLocaleString("en-US");
 const pct = (n: number): string => `${(n * 100).toFixed(0)}%`;
 
 console.log(`飯店掃描：${years} 年 × ${seeds} 種子，商場 Lv.${level}（最後一年的數字）`);
-console.log("溫泉地     策略       房數  住房率  ADR     RevPAR  TRevPAR  GOP率  年淨利(M)  回收天數  最差單月(M)  評分");
+console.log("溫泉地     策略       房數  住房率  ADR     RevPAR  TRevPAR  GOP率  年淨利(M)  回收天數  最差單月(M)  評分  追加投資(M)  旅館格");
 for (const site of sites) {
   for (const b of bots) {
     const rs: Result[] = [];
@@ -272,7 +306,7 @@ for (const site of sites) {
     const avg = (f: (r: Result) => number): number => rs.reduce((a, r) => a + f(r), 0) / rs.length;
     const pay = avg((r) => (Number.isFinite(r.payback) ? r.payback : 99_999));
     console.log(
-      `${SITES[site].name.padEnd(6, "　")} ${b.padEnd(10)} ${String(Math.round(avg((r) => r.rooms))).padStart(4)}  ${pct(avg((r) => r.occ)).padStart(5)}  ${f0(avg((r) => r.adr)).padStart(6)}  ${f0(avg((r) => r.revpar)).padStart(6)}  ${f0(avg((r) => r.trevpar)).padStart(7)}  ${pct(avg((r) => r.gop)).padStart(5)}  ${(avg((r) => r.yearNet) / 1e6).toFixed(1).padStart(8)}  ${(pay >= 99_999 ? "∞" : f0(pay)).padStart(8)}  ${(avg((r) => r.worstMonth) / 1e6).toFixed(1).padStart(10)}  ${avg((r) => r.rating).toFixed(2)}`,
+      `${SITES[site].name.padEnd(6, "　")} ${b.padEnd(10)} ${String(Math.round(avg((r) => r.rooms))).padStart(4)}  ${pct(avg((r) => r.occ)).padStart(5)}  ${f0(avg((r) => r.adr)).padStart(6)}  ${f0(avg((r) => r.revpar)).padStart(6)}  ${f0(avg((r) => r.trevpar)).padStart(7)}  ${pct(avg((r) => r.gop)).padStart(5)}  ${(avg((r) => r.yearNet) / 1e6).toFixed(1).padStart(8)}  ${(pay >= 99_999 ? "∞" : f0(pay)).padStart(8)}  ${(avg((r) => r.worstMonth) / 1e6).toFixed(1).padStart(10)}  ${avg((r) => r.rating).toFixed(2)}  ${(avg((r) => r.invest) / 1e6).toFixed(1).padStart(10)}  ${avg((r) => r.grade).toFixed(1)}`,
     );
   }
 }

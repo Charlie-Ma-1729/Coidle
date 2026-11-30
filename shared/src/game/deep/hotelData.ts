@@ -271,6 +271,22 @@ export interface HotelDay {
 }
 
 /** 飯店的深度狀態（`GState.deep.hotel`）。全部可選：舊事業沒有也能算 */
+export interface MonthRep {
+  /** 年*12+月（0 起算） */
+  m: number;
+  days: number;
+  rev: number;
+  cost: number;
+  roomRev: number;
+  mealRev: number;
+  spaRev: number;
+  wellRev: number;
+  sold: number;
+  avail: number;
+  /** 同地區平均的 RevPAR 累計（算 RGI 用） */
+  cpar: number;
+}
+
 export interface HotelDeep {
   v: 1;
   site: SiteId;
@@ -317,6 +333,45 @@ export interface HotelDeep {
   inspectAt?: number;
   /** 例行稽查前的合規加成（臨時整備） */
   prep?: number;
+  // ── 第三期（全部可選；舊狀態第一次每日結算時由 ensureP3 補預設，不遷移）──
+  /** 旅館格 1–7（S1–S7）；沒有就是 S1 */
+  grade?: number;
+  /** 升格審查中：到哪格、哪天結案、已付費用、審查開始日 */
+  up?: { to: number; at: number; cost: number; from: number };
+  /** 開業日（算「無事故天數」用）與最近一次重大事故日 */
+  born?: number;
+  lastInc?: number;
+  /** 進行中的企劃與已完成過的企劃 */
+  camp?: { id: string; from: number; until: number }[];
+  campDone?: string[];
+  /** 各企劃最近一次結束日（同一企劃結束後 30 天內不能再開） */
+  campLast?: Record<string, number>;
+  /** 臨時需求／取消波：到哪天、需求倍率變動（−0.1＝−10%）、取消率增加 */
+  mod?: { until: number; dem: number; cancel: number; label: string };
+  /** おもてなしポイント（不是現金） */
+  points?: number;
+  /** 今天的每日目標：日、抽中的 id、已達成的 id、今天已領點數；prev＝昨天的結果 */
+  goals?: { day: number; ids: string[]; done: string[]; got: number; prev?: { ids: string[]; done: string[] } };
+  /** 本週累計與上週結果（每 7 天結算一次） */
+  wk?: { start: number; occ: number[]; roomRev: number; avail: number; cpar: number; days: number; gop: number; rev: number; cancels: number; arrivals: number; ev: number; run: number; best: number; rate: number; last?: { done: string[]; pts: number } };
+  /** 已解鎖成就、各種計數（避難延住、保密接待…） */
+  ach?: string[];
+  cnt?: Record<string, number>;
+  /** 近 12 個月財報與本月累計 */
+  months?: MonthRep[];
+  acc?: MonthRep;
+  /** 常客人數（0–24） */
+  regs?: number;
+  /** 各季 RGI（最近 4 季）與當季累計 */
+  rgiQ?: number[];
+  qAcc?: { q: number; rp: number; cp: number; n: number };
+  /** 昨日 ADR（每日目標用）、水質連續合格天數、評分連續達標天數、本月出現過的客群 */
+  prevAdr?: number;
+  waterStreak?: number;
+  ratingStreak?: number;
+  segMonth?: { m: number; segs: SegId[] };
+  /** 本月曾因事件被罰／停業等的標記（無事故用）已並入 lastInc；是否曾被舉報標示不實 */
+  exposed?: boolean;
   /** 今日營收拆分（畫面用） */
   today2?: { wellRev?: number; dayVisit: number; priv: number; spaScore: number; water: number; compliance: number; staffCost: number; cover: Record<string, number> };
 }
