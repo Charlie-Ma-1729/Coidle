@@ -600,7 +600,8 @@ function growthTail(s: MallState, v: GState, key: string, a: AdsDeep, day: numbe
     d_event: st.timeoutDay !== day,
     d_auction: st.aucRatioDay === day && (st.aucRatio ?? 0) >= 1.2,
   };
-  for (const id of g.ids) if (daily[id]) award(id, g.done);
+  // 沒有在檔合約就不算（不能靠空轉拿媒體分）
+  if (t.active.length > 0) for (const id of g.ids) if (daily[id]) award(id, g.done);
   if (day % 7 === 6) {
     const wkStart = wk * 7;
     const closedWk = a.closed.filter((x) => x.endDay >= wkStart);
@@ -611,7 +612,7 @@ function growthTail(s: MallState, v: GState, key: string, a: AdsDeep, day: numbe
       w_clean: (st.violDay ?? -1) < wkStart,
       w_auction: (st.unsoldDay ?? -1) < wkStart,
     };
-    for (const id of g.wids) if (weekly[id]) award(id, g.wdone);
+    if (last7.some((x) => x.rev > 0)) for (const id of g.wids) if (weekly[id]) award(id, g.wdone);
   }
 
   // 成就

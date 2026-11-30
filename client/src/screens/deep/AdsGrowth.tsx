@@ -133,7 +133,7 @@ function Spark({ a }: { a: AdsDeep }) {
   const H = 56;
   const bw = W / h.length;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} style="width:100%;max-width:560px;height:auto" role="img" aria-label="最近 14 天營收與成本">
+    <svg viewBox={`0 0 ${W} ${H}`} style="width:100%;max-width:560px;max-height:110px;height:auto" role="img" aria-label="最近 14 天營收與成本">
       {h.map((x, i) => (
         <g key={x.day}>
           <rect x={i * bw + 1} y={H - (x.rev / max) * H} width={bw / 2 - 1} height={(x.rev / max) * H} fill="#5ad17a" />
