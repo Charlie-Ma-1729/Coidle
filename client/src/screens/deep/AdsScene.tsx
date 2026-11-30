@@ -33,6 +33,7 @@ import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
 import { AdsMapView } from "./AdsMapView";
 import { slotBitOfMinute, slotNameOfBit, type SlotView } from "./AdsMap";
+import { GoalsCard, ReportCard, ScheduleCard, StageCard, TechCard } from "./AdsGrowth";
 
 const nameOf = (entity: string): string => worldEntity(entity)?.name ?? entity;
 const LINE = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px";
@@ -136,7 +137,7 @@ function LeadCard({ a, v, l, day, act }: { a: AdsDeep; v: GState; l: AdLead; day
 
 export function AdsScene({ s, v, vkey }: DeepSceneProps) {
   const a = v.deep?.ads as AdsDeep | undefined;
-  const [tab, setTab] = useState<"map" | "report">("map");
+  const [tab, setTab] = useState<"map" | "sched" | "grow" | "report">("map");
   const [sel, setSel] = useState<SlotView | null>(null);
   const day = dayOfTick(s.tick);
   const act: Act = (action, args, ok) => run({ type: "ventureAct", kind: vkey, action, args }, ok);
@@ -182,6 +183,10 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
 
       <div style={LINE}>
         <Btn small kind={tab === "map" ? "primary" : "ghost"} onClick={() => setTab("map")}>街景</Btn>
+        <Btn small kind={tab === "sched" ? "primary" : "ghost"} onClick={() => setTab("sched")}>檔期表</Btn>
+        <Btn small kind={tab === "grow" ? "primary" : "ghost"} onClick={() => setTab("grow")}>
+          成長與目標{a.research ? "（研發中）" : ""}
+        </Btn>
         <Btn small kind={tab === "report" ? "primary" : "ghost"} onClick={() => setTab("report")}>
           報表與設定{a.leads.length > 0 ? `（候選案 ${a.leads.length}）` : ""}
         </Btn>
@@ -214,8 +219,19 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
         </Card>
       )}
 
+      {tab === "sched" && <ScheduleCard a={a} day={day} />}
+
+      {tab === "grow" && (
+        <>
+          <StageCard a={a} v={v} level={s.level} act={act} />
+          <TechCard a={a} v={v} day={day} act={act} />
+          <GoalsCard a={a} />
+        </>
+      )}
+
       {tab === "report" && (
         <>
+      <ReportCard a={a} day={day} />
       <Card title={`候選案（${a.leads.length}/5）`}>
         {a.leads.length === 0 && <p class="dim">今天沒有廣告主上門。口碑與媒體網階段越高，上門的越多。</p>}
         {a.leads.map((l) => (
