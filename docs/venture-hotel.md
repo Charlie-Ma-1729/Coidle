@@ -834,3 +834,5 @@ docs/venture-hotel.md                                  // 本文件
 - H 連動（P5）、旅館科技 12 項、個別常客與關係階段、回覆評價、OTA 應收款、月財報的 USALI 部門損益（目前是簡化欄位）。
 - 新事件的選項期望值與機器人掃描；外售源泉與競爭旅館的互動（目前只有「同地區降價搶客」事件）。
 - 需要框架改動的項目沿用前面回報（`spec.fx` 觀光加成、`groupTransfer` 的預約金、`foundVenture` 的選址）。
+
+- **Pixi Application 規則（2026-11-30）**：`HotelStage.ts` 改用 `lifeBegin`／`lifeEnd`／`retireApp`，不再自己 `app.destroy()`。驗收：在鏡像資料夾的示範頁連續做 4 輪（館內↔選址分頁、整個場景卸載再掛回），主控台無錯誤、畫布數量維持 1 個、最後仍正常渲染（`pixilife-after-4-switches.jpg`）；沒有走正式伺服器的「集團首頁／商場」真實路由。

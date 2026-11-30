@@ -3,6 +3,7 @@
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
+import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import {
   BATHDOOR,
   COUNTER_X,
@@ -77,9 +78,16 @@ export class HotelStage {
   static async create(host: HTMLElement): Promise<HotelStage> {
     const s = new HotelStage(host);
     const app = new Application();
-    await app.init({ background: 0x0a0e1d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    lifeBegin();
+    try {
+      await app.init({ background: 0x0a0e1d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    } catch (e) {
+      lifeEnd(null);
+      throw e;
+    }
+    lifeEnd(app);
     if (s.destroyed) {
-      app.destroy(true, { children: true });
+      retireApp(app, true, { children: true });
       return s;
     }
     s.app = app;
@@ -121,8 +129,7 @@ export class HotelStage {
     this.destroyed = true;
     this.ro?.disconnect();
     if (this.app) {
-      this.app.ticker.stop();
-      this.app.destroy(true, { children: true });
+      retireApp(this.app, true, { children: true });
     }
   }
 
