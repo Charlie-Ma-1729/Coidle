@@ -14,7 +14,7 @@ export function FacilityMapView(props: { spec: FacilitySpec; minute: number; ope
     void import("./facilityscene").then(async ({ FacilityScene }) => {
       if (dead || !host.current) return;
       const sc = await FacilityScene.create(host.current);
-      if (dead) return sc.destroy();
+      if (dead) return sc.release();
       scene.current = sc;
       const p = latest.current;
       sc.setClock({ minute: p.minute, open: p.open, close: p.close, weekend: p.weekend, flow: p.flow });
@@ -22,7 +22,7 @@ export function FacilityMapView(props: { spec: FacilitySpec; minute: number; ope
     });
     return () => {
       dead = true;
-      scene.current?.destroy();
+      scene.current?.release();
       scene.current = null;
     };
   }, []);

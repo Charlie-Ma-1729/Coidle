@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { Weather } from "@coidle/shared";
+import { disposeFacilityApp } from "./facilitypark";
 import type { StageFloor } from "./model";
 import type { StageScene } from "./scene";
 
@@ -87,6 +88,8 @@ export function useStage(host: { current: HTMLElement | null }, o: UseStageOptio
       sceneRef.current = null;
       lastFloor.current = null;
       sc?.destroy();
+      // Pixi 的批次物件池全域共用：停靠中的設施場景要跟著主場景一起收掉（見 facilityscene.ts 檔頭）
+      disposeFacilityApp();
     };
   }, [generation]);
 
