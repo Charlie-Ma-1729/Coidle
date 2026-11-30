@@ -3,7 +3,9 @@
 // 與「毛利 ≤ 日常毛利 × 1.15」限制；罰款與沒收的保證金進系統（不新增進出玩家的路徑）。
 import {
   TENDER,
+  auditChance,
   checkBid,
+  collusionFeeFor,
   ventureGradeHook,
   contractCostRatio,
   normalMarginOf,
@@ -39,7 +41,7 @@ export function baseRevenue(v: GState): number {
   return Math.max(0, avg - contracts);
 }
 
-export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; price: number; shares?: Record<string, number> }, day: number): Err {
+export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; price: number; shares?: Record<string, number>; collude?: boolean }, day: number): Err {
   if (cmd.kind === "joint") return jointBid(s, cmd, day); // 集團的共同企業體投標
   const spec = specOfKey(cmd.kind);
   const v = spec && ventures(s)[cmd.kind];
@@ -53,9 +55,12 @@ export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; p
   if (err) return err;
   const book = (v.tn ??= emptyBook());
   const deposit = depositFor(price, tender.period);
-  pay(s, v, deposit);
-  book.bids[tender.id] = { tenderId: tender.id, price, deposit, quality: qualityOf(v.hist.length, book), credit: creditOf(book), at: day };
-  addLog(s, "info", `${spec.name}：對「${tender.issuer.name}」的「${tender.title}」投標，報價 ${money(price)}／日，保證金 ${money(deposit)}。${tender.closes} 日開標。`);
+  const collude = cmd.collude === true;
+  const fee = collude ? collusionFeeFor(price, tender.period) : 0;
+  if (collude && walletOf(s, v) < deposit + fee) return `保證金加談合費不夠：要 ${money(deposit + fee)}`;
+  pay(s, v, deposit + fee);
+  book.bids[tender.id] = { tenderId: tender.id, price, deposit, quality: qualityOf(v.hist.length, book), credit: creditOf(book), at: day, ...(collude ? { collude: true, fee } : {}) };
+  addLog(s, "info", `${spec.name}：對「${tender.issuer.name}」的「${tender.title}」投標，報價 ${money(price)}／日，保證金 ${money(deposit)}${collude ? `，談合費 ${money(fee)}` : ""}。${tender.closes} 日開標。`);
   return null;
 }
 
@@ -107,6 +112,21 @@ export function tendersDaily(s: MallState, key: string, v: GState, day: number, 
     }
     if (tender.closes > day) continue;
     delete book.bids[bid.tenderId];
+    if (bid.collude) {
+      // 談合：開標時有機率被稽查（機率隨談合紀錄上升）。查獲＝罰款、沒收保證金、指名停止、違約紀錄；公開
+      const chance = auditChance(book);
+      book.cartel = (book.cartel ?? 0) + 1;
+      if (h32(h32(s.seed, idHash(tender.id)), day * 7 + 3) % 100 < chance) {
+        const fine = Math.round(bid.price * tender.period * TENDER.auditFine);
+        pay(s, v, fine);
+        book.caught = (book.caught ?? 0) + 1;
+        book.breach++;
+        book.ban = day + TENDER.banDays;
+        pushResult(book, { tenderId: tender.id, title: tender.title, day, won: false, winner: "稽查" });
+        addLog(s, "warn", `🚨 ${name}：對「${tender.issuer.name}」的「${tender.title}」談合被稽查查獲！罰款 ${money(fine)}、沒收保證金 ${money(bid.deposit)}、指名停止 ${TENDER.banDays} 天，入札資格與信用下降。（公開）`);
+        continue;
+      }
+    }
     const op = openBid(tender, bid);
     if (op.playerWon) {
       const costRatio = contractCostRatio(normalMarginOf(v.hist));

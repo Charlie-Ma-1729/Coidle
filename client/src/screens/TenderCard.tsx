@@ -2,7 +2,10 @@ import { useState } from "preact/hooks";
 import {
   PREFECTURE_NAME,
   TENDER,
+  auditChance,
   checkBid,
+  collusionFeeFor,
+  colluder,
   contractCostRatio,
   contractMargin,
   creditOf,
@@ -60,7 +63,8 @@ export function TenderPanel({ s, v, vkey, kind }: { s: PublicMallState; v: GStat
             </Chip>
           ))}
           <Chip tone="dim">信用 {Math.round(creditOf(book))}</Chip>
-          {(book?.breach ?? 0) > 0 && <Chip tone="red">違約 {book!.breach} 次</Chip>}
+          {(book?.breach ?? 0) > 0 && <Chip tone="red">違約／查獲 {book!.breach} 次</Chip>}
+          {(book?.ban ?? 0) >= day && <Chip tone="red">指名停止到 {book!.ban} 日</Chip>}
         </div>
 
         {(book?.contracts.length ?? 0) > 0 && (
@@ -127,6 +131,7 @@ function defaultPrice(v: GState, t: Tender): number {
 function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey: string; t: Tender; day: number }) {
   const lo = Math.ceil(t.budget * TENDER.floorRatio);
   const [price, setPrice] = useState(defaultPrice(v, t));
+  const [collude, setCollude] = useState(false);
   const book = v.tn;
   const q = qualityOf(v.hist.length, book);
   const c = creditOf(book);
@@ -161,8 +166,17 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
       <p class="small" style={{ color: mg.perDay < 0 ? "var(--warn, #f0a35e)" : undefined }}>
         預估每日毛利 {money(mg.perDay)}（{(mg.rate * 100).toFixed(1)}%）{mg.perDay < 0 ? "：報價低於履約成本，會虧本" : ""}
       </p>
+      <label class="small row" style={{ gap: 6, alignItems: "center" }}>
+        <input type="checkbox" checked={collude} onChange={() => setCollude(!collude)} />
+        <span>談合（違法）</span>
+      </label>
+      {collude && (
+        <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>
+          付談合費 {money(collusionFeeFor(price, t.period))}（不退），評分最高的對手「{colluder(t)?.name}」會配合不認真投標。開標時有 {auditChance(book)}% 機率被稽查，每談合一次機率再加 {TENDER.auditPerPast}%：被查到罰款 {Math.round(TENDER.auditFine * 100)}% 合約總額、沒收保證金、指名停止 {TENDER.banDays} 天、違約紀錄 +1（入札資格與信用下降），並公開。
+        </p>
+      )}
       {err && <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>{err}</p>}
-      <Btn small kind="primary" disabled={!!err} onClick={() => run({ type: "tenderBid", kind: vkey, tenderId: t.id, price }, "已投標")}>
+      <Btn small kind="primary" disabled={!!err} onClick={() => run({ type: "tenderBid", kind: vkey, tenderId: t.id, price, ...(collude ? { collude: true } : {}) }, collude ? "已投標（談合）" : "已投標")}>
         投標
       </Btn>
     </div>

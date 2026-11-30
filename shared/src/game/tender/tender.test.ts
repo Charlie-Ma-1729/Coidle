@@ -4,7 +4,10 @@ import {
   TENDER,
   TENDER_TYPES,
   announcedOn,
+  auditChance,
   checkBid,
+  collusionFeeFor,
+  colluder,
   contractCostRatio,
   contractMargin,
   creditOf,
@@ -16,6 +19,7 @@ import {
   priceScore,
   qualityOf,
   tenderById,
+  type Tender,
   type TenderBook,
 } from "./index";
 
@@ -135,5 +139,50 @@ describe("投標檢查與評分", () => {
     expect(qualityOf(0, undefined)).toBe(35);
     expect(qualityOf(100, undefined)).toBe(60);
     expect(creditOf(undefined)).toBe(50);
+  });
+});
+
+describe("談合（圍標）與稽查", () => {
+  const tender = (): Tender => {
+    for (let d = 0; d < 300; d++) {
+      const t = announcedOn(d).find((x) => x.kind === "logistics");
+      if (t) return t;
+    }
+    throw new Error("none");
+  };
+  const bidOf = (price: number, collude: boolean) => ({ tenderId: "x", price, deposit: 0, quality: 60, credit: 60, at: 0, ...(collude ? { collude: true } : {}) });
+
+  it("談合讓評分最高的對手退出：排名少一家，玩家的名次不會更差", () => {
+    let better = 0;
+    for (let d = 0; d < 400; d++) {
+      for (const t of announcedOn(d)) {
+        const price = Math.round(t.budget * 0.9);
+        const a = openBid(t, bidOf(price, false));
+        const b = openBid(t, bidOf(price, true));
+        expect(b.ranking.length).toBe(a.ranking.length - 1);
+        const ra = a.ranking.findIndex((x) => x.player);
+        const rb = b.ranking.findIndex((x) => x.player);
+        expect(rb).toBeLessThanOrEqual(ra);
+        if (!a.playerWon && b.playerWon) better++;
+      }
+    }
+    expect(better).toBeGreaterThan(0);
+  });
+
+  it("談合費＝合約總額的固定比例；稽查機率隨談合紀錄上升、有上限", () => {
+    expect(collusionFeeFor(100_000, 20)).toBe(Math.round(100_000 * 20 * TENDER.collusionFee));
+    expect(auditChance(undefined)).toBe(TENDER.auditBase);
+    expect(auditChance({ ...emptyBook(), cartel: 2 })).toBe(TENDER.auditBase + 2 * TENDER.auditPerPast);
+    expect(auditChance({ ...emptyBook(), cartel: 99 })).toBe(TENDER.auditCap);
+    const t = tender();
+    expect(t.rivals.some((r) => r.name === colluder(t)?.name)).toBe(true);
+  });
+
+  it("指名停止期間不能投標", () => {
+    const t = tender();
+    const book = { ...emptyBook(), ban: t.announced + 10 };
+    const ctx = { day: t.announced + 1, avgRevenue: 1e9, cash: 1e12, groupAlreadyBid: false, gradeOf: () => "A" as const };
+    expect(checkBid(book, t, t.budget, ctx)).toMatch(/指名停止/);
+    expect(String(checkBid({ ...book, ban: t.announced }, t, t.budget, ctx))).not.toMatch(/指名停止/);
   });
 });

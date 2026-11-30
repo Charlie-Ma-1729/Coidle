@@ -29,6 +29,15 @@ export const TENDER = {
   slipPct: 4,
   /** 出狀況時罰款：當日合約金額的幾成（進系統，不是別人的收入） */
   slipFine: 0.1,
+  /** 談合（圍標）：付給對手的「調整費」（合約總額的幾成，不退） */
+  collusionFee: 0.03,
+  /** 開標時被稽查的機率（%）＝基本值＋每次談合紀錄加的，上限 */
+  auditBase: 3,
+  auditPerPast: 1,
+  auditCap: 15,
+  /** 被查到：罰款（合約總額的幾成）與指名停止天數 */
+  auditFine: 0.1,
+  banDays: 10,
 };
 
 export const GRADE_ORDER: TenderGrade[] = ["D", "C", "B", "A"];
@@ -231,6 +240,10 @@ export interface TenderBid {
   quality: number;
   credit: number;
   at: number;
+  /** 談合：最強的對手配合不認真投標（違法，開標時有機率被稽查） */
+  collude?: boolean;
+  /** 已付的談合費 */
+  fee?: number;
 }
 export interface TenderContract {
   tenderId: string;
@@ -263,6 +276,12 @@ export interface TenderBook {
   /** 違約件數（累計） */
   breach: number;
   recent: TenderResult[];
+  /** 指名停止：到這個遊戲日（含）都不能投標 */
+  ban?: number;
+  /** 談合紀錄（累計次數；越多越容易被稽查） */
+  cartel?: number;
+  /** 被查獲的次數 */
+  caught?: number;
 }
 export const emptyBook = (): TenderBook => ({ bids: {}, contracts: [], done: {}, breach: 0, recent: [] });
 
@@ -302,10 +321,15 @@ export interface Opening {
 }
 /** 開標：總合評価最高者得標；同分時對手優先（決定性） */
 export function openBid(tender: Tender, bid: TenderBid): Opening {
-  const ranking: Opening["ranking"] = tender.rivals.map((r) => ({
+  let ranking: Opening["ranking"] = tender.rivals.map((r) => ({
     name: r.name,
     score: scoreOf(tender.weights, Math.round(tender.budget * r.priceRatio), tender.budget, r.quality, r.credit),
   }));
+  // 談合：評分最高的對手配合「不認真投標」（退出競爭）
+  if (bid.collude && ranking.length > 0) {
+    const top = ranking.reduce((a, b) => (b.score > a.score ? b : a));
+    ranking = ranking.filter((x) => x !== top);
+  }
   const ps = scoreOf(tender.weights, bid.price, tender.budget, bid.quality, bid.credit);
   ranking.push({ name: "你的事業", score: ps, player: true });
   ranking.sort((a, b) => b.score - a.score || (a.player ? 1 : 0) - (b.player ? 1 : 0));
@@ -324,6 +348,23 @@ export interface BidCheckCtx {
   /** 事業自己的入札等級（物流等）；有值就取代通用的 gradeFor */
   gradeOf?: (pref: string) => TenderGrade | undefined;
 }
+/** 談合費：合約總額的 5%（不退） */
+export const collusionFeeFor = (price: number, period: number): number => Math.round(price * period * TENDER.collusionFee);
+/** 這次談合開標時被稽查的機率（%） */
+export const auditChance = (book: TenderBook | undefined): number => Math.min(TENDER.auditCap, TENDER.auditBase + TENDER.auditPerPast * (book?.cartel ?? 0));
+/** 談合時配合的對手（評分最高的那家） */
+export function colluder(tender: Tender): Rival | undefined {
+  let best: Rival | undefined;
+  let bs = -1;
+  for (const r of tender.rivals) {
+    const sc = scoreOf(tender.weights, Math.round(tender.budget * r.priceRatio), tender.budget, r.quality, r.credit);
+    if (sc > bs) {
+      bs = sc;
+      best = r;
+    }
+  }
+  return best;
+}
 export const depositFor = (price: number, period: number): number => Math.round(price * period * TENDER.depositShare);
 
 /** 投標前檢查；回傳錯誤訊息，通過回傳 null */
@@ -331,6 +372,7 @@ export function checkBid(book: TenderBook | undefined, tender: Tender, price: nu
   if (ctx.day > tender.closes) return "這份標案已經截止";
   if (ctx.day < tender.announced) return "這份標案還沒公告";
   if (book?.bids[tender.id]) return "這份標案已經投過標了";
+  if ((book?.ban ?? 0) >= ctx.day) return `指名停止中：到 ${book!.ban} 日為止都不能投標（談合被查獲）`;
   if (ctx.groupAlreadyBid) return "集團裡另一個事業已經對這份標案投標了（同一份標案同集團只能一個事業投標）";
   if (!Number.isFinite(price) || !Number.isInteger(price)) return "報價無效";
   if (price > tender.budget) return `報價不能超過預算上限 ¥${tender.budget.toLocaleString("en-US")}`;
