@@ -66,7 +66,7 @@ import { rngForTick } from "./rng";
 import { bump, checkStarters, contribute, guessPlace, trackActor, type Actor } from "./meta";
 import { counterTenant, declineTenant, inviteTenant, resolveRenewal, signTenant, terminateLease, vacate } from "./leasing";
 import { cancelTech, startTech, techExperiment } from "./tech";
-import { cancelRnd, resolveRndEvent, discardDish, listDish, startRnd, syncWorkshop, tastingAction, unlistDish } from "./workshop";
+import { cancelRnd, refineDish, resolveRndEvent, discardDish, listDish, startRnd, syncWorkshop, tastingAction, unlistDish } from "./workshop";
 import { addLog, isFeatureEnabled, isZoneUnlocked, nextId } from "./state";
 import { completeBuilds, isOpen, placeOrder } from "./step";
 import { reviewChoice, withdrawVenture } from "./groupReview";
@@ -602,7 +602,13 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
     }
 
     case "startRnd": {
-      const r = startRnd(s, cmd.shopId, cmd.picks ?? {}, cmd.play, cmd.auto === true);
+      const r = startRnd(s, cmd.shopId, cmd.picks ?? {}, { auto: cmd.auto === true, pace: cmd.pace, briefId: cmd.briefId });
+      if (!r.ok) return err(r.error);
+      break;
+    }
+
+    case "refineDish": {
+      const r = refineDish(s, cmd.shopId, cmd.dishId);
       if (!r.ok) return err(r.error);
       break;
     }

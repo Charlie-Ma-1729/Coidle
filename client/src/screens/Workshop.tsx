@@ -2,14 +2,20 @@ import { signal } from "@preact/signals";
 import { useEffect, useState } from "preact/hooks";
 import {
   CATEGORY_BY_ID,
+  EXCESS_TAG,
   PERSONA_BY_ID,
+  REFINE_COST_RATE,
+  REFINE_MAX,
+  REFINE_TICKS,
   RND_BASE_COST,
+  RND_PACE,
   RND_TICKS,
   RND_TICKS_SPECIAL,
   SLOT_KINDS,
   TAG_BY_ID,
   WORKSHOP_INFO,
   ZONES,
+  briefRatio,
   comboKey,
   dishFitsShop,
   ingredientFitsCategory,
@@ -20,6 +26,7 @@ import {
   type IngredientInfo,
   type PublicMallState,
   type RndOutcome,
+  type RndPace,
   type Shop,
   type SlotKind,
   type Tasting,
@@ -27,7 +34,6 @@ import {
 import { Btn, Card, Chip, Empty, Meter } from "../components/ui";
 import { clockText, dateText, gameDeadline, gameDuration, money } from "../format";
 import { PERSONA_ICONS } from "../icons";
-import { PlayFlow } from "./workshop/PlayFlow";
 import { FLOOR_LABELS } from "../stage/adapter";
 import { run, state } from "../store";
 
@@ -127,10 +133,9 @@ function TastingCard({ s, t }: { s: PublicMallState; t: Tasting }) {
         </p>
       ))}
       {t.clue && <p class="small">💡 {t.clue}</p>}
-      {t.learned.length > 0 && (
-        <p class="small dim">
-          掌握了特性：
-          {t.learned.map((l) => `${ingName(s, l.ingredientId)}→${TAG_BY_ID[shop ? CATEGORY_BY_ID[shop.category]!.group : "food"][l.tag]?.name ?? l.tag}`).join("、")}
+      {t.brief && (
+        <p class="small">
+          🎯 題目「{t.brief.title}」達成 {Math.round(t.brief.ratio * 100)}%
         </p>
       )}
       <div class="row">
@@ -158,14 +163,37 @@ function TastingCard({ s, t }: { s: PublicMallState; t: Tasting }) {
   );
 }
 
-function IngredientButton({ s, d, picked, onPick }: { s: PublicMallState; d: IngredientInfo; picked: boolean; onPick: () => void }) {
-  const learned = s.workshop.learned[d.id] ?? [];
+function tagLine(group: keyof typeof TAG_BY_ID, tags: Record<string, number> | undefined): string {
+  return Object.entries(tags ?? {})
+    .sort((a, b) => b[1] - a[1])
+    .map(([t, v]) => `${TAG_BY_ID[group][t]?.name ?? t}${v}`)
+    .join(" ");
+}
+
+function IngredientButton({ d, picked, onPick }: { d: IngredientInfo; picked: boolean; onPick: () => void }) {
   return (
     <button class={`zone-tab ${picked ? "active" : ""}`} onClick={onPick} title={d.desc}>
       {d.icon} {d.name}
       <small class="dim"> ¥{d.cost.toLocaleString()}</small>
-      {learned.length > 0 && <small> ·{learned.map((t) => TAG_BY_ID[d.group][t]?.name).join("")}</small>}
+      {d.tags && <small> ·{tagLine(d.group, d.tags)}</small>}
     </button>
+  );
+}
+
+/** 選到的素材加總出來的特性條：有題目就標出要求；超過上限會失衡 */
+function TagBars({ group, totals, want }: { group: keyof typeof TAG_BY_ID; totals: Record<string, number>; want?: Record<string, number> }) {
+  const ids = [...new Set([...Object.keys(want ?? {}), ...Object.entries(totals).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]).map(([k]) => k)])];
+  if (ids.length === 0) return <p class="small dim">選好素材，這裡會即時加總各項特性。</p>;
+  return (
+    <div class="stack">
+      {ids.map((t) => {
+        const v = totals[t] ?? 0;
+        const need = want?.[t];
+        const over = v > EXCESS_TAG;
+        const tone = over ? "red" : need !== undefined ? (v >= need ? "green" : "amber") : "cyan";
+        return <Meter key={t} label={TAG_BY_ID[group][t]?.name ?? t} value={Math.min(100, (v / EXCESS_TAG) * 100)} hint={`${v}${need !== undefined ? `／要 ${need}` : ""}${over ? "（太多了）" : ""}`} tone={tone} />;
+      })}
+    </div>
   );
 }
 
@@ -173,33 +201,43 @@ function Research({ s, shop }: { s: PublicMallState; shop: Shop }) {
   const cat = CATEGORY_BY_ID[shop.category]!;
   const info = WORKSHOP_INFO[cat.group];
   const [picks, setPicks] = useState<Partial<Record<SlotKind, string>>>({});
+  const [pace, setPace] = useState<RndPace>("std");
+  const [briefId, setBriefId] = useState<string | null>(null);
   const job = s.workshop.jobs.find((j) => j.shopId === shop.id);
   const pool = (k: SlotKind) => s.workshop.ingredients.filter((i) => ingredientFitsCategory(i, shop.category) && i.slot === k);
   const chosen = SLOT_KINDS.map((k) => s.workshop.ingredients.find((i) => i.id === picks[k])).filter((x): x is IngredientInfo => !!x);
-  const cost = rndCostOf(cat.group, chosen.map((c) => c.cost));
+  const P = RND_PACE[pace];
+  const cost = Math.round(rndCostOf(cat.group, chosen.map((c) => c.cost)) * P.cost);
+  const ticks = Math.round((picks.special ? RND_TICKS_SPECIAL : RND_TICKS) * P.time);
   const ready = !!picks.base && !!picks.season && !!picks.method;
   const prev = ready ? s.workshop.tried[comboKey(shop.category, picks)] : undefined;
   const blocked = prev === "signature" || prev === "original" || prev === "flop";
   const skill = s.workshop.skill[shop.id] ?? 0;
-  const [playing, setPlaying] = useState(false);
+  const briefs = (s.workshop.briefs ?? []).filter((b) => b.category === shop.category && b.expireTick > s.tick);
+  const brief = briefs.find((b) => b.id === briefId);
+  const totals: Record<string, number> = {};
+  for (const c of chosen) for (const [t, v] of Object.entries(c.tags ?? {})) totals[t] = (totals[t] ?? 0) + v;
+  const ratio = brief ? briefRatio(brief.want, totals) : 0;
+  const overTag = Object.entries(totals).find(([, v]) => v > EXCESS_TAG)?.[0];
 
   if (job) {
     const total = job.endTick - job.startTick;
     const done = Math.min(100, ((s.tick - job.startTick) / total) * 100);
+    const refining = job.refine ? s.workshop.dishes.find((d) => d.id === job.refine) : undefined;
     return (
-      <Card title={`${info.icon} ${info.name}進行中`}>
+      <Card title={`${info.icon} ${refining ? "精進" : info.name}進行中`}>
         <div class="stack">
-          <p class="small">
-            {SLOT_KINDS.filter((k) => job.picks[k]).map((k) => `${info.slots[k]}：${ingName(s, job.picks[k])}`).join("　")}
-          </p>
-          {job.auto && <p class="small dim">⚡ 一鍵研發：素材由系統隨機搭配，成功率較低。</p>}
-          <Meter label="進度" value={done} hint={`到${gameDeadline(job.endTick, s.tick)}（離線也會繼續）`} tone="cyan" />
-          {job.play && (
-            <p class="small dim">
-              🎮 手藝 {Math.round(job.play.score * 100)} 分（廚藝經驗 ＋{job.play.bonus}）
-              {Object.keys(job.play.tweak).length > 0 ? `；微調 ${Object.entries(job.play.tweak).map(([k, v]) => `${TAG_BY_ID[cat.group][k]?.name ?? k}${v > 0 ? "＋" : "－"}1`).join("、")}` : ""}
+          {refining ? (
+            <p class="small">
+              🔧 正在精進 {refining.icon}「{refining.name}」（第 {(refining.version ?? 0) + 1} 次）
             </p>
+          ) : (
+            <p class="small">{SLOT_KINDS.filter((k) => job.picks[k]).map((k) => `${info.slots[k]}：${ingName(s, job.picks[k])}`).join("　")}</p>
           )}
+          {job.auto && <p class="small dim">⚡ 一鍵研發：素材由系統隨機搭配，品質略低。</p>}
+          {job.pace && <p class="small dim">節奏：{RND_PACE[job.pace].label}（{RND_PACE[job.pace].hint}）</p>}
+          {job.brief && <p class="small">🎯 題目：{job.brief.title}</p>}
+          <Meter label="進度" value={done} hint={`到${gameDeadline(job.endTick, s.tick)}（離線也會繼續）`} tone="cyan" />
           {job.mid && MID_BY_ID[job.mid.kind] && (
             <div class="stack">
               <b>
@@ -232,31 +270,26 @@ function Research({ s, shop }: { s: PublicMallState; shop: Shop }) {
     );
   }
 
-  if (playing && ready) {
-    return (
-      <PlayFlow
-        s={s}
-        shop={shop}
-        group={cat.group}
-        picks={picks}
-        costs={chosen.map((c) => c.cost)}
-        mustTweak={blocked}
-        verb={info.verb}
-        onCancel={() => setPlaying(false)}
-        onStart={(play) => {
-          setPlaying(false);
-          void run({ type: "startRnd", shopId: shop.id, picks, ...(play ? { play } : {}) }, "開始研發！");
-        }}
-      />
-    );
-  }
-
   return (
     <Card title={`${info.icon} ${info.name}`} right={<span class="small dim">廚藝經驗 {skill}</span>}>
       <div class="stack">
         <p class="small dim">
-          選好素材就能開始{info.verb}。配方是隱藏的——搭配對了可能做出招牌，搭配失衡會失敗；同一個組合不會給你第二次線索。
+          素材的特性分數看得到，選好就即時加總。搭配沒有運氣成分：特性有一項超過 {EXCESS_TAG} 會失衡；某些特性組合會做出隱藏的招牌（線索在「筆記」）。
         </p>
+        <div>
+          <div class="small dim">🎯 題目（選填，用一次就沒了；做到會加品質與該客群的吸引力）</div>
+          {briefs.length === 0 ? (
+            <p class="small dim">目前沒有題目，新的一天會補上。</p>
+          ) : (
+            <nav class="zones">
+              {briefs.map((b) => (
+                <button key={b.id} class={`zone-tab ${briefId === b.id ? "active" : ""}`} onClick={() => setBriefId(briefId === b.id ? null : b.id)} title={`${gameDeadline(b.expireTick, s.tick)}前有效`}>
+                  {PERSONA_ICONS[b.persona] ?? ""} {b.title}
+                </button>
+              ))}
+            </nav>
+          )}
+        </div>
         {SLOT_KINDS.map((k) => (
           <div key={k}>
             <div class="small dim">
@@ -265,23 +298,33 @@ function Research({ s, shop }: { s: PublicMallState; shop: Shop }) {
             </div>
             <nav class="zones">
               {pool(k).map((d) => (
-                <IngredientButton key={d.id} s={s} d={d} picked={picks[k] === d.id} onPick={() => setPicks({ ...picks, [k]: picks[k] === d.id ? undefined : d.id })} />
+                <IngredientButton key={d.id} d={d} picked={picks[k] === d.id} onPick={() => setPicks((p) => ({ ...p, [k]: p[k] === d.id ? undefined : d.id }))} />
               ))}
             </nav>
           </div>
         ))}
-        {prev && <p class="small">⚠️ 這個組合你試過了：{OUTCOME[prev].label}。{prev === "signature" ? "不能重複。" : blocked ? "要在手藝小遊戲的最後一關換個「微調」才能再試。" : "可以再試一次。"}</p>}
+        <TagBars group={cat.group} totals={totals} want={brief?.want} />
+        {brief && chosen.length > 0 && <p class="small">🎯 達成度 {Math.round(ratio * 100)}%{ratio >= 0.999 ? "：完全符合，品質＋6" : ratio >= 0.5 ? "：大致符合，有部分加成" : "：還不夠（要過半才有加成）"}</p>}
+        {overTag && <p class="small">⚠️ {TAG_BY_ID[cat.group][overTag]?.much ?? "搭配失衡"}——這樣會失敗，換掉一個素材。</p>}
+        {prev && <p class="small">⚠️ 這個組合你試過了：{OUTCOME[prev].label}。{prev === "original" ? "可以到食譜本「精進」那道作品。" : "換個搭配吧。"}</p>}
+        <div>
+          <div class="small dim">節奏</div>
+          <nav class="zones">
+            {(Object.keys(RND_PACE) as RndPace[]).map((p) => (
+              <button key={p} class={`zone-tab ${pace === p ? "active" : ""}`} onClick={() => setPace(p)} title={RND_PACE[p].hint}>
+                {RND_PACE[p].label} <small class="dim">{RND_PACE[p].hint}</small>
+              </button>
+            ))}
+          </nav>
+        </div>
         <p class="small dim">
-          費用 {money(ready ? cost : RND_BASE_COST[cat.group])}　時間 {gameDuration(picks.special ? RND_TICKS_SPECIAL : RND_TICKS)}
+          費用 {money(ready ? cost : Math.round(RND_BASE_COST[cat.group] * P.cost))}　時間 {gameDuration(ticks)}
         </p>
         <div class="row">
-          <Btn kind="primary" disabled={!ready || prev === "signature" || s.funds < cost} onClick={() => setPlaying(true)} title="三關手藝小遊戲：排順序、節奏或穩定度、調味微調。玩得好有加成，也可以直接自動開始">
-            🎮 開始{info.verb}
+          <Btn kind="primary" disabled={!ready || blocked || !!overTag || s.funds < cost} onClick={() => run({ type: "startRnd", shopId: shop.id, picks, pace, ...(briefId ? { briefId } : {}) }, "開始研發！")}>
+            🧪 開始{info.verb}
           </Btn>
-          <Btn small disabled={!ready || blocked || s.funds < cost} onClick={() => run({ type: "startRnd", shopId: shop.id, picks }, "開始研發！")} title="不玩小遊戲，沒有加成">
-            自動
-          </Btn>
-          <Btn small disabled={!!s.workshop.jobs.some((j) => j.shopId === shop.id) || s.funds < RND_BASE_COST[cat.group]} onClick={() => run({ type: "startRnd", shopId: shop.id, picks: {}, auto: true }, "一鍵研發開始！")} title="系統隨機搭一組還沒試過的素材，不玩小遊戲：省事，但做出招牌的機率比手動低、也比較容易手滑報銷">
+          <Btn small disabled={s.funds < RND_BASE_COST[cat.group]} onClick={() => run({ type: "startRnd", shopId: shop.id, picks: {}, auto: true }, "一鍵研發開始！")} title="系統隨機搭一組還沒試過的素材，不接題目、品質略低：省事，但多半是普通創作">
             ⚡ 一鍵{info.verb}
           </Btn>
           <Btn small onClick={() => setPicks({})}>
@@ -369,14 +412,17 @@ function BookEntry({ s, d }: { s: PublicMallState; d: Dish }) {
   const fitting = directShops(s).filter((x) => dishFitsShop(d, x));
   const listedIn = s.shops.filter((x) => x.menu.some((e) => e.dishId === d.id));
   const free = fitting.filter((x) => !x.menu.some((e) => e.dishId === d.id));
+  const refineShop = d.madeShopId ? fitting.find((x) => x.id === d.madeShopId) : fitting[0];
+  const refineCost = refineShop ? Math.round(RND_BASE_COST[d.group] * REFINE_COST_RATE) : 0;
   return (
     <div>
       <div class="row between">
         <b>
           {d.icon} {d.name} {d.signature && <Chip tone="green">招牌</Chip>}
         </b>
-        <span class="small">品質 {d.quality}</span>
+        <span class="small">品質 {d.quality}{(d.version ?? 0) > 0 ? `（精進 ${d.version}）` : ""}</span>
       </div>
+      {d.briefTitle && <p class="small dim">🎯 為「{d.briefTitle}」而做</p>}
       <p class="small dim">{d.desc}（{d.madeAt}・{dateText(d.madeTick)}）</p>
       <p class="small">🧾 {recipeLine(s, d) || "（沒有素材紀錄）"}</p>
       {listedIn.length > 0 && <p class="small dim">上架中：{listedIn.map((x) => x.name).join("、")}</p>}
@@ -388,6 +434,11 @@ function BookEntry({ s, d }: { s: PublicMallState; d: Dish }) {
         <Btn small kind="primary" disabled={free.length === 0} title={free.length === 0 ? "沒有適合的店，或已經在每間適合的店上架了" : ""} onClick={() => setOpen(!open)}>
           {open ? "收起" : "上架到…"}
         </Btn>
+        {refineShop && (d.version ?? 0) < REFINE_MAX && (
+          <Btn small disabled={!!s.workshop.jobs.some((j) => j.shopId === refineShop.id) || s.funds < refineCost} title={`再打磨一次：品質＋、新鮮度回升、之後退流行變慢。花 ${money(refineCost)}、${gameDuration(REFINE_TICKS)}`} onClick={() => run({ type: "refineDish", shopId: refineShop.id, dishId: d.id }, "開始精進！")}>
+            🔧 精進（{d.version ?? 0}／{REFINE_MAX}）
+          </Btn>
+        )}
         {listedIn.length === 0 && !d.signature && (
           <Btn small onClick={() => run({ type: "discardDish", dishId: d.id })}>
             丟掉
@@ -510,7 +561,7 @@ function Notes({ s, floor }: { s: PublicMallState; floor: string | undefined }) 
                   {list.map((i) => (
                     <p class="small" key={i.id}>
                       {i.icon} {i.name}（{WORKSHOP_INFO[g].slots[i.slot]}）— <span class="dim">{i.desc}</span>{" "}
-                      {(s.workshop.learned[i.id] ?? []).length > 0 ? <TagChips group={g} tags={s.workshop.learned[i.id]!} /> : <span class="dim">特性未知</span>}
+                      <Chip tone="cyan">{tagLine(g, i.tags)}</Chip>
                     </p>
                   ))}
                 </div>

@@ -1080,6 +1080,8 @@ export interface IngredientInfo {
   desc: string;
   /** 只有這些業態用得到；省略＝同類型（group）的業態都能用 */
   categories?: CategoryId[];
+  /** 素材的特性值（特性 id → 分數）。認識素材就看得到，選素材時即時加總（舊存檔由 syncWorkshop 補上） */
+  tags?: Record<string, number>;
 }
 
 /** 食譜本裡的一道菜（餐飲）／商品／企劃／療程 */
@@ -1109,6 +1111,10 @@ export interface Dish {
   novelty: number;
   /** 上架過幾次（第一次上架才有首賣效果） */
   listedCount: number;
+  /** 精進過幾次（0–3；每次品質＋、新鮮度回升、之後退流行變慢）。舊存檔沒有＝0 */
+  version?: number;
+  /** 這道作品是為哪張題目做的（顯示用） */
+  briefTitle?: string;
 }
 
 export interface MenuEntry {
@@ -1124,13 +1130,21 @@ export interface MenuEntry {
   listedTick: number;
 }
 
-/** 研發小遊戲的輸入（client 玩完後送給伺服器重新計分；見 shared/workshopPlay.ts） */
-export interface PlayInput {
-  /** 玩的是哪一份關卡種子（過期的關卡不算） */
-  seed: number;
-  stages: { id: string; inputs: number[] }[];
-  /** 調味微調：特性 id → +1／−1（最多兩個） */
-  tweak?: Record<string, number>;
+/** 研發的節奏：趕工（快、品質略低）／標準／精工（慢、貴、品質較高） */
+export type RndPace = "rush" | "std" | "fine";
+
+/** 題目：客群想要什麼樣的作品。研發時選了題目，達成度會變成品質與客群吸引力的加成 */
+export interface Brief {
+  id: string;
+  group: CategoryGroup;
+  /** 這張題目是給哪種店的（一定湊得出來：產生時用那種店認得的素材驗證過） */
+  category: CategoryId;
+  persona: PersonaId;
+  title: string;
+  /** 特性 id → 至少要幾分 */
+  want: Record<string, number>;
+  /** 過了這個 tick 就換新題目 */
+  expireTick: number;
 }
 
 export interface RndJob {
@@ -1141,10 +1155,16 @@ export interface RndJob {
   endTick: number;
   cost: number;
   sig: string;
-  /** 小遊戲的結果（驗證過的；舊存檔與沒玩的研發沒有） */
+  /** （已停用）舊版手藝小遊戲的結果；舊存檔進行中的研發可能還有，伺服器不再使用 */
   play?: { score: number; bonus: number; tweak: Record<string, number> };
-  /** 一鍵研發（素材由系統隨機搭配，成功率較手動低） */
+  /** 一鍵研發（素材由系統隨機搭配，品質略低） */
   auto?: boolean;
+  /** 節奏；舊存檔沒有＝標準 */
+  pace?: RndPace;
+  /** 這次研發要達成的題目（開始時把題目複製進來，題目換新也不影響進行中的研發） */
+  brief?: Brief;
+  /** 精進：不是新作品，而是把這道作品再打磨一次（dishId） */
+  refine?: string;
   /** 等待期中途事件（進度過半才出現；舊存檔與沒觸發的研發沒有）。pick＝已選的選項；skill＝對有效廚藝經驗的調整 */
   mid?: { kind: string; pick?: string; skill: number; auto?: boolean };
 }
@@ -1163,8 +1183,10 @@ export interface Tasting {
   feedback: string[];
   /** 接近某個隱藏風味時的提示 */
   clue: string | null;
-  /** 這次試做新掌握了哪些素材特性 */
+  /** （已停用）舊版試做新掌握的素材特性；現在認識素材就看得到全部特性 */
   learned: { ingredientId: string; tag: string }[];
+  /** 這次達成的題目 */
+  brief?: { title: string; ratio: number };
 }
 
 export interface ExperimentLog {
@@ -1200,8 +1222,10 @@ export interface WorkshopState {
   skill: Record<string, number>;
   log: ExperimentLog[];
   clues: ClueNote[];
-  /** 目前小遊戲的關卡種子（每次開始研發就換一份；舊存檔第一次用到時補上） */
+  /** （已停用）舊版小遊戲的關卡種子 */
   playSeed?: number;
+  /** 目前開放的題目（每個遊戲日補到每種業態 2 張；舊存檔沒有） */
+  briefs?: Brief[];
 }
 
 // ───────── 稅務與法規（日本制度） ─────────

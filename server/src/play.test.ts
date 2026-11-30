@@ -4,27 +4,15 @@ import {
   STARTER_QUESTS,
   TECH_BY_ID,
   TECH_EXP_BY_ID,
-  actKind,
   makeAnalysisLevel,
-  makeLevel,
   normalizePlan,
   planEffects,
-  playDifficulty,
   scoreAnalysis,
-  scorePlay,
-  scoreCut,
-  doseHit,
-  TAG_BY_ID,
-  stageSeed,
   techGrade,
   type MallState,
-  type PlayInput,
   type TechJob,
-  type SlotKind,
 } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
-import { INGREDIENT_BY_ID } from "./sim/recipes";
-import { playSeedOf, syncWorkshop } from "./sim/workshop";
 
 const T0 = 1000;
 const mk = (seed = 7): MallState => {
@@ -41,124 +29,6 @@ const fails = (s: MallState, c: Command): string | null => {
   const r = applyCommand(s, c);
   return r.ok ? null : r.error;
 };
-type Picks = Partial<Record<SlotKind, string>>;
-const ZESTY: Picks = { base: "f_pork", season: "f_citrus", method: "f_fry" };
-const diffOf = (p: Picks) => playDifficulty(Object.values(p).map((id) => INGREDIENT_BY_ID[id as string]!.cost));
-
-function perfect(seed: number, p: Picks, tweak?: Record<string, number>): PlayInput {
-  const d = diffOf(p);
-  const prep = makeLevel("cut", stageSeed(seed, 0), "food", d);
-  const kind = actKind("food", p.method);
-  const act = makeLevel(kind, stageSeed(seed, 1), "food", d);
-  const inputs = act.kind === "rhythm" ? act.beats.slice() : act.kind === "hold" ? act.centers.slice() : [];
-  return {
-    seed,
-    stages: [
-      { id: "prep", inputs: prep.kind === "cut" ? prep.targets.slice() : [] },
-      { id: "act", inputs },
-    ],
-    ...(tweak ? { tweak } : {}),
-  };
-}
-
-function lv2(seed = 7): MallState {
-  const c = structuredClone(mk(seed));
-  c.level = 2;
-  syncWorkshop(c);
-  return c;
-}
-const shopOf = (s: MallState) => s.shops.find((x) => x.category === "kushikatsu")!;
-
-describe("workshop mini-game scoring", () => {
-  it("is deterministic and a perfect play maxes the bonus", () => {
-    const seed = 12345;
-    const play = perfect(seed, ZESTY);
-    const a = scorePlay("food", "f_fry", diffOf(ZESTY), seed, play)!;
-    const b = scorePlay("food", "f_fry", diffOf(ZESTY), seed, play)!;
-    expect(a).toEqual(b);
-    expect(a.score).toBeGreaterThan(0.95);
-    expect(a.bonus).toBe(3);
-  });
-
-  it("forged / stale / junk input is clamped or ignored", () => {
-    const seed = 99;
-    expect(scorePlay("food", "f_fry", 2, seed, undefined)).toBeNull();
-    expect(scorePlay("food", "f_fry", 2, seed, { seed: seed + 1, stages: [] })).toBeNull();
-    const junk = scorePlay("food", "f_fry", 2, seed, { seed, stages: "x" as never, tweak: { a: 99, b: NaN } as never })!;
-    expect(junk.score).toBe(0);
-    expect(junk.bonus).toBe(0);
-    expect(Object.keys(junk.tweak)).toHaveLength(0);
-    const spam = scorePlay("food", "f_fry", 8, seed, { seed, stages: [{ id: "act", inputs: Array.from({ length: 500 }, (_, i) => i * 7) }] })!;
-    expect(spam.bonus).toBeLessThanOrEqual(3);
-    expect(spam.score).toBeLessThan(0.5);
-  });
-
-  it("tweak needs a successful dose tap; at most two valid tags", () => {
-    const seed = 5;
-    const lv = makeLevel("dose", stageSeed(seed, 2), "food", 0);
-    if (lv.kind !== "dose") throw new Error("kind");
-    const hitAt = (i: number) => {
-      for (let t = 0; t <= lv.phase; t += 5) if (doseHit(lv, i, t)) return t;
-      throw new Error("no hit");
-    };
-    const [a, b, c] = Object.keys(TAG_BY_ID["food"]!).sort() as [string, string, string];
-    const play = (tweak: Record<string, number>, inputs: number[]) => scorePlay("food", "f_fry", 0, seed, { seed, stages: [{ id: "tweak", inputs }], tweak })!;
-    const ok = play({ [a]: 1, [b]: -1, [c]: 1, bogus: 1 }, [hitAt(0), hitAt(1), 0]);
-    expect(Object.keys(ok.tweak)).toEqual([a, b]);
-    expect(ok.tried).toBe(2);
-    expect(play({ [a]: 1 }, []).tweak).toEqual({});
-    expect(play({ [a]: 1 }, [-1]).tweak).toEqual({});
-    expect(play({ [a]: 5 as never }, [hitAt(0)]).tweak).toEqual({});
-  });
-});
-
-describe("cut stage", () => {
-  it("hitting decoys costs points; decoys never sit inside a target's window", () => {
-    for (let seed = 1; seed < 60; seed++) {
-      const lv = makeLevel("cut", seed, "food", seed % 9);
-      if (lv.kind !== "cut") throw new Error("kind");
-      for (const d of lv.decoys) for (const b of lv.targets) expect(Math.abs(d - b)).toBeGreaterThan(lv.window * 1.6);
-      const clean = scoreCut(lv, lv.targets);
-      expect(clean).toBeGreaterThan(0.99);
-      expect(scoreCut(lv, [...lv.targets, lv.decoys[0]!])).toBeLessThan(clean);
-      expect(scoreCut(lv, [])).toBe(0);
-    }
-  });
-});
-
-describe("startRnd with play", () => {
-  it("no play = old behaviour; a valid play stores its result and rotates the seed", () => {
-    const s0 = lv2();
-    const sh = shopOf(s0);
-    const plain = apply(s0, { type: "startRnd", shopId: sh.id, picks: ZESTY });
-    expect(plain.workshop.jobs[0]!.play).toBeUndefined();
-    const seed = playSeedOf(structuredClone(s0));
-    const played = apply(s0, { type: "startRnd", shopId: sh.id, picks: ZESTY, play: perfect(seed, ZESTY) });
-    const job = played.workshop.jobs[0]!;
-    expect(job.play?.bonus).toBe(3);
-    expect(played.workshop.playSeed).not.toBe(seed);
-    expect(played.funds).toBe(plain.funds);
-  });
-
-  it("a stale seed is treated as 'auto' (no bonus, no error)", () => {
-    const s0 = lv2();
-    const sh = shopOf(s0);
-    const seed = playSeedOf(structuredClone(s0));
-    const r = apply(s0, { type: "startRnd", shopId: sh.id, picks: ZESTY, play: perfect(seed + 1, ZESTY) });
-    expect(r.workshop.jobs[0]!.play).toBeUndefined();
-  });
-
-  it("catch-up equals tick-by-tick with a played job", () => {
-    const s0 = lv2(5);
-    const sh = shopOf(s0);
-    const seed = playSeedOf(structuredClone(s0));
-    const start = apply(s0, { type: "startRnd", shopId: sh.id, picks: ZESTY, play: perfect(seed, ZESTY) });
-    const a = advanceTo(start, start.tick + 300, { nobodyPresent: false });
-    let b = start;
-    for (let i = 0; i < 300; i++) b = advanceTo(b, b.tick + 1, { nobodyPresent: false });
-    expect(JSON.stringify(a.workshop)).toBe(JSON.stringify(b.workshop));
-  });
-});
 
 describe("tech plan & analysis (pure)", () => {
   it("plan is normalised to 100 and the default plan is neutral-ish", () => {

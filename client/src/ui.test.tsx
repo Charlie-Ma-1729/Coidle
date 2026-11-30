@@ -1336,31 +1336,37 @@ describe("stage UI panels with real state", () => {
     expect(call.body.command.price).toBeGreaterThan(shop.price);
   });
 
-  it("PlayFlow: 自動開始不帶 play；玩完三關後帶著關卡種子與輸入送出", async () => {
-    store.state.value = publicState(0, (s) => {
-      s.workshop.playSeed = 4242;
-    });
-    const shop = store.state.value!.shops.find((x) => x.mode === "direct")!;
-    const { PlayFlow } = await import("./screens/workshop/PlayFlow");
-        const started: unknown[] = [];
-    const node = (
-      <PlayFlow s={store.state.value!} shop={shop} group="food" picks={{ base: "f_pork", season: "f_citrus", method: "f_fry" }} costs={[1000, 1000, 1000]} mustTweak={false} verb="研發" onStart={(p) => started.push(p)} onCancel={() => {}} />
-    );
-    await mount(node);
+  it("Workshop 研發：選素材即時顯示特性條，選題目與節奏後送出 startRnd", async () => {
+    store.state.value = publicState(2);
+    stubFetch(() => store.state.value);
+    const { Workshop } = await import("./screens/Workshop");
+    await mount(<Workshop />);
     const btn = (t: string) => Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes(t)) as HTMLButtonElement;
-    expect(container.textContent).toContain("手藝小遊戲");
-    btn("直接自動開始").click();
-    expect(started).toEqual([undefined]);
-
-    // 第 1 關是即時的下刀關：有節奏軌道與開始鈕；略過兩關到確認頁
-    expect(container.querySelector('[aria-label="節奏軌道"]')).not.toBeNull();
-    btn("開始（倒數").click();
+    expect(container.textContent).not.toContain("手藝小遊戲");
+    expect(container.textContent).toContain("題目");
+    btn("豬里肌").click();
+    btn("海鹽").click();
+    btn("酥炸").click();
     await tick();
-    btn("略過這一關").click();
+    expect(container.textContent).toContain("酥脆");
+    expect(container.textContent).toContain("鹹香");
+    const brief = (store.state.value!.workshop.briefs ?? []).find((b) => b.group === "food");
+    if (brief) {
+      btn(brief.title).click();
+      await tick();
+      expect(container.textContent).toContain("達成度");
+    }
+    btn("精工").click();
     await tick();
-    btn("略過這一關").click();
+    btn("開始").click();
     await tick();
-    expect(container.textContent).toContain("手藝");
+    await tick();
+    const call = calls.find((c) => c.url.endsWith("/commands"))!;
+    expect(call.body.command.type).toBe("startRnd");
+    expect(call.body.command.pace).toBe("fine");
+    expect(call.body.command.picks).toMatchObject({ base: "f_pork", season: "f_salt", method: "f_fry" });
+    expect(call.body.command.play).toBeUndefined();
+    if (brief) expect(call.body.command.briefId).toBe(brief.id);
   });
 
   it("Tech: 立項可調整資源分配，送出 startTech 帶 plan；實驗事件送出 techExperiment 帶判讀答案", async () => {
@@ -1657,7 +1663,7 @@ describe("stage UI panels with real state", () => {
     store.state.value = publicState(0);
     await mount(<GameHub key="d1" hub="develop" badges={{}} onClose={() => {}} />);
     expect(container.querySelector(".st-tabs")).toBeNull(); // 只有研發工坊
-    expect(container.textContent).toContain("選好素材就能開始試做新菜"); // 工坊的內容
+    expect(container.textContent).toContain("素材的特性分數看得到"); // 工坊的內容
 
     store.state.value = publicState(0, (s) => (s.level = 3));
     await mount(<GameHub key="d3" hub="develop" badges={{}} onClose={() => {}} />);

@@ -342,7 +342,7 @@ export const STARTER_QUESTS: StarterQuest[] = [
   { id: "q_report", icon: "📰", name: "迎接第一份日報", hint: "每個遊戲日結束會出一份日報（標準流速約 6 個真實小時）。回來看看賺了多少。", reward: 50_000, check: (s) => s.reports.length >= 1 },
   { id: "q_build", icon: "🏗️", name: "開一間新店", hint: "點場景裡的空地招商開店。業態越多元，整體客流越大。", reward: 100_000, check: (s) => cmd(s, "buildShop") },
   { id: "q_promo", icon: "📣", name: "辦一場優惠活動", hint: "到底部「營運 → 行銷」排一場活動，客流會增加，客人也更滿意。", reward: 50_000, check: (s) => cmd(s, "schedulePromo") },
-  { id: "q_research", icon: "🧪", name: "試做一次研發", hint: "到「工坊」選素材試做新菜或新品，運氣好會做出隱藏的招牌。", reward: 100_000, check: (s) => cmd(s, "startRnd") },
+  { id: "q_research", icon: "🧪", name: "試做一次研發", hint: "到「工坊」選素材試做新菜或新品，搭配對了會做出隱藏的招牌。", reward: 100_000, check: (s) => cmd(s, "startRnd") },
   { id: "q_invite", icon: "👥", name: "邀請一位朋友", hint: "到「☰ 選單 → 設定 → 團隊」複製邀請碼給朋友。團隊事件需要不同的隊員一起完成。", reward: 200_000, check: (s) => s.meta.team.size >= 2 },
 ];
 export const STARTER_BY_ID = Object.fromEntries(STARTER_QUESTS.map((q) => [q.id, q])) as Record<string, StarterQuest>;

@@ -1,7 +1,12 @@
 import { flavor } from "./flavor";
 import {
+  AUTO_RND_QUALITY,
+  BRIEF_APPEAL,
+  BRIEF_PER_CATEGORY,
+  BRIEF_TTL_DAYS,
   CATEGORY_BY_ID,
   EXCESS_TAG,
+  MAX_APPEAL,
   MAX_COOKBOOK,
   MAX_TASTINGS,
   MAX_WORKSHOP_LOG,
@@ -9,6 +14,21 @@ import {
   MENU_NOVELTY_DECAY,
   MENU_NOVELTY_FLOOR,
   MID_AT,
+  ORIGINAL_QUALITY_CAP,
+  PERSONA_BY_ID,
+  REFINE_COST_RATE,
+  REFINE_DECAY_CUT,
+  REFINE_FRESH,
+  REFINE_MAX,
+  REFINE_QUALITY,
+  REFINE_TICKS,
+  RND_BASE_COST,
+  RND_PACE,
+  TAGS,
+  TICKS_PER_DAY,
+  briefQualityBonus,
+  briefRatio,
+  dayOfTick,
   MID_BY_ID,
   midEventFor,
   PERSONA_IDS,
@@ -25,21 +45,18 @@ import {
   WORKSHOP_INFO,
   comboKey,
   dishFitsShop,
-  nextPlaySeed,
-  playDifficulty,
-  scorePlay,
-  tweakKey,
-  type PlayInput,
   ingredientFitsCategory,
   menuSlots,
   trainingSkillBonus,
   rndCostOf,
+  type Brief,
   type CategoryGroup,
   type Dish,
   type IngredientInfo,
   type MallState,
   type PersonaId,
   type RndJob,
+  type RndPace,
   type RndOutcome,
   type Shop,
   type SlotKind,
@@ -121,7 +138,7 @@ function recipeRelevant(s: MallState, r: RecipeData): boolean {
 }
 
 function toInfo(d: IngredientData): IngredientInfo {
-  return { id: d.id, group: d.group, slot: d.slot, name: d.name, icon: d.icon, cost: d.cost, desc: d.desc, ...(d.categories ? { categories: d.categories } : {}) };
+  return { id: d.id, group: d.group, slot: d.slot, name: d.name, icon: d.icon, cost: d.cost, desc: d.desc, tags: { ...d.tags }, ...(d.categories ? { categories: d.categories } : {}) };
 }
 
 /** 一次認識超過這個數量的新素材，就合併成一則訊息（例如舊存檔第一次依業態重整素材） */
@@ -156,7 +173,6 @@ function bindLegacyDishes(s: MallState): void {
 }
 
 export function syncWorkshop(s: MallState): void {
-  playSeedOf(s); // 小遊戲的關卡種子（舊存檔補上）
   const ws = s.workshop;
   const silent = ws.ingredients.length === 0;
   const known = new Set(ws.ingredients.map((x) => x.id));
@@ -164,12 +180,19 @@ export function syncWorkshop(s: MallState): void {
   for (const info of ws.ingredients) {
     const want = INGREDIENT_BY_ID[info.id]?.categories;
     if (want && JSON.stringify(info.categories) !== JSON.stringify(want)) info.categories = want;
+    // 特性值公開：認識素材就看得到（舊存檔補上；題目與特性條要靠它）
+    const tags = INGREDIENT_BY_ID[info.id]?.tags;
+    if (tags && !info.tags) {
+      info.tags = { ...tags };
+      ws.learned[info.id] = Object.keys(tags);
+    }
   }
   bindLegacyDishes(s);
   const fresh: IngredientData[] = [];
   for (const d of INGREDIENTS) {
     if (known.has(d.id) || !unlocked(s, d.unlock)) continue;
     ws.ingredients.push(toInfo(d));
+    ws.learned[d.id] = Object.keys(d.tags);
     // 起始素材本來就一開始會有，不特別通知
     if (!silent && d.unlock.t !== "start") fresh.push(d);
   }
@@ -206,11 +229,9 @@ export interface EvalResult {
   totals: Record<string, number>;
   feedback: string[];
   clue: string | null;
+  /** 題目達成度 0–1（沒接題目＝0） */
+  briefRatio: number;
 }
-
-/** 一鍵研發的代價：命中配方時成功率打 75 折、手滑報銷多 8%（沒有小遊戲加成、素材又是隨機搭的） */
-const AUTO_RND_SUCCESS = 0.75;
-const AUTO_RND_BURNT = 0.08;
 
 export function chefLevel(s: MallState, shop: Shop): number {
   return shop.level + Math.floor((s.workshop.skill[shop.id] ?? 0) / 4) + trainingSkillBonus(s.ventures); // 集團的研修班：店員手藝 +1
@@ -265,14 +286,30 @@ function autoName(group: CategoryGroup, picks: Picks): string {
   return `${w("season")}${w("method")}${w("base")}${WORKSHOP_INFO[group].suffix}`;
 }
 
-export function evaluate(category: string, picks: Picks, skill: number, rng: Rng, discovered: string[], play?: { score: number; tweak: Record<string, number> }, auto = false): EvalResult {
+export interface EvalOpts {
+  pace?: RndPace;
+  auto?: boolean;
+  brief?: Brief;
+}
+
+/**
+ * 判定（純函式、沒有亂數）：同樣的素材＋廚藝＋節奏＋題目，結果永遠一樣。
+ * 風險不是運氣，而是「搭配失衡」（某特性超過 EXCESS_TAG）與花費。
+ */
+export function evaluate(category: string, picks: Picks, skill: number, discovered: string[], opts: EvalOpts = {}): EvalResult {
   const group = CATEGORY_BY_ID[category]?.group ?? "food";
   const tagDefs = TAG_BY_ID[group];
   const totals = tagTotals(picks);
-  // 調味：小遊戲裡玩家依線索微調的特性（最多兩個、各 ±1）
-  for (const [tag, v] of Object.entries(play?.tweak ?? {})) totals[tag] = (totals[tag] ?? 0) + v;
-  const playQ = Math.round((play?.score ?? 0) * 3); // 做得好的人，成品品質多幾分
-  const base = { recipe: null as RecipeData | null, totals, clue: null as string | null };
+  const paceQ = RND_PACE[opts.pace ?? "std"].quality + (opts.auto ? AUTO_RND_QUALITY : 0);
+  const ratio = opts.brief ? briefRatio(opts.brief.want, totals) : 0;
+  const briefQ = briefQualityBonus(ratio);
+  const base = { recipe: null as RecipeData | null, totals, clue: null as string | null, briefRatio: ratio };
+  /** 題目達成時，客群對這道作品的吸引力加成 */
+  const withBrief = (appeal: Partial<Record<PersonaId, number>>): Partial<Record<PersonaId, number>> => {
+    if (!opts.brief || ratio < 0.5) return appeal;
+    const p = opts.brief.persona;
+    return { ...appeal, [p]: Math.min(MAX_APPEAL, Math.round(((appeal[p] ?? 0) + BRIEF_APPEAL * ratio) * 100) / 100) };
+  };
   const top = Object.entries(totals)
     .sort((a, b) => b[1] - a[1])
     .filter(([, v]) => v >= 3)
@@ -283,16 +320,12 @@ export function evaluate(category: string, picks: Picks, skill: number, rng: Rng
   const full = scored.filter((x) => x.m.score >= 0.999 && !x.m.broken && !discovered.includes(x.r.id)).sort((a, b) => b.r.quality - a.r.quality)[0];
   if (full) {
     const r = full.r;
-    const ok = rng.chance(clamp(0.6 + 0.07 * skill, 0.5, 0.95) * (auto ? AUTO_RND_SUCCESS : 1));
-    if (!ok) {
-      return { ...base, outcome: "almost", quality: 0, appeal: {}, tags: [], feedback: ["配方的方向沒錯！只是火候差了一點點——再試一次，說不定就成了。"] };
-    }
     return {
       ...base,
       outcome: "signature",
       recipe: r,
-      quality: clamp(Math.round(r.quality + Math.min(6, skill * 1.5) + rng.gauss() * 1.5) + playQ, 50, 98),
-      appeal: { ...r.appeal },
+      quality: clamp(Math.round(r.quality + Math.min(6, skill * 1.5)) + paceQ + briefQ, 50, 98),
+      appeal: withBrief({ ...r.appeal }),
       tags: Object.keys(r.need),
       feedback: ["試吃的人都愣住了——這就是那個「傳說中的味道」！"],
     };
@@ -303,13 +336,11 @@ export function evaluate(category: string, picks: Picks, skill: number, rng: Rng
   if (over) {
     return { ...base, outcome: "flop", quality: 0, appeal: {}, tags: [], feedback: [tagDefs[over[0]]?.much ?? "搭配失衡"] };
   }
-  if (rng.chance(clamp(0.16 - 0.025 * skill, 0.04, 0.16) + (auto ? AUTO_RND_BURNT : 0))) {
-    return { ...base, outcome: "burnt", quality: 0, appeal: {}, tags: [], feedback: ["手一滑，整份報銷了。這次只能怪運氣。"] };
-  }
 
   // 普通創作
   const grades = SLOT_KINDS.reduce((a, k) => a + ((picks[k] && INGREDIENT_BY_ID[picks[k]!]?.grade) || 1) - 1, 0);
-  const quality = clamp(Math.round(36 + 4 * Math.min(4, top.length) + 3 * grades + 2 * skill + rng.gauss() * 2) + playQ, 30, 68);
+  const raw = clamp(36 + 4 * Math.min(4, top.length) + 3 * grades + 2 * skill, 30, 68);
+  const quality = clamp(raw + paceQ + briefQ, 30, ORIGINAL_QUALITY_CAP);
   const appeal: Partial<Record<PersonaId, number>> = {};
   for (const p of PERSONA_IDS) {
     let a = 0;
@@ -318,6 +349,7 @@ export function evaluate(category: string, picks: Picks, skill: number, rng: Rng
   }
   const feedback = top.slice(0, 2).map((t) => tagDefs[t]?.good ?? "").filter(Boolean);
   if (top.length === 0) feedback.push("平淡無奇，客人大概吃過就忘了。");
+  if (opts.brief) feedback.push(ratio >= 0.999 ? `完全符合「${opts.brief.title}」的期待！` : ratio >= 0.5 ? `大致符合「${opts.brief.title}」，還差一點。` : `和「${opts.brief.title}」的期待差很多。`);
 
   // 接近某個還沒發現的配方：給方向
   const near = scored.filter((x) => !discovered.includes(x.r.id) && x.m.score >= 0.6 && x.m.score < 0.999).sort((a, b) => b.m.score - a.m.score)[0];
@@ -326,7 +358,7 @@ export function evaluate(category: string, picks: Picks, skill: number, rng: Rng
   else if (near?.m.excess) clue = `隱約有種接近某個隱藏風味的感覺——但${tagDefs[near.m.excess]?.much ?? "有個特性太過頭了"}。`;
   else if (near && near.m.broken) clue = "隱約有種接近某個隱藏風味的感覺——也許換一種手法？";
   if (scored.some((x) => discovered.includes(x.r.id) && x.m.score >= 0.999 && !x.m.broken)) feedback.push("味道和你的招牌很像，沒什麼新意。");
-  return { ...base, outcome: "original", quality, appeal, tags: top.slice(0, 3), feedback, clue };
+  return { ...base, outcome: "original", quality, appeal: withBrief(appeal), tags: top.slice(0, 3), feedback, clue };
 }
 
 // ───────── 研發 ─────────
@@ -348,13 +380,6 @@ function pickData(s: MallState, category: string, group: CategoryGroup, picks: P
   return { ok: true, list };
 }
 
-/** 目前小遊戲的關卡種子（第一次用到時補上；用不同於引擎亂數的鹽，不會洩漏引擎的亂數流） */
-export function playSeedOf(s: MallState): number {
-  const ws = s.workshop;
-  if (ws.playSeed === undefined) ws.playSeed = nextPlaySeed(s.seed ^ 0x51a7e1, 1);
-  return ws.playSeed;
-}
-
 /** 一鍵研發：從這間店認得的素材裡，隨機挑一組還沒試過的搭配（決定性：同 seed／tick／店同結果） */
 function autoPicks(s: MallState, shop: Shop): Picks | null {
   const rng = createRng(hash32(s.seed ^ 0x4a17c3, (Number(shop.id.replace(/\D/g, "")) || 0) * 7919 + s.tick));
@@ -365,46 +390,101 @@ function autoPicks(s: MallState, shop: Shop): Picks | null {
   if (base.length === 0 || season.length === 0 || method.length === 0) return null;
   for (let n = 0; n < 60; n++) {
     const picks: Picks = { base: base[rng.int(0, base.length - 1)]!.id, season: season[rng.int(0, season.length - 1)]!.id, method: method[rng.int(0, method.length - 1)]!.id };
-    if (!((comboKey(shop.category, picks) + tweakKey(undefined)) in s.workshop.tried)) return picks;
+    if (!(comboKey(shop.category, picks) in s.workshop.tried)) return picks;
   }
   return null;
 }
 
-export function startRnd(s: MallState, shopId: string, picks: Picks, play?: PlayInput, auto = false): GuestResult {
+export interface StartOpts {
+  auto?: boolean;
+  pace?: RndPace;
+  briefId?: string;
+}
+
+export function startRnd(s: MallState, shopId: string, picks: Picks, opts: StartOpts = {}): GuestResult {
   const shop = s.shops.find((x) => x.id === shopId);
   const cat = shop && CATEGORY_BY_ID[shop.category];
   if (!shop || !cat) return { ok: false, error: "找不到這間店" };
   if (shop.mode !== "direct") return { ok: false, error: "出租的店由租戶自己研發" };
   if (s.workshop.jobs.some((j) => j.shopId === shopId)) return { ok: false, error: "這間店正在研發，等完成再開始下一件" };
+  const auto = opts.auto === true;
   if (auto) {
-    // 一鍵研發：素材交給系統隨機搭配、不玩小遊戲，所以成功率比手動低（見 evaluate 的 auto）
+    // 一鍵研發：素材交給系統隨機搭配、不接題目、品質略低
     const ap = autoPicks(s, shop);
     if (!ap) return { ok: false, error: "找不到新的搭配可以試（先認識更多素材）" };
     picks = ap;
-    play = undefined;
   }
   const pd = pickData(s, shop.category, cat.group, picks);
   if (!pd.ok) return pd;
-  // 小遊戲：用伺服器的關卡重新計分，只認算出來的分數；關卡過期或沒玩就當自動（沒有加成）
-  const seed = playSeedOf(s);
-  const result = scorePlay(cat.group, picks.method, playDifficulty(pd.list.map((d) => d.cost)), seed, play);
-  const sig = comboKey(shop.category, picks) + tweakKey(result?.tweak);
+  const pace: RndPace = auto ? "std" : opts.pace && opts.pace in RND_PACE ? opts.pace : "std";
+  const P = RND_PACE[pace];
+  const sig = comboKey(shop.category, picks);
   const prev = s.workshop.tried[sig];
   if (prev === "signature") return { ok: false, error: "這個組合已經做出招牌了，直接去食譜本上架吧" };
-  if (prev === "original") return { ok: false, error: "這個組合你試過了（做出的是普通創作），換個搭配吧" };
+  if (prev === "original") return { ok: false, error: "這個組合你試過了（做出的是普通創作），換個搭配，或到食譜本「精進」那道作品" };
   if (prev === "flop") return { ok: false, error: "這個組合你試過了（搭配失衡），換個搭配吧" };
-  const cost = rndCostOf(cat.group, pd.list.map((d) => d.cost));
+  let brief: Brief | undefined;
+  if (!auto && opts.briefId) {
+    const list = s.workshop.briefs ?? [];
+    const bi = list.findIndex((b) => b.id === opts.briefId);
+    const b = list[bi];
+    if (!b || b.expireTick <= s.tick) return { ok: false, error: "這張題目已經過期了" };
+    if (b.category !== shop.category) return { ok: false, error: "這張題目不是給這種店的" };
+    brief = b;
+    list.splice(bi, 1); // 一張題目只能用一次
+  }
+  const cost = Math.round(rndCostOf(cat.group, pd.list.map((d) => d.cost)) * P.cost);
   if (s.funds < cost) return { ok: false, error: "資金不足" };
   s.funds -= cost;
   s.today.purchases += cost;
-  const ticks = picks.special ? RND_TICKS_SPECIAL : RND_TICKS;
+  const ticks = Math.round((picks.special ? RND_TICKS_SPECIAL : RND_TICKS) * P.time);
   const job: RndJob = { uid: nextId(s, "rnd"), shopId, picks: { ...picks }, startTick: s.tick, endTick: s.tick + ticks, cost, sig };
   if (auto) job.auto = true;
-  if (result) job.play = { score: Math.round(result.score * 1000) / 1000, bonus: result.bonus, tweak: result.tweak };
+  if (pace !== "std") job.pace = pace;
+  if (brief) job.brief = brief;
   s.workshop.jobs.push(job);
-  s.workshop.playSeed = nextPlaySeed(seed, (s.tick + 1) >>> 0); // 每次開始研發就換一份新關卡
-  addLog(s, "info", `🧪 「${shop.name}」開始${auto ? "一鍵" : ""}${WORKSHOP_INFO[cat.group].verb}${result ? `（手藝 ${Math.round(result.score * 100)} 分，加成 +${result.bonus}）` : play ? "（關卡已更新，這次沒有小遊戲加成）" : ""}。`);
-  return { ok: true, note: `開始研發（花 ${cost}）${result ? `，手藝 ${Math.round(result.score * 100)} 分` : ""}` };
+  addLog(s, "info", `🧪 「${shop.name}」開始${auto ? "一鍵" : ""}${WORKSHOP_INFO[cat.group].verb}${pace !== "std" ? `（${P.label}）` : ""}${brief ? `，題目：${brief.title}` : ""}。`);
+  return { ok: true, note: `開始研發（花 ${cost}）` };
+}
+
+/** 精進：把食譜本裡的作品再打磨一次——不用重新搭配、不用題目，品質＋、新鮮度回升、之後退流行變慢 */
+export function refineDish(s: MallState, shopId: string, dishId: string): GuestResult {
+  const shop = s.shops.find((x) => x.id === shopId);
+  const cat = shop && CATEGORY_BY_ID[shop.category];
+  const dish = s.workshop.dishes.find((d) => d.id === dishId);
+  if (!shop || !cat) return { ok: false, error: "找不到這間店" };
+  if (!dish) return { ok: false, error: "找不到這道作品" };
+  if (shop.mode !== "direct") return { ok: false, error: "出租的店由租戶自己研發" };
+  if (!dishFitsShop(dish, shop)) return { ok: false, error: "這道作品只能在研發它的那間店精進" };
+  if (s.workshop.jobs.some((j) => j.shopId === shopId)) return { ok: false, error: "這間店正在研發，等完成再開始下一件" };
+  const v = dish.version ?? 0;
+  if (v >= REFINE_MAX) return { ok: false, error: "這道作品已經精進到頂了" };
+  const cost = Math.round(RND_BASE_COST[cat.group] * REFINE_COST_RATE);
+  if (s.funds < cost) return { ok: false, error: "資金不足" };
+  s.funds -= cost;
+  s.today.purchases += cost;
+  s.workshop.jobs.push({ uid: nextId(s, "rnd"), shopId, picks: { ...dish.picks }, startTick: s.tick, endTick: s.tick + REFINE_TICKS, cost, sig: `refine:${dish.id}:${v + 1}`, refine: dish.id });
+  addLog(s, "info", `🔧 「${shop.name}」開始精進「${dish.name}」。`);
+  return { ok: true, note: `開始精進（花 ${cost}）` };
+}
+
+function resolveRefine(s: MallState, job: RndJob): void {
+  const shop = s.shops.find((x) => x.id === job.shopId);
+  const dish = s.workshop.dishes.find((d) => d.id === job.refine);
+  if (!shop || !dish) return;
+  const cap = dish.signature ? 98 : ORIGINAL_QUALITY_CAP;
+  dish.version = (dish.version ?? 0) + 1;
+  dish.quality = Math.min(cap, dish.quality + REFINE_QUALITY);
+  dish.novelty = Math.min(100, dish.novelty + REFINE_FRESH);
+  for (const x of s.shops) {
+    for (const e of x.menu) {
+      if (e.dishId !== dish.id) continue;
+      e.quality = dish.quality;
+      e.novelty = Math.min(100, e.novelty + REFINE_FRESH);
+    }
+  }
+  addLog(s, "info", `🔧 「${shop.name}」把「${dish.name}」精進了（第 ${dish.version} 次）：品質 ${dish.quality}。`);
+  note(s, `「${dish.name}」精進完成`);
 }
 
 /** 研發過半時出中途事件（只看研發編號與種子；不暫停時間、不用小遊戲，沒人理就採預設） */
@@ -462,37 +542,17 @@ export function cancelRnd(s: MallState, shopId: string): GuestResult {
   return { ok: true, note: `取消研發，退回 ${refund}` };
 }
 
-function revealTraits(s: MallState, picks: Picks, rng: Rng): { ingredientId: string; tag: string }[] {
-  const out: { ingredientId: string; tag: string }[] = [];
-  for (const k of SLOT_KINDS) {
-    const id = picks[k];
-    const d = id ? INGREDIENT_BY_ID[id] : undefined;
-    if (!id || !d) continue;
-    const have = s.workshop.learned[id] ?? [];
-    const rest = Object.entries(d.tags)
-      .filter(([t]) => !have.includes(t))
-      .sort((a, b) => b[1] - a[1]);
-    if (rest.length === 0 || !rng.chance(0.75)) continue;
-    const best = rest.filter((x) => x[1] === rest[0]![1]);
-    const tag = best[rng.int(0, best.length - 1)]![0];
-    s.workshop.learned[id] = [...have, tag];
-    out.push({ ingredientId: id, tag });
-  }
-  return out;
-}
-
 function resolveJob(s: MallState, job: RndJob, rng: Rng): void {
   const ws = s.workshop;
   const shop = s.shops.find((x) => x.id === job.shopId);
   const cat = shop && CATEGORY_BY_ID[shop.category];
   if (!shop || !cat) return;
-  const first = !(job.sig in ws.tried);
-  const res = evaluate(shop.category, job.picks, chefLevel(s, shop) + (job.play?.bonus ?? 0) + (job.mid?.skill ?? 0), rng, ws.discovered, job.play, !!job.auto);
+  if (job.refine) return resolveRefine(s, job);
+  const res = evaluate(shop.category, job.picks, chefLevel(s, shop) + (job.mid?.skill ?? 0), ws.discovered, { pace: job.pace, auto: !!job.auto, brief: job.brief });
   ws.tried[job.sig] = res.outcome;
   bump(s, "research");
   if (res.outcome === "signature") bump(s, "signatures");
   ws.skill[shop.id] = (ws.skill[shop.id] ?? 0) + 1;
-  const learned = first && res.outcome !== "burnt" ? revealTraits(s, job.picks, rng) : [];
 
   let dishId: string | null = null;
   let dishName: string | null = null;
@@ -518,6 +578,7 @@ function resolveJob(s: MallState, job: RndJob, rng: Rng): void {
       picks: { ...job.picks },
       novelty: 100,
       listedCount: 0,
+      ...(job.brief ? { briefTitle: job.brief.title } : {}),
     };
     // 食譜本滿了就丟掉最舊、沒上架的原創品
     const listed = new Set(s.shops.flatMap((x) => x.menu.map((e) => e.dishId)));
@@ -551,7 +612,8 @@ function resolveJob(s: MallState, job: RndJob, rng: Rng): void {
     picks: { ...job.picks },
     feedback: res.feedback,
     clue: res.clue,
-    learned,
+    learned: [],
+    ...(job.brief ? { brief: { title: job.brief.title, ratio: Math.round(res.briefRatio * 100) / 100 } } : {}),
   });
   while (ws.tastings.length > MAX_TASTINGS) ws.tastings.shift();
   ws.log.push({ tick: s.tick, shopName: shop.name, picks: { ...job.picks }, outcome: res.outcome, dishName, feedback: [...res.feedback, ...(res.clue ? [res.clue] : [])] });
@@ -563,7 +625,7 @@ function resolveJob(s: MallState, job: RndJob, rng: Rng): void {
 export function workshopTick(s: MallState, rng: Rng): void {
   const ws = s.workshop;
   if (ws.jobs.length === 0 && ws.tastings.length === 0) return;
-  for (const j of ws.jobs) if (!j.mid && j.endTick > s.tick) maybeStartMid(s, j);
+  for (const j of ws.jobs) if (!j.mid && !j.refine && j.endTick > s.tick) maybeStartMid(s, j);
   if (ws.jobs.some((j) => j.endTick <= s.tick)) {
     const due = ws.jobs.filter((j) => j.endTick <= s.tick);
     for (const j of due) if (j.mid && !j.mid.pick) applyMid(s, j, MID_BY_ID[j.mid.kind]?.defaultOption ?? "", true);
@@ -669,10 +731,12 @@ export function tastingAction(s: MallState, uid: string, action: "list" | "keep"
 export function workshopDaily(s: MallState): void {
   const listed = new Set<string>();
   const hot: { persona: PersonaId }[] = [];
+  const version = new Map(s.workshop.dishes.map((d) => [d.id, d.version ?? 0]));
   for (const shop of s.shops) {
     for (const e of shop.menu) {
       listed.add(e.dishId);
-      e.novelty = Math.max(MENU_NOVELTY_FLOOR, e.novelty - MENU_NOVELTY_DECAY[e.signature ? "signature" : "original"]);
+      const slow = 1 - REFINE_DECAY_CUT * (version.get(e.dishId) ?? 0); // 精進過的作品退流行比較慢
+      e.novelty = Math.max(MENU_NOVELTY_FLOOR, e.novelty - MENU_NOVELTY_DECAY[e.signature ? "signature" : "original"] * slow);
       if (e.signature && e.novelty >= 40) {
         const best = Object.entries(e.appeal).sort((a, b) => b[1] - a[1])[0];
         if (best) hot.push({ persona: best[0] as PersonaId });
@@ -689,4 +753,64 @@ export function workshopDaily(s: MallState): void {
     applyPersonaIndex(s, h.persona, amt);
     budget -= amt;
   }
+  refreshBriefs(s);
+}
+
+/**
+ * 題目：每個遊戲日把過期的清掉，再補到每種有直營店的業態各 BRIEF_PER_CATEGORY 張。
+ * 只看 (seed, 日序, 業態, 序號) 的雜湊，不抽引擎亂數，所以離線補算與逐 tick 算結果相同。
+ * 題目一定湊得出來：先用這種店「現在認得的素材」隨機搭幾十組不失衡的，挑出某客群偏好的兩個特性都有 2 分以上的，
+ * 門檻取該組合實際分數（最多 3）；找不到就換下一個客群，都找不到就這天先不出。
+ */
+export function refreshBriefs(s: MallState): void {
+  const ws = s.workshop;
+  const list = (ws.briefs ??= []).filter((b) => b.expireTick > s.tick && ws.ingredients.length > 0);
+  const cats = [...new Set(s.shops.filter((x) => x.mode === "direct").map((x) => x.category))].filter((c) => CATEGORY_BY_ID[c]);
+  const day = dayOfTick(s.tick);
+  for (const cid of cats) {
+    const cat = CATEGORY_BY_ID[cid]!;
+    const g = cat.group;
+    const pool = (k: SlotKind) => ws.ingredients.filter((i) => ingredientFitsCategory(i, cid) && i.slot === k);
+    const base = pool("base");
+    const season = pool("season");
+    const method = pool("method");
+    const special = pool("special");
+    if (base.length === 0 || season.length === 0 || method.length === 0) continue;
+    for (let k = list.filter((b) => b.category === cid).length; k < BRIEF_PER_CATEGORY; k++) {
+      const h = hash32(hash32(s.seed ^ 0xb71ef, day), cats.indexOf(cid) * 131 + k * 17 + 3);
+      const rng = createRng(h);
+      const used = new Set(list.filter((b) => b.category === cid).map((b) => b.persona));
+      const order = PERSONA_IDS.filter((p) => !used.has(p));
+      const start = h % Math.max(1, order.length);
+      let made: Brief | null = null;
+      for (let pi = 0; pi < order.length && !made; pi++) {
+        const persona = order[(start + pi) % order.length]!;
+        const liked = TAGS[g].filter((t) => (t.appeal[persona] ?? 0) > 0);
+        let best: { score: number; a: string; b: string; va: number; vb: number } | null = null;
+        for (let n = 0; n < 50; n++) {
+          const picks: Picks = { base: base[rng.int(0, base.length - 1)]!.id, season: season[rng.int(0, season.length - 1)]!.id, method: method[rng.int(0, method.length - 1)]!.id };
+          if (special.length > 0 && rng.chance(0.4)) picks.special = special[rng.int(0, special.length - 1)]!.id;
+          const totals = tagTotals(picks);
+          if (Object.values(totals).some((v) => v > EXCESS_TAG)) continue;
+          const have = liked.map((t) => ({ id: t.id, v: totals[t.id] ?? 0, a: t.appeal[persona] ?? 0 })).filter((x) => x.v >= 2).sort((x, y) => y.a * Math.min(3, y.v) - x.a * Math.min(3, x.v));
+          if (have.length < 2) continue;
+          const [x, y] = [have[0]!, have[1]!];
+          const score = x.a * Math.min(3, x.v) + y.a * Math.min(3, y.v);
+          if (!best || score > best.score) best = { score, a: x.id, b: y.id, va: Math.min(3, x.v), vb: Math.min(3, y.v) };
+        }
+        if (!best) continue;
+        made = {
+          id: nextId(s, "brf"),
+          group: g,
+          category: cid,
+          persona,
+          title: `${PERSONA_BY_ID[persona].name}想要${TAG_BY_ID[g][best.a]!.name}又${TAG_BY_ID[g][best.b]!.name}的${WORKSHOP_INFO[g].noun}`,
+          want: { [best.a]: best.va, [best.b]: best.vb },
+          expireTick: s.tick + BRIEF_TTL_DAYS * TICKS_PER_DAY,
+        };
+      }
+      if (made) list.push(made);
+    }
+  }
+  ws.briefs = list;
 }

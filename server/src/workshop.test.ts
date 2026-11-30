@@ -3,7 +3,10 @@ import {
   STARTER_QUESTS,
   CATEGORY_BY_ID,
   MID_BY_ID,
+  RND_PACE,
   RND_TICKS,
+  REFINE_MAX,
+  briefRatio,
   SLOT_KINDS,
   TAG_BY_ID,
   ingredientFitsCategory,
@@ -14,9 +17,8 @@ import {
 } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, migrateState, type Command } from "./sim";
 import { INGREDIENTS, INGREDIENT_BY_ID, RECIPES } from "./sim/recipes";
-import { createRng, hash32, type Rng } from "./sim/rng";
 import { shopQuality } from "./sim/state";
-import { evaluate, syncWorkshop, tagTotals } from "./sim/workshop";
+import { evaluate, refreshBriefs, syncWorkshop, tagTotals } from "./sim/workshop";
 
 const T0 = 1000;
 const mk = (seed = 7): MallState => {
@@ -33,8 +35,6 @@ const fails = (s: MallState, c: Command): string | null => {
   const r = applyCommand(s, c);
   return r.ok ? null : r.error;
 };
-const sure: Rng = { next: () => 0.5, int: (a) => a, chance: () => true, gauss: () => 0, poisson: () => 0, weighted: () => 0 };
-const never: Rng = { ...sure, chance: () => false };
 const shopOf = (s: MallState, cat: string) => s.shops.find((x) => x.category === cat)!;
 const ZESTY = { base: "f_pork", season: "f_citrus", method: "f_fry" };
 
@@ -72,7 +72,7 @@ describe("workshop data", () => {
     const food = (slot: SlotKind) => INGREDIENTS.filter((i) => ingredientFitsCategory(i, "kushikatsu") && i.slot === slot);
     for (const b of food("base")) for (const se of food("season")) for (const m of food("method")) {
       n++;
-      if (evaluate("kushikatsu", { base: b.id, season: se.id, method: m.id }, 1, sure, []).outcome === "signature") hits++;
+      if (evaluate("kushikatsu", { base: b.id, season: se.id, method: m.id }, 1, []).outcome === "signature") hits++;
     }
     expect(hits).toBeGreaterThan(0);
     expect(hits / n).toBeLessThan(0.08);
@@ -80,28 +80,50 @@ describe("workshop data", () => {
 });
 
 describe("evaluation", () => {
-  it("a matching combination yields the signature; a bad roll gives 'almost'", () => {
-    const a = evaluate("kushikatsu", ZESTY, 1, sure, []);
+  it("a matching combination always yields the signature (no dice) and is fully deterministic", () => {
+    const a = evaluate("kushikatsu", ZESTY, 1, []);
     expect(a.outcome).toBe("signature");
     expect(a.recipe?.id).toBe("rc_kushi_zesty");
     expect(a.quality).toBeGreaterThan(70);
-    expect(evaluate("kushikatsu", ZESTY, 1, never, []).outcome).toBe("almost");
+    expect(evaluate("kushikatsu", ZESTY, 1, [])).toEqual(a);
+  });
+
+  it("pace trades quality for time and cost; auto is a little worse", () => {
+    const q = (o: Parameters<typeof evaluate>[4]) => evaluate("kushikatsu", ZESTY, 1, [], o).quality;
+    expect(q({ pace: "rush" })).toBeLessThan(q({}));
+    expect(q({ pace: "fine" })).toBeGreaterThan(q({}));
+    expect(q({ auto: true })).toBeLessThan(q({}));
+    expect(RND_PACE.rush.time).toBeLessThan(1);
+    expect(RND_PACE.fine.cost).toBeGreaterThan(1);
+  });
+
+  it("a fulfilled brief lifts quality and the persona's appeal; a missed one does not", () => {
+    const base = evaluate("kushikatsu", ZESTY, 1, []);
+    const totals = tagTotals(ZESTY);
+    const [t1, t2] = Object.entries(totals).sort((a, b) => b[1] - a[1]).map(([k]) => k);
+    const hit = { id: "b1", group: "food" as const, category: "kushikatsu" as const, persona: "student" as const, title: "學生想要", want: { [t1!]: 1, [t2!]: 1 }, expireTick: 9999 };
+    const miss = { ...hit, want: { sweet: 9 } };
+    const a = evaluate("kushikatsu", ZESTY, 1, [], { brief: hit });
+    expect(briefRatio(hit.want, totals)).toBe(1);
+    expect(a.quality).toBeGreaterThan(base.quality);
+    expect(a.appeal.student ?? 0).toBeGreaterThan(base.appeal.student ?? 0);
+    expect(evaluate("kushikatsu", ZESTY, 1, [], { brief: miss }).quality).toBe(base.quality);
   });
 
   it("the same ingredients do not unlock a recipe in a shop it does not belong to", () => {
-    expect(evaluate("ramen", ZESTY, 1, sure, []).outcome).not.toBe("signature");
+    expect(evaluate("ramen", ZESTY, 1, []).outcome).not.toBe("signature");
   });
 
   it("excess of one trait is a flop that names the problem", () => {
-    const r = evaluate("ramen", { base: "f_pork", season: "f_salt", method: "f_pickle", special: "f_cheese" }, 3, never, []);
+    const r = evaluate("ramen", { base: "f_pork", season: "f_salt", method: "f_pickle", special: "f_cheese" }, 3, []);
     // 鹹：0+3+1+1 = 5，不過量；改用更極端的組合
     expect(["original", "flop"]).toContain(r.outcome);
-    const over = evaluate("ramen", { base: "f_noodle", season: "f_salt", method: "f_boil", special: "f_cheese" }, 3, never, []);
+    const over = evaluate("ramen", { base: "f_noodle", season: "f_salt", method: "f_boil", special: "f_cheese" }, 3, []);
     expect(over.feedback.length).toBeGreaterThan(0);
   });
 
   it("a near miss on an undiscovered recipe gives a directional clue, never the recipe name", () => {
-    const r = evaluate("kushikatsu", { base: "f_pork", season: "f_vinegar", method: "f_fry" }, 1, never, []);
+    const r = evaluate("kushikatsu", { base: "f_pork", season: "f_vinegar", method: "f_fry" }, 1, []);
     if (r.outcome === "original") {
       expect(r.clue ?? "").not.toContain("柑香");
     }
@@ -119,16 +141,12 @@ describe("auto research (一鍵研發)", () => {
     expect(fails(s1, { type: "startRnd", shopId: shop.id, picks: {}, auto: true })).toContain("正在研發");
   });
 
-  it("succeeds less often than manual on a matching recipe", () => {
-    const run = (auto: boolean) => {
-      let n = 0;
-      for (let i = 0; i < 400; i++) {
-        const rng = createRng(hash32(7, i));
-        if (evaluate("kushikatsu", ZESTY, 2, rng, [], undefined, auto).outcome === "signature") n++;
-      }
-      return n;
-    };
-    expect(run(true)).toBeLessThan(run(false));
+  it("ignores pace and briefs", () => {
+    const s0 = levelUp(mk(), 2);
+    const shop = shopOf(s0, "kushikatsu");
+    const s1 = apply(s0, { type: "startRnd", shopId: shop.id, picks: {}, auto: true, pace: "fine" });
+    expect(s1.workshop.jobs[0]!.pace).toBeUndefined();
+    expect(s1.workshop.jobs[0]!.brief).toBeUndefined();
   });
 });
 
@@ -153,25 +171,18 @@ describe("research flow", () => {
     expect(s2.funds).toBeLessThan(s0.funds);
   });
 
-  it("research runs offline: after the duration a tasting is waiting, traits are learned, and a repeat of a decided combo is refused", () => {
-    let s = levelUp(mk(11), 2);
-    const shop = shopOf(s, "kushikatsu");
-    // 用不同種子重試，直到命中（執行成功率不是 100%）
-    let result: MallState | null = null;
-    for (let seed = 1; seed < 40 && !result; seed++) {
-      const c = levelUp(mk(seed), 2);
-      const sh = shopOf(c, "kushikatsu");
-      let t = apply(c, { type: "startRnd", shopId: sh.id, picks: ZESTY });
-      t = advanceTo(t, t.tick + RND_TICKS + 2, { nobodyPresent: false });
-      if (t.workshop.discovered.includes("rc_kushi_zesty")) result = t;
-    }
-    expect(result).not.toBeNull();
-    s = result!;
+  it("research runs offline: after the duration a tasting is waiting, traits are visible from the start, and a repeat of a decided combo is refused", () => {
+    const c = levelUp(mk(11), 2);
+    const sh = shopOf(c, "kushikatsu");
+    expect(c.workshop.ingredients.find((i) => i.id === "f_fry")?.tags?.crisp).toBeGreaterThan(0); // 認識素材就看得到特性值
+    let t = apply(c, { type: "startRnd", shopId: sh.id, picks: ZESTY });
+    t = advanceTo(t, t.tick + RND_TICKS + 2, { nobodyPresent: false });
+    expect(t.workshop.discovered).toContain("rc_kushi_zesty");
+    const s = t;
     expect(s.workshop.dishes[0]?.signature).toBe(true);
     expect(s.workshop.dishes[0]?.name).toBe("柑香酥衣串");
     expect(s.workshop.tastings[0]?.outcome).toBe("signature");
     expect(s.workshop.tried[Object.keys(s.workshop.tried)[0]!]).toBe("signature");
-    expect(Object.keys(s.workshop.learned).length).toBeGreaterThan(0);
     expect(s.workshop.log[0]?.dishName).toBe("柑香酥衣串");
     expect(fails(s, { type: "startRnd", shopId: shopOf(s, "kushikatsu").id, picks: ZESTY })).toContain("招牌");
   });
@@ -188,15 +199,99 @@ describe("research flow", () => {
   });
 });
 
+describe("briefs and refine", () => {
+  const withBriefs = (seed = 3): MallState => {
+    const s = levelUp(mk(seed), 2);
+    refreshBriefs(s);
+    return s;
+  };
+
+  it("daily briefs: two per shop type in use, deterministic, liked traits, always solvable with the known ingredients, they expire", () => {
+    const a = withBriefs();
+    const b = withBriefs();
+    expect(a.workshop.briefs).toEqual(b.workshop.briefs);
+    const cats = [...new Set(a.shops.filter((x) => x.mode === "direct").map((x) => x.category))];
+    for (const cid of cats) {
+      const mine = (a.workshop.briefs ?? []).filter((x) => x.category === cid);
+      expect(mine.length, cid).toBeGreaterThan(0);
+      expect(mine.length).toBeLessThanOrEqual(2);
+      expect(new Set(mine.map((x) => x.persona)).size).toBe(mine.length);
+      const pool = (k: SlotKind) => a.workshop.ingredients.filter((i) => ingredientFitsCategory(i, cid) && i.slot === k);
+      for (const br of mine) {
+        expect(Object.keys(br.want)).toHaveLength(2);
+        for (const [tag, n] of Object.entries(br.want)) {
+          expect(TAG_BY_ID[br.group][tag]?.appeal[br.persona] ?? 0).toBeGreaterThan(0);
+          expect(n).toBeGreaterThanOrEqual(2);
+          expect(n).toBeLessThanOrEqual(3);
+        }
+        let solvable = false;
+        for (const bs of pool("base")) for (const se of pool("season")) for (const m of pool("method")) for (const sp of [undefined, ...pool("special")]) {
+          const t = tagTotals({ base: bs.id, season: se.id, method: m.id, ...(sp ? { special: sp.id } : {}) });
+          if (Object.values(t).every((v) => v <= 7) && briefRatio(br.want, t) >= 0.999) solvable = true;
+        }
+        expect(solvable, br.title).toBe(true);
+      }
+    }
+    const later = structuredClone(a);
+    later.tick += 3 * 576 + 1;
+    refreshBriefs(later);
+    expect((later.workshop.briefs ?? []).every((x) => x.expireTick > later.tick)).toBe(true);
+  });
+
+  it("using a brief consumes it and copies it into the job; stale ones are refused", () => {
+    const s0 = withBriefs();
+    const shop = shopOf(s0, "kushikatsu");
+    const br = s0.workshop.briefs!.find((x) => x.category === shop.category)!;
+    const s1 = apply(s0, { type: "startRnd", shopId: shop.id, picks: ZESTY, briefId: br.id });
+    expect(s1.workshop.jobs[0]!.brief?.id).toBe(br.id);
+    expect(s1.workshop.briefs!.some((x) => x.id === br.id)).toBe(false);
+    expect(fails(s0, { type: "startRnd", shopId: shop.id, picks: ZESTY, briefId: "nope" })).toContain("過期");
+    const old = structuredClone(s0);
+    old.workshop.briefs![0]!.expireTick = old.tick;
+    expect(fails(old, { type: "startRnd", shopId: shop.id, picks: ZESTY, briefId: br.id })).toContain("過期");
+  });
+
+  it("pace changes time and cost on the job", () => {
+    const s0 = levelUp(mk(), 2);
+    const shop = shopOf(s0, "kushikatsu");
+    const std = apply(s0, { type: "startRnd", shopId: shop.id, picks: ZESTY });
+    const rush = apply(s0, { type: "startRnd", shopId: shop.id, picks: ZESTY, pace: "rush" });
+    const fine = apply(s0, { type: "startRnd", shopId: shop.id, picks: ZESTY, pace: "fine" });
+    const dur = (x: MallState) => x.workshop.jobs[0]!.endTick - x.workshop.jobs[0]!.startTick;
+    expect(dur(rush)).toBeLessThan(dur(std));
+    expect(dur(fine)).toBeGreaterThan(dur(std));
+    expect(fine.workshop.jobs[0]!.cost).toBeGreaterThan(std.workshop.jobs[0]!.cost);
+  });
+
+  it("refine raises quality and freshness up to the cap, needs funds and the making shop", () => {
+    const c = levelUp(mk(11), 2);
+    const shopId = shopOf(c, "kushikatsu").id;
+    let s = advanceTo(apply(c, { type: "startRnd", shopId, picks: ZESTY }), c.tick + RND_TICKS + 2, { nobodyPresent: false });
+    const dishId = s.workshop.dishes[0]!.id;
+    s = apply(s, { type: "listDish", shopId, dishId });
+    expect(fails(s, { type: "refineDish", shopId: shopOf(s, "ramen").id, dishId })).toContain("研發它的那間店");
+    expect(fails({ ...structuredClone(s), funds: 10 }, { type: "refineDish", shopId, dishId })).toBe("資金不足");
+    s.workshop.dishes[0]!.novelty = 40;
+    s.shops.find((x) => x.id === shopId)!.menu[0]!.novelty = 40;
+    const q0 = s.workshop.dishes[0]!.quality;
+    for (let i = 1; i <= REFINE_MAX; i++) {
+      s = apply(s, { type: "refineDish", shopId, dishId });
+      expect(fails(s, { type: "refineDish", shopId, dishId })).toContain("正在研發");
+      s = advanceTo(s, s.tick + 40, { nobodyPresent: false });
+      expect(s.workshop.dishes[0]!.version).toBe(i);
+    }
+    const shop = s.shops.find((x) => x.id === shopId)!;
+    expect(s.workshop.dishes[0]!.quality).toBeGreaterThan(q0);
+    expect(shop.menu[0]!.quality).toBe(s.workshop.dishes[0]!.quality);
+    expect(shop.menu[0]!.novelty).toBeGreaterThan(40);
+    expect(fails(s, { type: "refineDish", shopId, dishId })).toContain("頂");
+  });
+});
+
 describe("menu", () => {
   function withDish(): { s: MallState; shopId: string; dishId: string } {
-    let found: MallState | null = null;
-    for (let seed = 1; seed < 60 && !found; seed++) {
-      const c = levelUp(mk(seed), 2);
-      const t = advanceTo(apply(c, { type: "startRnd", shopId: shopOf(c, "kushikatsu").id, picks: ZESTY }), c.tick + RND_TICKS + 2, { nobodyPresent: false });
-      if (t.workshop.dishes.length > 0) found = t;
-    }
-    const s = found!;
+    const c = levelUp(mk(11), 2);
+    const s = advanceTo(apply(c, { type: "startRnd", shopId: shopOf(c, "kushikatsu").id, picks: ZESTY }), c.tick + RND_TICKS + 2, { nobodyPresent: false });
     return { s, shopId: shopOf(s, "kushikatsu").id, dishId: s.workshop.dishes[0]!.id };
   }
 
@@ -297,11 +392,12 @@ describe("unlocking and migration", () => {
     expect(again.workshop).toEqual(old.workshop);
   });
 
-  it("the state sent to players never contains hidden tags or recipes", () => {
+  it("the state sent to players shows ingredient traits but never the hidden recipes", () => {
     const s = mk();
     const text = JSON.stringify(s.workshop);
     expect(text).not.toContain("rc_kushi_zesty");
-    expect(text).not.toContain("\"tags\":{");
+    expect(text).not.toContain("\"need\"");
+    expect(s.workshop.ingredients.every((i) => i.tags && Object.keys(i.tags).length > 0)).toBe(true);
   });
 
   it("migrates v6 to v7 with an empty workshop and menus", () => {

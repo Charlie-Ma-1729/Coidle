@@ -1,5 +1,5 @@
 import type { Climate, LoanProduct } from "./finance";
-import type { PlayInput, RestockRule, SlotKind, TechPlan } from "./types";
+import type { RestockRule, RndPace, SlotKind, TechPlan } from "./types";
 
 /** 玩家指令：前端送出、伺服器驗證並套用 */
 export type Command =
@@ -84,7 +84,8 @@ export type Command =
   | { type: "regularVoice"; uid: string; optionId: string }
   | { type: "setMembership"; rate: number }
   /** 研發工坊：開始研發（每間店同時一件）、取消、處理試吃結果、菜單上下架 */
-  | { type: "startRnd"; shopId: string; picks: Partial<Record<SlotKind, string>>; /** 小遊戲的輸入（沒有＝自動，不加成） */ play?: PlayInput; /** 一鍵研發：素材由系統隨機搭配（picks 可留空），成功率較手動低 */ auto?: boolean }
+  | { type: "startRnd"; shopId: string; picks: Partial<Record<SlotKind, string>>; /** 節奏（省略＝標準） */ pace?: RndPace; /** 要達成的題目 id */ briefId?: string; /** 一鍵研發：素材由系統隨機搭配（picks 可留空），品質略低、不接題目 */ auto?: boolean }
+  | { type: "refineDish"; shopId: string; dishId: string }
   | { type: "foundGroup"; name: string }
   | { type: "renameGroup"; name: string }
   | { type: "foundVenture"; kind: string; name?: string; from?: "mall" | "treasury" }

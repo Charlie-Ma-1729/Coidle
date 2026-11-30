@@ -1,5 +1,5 @@
 import { CATEGORY_BY_ID } from "./data";
-import type { CategoryGroup, CategoryId, Dish, IngredientInfo, MenuEntry, PersonaId, Shop, SlotKind } from "./types";
+import type { CategoryGroup, CategoryId, Dish, IngredientInfo, MenuEntry, PersonaId, RndPace, Shop, SlotKind } from "./types";
 
 // 研發工坊的「公開」部分：標籤名稱、槽位名稱、常數與純函式。
 // 素材的特性、隱藏配方、線索全部只存在伺服器端——玩家只會看到已經認識／發現的內容。
@@ -108,6 +108,42 @@ export const EXCESS_TAG = 7;
 export const MAX_COOKBOOK = 60;
 export const MAX_WORKSHOP_LOG = 40;
 export const MAX_TASTINGS = 12;
+
+// 節奏：沒有操作，只有取捨（時間倍率、費用倍率、品質修正）
+export const RND_PACE: Record<RndPace, { label: string; hint: string; time: number; cost: number; quality: number }> = {
+  rush: { label: "趕工", hint: "時間 −25%，品質 −3", time: 0.75, cost: 1, quality: -3 },
+  std: { label: "標準", hint: "照表定價", time: 1, cost: 1, quality: 0 },
+  fine: { label: "精工", hint: "時間 +25%、費用 +20%，品質 +4", time: 1.25, cost: 1.2, quality: 4 },
+};
+/** 一鍵研發：素材隨機搭、不接題目，品質固定打折 */
+export const AUTO_RND_QUALITY = -3;
+
+// 題目：客群想要的特性。達成度 0–1 → 品質加成與該客群吸引力
+export const BRIEF_PER_CATEGORY = 2;
+export const BRIEF_TTL_DAYS = 3;
+export const BRIEF_QUALITY = 6;
+export const BRIEF_APPEAL = 0.25;
+export const MAX_APPEAL = 0.6;
+
+/** 題目達成度：每個要求特性達成的比例平均（0–1） */
+export function briefRatio(want: Record<string, number>, totals: Record<string, number>): number {
+  const e = Object.entries(want);
+  if (e.length === 0) return 0;
+  return e.reduce((a, [tag, need]) => a + Math.min(1, Math.max(0, (totals[tag] ?? 0) / need)), 0) / e.length;
+}
+/** 達成度對應的品質加成：全中＋6，否則依比例打折（至少要過半才有） */
+export function briefQualityBonus(ratio: number): number {
+  return ratio >= 0.999 ? BRIEF_QUALITY : ratio >= 0.5 ? Math.floor(ratio * 4) : 0;
+}
+
+// 精進：把已有的作品再打磨（不用重新搭配）
+export const REFINE_MAX = 3;
+export const REFINE_TICKS = 32;
+export const REFINE_COST_RATE = 0.5;
+export const REFINE_QUALITY = 3;
+export const REFINE_FRESH = 35;
+export const REFINE_DECAY_CUT = 0.15;
+export const ORIGINAL_QUALITY_CAP = 78;
 
 // 菜單
 export const MENU_SLOTS_BY_LEVEL = [0, 2, 3, 4] as const;
