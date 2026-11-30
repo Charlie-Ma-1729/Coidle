@@ -1,4 +1,4 @@
-import { EVENTS, EVENT_BY_ID, FAMILY_ORDER, PERSONA_BY_ID, familyShopCount, weatherAllows, weatherNeedOf, type EffectSpec, type EventDef, type MallState, type PersonaId } from "@coidle/shared";
+import { EVENTS, EVENT_BY_ID, FAMILY_ORDER, PERSONA_BY_ID, familyShopCount, techFx, weatherAllows, weatherNeedOf, type EffectSpec, type EventDef, type MallState, type PersonaId } from "@coidle/shared";
 import type { Rng } from "./rng";
 import { applyLegalRisk } from "./legal";
 import { noteClosure } from "./finance";
@@ -175,7 +175,12 @@ export function spawnEvent(s: MallState, def: EventDef, rng: Rng): string | null
   addLog(s, "event", `【${def.title}】${def.text}`);
   s.today.events.push(def.title);
   noteSeen(s, def.id);
-  applyEffects(s, def.effects, rng);
+  if (def.id === "power_outage" && techFx(s.tech.done).outageShield) {
+    // 儲能電池接手供電：不停業、冷藏庫存也保得住
+    addLog(s, "info", "🔋 儲能電池立刻接手供電，所有店面照常營業，庫存也沒有受損。");
+  } else {
+    applyEffects(s, def.effects, rng);
+  }
   if (!def.choice) return null;
   const uid = nextId(s, "ev");
   s.pending.push({ uid, defId: def.id, deadlineTick: s.tick + def.choice.deadlineTicks });
