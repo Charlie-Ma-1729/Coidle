@@ -23,8 +23,8 @@ export const ESTATE = {
   } as Record<EstateDistrict, { name: string; lotCost: number; rentHousing: number; rentOffice: number; occHousing: number; occOffice: number }>,
   /** 建物：造價、工期（遊戲日）、戶數（商辦＝樓層）、每戶每日租金、基礎入居率 */
   buildings: {
-    housing: { name: "住宅大樓", cost: 25_000_000, days: 40, units: 40, unitRent: 1_000, baseOcc: 0.9 },
-    office: { name: "商辦大樓", cost: 35_000_000, days: 55, units: 14, unitRent: 3_600, baseOcc: 0.86 },
+    housing: { name: "住宅大樓", cost: 25_000_000, days: 40, units: 40, unitRent: 2_000, baseOcc: 0.9 },
+    office: { name: "商辦大樓", cost: 35_000_000, days: 55, units: 14, unitRent: 7_200, baseOcc: 0.86 },
   } as Record<EstateBuilding, { name: string; cost: number; days: number; units: number; unitRent: number; baseOcc: number }>,
   /** 租金倍率的上限（超過客人直接嫌貴）；漲到 1 以上入居率快速下滑 */
   rentCap: 1.2,

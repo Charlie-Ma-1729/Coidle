@@ -3,7 +3,7 @@
 // 看的是：(1) 各種規模／班次／票價的一年淨利與回收天數——要「各組合報酬接近、沒有必選」，線拉太長邊際遞減；
 //         (2) 站前導流契約：協力費 vs 商場多賺的（客流 +x% × 日營收 × 淨利率），不能是必簽；
 //         (3) 班次密度太高／太低都不佔便宜。
-import { RAIL, SPECS, summarizeWeatherDay, weatherAt, type GCtx, type GState, type WeatherKind } from "@coidle/shared";
+import { RAIL, RAIL_LINES, SPECS, summarizeWeatherDay, weatherAt, type GCtx, type GState, type WeatherKind } from "@coidle/shared";
 
 const shops = Number(process.argv[2] ?? 20);
 const level = Number(process.argv[3] ?? 9);
@@ -73,4 +73,39 @@ for (const c of [0, 1, 2] as const) {
   const r = run(4, 5, 6, 2, c, 1, "none");
   console.log(`${fmt(r)}  契約淨效益 ${(((r.year - run(4, 5, 6, 2, 0, 1, "none").year) + r.mallGain) / 1e6).toFixed(2)}M/年（協力費已含在淨利）`);
 }
+
+// (6) 255 條預設路線：同一套標準配置（最多 4 區間、區間+1 站、區間×1.5 編成）放在每條線上，看許可費與需求倍率造成的報酬差距。
+// 好的設計：沒有「必搶」的線、也沒有「搶了就虧」的線（上市線不開放，不算）。
+console.log("\n== (6) 各路線：標準配置的一年淨利（含許可費當開辦成本）");
+const rows: { id: string; name: string; region: string; demand: number; license: number; roi: number; payback: number; year: number }[] = [];
+for (const l of RAIL_LINES) {
+  if (l.listed) continue;
+  const segs = Math.min(4, l.nodes.length - 1);
+  const trains = Math.max(1, Math.round(segs * 1.5));
+  const v: GState = { since: 0, assets: { tracks: segs, stations: segs + 1, trains }, prices: { fare: 1 }, xp: {}, hist: [], profit: 0, deep: { rail: { line: l.id, segs, nodes: Array.from({ length: segs + 1 }, (_, i) => `${l.id}.${i}`), service: 2, contract: 0 } } };
+  const upfront = spec.cost + l.license + segs * 6e6 + (segs + 1) * 3e6 + trains * 5e6;
+  let year = 0;
+  let cum = -upfront;
+  let payback = -1;
+  for (let d = 0; d < 365; d++) {
+    const r = spec.day(v, { day: START_DAY + d, shops, level, groups: 5000, weather: weatherOf(START_DAY + d) });
+    v.last = r;
+    year += r.revenue - r.cost;
+    cum += r.revenue - r.cost;
+    if (payback < 0 && cum >= 0) payback = d + 1;
+    for (const line of spec.activeLines(v)) v.xp[line] = (v.xp[line] ?? 0) + 1;
+  }
+  rows.push({ id: l.id, name: l.name, region: l.region, demand: l.demand, license: l.license, roi: year / upfront, payback, year });
+}
+rows.sort((a, b) => b.roi - a.roi);
+const q = (p: number) => rows[Math.min(rows.length - 1, Math.floor(rows.length * p))]!;
+const line = (r: (typeof rows)[number]) => `${r.name.padEnd(8)} ${r.region.padEnd(8)} 需求×${r.demand.toFixed(2)} 許可${(r.license / 1e6).toFixed(0).padStart(3)}M 淨利${(r.year / 1e6).toFixed(1).padStart(6)}M ROI ${(r.roi * 100).toFixed(0).padStart(3)}% 回收 ${r.payback < 0 ? "未回收" : r.payback + "天"}`;
+console.log(`共 ${rows.length} 條開放路線。ROI：最高 ${(rows[0]!.roi * 100).toFixed(0)}%／P25 ${(q(0.25).roi * 100).toFixed(0)}%／中位 ${(q(0.5).roi * 100).toFixed(0)}%／P75 ${(q(0.75).roi * 100).toFixed(0)}%／最低 ${(rows[rows.length - 1]!.roi * 100).toFixed(0)}%；虧損的線 ${rows.filter((r) => r.year <= 0).length} 條`);
+console.log("最賺 5 條：");
+rows.slice(0, 5).forEach((r) => console.log("  " + line(r)));
+console.log("最差 5 條：");
+rows.slice(-5).forEach((r) => console.log("  " + line(r)));
+const byRegion = new Map<string, number[]>();
+for (const r of rows) byRegion.set(r.region, [...(byRegion.get(r.region) ?? []), r.roi]);
+console.log("各區域平均 ROI：" + [...byRegion].map(([k, v]) => `${k} ${((v.reduce((a, b) => a + b, 0) / v.length) * 100).toFixed(0)}%(${v.length})`).join("　"));
 void RAIL;

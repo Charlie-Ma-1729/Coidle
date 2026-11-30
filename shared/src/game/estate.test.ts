@@ -72,8 +72,8 @@ describe("不動產：每日結算", () => {
   it("住宅街的住宅：營收＝租金×入居率，成本含稅、維修、折舊（折舊不動現金）", () => {
     const lot = built("town", "housing");
     const r = estateDay(mk([lot]), ctx(APR));
-    expect(r.revenue).toBeGreaterThan(30_000);
-    expect(r.revenue).toBeLessThan(40_000);
+    expect(r.revenue).toBeGreaterThan(70_000);
+    expect(r.revenue).toBeLessThan(100_000);
     expect(r.noncash).toBe(Math.round(25_000_000 * ESTATE.depreciation));
     expect(r.cost).toBeGreaterThan(ESTATE.fixedCost);
     expect(r.m.occHouse).toBeGreaterThan(0.9);
@@ -101,7 +101,7 @@ describe("不動產：每日結算", () => {
     expect(r.m.occOffice).toBeGreaterThan(0.8);
     expect(r.m.occHouse).toBeGreaterThan(0.9);
   });
-  it("年報酬合理：四塊地的組合（含地、固定費）成熟後約 15–35%", () => {
+  it("年報酬合理：四塊地的組合（含地、固定費）成熟後約 45–75%", () => {
     let rev = 0;
     let cash = 0;
     const set = [built("town", "housing"), built("town", "housing"), built("front", "office"), built("front", "housing")];
@@ -113,9 +113,8 @@ describe("不動產：每日結算", () => {
     }
     const invest = 4 * 0 + 10e6 * 2 + 16e6 * 2 + 25e6 * 3 + 35e6;
     const roi = (rev - cash) / invest;
-    console.log("ROI4", roi.toFixed(3), rev, cash);
-    expect(roi).toBeGreaterThan(0.15);
-    expect(roi).toBeLessThan(0.35);
+    expect(roi).toBeGreaterThan(0.45);
+    expect(roi).toBeLessThan(0.75);
   });
 });
 
