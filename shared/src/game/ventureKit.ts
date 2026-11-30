@@ -64,6 +64,8 @@ export interface GCtx {
   /** 商場今天的客組數（廣告、飯店的需求用） */
   groups: number;
   weather?: WeatherSummary;
+  /** 這個集團的私鐵各縣營運中車站數（不動產的站前連動用；沒有私鐵＝沒給） */
+  railStations?: Partial<Record<string, number>>;
 }
 
 export interface GMetric {

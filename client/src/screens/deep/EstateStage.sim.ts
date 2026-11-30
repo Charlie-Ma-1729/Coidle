@@ -60,13 +60,15 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
       };
     });
   const m = calendarDay(ctx.day).m;
+  const prefs = lotsOf(v).map((l) => l.pref);
+  const idxAt = (day: number): number => (prefs.length ? prefs.reduce((s, p) => s + landIndex(day, p), 0) / prefs.length : landIndex(day));
   return {
     day: ctx.day,
     minute: ctx.minute,
     weather: ctx.weather,
     lots,
-    land: landIndex(ctx.day),
-    trend: Array.from({ length: 60 }, (_, i) => landIndex(ctx.day - 59 + i)),
+    land: idxAt(ctx.day),
+    trend: Array.from({ length: 60 }, (_, i) => idxAt(ctx.day - 59 + i)),
     tieUp: tieUpOf(v),
     spring: m === 3 || m === 4,
     event: eventPending,

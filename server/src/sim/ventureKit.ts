@@ -9,6 +9,7 @@ import {
   summarizeWeatherDay,
   taxPortion,
   type GCtx,
+  railStationsByPref,
   type GState,
   type MallState,
   type TimeInfo,
@@ -150,6 +151,7 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     }
     if (v.slump && v.slump.until <= day) delete v.slump;
     const c: GCtx = { day, shops: s.shops.length, level: s.level, groups: s.today.groups, weather: summarizeWeatherDay(s.today.wx, s.today.temp) };
+    if (spec.kind === "estate") c.railStations = railStationsByPref(s.ventures as Record<string, GState | undefined>); // 站前連動：同集團私鐵的車站
     const raw = spec.day(v, c);
     const base = DEEP_SIM[spec.kind]?.daily?.(s, v, key, c, raw) ?? raw;
     const mult = v.slump?.mult ?? 1;

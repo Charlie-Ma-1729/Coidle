@@ -1,9 +1,11 @@
 // 不動產開發（estate）的專屬畫面：街區動態場景＋地塊與工程面板。規則見 shared/src/game/estate.ts；設計見 docs/venture-estate.md。
-import { ESTATE, calendarDay, dayOfTick, dayWeather, landIndex, lotsMax, lotsOf, tieUpOf, timeInfo, type EstateBuilding, type EstateDistrict, type EstateLot } from "@coidle/shared";
+import { ESTATE, buildCostOf, calendarDay, dayOfTick, dayWeather, landIndex, lotCostOf, lotsMax, lotsOf, prefName, railStationsByPref, tieUpOf, timeInfo, type EstateBuilding, type EstateDistrict, type EstateLot, type GState, type PrefId } from "@coidle/shared";
+import { useState } from "preact/hooks";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
+import { EstateMap } from "./EstateMap";
 import { EstateStageView } from "./EstateStageView";
 import { snapshotOf } from "./EstateStage.sim";
 
@@ -18,11 +20,14 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
   const input = snapshotOf(v, { day: today, minute: clock.hour * 60 + clock.minute, weather: wx.kind }, !!v.event);
   const act = (action: string, args: Record<string, unknown>, ok: string) => run({ type: "ventureAct", kind: vkey, action, args }, ok);
   const lots = lotsOf(v);
+  const ventures = s.ventures as Record<string, GState | undefined> | undefined;
+  const rail = railStationsByPref(ventures);
+  const [pref, setPref] = useState<PrefId>(lots[lots.length - 1]?.pref ?? "osaka");
   const max = lotsMax(s.level);
   const m = v.last?.m ?? {};
   const queue = lots.filter((l) => l.build).length;
   const tie = tieUpOf(v);
-  const idx = landIndex(today);
+  const idx = lots.length ? (v.last?.m.idx ?? landIndex(today)) : landIndex(today);
   const month = calendarDay(today).m;
   const state = (l: EstateLot): string => {
     if (l.build) return `${ESTATE.buildings[l.build.kind].name}施工中，剩 ${Math.max(0, l.build.due - today)} 天`;
@@ -34,7 +39,7 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
   };
   return (
     <>
-      <Card title="🏙️ 街區實景" right={<Chip tone={lots.length ? (idx >= 1 ? "green" : "dim") : "dim"}>{lots.length ? `地價指數 ${idx.toFixed(2)}` : "尚未買地"}</Chip>}>
+      <Card title="🏙️ 街區實景" right={<Chip tone={lots.length ? (idx >= 1 ? "green" : "dim") : "dim"}>{lots.length ? `持有地平均地價指數 ${idx.toFixed(2)}` : "尚未買地"}</Chip>}>
         <div class="stack">
           <EstateStageView input={input} />
           <p class="small dim">
@@ -42,6 +47,9 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
             {month === 3 || month === 4 ? "現在是搬家旺季，住宅最好租。" : month === 8 ? "盛夏商辦偏淡。" : ""}
           </p>
         </div>
+      </Card>
+      <Card title="🗾 地圖" right={<Chip tone="dim">{prefName(pref)}</Chip>}>
+        <EstateMap day={today} minute={clock.hour * 60 + clock.minute} weather={wx.kind} lots={lots} ventures={ventures} rail={rail} pref={pref} onPref={setPref} />
       </Card>
       <Card title="📐 地塊與工程" right={<Chip tone="dim">{`${lots.length}／${max} 塊・施工 ${queue}／${ESTATE.maxQueue}`}</Chip>}>
         <div class="stack">
@@ -64,13 +72,13 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
             </div>
           </div>
           <div class="stack">
-            <b class="small">買地</b>
+            <b class="small">買地（買在上面地圖選的縣：{prefName(pref)}）</b>
             <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
               {DISTRICTS.map((d) => {
                 const why = lots.length >= max ? `最多 ${max} 塊` : null;
                 return (
-                  <Btn key={d} small kind="primary" disabled={!!why} onClick={() => act("buyLot", { district: d }, `已買下${ESTATE.districts[d].name}的土地`)}>
-                    {why ? `${ESTATE.districts[d].name}（${why}）` : `${ESTATE.districts[d].name} ${money(ESTATE.districts[d].lotCost)}`}
+                  <Btn key={d} small kind="primary" disabled={!!why} onClick={() => act("buyLot", { district: d, pref }, `已買下${prefName(pref)}${ESTATE.districts[d].name}的土地`)}>
+                    {why ? `${ESTATE.districts[d].name}（${why}）` : `${ESTATE.districts[d].name} ${money(lotCostOf(d, pref))}`}
                   </Btn>
                 );
               })}
@@ -83,7 +91,7 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
               <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                 <span class="small">
                   <b>
-                    {l.id}・{ESTATE.districts[l.district].name}
+                    {l.id}・{prefName(l.pref)}{ESTATE.districts[l.district].name}
                   </b>
                   　{state(l)}
                 </span>
@@ -95,7 +103,7 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
                       const why = queue >= ESTATE.maxQueue ? `同時施工最多 ${ESTATE.maxQueue} 件` : null;
                       return (
                         <Btn key={k} small kind="primary" disabled={!!why} onClick={() => act("build", { lot: l.id, kind: k }, `已發包${b.name}`)}>
-                          {why ?? `蓋${b.name} ${money(b.cost)}・${b.days} 天`}
+                          {why ?? `蓋${b.name} ${money(buildCostOf(k, l.pref))}・${b.days} 天`}
                         </Btn>
                       );
                     })}
@@ -111,7 +119,7 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
                   )}
                   {!l.building && !l.build && (
                     <Btn small kind="ghost" onClick={() => act("sellLot", { lot: l.id }, "已賣地")}>
-                      賣地 {money(Math.round(ESTATE.districts[l.district].lotCost * ESTATE.landSale * idx))}
+                      賣地 {money(Math.round(lotCostOf(l.district, l.pref) * ESTATE.landSale * landIndex(today, l.pref)))}
                     </Btn>
                   )}
                 </div>
@@ -130,7 +138,7 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
             <p class="small dim">要蓋了住宅、入居率過半才有效，兩棟以上拿滿，最多 +3%（和其他客流加成共用上限）。商場越大越划算。</p>
           </div>
           <p class="small dim">
-            新築大樓有招租期：完工後 {ESTATE.leaseDays} 天入居率才從 {Math.round(ESTATE.leaseStart * 100)}% 爬到滿。租金倍率在下方「定價」調：略高於 1 賺最多，到 1.2 以上客人嫌貴。賣地只能賣空地，價格跟著地價指數浮動，指數低時賣會虧。
+            新築大樓有招租期：完工後 {ESTATE.leaseDays} 天入居率才從 {Math.round(ESTATE.leaseStart * 100)}% 爬到滿。租金倍率在下方「定價」調：略高於 1 賺最多，到 1.2 以上客人嫌貴。賣地只能賣空地，價格跟著該縣的地價指數浮動（各縣景氣錯開），指數低時賣會虧。
           </p>
         </div>
       </Card>

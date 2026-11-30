@@ -2,6 +2,8 @@
 // 固定資產稅（持有就要繳）、新築的招租期與空置損失、地價指數的起伏。規格是純函式（給 spec.day 用）；買地、施工、拆除、賣地的動作在 server/src/sim/deep/estate.ts。
 // 設計見 docs/venture-estate.md。
 import { calendarDay } from "./calendar";
+import { GEO_PREFECTURES, PREF_IDS, type PrefId } from "./geo/prefectures";
+import { RAIL_NODE_BY_ID, railNetOf } from "./railLines";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState, type VentureSpec } from "./ventureKit";
 
 export type EstateDistrict = "front" | "town" | "suburb";
@@ -53,6 +55,8 @@ export const ESTATE = {
 export interface EstateLot {
   id: string;
   district: EstateDistrict;
+  /** 所在都道府縣（地價與租金行情依縣；舊存檔沒有＝全國平均 ×1） */
+  pref?: PrefId;
   /** 完工的建物 */
   building?: EstateBuilding;
   /** 完工日（遊戲日序）：招租期從這天算 */
@@ -73,9 +77,50 @@ export const tieUpOf = (v: GState): 0 | 1 | 2 => estateOf(v).tieUp ?? 0;
 /** 商場等級能持有幾塊地（等級 7 起 4 塊，之後每級 +2，最多 12 塊） */
 export const lotsMax = (level: number): number => Math.min(12, Math.max(0, 2 * (level - 5)));
 
+/** 各縣地價水準（×1＝基準；東京最貴、郊縣便宜）。租金 ∝ 地價^0.5、造價 ∝ 1+0.3(地價−1)，所以大城市不會一面倒地最賺 */
+const PREF_LAND: Partial<Record<PrefId, number>> = {
+  tokyo: 1.9, osaka: 1.5, kanagawa: 1.45, aichi: 1.3, saitama: 1.2, chiba: 1.2, kyoto: 1.2, hyogo: 1.2, fukuoka: 1.2,
+  miyagi: 1.0, hiroshima: 1.0, shizuoka: 1.0, hokkaido: 0.95, okinawa: 0.9, shiga: 0.9, nara: 0.9,
+  akita: 0.6, iwate: 0.6, shimane: 0.6, tottori: 0.6, kochi: 0.6,
+};
+export const prefLand = (pref?: PrefId): number => (pref ? (PREF_LAND[pref] ?? 0.78) : 1);
+/** 租金行情（地價的 0.5 次方）、造價係數 */
+export const prefRent = (pref?: PrefId): number => Math.sqrt(prefLand(pref));
+export const prefBuild = (pref?: PrefId): number => 1 + 0.3 * (prefLand(pref) - 1);
+/** 大城市入居率略穩、鄉下略低 */
+const prefOcc = (pref?: PrefId): number => Math.max(0.94, Math.min(1.03, 1 + 0.06 * (prefLand(pref) - 1)));
+export const lotCostOf = (district: EstateDistrict, pref?: PrefId): number => Math.round(ESTATE.districts[district].lotCost * prefLand(pref));
+export const buildCostOf = (kind: EstateBuilding, pref?: PrefId): number => Math.round(ESTATE.buildings[kind].cost * prefBuild(pref));
+/** 縣的繁中名 */
+export const prefName = (pref?: PrefId): string => (pref ? (GEO_PREFECTURES.find((p) => p.id === pref)?.zh ?? pref) : "全國");
+export const isPref = (s: unknown): s is PrefId => typeof s === "string" && (PREF_IDS as readonly string[]).includes(s);
+
+/** 私鐵連動：駅前地每座同縣車站租金 +2%（最多 +10%），住宅街 +1%（最多 +5%），郊外沒有 */
+export const RAIL_TIE = { front: [0.02, 0.1], town: [0.01, 0.05], suburb: [0, 0] } as const;
+export type RailStationsByPref = Partial<Record<PrefId, number>>;
+const PREF_BY_ZH: Record<string, PrefId> = Object.fromEntries(GEO_PREFECTURES.map((p) => [p.zh, p.id]));
+/** 這個集團的私鐵事業各縣有幾座營運中的車站（同一縣多條線累計） */
+export function railStationsByPref(ventures: Record<string, GState | undefined> | undefined): RailStationsByPref {
+  const out: RailStationsByPref = {};
+  for (const [key, v] of Object.entries(ventures ?? {})) {
+    if (!v || key.split("#")[0] !== "rail") continue;
+    for (const id of railNetOf(v).stations) {
+      const pref = PREF_BY_ZH[RAIL_NODE_BY_ID[id]?.pref ?? ""];
+      if (pref) out[pref] = (out[pref] ?? 0) + 1;
+    }
+  }
+  return out;
+}
+export function railBonus(lot: Pick<EstateLot, "district" | "pref">, by?: RailStationsByPref): number {
+  if (!lot.pref || !by) return 0;
+  const [per, cap] = RAIL_TIE[lot.district];
+  return Math.min(cap, per * (by[lot.pref] ?? 0));
+}
+
 /** 地價指數（約 0.85–1.15）：長週期的景氣循環加上短週期的小波動；決定性，只看日期 */
-export function landIndex(day: number): number {
-  return Math.round((1 + 0.1 * Math.sin((2 * Math.PI * (day + 30)) / 280) + 0.05 * Math.sin((2 * Math.PI * day) / 83)) * 1000) / 1000;
+export function landIndex(day: number, pref?: PrefId): number {
+  const ph = pref ? (PREF_IDS.indexOf(pref) * 37) % 280 : 0; // 各縣景氣錯開，分散持有比較穩
+  return Math.round((1 + 0.1 * Math.sin((2 * Math.PI * (day + 30 + ph)) / 280) + 0.05 * Math.sin((2 * Math.PI * (day + ph)) / 83)) * 1000) / 1000;
 }
 
 /** 搬家旺季與租屋行情：3–4 月新生活最搶手，盛夏與年末年始看屋少 */
@@ -96,23 +141,23 @@ export function occupancyOf(lot: EstateLot, day: number, rent: number): number {
   if (!lot.building) return 0;
   const d = ESTATE.districts[lot.district];
   const b = ESTATE.buildings[lot.building];
-  const season = lot.building === "housing" ? housingSeason(day) : officeSeason(day) * (1 + (landIndex(day) - 1) * 0.5);
-  const occ = b.baseOcc * (lot.building === "housing" ? d.occHousing : d.occOffice) * season * rentEffect(Math.min(rent, ESTATE.rentCap)) * leaseRamp(day - (lot.since ?? day));
+  const season = lot.building === "housing" ? housingSeason(day) : officeSeason(day) * (1 + (landIndex(day, lot.pref) - 1) * 0.5);
+  const occ = b.baseOcc * (lot.building === "housing" ? d.occHousing : d.occOffice) * season * rentEffect(Math.min(rent, ESTATE.rentCap)) * prefOcc(lot.pref) * leaseRamp(day - (lot.since ?? day));
   return Math.max(0, Math.min(ESTATE.occCap, occ));
 }
 
 /** 一棟建物客滿時的每日租金（含地區與租金倍率） */
-export function potentialRent(lot: EstateLot, rent: number): number {
+export function potentialRent(lot: EstateLot, rent: number, rail?: RailStationsByPref): number {
   if (!lot.building) return 0;
   const d = ESTATE.districts[lot.district];
   const b = ESTATE.buildings[lot.building];
-  return b.units * b.unitRent * (lot.building === "housing" ? d.rentHousing : d.rentOffice) * Math.min(rent, ESTATE.rentCap);
+  return b.units * b.unitRent * (lot.building === "housing" ? d.rentHousing : d.rentOffice) * prefRent(lot.pref) * (1 + railBonus(lot, rail)) * Math.min(rent, ESTATE.rentCap);
 }
 
 /** 一塊地每日的固定資產稅：取得成本（地價＋建物造價，施工中也算）× 年率 ÷ 360 */
 export function lotTax(lot: EstateLot): number {
   const kind = lot.building ?? lot.build?.kind;
-  const basis = ESTATE.districts[lot.district].lotCost + (kind ? ESTATE.buildings[kind].cost : 0);
+  const basis = lotCostOf(lot.district, lot.pref) + (kind ? buildCostOf(kind, lot.pref) : 0);
   return (basis * ESTATE.taxYear) / 360;
 }
 
@@ -131,15 +176,19 @@ export function estateDay(v: GState, c: GCtx): GDay {
   let tax = 0;
   let maint = 0;
   let value = 0;
+  let railExtra = 0;
+  let landSum = 0;
   for (const lot of lots) {
     tax += lotTax(lot);
+    landSum += landIndex(c.day, lot.pref);
     if (!lot.building) continue;
-    const b = ESTATE.buildings[lot.building];
     const occ = occupancyOf(lot, c.day, rent);
-    const pot = potentialRent(lot, rent);
+    const pot = potentialRent(lot, rent, c.railStations);
     potential += pot;
-    maint += b.cost * ESTATE.maintDay;
-    value += b.cost;
+    railExtra += pot - potentialRent(lot, rent);
+    const bc = buildCostOf(lot.building, lot.pref);
+    maint += bc * ESTATE.maintDay;
+    value += bc;
     if (lot.building === "housing") {
       housing += pot * occ;
       occHouse += occ;
@@ -166,8 +215,9 @@ export function estateDay(v: GState, c: GCtx): GDay {
       occOffice: nOff > 0 ? occOff / nOff : 0,
       vacancy: r(Math.max(0, potential - actual)),
       tax: r(tax),
-      idx: landIndex(c.day),
+      idx: lots.length ? landSum / lots.length : landIndex(c.day),
       lots: lots.length,
+      railBoost: r(railExtra),
     },
   };
 }
@@ -180,7 +230,7 @@ export const ESTATE_SPEC: VentureSpec = {
   cost: ESTATE.openCost,
   minLevel: ESTATE.minLevel,
   assets: [
-    { id: "lots", name: "土地", icon: "🟫", unit: "塊", cost: 10_000_000, refund: 0.9, max: lotsMax, hint: "駅前 ¥16M／住宅街 ¥10M／郊外 ¥6M；賣地依地價指數，持有要繳稅" },
+    { id: "lots", name: "土地", icon: "🟫", unit: "塊", cost: 10_000_000, refund: 0.9, max: lotsMax, hint: "駅前 ¥16M／住宅街 ¥10M／郊外 ¥6M（基準價，依縣調整：東京約 ×1.9、郊縣 ×0.6）；賣地依該縣地價指數，持有要繳稅" },
     { id: "housing", name: "住宅大樓", icon: "🏢", unit: "棟", cost: ESTATE.buildings.housing.cost, refund: 0.6, max: lotsMax, hint: "工期 40 遊戲日；40 戶，春天最搶手" },
     { id: "offices", name: "商辦大樓", icon: "🏬", unit: "棟", cost: ESTATE.buildings.office.cost, refund: 0.6, max: lotsMax, hint: "工期 55 遊戲日；14 層，駅前需求最強、郊外很難租" },
   ],
@@ -194,7 +244,8 @@ export const ESTATE_SPEC: VentureSpec = {
     { id: "occOffice", label: "商辦入居率", fmt: "pct" },
     { id: "vacancy", label: "空室損失（日）", fmt: "yen" },
     { id: "tax", label: "固定資產稅（日）", fmt: "yen" },
-    { id: "idx", label: "地價指數", fmt: "x2" },
+    { id: "idx", label: "地價指數（持有地平均）", fmt: "x2" },
+    { id: "railBoost", label: "私鐵連動租金（日）", fmt: "yen" },
   ],
   eventPct: 6,
   events: [
@@ -240,6 +291,8 @@ export const ESTATE_SPEC: VentureSpec = {
     "新築大樓有招租期：完工後 45 天入居率才從 3 成爬到滿，空室就是損失；蓋太多一起完工，空置會吃掉利潤。",
     "地不蓋房也要繳固定資產稅；賣地依當時的地價指數，指數低時別急著賣。",
     "商辦怕盛夏與年末、郊外很難租；駅前租金高但地也貴。租金倍率 1.05–1.1 通常比 1.0 賺，再高入居率掉得更快。",
+    "地價、租金與造價依縣不同：東京最貴、郊縣便宜，但大城市租金只跟著地價的平方根漲，不會一面倒最賺；各縣景氣週期錯開，分散持有比較穩。",
+    "同集團的私鐵在同一縣設站，駅前地每座車站租金 +2%（最多 +10%），住宅街 +1%（最多 +5%）；地圖上可以看到。",
     "商場連動契約（住民優待）每天付協力費，換商場在地客 +1%／+2%（最多 +3%），要有住宅大樓且入居率過半才有效。",
   ],
 };

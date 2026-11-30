@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ESTATE, ESTATE_SPEC, estateDay, landIndex, leaseRamp, lotTax, lotsMax, occupancyOf, potentialRent, rentEffect, housingSeason, officeSeason, type EstateLot } from "./estate";
+import { ESTATE, ESTATE_SPEC, buildCostOf, estateDay, isPref, landIndex, leaseRamp, lotCostOf, lotTax, lotsMax, occupancyOf, potentialRent, prefLand, prefName, prefRent, railBonus, railStationsByPref, rentEffect, housingSeason, officeSeason, type EstateLot } from "./estate";
+import type { PrefId } from "./geo/prefectures";
 import type { GCtx, GState } from "./ventureKit";
 import { SPECS } from "./ventureKit";
 import "./ventureSpecs";
@@ -134,5 +135,57 @@ describe("不動產：對商場的影響", () => {
     expect(fx(2, 2).localTraffic).toBeCloseTo(1.02);
     expect(fx(2, 1).localTraffic).toBeCloseTo(1.01);
     expect(fx(2, 9).localTraffic!).toBeLessThanOrEqual(1 + ESTATE.fxCap);
+  });
+});
+
+describe("不動產：縣別行情與私鐵連動", () => {
+  const at = (pref: PrefId, district: EstateLot["district"] = "town", building: EstateLot["building"] = "housing"): EstateLot => ({ id: `x-${pref}`, district, building, since: 0, pref });
+  it("地價依縣：東京最貴、郊縣最便宜；租金跟地價的平方根、造價只小幅跟著漲", () => {
+    expect(prefLand("tokyo")).toBeGreaterThan(prefLand("osaka"));
+    expect(prefLand("akita")).toBeLessThan(prefLand("miyagi"));
+    expect(prefLand(undefined)).toBe(1);
+    expect(lotCostOf("front", "tokyo")).toBe(Math.round(16_000_000 * 1.9));
+    expect(prefRent("tokyo")).toBeCloseTo(Math.sqrt(1.9));
+    expect(buildCostOf("housing", "tokyo")).toBeLessThan(25_000_000 * 1.35);
+    expect(buildCostOf("housing", "akita")).toBeLessThan(25_000_000);
+    expect(prefName("osaka")).toBe("大阪府");
+    expect(isPref("tokyo")).toBe(true);
+    expect(isPref("atlantis")).toBe(false);
+  });
+  it("各縣地價指數的相位錯開，但仍在 0.84–1.16", () => {
+    expect(landIndex(20_000, "tokyo")).not.toBe(landIndex(20_000, "osaka"));
+    for (const p of ["tokyo", "akita", "okinawa"] as const) for (let i = 0; i < 400; i += 7) expect(landIndex(20_000 + i, p)).toBeGreaterThan(0.84);
+    expect(landIndex(20_000)).toBe(landIndex(20_000, undefined));
+  });
+  it("私鐵加成：駅前每座 +2%（上限 10%）、住宅街 +1%（上限 5%）、郊外 0；要有縣才算", () => {
+    expect(railBonus({ district: "front", pref: "osaka" }, { osaka: 3 })).toBeCloseTo(0.06);
+    expect(railBonus({ district: "front", pref: "osaka" }, { osaka: 9 })).toBeCloseTo(0.1);
+    expect(railBonus({ district: "town", pref: "osaka" }, { osaka: 9 })).toBeCloseTo(0.05);
+    expect(railBonus({ district: "suburb", pref: "osaka" }, { osaka: 9 })).toBe(0);
+    expect(railBonus({ district: "front", pref: "kyoto" }, { osaka: 9 })).toBe(0);
+    expect(railBonus({ district: "front" }, { osaka: 9 })).toBe(0);
+  });
+  it("租金乘上私鐵加成；每日結算把加成金額記在 railBoost，沒有車站＝0", () => {
+    const lot = at("osaka", "front", "office");
+    const plain = potentialRent(lot, 1);
+    expect(potentialRent(lot, 1, { osaka: 2 })).toBeCloseTo(plain * 1.04);
+    const v = mk([lot]);
+    const base = estateDay(v, ctx(APR));
+    const linked = estateDay(v, { ...ctx(APR), railStations: { osaka: 5 } });
+    expect(base.m.railBoost).toBe(0);
+    expect(linked.m.railBoost).toBeGreaterThan(0);
+    expect(linked.revenue).toBeGreaterThan(base.revenue);
+  });
+  it("railStationsByPref：只算 rail 事業（含 rail#2）營運中的車站，同縣累計", () => {
+    const rail = (line: string, stations: string[]): GState => ({ since: 0, assets: { tracks: 3, stations: stations.length }, prices: {}, xp: {}, hist: [], profit: 0, deep: { rail: { line, segs: 3, nodes: stations } } }) as unknown as GState;
+    const by = railStationsByPref({ rail: rail("kotou", ["kotou.0", "kotou.1"]), "rail#2": rail("ikoma", ["ikoma.0"]), estate: mk([]) });
+    const total = Object.values(by).reduce((s, n) => s + (n ?? 0), 0);
+    expect(total).toBe(3);
+    expect(railStationsByPref(undefined)).toEqual({});
+  });
+  it("同條件下：大城市租金比郊縣高，但報酬率沒有一面倒（見 estatesweep）", () => {
+    const rev = (pref: PrefId) => estateDay(mk([at(pref)]), ctx(APR)).revenue;
+    expect(rev("tokyo")).toBeGreaterThan(rev("miyagi"));
+    expect(rev("miyagi")).toBeGreaterThan(rev("akita"));
   });
 });

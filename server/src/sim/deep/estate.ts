@@ -3,8 +3,13 @@
 import {
   ALL_VENTURE_BY_KIND,
   ESTATE,
+  buildCostOf,
+  isPref,
   landIndex,
+  lotCostOf,
   lotsMax,
+  prefName,
+  type PrefId,
   type EstateBuilding,
   type EstateDeep,
   type EstateDistrict,
@@ -44,17 +49,18 @@ const setAsset = (v: GState, id: string, delta: number): void => {
   v.assets[id] = Math.max(0, (v.assets[id] ?? 0) + delta);
 };
 
-export function buyLot(s: MallState, v: GState, district: string): Err {
+export function buyLot(s: MallState, v: GState, district: string, pref: unknown): Err {
   if (!DISTRICTS.includes(district as EstateDistrict)) return "沒有這個地區";
-  const d = ESTATE.districts[district as EstateDistrict];
+  if (!isPref(pref)) return "要選一個都道府縣";
+  const cost = lotCostOf(district as EstateDistrict, pref);
   const max = lotsMax(s.level);
   if (lotsOf(v).length >= max) return `以現在的規模，最多持有 ${max} 塊地`;
-  if (walletOf(s, v) < d.lotCost) return `資金不足（地價 ${money(d.lotCost)}）`;
+  if (walletOf(s, v) < cost) return `資金不足（地價 ${money(cost)}）`;
   const st = deepOf(v);
   const seq = (st.seq ?? 0) + 1;
   st.seq = seq;
-  spendOut(s, v, d.lotCost);
-  lotsOf(v).push({ id: `L${seq}`, district: district as EstateDistrict });
+  spendOut(s, v, cost);
+  lotsOf(v).push({ id: `L${seq}`, district: district as EstateDistrict, pref: pref as PrefId });
   setAsset(v, "lots", 1);
   return null;
 }
@@ -67,8 +73,9 @@ export function buildOn(s: MallState, v: GState, lotId: unknown, kind: unknown, 
   if (lot.build) return "這塊地正在施工";
   if (queueLen(v) >= ESTATE.maxQueue) return `同時施工最多 ${ESTATE.maxQueue} 件`;
   const b = ESTATE.buildings[kind as EstateBuilding];
-  if (walletOf(s, v) < b.cost) return `資金不足（工程款 ${money(b.cost)}）`;
-  spendOut(s, v, b.cost);
+  const cost = buildCostOf(kind as EstateBuilding, lot.pref);
+  if (walletOf(s, v) < cost) return `資金不足（工程款 ${money(cost)}）`;
+  spendOut(s, v, cost);
   lot.build = { kind: kind as EstateBuilding, start: day, due: day + b.days };
   return null;
 }
@@ -76,7 +83,7 @@ export function buildOn(s: MallState, v: GState, lotId: unknown, kind: unknown, 
 export function cancelBuild(s: MallState, v: GState, lotId: unknown): Err {
   const lot = findLot(v, lotId);
   if (!lot?.build) return "這塊地沒有施工中的案子";
-  takeBack(s, v, Math.round(ESTATE.buildings[lot.build.kind].cost * ESTATE.cancelRefund));
+  takeBack(s, v, Math.round(buildCostOf(lot.build.kind, lot.pref) * ESTATE.cancelRefund));
   delete lot.build;
   return null;
 }
@@ -84,7 +91,7 @@ export function cancelBuild(s: MallState, v: GState, lotId: unknown): Err {
 export function demolish(s: MallState, v: GState, lotId: unknown): Err {
   const lot = findLot(v, lotId);
   if (!lot?.building) return "這塊地沒有完工的建物";
-  takeBack(s, v, Math.round(ESTATE.buildings[lot.building].cost * ESTATE.demolishRefund));
+  takeBack(s, v, Math.round(buildCostOf(lot.building, lot.pref) * ESTATE.demolishRefund));
   setAsset(v, ASSET_OF[lot.building], -1);
   delete lot.building;
   delete lot.since;
@@ -96,7 +103,7 @@ export function sellLot(s: MallState, v: GState, lotId: unknown, day: number): E
   const lot = findLot(v, lotId);
   if (!lot) return "沒有這塊地";
   if (lot.building || lot.build) return "只能賣空地：先拆除建物或中止施工";
-  const price = Math.round(ESTATE.districts[lot.district].lotCost * ESTATE.landSale * landIndex(day));
+  const price = Math.round(lotCostOf(lot.district, lot.pref) * ESTATE.landSale * landIndex(day, lot.pref));
   takeBack(s, v, price);
   deepOf(v).lots = lotsOf(v).filter((l) => l !== lot);
   setAsset(v, "lots", -1);
@@ -109,7 +116,7 @@ function complete(s: MallState, v: GState, lot: EstateLot, day: number): void {
   lot.building = kind;
   lot.since = day;
   setAsset(v, ASSET_OF[kind], 1);
-  addLog(s, "build", `🏙️ 「${v.name ?? ALL_VENTURE_BY_KIND.estate!.name}」的${ESTATE.buildings[kind].name}（${ESTATE.districts[lot.district].name}）完工了，開始招租。`);
+  addLog(s, "build", `🏙️ 「${v.name ?? ALL_VENTURE_BY_KIND.estate!.name}」的${ESTATE.buildings[kind].name}（${prefName(lot.pref)}・${ESTATE.districts[lot.district].name}）完工了，開始招租。`);
 }
 
 export const estateSim: DeepSim = {
@@ -129,7 +136,7 @@ export const estateSim: DeepSim = {
   act(s, v, _key, action, args, day) {
     switch (action) {
       case "buyLot":
-        return buyLot(s, v, String(args.district));
+        return buyLot(s, v, String(args.district), args.pref);
       case "build":
         return buildOn(s, v, args.lot, args.kind, day);
       case "cancelBuild":
