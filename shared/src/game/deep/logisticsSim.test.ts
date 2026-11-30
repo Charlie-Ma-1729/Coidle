@@ -203,3 +203,64 @@ describe("bid qualification and base fleets", () => {
     expect(zoneHops("kinki", "hokkaido")).toBeGreaterThan(zoneHops("kinki", "kanto"));
   });
 });
+
+describe("tech effects, contracts and outsourcing in the daily sim", () => {
+  it("each tech nudges its number in the right direction", () => {
+    const base = mk({ trucks: 8, van: 4, reefer: 2, t2: 2 }, 1.15);
+    const withTech = (id: string) => {
+      const x = mk({ trucks: 8, van: 4, reefer: 2, t2: 2 }, 1.15);
+      x.st.tech = [id];
+      return x;
+    };
+    const run = (x: { v: GState; st: LogisticsExt }): number => {
+      let sum = 0;
+      for (let d = 0; d < 60; d++) {
+        const r = runLogisticsDay(x.v, x.st, { day: DAY0 + d, c: ctx(DAY0 + d), seed: 9, shocks: {}, salt: 1 }).day;
+        sum += r.revenue - r.cost;
+      }
+      return sum;
+    };
+    const b = run(base);
+    for (const id of ["eco", "ev", "gps", "forecast", "app", "aidispatch"]) expect(run(withTech(id)), id).toBeGreaterThan(b);
+  });
+
+  it("a contract is served first at its fixed price and a shortfall is penalized", () => {
+    const { v, st } = mk({ trucks: 4 }, 1.15);
+    st.contracts = [{ id: "sup:meat_maru|rk_osaka", entity: "sup:meat_maru", route: "rk_osaka", jobs: 5, price: 1.1, since: DAY0, until: DAY0 + 100 }];
+    const out = runLogisticsDay(v, st, { day: DAY0, c: ctx(DAY0), seed: 1, shocks: {}, salt: 1 });
+    // 沒有冷藏車 → 保證趟數做不到 → 罰金進成本、信用下降
+    expect(out.day.cost).toBeGreaterThan(0);
+    expect(st.rep).toBeLessThan(50 + 0.5);
+    const { v: v2, st: st2 } = mk({ trucks: 4, reefer: 3 }, 1.15);
+    st2.contracts = [...st.contracts];
+    const out2 = runLogisticsDay(v2, st2, { day: DAY0, c: ctx(DAY0), seed: 1, shocks: {}, salt: 1 });
+    expect(st2.today!.routes.rk_osaka!.p).toBeGreaterThanOrEqual(4.5);
+    expect(out2.day.revenue).toBeGreaterThan(0);
+  });
+
+  it("expired contracts drop off and a finished research is added", () => {
+    const { v, st } = mk({ trucks: 4 });
+    st.contracts = [{ id: "a|rk_osaka", entity: "sup:meat_maru", route: "rk_osaka", jobs: 1, price: 1.1, since: DAY0 - 30, until: DAY0 }];
+    st.techUntil = { id: "gps", at: DAY0 };
+    runLogisticsDay(v, st, { day: DAY0, c: ctx(DAY0), seed: 1, shocks: {}, salt: 1 });
+    expect(st.contracts).toHaveLength(0);
+    expect(st.tech).toContain("gps");
+    expect(st.techUntil).toBeUndefined();
+  });
+
+  it("outsourcing earns a margin on overflow only from P6, and hurts reputation", () => {
+    const run = (permit: number, outsource: number) => {
+      const { v, st } = mk({ trucks: 1 }, 1.15);
+      st.permit = permit;
+      st.outsource = outsource;
+      let rev = 0;
+      for (let d = 0; d < 20; d++) rev += runLogisticsDay(v, st, { day: DAY0 + d, c: ctx(DAY0 + d), seed: 3, shocks: {}, salt: 1 }).day.revenue;
+      return { rev, rep: st.rep };
+    };
+    const off = run(6, 0);
+    const on = run(6, 1);
+    expect(on.rev).toBeGreaterThan(off.rev);
+    expect(on.rep).toBeLessThan(off.rep);
+    expect(run(3, 1).rev).toBe(run(3, 0).rev);
+  });
+});

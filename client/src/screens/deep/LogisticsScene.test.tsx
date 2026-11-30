@@ -49,5 +49,10 @@ describe("LogisticsScene", () => {
     expect(text()).toContain("常溫倉庫");
     await go("排班與保險");
     expect(text()).toContain("預防保養");
+    await go("成長");
+    expect(text()).toContain("運輸許可階梯");
+    expect(text()).toContain("行車記錄器");
+    expect(text()).toContain("長約");
+    expect(text()).toContain("需 P6");
   });
 });

@@ -11,10 +11,11 @@ import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
 import { LogisticsMapView } from "./LogisticsMapView";
+import { LogisticsGrowth } from "./LogisticsGrowth";
 import { LogisticsZoneMap } from "./LogisticsZoneMap";
 import { snapshotOf } from "./LogisticsStage.sim";
 
-const TABS = [["room", "調度室"], ["board", "貨單板"], ["fleet", "車隊"], ["wh", "倉庫"], ["routes", "路線"], ["crew", "排班與保險"]] as const;
+const TABS = [["room", "調度室"], ["board", "貨單板"], ["fleet", "車隊"], ["wh", "倉庫"], ["routes", "路線"], ["crew", "排班與保險"], ["growth", "成長"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
@@ -98,6 +99,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
           )}
         </div>
       </Card>}
+      {tab === "growth" && <LogisticsGrowth v={v} st={st} level={s.level} day={today} act={act} />}
       {tab === "routes" && <Card title="路線與報價（約 ×1.2 內貨主接受）">
         <div class="stack">
           {ROUTES.filter((r) => r.group === "kinki" || r.group === "trunk").map((r) => {

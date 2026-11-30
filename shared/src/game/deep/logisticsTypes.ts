@@ -70,6 +70,14 @@ export interface LogisticsExt {
   policy: { maint: "prevent" | "repair"; insure: 0 | 1 | 2 };
   hedge?: { until: number; index: number };
   tech?: string[];
+  /** 研發中的技術（一次一項） */
+  techUntil?: { id: string; at: number };
+  /** 長約（A5） */
+  contracts?: import("./logisticsTech").Contract[];
+  /** 轉包比例 0–1：做不完的單轉給同業（A14，P6 起） */
+  outsource?: number;
+  /** 取得目前許可階的日期（P8 要滿 60 天） */
+  permitAt?: number;
   /** 信用 0–100（第 4 期會拆成各貨主） */
   rep: number;
   /** 近期準點率 EMA（0–1） */

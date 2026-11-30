@@ -23,6 +23,7 @@ import {
   type RouteDef,
   type ShipperDef,
 } from "./logisticsData";
+import { CONTRACT_PENALTY, CONTRACT_SLOTS, hasTech } from "./logisticsTech";
 import type { LogisticsExt } from "./logisticsTypes";
 import { GRADE_SHARE, REVIEW_DAYS, fleetAt, homePenalty, qualOf, reviewGrade, settleFleet } from "./logisticsQual";
 
@@ -99,6 +100,8 @@ interface Job {
   net: number;
   /** 路線所在的地方（幹線沒有） */
   zone?: string;
+  /** 長約：保證趟數、固定價、最優先派車，做不到要賠 */
+  contract?: boolean;
 }
 
 /** 玩家在某條路線的價格倍率（全域運價 × 路線價；事件加成另算） */
@@ -156,6 +159,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
     }),
   ).filter((p) => p.n > 0);
   const totalSlots = pools.reduce((n, p) => n + p.n * p.veh.slots * cap, 0);
+  const vfuel = (veh: (typeof VEHICLES)[number]): number => veh.fuel * (hasTech(st, "eco") ? 0.9 : 1) * (hasTech(st, "ev") && (veh.id === "van" || veh.id === "t2") ? 0.55 : 1);
   const zoneTrips: Record<string, number> = {};
 
   // ── 貨主需求 × 撮合
@@ -176,24 +180,32 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
       const noise = 1 + (u01(inp.salt ^ 0x51a1, day, (sh.entity.length << 8) ^ rid.length ^ (w * 100)) - 0.5) * 0.2;
       const calMult = (cal.tags.includes("year_end") && sh.cargo === "dry_food" ? 1.1 : 1) * (cal.tags.includes("payday") && sh.tags.includes("parcel") ? 1.15 : 1);
       const evMult = sales?.shipperMult && sh.tags.includes("parcel") ? sales.shipperMult : 1;
-      const want = sh.baseJobs * LG.demand * w * (sh.season[month] ?? 1) * calMult * shock * scale * noise * evMult;
+      const wantAll = sh.baseJobs * LG.demand * w * (sh.season[month] ?? 1) * calMult * shock * scale * noise * evMult;
+      const ctr = (st.contracts ?? []).find((x) => x.entity === sh.entity && x.route === rid && x.until > day);
+      const want = Math.max(0, wantAll - (ctr?.jobs ?? 0));
       demandJobs += want;
       // 價格 → 市占
       const p = priceOfRoute(v, st, rid);
       const pool = rivalPool(route, sh.tags, sh.priceSens, week);
-      let wp = repQ * priceWeight(p, sh.priceSens) * share * (route.group === st.region ? 1.05 : 1) * GRADE_SHARE[qualOf(st, zoneOfRoute(route) ?? st.region).grade];
+      let wp = repQ * priceWeight(p, sh.priceSens) * share * (hasTech(st, "forecast") ? 1.06 : 1) * (hasTech(st, "portal") ? 1.05 : 1) * (hasTech(st, "coldchain") && (sh.tags.includes("cold") || sh.tags.includes("frozen")) ? 1.03 : 1) * (route.group === st.region ? 1.05 : 1) * GRADE_SHARE[qualOf(st, zoneOfRoute(route) ?? st.region).grade];
       if (p > LG.expensive * Math.max(1, pool.avgPrice) + 1e-9) wp *= LG.expensiveMult;
       const mine = wp / (wp + pool.total);
       const placedWant = want * mine;
       const cargoMult = CARGO_MULT[sh.cargo] ?? 1;
       const parcelMult = sh.tags.includes("parcel") ? 0.9 : 1;
-      const fare = route.fare * LG.fare * cargoMult * parcelMult * p;
+      const fare = route.fare * LG.fare * cargoMult * parcelMult * p * (hasTech(st, "app") ? 1.01 : 1);
       const ri = roadIndex(route, c);
-      const slots = (routeSlots(route) * (sh.tags.includes("parcel") ? 0.5 : 1)) / ri;
+      const slots = (routeSlots(route) * (sh.tags.includes("parcel") ? 0.5 : 1) * (hasTech(st, "aidispatch") ? 0.93 : 1) * (hasTech(st, "backhaul") && route.cls !== "S" && route.cls !== "M" ? 0.92 : 1)) / ri;
       baselineSlots += placedWant * slots;
       jobs.push({ sh, route, jobs: placedWant, fare, slots, ri, tags: sh.tags, net: 0, zone: zoneOfRoute(route) });
       const rs = (routeStat[rid] ??= { demand: 0, placed: 0, rev: 0, fuel: 0 });
       rs.demand += want;
+      if (ctr) {
+        const cfare = route.fare * LG.fare * cargoMult * parcelMult * ctr.price;
+        jobs.push({ sh, route, jobs: ctr.jobs, fare: cfare, slots: slots * CONTRACT_SLOTS, ri, tags: sh.tags, net: 0, zone: zoneOfRoute(route), contract: true });
+        demandJobs += ctr.jobs;
+        rs.demand += ctr.jobs;
+      }
     }
   }
 
@@ -203,7 +215,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
     for (const p of pools) if (canCarry(p.veh, j.route, j.tags)) bestFuel = Math.min(bestFuel, p.veh.fuel * (j.tags.includes("parcel") ? 1 : p.veh.bulk) * (1 + homePenalty(p.zone, j.zone, st.region)));
     j.net = bestFuel === Infinity ? -1 : j.fare / j.slots - bestFuel * fuel * j.route.dist;
   }
-  const pri = (j: Job): number => (st.zonePri?.[j.route.group] ?? 1) * (j.net > 0 ? j.net : j.net);
+  const pri = (j: Job): number => (j.contract ? 1e9 : 1) * (st.zonePri?.[j.route.group] ?? 1) * j.net;
   jobs.sort((a, b) => pri(b) - pri(a) || (a.route.id + a.sh.entity < b.route.id + b.sh.entity ? -1 : 1));
   let placedJobs = 0;
   let revenue = 0;
@@ -212,12 +224,16 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   let damageValue = 0;
   let slotsUsed = 0;
   let timedLate = 0;
+  let missedContract = 0;
+  let contractPenalty = 0;
+  let outsourceMargin = 0;
+  let outsourced = 0;
   let parcelJobs = 0;
   const sortBoost = whCount(v, st, "wh_sort") > 0 ? 1.15 : 1;
   const placedByShipper: Record<string, number> = {};
   const placements: { job: Job; n: number; veh: string }[] = [];
   for (const j of jobs) {
-    if (j.net < (st.routes[j.route.id]?.floor ?? 0) || j.net <= 0) continue;
+    if (!j.contract && (j.net < (st.routes[j.route.id]?.floor ?? 0) || j.net <= 0)) continue;
     let remain = j.jobs;
     const unit = (p: (typeof pools)[number]): number => p.veh.fuel * (j.tags.includes("parcel") ? 1 : p.veh.bulk) * (1 + homePenalty(p.zone, j.zone, st.region));
     const compat = pools.filter((p) => canCarry(p.veh, j.route, j.tags)).sort((a, b) => unit(a) - unit(b));
@@ -231,7 +247,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
       p.used += (can * slotsPer) / parcelCap;
       remain -= can;
       placements.push({ job: j, n: can, veh: p.veh.id });
-      const f = can * slotsPer * p.veh.fuel * fuel * j.route.dist;
+      const f = can * slotsPer * vfuel(p.veh) * fuel * j.route.dist;
       fuelCost += f;
       slotsUsed += can * slotsPer;
       placedJobs += can;
@@ -242,6 +258,17 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
       rs.placed += can;
       rs.fuel += f;
       placedByShipper[j.sh.entity] = (placedByShipper[j.sh.entity] ?? 0) + can;
+    }
+    if (remain > 1e-9) {
+      if (j.contract) {
+        missedContract += remain;
+        contractPenalty += remain * j.fare * CONTRACT_PENALTY;
+      } else if (st.permit >= 6 && (st.outsource ?? 0) > 0) {
+        // 轉包：做不完的單轉給同業，自己賺 10% 價差，但品質拖累信用
+        const n = remain * Math.min(1, Math.max(0, st.outsource!));
+        outsourceMargin += n * j.fare * 0.1;
+        outsourced += n;
+      }
     }
   }
 
@@ -266,7 +293,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
     rs.rev += gross - late * timedHit;
   }
   const insure = st.policy.insure;
-  const damage = damageValue * LG.damageRate * (st.tech?.includes("coldchain") ? 0.75 : 1);
+  const damage = damageValue * LG.damageRate * (st.tech?.includes("coldchain") ? 0.5 : 1);
   const damagePaid = damage * (insure === 2 ? 0.1 : insure === 1 ? 0.5 : 1);
   st.claims = (st.claims ?? 0) * 0.97 + damage / 5000;
 
@@ -275,17 +302,17 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   let pallets = 0;
   let palletCap = 0;
   let whCost = 0;
-  const wmsBonus = st.tech?.includes("wms") ? 0.05 : 0;
+  const wmsBonus = st.tech?.includes("wms") ? 0.08 : 0;
   for (const wh of WAREHOUSES) {
     const n = whCount(v, st, wh.id);
     if (n <= 0) continue;
-    whCost += n * wh.daily;
+    whCost += n * wh.daily * (hasTech(st, "autowh") ? 0.85 : 1);
     if (wh.pallets <= 0) continue;
     const rentMult = clamp(st.rent[wh.id] ?? priceOf(v, "rent"), 0.5, 1.8);
     const seasonal = month === 12 ? 1.2 : month === 7 || month === 8 ? 1.05 : 1;
     const rivalRent = 0.95 + 0.1 * u01(0x6e71, week, wh.id.length);
     const dem = wh.demand * seasonal * scale * priceFactor(rentMult / rivalRent) * (wh.id === "wh_dry" ? 1 : 1);
-    const capPallets = n * wh.pallets;
+    const capPallets = n * wh.pallets * (hasTech(st, "autowh") ? 1.4 : 1);
     const used = Math.min(capPallets * (LG.utilCap + wmsBonus), dem);
     pallets += used;
     palletCap += capPallets;
@@ -297,7 +324,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   const hasWh = palletCap > 0;
   const lines = [hasFleet ? "freight" : "", hasWh ? "storage" : ""].filter(Boolean);
   // 宅配線專精（parcel）與冷鏈線（cold）第 1 期併入貨運線的專精，之後再拆
-  const freightRev = revenue * lineMult(v, "freight", lines);
+  const freightRev = (revenue + outsourceMargin) * lineMult(v, "freight", lines);
   const stRev = storageRev * lineMult(v, "storage", lines);
   const gross = freightRev + stRev;
 
@@ -326,14 +353,26 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
     majorCost = baseCost * LG.majorDays * (insure === 2 ? 0.2 : insure === 1 ? 0.5 : 1);
     notes.push(`重大事故，損失約 ¥${r0(majorCost).toLocaleString("en-US")}`);
   }
-  const cost = baseCost + premium + accCost + damagePaid + majorCost + multiLineFee(lines, gross) + gross * Math.min(0.04, 0.01 * Math.max(0, st.bases.length - 2));
+  const cost = contractPenalty + baseCost + premium + accCost + damagePaid + majorCost + multiLineFee(lines, gross) + gross * Math.min(0.04, 0.01 * Math.max(0, st.bases.length - 2));
 
   // ── 後處理：士氣、疲勞、信用、累計
   const targetMorale = 55 + (wage - 1) * 120 - Math.max(0, crew.fatigue - 50) * 0.4;
   crew.morale = clamp(crew.morale + (targetMorale - crew.morale) * 0.1, 0, 100);
   crew.fatigue = clamp(crew.fatigue + overtime * 60 + Math.max(0, util - 0.95) * 30 - 4, 0, 100);
   const punctualRep = clamp((pOn - 0.85) / 0.14, 0, 1) * 100;
-  st.rep = clamp(st.rep + (punctualRep - st.rep) * 0.03 - timedLate * 0.02, 0, 100);
+  const repGain = (punctualRep - st.rep) * 0.03;
+  st.rep = clamp(st.rep + (repGain > 0 && hasTech(st, "portal") ? repGain * 1.25 : repGain) - timedLate * 0.02 - Math.min(5, missedContract * 0.1) - Math.min(2, outsourced * 0.03), 0, 100);
+  // 長約到期、技術研發完成
+  if (st.contracts?.length) {
+    const keep = st.contracts.filter((x) => x.until > day);
+    for (const x of st.contracts) if (x.until <= day) notes.push(`長約到期：${x.entity.replace(/^[a-z]+:/, "")}`);
+    st.contracts = keep;
+  }
+  if (st.techUntil && st.techUntil.at <= day) {
+    (st.tech ??= []).push(st.techUntil.id);
+    notes.push(`技術研發完成：${st.techUntil.id}`);
+    delete st.techUntil;
+  }
   st.score = st.score * 0.9 + pOn * 0.1;
   st.trips += placedJobs;
   // 入札資格：累計各地方履約趟數；每 28 日審查一次（升降一階）
@@ -355,6 +394,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   }
   if (st.permitUntil && st.permitUntil.at <= day) {
     st.permit = Math.max(st.permit, st.permitUntil.to);
+    st.permitAt = day;
     notes.push(`許可 P${st.permitUntil.to} 核發了`);
     delete st.permitUntil;
   }

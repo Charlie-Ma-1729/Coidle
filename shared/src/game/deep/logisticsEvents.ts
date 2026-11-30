@@ -95,8 +95,8 @@ export const LG_EVENTS: LgEvent[] = [
     when: ({ c }) => hasTag(c.day, "year_end", "payday"),
     options: [
       { id: "scale", label: "雇臨時工並租車", hint: "花 0.9 天成本，4 天宅配需求 ×1.3", costDays: 0.9, sales: { days: 4, shipperMult: 1.3 } },
-      { id: "limit", label: "限量接單", hint: "不花錢，4 天宅配需求 ×1.1，信用 +1", costDays: 0, rep: 1, sales: { days: 4, shipperMult: 1.1 } },
-      { id: "decline", label: "婉拒", hint: "不花錢，不變", costDays: 0 },
+      { id: "limit", label: "限量接單", hint: "花 0.3 天成本，4 天宅配需求 ×1.1，信用 +1", costDays: 0.3, rep: 1, sales: { days: 4, shipperMult: 1.1 } },
+      { id: "decline", label: "婉拒", hint: "不花錢，司機趁機輪休（疲勞 −10）", costDays: 0, fatigue: -10 },
     ],
   },
 ];
