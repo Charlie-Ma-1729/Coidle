@@ -16,7 +16,6 @@ import { HUBS } from "../ui/Dock";
 import { RealShopPanel } from "../ui/RealShopPanel";
 import { FacilityCard } from "../ui/FacilityCard";
 import { Sheet } from "../components/ui";
-import { FacilityMapView } from "./FacilityMapView";
 import { facilitySpec } from "./facilityspec";
 import { BuildSheet } from "../screens/BuildSheet";
 import { ShopSheet } from "../screens/ShopSheet";
@@ -129,6 +128,7 @@ function StageGameInner() {
 
   const { sceneRef, failed: sceneFailed, retry: retryScene } = useStage(host, {
     floor: sceneFloor,
+    facility: facSpec,
     selected,
     panelOpen,
     minuteOfDay: liveMinute,
@@ -304,9 +304,10 @@ function StageGameInner() {
       )}
 
       {floor.facility && (
-        <div class="st-facfloor" role="region" aria-label={floor.name}>
-          {facSpec && <FacilityMapView spec={facSpec} minute={liveMinute} open={model.openHour} close={model.closeHour} weekend={model.weekend} flow={timeFlow(s)} />}
-          <div class="st-facbar st-panel">
+        <>
+          {/* 設施地圖畫在主場景裡（useStage 的 facility）；還沒有可畫的規格時蓋住後面的商業樓層 */}
+          {!facSpec && <div class="st-faccover" />}
+          <div class="st-facbar st-panel" role="region" aria-label={floor.name}>
             <h3>
               {floor.label}・{floor.name}
             </h3>
@@ -314,7 +315,7 @@ function StageGameInner() {
               ⚙ 設施設定與營運
             </button>
           </div>
-        </div>
+        </>
       )}
       {facSheet && (
         <Sheet title="設施設定與營運" onClose={() => setFacSheet(null)}>

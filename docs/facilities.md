@@ -28,14 +28,14 @@
 
 ## 設施樓層（畫面）
 - `facilityFloors(state)` 依設施狀態產生樓層：停車場每層 P1～P4（地下），影城 8F／9F；接在商業樓層後面，不改變原本的樓層順序。
-- 設施樓層沒有店面格，所以不走商場主場景：進到設施樓層才載入一個獨立的 Pixi 小場景（`stage/facilityscene.ts`，由 `FacilityMapView.tsx` 掛載），下面接設施面板（`ui/FacilityCard.tsx`：每個單位的狀態、興建按鈕、影城今日人次與票房）。
+- 設施樓層沒有店面格，但**畫在主場景同一個 Pixi Application 裡**：`StageScene.setFacility(spec)`（`stage/scene.ts`）把商業樓層的 `world` 藏起來、顯示設施地圖，`setFacility(null)` 切回；換樓層就是換內容，跟商業樓層一樣。**不要為設施或事業另開第二個 Pixi Application、也不要疊在主畫面上**：Pixi v8 的批次物件池全域共用，銷毀任何一個 Application 會讓同頁其他 Application 下一格丟 `Cannot read properties of null (reading 'clear')`，整個畫面黑屏（曾經的「切到地下停車場再切回來黑屏」）。設施列（標題＋「設施設定與營運」）是主畫面下方的 HTML 小條，設施面板是 `ui/FacilityCard.tsx`（每個單位的狀態、興建按鈕、影城今日人次與票房）。
 - 規格由真實狀態換算（`stage/facilityspec.ts` 的 `facilitySpec`）：停車場＝該層車位數與是否蓋好；影城＝這層每間廳的座位與是否蓋好、每場基準觀眾。施工中的單位畫黃黑施工條紋，不跑人車。
 - 平面圖與模擬在 `stage/facilitymap.ts`（純函式，不依賴 Pixi，有測試）：
   - **停車場**：車從左下坡道進來，沿走道開進空車位停好；人下車走向右側電梯廳，逛完回來上車、車開走。停多滿跟著商場的相對人潮（`parkingFill`，打烊 0，人車陸續離開）。
   - **影城**：開演前 28～4 分鐘觀眾陸續進大廳、排隊買票、走進放映廳坐到位子上；放映中銀幕亮、座位上有人；散場後走出放映廳、穿過大廳離開。場次＝開店後 30 分起每 150 分一場（`cinemaSchedule`，每廳錯開 25 分），每場 120 分；每場觀眾數＝每場基準（由 `cinemaBaseViewers` 換算）× 時段熱度。
   - 時間跟著商場時鐘（暫停就停、加速就快）；時間跳很多（切分頁回來）會直接把人放到該在的位置。
 - 動畫只是示意，帳目與客數以伺服器為準（與商場主畫面的人潮一樣）。
-- 檔名注意：`facilitymap.ts`（模擬）與元件 `FacilityMapView.tsx` 不能只差大小寫（Linux 伺服器會撞檔）。
+- 檔名注意：不要讓兩個檔案只差大小寫（Linux 伺服器會撞檔；舊的 `FacilityMapView.tsx` 已移除，`facilitymap.ts` 是純模擬）。
 
 ## 其他設施（保齡球館、旅館、膠囊旅館、會議中心、活動場地）
 定義在 `shared/src/game/venues.ts`（`VENUE_DEFS`、`VENUE_ECON`），營運由 `server/src/sim/facilities.ts` 的 `runVenues` 結算：一天人次＝`base × 單位數^exp × (1+0.12×(Lv−1)) × 該業態需求倍率`，依小時熱度分配到營業時段，受容量（單位容量×周轉）限制；收入進營收／消費稅，變動成本進進貨，每單位每日固定成本打烊也照付。對應的業態標 `facility: true`，舊存檔店面轉成設施（單位數＝店等級）。
