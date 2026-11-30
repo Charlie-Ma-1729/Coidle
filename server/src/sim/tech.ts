@@ -166,7 +166,7 @@ export function techTick(s: MallState): void {
     if (info.refund > 0) s.funds += Math.round(j.cost * info.refund);
     if (info.skill > 0) for (const shop of s.shops) if (shop.mode === "direct") s.workshop.skill[shop.id] = (s.workshop.skill[shop.id] ?? 0) + info.skill;
     if (info.rep > 0) applyIndexDelta(s, "localRep", info.rep);
-    const extra = grade === 0 ? "" : `${info.refund > 0 ? `，退回 ${money(j.cost * info.refund)}` : ""}${info.skill > 0 ? `，研究團隊的經驗讓所有直營店的廚藝經驗 +${info.skill}` : ""}`;
+    const extra = grade === 0 ? "" : `${info.refund > 0 ? `，退回 ${money(j.cost * info.refund)}` : ""}${info.skill > 0 ? `，研究團隊的經驗讓所有直營店的研發經驗 +${info.skill}` : ""}`;
     addLog(s, "info", `🔬 科技研發完成：${def?.icon ?? ""}「${def?.name ?? j.id}」——${info.icon} ${info.label}${extra}！`);
     if (s.today.systemNotes.length < 8) s.today.systemNotes.push(`研發完成：${def?.name ?? j.id}（${info.label}）`);
   }

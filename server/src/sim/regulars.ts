@@ -193,7 +193,7 @@ function visit(s: MallState, rng: Rng, reg: RegularState, def: RegularDef, p: Pe
     note(
       s,
       {
-        stockout: `「${def.name}」想吃「${shop.name}」，卻碰上缺貨，失望地走了。`,
+        stockout: `「${def.name}」想去「${shop.name}」，卻碰上缺貨，失望地走了。`,
         price: `「${def.name}」覺得「${shop.name}」變貴了，皺了皺眉。`,
         full: `「${def.name}」來了，但「${shop.name}」客滿，等不到位子。`,
         dirty: `「${def.name}」嫌館內不夠乾淨，匆匆離開。`,

@@ -208,7 +208,7 @@ export function ShopPanel(props: { shop: StageShop | null; floorName: string; on
               🔁 補貨規則
             </button>
             <button class="st-btn" onClick={() => props.openHub("develop")}>
-              🧪 菜單／工坊
+              🧪 研發／上架
             </button>
             <button class="st-btn" onClick={() => props.act("（示範）已切換為出租模式")}>
               🏷 {shop.mode === "direct" ? "改為出租" : "改為直營"}

@@ -329,7 +329,7 @@ export function evaluate(category: string, picks: Picks, skill: number, discover
       quality: clamp(Math.round(r.quality + Math.min(6, skill * 1.5)) + paceQ + briefQ, 50, 98),
       appeal: withBrief({ ...r.appeal }),
       tags: Object.keys(r.need),
-      feedback: ["試吃的人都愣住了——這就是那個「傳說中的味道」！"],
+      feedback: [`${WORKSHOP_INFO[group].tasting}的人都愣住了——這就是那個「${WORKSHOP_INFO[group].legend}」！`],
     };
   }
 
@@ -350,7 +350,7 @@ export function evaluate(category: string, picks: Picks, skill: number, discover
     if (a >= 0.08) appeal[p] = Math.min(0.45, Math.round(a * 100) / 100);
   }
   const feedback = top.slice(0, 2).map((t) => tagDefs[t]?.good ?? "").filter(Boolean);
-  if (top.length === 0) feedback.push("平淡無奇，客人大概吃過就忘了。");
+  if (top.length === 0) feedback.push(`平淡無奇，客人大概${WORKSHOP_INFO[group].consume}過就忘了。`);
   if (opts.brief) feedback.push(ratio >= 0.999 ? `完全符合「${opts.brief.title}」的期待！` : ratio >= 0.5 ? `大致符合「${opts.brief.title}」，還差一點。` : `和「${opts.brief.title}」的期待差很多。`);
 
   // 接近某個還沒發現的配方：給方向
@@ -359,7 +359,7 @@ export function evaluate(category: string, picks: Picks, skill: number, discover
   if (near?.m.weakest) clue = `隱約有種接近某個隱藏風味的感覺——${tagDefs[near.m.weakest]?.lack ?? "還差一點"}。`;
   else if (near?.m.excess) clue = `隱約有種接近某個隱藏風味的感覺——但${tagDefs[near.m.excess]?.much ?? "有個特性太過頭了"}。`;
   else if (near && near.m.broken) clue = "隱約有種接近某個隱藏風味的感覺——也許換一種手法？";
-  if (scored.some((x) => discovered.includes(x.r.id) && x.m.score >= 0.999 && !x.m.broken)) feedback.push("味道和你的招牌很像，沒什麼新意。");
+  if (scored.some((x) => discovered.includes(x.r.id) && x.m.score >= 0.999 && !x.m.broken)) feedback.push(`${WORKSHOP_INFO[group].taste}和你的招牌很像，沒什麼新意。`);
   return { ...base, outcome: "original", quality, appeal: withBrief(appeal), tags: top.slice(0, 3), feedback, clue, tips: improvementTips({ group, picks, totals, top, skill, pace: opts.pace ?? "std", brief: opts.brief, ratio, auto: !!opts.auto, quality }) };
 }
 
@@ -672,7 +672,7 @@ export function workshopTick(s: MallState, rng: Rng): void {
       if (!shop || !t.dishId) continue;
       if (shop.menu.length < menuSlots(shop.level)) {
         const r = listDish(s, shop.id, t.dishId);
-        if (r.ok) addLog(s, "info", `🍽️ 沒人處理試吃結果，「${shop.name}」自動把新作品上架了。`);
+        if (r.ok) addLog(s, "info", `🍽️ 沒人處理${WORKSHOP_INFO[CATEGORY_BY_ID[shop.category]?.group ?? "food"].tasting}結果，「${shop.name}」自動把新作品上架了。`);
       }
     }
   }
@@ -680,17 +680,20 @@ export function workshopTick(s: MallState, rng: Rng): void {
 
 // ───────── 菜單 ─────────
 
+/** 這間店的「上架清單」叫什麼：餐飲＝菜單，零售＝陳列，娛樂＝節目單，服務＝療程表 */
+const menuWord = (shop: Pick<Shop, "category">): string => WORKSHOP_INFO[CATEGORY_BY_ID[shop.category]?.group ?? "food"].menu;
+
 export function listDish(s: MallState, shopId: string, dishId: string, slotIndex?: number): GuestResult {
   const shop = s.shops.find((x) => x.id === shopId);
   const dish = s.workshop.dishes.find((d) => d.id === dishId);
   if (!shop || !dish) return { ok: false, error: "找不到這間店或這道作品" };
-  if (shop.mode !== "direct") return { ok: false, error: "出租的店由租戶決定菜單" };
+  if (shop.mode !== "direct") return { ok: false, error: `出租的店由租戶決定${menuWord(shop)}` };
   if (!dishFitsShop(dish, shop)) return { ok: false, error: dish.madeShopId && dish.madeShopId !== shop.id ? "這道作品只能在研發它的那間店上架" : "這道作品不適合這間店" };
-  if (shop.menu.some((e) => e.dishId === dishId)) return { ok: false, error: "已經在這間店的菜單上了" };
+  if (shop.menu.some((e) => e.dishId === dishId)) return { ok: false, error: `已經在這間店的${menuWord(shop)}上了` };
   const slots = menuSlots(shop.level);
   let idx = slotIndex;
   if (idx === undefined) {
-    if (shop.menu.length >= slots) return { ok: false, error: "菜單滿了，請選一道換掉" };
+    if (shop.menu.length >= slots) return { ok: false, error: `${menuWord(shop)}滿了，請選一個換掉` };
     idx = shop.menu.length;
   }
   if (!Number.isInteger(idx) || idx < 0 || idx >= slots || idx > shop.menu.length) return { ok: false, error: "欄位無效" };
@@ -712,7 +715,7 @@ export function listDish(s: MallState, shopId: string, dishId: string, slotIndex
     const reg = regId ? s.regulars.find((x) => x.id === regId) : undefined;
     if (reg?.met) {
       reg.affinity = Math.min(100, reg.affinity + REGULAR_SIGNATURE_BONUS);
-      addLog(s, "info", `💞 「${REGULAR_BY_ID[reg.id]?.name}」嚐到了那道念念不忘的味道，開心得不得了！`);
+      addLog(s, "info", `💞 「${REGULAR_BY_ID[reg.id]?.name}」${WORKSHOP_INFO[CATEGORY_BY_ID[shop.category]?.group ?? "food"].regularJoy}，開心得不得了！`);
     }
   }
   dish.listedCount++;
@@ -734,7 +737,7 @@ export function discardDish(s: MallState, dishId: string): GuestResult {
   const dish = s.workshop.dishes[i];
   if (!dish) return { ok: false, error: "找不到這道作品" };
   if (dish.signature) return { ok: false, error: "招牌不能丟掉" };
-  if (s.shops.some((x) => x.menu.some((e) => e.dishId === dishId))) return { ok: false, error: "還在菜單上，請先下架" };
+  if (s.shops.some((x) => x.menu.some((e) => e.dishId === dishId))) return { ok: false, error: "還在上架中，請先下架" };
   s.workshop.dishes.splice(i, 1);
   return { ok: true, note: `丟掉了「${dish.name}」` };
 }
@@ -742,7 +745,7 @@ export function discardDish(s: MallState, dishId: string): GuestResult {
 export function tastingAction(s: MallState, uid: string, action: "list" | "keep" | "discard", slotIndex?: number): GuestResult {
   const i = s.workshop.tastings.findIndex((t) => t.uid === uid);
   const t = s.workshop.tastings[i];
-  if (!t) return { ok: false, error: "這份試吃結果已經處理過了" };
+  if (!t) return { ok: false, error: "這份研發結果已經處理過了" };
   if (action === "list") {
     if (!t.dishId) return { ok: false, error: "沒有可以上架的成品" };
     const r = listDish(s, t.shopId, t.dishId, slotIndex);
@@ -755,7 +758,7 @@ export function tastingAction(s: MallState, uid: string, action: "list" | "keep"
     if (!r.ok) return r;
   }
   s.workshop.tastings.splice(i, 1);
-  return { ok: true, note: action === "keep" ? "收進食譜本了" : "處理好了" };
+  return { ok: true, note: action === "keep" ? "收進作品本了" : "處理好了" };
 }
 
 // ───────── 日結算 ─────────

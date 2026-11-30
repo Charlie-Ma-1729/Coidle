@@ -30,7 +30,7 @@ export const NOTIFY_CATS: NotifyCatDef[] = [
   { id: "stockout", icon: "📦", label: "店裡缺貨", hint: "直營店庫存歸零，客人買不到", group: "ops" },
   { id: "cash", icon: "💴", label: "資金見底", hint: "帳上資金變成負的", group: "ops", urgent: true },
   { id: "voice", icon: "🗣️", label: "熟客有話想說", hint: "熟客直接開口，需要你回應", group: "ops" },
-  { id: "research", icon: "🧪", label: "研發完成", hint: "有新的試吃結果等你處理", group: "progress" },
+  { id: "research", icon: "🧪", label: "研發完成", hint: "有新的研發成品（試吃／試用／試演／體驗）等你處理", group: "progress" },
   { id: "build", icon: "🏗️", label: "施工完成", hint: "新店、擴建或搬遷完工", group: "progress" },
   { id: "levelup", icon: "⭐", label: "商場升級", hint: "商場升到新等級", group: "progress" },
   { id: "report", icon: "📰", label: "每日日報", hint: "每個遊戲日結算後送一則營收摘要（最吵，建議最後再開）", group: "progress" },

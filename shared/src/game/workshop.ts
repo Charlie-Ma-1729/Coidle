@@ -16,14 +16,38 @@ export interface WorkshopInfo {
   slots: Record<SlotKind, string>;
   /** 自動命名的後綴 */
   suffix: string;
+  /** 研發完成後的「驗收」：試吃／試用／試演／體驗 */
+  tasting: string;
+  /** 上架的清單：菜單／陳列架／節目單／療程表 */
+  menu: string;
+  /** 作品收藏：食譜本／樣品簿／企劃簿／療程簿 */
+  book: string;
+  /** 研發熟練度：廚藝／眼光／企劃力／手技 */
+  skill: string;
+  /** 「傳說中的○○」 */
+  legend: string;
+  /** 客人「○○過就忘了」的動詞 */
+  consume: string;
+  /** 「○○和你的招牌很像」的名詞 */
+  taste: string;
+  /** 熟客第一次遇到自己念念不忘的作品時的反應 */
+  regularJoy: string;
 }
 
 export const WORKSHOP_INFO: Record<CategoryGroup, WorkshopInfo> = {
-  food: { name: "廚房研發", icon: "🍳", verb: "試做新菜", noun: "菜色", slots: { base: "主料", season: "調味", method: "手法", special: "特色" }, suffix: "" },
-  retail: { name: "選品工作室", icon: "🧵", verb: "打樣新品", noun: "商品", slots: { base: "素材", season: "風格", method: "工藝", special: "限定元素" }, suffix: "款" },
-  entertainment: { name: "內容製作室", icon: "🎬", verb: "企劃新內容", noun: "企劃", slots: { base: "主題", season: "內容", method: "形式", special: "加料" }, suffix: "企劃" },
-  service: { name: "服務研發室", icon: "💆", verb: "調配新療程", noun: "服務", slots: { base: "主療程", season: "輔助", method: "手法", special: "加值" }, suffix: "療程" },
+  food: { name: "廚房研發", icon: "🍳", verb: "試做新菜", noun: "菜色", slots: { base: "主料", season: "調味", method: "手法", special: "特色" }, suffix: "", tasting: "試吃", menu: "菜單", book: "食譜本", skill: "廚藝", legend: "傳說中的味道", consume: "吃", taste: "味道", regularJoy: "嚐到了那道念念不忘的味道" },
+  retail: { name: "選品工作室", icon: "🧵", verb: "打樣新品", noun: "商品", slots: { base: "素材", season: "風格", method: "工藝", special: "限定元素" }, suffix: "款", tasting: "試用", menu: "陳列", book: "樣品簿", skill: "選品", legend: "傳說中的逸品", consume: "看", taste: "風格", regularJoy: "遇上了那件念念不忘的好物" },
+  entertainment: { name: "內容製作室", icon: "🎬", verb: "企劃新內容", noun: "企劃", slots: { base: "主題", season: "內容", method: "形式", special: "加料" }, suffix: "企劃", tasting: "試演", menu: "節目單", book: "企劃簿", skill: "企劃", legend: "傳說中的神作", consume: "玩", taste: "風格", regularJoy: "玩到了那個念念不忘的內容" },
+  service: { name: "服務研發室", icon: "💆", verb: "調配新療程", noun: "服務", slots: { base: "主療程", season: "輔助", method: "手法", special: "加值" }, suffix: "療程", tasting: "體驗", menu: "療程表", book: "療程簿", skill: "手技", legend: "傳說中的手藝", consume: "體驗", taste: "手感", regularJoy: "做了那個念念不忘的療程" },
 };
+
+/** 畫面上不分業態的地方（例如工坊分頁、待辦）用的中性說法；全部店都同一類時就用那一類的 */
+const WORKSHOP_MIXED: Pick<WorkshopInfo, "tasting" | "menu" | "book" | "skill" | "noun"> = { tasting: "試作", menu: "上架品", book: "作品本", skill: "研發經驗", noun: "作品" };
+
+export function workshopWords(groups: readonly CategoryGroup[]): Pick<WorkshopInfo, "tasting" | "menu" | "book" | "skill" | "noun"> {
+  const uniq = [...new Set(groups)];
+  return uniq.length === 1 ? WORKSHOP_INFO[uniq[0]!] : WORKSHOP_MIXED;
+}
 
 export interface TagDef {
   id: string;

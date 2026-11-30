@@ -15,6 +15,7 @@ import {
   TAG_BY_ID,
   WORKSHOP_INFO,
   ZONES,
+  workshopWords,
   briefRatio,
   comboKey,
   dishFitsShop,
@@ -41,10 +42,11 @@ import { run, state } from "../store";
 export const workshopFocus = signal<string | null>(null);
 
 type Sub = "rnd" | "menu" | "book" | "notes";
-const SUBS: { id: Sub; label: string }[] = [
+/** 分頁名稱依店的業態換說法（餐飲＝菜單／食譜本，零售＝陳列／樣品簿…；混著開就用中性說法） */
+const subsFor = (w: { menu: string; book: string }): { id: Sub; label: string }[] => [
   { id: "rnd", label: "🧪 研發" },
-  { id: "menu", label: "🍽️ 菜單" },
-  { id: "book", label: "📖 食譜本" },
+  { id: "menu", label: `${w.menu === "菜單" ? "🍽️" : "🏷️"} ${w.menu}` },
+  { id: "book", label: `📖 ${w.book}` },
   { id: "notes", label: "🗒️ 筆記" },
 ];
 
@@ -114,11 +116,12 @@ function TastingCard({ s, t }: { s: PublicMallState; t: Tasting }) {
   if (!shop) return null;
   const o = OUTCOME[t.outcome];
   const full = shop.menu.length >= menuSlots(shop.level);
+  const w = WORKSHOP_INFO[CATEGORY_BY_ID[shop.category]?.group ?? "food"];
   return (
     <div class="alert cyan">
       <div class="row between">
         <h4>
-          🍴 「{shop.name}」的試吃結果
+          {w.icon} 「{shop.name}」的{w.tasting}結果
         </h4>
         <Chip tone={o.tone}>{o.label}</Chip>
       </div>
@@ -151,11 +154,11 @@ function TastingCard({ s, t }: { s: PublicMallState; t: Tasting }) {
       <div class="row">
         {dish ? (
           <>
-            <Btn small kind="primary" disabled={full} title={full ? "菜單滿了，先到上方「菜單」換掉一道" : ""} onClick={() => run({ type: "tastingAction", uid: t.uid, action: "list" }, "上架了")}>
-              上架到菜單
+            <Btn small kind="primary" disabled={full} title={full ? `${w.menu}滿了，先到上方「${w.menu}」分頁換掉一個` : ""} onClick={() => run({ type: "tastingAction", uid: t.uid, action: "list" }, "上架了")}>
+              上架到{w.menu}
             </Btn>
             <Btn small onClick={() => run({ type: "tastingAction", uid: t.uid, action: "keep" })}>
-              收進食譜本
+              收進{w.book}
             </Btn>
             {!dish.signature && (
               <Btn small onClick={() => run({ type: "tastingAction", uid: t.uid, action: "discard" })}>
@@ -281,7 +284,7 @@ function Research({ s, shop }: { s: PublicMallState; shop: Shop }) {
   }
 
   return (
-    <Card title={`${info.icon} ${info.name}`} right={<span class="small dim">廚藝經驗 {skill}</span>}>
+    <Card title={`${info.icon} ${info.name}`} right={<span class="small dim">{info.skill}經驗 {skill}</span>}>
       <div class="stack">
         <p class="small dim">
           素材的特性分數看得到，選好就即時加總。搭配沒有運氣成分：特性有一項超過 {EXCESS_TAG} 會失衡；某些特性組合會做出隱藏的招牌（線索在「筆記」）。
@@ -316,7 +319,7 @@ function Research({ s, shop }: { s: PublicMallState; shop: Shop }) {
         <TagBars group={cat.group} totals={totals} want={brief?.want} />
         {brief && chosen.length > 0 && <p class="small">🎯 達成度 {Math.round(ratio * 100)}%{ratio >= 0.999 ? "：完全符合，品質＋6" : ratio >= 0.5 ? "：大致符合，有部分加成" : "：還不夠（要過半才有加成）"}</p>}
         {overTag && <p class="small">⚠️ {TAG_BY_ID[cat.group][overTag]?.much ?? "搭配失衡"}——這樣會失敗，換掉一個素材。</p>}
-        {prev && <p class="small">⚠️ 這個組合你試過了：{OUTCOME[prev].label}。{prev === "original" ? "可以到食譜本「精進」那道作品。" : "換個搭配吧。"}</p>}
+        {prev && <p class="small">⚠️ 這個組合你試過了：{OUTCOME[prev].label}。{prev === "original" ? "可以到「{info.book}」精進那個作品。" : "換個搭配吧。"}</p>}
         <div>
           <div class="small dim">節奏</div>
           <nav class="zones">
@@ -350,9 +353,10 @@ function MenuView({ s, shop }: { s: PublicMallState; shop: Shop }) {
   const slots = menuSlots(shop.level);
   const avail = s.workshop.dishes.filter((d) => dishFitsShop(d, shop) && !shop.menu.some((e) => e.dishId === d.id));
   const [replace, setReplace] = useState<number | null>(null);
+  const wd = WORKSHOP_INFO[CATEGORY_BY_ID[shop.category]?.group ?? "food"];
   return (
     <>
-      <Card title={`🍽️ 「${shop.name}」的菜單`} right={<span class="small dim">{shop.menu.length}／{slots} 欄</span>}>
+      <Card title={`${wd.menu === "菜單" ? "🍽️" : "🏷️"} 「${shop.name}」的${wd.menu}`} right={<span class="small dim">{shop.menu.length}／{slots} 欄</span>}>
         <div class="stack">
           {Array.from({ length: slots }, (_, i) => {
             const e = shop.menu[i];
@@ -374,7 +378,7 @@ function MenuView({ s, shop }: { s: PublicMallState; shop: Shop }) {
                       下架
                     </Btn>
                     <Btn small onClick={() => setReplace(replace === i ? null : i)}>
-                      {replace === i ? "取消換菜" : "換一道"}
+                      {replace === i ? "取消更換" : "換一個"}
                     </Btn>
                   </div>
                 </div>
@@ -389,7 +393,7 @@ function MenuView({ s, shop }: { s: PublicMallState; shop: Shop }) {
       </Card>
       <Card title="可以上架的作品">
         {avail.length === 0 ? (
-          <Empty>食譜本裡沒有適合這間店的作品。到「研發」分頁試做看看吧。</Empty>
+          <Empty>{wd.book}裡沒有適合這間店的作品。到「研發」分頁做做看吧。</Empty>
         ) : (
           <div class="stack">
             {avail.map((d) => (
@@ -464,7 +468,7 @@ function BookEntry({ s, d }: { s: PublicMallState; d: Dish }) {
               <div key={x.id}>
                 <div class="row between small">
                   <span>
-                    {floorTitle(zoneOfShop(s, x))}・<b>{x.name}</b>　菜單 {x.menu.length}／{slots}
+                    {floorTitle(zoneOfShop(s, x))}・<b>{x.name}</b>　{WORKSHOP_INFO[CATEGORY_BY_ID[x.category]?.group ?? "food"].menu} {x.menu.length}／{slots}
                   </span>
                   {!full && (
                     <Btn small kind="primary" onClick={() => run({ type: "listDish", shopId: x.id, dishId: d.id }, "上架了")}>
@@ -492,10 +496,11 @@ function BookEntry({ s, d }: { s: PublicMallState; d: Dish }) {
 
 function Book({ s }: { s: PublicMallState }) {
   const dishes = s.workshop.dishes.slice().reverse();
+  const w = workshopWords(directShops(s).map((x) => CATEGORY_BY_ID[x.category]?.group ?? "food"));
   return (
-    <Card title="📖 食譜本" right={<span class="small dim">招牌 {s.workshop.discovered.length} 道</span>}>
+    <Card title={`📖 ${w.book}`} right={<span class="small dim">招牌 {s.workshop.discovered.length} 個</span>}>
       {dishes.length === 0 ? (
-        <Empty>還沒有作品。做出第一道菜之後，會收在這裡。</Empty>
+        <Empty>還沒有作品。做出第一個{w.noun}之後，會收在這裡。</Empty>
       ) : (
         <div class="stack">
           {dishes.map((d) => (
@@ -610,13 +615,14 @@ export function Workshop() {
   const allShops = directShops(s);
   const floors = floorsWithShops(s, allShops);
   const floor = floorId && floors.includes(floorId) ? floorId : floors[0];
+  const words = workshopWords(allShops.map((x) => CATEGORY_BY_ID[x.category]?.group ?? "food"));
   const shops = allShops.filter((x) => zoneOfShop(s, x) === floor);
   const shop = shops.find((x) => x.id === shopByFloor[floor ?? ""]) ?? shops[0];
   const floorBadge = (z: string): string => {
     const here = allShops.filter((x) => zoneOfShop(s, x) === z);
     const working = here.some((x) => s.workshop.jobs.some((j) => j.shopId === x.id));
     const tasting = here.some((x) => s.workshop.tastings.some((t) => t.shopId === x.id));
-    return `${working ? " ⏳" : ""}${tasting ? " 🍴" : ""}`;
+    return `${working ? " ⏳" : ""}${tasting ? " 📋" : ""}`;
   };
 
   return (
@@ -625,7 +631,7 @@ export function Workshop() {
         <TastingCard key={t.uid} s={s} t={t} />
       ))}
       <nav class="zones" aria-label="工坊">
-        {SUBS.map((x) => (
+        {subsFor(words).map((x) => (
           <button key={x.id} class={`zone-tab ${sub === x.id ? "active" : ""}`} onClick={() => setSub(x.id)}>
             {x.label}
           </button>
@@ -647,7 +653,7 @@ export function Workshop() {
             <button key={x.id} class={`zone-tab ${shop?.id === x.id ? "active" : ""}`} onClick={() => setShopByFloor({ ...shopByFloor, [floor ?? ""]: x.id })}>
               {WORKSHOP_INFO[CATEGORY_BY_ID[x.category]!.group].icon} {x.name}
               {s.workshop.jobs.some((j) => j.shopId === x.id) ? " ⏳" : ""}
-              {s.workshop.tastings.some((t) => t.shopId === x.id) ? " 🍴" : ""}
+              {s.workshop.tastings.some((t) => t.shopId === x.id) ? " 📋" : ""}
             </button>
           ))}
         </nav>

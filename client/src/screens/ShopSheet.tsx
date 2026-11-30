@@ -73,7 +73,7 @@ function MoveCard({ shop }: { shop: Shop }) {
   return (
     <Card title="🚚 搬遷">
       <div class="stack">
-        <p class="small dim">把店搬到同一層樓的另一個空店面：要付搬遷費、搬遷期間歇業；庫存、等級與菜單都會帶過去。</p>
+        <p class="small dim">把店搬到同一層樓的另一個空店面：要付搬遷費、搬遷期間歇業；庫存、等級與上架品都會帶過去。</p>
         {free.length === 0 ? (
           <p class="small dim">這一層沒有空店面可搬（先擴建或拆除重排）。</p>
         ) : (
@@ -313,7 +313,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
 
           <Card title="✨ 新鮮感" right={<span class="small dim">每遊戲日 −4</span>}>
             <div class="stack">
-              <Meter label="菜單／店面新鮮感" value={shop.freshness} hint={`${Math.round(shop.freshness)}`} />
+              <Meter label="品項／店面新鮮感" value={shop.freshness} hint={`${Math.round(shop.freshness)}`} />
               <Btn disabled={shop.freshness >= 90} onClick={() => confirmThen(`幫「${shop.name}」辦一場新鮮活動？\n費用 ${money(refreshCost)}，現在就會扣款，新鮮感會回升。`, () => run({ type: "refreshShop", shopId: shop.id }, "新鮮活動辦好了！"))}>
                 辦新鮮活動（{money(refreshCost)}）
               </Btn>

@@ -97,9 +97,9 @@ export const PROMOS: PromoDef[] = [
   },
   {
     id: "tasting",
-    name: "免費試吃",
+    name: "免費試吃・試用",
     icon: "🍡",
-    desc: "請路過的客人試吃小份。能讓店家顯得有新意，客人也更滿意。",
+    desc: "請路過的客人試吃或試用小份樣品。能讓店家顯得有新意，客人也更滿意。",
     durationTicks: 72,
     cost: 10_000,
     cooldownTicks: 288,

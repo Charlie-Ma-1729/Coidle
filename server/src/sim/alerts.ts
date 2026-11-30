@@ -1,4 +1,4 @@
-import { CATEGORY_BY_ID, EVENT_BY_ID, MID_BY_ID, INSPECTIONS, categoryHasStock, type MallState, type NotifyAlert } from "@coidle/shared";
+import { CATEGORY_BY_ID, EVENT_BY_ID, MID_BY_ID, INSPECTIONS, WORKSHOP_INFO, categoryHasStock, type MallState, type NotifyAlert } from "@coidle/shared";
 
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
 
@@ -89,12 +89,13 @@ export function deriveAlerts(before: MallState, after: MallState): NotifyAlert[]
     add({ cat: "voice", title: "🗣️ 熟客有話想說", body: v.text.slice(0, 60) }, counts);
   }
 
-  // 研發完成（新的試吃結果）
+  // 研發完成（新的驗收結果：試吃／試用／試演／體驗，依業態）
   const knownTasting = new Set(before.workshop.tastings.map((t) => t.uid));
   for (const t of after.workshop.tastings) {
     if (knownTasting.has(t.uid)) continue;
     const shop = after.shops.find((x) => x.id === t.shopId);
-    add({ cat: "research", title: `🧪 「${shop?.name ?? "工坊"}」研發完成`, body: "試吃結果出來了，來決定要不要上架。" }, counts);
+    const group = (shop && CATEGORY_BY_ID[shop.category]?.group) || "food";
+    add({ cat: "research", title: `🧪 「${shop?.name ?? "工坊"}」研發完成`, body: `${WORKSHOP_INFO[group].tasting}結果出來了，來決定要不要上架。` }, counts);
   }
 
   // 施工完成：原本在施工、現在不在了，而且店面確實出現／升級了

@@ -5,6 +5,7 @@
  */
 import {
   CATEGORY_BY_ID,
+  workshopWords,
   EVENT_BY_ID,
   FAMILY_ORDER,
   MID_BY_ID,
@@ -201,7 +202,7 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
     add({ id: `rndmid:${j.uid}`, severity: "decision", icon: "event", title: `${ev?.icon ?? "🧪"} 研發出狀況：${ev?.title ?? "需要你決定"}`, detail: `「${shop?.name ?? "工坊"}」的研發要你選處理方式，沒處理就照預設。`, cta: "去處理", target: { kind: "hub", hub: "develop", tab: "workshop" } });
   }
   if (s.workshop.tastings.length > 0) {
-    add({ id: "tastings", severity: "decision", icon: "event", title: `有 ${s.workshop.tastings.length} 道試做結果等你決定`, detail: "要上架、留著還是丟掉。", cta: "去看看", target: { kind: "hub", hub: "develop", tab: "workshop" } });
+    add({ id: "tastings", severity: "decision", icon: "event", title: `有 ${s.workshop.tastings.length} 份${workshopWords(s.workshop.tastings.map((t) => CATEGORY_BY_ID[s.shops.find((x) => x.id === t.shopId)?.category ?? "ramen"]?.group ?? "food")).tasting}結果等你決定`, detail: "要上架、留著還是丟掉。", cta: "去看看", target: { kind: "hub", hub: "develop", tab: "workshop" } });
   }
   const te = s.meta.team.event;
   if (te && userId !== undefined && userId !== null && !te.contributions.some((c) => c.actorId === String(userId))) {

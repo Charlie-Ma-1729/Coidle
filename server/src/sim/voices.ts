@@ -95,7 +95,7 @@ export function resolveVoice(s: MallState, uid: string, optionId: string): Voice
       break;
     case "stale":
       if (shop) shop.freshness = Math.min(100, shop.freshness + 10);
-      detail = "菜單與擺設小改版。";
+      detail = "品項與擺設小改版。";
       break;
     case "wish":
       if (!reg.knowsPrefs) reg.knowsPrefs = true;
