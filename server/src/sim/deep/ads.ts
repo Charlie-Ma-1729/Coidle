@@ -53,7 +53,6 @@ import {
   placementMax,
   rateOf,
   saturation,
-  stageOf,
   totalNoise,
   weatherMult,
   type AdContract,
@@ -64,6 +63,21 @@ import {
   type AdsPlacement,
   type AdsPlacementId,
 } from "../../../../shared/src/game/deep/adsData";
+import {
+  ACHIEVEMENTS,
+  ACH_REP,
+  ACH_SCORE,
+  DAILY_GOALS,
+  GOAL_BY_ID,
+  HIST_DAYS,
+  MAX_STAGE,
+  STAGE_FEE,
+  TECH_BY_ID,
+  WEEKLY_GOALS,
+  researchBlock,
+  techFx,
+} from "../../../../shared/src/game/deep/adsGrowth";
+import { AD_STAGES, noiseLimit } from "../../../../shared/src/game/deep/adsData";
 import { createRng, hash32 } from "../rng";
 import { credit, pay, walletOf } from "../wallet";
 import type { DeepSim } from "./index";
@@ -258,9 +272,25 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
   const econ = adEconomy(day);
   const cal = calendarDay(day);
   const quietMult = a.policy?.quiet ? 0.92 : 1;
-  a.stage = Math.max(a.stage, stageOf(a.score, c.level));
+  const fx = techFx(a);
+  const st = (a.st ??= {});
+  st.since ??= day;
+  const wm = (p: AdsPlacement): number => {
+    const m = weatherMult(p, rain, storm);
+    return p.outdoor && m < 1 ? Math.min(1, m * fx.weatherBoost) : m;
+  };
+  const kio = (p: AdsPlacement): number => (p.id === "kiosk" ? fx.kioskImps : 1);
+  if (a.research && a.research.doneDay <= day) {
+    const t = TECH_BY_ID[a.research.id];
+    if (t) {
+      (a.tech ??= []).push(t.id);
+      note(a, day, `${t.icon} 技術「${t.name}」研發完成。`);
+    }
+    delete a.research;
+  }
 
   // 0. 逾時的事件採預設
+  if (a.event && a.event.deadline <= day) st.timeoutDay = day;
   if (a.event && a.event.deadline <= day) resolveEvent(s, v, a, AD_EVENT_BY_ID[a.event.id]?.defaultOption ?? "", day, true);
   if (a.event && !AD_EVENT_BY_ID[a.event.id]) delete a.event;
 
@@ -290,7 +320,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     for (const p of PLACEMENTS) {
       const n = (x.alloc[p.id] ?? 0) * scale(p.id);
       if (n <= 0) continue;
-      imp += n * boardImpressions(p, groups, passers) * share * weatherMult(p, rain, storm) * quietMult;
+      imp += n * boardImpressions(p, groups, passers) * share * wm(p) * kio(p) * quietMult;
       boardsUsed += n * share;
       if (isImageObjective(x.objective)) imageBoards += n * share;
     }
@@ -307,21 +337,28 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     const free = Math.max(0, boardCount(a, v.assets, l.type) - (slotUse[l.type]?.[2] ?? 0));
     const n = Math.min(l.n, free);
     const rng = createRng(hash32(hash32(s.seed ^ (ADS_SALT + 3), day), strHash(l.id)));
-    const ref = (boardImpressions(p, groups, passers) * 0.32 * weatherMult(p, rain, storm) / 1000) * p.cpm * ADS_TUNE.cpmScale * (cal.offDay ? 1.25 : 1) * Math.pow(econ, 0.8);
+    const ref = (boardImpressions(p, groups, passers) * 0.32 * wm(p) / 1000) * p.cpm * ADS_TUNE.cpmScale * (cal.offDay ? 1.25 : 1) * Math.pow(econ, 0.8);
     const bids = Array.from({ length: rng.poisson(2.2 * econ * (cal.offDay ? 1.4 : 1)) }, () => ref * (0.8 + 0.6 * rng.next())).sort((x, y) => y - x);
     const winners = bids.filter((b) => b >= l.reserve).slice(0, n);
     if (winners.length > 0) {
       const price = Math.max(l.reserve, bids[winners.length] ?? l.reserve);
       aucRev += winners.length * price;
+      if (price / Math.max(1, ref) > (st.aucRatioDay === day ? st.aucRatio ?? 0 : 0)) {
+        st.aucRatioDay = day;
+        st.aucRatio = price / Math.max(1, ref);
+      }
       aucSold += winners.length;
-      const imp = winners.length * boardImpressions(p, groups, passers) * 0.32 * weatherMult(p, rain, storm) * quietMult;
+      const imp = winners.length * boardImpressions(p, groups, passers) * 0.32 * wm(p) * quietMult;
       totalImps += imp;
       if (isImageObjective("awareness")) imageBoards += winners.length * 0.32;
       boardsUsed += winners.length * 0.32;
       slotUse[l.type] ??= [0, 0, 0];
       slotUse[l.type]![2]! += winners.length;
       note(a, day, `${p.name}的晚檔拍賣成交 ${winners.length} 面，每面 ${money(price)}。`);
-    } else note(a, day, `${p.name}的晚檔拍賣流標。`);
+    } else {
+      st.unsoldDay = day;
+      note(a, day, `${p.name}的晚檔拍賣流標。`);
+    }
   }
   if (a.auction) a.auction = a.auction.filter((l) => l.day > day);
 
@@ -336,8 +373,8 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     const free = used.reduce((t, u, i) => t + Math.max(0, own - u) * SLOTS[i]!.share, 0);
     freeUnits += free;
     if (rem?.on && a.stage >= CPM_MIN_STAGE) {
-      const imp = free * boardImpressions(p, groups, passers) * weatherMult(p, rain, storm) * quietMult;
-      remRev += (imp / 1000) * p.cpm * ADS_TUNE.cpmScale * Math.min(0.5, Math.max(0.3, rem.floor));
+      const imp = free * boardImpressions(p, groups, passers) * wm(p) * kio(p) * quietMult;
+      remRev += (imp / 1000) * p.cpm * ADS_TUNE.cpmScale * Math.min(0.5, Math.max(0.3, rem.floor) * fx.remnant);
       totalImps += imp;
     }
   }
@@ -355,7 +392,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     const imp = impOf.get(x.id) ?? 0;
     let rev: number;
     if (x.billing === "cpm") {
-      rev = (Math.min(imp, x.guaranteed * ADS_TUNE.guaranteeCap) / 1000) * x.cpm * satf;
+      rev = (Math.min(imp, x.guaranteed * ADS_TUNE.guaranteeCap) / 1000) * x.cpm * satf * fx.cpmRev;
       x.owed = Math.max(0, x.owed + Math.max(0, x.guaranteed - imp) - Math.max(0, imp - x.guaranteed));
       guaranteedTotal += x.guaranteed;
     } else {
@@ -372,27 +409,27 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     let qBonus = 0;
     if (x.cr) {
       const kind = CREATIVE_BY_ID[x.cr.kind];
-      x.cr.fatigue = fatigueNext(x.cr.fatigue, visitors > 0 ? imp / visitors : 0, kind?.fatigue ?? 1);
+      x.cr.fatigue = fatigueNext(x.cr.fatigue, visitors > 0 ? imp / visitors : 0, (kind?.fatigue ?? 1) * fx.fatigue);
       fatDrag = 18 * fatigueEffect(x.cr.fatigue);
-      qBonus = (x.cr.q - 1) * 40;
+      qBonus = (x.cr.q + fx.qAdd - 1) * 40;
       if (day - x.cr.since > 14) fatDrag += 5;
       fatSum += x.cr.fatigue;
       fatN++;
     }
     // 滿意度：交付率、價格感、曝光飽和、素材
     const perf = x.expected > 0 ? imp / x.expected : 1;
-    const target = Math.min(100, Math.max(0, 75 + (Math.min(perf, 1.1) - 1) * 80 - (1 - satf) * 40 - Math.max(0, (x.counter ?? 1) - 1.2) * 60 - fatDrag + qBonus));
+    const target = Math.min(100, Math.max(0, 75 + (Math.min(perf, 1.1) - 1) * 80 - (1 - satf) * 40 - Math.max(0, (x.counter ?? 1) - 1.2) * 60 - fatDrag + qBonus + fx.satAdd));
     x.sat += (target - x.sat) * 0.25;
     x.lowDays = x.sat < LOW_SAT ? x.lowDays + 1 : 0;
     x.paid += rev;
   }
   const activeLines = [...lines];
   const lm = (line: string): number => lineMult(v, line, activeLines);
-  const gross = retailGross * lm("retail") + imageGross * lm("premium") + aucRev + remRev;
+  const gross = retailGross * lm("retail") + imageGross * lm("premium") * fx.imageRev + aucRev + remRev;
 
   // 3. 嫌吵、成本
   const noise = totalNoise(a, v.assets);
-  const opCost = PLACEMENTS.reduce((t, p) => t + boardCount(a, v.assets, p.id) * ADS_TUNE.opCost * p.opMult, 0);
+  const opCost = PLACEMENTS.reduce((t, p) => t + boardCount(a, v.assets, p.id) * ADS_TUNE.opCost * p.opMult, 0) * fx.opCost;
   const cost = opCost + (v.assets.studio ?? 0) * ADS_TUNE.studioCost + multiLineFee(activeLines, gross);
 
   // 4. 媒體分、口碑、狀態
@@ -442,6 +479,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
       if (evRng.next() < p) {
         const tag = tags[evRng.int(0, tags.length - 1)]!;
         a.event = { id: REG_EVENT[tag], deadline: day + AD_EVENT_DAYS, contractId: x.id };
+        st.violDay = day;
         note(a, day, `${AD_EVENT_BY_ID[a.event.id]!.icon} ${nameOf(x.advertiser)} 的素材出了問題：${AD_EVENT_BY_ID[a.event.id]!.title}。`);
         break;
       }
@@ -481,6 +519,8 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     taken.add(ad.entity);
   }
 
+  growthTail(s, v, key, a, day, { rev: gross, cost, imps: totalImps, boardsUsed, active, impOf, storm, shops: c.shops });
+
   return {
     day,
     revenue: r(gross),
@@ -500,6 +540,104 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
       fat: fatN > 0 ? Math.round((fatSum / fatN) * 100) / 100 : 0,
     },
   };
+}
+
+interface TailInfo {
+  rev: number;
+  cost: number;
+  imps: number;
+  boardsUsed: number;
+  active: AdContract[];
+  impOf: Map<string, number>;
+  storm: number;
+  shops: number;
+}
+
+/** 每日收尾：報表、目標、成就（都只給媒體分與口碑，不給現金，避免變成資金出口） */
+function growthTail(s: MallState, v: GState, key: string, a: AdsDeep, day: number, t: TailInfo): void {
+  const st = (a.st ??= {});
+  const owned = PLACEMENTS.reduce((n, p) => n + boardCount(a, v.assets, p.id), 0);
+  const fill = owned > 0 ? Math.min(1, t.boardsUsed / owned) : 0;
+  const csat = t.active.length > 0 ? t.active.reduce((n, x) => n + x.sat, 0) / t.active.length : 0;
+  const hist = (a.hist ??= []);
+  hist.push({ day, rev: r(t.rev), cost: r(t.cost), imp: r(t.imps), fill: Math.round(fill * 100) / 100, sat: a.sat ?? 1, csat: Math.round(csat) });
+  if (hist.length > HIST_DAYS) hist.splice(0, hist.length - HIST_DAYS);
+
+  const guars = t.active.filter((x) => x.billing === "cpm" && x.guaranteed > 0);
+  const guarMet = guars.length > 0 && guars.every((x) => (t.impOf.get(x.id) ?? 0) >= x.guaranteed);
+  const g = (a.goals ??= { day: -1, ids: [], done: [], week: -1, wids: [], wdone: [] });
+  const pick = (pool: { id: string }[], n: number, salt: number): string[] => {
+    const rng = createRng(hash32(hash32(s.seed ^ (ADS_SALT + salt), day), strHash(key)));
+    const bag = pool.map((x) => x.id);
+    const out: string[] = [];
+    while (out.length < n && bag.length > 0) out.push(bag.splice(rng.int(0, bag.length - 1), 1)[0]!);
+    return out;
+  };
+  if (g.day !== day) {
+    g.day = day;
+    g.ids = pick(DAILY_GOALS, 3, 11);
+    g.done = [];
+  }
+  const wk = Math.floor(day / 7);
+  if (g.week !== wk) {
+    g.week = wk;
+    g.wids = pick(WEEKLY_GOALS, 2, 12);
+    g.wdone = [];
+  }
+  const award = (id: string, done: string[]): void => {
+    if (done.includes(id)) return;
+    done.push(id);
+    const goal = GOAL_BY_ID[id]!;
+    a.score += goal.score;
+    a.rep = Math.min(100, a.rep + 0.05);
+    st.goalsDone = (st.goalsDone ?? 0) + 1;
+  };
+  const daily: Record<string, boolean> = {
+    d_guar: guarMet,
+    d_sign: st.signDay === day,
+    d_fresh: t.active.length > 0 && t.active.every((x) => (x.cr?.fatigue ?? 0) < 0.8),
+    d_quiet: (a.clutter ?? 0) <= noiseLimit(t.shops),
+    d_event: st.timeoutDay !== day,
+    d_auction: st.aucRatioDay === day && (st.aucRatio ?? 0) >= 1.2,
+  };
+  for (const id of g.ids) if (daily[id]) award(id, g.done);
+  if (day % 7 === 6) {
+    const wkStart = wk * 7;
+    const closedWk = a.closed.filter((x) => x.endDay >= wkStart);
+    const last7 = hist.slice(-7);
+    const weekly: Record<string, boolean> = {
+      w_sat: closedWk.length > 0 && closedWk.reduce((n, x) => n + x.sat, 0) / closedWk.length >= 70,
+      w_fill: last7.length > 0 && last7.reduce((n, x) => n + x.fill, 0) / last7.length >= 0.75,
+      w_clean: (st.violDay ?? -1) < wkStart,
+      w_auction: (st.unsoldDay ?? -1) < wkStart,
+    };
+    for (const id of g.wids) if (weekly[id]) award(id, g.wdone);
+  }
+
+  // 成就
+  const ach = (a.ach ??= {});
+  const nationals = new Set(t.active.filter((x) => ADVERTISER_BY_ENTITY[x.advertiser]?.tier === "national").map((x) => x.advertiser)).size;
+  const cond: Record<string, boolean> = {
+    first: a.closed.length > 0,
+    imp1m: a.imps >= 1_000_000,
+    imp10m: a.imps >= 10_000_000,
+    imp100m: a.imps >= 100_000_000,
+    full: owned >= 6 && fill >= 0.999,
+    auc2x: st.aucRatioDay === day && (st.aucRatio ?? 0) >= 2,
+    clean84: day - Math.max(st.violDay ?? -1, (st.since ?? day) - 1) >= 84,
+    nat8: nationals >= 8,
+    storm: t.storm >= 6 && guarMet,
+    rep75: a.rep >= 75,
+    m5: a.stage >= MAX_STAGE,
+    tech12: (a.tech?.length ?? 0) >= 12,
+  };
+  for (const x of ACHIEVEMENTS) {
+    if (ach[x.id] !== undefined || !cond[x.id]) continue;
+    ach[x.id] = day;
+    a.score += ACH_SCORE;
+    a.rep = Math.min(100, a.rep + ACH_REP);
+    note(a, day, `${x.icon} 成就「${x.name}」達成（媒體分 +${ACH_SCORE}、口碑 +${ACH_REP}）。`);
+  }
 }
 
 const sanitizeAlloc = (raw: unknown): Partial<Record<AdsPlacementId, number>> | string => {
@@ -535,6 +673,34 @@ export const adsSim: DeepSim = {
     const lead = (): AdLead | undefined => a.leads.find((l) => l.id === String(args.leadId));
     const contract = (): AdContract | undefined => a.contracts.find((x) => x.id === String(args.contractId));
     switch (action) {
+      case "advance": {
+        const n = a.stage + 1;
+        const spec = AD_STAGES.find((x) => x.n === n);
+        if (!spec || n > MAX_STAGE) return "已經是最高階了";
+        if (a.score < spec.score) return `媒體分要 ${spec.score}（現在 ${Math.floor(a.score)}）`;
+        if (s.level < spec.level) return `商場要 Lv.${spec.level}`;
+        const fee = STAGE_FEE[n] ?? 0;
+        if (walletOf(s, v) < fee) return `資金不足（升階費 ${money(fee)}）`;
+        pay(s, v, fee);
+        s.today.fixed += fee;
+        v.profit -= fee;
+        a.stage = n;
+        note(a, day, `升到媒體網第 ${n} 階「${spec.name}」，付升階費 ${money(fee)}。`);
+        return null;
+      }
+      case "research": {
+        const id = String(args.id);
+        const why = researchBlock(a, id, day);
+        if (why) return why;
+        const t = TECH_BY_ID[id]!;
+        if (walletOf(s, v) < t.cost) return `資金不足（研發費 ${money(t.cost)}）`;
+        pay(s, v, t.cost);
+        s.today.fixed += t.cost;
+        v.profit -= t.cost;
+        a.research = { id, doneDay: day + t.days };
+        note(a, day, `${t.icon} 開始研發「${t.name}」（${t.days} 天，${money(t.cost)}）。`);
+        return null;
+      }
       case "setBoard": {
         const id = String(args.type);
         if (!isPlacementId(id) || id === "screens") return "這種版位請在資產列買賣";
@@ -636,7 +802,7 @@ export const adsSim: DeepSim = {
         if (!x?.cr) return "沒有這份合約的素材";
         if (x.sat < 40) return "客戶太不滿意，不同意換版";
         const kind = CREATIVE_BY_ID[x.cr.kind]!;
-        const cost = Math.round(kind.cost * 0.5);
+        const cost = Math.round(kind.cost * 0.5 * techFx(a).refreshCost);
         if (walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
         pay(s, v, cost);
         s.today.fixed += cost;
@@ -680,6 +846,7 @@ export const adsSim: DeepSim = {
         const q = quoteAlloc(a, v, alloc, groups, passers, image, mult, a.sat ?? 1, mask);
         const cap = Math.round(l.budget * priceFactor(q.rateAvg) * mult * Math.max(0.4, maskShare(mask) / 0.8));
         const fee = Math.min(Math.round(q.flat), cap);
+        (a.st ??= {}).signDay = day;
         const id = `C${a.nextId++}`;
         const u = unit(hash32(hash32(s.seed ^ (ADS_SALT + 9), day), strHash(id)));
         const [q0, q1] = kind.q;

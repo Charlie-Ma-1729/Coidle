@@ -332,6 +332,13 @@ export interface AdsDeep {
   policy?: { quiet?: boolean; remnant?: { on: boolean; floor: number } };
   /** 待處理的廣告事業事件（第二期；和規格殼的 v.event 各自獨立） */
   event?: { id: string; deadline: number; contractId?: string };
+  /** 第三期：已研發的技術、研發中的項目、逐日報表、目標、成就（成就值＝達成日）、統計 */
+  tech?: string[];
+  research?: { id: string; doneDay: number };
+  hist?: { day: number; rev: number; cost: number; imp: number; fill: number; sat: number; csat: number }[];
+  goals?: { day: number; ids: string[]; done: string[]; week: number; wids: string[]; wdone: string[] };
+  ach?: Record<string, number>;
+  st?: { since?: number; signDay?: number; violDay?: number; timeoutDay?: number; unsoldDay?: number; aucRatioDay?: number; aucRatio?: number; wkSat?: number[]; wkFill?: number[]; goalsDone?: number };
 }
 
 export interface AdAuction {
@@ -346,7 +353,7 @@ export const emptyAds = (day: number): AdsDeep => ({ v: 1, stage: 1, score: 0, r
 export const rateOf = (a: AdsDeep, id: AdsPlacementId): number => Math.min(1.5, Math.max(0.7, a.rate[id] ?? 1));
 /** 某種版位現有幾面（screens 在 v.assets） */
 export const boardCount = (a: AdsDeep, assets: Record<string, number>, id: AdsPlacementId): number => (id === "screens" ? assets.screens ?? 0 : a.boards[id] ?? 0);
-export const totalNoise = (a: AdsDeep, assets: Record<string, number>): number => PLACEMENTS.reduce((t, p) => t + boardCount(a, assets, p.id) * p.noise, 0) * (a.policy?.quiet ? 0.85 : 1);
+export const totalNoise = (a: AdsDeep, assets: Record<string, number>): number => PLACEMENTS.reduce((t, p) => t + boardCount(a, assets, p.id) * p.noise, 0) * (a.policy?.quiet ? 0.85 : 1) * (a.tech?.includes("autodim") ? 0.85 : 1);
 export const allocTotal = (alloc: Partial<Record<AdsPlacementId, number>>): number => Object.values(alloc).reduce<number>((t, n) => t + (n ?? 0), 0);
 
 export const REP_LEVELS = [
