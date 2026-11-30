@@ -149,11 +149,11 @@ export function RealShopPanel(props: {
         {stale && (
           <div class="st-tip">
             <span>
-              <b>菜單太老氣</b>，客人覺得沒新鮮感（{Math.round(shop.freshness)}）。
+              <b>太老氣了</b>，客人覺得沒新鮮感（{Math.round(shop.freshness)}）。
             </span>
             <div class="st-row">
-              <button class="st-btn" disabled={busy.value || s.funds < refreshCost} onClick={() => confirmThen(`幫「${shop.name}」換新菜單？\n費用 ${money(refreshCost)}，現在就會扣款，新鮮感會回升。`, () => run({ type: "refreshShop", shopId: shop.id }, "推出新菜單！"))}>
-                換新菜單（{money(refreshCost)}）
+              <button class="st-btn" disabled={busy.value || s.funds < refreshCost} onClick={() => confirmThen(`幫「${shop.name}」辦一場新鮮活動？\n費用 ${money(refreshCost)}，現在就會扣款，新鮮感會回升。`, () => run({ type: "refreshShop", shopId: shop.id }, "新鮮活動辦好了！"))}>
+                辦新鮮活動（{money(refreshCost)}）
               </button>
               <button
                 class="st-btn"
@@ -228,9 +228,13 @@ export function RealShopPanel(props: {
         )}
 
         <div class="st-cta">
-          <button class="st-btn" disabled={busy.value || shop.level >= MAX_SHOP_LEVEL || upgrading || s.funds < upgradeCost} onClick={() => confirmThen(`把「${shop.name}」翻新升級到 Lv.${shop.level + 1}？\n費用 ${money(upgradeCost)}，現在就會扣款；施工${gameDuration(UPGRADE_TICKS)}，店內人事成本也會增加。`, () => run({ type: "upgradeShop", shopId: shop.id }, "開始翻新"))}>
-            {shop.level >= MAX_SHOP_LEVEL ? "已達最高等級" : upgrading ? "翻新中…" : `升級到 Lv.${shop.level + 1}（${money(upgradeCost)}）`}
-          </button>
+          {shop.mode === "lease" && shop.tenant ? (
+            <p class="st-hint">出租的店由租戶自己升級（客人連續幾天超過容量，簽約租戶還要滿意度夠、租約還有一段時間，租戶就會自己出錢翻新）。{upgrading ? "目前正在翻新中。" : ""}</p>
+          ) : (
+            <button class="st-btn" disabled={busy.value || shop.level >= MAX_SHOP_LEVEL || upgrading || s.funds < upgradeCost} onClick={() => confirmThen(`把「${shop.name}」翻新升級到 Lv.${shop.level + 1}？\n費用 ${money(upgradeCost)}，現在就會扣款；施工${gameDuration(UPGRADE_TICKS)}，店內人事成本也會增加。`, () => run({ type: "upgradeShop", shopId: shop.id }, "開始翻新"))}>
+              {shop.level >= MAX_SHOP_LEVEL ? "已達最高等級" : upgrading ? "翻新中…" : `升級到 Lv.${shop.level + 1}（${money(upgradeCost)}）`}
+            </button>
+          )}
           <div class="st-row">
             <button class="st-btn" onClick={() => props.openSheet(shop.id)}>
               補貨規則與更多設定

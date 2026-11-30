@@ -216,7 +216,7 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
     case "moveShop":
       return `${actor} 讓「${shopName(cmd.shopId)}」開始搬遷`;
     case "refreshShop":
-      return `${actor} 幫「${shopName(cmd.shopId)}」換了新菜單`;
+      return `${actor} 幫「${shopName(cmd.shopId)}」辦了一場新鮮活動`;
     case "resolveEvent":
       return `${actor} 處理了一個待決事件`;
     case "resolveAllDefault":

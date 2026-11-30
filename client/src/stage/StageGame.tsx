@@ -20,8 +20,8 @@ import { facilitySpec } from "./facilityspec";
 import { BuildSheet } from "../screens/BuildSheet";
 import { ShopSheet } from "../screens/ShopSheet";
 import { PersonalHost } from "../screens/Personal";
-import { invites, leaveMall, mallId, openPersonal, personalPage, worldFocus, mallInfo, myMalls, noShares, online, refreshInvites, refreshMallInfo, run, setClock, spectating, state, user } from "../store";
-import { timeFlow, useLiveMinute } from "../serverTime";
+import { invites, leaveMall, mallId, openPersonal, personalPage, worldFocus, mallInfo, myMalls, noShares, online, refreshInvites, refreshMallInfo, run, setClock, spectating, state, toast, user } from "../store";
+import { shownSpeed, speedLocked, timeFlow, useLiveMinute } from "../serverTime";
 import { locateShop, toStageModel } from "./adapter";
 import type { AttentionItem, HubId } from "./model";
 import { useStage } from "./useStage";
@@ -215,8 +215,9 @@ function StageGameInner() {
         speeds={SPEEDS}
         speed={paused ? 0 : 1}
         onSpeed={(id) => void setClock({ paused: id === 0 }, id === 0 ? "時間已暫停" : "時間繼續")}
-        speedName={`${(s.clock.lag ?? 0) > 12 ? "⏩ " : ""}${presetOfSpeed(s.clock.speed).mult}×`}
+        speedName={`${(s.clock.lag ?? 0) > 12 ? "⏩ " : ""}${presetOfSpeed(shownSpeed(s)).mult}×`}
         onCycleSpeed={() => {
+          if (speedLocked(s)) return toast("已追上伺服器時間，追趕速度固定 1×");
           const cur = presetOfSpeed(s.clock.speed);
           const next = SPEED_PRESETS[(SPEED_PRESETS.findIndex((p) => p.id === cur.id) + 1) % SPEED_PRESETS.length]!;
           void setClock({ speed: next.id }, `追趕速度：${next.name}`);

@@ -124,7 +124,7 @@ export interface Shop {
   category: CategoryId;
   name: string;
   level: number;
-  /** 新鮮感 0–100：會隨時間退流行，需要換菜單／做活動補回 */
+  /** 新鮮感 0–100：會隨時間退流行，需要辦新鮮活動或研發新品補回 */
   freshness: number;
   /** direct＝直營（賺全部營收）；lease＝出租（收租金＋抽成） */
   mode: "direct" | "lease";

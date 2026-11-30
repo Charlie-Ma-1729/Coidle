@@ -56,7 +56,7 @@ export class PushService implements Notifier {
     const byUser = new Map<number, typeof subs>();
     for (const s of subs) byUser.set(s.userId, [...(byUser.get(s.userId) ?? []), s]);
     for (const [userId, list] of byUser) {
-      const prefs = this.repo.notifyPrefs(userId);
+      const prefs = this.repo.notifyPrefs(userId, mallId);
       const mine = alerts.filter((a) => prefs.cats[a.cat] === true);
       if (mine.length === 0) continue;
       const urgent = mine.filter((a) => NOTIFY_CAT_BY_ID[a.cat].urgent);

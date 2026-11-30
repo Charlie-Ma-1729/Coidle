@@ -314,17 +314,17 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
           <Card title="✨ 新鮮感" right={<span class="small dim">每遊戲日 −4</span>}>
             <div class="stack">
               <Meter label="菜單／店面新鮮感" value={shop.freshness} hint={`${Math.round(shop.freshness)}`} />
-              <Btn disabled={shop.freshness >= 90} onClick={() => confirmThen(`幫「${shop.name}」換新菜單／辦活動？\n費用 ${money(refreshCost)}，現在就會扣款，新鮮感會回升。`, () => run({ type: "refreshShop", shopId: shop.id }, "推出新菜單！"))}>
-                換新菜單／辦活動（{money(refreshCost)}）
+              <Btn disabled={shop.freshness >= 90} onClick={() => confirmThen(`幫「${shop.name}」辦一場新鮮活動？\n費用 ${money(refreshCost)}，現在就會扣款，新鮮感會回升。`, () => run({ type: "refreshShop", shopId: shop.id }, "新鮮活動辦好了！"))}>
+                辦新鮮活動（{money(refreshCost)}）
               </Btn>
             </div>
           </Card>
         </>
       )}
 
-      {shop.mode === "lease" && shop.tenant && !shop.tenant.own ? (
+      {shop.mode === "lease" && shop.tenant ? (
         <Card title="🔨 翻新升級">
-          <p class="small dim">這是簽約租戶的店，升級由租戶自己決定：客人連續幾天超過容量、滿意度夠、租約還有一段時間時，租戶會自己出錢翻新（Lv.{shop.level}{shop.level >= MAX_SHOP_LEVEL ? "，已達最高等級" : ""}），每日租金會跟著調高。</p>
+          <p class="small dim">這是出租的店，升級由租戶自己決定：客人連續幾天超過容量（簽約租戶還要滿意度夠、租約還有一段時間）時，租戶會自己出錢翻新（Lv.{shop.level}{shop.level >= MAX_SHOP_LEVEL ? "，已達最高等級" : ""}），每日租金會跟著調高。</p>
         </Card>
       ) : (
       <Card title="🔨 翻新升級">

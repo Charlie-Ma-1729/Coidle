@@ -136,7 +136,7 @@ describe("buildAttention", () => {
     expect(items.find((i) => i.id === "inbox:i2")!.severity).toBe("decision");
   });
 
-  it("菜單太老氣的直營店 → 需要你決定；髒與設備舊也會提醒", () => {
+  it("太老氣的直營店 → 需要你決定；髒與設備舊也會提醒", () => {
     let id = "";
     const items = buildAttention(
       stateAt(0, (s) => {

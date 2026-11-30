@@ -518,6 +518,18 @@ export const MIGRATIONS: string[] = [
     updated_at INTEGER NOT NULL
   );
   `,
+  // 通知設定改成「每位玩家 × 每座商場」各自一份；舊的帳號層級設定複製給他目前所在的每座商場
+  `
+  CREATE TABLE notify_prefs_mall (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    mall_id INTEGER NOT NULL REFERENCES malls(id) ON DELETE CASCADE,
+    prefs TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, mall_id)
+  );
+  INSERT INTO notify_prefs_mall (user_id, mall_id, prefs, updated_at)
+    SELECT n.user_id, m.mall_id, n.prefs, n.updated_at FROM notify_prefs n JOIN memberships m ON m.user_id = n.user_id;
+  `,
 ];
 
 export function openDb(path: string): Db {

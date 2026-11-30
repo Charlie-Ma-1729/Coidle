@@ -47,7 +47,7 @@ export function buildReport(s: MallState): DailyReport {
     if ((sh.priceWalks ?? 0) >= 5) notes.push(`「${sh.name}」標價太高，${sh.priceWalks} 組客人看了價格就走。`);
   }
   for (const sh of s.shops) {
-    if (sh.mode === "direct" && sh.freshness < 50) notes.push(`「${sh.name}」的菜單有點老氣了，客人覺得沒新鮮感。`);
+    if (sh.mode === "direct" && sh.freshness < 50) notes.push(`「${sh.name}」有點老氣了，客人覺得沒新鮮感，可以辦場新鮮活動。`);
   }
   const dl = s.localRep - d.startIndex.localRep;
   const dt = s.touristHeat - d.startIndex.touristHeat;

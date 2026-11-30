@@ -3,7 +3,7 @@ import { NOTIFY_CATS, NOTIFY_GROUPS, type NotifyGroup, type NotifyPrefs } from "
 import { Btn, Card, Chip } from "./ui";
 import { request } from "../api";
 import { disablePush, enablePush, pushOn, pushPermission, pushSupported, refreshPushState } from "../pwa";
-import { errMsg, toast } from "../store";
+import { errMsg, mallId, mallInfo, toast } from "../store";
 
 interface PrefsResp {
   prefs: NotifyPrefs;
@@ -26,7 +26,7 @@ export function NotifyCard() {
   const load = async () => {
     try {
       await refreshPushState();
-      setData(await request<PrefsResp>("GET", "/api/notify/prefs"));
+      setData(await request<PrefsResp>("GET", `/api/malls/${mallId.value}/notify/prefs`));
     } catch (e) {
       toast(errMsg(e), "error");
     }
@@ -39,7 +39,7 @@ export function NotifyCard() {
     if (!data) return;
     setData({ ...data, prefs: { cats } }); // 先更新畫面，失敗再還原
     try {
-      const r = await request<{ prefs: NotifyPrefs }>("PUT", "/api/notify/prefs", { cats });
+      const r = await request<{ prefs: NotifyPrefs }>("PUT", `/api/malls/${mallId.value}/notify/prefs`, { cats });
       setData((d) => (d ? { ...d, prefs: r.prefs } : d));
     } catch (e) {
       toast(errMsg(e), "error");
@@ -82,9 +82,11 @@ export function NotifyCard() {
   const groups = Object.keys(NOTIFY_GROUPS) as NotifyGroup[];
 
   return (
-    <Card title="🔔 通知設定" right={<Chip tone={onCount > 0 && pushOn.value ? "green" : "dim"}>{onCount > 0 ? `已開 ${onCount} 項` : "全部關閉"}</Chip>}>
+    <Card title={`🔔 通知設定・${mallInfo.value?.name ?? ""}`} right={<Chip tone={onCount > 0 && pushOn.value ? "green" : "dim"}>{onCount > 0 ? `已開 ${onCount} 項` : "全部關閉"}</Chip>}>
       <div class="stack">
-        <p class="small dim">通知預設全部關閉，你開了才會送。分類跟著帳號走；每台裝置要各自允許一次。</p>
+        <p class="small dim">
+          下面的分類只管「{mallInfo.value?.name ?? "這座商場"}」，每座商場各自設定、預設全部關閉。每台裝置要各自允許一次（裝置設定所有商場共用）。
+        </p>
 
         <div class="row between">
           <span class="small">

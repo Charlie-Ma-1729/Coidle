@@ -186,7 +186,7 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
   if (s.equipment < 40) add({ id: "worn", severity: "decision", icon: "wrench", title: "設備老舊，小心故障", detail: "提高維護等級。", cta: "調整", target: { kind: "hub", hub: "operate", tab: "facility" } });
   for (const sh of s.shops) {
     if (sh.mode === "direct" && sh.freshness < 40 && sh.closedUntilTick <= s.tick) {
-      add({ id: `stale:${sh.id}`, severity: "decision", icon: "event", title: `「${sh.name}」菜單太老氣`, detail: "客人覺得沒新鮮感，去工坊研發新作品。", cta: "看看", target: { kind: "shop", shopId: sh.id } });
+      add({ id: `stale:${sh.id}`, severity: "decision", icon: "event", title: `「${sh.name}」太老氣`, detail: "客人覺得沒新鮮感，辦新鮮活動或研發新作品。", cta: "看看", target: { kind: "shop", shopId: sh.id } });
     }
   }
   if (s.leasing.renewals.length > 0) {

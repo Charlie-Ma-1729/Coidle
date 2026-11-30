@@ -30,6 +30,19 @@ export function lagNow(s: PublicMallState, now = Date.now()): number {
 }
 
 /**
+ * 已追上伺服器時間（而且沒暫停）＝沒有東西可追，追趕速度在畫面上固定 1×（不能選；之後暫停落後了才能再選）。
+ * 測試商場沒有伺服器時間可追，不鎖。
+ */
+export function speedLocked(s: PublicMallState, now = Date.now()): boolean {
+  return s.serverTick !== undefined && !isPaused(s.clock) && lagNow(s, now) === 0;
+}
+
+/** 畫面上要顯示的追趕速度倍率 */
+export function shownSpeed(s: PublicMallState, now = Date.now()): number {
+  return speedLocked(s, now) ? 1 : s.clock.speed;
+}
+
+/**
  * 商場時間此刻相對標準流速（真實 4 小時＝1 遊戲日）的倍率，畫面上的人物照這個倍率動：
  * 暫停＝0（人物定格）；落後伺服器而在追趕＝追趕速度（2／3／6×）；已追上＝1。
  * 測試商場不受夾限，照自己的流速。

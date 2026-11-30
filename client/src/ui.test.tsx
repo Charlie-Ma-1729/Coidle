@@ -769,6 +769,24 @@ describe("screens render with real simulated state", () => {
     expect(timeFlow(sandbox)).toBe(2);
   });
 
+  it("已追上伺服器時間：追趕速度在畫面上鎖定 1×；落後或暫停時照設定", async () => {
+    const { speedLocked, shownSpeed } = await import("./serverTime");
+    const s = publicState(1);
+    s.clock.speed = 6;
+    s.clock.holds.manual = false;
+    s.serverTick = s.tick + 40; // 落後中：照設定
+    expect(speedLocked(s)).toBe(false);
+    expect(shownSpeed(s)).toBe(6);
+    s.serverTick = s.tick; // 追上：鎖 1×
+    expect(speedLocked(s)).toBe(true);
+    expect(shownSpeed(s)).toBe(1);
+    s.clock.holds.manual = true; // 暫停：不鎖（之後要落後了才選）
+    expect(speedLocked(s)).toBe(false);
+    const sandbox = { ...s, serverTick: undefined };
+    sandbox.clock = { ...s.clock, holds: { ...s.clock.holds, manual: false } };
+    expect(speedLocked(sandbox)).toBe(false); // 測試商場沒有伺服器時間可追
+  });
+
   it("ClockBanner shows catch-up progress while the mall is behind the server", async () => {
     const s = publicState(1);
     s.clock.lag = 3 * 288;
@@ -1462,7 +1480,7 @@ describe("stage UI panels with real state", () => {
     expect(sent.body.command).toMatchObject({ type: "upgradeShop", shopId: shop.id });
   });
 
-  it("RealShopPanel 換新菜單要先確認：取消不送出、確定才送出 refreshShop", async () => {
+  it("RealShopPanel 辦新鮮活動要先確認：取消不送出、確定才送出 refreshShop", async () => {
     store.state.value = publicState(0, (s) => {
       s.funds = 50_000_000;
       for (const x of s.shops) x.freshness = 20;
@@ -1471,7 +1489,7 @@ describe("stage UI panels with real state", () => {
     const shop = store.state.value!.shops.find((x) => x.mode === "direct")!;
     const { RealShopPanel } = await import("./ui/RealShopPanel");
     await mount(<RealShopPanel slot={shop.slot} floor={await floorOf()} onClose={() => {}} openHub={() => {}} openSheet={() => {}} />);
-    const refresh = () => Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("換新菜單")) as HTMLButtonElement;
+    const refresh = () => Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("辦新鮮活動")) as HTMLButtonElement;
     const host = await dlgHost();
     const before = calls.length;
     refresh().click();

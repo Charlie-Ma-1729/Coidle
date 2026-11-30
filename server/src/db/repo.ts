@@ -285,8 +285,8 @@ export class Repo {
   }
 
   // ── 通知設定（沒有資料列＝預設全關）
-  notifyPrefs(userId: number): NotifyPrefs {
-    const r = this.db.prepare("SELECT prefs FROM notify_prefs WHERE user_id = ?").get(userId) as { prefs: string } | undefined;
+  notifyPrefs(userId: number, mallId: number): NotifyPrefs {
+    const r = this.db.prepare("SELECT prefs FROM notify_prefs_mall WHERE user_id = ? AND mall_id = ?").get(userId, mallId) as { prefs: string } | undefined;
     if (!r) return { cats: {} };
     try {
       return normalizeNotifyPrefs(JSON.parse(r.prefs));
@@ -294,10 +294,10 @@ export class Repo {
       return { cats: {} };
     }
   }
-  setNotifyPrefs(userId: number, prefs: NotifyPrefs, now: number): void {
+  setNotifyPrefs(userId: number, mallId: number, prefs: NotifyPrefs, now: number): void {
     this.db
-      .prepare("INSERT INTO notify_prefs (user_id, prefs, updated_at) VALUES (?, ?, ?) ON CONFLICT(user_id) DO UPDATE SET prefs = excluded.prefs, updated_at = excluded.updated_at")
-      .run(userId, JSON.stringify(normalizeNotifyPrefs(prefs)), now);
+      .prepare("INSERT INTO notify_prefs_mall (user_id, mall_id, prefs, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, mall_id) DO UPDATE SET prefs = excluded.prefs, updated_at = excluded.updated_at")
+      .run(userId, mallId, JSON.stringify(normalizeNotifyPrefs(prefs)), now);
   }
 
   // ── activity feed

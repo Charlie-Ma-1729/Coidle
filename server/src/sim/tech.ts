@@ -172,7 +172,7 @@ export function techTick(s: MallState): void {
   }
 }
 
-/** 每日：永續類科技帶來的口碑；AI 副手自動更新菜單 */
+/** 每日：永續類科技帶來的口碑；AI 副手自動辦新鮮活動 */
 export function techDaily(s: MallState): void {
   const fx = techFx(s.tech.done);
   if (fx.dailyIdx.localRep) applyIndexDelta(s, "localRep", fx.dailyIdx.localRep);
@@ -185,7 +185,7 @@ export function techDaily(s: MallState): void {
       s.funds -= cost;
       s.today.purchases += cost;
       shop.freshness = Math.min(100, shop.freshness + REFRESH_GAIN);
-      addLog(s, "info", `🧠 AI 副手替「${shop.name}」推出了新菜單／新活動。`);
+      addLog(s, "info", `🧠 AI 副手替「${shop.name}」辦了一場新鮮活動。`);
     }
   }
 }

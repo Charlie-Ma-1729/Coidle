@@ -41,7 +41,7 @@ import { InspectionCard } from "../components/InspectionCard";
 import { Btn, Card, Chip, Field, Meter } from "../components/ui";
 import { lagText, money } from "../format";
 import { run, setClock, state } from "../store";
-import { fullTimeText, lagDetail, lagNow, serverExtraMinutes, serverTickNow, useLiveExtra, useTicker } from "../serverTime";
+import { fullTimeText, lagDetail, lagNow, serverExtraMinutes, serverTickNow, shownSpeed, speedLocked, useLiveExtra, useTicker } from "../serverTime";
 
 const LEVEL_NAMES = ["不做", "標準", "加強"] as const;
 
@@ -54,7 +54,8 @@ export function TimeSettings() {
   if (!s) return null;
   const clock = s.clock;
   const manualPaused = clock.holds.manual;
-  const activePreset = presetOfSpeed(clock.speed);
+  const locked = speedLocked(s);
+  const activePreset = presetOfSpeed(shownSpeed(s));
   const lag = lagNow(s);
   const serverTick = serverTickNow(s);
   const syncChip = isPaused(clock) ? "⏸ 已暫停" : lag > TICKS_PER_DAY / 12 ? `⏩ 追趕中・落後 ${lagText(lag)}` : `已同步・${REAL_HOURS_PER_GAME_DAY} 小時＝1 日`;
@@ -84,7 +85,7 @@ export function TimeSettings() {
             </div>
             <div class="seg five">
               {SPEED_PRESETS.map((p) => (
-                <button key={p.id} class={!manualPaused && activePreset.id === p.id ? "active" : ""} onClick={() => setClock({ speed: p.id }, `追趕速度：${p.name}`)}>
+                <button key={p.id} class={!manualPaused && activePreset.id === p.id ? "active" : ""} disabled={locked && p.mult !== 1} title={locked && p.mult !== 1 ? "已追上伺服器時間，追趕速度固定 1×" : undefined} onClick={() => setClock({ speed: p.id }, `追趕速度：${p.name}`)}>
                   <b>{p.mult}×</b>
                   <small>{p.name}</small>
                 </button>
@@ -94,6 +95,7 @@ export function TimeSettings() {
                 <small>{manualPaused ? "繼續走" : "時間靜止"}</small>
               </button>
             </div>
+            {locked && <p class="small dim">✅ 已追上伺服器時間，追趕速度固定在 1×；暫停後落後了才能再選更快的檔位。</p>}
             <p class="small dim">
               所有商場共用一個<b>伺服器基準時間</b>：{REAL_HOURS_PER_GAME_DAY} 真實小時＝1 遊戲日，誰都不能比它快。暫停時商場的時間靜止（不營業、不扣成本、不發生事件，什麼都不會流失），但伺服器時間繼續走，所以暫停會讓你的商場<b>落後</b>；恢復後會依上面選的追趕速度加速追回，追上之後就和伺服器同速。聯名、搶客、貿易這些跨商場互動都以伺服器時間為準，落後超過 {INTERACT_MAX_LAG_TICKS / TICKS_PER_DAY} 個遊戲日時要先追上才能發起。任何隊員都可以調整。
             </p>

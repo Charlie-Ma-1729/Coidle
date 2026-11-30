@@ -306,7 +306,7 @@ export function repTrend(s: MallState): RepTrend {
   if (s.equipment < 60) causes.push({ severity: 60 - s.equipment, text: `設備度只有 ${s.equipment.toFixed(0)}，滿意度被打折且容易故障（簽維護）` });
   const own = s.shops.filter((x) => x.mode !== "lease" && !x.tenant);
   const stale = own.filter((x) => x.freshness < 50);
-  if (stale.length > 0) causes.push({ severity: 40 + stale.length, text: `${stale.length} 間店新鮮感低於 50（如「${stale[0]!.name}」），品質大打折扣：換菜單或辦活動補回來` });
+  if (stale.length > 0) causes.push({ severity: 40 + stale.length, text: `${stale.length} 間店新鮮感低於 50（如「${stale[0]!.name}」），品質大打折扣：辦新鮮活動或研發新品補回來` });
   const pricey = own.filter((x) => {
     const ref = CATEGORY_BY_ID[x.category]?.refPrice;
     return ref ? x.price > ref * 1.25 : false;

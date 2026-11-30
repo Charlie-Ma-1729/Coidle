@@ -143,7 +143,7 @@ export function ShopPanel(props: { shop: StageShop | null; floorName: string; on
         {shop.flags.includes("stale") && (
           <div class="st-tip">
             <span>
-              🍃 <b>菜單太老氣</b>，客人覺得沒新鮮感（{Math.round(shop.freshness)}）。
+              🍃 <b>太老氣了</b>，客人覺得沒新鮮感（{Math.round(shop.freshness)}）。
             </span>
             <button class="st-btn" onClick={() => props.openHub("develop")}>
               去工坊研發新品

@@ -77,7 +77,7 @@ export const VOICE_TOPICS: Record<VoiceTopic, { label: string; icon: string; lin
   stockout: { label: "缺貨意見", icon: "📦", lines: ["我最愛的那一樣，「{shop}」常常賣完，白跑好幾次了。", "怎麼又沒貨了？「{shop}」是不是進貨不夠？"] },
   price: { label: "價格意見", icon: "💴", lines: ["「{shop}」好像又變貴了，常來的人會有感覺的。", "同樣的東西，「{shop}」現在比以前貴不少耶。"] },
   queue: { label: "排隊意見", icon: "⏳", lines: ["「{shop}」尖峰時間人好多，常常排很久。", "每次去「{shop}」都要等，能不能想想辦法？"] },
-  stale: { label: "新鮮感意見", icon: "✨", lines: ["「{shop}」的菜單和擺設好久沒變了，有點膩。", "常來「{shop}」，希望偶爾有點新花樣。"] },
+  stale: { label: "新鮮感意見", icon: "✨", lines: ["「{shop}」好久沒變了，有點膩。", "常來「{shop}」，希望偶爾有點新花樣。"] },
   wish: { label: "想要的東西", icon: "💡", lines: ["如果「{shop}」能多一種我喜歡的選擇就好了。", "我一直希望「{shop}」有更多適合我的品項。"] },
   life: { label: "人生大事", icon: "🎊", lines: [] },
 };

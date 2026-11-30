@@ -587,16 +587,17 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return { publicKey: push.publicKey };
   });
 
-  // ── 通知設定：每位玩家自己的分類開關（預設全關）。subscribed＝這位玩家有幾台裝置訂閱了推播
-  app.get("/api/notify/prefs", async (req) => {
-    const user = requireUser(req, repo, now());
-    return { prefs: repo.notifyPrefs(user.id), serverReady: push.enabled, devices: repo.pushSubsForUser(user.id).length };
+  // ── 通知設定：每位玩家在每座商場各自的分類開關（預設全關）。subscribed＝這位玩家有幾台裝置訂閱了推播
+  app.get("/api/malls/:id/notify/prefs", async (req) => {
+    const { user } = requireMember(req, mallIdOf(req.params));
+    return { prefs: repo.notifyPrefs(user.id, mallIdOf(req.params)), serverReady: push.enabled, devices: repo.pushSubsForUser(user.id).length };
   });
 
-  app.put("/api/notify/prefs", async (req) => {
-    const user = requireUser(req, repo, now());
+  app.put("/api/malls/:id/notify/prefs", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireMember(req, mallId);
     const prefs = normalizeNotifyPrefs(body(req));
-    repo.setNotifyPrefs(user.id, prefs, now());
+    repo.setNotifyPrefs(user.id, mallId, prefs, now());
     return { prefs };
   });
 

@@ -432,7 +432,7 @@ describe("pause on important events (service level)", () => {
       s.seed = attempt + 1;
       s.clock.pauseOnEvents = true; // 這組測試正是要測遇事暫停
       a.repo.addPushSub(1, "https://push.example/abc", "p256dhkeyvalue", "authkeyvalue", a.clock.t);
-      a.repo.setNotifyPrefs(1, { cats: { hold: true } }, a.clock.t); // 通知預設全關，要玩家開了才會送
+      a.repo.setNotifyPrefs(1, id, { cats: { hold: true } }, a.clock.t); // 通知預設全關，要玩家開了才會送
       if (present) a.service.addConnection(id, 1);
       else s.clock.lastVisitRealMs = a.clock.t - 2 * HOUR; // 最近沒人操作
       for (let day = 0; day < 40; day++) {
@@ -574,10 +574,10 @@ describe("push subscription API", () => {
     a.push.notifyAlerts(id, alerts);
     expect(a.sent).toHaveLength(0);
     // 開了別的分類也不送這一類
-    a.repo.setNotifyPrefs(1, { cats: { stockout: true } }, a.clock.t);
+    a.repo.setNotifyPrefs(1, id, { cats: { stockout: true } }, a.clock.t);
     a.push.notifyAlerts(id, alerts);
     expect(a.sent).toHaveLength(0);
-    a.repo.setNotifyPrefs(1, { cats: { event: true } }, a.clock.t);
+    a.repo.setNotifyPrefs(1, id, { cats: { event: true } }, a.clock.t);
     a.push.notifyAlerts(id, alerts);
     expect(a.sent).toHaveLength(1);
   });
@@ -587,7 +587,7 @@ describe("push subscription API", () => {
     const cookie = await login(a, "pusher3");
     const { id } = (await call(a, cookie, "POST", "/api/malls", { name: "M" })).json();
     a.repo.addPushSub(1, "https://push.example/e3", "aaaaaaaaaaaa", "bbbbbbbbbbbb", a.clock.t);
-    a.repo.setNotifyPrefs(1, { cats: { event: true, stockout: true, research: true } }, a.clock.t);
+    a.repo.setNotifyPrefs(1, id, { cats: { event: true, stockout: true, research: true } }, a.clock.t);
     const urgent = { cat: "event" as const, title: "急", body: "b" };
     const calm = (t: string) => ({ cat: "stockout" as const, title: t, body: "b" });
     a.push.notifyAlerts(id, [urgent]);
@@ -602,22 +602,35 @@ describe("push subscription API", () => {
     expect(a.sent[3]!.payload).toContain("還有 1 件"); // 同一批的合併成一則
   });
 
-  it("prefs API: default empty, saves only known categories, and the test push needs a device", async () => {
+  it("prefs API: per mall, default empty, saves only known categories, and the test push needs a device", async () => {
     const a = makeApp();
     const cookie = await login(a, "pusher4");
-    expect((await a.app.inject({ method: "GET", url: "/api/notify/prefs" })).statusCode).toBe(401);
-    const got = await call(a, cookie, "GET", "/api/notify/prefs");
+    const m1 = (await call(a, cookie, "POST", "/api/malls", { name: "M1" })).json().id as number;
+    const other = await login(a, "stranger9");
+    const m2 = (await call(a, other, "POST", "/api/malls", { name: "M2" })).json().id as number;
+    a.repo.addMember(m2, 1, "ops" as never, false, a.clock.t); // 同一位玩家也在 M2
+    expect((await a.app.inject({ method: "GET", url: `/api/malls/${m1}/notify/prefs` })).statusCode).toBe(401);
+    const got = await call(a, cookie, "GET", `/api/malls/${m1}/notify/prefs`);
     expect(got.json().prefs).toEqual({ cats: {} });
     expect(got.json().devices).toBe(0);
-    const put = await call(a, cookie, "PUT", "/api/notify/prefs", { cats: { event: true, report: false, nonsense: true, stockout: "yes" } });
+    const put = await call(a, cookie, "PUT", `/api/malls/${m1}/notify/prefs`, { cats: { event: true, report: false, nonsense: true, stockout: "yes" } });
     expect(put.json().prefs).toEqual({ cats: { event: true } });
-    expect((await call(a, cookie, "GET", "/api/notify/prefs")).json().prefs).toEqual({ cats: { event: true } });
+    expect((await call(a, cookie, "GET", `/api/malls/${m1}/notify/prefs`)).json().prefs).toEqual({ cats: { event: true } });
+    // 另一座商場互不影響
+    expect((await call(a, cookie, "GET", `/api/malls/${m2}/notify/prefs`)).json().prefs).toEqual({ cats: {} });
+    // 不是成員不能看
+    expect((await call(a, other, "GET", `/api/malls/${m1}/notify/prefs`)).statusCode).toBe(403);
     expect((await call(a, cookie, "POST", "/api/notify/test", {})).statusCode).toBe(409); // 還沒有裝置
     a.repo.addPushSub(1, "https://push.example/e4", "aaaaaaaaaaaa", "bbbbbbbbbbbb", a.clock.t);
     const t = await call(a, cookie, "POST", "/api/notify/test", {});
     expect(t.statusCode).toBe(200);
     expect(a.sent).toHaveLength(1); // 測試通知不看分類設定
     expect(a.sent[0]!.payload).toContain("測試通知");
+    // 只有在 M1 開了事件：M2 的事件不送，M1 的才送
+    a.push.notifyAlerts(m2, [{ cat: "event", title: "t", body: "b" }]);
+    expect(a.sent).toHaveLength(1);
+    a.push.notifyAlerts(m1, [{ cat: "event", title: "t", body: "b" }]);
+    expect(a.sent).toHaveLength(2);
   });
 
   it("presence window constant is sane", () => {

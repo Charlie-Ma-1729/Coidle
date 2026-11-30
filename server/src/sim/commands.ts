@@ -356,7 +356,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       if (!shop) return err("找不到這間店");
       if (shop.level >= MAX_SHOP_LEVEL) return err("已達最高等級");
       if (s.builds.some((b) => b.shopId === shop.id)) return err("正在翻新中");
-      if (shop.mode === "lease" && shop.tenant && !shop.tenant.own) return err("簽約租戶的店由租戶自己升級（客人超過容量時）");
+      if (shop.mode === "lease" && shop.tenant) return err("出租中的店由租戶自己升級（客人超過容量時）；想自己升級請先收回自營");
       const cost = UPGRADE_BASE_COST * shop.level * spanCostFactor(shop.span);
       if (s.funds < cost) return err("資金不足");
       s.funds -= cost;
@@ -409,7 +409,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       if (shop.freshness >= 90) return err("才剛更新過，客人還很新鮮");
       s.funds -= cost;
       shop.freshness = Math.min(100, shop.freshness + REFRESH_GAIN);
-      addLog(s, "info", `「${shop.name}」推出新菜單／新活動，新鮮感回升了。`);
+      addLog(s, "info", `「${shop.name}」辦了一場新鮮活動，新鮮感回升了。`);
       break;
     }
 
