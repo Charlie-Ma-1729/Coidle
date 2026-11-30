@@ -71,6 +71,7 @@ import { addLog, isFeatureEnabled, isZoneUnlocked, nextId } from "./state";
 import { completeBuilds, isOpen, placeOrder } from "./step";
 import { foundGroup, foundVenture, groupTransfer, renameGroup, renameVenture, resolveStaffingEvent, staffingOps, upgradeGroupFunds } from "./ventures";
 import { resolveVentureEvent, ventureAct, ventureOps } from "./ventureKit";
+import { tenderBid, tenderWithdraw } from "./tender";
 
 /** 「建造立刻完工」旗標：把所有施工中的案子改成現在完工並當場收尾（開店、翻新） */
 function finishBuildsNow(s: MallState): void {
@@ -664,6 +665,18 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
 
     case "ventureAct": {
       const e = ventureAct(s, cmd, dayOfTick(s.tick));
+      if (e) return err(e);
+      break;
+    }
+
+    case "tenderBid": {
+      const e = tenderBid(s, cmd, dayOfTick(s.tick));
+      if (e) return err(e);
+      break;
+    }
+
+    case "tenderWithdraw": {
+      const e = tenderWithdraw(s, cmd, dayOfTick(s.tick));
       if (e) return err(e);
       break;
     }

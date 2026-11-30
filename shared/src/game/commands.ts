@@ -97,6 +97,9 @@ export type Command =
   | { type: "resolveVentureEvent"; kind: string; optionId: string }
   /** 深度事業的專屬動作：kind 是實例鍵，action 要先登記在 shared 的 DEEP 模組；內容由各事業的 sim/deep/<kind>.ts 處理 */
   | { type: "ventureAct"; kind: string; action: string; args?: Record<string, unknown> }
+  /** 政府標案：事業出面投標（price＝每日金額），保證金從事業現金出；撤標要扣一部分保證金 */
+  | { type: "tenderBid"; kind: string; tenderId: string; price: number }
+  | { type: "tenderWithdraw"; kind: string; tenderId: string }
   | { type: "cancelRnd"; shopId: string }
   | { type: "resolveRndEvent"; shopId: string; optionId: string }
   | { type: "tastingAction"; uid: string; action: "list" | "keep" | "discard"; slotIndex?: number }

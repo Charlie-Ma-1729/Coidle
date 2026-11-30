@@ -4,6 +4,7 @@ import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { run } from "../store";
 import { DEEP_SCENES } from "./deep";
+import { TenderPanel } from "./TenderCard";
 
 const fmtMetric = (m: GMetric, v: number | undefined): string => {
   if (v === undefined) return "—";
@@ -157,6 +158,7 @@ export function VenturePanel({ s, spec, v, vkey }: { s: PublicMallState; spec: V
           <p class="small dim">專攻的那條線，經驗越多單價越高（最多 +12%，越後面越慢）；另一條只拿一半。兩條線都在做卻不專攻，兩邊都分心、單價打 94 折，另付 2.5% 管理費。</p>
         </div>
       </Card>
+      <TenderPanel s={s} v={v} vkey={key} kind={spec.kind} />
     </>
   );
 }

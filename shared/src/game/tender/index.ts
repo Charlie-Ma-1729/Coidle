@@ -1,0 +1,347 @@
+// 標案框架（T1，見 docs/group-interaction.md「二、標案」）：公告 → 投標 → 開標 → 履約。純函式、決定性：
+// 同一天、同一個標案編號，所有人看到的公告與 NPC 對手都一樣（種子是全域常數，不是商場的種子）。
+// 第一版：發案方是政府（虛構部局）；對手是 NPC 集團（不標示是 NPC）；玩家集團之間不互搶（之後再做）。
+// 事業出面投標、集團背書（保證金從事業自己的現金出）；標案收入是系統發放的獲利，有上限。
+import { entitiesOfKind } from "../world/entities";
+
+export type TenderGrade = "A" | "B" | "C" | "D";
+export type TenderSize = "S" | "M" | "L";
+
+/** 可調常數（機器人掃描後寫進 balance-report.md） */
+export const TENDER = {
+  /** 公告日起到截止日（含）的天數 */
+  window: 5,
+  /** 每個事業每天最多新公告幾件 */
+  maxPerKindPerDay: 2,
+  /** 一份標案最多報到預算上限的幾成才不會被「低價調查」質疑（低於這條線不收） */
+  floorRatio: 0.7,
+  /** 合約每日金額加總 ≤ 事業近 7 日平均日營收 × 這個比例（docs：每集團每日得標金額 ≤ 事業日營收 30%） */
+  capShare: 0.3,
+  /** 政府案毛利 ≤ 事業日常毛利 × 這個倍數 */
+  marginMult: 1.15,
+  /** 保證金：合約總額的幾成（得標後履約完成才退） */
+  depositShare: 0.03,
+  /** 同一事業同時最多幾件投標中 */
+  maxOpenBids: 3,
+  /** 履約出狀況的每日機率（%） */
+  slipPct: 4,
+  /** 出狀況時罰款：當日合約金額的幾成（進系統，不是別人的收入） */
+  slipFine: 0.1,
+};
+
+export const GRADE_ORDER: TenderGrade[] = ["D", "C", "B", "A"];
+const GRADE_RANK = (g: TenderGrade): number => GRADE_ORDER.indexOf(g);
+export const gradeAtLeast = (have: TenderGrade, need: TenderGrade): boolean => GRADE_RANK(have) >= GRADE_RANK(need);
+
+export interface Issuer {
+  id: string;
+  name: string;
+  /** 所在都道府縣代碼 */
+  pref: string;
+}
+
+/** 虛構部局（府縣市名稱是真的，部局名稱是編的）。第一版只有近畿；事業擴張到其他地方後再加 */
+export const ISSUERS: Issuer[] = [
+  { id: "iss:osaka-urban", name: "大阪府 都市再生整備部", pref: "osaka" },
+  { id: "iss:osaka-city-econ", name: "大阪市 経済振興局", pref: "osaka" },
+  { id: "iss:osaka-bosai", name: "大阪府 危機管理室", pref: "osaka" },
+  { id: "iss:hyogo-kobe", name: "神戸市 みなと振興局", pref: "hyogo" },
+  { id: "iss:hyogo-pref", name: "兵庫県 産業労働部", pref: "hyogo" },
+  { id: "iss:kyoto-city", name: "京都市 観光文化局", pref: "kyoto" },
+  { id: "iss:kyoto-pref", name: "京都府 商工労働観光部", pref: "kyoto" },
+  { id: "iss:nara-pref", name: "奈良県 くらし創造部", pref: "nara" },
+  { id: "iss:wakayama-pref", name: "和歌山県 商工観光労働部", pref: "wakayama" },
+  { id: "iss:kinki-bureau", name: "近畿産業振興局", pref: "osaka" },
+];
+
+export interface TenderType {
+  id: string;
+  /** 事業種類（baseKind） */
+  kind: string;
+  title: string;
+  size: TenderSize;
+  /** 每日預算上限的範圍（¥） */
+  daily: [number, number];
+  /** 履約天數範圍 */
+  period: [number, number];
+  minGrade: TenderGrade;
+  /** 可以出現的發案方（id）；沒寫＝全部 */
+  issuers?: string[];
+}
+
+const SIZE_DAILY: Record<TenderSize, [number, number]> = { S: [20_000, 60_000], M: [60_000, 180_000], L: [180_000, 500_000] };
+const t = (kind: string, id: string, title: string, size: TenderSize, period: [number, number], minGrade: TenderGrade, issuers?: string[]): TenderType => ({
+  id: `${kind}:${id}`,
+  kind,
+  title,
+  size,
+  daily: SIZE_DAILY[size],
+  period,
+  minGrade,
+  issuers,
+});
+
+/** 各事業的標案類型（第一版四個深度事業各 3 種；人力派遣的帳另有一套，之後再接） */
+export const TENDER_TYPES: TenderType[] = [
+  t("logistics", "disaster-supply", "災後物資輸送", "M", [10, 25], "C", ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau"]),
+  t("logistics", "shotengai", "市營商店街配送", "S", [14, 30], "D"),
+  t("logistics", "pharma-cold", "藥品冷鏈配送", "L", [20, 40], "B", ["iss:osaka-city-econ", "iss:hyogo-kobe", "iss:kyoto-city"]),
+  t("ads", "station-board", "車站與市營設施看板位", "S", [14, 30], "D"),
+  t("ads", "tourism", "觀光宣傳案", "M", [10, 25], "C", ["iss:kyoto-city", "iss:nara-pref", "iss:wakayama-pref", "iss:osaka-city-econ"]),
+  t("ads", "public-campaign", "公共宣導案（防災與節能）", "M", [10, 20], "C", ["iss:osaka-bosai", "iss:kinki-bureau", "iss:hyogo-pref"]),
+  t("hotel", "municipal-onsen", "市營溫泉設施營運委託", "L", [20, 45], "B", ["iss:hyogo-pref", "iss:nara-pref", "iss:wakayama-pref"]),
+  t("hotel", "event-lodging", "活動接待案", "S", [7, 14], "D"),
+  t("hotel", "group-stay", "公務與研修住宿", "M", [10, 25], "C"),
+  t("energy", "public-ppa", "市營設施電力採購（PPA）", "M", [20, 40], "C", ["iss:osaka-urban", "iss:hyogo-kobe", "iss:kyoto-city"]),
+  t("energy", "shelter-backup", "避難所備援電力", "S", [14, 30], "D", ["iss:osaka-bosai", "iss:nara-pref", "iss:wakayama-pref"]),
+  t("energy", "island-supply", "離島與山間供電", "L", [25, 45], "B", ["iss:wakayama-pref", "iss:hyogo-pref"]),
+];
+const TYPES_BY_KIND = (kind: string): TenderType[] => TENDER_TYPES.filter((x) => x.kind === kind);
+export const TENDER_KINDS = [...new Set(TENDER_TYPES.map((x) => x.kind))];
+
+export interface Rival {
+  name: string;
+  /** 品質分 0–100 */
+  quality: number;
+  /** 報價占預算上限的比例 */
+  priceRatio: number;
+  credit: number;
+}
+
+export interface Tender {
+  id: string;
+  kind: string;
+  typeId: string;
+  title: string;
+  issuer: Issuer;
+  size: TenderSize;
+  /** 公告日、截止日（遊戲日序；截止日當天開標） */
+  announced: number;
+  closes: number;
+  /** 履約天數 */
+  period: number;
+  /** 每日預算上限（¥） */
+  budget: number;
+  minGrade: TenderGrade;
+  /** 總合評価權重（和 = 1） */
+  weights: { price: number; quality: number; credit: number };
+  rivals: Rival[];
+}
+
+const WORLD_SEED = 0x7e4d3b1;
+/** 與 server/src/sim/rng.ts 的 hash32 相同（shared 不能依賴 server） */
+export function h32(a: number, b: number): number {
+  let h = (a ^ 0x9e3779b9) >>> 0;
+  h = Math.imul(h ^ (b >>> 0), 0x85ebca6b) >>> 0;
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35) >>> 0;
+  h ^= h >>> 16;
+  return h >>> 0;
+}
+const hs = (s: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0;
+  return h >>> 0;
+};
+const rnd = (seed: number, k: number): number => h32(seed, k) / 4294967296;
+const roundTo = (n: number, step: number): number => Math.max(step, Math.round(n / step) * step);
+
+function rivalPool(): string[] {
+  return entitiesOfKind("group").map((e) => e.name);
+}
+
+/** 某一天新公告的標案（決定性；每個事業最多 TENDER.maxPerKindPerDay 件） */
+export function announcedOn(day: number): Tender[] {
+  const out: Tender[] = [];
+  for (const kind of TENDER_KINDS) {
+    const types = TYPES_BY_KIND(kind);
+    const base = h32(h32(WORLD_SEED, day), hs(kind));
+    const roll = base % 100;
+    const n = roll < 40 ? 1 : roll < 55 ? 2 : 0;
+    for (let i = 0; i < Math.min(n, TENDER.maxPerKindPerDay); i++) {
+      const sd = h32(base, 101 + i);
+      const type = types[sd % types.length]!;
+      const pool = type.issuers ? ISSUERS.filter((x) => type.issuers!.includes(x.id)) : ISSUERS;
+      const issuer = pool[h32(sd, 1) % pool.length]!;
+      const budget = roundTo(type.daily[0] + rnd(sd, 2) * (type.daily[1] - type.daily[0]), 1000);
+      const period = type.period[0] + (h32(sd, 3) % (type.period[1] - type.period[0] + 1));
+      const pw = 0.45 + rnd(sd, 4) * 0.2; // 價格 45–65%
+      const cw = 0.1 + rnd(sd, 5) * 0.1; // 信用 10–20%
+      const weights = { price: round2(pw), credit: round2(cw), quality: round2(1 - round2(pw) - round2(cw)) };
+      const names = rivalPool();
+      const nr = 2 + (h32(sd, 6) % 3); // 2–4 家
+      const rivals: Rival[] = [];
+      const used = new Set<string>();
+      for (let r = 0; r < nr && names.length > 0; r++) {
+        let name = names[h32(sd, 10 + r) % names.length]!;
+        for (let k = 1; used.has(name) && k < 8; k++) name = names[h32(sd, 10 + r + k * 37) % names.length]!;
+        used.add(name);
+        rivals.push({
+          name,
+          quality: Math.round(38 + rnd(sd, 20 + r) * 40),
+          priceRatio: round2(0.8 + rnd(sd, 30 + r) * 0.17),
+          credit: Math.round(45 + rnd(sd, 40 + r) * 25),
+        });
+      }
+      out.push({
+        id: `T${day}-${kind}-${i}`,
+        kind,
+        typeId: type.id,
+        title: type.title,
+        issuer,
+        size: type.size,
+        announced: day,
+        closes: day + TENDER.window,
+        period,
+        budget,
+        minGrade: type.minGrade,
+        weights,
+        rivals,
+      });
+    }
+  }
+  return out;
+}
+const round2 = (n: number): number => Math.round(n * 100) / 100;
+
+/** 這一天還能投標的案子（已公告、截止日還沒過；今天截止的算最後一天，當天開標前還能投） */
+export function openOn(day: number, kind?: string): Tender[] {
+  const out: Tender[] = [];
+  for (let d = day - TENDER.window; d <= day; d++) for (const x of announcedOn(d)) if ((!kind || x.kind === kind) && x.closes >= day) out.push(x);
+  return out;
+}
+
+/** 依編號找標案（編號是 `T<公告日>-<種類>-<序>`，直接重算公告日） */
+export function tenderById(id: string): Tender | undefined {
+  const m = /^T(\d+)-([a-z]+)-(\d+)$/.exec(id);
+  if (!m) return undefined;
+  return announcedOn(Number(m[1])).find((x) => x.id === id);
+}
+
+// ───────── 事業的標案帳（存在 GState.tn；沒有就是空的） ─────────
+export interface TenderBid {
+  tenderId: string;
+  /** 報的每日金額（¥） */
+  price: number;
+  /** 已付的保證金 */
+  deposit: number;
+  /** 投標當下凍結的品質分與信用分（開標用，避免開標前後自己動手腳） */
+  quality: number;
+  credit: number;
+  at: number;
+}
+export interface TenderContract {
+  tenderId: string;
+  title: string;
+  issuer: string;
+  pref: string;
+  start: number;
+  end: number;
+  price: number;
+  /** 成本占收入的比例（固定在簽約當下） */
+  costRatio: number;
+  deposit: number;
+  slips: number;
+}
+export interface TenderResult {
+  tenderId: string;
+  title: string;
+  day: number;
+  won: boolean;
+  /** 得標的對手（沒得標時） */
+  winner?: string;
+}
+export interface TenderBook {
+  bids: Record<string, TenderBid>;
+  contracts: TenderContract[];
+  /** 履約完成件數（依府縣） */
+  done: Record<string, number>;
+  /** 違約件數（累計） */
+  breach: number;
+  recent: TenderResult[];
+}
+export const emptyBook = (): TenderBook => ({ bids: {}, contracts: [], done: {}, breach: 0, recent: [] });
+
+/** 入札參加資格：各府縣各自有等級；實績多、沒違約就升。起步是 D */
+export function gradeFor(book: TenderBook | undefined, pref: string): TenderGrade {
+  const n = (book?.done[pref] ?? 0) - 4 * (book?.breach ?? 0);
+  return n >= 12 ? "A" : n >= 6 ? "B" : n >= 2 ? "C" : "D";
+}
+
+/** 集團信用分 0–100（起步 50） */
+export function creditOf(book: TenderBook | undefined): number {
+  const done = Object.values(book?.done ?? {}).reduce((a, b) => a + b, 0);
+  return clamp(50 + done * 1.5 - (book?.breach ?? 0) * 10, 0, 100);
+}
+/** 事業的品質分 0–100：營運紀錄越長、履約越多越高（第一版通用公式，之後各事業可提供自己的） */
+export function qualityOf(histDays: number, book: TenderBook | undefined): number {
+  const done = Object.values(book?.done ?? {}).reduce((a, b) => a + b, 0);
+  return clamp(35 + Math.min(25, histDays * 0.8) + Math.min(25, done * 3) - (book?.breach ?? 0) * 8, 0, 100);
+}
+const clamp = (n: number, a: number, b: number): number => Math.max(a, Math.min(b, n));
+
+/** 價格分：報價越接近「低價調查基準」越高，報滿預算上限是 0 */
+export function priceScore(price: number, budget: number): number {
+  const floor = budget * TENDER.floorRatio;
+  return clamp(100 * (1 - (price - floor) / (budget - floor)), 0, 100);
+}
+export function scoreOf(w: Tender["weights"], price: number, budget: number, quality: number, credit: number): number {
+  return Math.round((w.price * priceScore(price, budget) + w.quality * quality + w.credit * credit) * 100) / 100;
+}
+
+export interface Opening {
+  /** 玩家得標（沒投標＝沒有玩家參與） */
+  playerWon: boolean;
+  playerScore: number;
+  winner: string;
+  ranking: { name: string; score: number; player?: boolean }[];
+}
+/** 開標：總合評価最高者得標；同分時對手優先（決定性） */
+export function openBid(tender: Tender, bid: TenderBid): Opening {
+  const ranking: Opening["ranking"] = tender.rivals.map((r) => ({
+    name: r.name,
+    score: scoreOf(tender.weights, Math.round(tender.budget * r.priceRatio), tender.budget, r.quality, r.credit),
+  }));
+  const ps = scoreOf(tender.weights, bid.price, tender.budget, bid.quality, bid.credit);
+  ranking.push({ name: "你的事業", score: ps, player: true });
+  ranking.sort((a, b) => b.score - a.score || (a.player ? 1 : 0) - (b.player ? 1 : 0));
+  const top = ranking[0]!;
+  return { playerWon: !!top.player, playerScore: ps, winner: top.name, ranking };
+}
+
+export interface BidCheckCtx {
+  day: number;
+  /** 事業近 7 日平均日營收（沒營運紀錄＝0） */
+  avgRevenue: number;
+  /** 事業自己的現金（分配制才有；舊事業用商場現金） */
+  cash: number;
+  /** 同集團其他事業已經對這份標案投標了 */
+  groupAlreadyBid: boolean;
+}
+export const depositFor = (price: number, period: number): number => Math.round(price * period * TENDER.depositShare);
+
+/** 投標前檢查；回傳錯誤訊息，通過回傳 null */
+export function checkBid(book: TenderBook | undefined, tender: Tender, price: number, ctx: BidCheckCtx): string | null {
+  if (ctx.day > tender.closes) return "這份標案已經截止";
+  if (ctx.day < tender.announced) return "這份標案還沒公告";
+  if (book?.bids[tender.id]) return "這份標案已經投過標了";
+  if (ctx.groupAlreadyBid) return "集團裡另一個事業已經對這份標案投標了（同一份標案同集團只能一個事業投標）";
+  if (!Number.isFinite(price) || !Number.isInteger(price)) return "報價無效";
+  if (price > tender.budget) return `報價不能超過預算上限 ¥${tender.budget.toLocaleString("en-US")}`;
+  if (price < Math.ceil(tender.budget * TENDER.floorRatio)) return `報價低於低價調查基準 ¥${Math.ceil(tender.budget * TENDER.floorRatio).toLocaleString("en-US")}，會被判定不適當`;
+  const pref = tender.issuer.pref;
+  if (!gradeAtLeast(gradeFor(book, pref), tender.minGrade)) return `入札資格不足：這個案子要 ${tender.minGrade} 級以上，你在這個府縣目前是 ${gradeFor(book, pref)} 級`;
+  if (Object.keys(book?.bids ?? {}).length >= TENDER.maxOpenBids) return `同時最多投 ${TENDER.maxOpenBids} 件`;
+  const active = (book?.contracts ?? []).reduce((a, c) => a + c.price, 0);
+  if (ctx.avgRevenue <= 0) return "事業還沒有營運紀錄，無法投標";
+  if (active + price > ctx.avgRevenue * TENDER.capShare) return `合約金額會超過事業日營收的 ${Math.round(TENDER.capShare * 100)}%（現有合約 ¥${Math.round(active).toLocaleString("en-US")}/日，上限 ¥${Math.round(ctx.avgRevenue * TENDER.capShare).toLocaleString("en-US")}/日）`;
+  const dep = depositFor(price, tender.period);
+  if (ctx.cash < dep) return `保證金不足：要 ¥${dep.toLocaleString("en-US")}，事業現金只有 ¥${Math.round(ctx.cash).toLocaleString("en-US")}`;
+  return null;
+}
+
+/** 政府案的成本比例：毛利 ≤ 日常毛利 × 1.15，且在 3%–18% 之間（公共案件薄利穩定） */
+export function contractCostRatio(normalMargin: number): number {
+  const m = clamp(normalMargin * TENDER.marginMult, 0.03, 0.18);
+  return Math.round((1 - m) * 1000) / 1000;
+}
