@@ -229,6 +229,8 @@ export interface EvalResult {
   totals: Record<string, number>;
   feedback: string[];
   clue: string | null;
+  /** 普通創作的改進建議 */
+  tips?: string[];
   /** 題目達成度 0–1（沒接題目＝0） */
   briefRatio: number;
 }
@@ -358,7 +360,36 @@ export function evaluate(category: string, picks: Picks, skill: number, discover
   else if (near?.m.excess) clue = `隱約有種接近某個隱藏風味的感覺——但${tagDefs[near.m.excess]?.much ?? "有個特性太過頭了"}。`;
   else if (near && near.m.broken) clue = "隱約有種接近某個隱藏風味的感覺——也許換一種手法？";
   if (scored.some((x) => discovered.includes(x.r.id) && x.m.score >= 0.999 && !x.m.broken)) feedback.push("味道和你的招牌很像，沒什麼新意。");
-  return { ...base, outcome: "original", quality, appeal: withBrief(appeal), tags: top.slice(0, 3), feedback, clue };
+  return { ...base, outcome: "original", quality, appeal: withBrief(appeal), tags: top.slice(0, 3), feedback, clue, tips: improvementTips({ group, picks, totals, top, skill, pace: opts.pace ?? "std", brief: opts.brief, ratio, auto: !!opts.auto, quality }) };
+}
+
+/**
+ * 普通創作的「怎麼改會更好」：只講做法，不透露隱藏配方的名字。
+ * 依影響大小挑最多 4 條：題目缺口、素材等級、特性數量、接近失衡、精工、廚藝。
+ */
+function improvementTips(c: { group: CategoryGroup; picks: Picks; totals: Record<string, number>; top: string[]; skill: number; pace: RndPace; brief?: Brief; ratio: number; auto: boolean; quality: number }): string[] {
+  const tagDefs = TAG_BY_ID[c.group];
+  const tips: string[] = [];
+  if (c.brief && c.ratio < 0.999) {
+    const gaps = Object.entries(c.brief.want)
+      .map(([tag, need]) => ({ tag, gap: need - (c.totals[tag] ?? 0) }))
+      .filter((g) => g.gap > 0)
+      .sort((a, b) => b.gap - a.gap)
+      .slice(0, 2);
+    if (gaps.length > 0) tips.push(`題目「${c.brief.title}」還缺：${gaps.map((g) => `「${tagDefs[g.tag]?.name ?? g.tag}」`).join("、")}。換一兩樣有這些特性的素材，達成題目品質 +6 並提高客群興趣。`);
+  } else if (!c.brief) {
+    tips.push("接上今天的題目再研發：照題目要求搭配，品質最多 +6，還會吸引指定客群。");
+  }
+  const weak = SLOT_KINDS.map((k) => ({ k, d: c.picks[k] ? INGREDIENT_BY_ID[c.picks[k]!] : undefined })).filter((x) => x.d && (x.d.grade ?? 1) <= 1);
+  if (weak.length > 0) tips.push(`「${weak.slice(0, 2).map((x) => x.d!.name).join("」「")}」是基本款素材，換成更高級的素材，每一格品質 +3。`);
+  if (c.top.length < 3) tips.push(`突出的特性只有 ${c.top.length} 種：讓兩三樣素材偏同一個方向（同一特性加到 3 以上），風味才會明確、品質更高。`);
+  const near = Object.entries(c.totals).filter(([, v]) => v >= EXCESS_TAG - 2 && v <= EXCESS_TAG);
+  if (near.length > 0) tips.push(`「${tagDefs[near[0]![0]]?.name ?? near[0]![0]}」已經偏多，再加就會搭配失衡，要加料的話換別的特性。`);
+  if (c.pace !== "fine") tips.push("改用「精工」節奏：時間 +25%、費用 +20%，品質 +4。");
+  if (c.auto) tips.push("一鍵研發的素材是隨機搭的，自己挑素材通常會更好。");
+  if (c.skill < 4) tips.push("店員手藝越高，品質越好（店面升級、做更多次研發都會累積）。");
+  tips.push("想做出隱藏的招牌風味？看看「線索」分頁，或參考上面的 💡 提示。");
+  return tips.slice(0, 4);
 }
 
 // ───────── 研發 ─────────
@@ -612,6 +643,7 @@ function resolveJob(s: MallState, job: RndJob, rng: Rng): void {
     picks: { ...job.picks },
     feedback: res.feedback,
     clue: res.clue,
+    ...(res.tips && res.tips.length > 0 ? { tips: res.tips } : {}),
     learned: [],
     ...(job.brief ? { brief: { title: job.brief.title, ratio: Math.round(res.briefRatio * 100) / 100 } } : {}),
   });

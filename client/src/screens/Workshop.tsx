@@ -133,6 +133,16 @@ function TastingCard({ s, t }: { s: PublicMallState; t: Tasting }) {
         </p>
       ))}
       {t.clue && <p class="small">💡 {t.clue}</p>}
+      {t.tips && t.tips.length > 0 && (
+        <div class="small">
+          <b>🔧 想做得更好：</b>
+          <ul style={{ margin: "2px 0 0 18px", padding: 0 }}>
+            {t.tips.map((x, i) => (
+              <li key={i}>{x}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {t.brief && (
         <p class="small">
           🎯 題目「{t.brief.title}」達成 {Math.round(t.brief.ratio * 100)}%

@@ -130,6 +130,24 @@ describe("evaluation", () => {
   });
 });
 
+describe("普通創作的改進建議", () => {
+  it("an ordinary dish comes with up to 4 actionable tips and never names a hidden recipe", () => {
+    const r = evaluate("ramen", { base: "f_noodle", season: "f_salt", method: "f_boil" }, 0, []);
+    expect(r.outcome).toBe("original");
+    expect(r.tips!.length).toBeGreaterThan(0);
+    expect(r.tips!.length).toBeLessThanOrEqual(4);
+    for (const rec of RECIPES) for (const tip of r.tips!) expect(tip).not.toContain(rec.name);
+    expect(r.tips!.join("")).toContain("基本款素材");
+  });
+
+  it("fine pace drops the pace tip; flops and signatures carry no tips", () => {
+    const fine = evaluate("ramen", { base: "f_noodle", season: "f_salt", method: "f_boil" }, 0, [], { pace: "fine" });
+    expect((fine.tips ?? []).join("")).not.toContain("改用「精工」");
+    const over = evaluate("ramen", { base: "f_noodle", season: "f_salt", method: "f_boil", special: "f_cheese" }, 3, []);
+    if (over.outcome !== "original") expect(over.tips).toBeUndefined();
+  });
+});
+
 describe("auto research (一鍵研發)", () => {
   it("picks an untried combo itself and marks the job auto", () => {
     const s0 = levelUp(mk(), 2);

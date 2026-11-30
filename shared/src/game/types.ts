@@ -1183,6 +1183,8 @@ export interface Tasting {
   feedback: string[];
   /** 接近某個隱藏風味時的提示 */
   clue: string | null;
+  /** 普通創作的「怎麼改會更好」建議 */
+  tips?: string[];
   /** （已停用）舊版試做新掌握的素材特性；現在認識素材就看得到全部特性 */
   learned: { ingredientId: string; tag: string }[];
   /** 這次達成的題目 */
