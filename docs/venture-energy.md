@@ -633,3 +633,6 @@ interface EnergySite {
 - **沒有舊測試被改壞**：事業實驗室與平衡掃描以 `noEvents: true`（可選欄位，只給測試與掃描用）關掉事件；掃描的「認真經營」基準加上磨耗 30% 就小修。
 - **驗收截圖**（本機測試伺服器＋事業實驗室 100 天的真實商場資料；`docs/img/`）：`energy-ops-event-desktop.jpg`（事件卡，點選項真的結算並寫入日誌）、`energy-ops-tech-maint-desktop.jpg`（研發與維護／地方關係）、`energy-ops-maint-mobile677.jpg`、`energy-ops-goals-report-mobile677.jpg`（目標、成就、月報）。事業實驗室（`ventureLab.ts`）結束時會放一個待處理的酷暑事件、並開研發／維護／說明會／swap，讓畫面有東西可看。
 - **限制**：事件目前只影響數字與場址停機／出力，場景（Pixi）還沒有事件專屬的動畫（颱風、停機沿用既有的天氣反應）；沒有 `groupSupply`（集團內供電，需要框架）與 ESG；容量拍賣的畫面只有三個報價按鈕、沒有自訂容量；rank 6、VPP、行業比較、`r_vpp` 沒做；677px 只看過維護與目標兩張，避險／事件卡在 677px 沒逐張看。
+
+### 14.1 Pixi Application 規則（2026-11-30）
+`EnergyMapScene.ts` 建立前 `lifeBegin()`、`init` 後 `lifeEnd(app)`（失敗 catch 裡 `lifeEnd(null)` 再丟出）、離開與 dead 路徑一律 `retireApp(app, true, { children: true })`，不自己 `app.destroy()`。電力頁同時有共用地圖與發電場兩個 Application。驗收（本機測試伺服器＋事業實驗室真實資料）：連續 4 輪「進電力頁→切場址→回集團首頁」、再進電力頁→回商場→回集團→再進電力頁，頁面 `error`／`unhandledrejection` 都沒有，發電場與商場舞台都正常繪製（`docs/img/energy-after-4-switches-desktop.jpg`、`energy-switch-back-to-mall.jpg`）；主控台只有登入前的 401 與 service worker 抓取訊息，與 Pixi 無關。
