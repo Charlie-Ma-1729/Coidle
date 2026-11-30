@@ -17,6 +17,8 @@ import {
   FLOOR_H,
   H,
   W,
+  EX,
+  EY,
   cellAt,
   daylight,
   layoutRooms,
@@ -47,10 +49,29 @@ export class HotelStage {
   private destroyed = false;
   private ro: ResizeObserver | null = null;
   private stars: { x: number; y: number }[];
+  private townItems: { kind: "house" | "pine" | "lamp"; x: number; w: number; h: number; lit: boolean }[] = [];
 
   private constructor(private host: HTMLElement) {
     const r = makeRng(77);
-    this.stars = Array.from({ length: 36 }, () => ({ x: r() * W, y: r() * 90 }));
+    for (let x = -EX; x < W + EX; ) {
+      if (x > -8 && x < 354) {
+        x += 8;
+        continue;
+      }
+      const k = r();
+      if (k < 0.45) {
+        const w = 16 + Math.floor(r() * 16);
+        this.townItems.push({ kind: "house", x, w, h: 18 + Math.floor(r() * 14), lit: r() < 0.7 });
+        x += w + 6 + Math.floor(r() * 10);
+      } else if (k < 0.8) {
+        this.townItems.push({ kind: "pine", x, w: 8, h: Math.floor(r() * 16), lit: false });
+        x += 12 + Math.floor(r() * 8);
+      } else {
+        this.townItems.push({ kind: "lamp", x, w: 2, h: 18, lit: true });
+        x += 14;
+      }
+    }
+    this.stars = Array.from({ length: 36 }, () => ({ x: -EX + r() * (W + 2 * EX), y: -EY * 0.7 + r() * (90 + EY * 0.7) }));
   }
 
   static async create(host: HTMLElement): Promise<HotelStage> {
@@ -146,8 +167,9 @@ export class HotelStage {
     const top = mix(0x0b1030, 0x6fb4e8, day);
     const bot = mix(0x1a1f45, 0xcfe8f5, day);
     const dusk = day > 0.05 && day < 0.65 ? 0.35 : 0;
+    g.rect(-EX, -EY, W + 2 * EX, EY + 1).fill(top);
     const bands = 8;
-    for (let i = 0; i < bands; i++) g.rect(0, (i * GROUND) / bands, W, GROUND / bands + 1).fill(mix(mix(top, bot, i / (bands - 1)), 0xf09060, dusk * (i / bands)));
+    for (let i = 0; i < bands; i++) g.rect(-EX, (i * GROUND) / bands, W + 2 * EX, GROUND / bands + 1).fill(mix(mix(top, bot, i / (bands - 1)), 0xf09060, dusk * (i / bands)));
     if (day < 0.5) for (const s of this.stars) g.rect(s.x, s.y, 1, 1).fill({ color: 0xffffff, alpha: (0.5 - day) * 1.6 * (0.6 + 0.4 * Math.sin(this.t * 2 + s.x)) });
     // 太陽／月亮
     const h = inp.minute / 60;
@@ -159,17 +181,48 @@ export class HotelStage {
     // 遠山（冬天頂上有雪）
     const winter = inp.month === 12 || inp.month <= 2;
     const mt = mix(0x1d2a44, 0x4b7a6a, day);
-    g.poly([0, GROUND - 30, 40, GROUND - 78, 82, GROUND - 40, 130, GROUND - 92, 190, GROUND - 44, 250, GROUND - 84, 310, GROUND - 42, 360, GROUND - 70, 360, GROUND, 0, GROUND]).fill(mt);
-    if (winter) for (const [x, y] of [[40, GROUND - 78], [130, GROUND - 92], [250, GROUND - 84], [360, GROUND - 70]] as const) g.poly([x - 9, y + 12, x, y, x + 9, y + 12]).fill({ color: 0xffffff, alpha: 0.9 });
-    if (inp.month === 10 || inp.month === 11) g.poly([0, GROUND - 14, 60, GROUND - 40, 120, GROUND - 18, 200, GROUND - 36, 260, GROUND - 16, 360, GROUND - 34, 360, GROUND, 0, GROUND]).fill({ color: 0xc8541e, alpha: 0.5 });
-    if (inp.month === 3 || inp.month === 4) g.poly([0, GROUND - 14, 60, GROUND - 38, 120, GROUND - 18, 200, GROUND - 34, 260, GROUND - 16, 360, GROUND - 32, 360, GROUND, 0, GROUND]).fill({ color: 0xf2a6c0, alpha: 0.45 });
+    for (const o of [-3 * W, -2 * W, -W, 0, W, 2 * W]) {
+      if (o + W < -EX || o > W + EX) continue;
+      g.poly([0, GROUND - 30, 40, GROUND - 78, 82, GROUND - 40, 130, GROUND - 92, 190, GROUND - 44, 250, GROUND - 84, 310, GROUND - 42, 360, GROUND - 70, 360, GROUND, 0, GROUND].map((n, i) => (i % 2 === 0 ? n + o : n))).fill(mt);
+    }
+    if (winter) for (const o of [-W, 0, W]) for (const [x, y] of [[40, GROUND - 78], [130, GROUND - 92], [250, GROUND - 84], [360, GROUND - 70]] as const) g.poly([x + o - 9, y + 12, x + o, y, x + o + 9, y + 12]).fill({ color: 0xffffff, alpha: 0.9 });
+    if (inp.month === 10 || inp.month === 11) for (const o of [-W, 0, W]) g.poly([0, GROUND - 14, 60, GROUND - 40, 120, GROUND - 18, 200, GROUND - 36, 260, GROUND - 16, 360, GROUND - 34, 360, GROUND, 0, GROUND].map((n, i) => (i % 2 === 0 ? n + o : n))).fill({ color: 0xc8541e, alpha: 0.5 });
+    if (inp.month === 3 || inp.month === 4) for (const o of [-W, 0, W]) g.poly([0, GROUND - 14, 60, GROUND - 38, 120, GROUND - 18, 200, GROUND - 34, 260, GROUND - 16, 360, GROUND - 32, 360, GROUND, 0, GROUND].map((n, i) => (i % 2 === 0 ? n + o : n))).fill({ color: 0xf2a6c0, alpha: 0.45 });
   }
 
   private ground(g: Graphics, inp: StageInput, day: number): void {
     const winter = (inp.month === 12 || inp.month <= 2) && inp.temp <= 4;
-    g.rect(0, GROUND, W, H - GROUND).fill(mix(0x10261a, winter ? 0xe8eef5 : 0x4a8a4a, Math.max(0.25, day)));
-    g.rect(0, GROUND, W, 2).fill(mix(0x201a14, 0x8b6f4a, Math.max(0.3, day)));
-    if (winter) g.rect(0, GROUND - 1, W, 2).fill({ color: 0xffffff, alpha: 0.8 });
+    g.rect(-EX, GROUND, W + 2 * EX, H - GROUND + EY).fill(mix(0x10261a, winter ? 0xe8eef5 : 0x4a8a4a, Math.max(0.25, day)));
+    g.rect(-EX, GROUND, W + 2 * EX, 2).fill(mix(0x201a14, 0x8b6f4a, Math.max(0.3, day)));
+    if (winter) g.rect(-EX, GROUND - 1, W + 2 * EX, 2).fill({ color: 0xffffff, alpha: 0.8 });
+    this.town(g, inp, day, winter);
+  }
+
+  /** 溫泉街：旅館兩側的小房子、松樹與路燈（畫面比旅館寬時填滿左右，夜裡窗戶亮燈） */
+  private town(g: Graphics, inp: StageInput, day: number, winter: boolean): void {
+    const wall = mix(0x2a2438, 0xd9c9a6, 0.3 + 0.7 * day);
+    const roof = mix(0x151a2c, winter ? 0xdfe6ee : 0x5a4a52, 0.4 + 0.6 * day);
+    const pine = mix(0x0c1d14, winter ? 0xcfe0d6 : 0x2e6b3a, 0.35 + 0.65 * day);
+    for (const t of this.townItems) {
+      if (t.x > -EX - 20 && t.x < W + EX + 20) {
+        if (t.kind === "house") {
+          g.rect(t.x, GROUND - t.h, t.w, t.h).fill(wall);
+          g.poly([t.x - 3, GROUND - t.h, t.x + t.w / 2, GROUND - t.h - 9, t.x + t.w + 3, GROUND - t.h]).fill(roof);
+          const lit = day < 0.6 && t.lit;
+          g.rect(t.x + 3, GROUND - t.h + 5, 5, 5).fill(lit ? 0xffd66b : mix(0x1a1f38, 0x58627f, day));
+          if (t.w > 22) g.rect(t.x + t.w - 8, GROUND - t.h + 5, 5, 5).fill(lit ? 0xffd66b : mix(0x1a1f38, 0x58627f, day));
+          if (lit) g.rect(t.x + 2, GROUND - t.h + 4, 7, 7).fill({ color: 0xffd66b, alpha: 0.18 });
+        } else if (t.kind === "pine") {
+          g.rect(t.x + 2, GROUND - 6, 2, 6).fill(0x4a3220);
+          for (let i = 0; i < 3; i++) g.poly([t.x - 4 + i * 1.5, GROUND - 5 - i * 7, t.x + 3, GROUND - 14 - i * 7 - t.h / 8, t.x + 10 - i * 1.5, GROUND - 5 - i * 7]).fill(pine);
+        } else {
+          g.rect(t.x, GROUND - 18, 1, 18).fill(0x3a3f4f);
+          g.rect(t.x - 1, GROUND - 20, 3, 3).fill(day < 0.7 ? 0xffe9a8 : 0x8a8f9e);
+          if (day < 0.7) g.circle(t.x + 0.5, GROUND - 18, 9).fill({ color: 0xffe9a8, alpha: 0.14 * (1 - day) });
+        }
+      }
+    }
+    void inp;
   }
 
   private building(g: Graphics, inp: StageInput, day: number): void {
@@ -297,7 +350,7 @@ export class HotelStage {
       else if (p.kind === "cloud") g.ellipse(p.x, p.y, p.size, p.size * 0.4).fill({ color: p.color, alpha: 0.6 });
       else g.circle(p.x, p.y, p.size).fill({ color: p.color, alpha: 0.32 * (1 - p.life / p.max) });
     }
-    if (inp.weather === "storm") g.rect(0, 0, W, GROUND).fill({ color: 0x0b1030, alpha: 0.25 });
+    if (inp.weather === "storm") g.rect(-EX, 0, W + 2 * EX, GROUND).fill({ color: 0x0b1030, alpha: 0.25 });
   }
 
   private eventFx(g: Graphics, inp: StageInput): void {

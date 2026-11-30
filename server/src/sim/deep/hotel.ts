@@ -368,6 +368,8 @@ export const hotelSim: DeepSim = {
         const pts = h.points ?? 0;
         if (what === "rep") {
           if (pts < POINTS_REP) return `おもてなしポイントが足りません（要 ${POINTS_REP} 點）`;
+          if (day < (h.cnt?.repAt ?? 0)) return "評價重審每 14 天只能申請一次";
+          h.cnt = { ...h.cnt, repAt: day + 14 };
           h.points = pts - POINTS_REP;
           addRep(h, 0.15);
           return null;

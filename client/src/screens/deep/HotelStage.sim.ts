@@ -5,6 +5,11 @@ import { ROOM_IDS, type HotelDeep, type RoomId } from "../../../../shared/src/ga
 import { BATHS } from "../../../../shared/src/game/deep/hotelSpa";
 
 export const W = 360;
+/** 建築左右各延伸的街景寬度（畫面比 360 寬時露出來，不留黑邊） */
+export const EX = 300;
+/** 上下延伸（窗格是直的時露出來） */
+export const EY = 260;
+const SPAN = (W + 2 * EX) / W;
 export const H = 226;
 export const GROUND = 192;
 export const FLOOR_H = 22;
@@ -310,11 +315,11 @@ export class HotelCrowd {
     const winter = inp.month === 12 || inp.month <= 2;
     const snowing = winter && inp.temp <= 4 && inp.weather !== "storm" && (inp.weather === "rain" || inp.weather === "cloudy" || inp.temp <= 3);
     const wet = (inp.weather === "rain" || inp.weather === "storm") && !snowing;
-    if (wet && r() < dt * (inp.weather === "storm" ? 140 : 70)) push({ kind: "rain", x: r() * (W + 40), y: -4, vx: inp.weather === "storm" ? -26 : -8, vy: 120 + r() * 50, life: 0, max: 2, size: 1, color: 0x9fb8e8 });
-    if (snowing && r() < dt * (inp.weather === "rain" ? 70 : 40)) push({ kind: "snow", x: r() * W, y: -2, vx: (r() - 0.5) * 8, vy: 10 + r() * 8, life: 0, max: 16, size: 1.5, color: 0xffffff });
-    if (!wet && (inp.month === 10 || inp.month === 11) && r() < dt * 7) push({ kind: "leaf", x: r() * W, y: -2, vx: -4 + r() * 10, vy: 8 + r() * 8, life: 0, max: 22, size: 2, color: [0xd9622b, 0xe8a317, 0xb8321f][Math.floor(r() * 3)]! });
-    if (!wet && (inp.month === 3 || inp.month === 4) && r() < dt * 7) push({ kind: "petal", x: r() * W, y: -2, vx: -3 + r() * 8, vy: 7 + r() * 6, life: 0, max: 24, size: 1.5, color: 0xffc9dc });
-    if (inp.weather !== "clear" && r() < dt * 0.25) push({ kind: "cloud", x: -40, y: 8 + r() * 28, vx: 3 + r() * 3, vy: 0, life: 0, max: 130, size: 20 + r() * 16, color: wet ? 0x6b7390 : 0xdfe6f5 });
+    if (wet && r() < dt * SPAN * (inp.weather === "storm" ? 140 : 70)) push({ kind: "rain", x: -EX + r() * (W + 2 * EX + 40), y: -4, vx: inp.weather === "storm" ? -26 : -8, vy: 120 + r() * 50, life: 0, max: 2, size: 1, color: 0x9fb8e8 });
+    if (snowing && r() < dt * SPAN * (inp.weather === "rain" ? 70 : 40)) push({ kind: "snow", x: -EX + r() * (W + 2 * EX), y: -2, vx: (r() - 0.5) * 8, vy: 10 + r() * 8, life: 0, max: 16, size: 1.5, color: 0xffffff });
+    if (!wet && (inp.month === 10 || inp.month === 11) && r() < dt * 7 * SPAN) push({ kind: "leaf", x: -EX + r() * (W + 2 * EX), y: -2, vx: -4 + r() * 10, vy: 8 + r() * 8, life: 0, max: 22, size: 2, color: [0xd9622b, 0xe8a317, 0xb8321f][Math.floor(r() * 3)]! });
+    if (!wet && (inp.month === 3 || inp.month === 4) && r() < dt * 7 * SPAN) push({ kind: "petal", x: -EX + r() * (W + 2 * EX), y: -2, vx: -3 + r() * 8, vy: 7 + r() * 6, life: 0, max: 24, size: 1.5, color: 0xffc9dc });
+    if (inp.weather !== "clear" && r() < dt * 0.25) push({ kind: "cloud", x: -EX - 40, y: 8 + r() * 28, vx: 3 + r() * 3, vy: 0, life: 0, max: 240, size: 20 + r() * 16, color: wet ? 0x6b7390 : 0xdfe6f5 });
     for (const p of P) {
       p.life += dt;
       p.x += p.vx * dt;
