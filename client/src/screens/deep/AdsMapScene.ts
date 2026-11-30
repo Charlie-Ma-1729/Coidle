@@ -4,8 +4,9 @@ import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics, Rectangle, Sprite, Texture } from "pixi.js";
 import { TIME_SCALE } from "@coidle/shared";
 import type { WeatherKind } from "@coidle/shared";
-import { ADVERTISER_BY_ENTITY, type AdsDeep } from "../../../../shared/src/game/deep/adsData";
+import { ADVERTISER_BY_ENTITY, PLACEMENT_BY_ID, type AdsDeep } from "../../../../shared/src/game/deep/adsData";
 import { mix } from "../../stage/color";
+import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { CROWD_CAP, FPS_CAP, FX, PerfGovernor, lampWithWeather, stageTint, nextFlashDelay } from "../../stage/lighting";
 import { PERSON_H, UMBRELLA_H, getBubbleTexture, getGlowTexture, getPersonTexture, getUmbrellaTexture, type IconKey } from "../../stage/sprites";
 import { MAP_H, MAP_W, SPLIT_Y, heatAt, hitSlot, slotBitOfMinute, slotNameOfBit, slotViews, type SlotView } from "./AdsMap";
@@ -92,9 +93,16 @@ export class AdsMapScene {
   static async create(host: HTMLElement): Promise<AdsMapScene> {
     const s = new AdsMapScene(host);
     const app = new Application();
-    await app.init({ background: 0x0a0e1d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    lifeBegin();
+    try {
+      await app.init({ background: 0x0a0e1d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    } catch (e) {
+      lifeEnd(null);
+      throw e;
+    }
+    lifeEnd(app);
     if (s.destroyed) {
-      app.destroy(true, { children: true });
+      retireApp(app, true, { children: true });
       return s;
     }
     s.app = app;
@@ -178,8 +186,8 @@ export class AdsMapScene {
     this.destroyed = true;
     this.ro?.disconnect();
     if (this.app) {
-      this.app.ticker.stop();
-      this.app.destroy(true, { children: true });
+      const app = this.app;
+      retireApp(app, true, { children: true });
     }
   }
 
@@ -296,11 +304,35 @@ export class AdsMapScene {
       if (v.auction) g.rect(v.rect.x - 2, v.rect.y - 2, w + 4, h + 4).stroke({ color: 0xffd166, width: 1, alpha: 0.9 });
       if (d.selected === key) g.rect(v.rect.x - 3, v.rect.y - 3, w + 6, h + 6).stroke({ color: 0x4fe3ff, width: 1 });
     }
+    this.drawGrowth(d, g, lamp, pulse);
     for (const [k, sp] of this.slotSprites) {
       if (!seen.has(k)) {
         sp.destroy();
         this.slotSprites.delete(k);
       }
+    }
+  }
+
+  // ───────── 第三期：技術與成就的畫面痕跡（感測器綠燈、QR 小標、高亮度外框、研發中的齒輪、天上的成就星） ─────────
+  private drawGrowth(d: AdsMapData, g: Graphics, lamp: number, pulse: number): void {
+    const tech = d.a.tech ?? [];
+    const has = (id: string): boolean => tech.includes(id);
+    const blink = Math.floor(this.t * 2) % 2 === 0;
+    for (const v of this.views) {
+      if (!v.owned) continue;
+      const { x, y, w, h } = v.rect;
+      if (has("sensor")) g.rect(x + w - 2, y - 2, 2, 2).fill({ color: blink ? 0x5ad17a : 0x1f5a34 });
+      if (has("qr") && v.type === "kiosk") g.rect(x, y + h + 1, 3, 3).fill({ color: 0xe8f6ff }).rect(x + 1, y + h + 2, 1, 1).fill({ color: 0x111111 });
+      if (has("led_hi") && PLACEMENT_BY_ID[v.type]?.outdoor && v.content.kind === "contract") g.rect(x - 3, y - 3, w + 6, h + 6).stroke({ color: 0xfff1b0, width: 1, alpha: 0.25 + 0.2 * lamp });
+      if (has("ar") && (v.type === "atrium" || v.type === "kiosk") && v.content.kind === "contract") g.rect(x - 1, y - 1, w + 2, h + 2).stroke({ color: 0xb78bff, width: 1, alpha: 0.3 + 0.5 * pulse });
+    }
+    // 研發中：街角的小齒輪燈一閃一閃
+    if (d.a.research) g.rect(262, 33, 5, 5).fill({ color: 0xffd166, alpha: 0.5 + 0.5 * pulse }).rect(264, 31, 1, 9).fill({ color: 0xffd166, alpha: 0.7 }).rect(260, 35, 9, 1).fill({ color: 0xffd166, alpha: 0.7 });
+    // 成就：天上一排金星（每個成就一顆）
+    const n = Object.keys(d.a.ach ?? {}).length;
+    for (let i = 0; i < n; i++) {
+      const sx = 6 + i * 6;
+      g.rect(sx, 3, 1, 3).fill({ color: 0xffd166 }).rect(sx - 1, 4, 3, 1).fill({ color: 0xffd166 });
     }
   }
 
