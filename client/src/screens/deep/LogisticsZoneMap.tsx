@@ -5,6 +5,7 @@ import { useState } from "preact/hooks";
 import { PERMITS, ROUTES, ROUTE_BY_ID, VEHICLES, ZONES, ZONE_BY_ID, zoneOfRoute, type ZoneDef } from "../../../../shared/src/game/deep/logisticsData";
 import { fleetCount, routeUnlocked, whCount } from "../../../../shared/src/game/deep/logisticsSim";
 import type { LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
+import { GRADE_CAP, GRADE_REQ, GRADE_SHARE, REVIEW_DAYS, fleetAt, nextGrade, qualOf, transferQuote, zoneFleetTotal } from "../../../../shared/src/game/deep/logisticsQual";
 import type { GState } from "@coidle/shared";
 import { Btn, Chip } from "../../components/ui";
 import { money } from "../../format";
@@ -181,12 +182,24 @@ function ZonePanel(props: { zone: ZoneDef; v: GState; st: LogisticsExt; stat: Zo
   const routes = ROUTES.filter((r) => zoneOfRoute(r) === z.id);
   const pri = st.zonePri?.[z.id] ?? 1;
   const fleet = VEHICLES.map((d) => ({ d, n: fleetCount(props.v, st, d.id) })).filter((x) => x.n > 0);
-  const q = st.qual?.[z.id];
+  const q = isBase ? qualOf(st, z.id) : undefined;
+  const nx = q ? nextGrade(q.grade) : undefined;
+  const need = nx ? GRADE_REQ[nx] : undefined;
+  const stationed = !!st.home;
+  const here = VEHICLES.map((d) => ({ d, n: fleetAt(props.v, st, z.id, d.id) })).filter((x) => x.n > 0);
+  const [mv, setMv] = useState<{ id: string; to: string; n: number }>({ id: "", to: "", n: 1 });
+  const others = st.bases.filter((b) => b !== z.id);
+  const mvId = here.some((x) => x.d.id === mv.id) ? mv.id : here[0]?.d.id ?? "";
+  const mvTo = others.includes(mv.to) ? mv.to : others[0] ?? "";
+  const mvMax = here.find((x) => x.d.id === mvId)?.n ?? 0;
+  const mvN = Math.max(1, Math.min(mv.n, mvMax));
+  const quote = mvId && mvTo ? transferQuote(z.id, mvTo, mvId, mvN) : undefined;
+  const moving = (st.moving ?? []).filter((m) => m.to === z.id);
   return (
     <div class="card" style="padding:10px">
       <div class="row" style="align-items:center">
         <b style="flex:1">📍 {z.name}　{isBase ? (st.region === z.id ? "（營運重心）" : "（有營業所）") : "（沒有營業所）"}</b>
-        {q && <Chip>入札資格 {q.grade} 級</Chip>}
+        {q && <Chip tone={q.grade === "A" || q.grade === "B" ? "green" : undefined}>入札資格 {q.grade} 級</Chip>}
         <Btn small onClick={props.onClose}>關閉</Btn>
       </div>
       <p class="small dim">今日：需求 {stat.demand.toFixed(1)} 趟、成交 {stat.placed.toFixed(1)} 趟、營收 {money(stat.rev)}。距離係數 ×{z.dist}。{z.id === "kinki" ? "總部所在，起步免開辦費；全國車隊共用，下方的優先度決定缺車時先派去哪裡。" : ""}</p>
@@ -219,7 +232,29 @@ function ZonePanel(props: { zone: ZoneDef; v: GState; st: LogisticsExt; stat: Zo
               })}
             </div>
           )}
-          <p class="small dim">車隊（全國共用）：{fleet.length ? fleet.map((x) => `${x.d.name.split("（")[0]} ${x.n}`).join("、") : "還沒有車"}。</p>
+          {q && (
+            <div class="small" data-testid="lg-qual">
+              <b>入札資格 {q.grade} 級</b>：可投案值上限 {money(GRADE_CAP[q.grade])}、該地路線市占 ×{GRADE_SHARE[q.grade]}。履約 {Math.round(q.trips ?? 0).toLocaleString("en-US")} 趟，審查分 {q.pts.toFixed(0)}。
+              {nx && need ? <><span class="dim">　升 {nx} 級要履約 {need.trips.toLocaleString("en-US")} 趟、審查分 {need.pts}（每 {REVIEW_DAYS} 天審查一次，違規或事故會卡住，掉太多分會降級）。</span>{st.lastViol !== undefined && st.today && st.today.day - st.lastViol < 90 && <span style="color:#e8b04a">　近 {Math.max(0, st.today.day - st.lastViol)} 天內有違規或重大事故，升級被卡住（滿 90 天解除）。</span>}</> : <span class="dim">　已是最高級。</span>}
+              <div style="height:6px;background:var(--line,#3334);border-radius:3px;margin-top:4px"><div style={`height:6px;border-radius:3px;background:var(--accent,#e8b04a);width:${need ? Math.min(100, ((q.trips ?? 0) / need.trips) * 100) : 100}%`} /></div>
+            </div>
+          )}
+          <div class="small" data-testid="lg-base-fleet">
+            <b>營業所車隊</b>{stationed ? "" : "（還沒調派，全國共用）"}：{(stationed ? here : fleet).length ? (stationed ? here : fleet).map((x) => `${x.d.name.split("（")[0]} ${x.n}`).join("、") : "沒有常駐的車"}
+            {stationed && <span class="dim">（共 {zoneFleetTotal(props.v, st, z.id)} 輛）</span>}。
+            {stationed ? <span class="dim">在地車跑非營運重心的營業所路線少耗 12% 運力（熟路、免回送空車），外地車多耗 25% 以上運力（越遠越多）。</span> : <span class="dim">調派第一批車之後，車隊改成各營業所各自常駐。</span>}
+            {moving.length > 0 && <div class="dim">在路上：{moving.map((m) => `${VEHICLES.find((d) => d.id === m.id)?.name.split("（")[0]} ${m.n} 輛，${Math.max(1, m.at - (st.today?.day ?? m.at - 1))} 天後抵達`).join("；")}</div>}
+          </div>
+          {others.length > 0 && here.length > 0 && (
+            <div class="row" style="flex-wrap:wrap;gap:4px;align-items:center">
+              <span class="small dim">轉運</span>
+              <select value={mvId} onChange={(e) => setMv({ ...mv, id: (e.target as HTMLSelectElement).value })}>{here.map((x) => <option key={x.d.id} value={x.d.id}>{x.d.name.split("（")[0]}（{x.n}）</option>)}</select>
+              <input type="number" min={1} max={mvMax} value={mvN} style="width:56px" onInput={(e) => setMv({ ...mv, n: Number((e.target as HTMLInputElement).value) || 1 })} />
+              <span class="small dim">輛 →</span>
+              <select value={mvTo} onChange={(e) => setMv({ ...mv, to: (e.target as HTMLSelectElement).value })}>{others.map((b) => <option key={b} value={b}>{ZONE_BY_ID[b]?.name}</option>)}</select>
+              <Btn small onClick={() => act("dispatch", { id: mvId, from: z.id, to: mvTo, n: mvN }, "已安排轉運")}>調派{quote ? `（${money(quote.cost)}、${quote.days} 天）` : ""}</Btn>
+            </div>
+          )}
         </div>
       )}
     </div>

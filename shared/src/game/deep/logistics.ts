@@ -5,6 +5,7 @@ import type { DeepModule } from "./index";
 export * from "./logisticsData";
 export * from "./logisticsEvents";
 export * from "./logisticsTypes";
+export * from "./logisticsQual";
 
 export const LOGISTICS_DEEP: DeepModule = {
   kind: "logistics",
@@ -20,5 +21,6 @@ export const LOGISTICS_DEEP: DeepModule = {
     hub: { label: "設定營運重心" },
     zone: { label: "地方營運優先度" },
     permit: { label: "申請運輸許可" },
+    dispatch: { label: "營業所之間轉運車輛" },
   },
 };

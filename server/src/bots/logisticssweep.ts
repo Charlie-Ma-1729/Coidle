@@ -39,6 +39,8 @@ interface Plan {
   focus?: string;
   bases?: string[];
   permit?: number;
+  /** 啟用營業所常駐制：各營業所常駐的車（營運重心拿剩下的） */
+  home?: Record<string, Record<string, number>>;
 }
 
 const ALL_KINKI = ["rk_osaka", "rk_bay", "rk_hanshin", "rk_kyoto", "rk_nara", "rk_wakayama"];
@@ -61,6 +63,7 @@ function mkState(p: Plan): { v: GState; st: LogisticsExt; invest: number } {
     score: 0.95,
     trips: 0,
   };
+  if (p.home) st.home = p.home;
   const v: GState = { since: 0, assets: {}, prices: { freight: p.price ?? 1, rent: p.rent ?? 1 }, xp: {}, hist: [], profit: 0, ...(p.focus ? { focus: p.focus } : {}) };
   let invest = FOUND_COST;
   for (const [id, n] of Object.entries(p.fleet)) {
@@ -185,4 +188,19 @@ if (mode === "expand") {
     const r = runYear(p);
     console.log(row(p, r) + `  （營業所 ${extra.length} 個${p.permit && p.permit > 3 ? "、含許可費 12M+" : ""}）`);
   }
+}
+
+if (mode === "home") {
+  // 營業所專屬車隊：同樣的車隊跑近畿＋關東，全國共用（舊）vs 全留總部（遠方外地車）vs 分一半到關東常駐
+  const KANTO = ["r_city", "r_bay", "r_tama", "r_saitama", "r_chiba"];
+  const big = process.argv[5] === "big";
+  const fleet = big ? { trucks: 16, reefer: 5, van: 8, t2: 4 } : { trucks: 8, reefer: 3, van: 4, t2: 2 };
+  const base = { fleet, routes: [...WITH_TRUNK, ...KANTO], bases: ["kinki", "kanto"], permit: 4, price: 1.2, focus: "freight" };
+  const plans: Plan[] = [
+    { ...base, label: "全國共用（沒調派）" },
+    { ...base, label: "常駐制、車全留近畿", home: { kinki: {}, kanto: {} } },
+    { ...base, label: "常駐制、一半車到關東", home: { kinki: {}, kanto: { trucks: 4, reefer: 1, van: 2, t2: 1 } } },
+    { ...base, label: "常駐制、近畿 2:關東 6（偏關東）", home: { kinki: {}, kanto: { trucks: 6, reefer: 2, van: 3, t2: 1 } } },
+  ];
+  for (const p of plans) console.log(row(p, runYear(p)));
 }

@@ -6,6 +6,7 @@ import { LG, PERMITS, ZONE_BY_ID, ROUTE_BY_ID, VEHICLE_BY_ID, VEHICLE_REFUND, WA
 import { LG_EVENTS, LG_EVENT_BY_ID, type LgEventOption } from "../../../../shared/src/game/deep/logisticsEvents";
 import { fleetCount, fleetTotal, routeUnlocked, runLogisticsDay, whCount, type ShockMap } from "../../../../shared/src/game/deep/logisticsSim";
 import { DEFAULT_CREW, type LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
+import { fleetAt, materializeHome, settleFleet, transferQuote, zoneHops } from "../../../../shared/src/game/deep/logisticsQual";
 import { addLog } from "../state";
 import { credit, pay, walletOf } from "../wallet";
 import type { DeepSim } from "./index";
@@ -80,6 +81,7 @@ function applyOption(s: MallState, v: GState, st: LogisticsExt, opt: LgEventOpti
       if (opt.risk.fineDays) {
         const fine = Math.round(opt.risk.fineDays * dayCost);
         spend(s, v, fine);
+        st.lastViol = day;
         note += `，花了 ${money(fine)}`;
       }
       if (opt.risk.rep) st.rep = clamp(st.rep + opt.risk.rep, 0, 100);
@@ -184,6 +186,7 @@ export const logisticsSim: DeepSim = {
         }
         if (id === "trucks") v.assets.trucks = n;
         else st.fleet[id] = n;
+        settleFleet(v, st, day);
         return null;
       }
       case "warehouse": {
@@ -253,6 +256,7 @@ export const logisticsSim: DeepSim = {
           if (z.id === "kinki") return "總部所在的近畿不能關";
           if (st.region === z.id) return "營運重心不能關，先改重心";
           if (Object.entries(st.routes).some(([id, r]) => r.open && ROUTE_BY_ID[id]?.group === z.id)) return "這個地方還有開通的路線，先關線";
+          if (st.home && (Object.values(st.home[z.id] ?? {}).some((n) => n > 0) || (st.moving ?? []).some((m) => m.to === z.id))) return "這個營業所還有常駐的車，先調走";
           st.bases = st.bases.filter((b) => b !== z.id);
           return null;
         }
@@ -271,6 +275,7 @@ export const logisticsSim: DeepSim = {
       case "hub": {
         const id = String(args.region ?? "");
         if (!st.bases.includes(id)) return "要先在那裡設營業所";
+        if (st.home) materializeHome(v, st);
         st.region = id;
         return null;
       }
@@ -295,6 +300,27 @@ export const logisticsSim: DeepSim = {
         spend(s, v, def.fee);
         st.permitUntil = { to, at: day + def.days };
         addLog(s, "info", `🚚 物流：送出 P${to}「${def.name}」申請，${def.days} 天後核發。`);
+        return null;
+      }
+      case "dispatch": {
+        // 把車從一個營業所調到另一個（轉運）：要付運費、途中幾天不能出車；第一次調派就啟用「營業所常駐制」
+        const id = String(args.id ?? "");
+        const from = String(args.from ?? "");
+        const to = String(args.to ?? "");
+        const n = Number(args.n);
+        if (!VEHICLE_BY_ID[id]) return "沒有這種車";
+        if (!st.bases.includes(from) || !st.bases.includes(to)) return "兩端都要有營業所";
+        if (from === to) return "起訖是同一個營業所";
+        if (!Number.isInteger(n) || n <= 0) return "數量無效";
+        if (!st.home) materializeHome(v, st);
+        if (fleetAt(v, st, from, id) < n) return `${ZONE_BY_ID[from]?.name}營業所只有 ${fleetAt(v, st, from, id)} 輛可調`;
+        if ((st.moving ?? []).length >= 12) return "轉運中的批次太多了，等一批到站再調";
+        const q = transferQuote(from, to, id, n);
+        if (walletOf(s, v) < q.cost) return `資金不足（轉運費 ${money(q.cost)}）`;
+        spend(s, v, q.cost);
+        if (from !== st.region) st.home![from]![id] = (st.home![from]![id] ?? 0) - n;
+        (st.moving ??= []).push({ id, n, to, at: day + q.days });
+        addLog(s, "info", `🚚 物流：${n} 輛${VEHICLE_BY_ID[id]!.name}從${ZONE_BY_ID[from]!.name}轉運到${ZONE_BY_ID[to]!.name}（${zoneHops(from, to).toFixed(1)} 站，${q.days} 天，運費 ${money(q.cost)}）。`);
         return null;
       }
       case "event": {
