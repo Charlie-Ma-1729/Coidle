@@ -1,6 +1,7 @@
 // 私鐵與沿線（階段 5 ①）：蓋區間、設車站、買編成，通車後載通勤客與行楽客；站前導流契約讓商場多一點客流（有上限）。
 // 設計見 docs/venture-rail.md。規格是純函式（給 spec.day 用）；施工佇列與動作在 server/src/sim/deep/rail.ts。
 import { calendarDay } from "./calendar";
+import type { RailNetState, RailQueueItem } from "./railNet";
 import { priceFactor } from "./facilityOps";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState, type VentureSpec } from "./ventureKit";
 
@@ -38,9 +39,9 @@ export const RAIL = {
   depreciation: 0.0004,
 } as const;
 
-export interface RailDeep {
-  /** 施工中的案子：資產種類、完工日（遊戲日序）、開工日 */
-  queue?: { id: string; asset: "tracks" | "stations" | "trains"; start: number; due: number }[];
+export interface RailDeep extends RailNetState {
+  /** 施工中的案子：資產種類、完工日（遊戲日序）、開工日；區間帶 route、車站帶 node（路網見 railNet.ts） */
+  queue?: RailQueueItem[];
   /** 班次密度 1 疏／2 標準／3 密（預設 2） */
   service?: 1 | 2 | 3;
   /** 站前導流契約 0 無／1 標準／2 加強 */

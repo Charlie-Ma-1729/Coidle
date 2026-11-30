@@ -30,8 +30,48 @@ const clear = summarizeWeatherDay({ clear: 144, cloudy: 0, rain: 0, storm: 0 }, 
 const storm = summarizeWeatherDay({ clear: 0, cloudy: 0, rain: 0, storm: 144 }, 18);
 const dayCtx = (day: number, weather = clear) => ({ day, shops: 20, level: 9, groups: 5000, weather });
 const zero = { day: 0, revenue: 0, cost: 0, m: {} };
-type Q = { id: string; due: number; start: number };
+type Q = { id: string; due: number; start: number; route?: string; node?: string; asset?: string };
 const queue = (s: MallState): Q[] => (v(s).deep!.rail as { queue: Q[] }).queue;
+
+type Deep = { segs?: Record<string, number>; nodes?: string[]; queue: Q[] };
+const deep = (s: MallState): Deep => v(s).deep!.rail as Deep;
+
+describe("私鐵：路網", () => {
+  it("分支要先把主線蓋到接點；完工後該線區間數與車站節點才更新", () => {
+    let s = base();
+    expect(fails(s, actCmd("build", { asset: "tracks", route: "b" }))).toMatch(/湖東線/);
+    expect(fails(s, actCmd("build", { asset: "tracks", route: "z" }))).toMatch(/沒有這條路線/);
+    s = act(s, "build", { asset: "tracks", route: "a" });
+    s = act(s, "build", { asset: "stations", node: "a1" }); // 施工中的區間算數，可以先設站
+    expect(fails(s, actCmd("build", { asset: "stations", node: "a1" }))).toMatch(/已經有車站|同時施工/);
+    expect(fails(s, actCmd("build", { asset: "stations", node: "b1" }))).toMatch(/還沒有軌道/);
+    const due = Math.max(...queue(s).map((x) => x.due));
+    railSim.daily!(s, v(s), "rail", dayCtx(due), zero);
+    expect(deep(s).segs).toMatchObject({ a: 1 });
+    expect(deep(s).nodes).toEqual(["a1"]);
+    s = act(s, "build", { asset: "tracks", route: "b" }); // 昭和橋通車了
+    expect(queue(s)[0]!.route).toBe("b");
+    railSim.daily!(s, v(s), "rail", dayCtx(queue(s)[0]!.due), zero);
+    expect(deep(s).segs).toMatchObject({ a: 1, b: 1 });
+    expect(v(s).assets.tracks).toBe(2);
+  });
+  it("沒指定節點就自動挑第一個接得到的空節點", () => {
+    let s = base();
+    s = act(s, "build", { asset: "stations" });
+    expect(queue(s)[0]).toMatchObject({ asset: "stations", node: "a0" });
+  });
+  it("舊存檔（沒有 segs／nodes）第一次動路網時照現有資產推出來，不丟車站", () => {
+    let s = base();
+    v(s).assets = { tracks: 3, stations: 4, trains: 4 };
+    v(s).deep = { rail: { service: 2, contract: 0, queue: [] } };
+    s = act(s, "build", { asset: "tracks", route: "a" });
+    expect(deep(s).segs).toMatchObject({ a: 3 });
+    expect(deep(s).nodes).toEqual(["a0", "a1", "a2", "a3"]);
+    railSim.daily!(s, v(s), "rail", dayCtx(queue(s)[0]!.due), zero);
+    expect(deep(s).segs).toMatchObject({ a: 4 });
+    expect(v(s).assets.tracks).toBe(4);
+  });
+});
 
 describe("私鐵：施工", () => {
   it("發包付工程款（事業現金）、排進佇列，完工日才多一單位", () => {
