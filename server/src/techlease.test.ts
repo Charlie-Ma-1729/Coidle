@@ -24,6 +24,7 @@ import {
   type TenantCandidate,
 } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, migrateState, stepTick, type Command } from "./sim";
+import { leasingDaily } from "./sim/leasing";
 import { dailyOverhead, dailyWages } from "./sim/tax";
 import { techDaily } from "./sim/tech";
 
@@ -333,6 +334,32 @@ describe("leasing: signing and living with tenants", () => {
     t.shops.find((x) => x.name === c.brand)!.tenant!.satisfaction = 50;
     const gone = apply(t, { type: "resolveRenewal", uid: "rn1", action: "raise" });
     expect(gone.shops.some((x) => x.name === c.brand)).toBe(false);
+  });
+
+  it("a contracted tenant upgrades its own shop when overcrowded (landlord can't, and doesn't pay)", () => {
+    const { s, c } = withCandidate({ termDays: 60 });
+    let t = apply(s, { type: "signTenant", candidateId: c.id });
+    t = advanceTo(t, t.tick + FITOUT_TICKS + 2);
+    const shop = t.shops.find((x) => x.name === c.brand)!;
+    expect(fails(t, { type: "upgradeShop", shopId: shop.id })).toContain("租戶自己升級");
+    const rent0 = shop.tenant!.rent;
+    const funds0 = t.funds;
+    shop.tenant!.satisfaction = 80;
+    shop.tenant!.overDays = 2;
+    shop.day.groups = 40;
+    shop.day.lost = 20; // 流失比例 33%
+    leasingDaily(t);
+    const task = t.builds.find((b) => b.kind === "upgrade" && b.shopId === shop.id);
+    expect(task).toBeTruthy();
+    expect(task!.cost).toBe(0);
+    expect(t.funds).toBe(funds0);
+    expect(shop.tenant!.rent).toBeGreaterThan(rent0);
+    // 不會重複升級
+    shop.day.groups = 40;
+    shop.day.lost = 20;
+    shop.tenant!.overDays = 5;
+    leasingDaily(t);
+    expect(t.builds.filter((b) => b.kind === "upgrade" && b.shopId === shop.id)).toHaveLength(1);
   });
 
   it("terminating early costs 30% of the remaining rent", () => {

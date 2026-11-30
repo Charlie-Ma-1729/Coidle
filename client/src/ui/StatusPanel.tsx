@@ -1,6 +1,6 @@
 import { LEVELS, weatherSummary, type DayWeather, type Weather } from "@coidle/shared";
 import { Meter } from "../components/ui";
-import { pct } from "../format";
+import { moneyShort, pct } from "../format";
 import { state } from "../store";
 import { CalendarCard } from "./CalendarCard";
 import { Icon } from "./Icon";
@@ -12,13 +12,29 @@ export function StatusMeters() {
   if (!s) return null;
   const next = LEVELS.find((l) => l.level === s.level + 1);
   const lvlProgress = next ? Math.min(100, (s.totalRevenue / next.minRevenue) * 100) : 100;
+  const avg = (s.localRep + s.touristHeat) / 2;
+  const revOk = !!next && s.totalRevenue >= next.minRevenue;
+  const avgOk = !!next && avg >= next.minIndexAvg;
   return (
     <div class="stack">
       <Meter label="🏮 在地口碑" value={s.localRep} hint={s.localRep.toFixed(1)} tone="pink" />
       <Meter label="🧳 觀光熱度" value={s.touristHeat} hint={s.touristHeat.toFixed(1)} tone="cyan" />
       <Meter label="🧹 清潔" value={s.cleanliness} hint={pct(s.cleanliness)} />
       <Meter label="🔧 設備" value={s.equipment} hint={pct(s.equipment)} />
-      {next && <Meter label={`⬆ 升級到 Lv.${next.level}（需口碑平均 ≥ ${next.minIndexAvg}）`} value={lvlProgress} hint={pct(lvlProgress)} tone="amber" />}
+      <Meter
+        label={`⭐ 口碑平均（在地口碑＋觀光熱度）÷ 2${next ? `・升級需 ≥ ${next.minIndexAvg}` : ""}`}
+        value={avg}
+        hint={`${avg.toFixed(1)}${next ? (avg >= next.minIndexAvg ? " ✓" : `（還差 ${(next.minIndexAvg - avg).toFixed(1)}）`) : ""}`}
+        tone={next && avg < next.minIndexAvg ? "pink" : "green"}
+      />
+      {next && (
+        <>
+          <Meter label={`⬆ 升級到 Lv.${next.level}：累計營收 ${moneyShort(s.totalRevenue)}／${moneyShort(next.minRevenue)}`} value={lvlProgress} hint={revOk ? "✓" : pct(lvlProgress)} tone="amber" />
+          <p class="small dim">
+            {revOk && avgOk ? "兩項條件都達成了，下次日結算就會升級。" : `升級要「累計營收」和「口碑平均」同時達標：營收${revOk ? "已達標 ✓" : "還沒到"}、口碑平均${avgOk ? "已達標 ✓" : `還差 ${(next.minIndexAvg - avg).toFixed(1)}`}。升級只在每天日結算時判定。`}
+          </p>
+        </>
+      )}
     </div>
   );
 }

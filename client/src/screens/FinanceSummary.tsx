@@ -52,7 +52,9 @@ export function FinanceSummary() {
         <div class="kpi">
           <span class="label">累計營收</span>
           <span class="big">{moneyShort(s.totalRevenue)}</span>
-          <span class="small dim">{next ? `下一級 ${moneyShort(next.minRevenue)}` : "已達最高等級"}</span>
+          <span class="small dim">
+            {next ? `下一級 ${moneyShort(next.minRevenue)}・口碑平均 ${((s.localRep + s.touristHeat) / 2).toFixed(1)}／${next.minIndexAvg}` : "已達最高等級"}
+          </span>
         </div>
       </div>
 

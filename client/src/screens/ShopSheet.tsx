@@ -130,6 +130,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
   const fam = familyOf(shop.category);
   const main = fam ? chosenSupplier(s, fam) : null;
   const margin = stocked ? (price - uc) / Math.max(1, price) : 1 - cat.costRatio;
+  const curMargin = stocked ? (shop.price - uc) / Math.max(1, shop.price) : 1 - cat.costRatio;
   const step = Math.max(10, Math.round((cat.refPrice * 0.05) / 10) * 10);
   const incoming = shop.incoming.reduce((a, b) => a + b.qty, 0);
   const upgrading = s.builds.some((b) => b.kind === "upgrade" && b.shopId === shop.id);
@@ -209,11 +210,15 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
                 <Btn disabled={price >= PRICE_HARD_MAX} onClick={() => setPrice(Math.min(PRICE_HARD_MAX, price + step))}>＋</Btn>
               </div>
               <div class="row between small">
-                <span class="dim">參考價 {money(cat.refPrice)}</span>
+                <span class="dim">參考價 {money(cat.refPrice)}（試算價是它的 {(price / cat.refPrice).toFixed(2)} 倍）</span>
                 <span>
-                  {stocked ? `進貨 ${money(uc)}／份・` : ""}毛利率 <Chip tone={priceTone}>{Math.round(margin * 100)}%</Chip>
+                  {stocked ? `進貨 ${money(uc)}／份・` : ""}試算毛利率 <Chip tone={priceTone}>{Math.round(margin * 100)}%</Chip>
+                  {price !== shop.price && <span class="dim">（現在 {Math.round(curMargin * 100)}%）</span>}
                 </span>
               </div>
+              <p class="small">
+                目前價格 {money(shop.price)}　→　試算 {money(price)}：目前價格的 <b>{(price / Math.max(1, shop.price)).toFixed(2)}</b> 倍
+              </p>
               <p class="small dim">定太高客人會跑掉、口碑下滑；定太低賺不到錢，但客人開心、人氣好。標價超過參考價約 {PRICE_TOLERANCE} 倍後，客人看了價格就會走。</p>
               {outOfRange && <p class="small neg">價格要在 {money(PRICE_MIN)}～{money(PRICE_HARD_MAX)} 之間。</p>}
               <Btn kind="primary" disabled={price === shop.price || outOfRange} onClick={() => run({ type: "setPrice", shopId: shop.id, price }, "價格已更新")}>
@@ -317,6 +322,11 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
         </>
       )}
 
+      {shop.mode === "lease" && shop.tenant && !shop.tenant.own ? (
+        <Card title="🔨 翻新升級">
+          <p class="small dim">這是簽約租戶的店，升級由租戶自己決定：客人連續幾天超過容量、滿意度夠、租約還有一段時間時，租戶會自己出錢翻新（Lv.{shop.level}{shop.level >= MAX_SHOP_LEVEL ? "，已達最高等級" : ""}），每日租金會跟著調高。</p>
+        </Card>
+      ) : (
       <Card title="🔨 翻新升級">
         <div class="stack">
           <p class="small dim">
@@ -327,6 +337,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
           </Btn>
         </div>
       </Card>
+      )}
 
       {shop.mode === "direct" && (shop.span ?? 1) === 1 && <MoveCard shop={shop} />}
 

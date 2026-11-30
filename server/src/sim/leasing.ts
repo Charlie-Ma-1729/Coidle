@@ -14,8 +14,11 @@ import {
   LOW_SAT,
   LOW_SAT_DAYS,
   MAX_LEASE_LOG,
+  MAX_SHOP_LEVEL,
   RENEWAL_TTL,
+  TENANT_UPGRADE,
   TERMINATE_PENALTY,
+  UPGRADE_TICKS,
   TICKS_PER_DAY,
   applyResize,
   planResize,
@@ -260,6 +263,22 @@ export function tenantTarget(s: MallState, shop: Shop, t: Tenant): number {
   return clamp(55 + traffic + burdenTerm + env + techFx(s.tech.done).tenantSat, 0, 100);
 }
 
+/** 租戶看到客人超過容量，會自己出錢把店面翻新升級（房東不用管，但每日租金會上調） */
+function tenantSelfUpgrade(s: MallState, shop: Shop, t: Tenant): void {
+  const U = TENANT_UPGRADE;
+  const seen = shop.day.groups + shop.day.lost;
+  const over = shop.day.lost >= U.minLost && seen > 0 && shop.day.lost / seen >= U.overRatio;
+  t.overDays = over ? (t.overDays ?? 0) + 1 : Math.max(0, (t.overDays ?? 0) - 1);
+  if (t.overDays < U.days || shop.level >= MAX_SHOP_LEVEL || t.satisfaction < U.minSat) return;
+  if (t.endTick - s.tick < U.minTermDays * TICKS_PER_DAY) return;
+  if (s.builds.some((b) => b.kind === "upgrade" && b.shopId === shop.id)) return;
+  t.overDays = 0;
+  s.builds.push({ id: nextId(s, "bld"), kind: "upgrade", slot: shop.slot, shopId: shop.id, completeTick: s.tick + UPGRADE_TICKS, startTick: s.tick, cost: 0 });
+  const before = t.rent;
+  t.rent = Math.round((t.rent * (1 + U.rentUp)) / 100) * 100;
+  logLease(s, `「${t.brand}」客人多到忙不過來，自己出錢翻新擴編（Lv.${shop.level}→Lv.${shop.level + 1}），每日租金 ${money(before)}→${money(t.rent)}。`);
+}
+
 /** 日結算（要在各店的當日統計重置之前呼叫） */
 export function leasingDaily(s: MallState): void {
   if (!leaseEnabled(s)) return;
@@ -303,6 +322,7 @@ export function leasingDaily(s: MallState): void {
     t.satisfaction = Math.round((t.satisfaction * 0.8 + tenantTarget(s, shop, t) * 0.2) * 10) / 10;
     t.lowDays = t.satisfaction < LOW_SAT ? t.lowDays + 1 : Math.max(0, t.lowDays - 1);
     fameIdx += (t.fame / 100) * 0.02;
+    tenantSelfUpgrade(s, shop, t);
     if (t.lowDays >= LOW_SAT_DAYS) {
       vacate(s, shop);
       applyIndexDelta(s, "localRep", -0.3);

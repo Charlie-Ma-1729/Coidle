@@ -356,6 +356,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       if (!shop) return err("找不到這間店");
       if (shop.level >= MAX_SHOP_LEVEL) return err("已達最高等級");
       if (s.builds.some((b) => b.shopId === shop.id)) return err("正在翻新中");
+      if (shop.mode === "lease" && shop.tenant && !shop.tenant.own) return err("簽約租戶的店由租戶自己升級（客人超過容量時）");
       const cost = UPGRADE_BASE_COST * shop.level * spanCostFactor(shop.span);
       if (s.funds < cost) return err("資金不足");
       s.funds -= cost;

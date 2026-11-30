@@ -44,6 +44,10 @@ export function cleanShopName(raw: unknown): string | null {
 }
 export const LOW_SAT = 30;
 export const LOW_SAT_DAYS = 4;
+
+/** 租戶自己升級店面：客人超過容量（流失比例 ≥ overRatio 且 ≥ minLost 組）連續 days 天、滿意度夠、租約還剩 minTermDays 天以上，
+ *  租戶自己出錢翻新（不花房東的錢），完工前就把每日租金調高 rentUp。 */
+export const TENANT_UPGRADE = { overRatio: 0.12, minLost: 5, days: 3, minTermDays: 10, minSat: 50, rentUp: 0.08 } as const;
 export const MAX_LEASE_LOG = 20;
 /** 還價：租金加幾成。越高被拒的機率越大 */
 export const COUNTER_STEPS = [1.1, 1.2, 1.3] as const;

@@ -102,6 +102,8 @@ export function RealShopPanel(props: {
   const upgradeCost = UPGRADE_BASE_COST * shop.level * spanCostFactor(shop.span);
   const refreshCost = REFRESH_COST * shop.level;
   const gap = price - shop.price;
+  /** 某個售價下的毛利率（有進貨成本的業態用進貨價算；其餘用業態成本率） */
+  const marginAt = (p: number) => (stocked ? (p - uc) / Math.max(1, p) : 1 - cat.costRatio);
   const canLease = leaseEnabled(s) && (!shop.tenant || shop.tenant.own);
 
   return (
@@ -209,6 +211,15 @@ export function RealShopPanel(props: {
               <button class="st-btn" disabled={busy.value || gap === 0 || price < PRICE_MIN || price > PRICE_HARD_MAX} onClick={() => run({ type: "setPrice", shopId: shop.id, price }, "價格已更新")}>
                 套用
               </button>
+            </div>
+            <div class="st-row between">
+              <span class="st-hint">
+                試算毛利率 <b class={marginAt(price) < marginAt(shop.price) ? "neg" : ""}>{Math.round(marginAt(price) * 100)}%</b>
+                {gap !== 0 && `（現在 ${Math.round(marginAt(shop.price) * 100)}%）`}
+              </span>
+              <span class="st-hint">
+                目前價格的 <b>{(price / Math.max(1, shop.price)).toFixed(2)}</b> 倍・參考價的 {(price / cat.refPrice).toFixed(2)} 倍
+              </span>
             </div>
             <p class="st-hint">
               參考價 {money(cat.refPrice)}              {stocked ? `・進貨 ${money(uc)}／份` : ""}。{gap === 0 ? `價格越高單價賺越多，但客人越少；超過參考價約 ${PRICE_TOLERANCE} 倍後，客人看了價格就會走。` : gap > 0 ? `比現在貴 ${money(gap)}：客人可能變少。` : `比現在便宜 ${money(-gap)}：客人可能變多。`}
