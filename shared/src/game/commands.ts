@@ -101,6 +101,8 @@ export type Command =
   /** kind 是事業 key；kind＝"joint" 時是集團的共同企業體投標，shares 是 {事業 key: 出資比例 %}（加總 100） */
   | { type: "tenderBid"; kind: string; tenderId: string; price: number; shares?: Record<string, number>; collude?: boolean }
   | { type: "tenderWithdraw"; kind: string; tenderId: string }
+  | { type: "reviewChoice"; kind: string; choice: "improve" | "withdraw" }
+  | { type: "withdrawVenture"; kind: string }
   | { type: "cancelRnd"; shopId: string }
   | { type: "resolveRndEvent"; shopId: string; optionId: string }
   | { type: "tastingAction"; uid: string; action: "list" | "keep" | "discard"; slotIndex?: number }

@@ -3,6 +3,7 @@ import { priceFactor } from "./facilityOps";
 import { calendarDay } from "./calendar";
 import type { GState } from "./ventureKit";
 import type { JointBook } from "./tender/joint";
+import type { BrandState } from "./groupReview";
 import type { JvStake } from "./jv";
 
 // ───────── 集團與事業（階段 3） ─────────
@@ -60,6 +61,8 @@ export interface GroupState {
   tj?: JointBook;
   /** 夥伴方的合資持分（鍵是合資編號；沒有就是空的）。見 jv.ts */
   jvStakes?: Record<string, JvStake>;
+  /** 集團品牌（沒有就是起始值 50）。見 groupReview.ts */
+  brand?: BrandState;
 }
 
 /** 分配制：集團庫存在 */

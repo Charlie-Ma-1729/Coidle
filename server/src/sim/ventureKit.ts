@@ -20,6 +20,7 @@ import { DEEP_SIM } from "./deep";
 import { tendersDaily } from "./tender";
 import { jointDaily } from "./tenderJoint";
 import { jvDaily } from "./jv";
+import { reviewDaily } from "./groupReview";
 import { credit, pay, walletOf } from "./wallet";
 
 type Err = string | null;
@@ -161,6 +162,7 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     s.today.fixed += r.cost;
     s.today.outTax += taxPortion(r.revenue, CONSUMPTION_STANDARD);
     v.profit += r.revenue - r.cost;
+    reviewDaily(s, v, key, day, r.revenue - r.cost); // 集團層：到期的業績考核
     jvDaily(s, v, day); // 合資：到期的利潤分配（事業現金先扣，伺服器再寄給夥伴）
     v.last = r;
     v.hist.push(r);

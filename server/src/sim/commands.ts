@@ -69,6 +69,7 @@ import { cancelTech, startTech, techExperiment } from "./tech";
 import { cancelRnd, resolveRndEvent, discardDish, listDish, startRnd, syncWorkshop, tastingAction, unlistDish } from "./workshop";
 import { addLog, isFeatureEnabled, isZoneUnlocked, nextId } from "./state";
 import { completeBuilds, isOpen, placeOrder } from "./step";
+import { reviewChoice, withdrawVenture } from "./groupReview";
 import { foundGroup, foundVenture, groupTransfer, renameGroup, renameVenture, resolveStaffingEvent, staffingOps, upgradeGroupFunds } from "./ventures";
 import { resolveVentureEvent, ventureAct, ventureOps } from "./ventureKit";
 import { tenderBid, tenderWithdraw } from "./tender";
@@ -635,6 +636,18 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       break;
     }
 
+    case "reviewChoice": {
+      const e = reviewChoice(s, String(cmd.kind), cmd.choice, dayOfTick(s.tick));
+      if (e) return err(e);
+      break;
+    }
+
+    case "withdrawVenture": {
+      const e = withdrawVenture(s, String(cmd.kind));
+      if (e) return err(e);
+      break;
+    }
+
     case "groupTransfer": {
       const e = groupTransfer(s, String(cmd.from), String(cmd.to), cmd.amount);
       if (e) return err(e);
@@ -794,14 +807,14 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       break;
     }
 
-    case "renameShop": {
-      const shop = findShop(cmd.shopId);
     case "inviteTenant": {
       const r = inviteTenant(s, String(cmd.category));
       if (!r.ok) return err(r.error);
       break;
     }
 
+    case "renameShop": {
+      const shop = findShop(cmd.shopId);
       if (!shop) return err("找不到這間店");
       if (shop.mode === "lease") return err("出租中的店名稱由租戶品牌決定");
       const n = cleanShopName(cmd.name);

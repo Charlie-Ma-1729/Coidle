@@ -34,6 +34,7 @@ export * from "./game/world/entities";
 export * from "./game/deep";
 export * from "./game/relation";
 export * from "./game/jv";
+export * from "./game/groupReview";
 export * from "./game/tender";
 export * from "./game/tender/hooks";
 export * from "./game/tender/joint";

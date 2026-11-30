@@ -137,6 +137,7 @@ import { CompeteService } from "../world/compete";
 import { NpcActor } from "../world/npcActor";
 import { RelationService } from "../world/relations";
 import { JvService } from "../world/jv";
+import { VentureSaleService } from "../world/ventureSale";
 import { MarketService } from "../world/market";
 import { ServiceError } from "./errors";
 import { balanceRow } from "./balance";
@@ -325,6 +326,10 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 調整了人力派遣・教育的經營`;
     case "renameVenture":
       return `${actor} 把事業改名為「${String(cmd.name).slice(0, 16)}」`;
+    case "reviewChoice":
+      return `${actor} 對事業的改善計畫做了決定（${cmd.choice === "withdraw" ? "撤退" : "改善"}）`;
+    case "withdrawVenture":
+      return `${actor} 撤退了一個事業`;
     case "groupTransfer":
       return `${actor} 在集團內撥款 ¥${Math.round(cmd.amount).toLocaleString("en-US")}`;
     case "upgradeGroupFunds":
@@ -392,6 +397,8 @@ export class MallService {
   readonly relations: RelationService;
   /** 合資事業 */
   readonly jv: JvService;
+  /** 事業出售 */
+  readonly sales: VentureSaleService;
   /** 股票市場：玩家用個人錢包買賣虛構集團的股票（和商場無關） */
   readonly market: MarketService;
   private lastSnapshotDay = -1;
@@ -474,6 +481,22 @@ export class MallService {
       },
       this.relations,
       (id) => this.repo.mallById(id)?.name ?? "合資夥伴",
+    );
+    this.sales = new VentureSaleService(
+      repo,
+      now,
+      {
+        peek: (id) => this.sync(id),
+        mutate: (id, fn) => this.mutate(id, fn),
+        deliver: (id) => {
+          this.sync(id);
+        },
+        assertCanInteract: (id) => this.assertCanInteract(id),
+        related: (a, b) => this.related(a, b),
+        assertInWorld: (id) => this.assertInWorld(id),
+      },
+      this.relations,
+      (id) => this.repo.mallById(id)?.name ?? "買方",
     );
   }
 
@@ -1963,6 +1986,7 @@ export class MallService {
       if (this.world.settleSeasons().length > 0) run();
       this.alliances.tick();
       this.jv.tick();
+      this.sales.tick();
       this.npcActor.tick();
     } catch (e) {
       console.error("world tick failed", e);

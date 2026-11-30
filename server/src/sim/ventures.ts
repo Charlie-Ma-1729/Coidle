@@ -67,7 +67,7 @@ export function renameGroup(s: MallState, rawName: string): Err {
 }
 
 /** 集團裡已經用掉的名稱（事業實例名稱不能重複） */
-function takenNames(s: MallState, except?: string): Set<string> {
+export function takenNames(s: MallState, except?: string): Set<string> {
   const out = new Set<string>();
   for (const [key, raw] of Object.entries(s.ventures ?? {})) {
     if (key === except) continue;

@@ -3,6 +3,19 @@ import type { Db } from "./db";
 
 export type UserRole = "player" | "overseer";
 
+export interface SaleRow {
+  id: number;
+  seller_mall: number;
+  buyer_mall: number;
+  vkey: string;
+  kind: string;
+  price: number;
+  status: "pending" | "done" | "declined" | "cancelled" | "expired";
+  created_at: number;
+  expires_at: number;
+  done_at: number | null;
+}
+
 export interface JvRow {
   id: number;
   op_mall: number;
@@ -1041,6 +1054,24 @@ export class Repo {
   lastJvProposed(mallId: number): number {
     const r = this.db.prepare("SELECT MAX(created_at) AS t FROM jv_deals WHERE op_mall = ? AND status IN ('pending', 'active', 'ending', 'ended')").get(mallId) as { t: number | null };
     return r.t ?? 0;
+  }
+
+  // ── 事業出售（venture_sales）
+  addSale(seller: number, buyer: number, vkey: string, kind: string, price: number, now: number, expiresAt: number): number {
+    const r = this.db.prepare("INSERT INTO venture_sales (seller_mall, buyer_mall, vkey, kind, price, status, created_at, expires_at) VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)").run(seller, buyer, vkey, kind, price, now, expiresAt);
+    return Number(r.lastInsertRowid);
+  }
+  saleById(id: number): SaleRow | undefined {
+    return this.db.prepare("SELECT * FROM venture_sales WHERE id = ?").get(id) as SaleRow | undefined;
+  }
+  salesOf(mallId: number, limit = 20): SaleRow[] {
+    return this.db.prepare("SELECT * FROM venture_sales WHERE seller_mall = ? OR buyer_mall = ? ORDER BY id DESC LIMIT ?").all(mallId, mallId, limit) as unknown as SaleRow[];
+  }
+  salesPending(): SaleRow[] {
+    return this.db.prepare("SELECT * FROM venture_sales WHERE status = 'pending' ORDER BY id").all() as unknown as SaleRow[];
+  }
+  setSale(id: number, status: SaleRow["status"], doneAt: number | null): void {
+    this.db.prepare("UPDATE venture_sales SET status = ?, done_at = ? WHERE id = ?").run(status, doneAt, id);
   }
 
   // ── 關係值用的往來紀錄（唯讀；key 是 m:<商場編號> 或 n:<NPC>）

@@ -10,6 +10,9 @@ import {
   contractCostRatio,
   normalMarginOf,
   creditOf,
+  REVIEW,
+  brandCredit,
+  brandOf,
   depositFor,
   emptyBook,
   jvTenderCredit,
@@ -24,6 +27,7 @@ import {
   type TenderBook,
 } from "@coidle/shared";
 import { addLog } from "./state";
+import { addBrand } from "./groupReview";
 import { credit, pay, walletOf } from "./wallet";
 import { jointBid, jointWithdraw } from "./tenderJoint";
 
@@ -60,7 +64,7 @@ export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; p
   const fee = collude ? collusionFeeFor(price, tender.period) : 0;
   if (collude && walletOf(s, v) < deposit + fee) return `保證金加談合費不夠：要 ${money(deposit + fee)}`;
   pay(s, v, deposit + fee);
-  book.bids[tender.id] = { tenderId: tender.id, price, deposit, quality: qualityOf(v.hist.length, book), credit: jvTenderCredit(creditOf(book), v.jv?.rel), at: day, ...(collude ? { collude: true, fee } : {}) };
+  book.bids[tender.id] = { tenderId: tender.id, price, deposit, quality: qualityOf(v.hist.length, book), credit: brandCredit(jvTenderCredit(creditOf(book), v.jv?.rel), brandOf(s.group)), at: day, ...(collude ? { collude: true, fee } : {}) };
   addLog(s, "info", `${spec.name}：對「${tender.issuer.name}」的「${tender.title}」投標，報價 ${money(price)}／日，保證金 ${money(deposit)}${collude ? `，談合費 ${money(fee)}` : ""}。${tender.closes} 日開標。`);
   return null;
 }
@@ -121,6 +125,7 @@ export function tendersDaily(s: MallState, key: string, v: GState, day: number, 
         const fine = Math.round(bid.price * tender.period * TENDER.auditFine);
         pay(s, v, fine);
         book.caught = (book.caught ?? 0) + 1;
+        addBrand(s, REVIEW.brandCaught);
         book.breach++;
         book.ban = day + TENDER.banDays;
         pushResult(book, { tenderId: tender.id, title: tender.title, day, won: false, winner: "稽查" });

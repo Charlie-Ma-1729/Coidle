@@ -1,6 +1,7 @@
 import type {
   ActivityEntry,
   JvView,
+  SaleView,
   EventDef,
   RegularDef,
   DirectoryEntry,
@@ -121,6 +122,11 @@ export const api = {
   jvCancel: (id: number, jid: number) => request<{ deals: JvView[] }>("POST", `/api/malls/${id}/world/jv/${jid}/cancel`, {}),
   jvEnd: (id: number, jid: number) => request<{ deals: JvView[] }>("POST", `/api/malls/${id}/world/jv/${jid}/end`, {}),
   jvAgree: (id: number, jid: number) => request<{ deals: JvView[] }>("POST", `/api/malls/${id}/world/jv/${jid}/agree`, {}),
+  sales: (id: number) =>
+    request<{ deals: SaleView[]; sellable: { vkey: string; name: string; value: number; min: number; max: number; blocker: string | null }[] }>("GET", `/api/malls/${id}/world/sales`),
+  salePropose: (id: number, target: string, vkey: string, price: number) => request<{ deals: SaleView[] }>("POST", `/api/malls/${id}/world/sales`, { target, vkey, price }),
+  saleRespond: (id: number, sid: number, accept: boolean) => request<{ deals: SaleView[] }>("POST", `/api/malls/${id}/world/sales/${sid}/respond`, { accept }),
+  saleCancel: (id: number, sid: number) => request<{ deals: SaleView[] }>("POST", `/api/malls/${id}/world/sales/${sid}/cancel`, {}),
   proposeAlliance: (id: number, target: string) => request<{ alliances: AllianceView[] }>("POST", `/api/malls/${id}/world/alliance`, { target }),
   respondAlliance: (id: number, aid: number, accept: boolean) => request<{ alliances: AllianceView[] }>("POST", `/api/malls/${id}/world/alliance/${aid}/respond`, { accept }),
   endAlliance: (id: number, aid: number) => request<{ alliances: AllianceView[] }>("POST", `/api/malls/${id}/world/alliance/${aid}/end`, {}),

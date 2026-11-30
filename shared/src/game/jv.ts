@@ -91,8 +91,12 @@ export function jvAssetValue(assets: GAsset[], owned: Record<string, number>): n
   return Math.round(assets.reduce((n, a) => n + a.cost * a.refund * (owned[a.id] ?? 0), 0));
 }
 
-/** 解散時夥伴應得（毛額）：（現金＋資產清算價值）× 夥伴比例；負現金當 0 */
-export const jvLiquidation = (cash: number, assetValue: number, share: number): number => Math.max(0, Math.round((Math.max(0, cash) + assetValue) * share));
+/**
+ * 解散時夥伴應得（毛額）。夥伴對「事業總權益」（現金＋資產清算價值＋已經分出去的錢）有 share 的權利，
+ * 已經分配的利潤是預支，所以應得 ＝ share × (現金＋資產) − (1−share) × 已分配。不扣掉的話，夥伴的利潤會被分兩次。負現金當 0，不倒扣。
+ */
+export const jvLiquidation = (cash: number, assetValue: number, share: number, paidOut = 0): number =>
+  Math.max(0, Math.round((Math.max(0, cash) + assetValue) * share - (1 - share) * Math.max(0, paidOut)));
 
 /** 合資事業的標案信用：關係值 60 以上才有加成，滿 100 時 +3%（上限）；一般事業原值 */
 export function jvTenderCredit(credit: number, rel: number | undefined): number {

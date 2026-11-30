@@ -3,6 +3,7 @@ import type { MallState } from "./types";
 import { deepOf } from "./deep";
 import type { WeatherSummary } from "./types";
 import type { TenderBook } from "./tender";
+import type { ReviewState } from "./groupReview";
 import type { JvInfo } from "./jv";
 
 // ───────── 通用事業框架（階段 4：物流、廣告、飯店溫泉、電力） ─────────
@@ -101,6 +102,8 @@ export interface GState {
   tn?: TenderBook;
   /** 合資資料（這個事業是和別的集團合資的；沒有＝一般事業）。見 jv.ts */
   jv?: JvInfo;
+  /** 業績考核狀態（沒有就從現在開始算第一期）。見 groupReview.ts */
+  rv?: ReviewState;
   last?: GDay;
   hist: GDay[];
   profit: number;

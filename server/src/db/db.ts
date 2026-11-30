@@ -484,6 +484,23 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX idx_jv_op ON jv_deals (op_mall, status);
   CREATE INDEX idx_jv_partner ON jv_deals (partner_mall, status);
   `,
+  // 事業出售（賣給別的玩家集團）：握手與時間；錢與事業狀態在兩邊商場的狀態裡
+  `
+  CREATE TABLE venture_sales (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    seller_mall INTEGER NOT NULL,
+    buyer_mall INTEGER NOT NULL,
+    vkey TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    price INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    done_at INTEGER
+  );
+  CREATE INDEX idx_vsale_seller ON venture_sales (seller_mall, status);
+  CREATE INDEX idx_vsale_buyer ON venture_sales (buyer_mall, status);
+  `,
 ];
 
 export function openDb(path: string): Db {

@@ -749,6 +749,33 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, `同意解散與「${d.otherName}」的合資`);
     return { deal: d, deals: service.jv.list(mallId) };
   });
+  // ── 事業出售
+  const sidOf = (params: unknown): number => Number((params as { sid: string }).sid);
+  app.get("/api/malls/:id/world/sales", async (req) => {
+    const { mallId } = memberOf(req, req.params);
+    return { deals: service.sales.list(mallId), sellable: service.sales.sellable(mallId) };
+  });
+  app.post("/api/malls/:id/world/sales", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const d = service.sales.propose(mallId, service.world.resolve(str(b.target, "target", 3, 40)), str(b.vkey, "vkey", 2, 30), Number(b.price));
+    service.logWorld(mallId, user.display_name, `向「${d.otherName}」提出事業出售邀請（${d.kindName}）`);
+    return { deal: d, deals: service.sales.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/sales/:sid/respond", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    if (typeof b.accept !== "boolean") throw new ServiceError(400, "請選擇接受或婉拒");
+    const d = service.sales.respond(mallId, sidOf(req.params), b.accept);
+    service.logWorld(mallId, user.display_name, b.accept ? `買下了「${d.otherName}」的事業` : "婉拒了一份事業出售邀請");
+    return { deal: d, deals: service.sales.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/sales/:sid/cancel", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const d = service.sales.cancel(mallId, sidOf(req.params));
+    service.logWorld(mallId, user.display_name, "撤回了一份事業出售邀請");
+    return { deal: d, deals: service.sales.list(mallId) };
+  });
   app.post("/api/malls/:id/world/alliance/:aid/joint", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
     const out = service.alliances.joint(mallId, aidOf(req.params));
