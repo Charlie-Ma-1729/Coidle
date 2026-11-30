@@ -1,9 +1,10 @@
-// 私鐵路線目錄（階段 5 ① 第三版；全日本、分 9 個區域）：全服共用的預設路線。每條路線只能有一家（或一組合資）營運；
+// 私鐵路線目錄（階段 5 ① 第三版；全日本、分 9 個區域（手寫的幹線＋各都道府縣程式產生的放射狀路線））：全服共用的預設路線。每條路線只能有一家（或一組合資）營運；
 // 有些路線已經被股市上市的私鐵占用（唯讀，玩家不能取得）。玩家的鐵道事業取得一條空路線的營業許可後，只能在這條線上蓋區間與車站。
 // 站名全部虛構（只有府縣名是真的）；座標只決定畫在地圖的哪裡。
 // 狀態是可選欄位：舊存檔（沒有 line）視為「還沒取得路線」，既有資產照常營運，但要蓋新東西得先取得許可。
 import type { GState } from "./ventureKit";
 import { assetOf } from "./ventureKit";
+import { GEN_LINES } from "./railLinesGen";
 
 export type RailLineId = string;
 
@@ -189,6 +190,7 @@ export const RAIL_LINES: readonly RailLineDef[] = [
   ...inRegion("tohoku", TOHOKU),
   ...inRegion("hokkaido", HOKKAIDO),
   ...inRegion("okinawa", OKINAWA),
+  ...GEN_LINES, // 各都道府縣的放射狀路線（程式產生）
 ];
 
 export const RAIL_LINE_BY_ID: Record<RailLineId, RailLineDef> = Object.fromEntries(RAIL_LINES.map((l) => [l.id, l]));

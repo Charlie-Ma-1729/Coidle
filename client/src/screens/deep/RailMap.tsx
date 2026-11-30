@@ -104,6 +104,19 @@ export function RailMap({ input: m, eventSeq, build, lock, claim, claiming }: Ra
           ))}
         </div>
         {mapEl}
+        {region !== "all" && (
+          <div class="row" style={{ gap: 6, flexWrap: "wrap", maxHeight: 150, overflowY: "auto" }} aria-label="這個區域的路線清單">
+            {RAIL_LINES.filter((l) => l.region === region).map((l) => {
+              const o = m.lines.find((x) => x.id === l.id)?.owner;
+              return (
+                <Btn key={l.id} small kind={pickedLine === l.id ? "primary" : "ghost"} onClick={() => setPickedLine(l.id)}>
+                  {l.name}
+                  {l.listed ? "（上市）" : o ? (o.mine ? "（我）" : "（他社）") : ""}
+                </Btn>
+              );
+            })}
+          </div>
+        )}
         {def ? (
           <div class="stack">
             <p class="small">
