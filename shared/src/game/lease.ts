@@ -18,6 +18,21 @@ export const LEASE_TERMS = [30, 60, 90] as const;
 export const RENEWAL_TTL = 2 * TICKS_PER_DAY;
 /** 提前解約的違約金：剩餘租期租金的 30% */
 export const TERMINATE_PENALTY = 0.3;
+/** 簽約鎖定期：租期的 1/4（至少 5 天）。鎖定期內玩家不能提前解約；過了鎖定期才能解約，並付違約金 */
+export const LEASE_LOCK_FRACTION = 0.25;
+export function leaseLockDays(termDays: number): number {
+  return Math.max(5, Math.round(termDays * LEASE_LOCK_FRACTION));
+}
+/** 主動招商（發出邀約）：洽談費＝行情租金 × 幾天；品牌過 1.5 遊戲日才回覆；同時最多幾個邀約 */
+export const INVITE_FEE_DAYS = 3;
+export const INVITE_DELAY = Math.round(1.5 * TICKS_PER_DAY);
+export const INVITE_MAX = 2;
+/** 主動邀來的品牌知名度打的折（想要好品牌要靠升級與口碑） */
+export const INVITE_FAME_MULT = 0.9;
+export function inviteFee(category: string): number {
+  return Math.round((marketRent(category) * INVITE_FEE_DAYS) / 100) * 100;
+}
+
 /** 自營店店名長度上限 */
 export const SHOP_NAME_MAX = 12;
 

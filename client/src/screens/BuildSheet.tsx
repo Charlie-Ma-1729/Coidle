@@ -1,7 +1,7 @@
 import { useState } from "preact/hooks";
-import { BRAND_TIER_NAME, CATEGORIES, PERSONA_BY_ID, brandsOfCategory, SHOP_NAME_MAX, ZONE_BY_ID, availableSpans, footprintOf, isCategoryAvailable, licenseOf, openPlanEnabled, BIG_UNLOCK, spanCostFactor, spanDraw, spanFactor, type PersonaId, type Span } from "@coidle/shared";
+import { BRAND_TIER_NAME, CATEGORIES, CATEGORY_BY_ID, INVITE_MAX, LEASE_MIN_LEVEL, inviteFee, leaseEnabled, marketRent, type PublicMallState, PERSONA_BY_ID, brandsOfCategory, SHOP_NAME_MAX, ZONE_BY_ID, availableSpans, footprintOf, isCategoryAvailable, licenseOf, openPlanEnabled, BIG_UNLOCK, spanCostFactor, spanDraw, spanFactor, type PersonaId, type Span } from "@coidle/shared";
 import { Btn, Chip, Sheet } from "../components/ui";
-import { gameDuration, money } from "../format";
+import { gameDeadline, gameDuration, money } from "../format";
 import { categoryIcon, PERSONA_ICONS } from "../icons";
 import { run, state } from "../store";
 
@@ -9,14 +9,26 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
   const s = state.value;
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<Record<string, Span>>({});
+  const [tab, setTab] = useState<"build" | "lease">("build");
   const slot = s?.slots[slotId];
   if (!s || !slot) return null;
   const zone = ZONE_BY_ID[slot.zone];
   const options = CATEGORIES.filter((c) => c.zone === slot.zone && !c.facility);
+  const canLease = leaseEnabled(s);
 
   return (
-    <Sheet title={`招商開店・${zone?.name ?? ""}`} onClose={onClose}>
-      <p class="small dim">選一種業態開在這個店面。組合越多元，整體客流越大；同一種開太多則會互相搶客。</p>
+    <Sheet title={`開店與招商・${zone?.name ?? ""}`} onClose={onClose}>
+      <div class="row" role="tablist" aria-label="開店方式">
+        <button type="button" role="tab" aria-selected={tab === "build"} class={`zone-tab ${tab === "build" ? "active" : ""}`} onClick={() => setTab("build")}>
+          自己開店
+        </button>
+        <button type="button" role="tab" aria-selected={tab === "lease"} class={`zone-tab ${tab === "lease" ? "active" : ""}`} onClick={() => setTab("lease")}>
+          招商（租給品牌）
+        </button>
+      </div>
+      {tab === "lease" && <LeaseTab s={s} zoneId={slot.zone} canLease={canLease} />}
+      {tab === "build" && (<>
+      <p class="small dim">選一種業態開在這個店面，錢由你出、營收全歸你。組合越多元，整體客流越大；同一種開太多則會互相搶客。</p>
       <label class="small">
         店名（可自取，或點下面的連鎖品牌；留空則自動命名；開張後也能改）
         <input type="text" value={name} maxLength={SHOP_NAME_MAX} placeholder="例如：七福食堂" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
@@ -99,6 +111,47 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
           </div>
         );
       })}
+      </>)}
     </Sheet>
+  );
+}
+
+/** 主動招商：付洽談費邀請品牌，約 1.5 遊戲日後在「開發 → 招商」收到回覆 */
+function LeaseTab({ s, zoneId, canLease }: { s: PublicMallState; zoneId: string; canLease: boolean }) {
+  if (!canLease) return <p class="small dim">商場升到 Lv.{LEASE_MIN_LEVEL} 就能招商。目前 Lv.{s.level}。</p>;
+  const options = CATEGORIES.filter((c) => c.zone === zoneId && !c.facility && isCategoryAvailable(s, c.id));
+  const invites = s.leasing.invites ?? [];
+  const full = invites.length >= INVITE_MAX;
+  return (
+    <>
+      <p class="small dim">
+        不想自己出錢蓋店：付一筆洽談費邀請品牌，約 1.5 遊戲日後，願意來的品牌會出現在「開發 → 招商」。簽約後租戶自己裝修、經營，你收租金與抽成。簽約有鎖定期（租期的 1/4），期間不能解約，之後提前解約要付剩餘租金 30% 的違約金。同時最多 {INVITE_MAX} 個邀約。
+      </p>
+      {invites.length > 0 && (
+        <div class="stack">
+          {invites.map((iv) => (
+            <p class="small" key={iv.id}>
+              📨 已向{CATEGORY_BY_ID[iv.category]?.name}品牌發出邀約，{gameDeadline(iv.readyTick, s.tick)}回覆。
+            </p>
+          ))}
+        </div>
+      )}
+      {options.map((c) => {
+        const fee = inviteFee(c.id);
+        const waiting = invites.some((i) => i.category === c.id) || s.leasing.candidates.some((x) => x.category === c.id);
+        return (
+          <div class="build-item" key={c.id}>
+            <span class="b-ico">{categoryIcon(c.id)}</span>
+            <div>
+              <b>{c.name}</b> {waiting && <Chip tone="amber">洽談中</Chip>}
+              <div class="small dim">行情租金約 {money(marketRent(c.id))}／日・洽談費 {money(fee)}</div>
+            </div>
+            <Btn kind="primary" small disabled={full || waiting || s.funds < fee} title={full ? "邀約已達上限" : waiting ? "這個業態已經在洽談" : ""} onClick={() => run({ type: "inviteTenant", category: c.id }, `已向${c.name}品牌發出邀約`)}>
+              邀約 {money(fee)}
+            </Btn>
+          </div>
+        );
+      })}
+    </>
   );
 }

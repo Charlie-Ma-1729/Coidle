@@ -64,7 +64,7 @@ import { cancelContract, chooseSupplier, signContract } from "./suppliers";
 import { isForcedLease, repayLoan, restructureBlock, setBizInsurance, takeLoan } from "./finance";
 import { rngForTick } from "./rng";
 import { bump, checkStarters, contribute, guessPlace, trackActor, type Actor } from "./meta";
-import { counterTenant, declineTenant, resolveRenewal, signTenant, terminateLease, vacate } from "./leasing";
+import { counterTenant, declineTenant, inviteTenant, resolveRenewal, signTenant, terminateLease, vacate } from "./leasing";
 import { cancelTech, startTech, techExperiment } from "./tech";
 import { cancelRnd, resolveRndEvent, discardDish, listDish, startRnd, syncWorkshop, tastingAction, unlistDish } from "./workshop";
 import { addLog, isFeatureEnabled, isZoneUnlocked, nextId } from "./state";
@@ -794,6 +794,12 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
 
     case "renameShop": {
       const shop = findShop(cmd.shopId);
+    case "inviteTenant": {
+      const r = inviteTenant(s, String(cmd.category));
+      if (!r.ok) return err(r.error);
+      break;
+    }
+
       if (!shop) return err("找不到這間店");
       if (shop.mode === "lease") return err("出租中的店名稱由租戶品牌決定");
       const n = cleanShopName(cmd.name);

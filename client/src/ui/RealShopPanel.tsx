@@ -237,7 +237,8 @@ export function RealShopPanel(props: {
             {shop.tenant && !shop.tenant.own && (
               <button
                 class="st-btn"
-                disabled={busy.value}
+                disabled={busy.value || (shop.tenant.lockEndTick !== undefined && shop.tenant.lockEndTick > s.tick)}
+                title={shop.tenant.lockEndTick !== undefined && shop.tenant.lockEndTick > s.tick ? "簽約鎖定期內不能解約" : ""}
                 onClick={() => {
                   const t = shop.tenant!;
                   const penalty = Math.round(leaseRemainingRent(t.rent, t.endTick, s.tick) * TERMINATE_PENALTY);

@@ -1231,7 +1231,7 @@ describe("舊總覽／樓層的行為，在新位置的等價驗證", () => {
     const free = store.state.value!.slots.find((x) => x.zone === "b1" && !x.shopId)!;
     const { BuildSheet } = await import("./screens/BuildSheet");
     await mount(<BuildSheet slotId={free.id} onClose={() => {}} />);
-    expect(document.body.textContent).toContain("招商開店");
+    expect(document.body.textContent).toContain("開店與招商");
     expect(document.body.textContent).toContain("烏龍麵");
   });
 

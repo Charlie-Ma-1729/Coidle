@@ -5,6 +5,11 @@ import {
   CATEGORY_BY_ID,
   COUNTER_STEPS,
   FITOUT_TICKS,
+  INVITE_DELAY,
+  INVITE_FAME_MULT,
+  INVITE_MAX,
+  inviteFee,
+  leaseLockDays,
   LEASE_TERMS,
   LOW_SAT,
   LOW_SAT_DAYS,
@@ -55,20 +60,22 @@ function emptySlots(s: MallState, zone: string): number[] {
 }
 
 // ───────── 候選品牌 ─────────
-function makeCandidate(s: MallState, rng: Rng): TenantCandidate | null {
-  const cats = CATEGORIES.filter((c) => isCategoryAvailable(s, c.id) && emptySlots(s, c.zone).length > 0);
+function makeCandidate(s: MallState, rng: Rng, forCategory?: string): TenantCandidate | null {
+  const cats = CATEGORIES.filter((c) => isCategoryAvailable(s, c.id) && emptySlots(s, c.zone).length > 0 && (forCategory === undefined || c.id === forCategory));
   if (cats.length === 0) return null;
   const have = new Set(s.shops.map((x) => x.category));
   const pending = new Set(s.leasing.candidates.map((c) => c.category));
   const weights = cats.map((c) => (pending.has(c.id) ? 0.2 : have.has(c.id) ? 1 : 2.5));
   const cat = cats[rng.weighted(weights)] as CategoryDef | undefined;
   if (!cat) return null;
+  const invited = forCategory !== undefined;
   const fx = techFx(s.tech.done);
   const taken = new Set([...s.shops.map((x) => x.name), ...s.leasing.candidates.map((c) => c.brand), ...s.builds.map((x) => x.name ?? "")]);
   // 品牌目錄裡這個業態還沒進駐本商場的品牌：七成機率從裡面挑（連鎖品牌，知名度與品質依目錄）
   const catalog = brandsOfCategory(cat.id).filter((x) => !taken.has(x.name));
   const fromCatalog = catalog.length > 0 && rng.chance(0.7) ? catalog[rng.int(0, catalog.length - 1)]! : null;
-  const fame = fromCatalog ? fromCatalog.fame : clamp(Math.round(20 + rng.next() * 70), 0, 100);
+  const rawFame = fromCatalog ? fromCatalog.fame : clamp(Math.round(20 + rng.next() * 70), 0, 100);
+  const fame = invited ? Math.round(rawFame * INVITE_FAME_MULT) : rawFame;
   const quality = fromCatalog
     ? Math.round(clamp(fromCatalog.quality + fx.candidateQuality, 0.5, 0.95) * 100) / 100
     : Math.round(clamp(0.5 + rng.next() * 0.35 + fx.candidateQuality + s.level * 0.01, 0.5, 0.95) * 100) / 100;
@@ -104,7 +111,28 @@ function makeCandidate(s: MallState, rng: Rng): TenantCandidate | null {
     createdTick: s.tick,
     expireTick: s.tick + CANDIDATE_TTL,
     countered: false,
+    ...(invited ? { invited: true } : {}),
   };
+}
+
+/** 主動招商：付洽談費邀請某業態的品牌，約 1.5 遊戲日後才有回覆（變成候選品牌） */
+export function inviteTenant(s: MallState, category: string): GuestResult {
+  if (!leaseEnabled(s)) return { ok: false, error: "招商功能尚未開放（商場 Lv.3）" };
+  const cat = CATEGORY_BY_ID[category];
+  const invites = (s.leasing.invites ??= []);
+  if (invites.length >= INVITE_MAX) return { ok: false, error: `同時最多 ${INVITE_MAX} 個邀約在等回覆` };
+  if (!cat || cat.facility || !isCategoryAvailable(s, cat.id)) return { ok: false, error: "這個業態還不能招商" };
+  if (emptySlots(s, cat.zone).length === 0) return { ok: false, error: "這個區域沒有空店面了" };
+  if (invites.length + s.leasing.candidates.length >= CANDIDATE_MAX + INVITE_MAX) return { ok: false, error: "洽談名單已滿，先處理現有的品牌" };
+  if (invites.some((i) => i.category === cat.id)) return { ok: false, error: "這個業態已經發出邀約了" };
+  if (s.leasing.candidates.some((c) => c.category === cat.id)) return { ok: false, error: "已經有這個業態的品牌在洽談了" };
+  const fee = inviteFee(cat.id);
+  if (s.funds < fee) return { ok: false, error: `資金不足（洽談費 ${money(fee)}）` };
+  s.funds -= fee;
+  s.today.repairs += fee;
+  invites.push({ id: nextId(s, "iv"), category: cat.id, fee, createdTick: s.tick, readyTick: s.tick + INVITE_DELAY });
+  logLease(s, `付洽談費 ${money(fee)}，向${cat.name}品牌發出招商邀約。`);
+  return { ok: true, note: `已發出邀約，約 1.5 天後有回覆` };
 }
 
 // ───────── 玩家操作 ─────────
@@ -117,8 +145,19 @@ export function signTenant(s: MallState, candidateId: string, slotId?: number): 
   const slot = slotId === undefined ? free[0] : free.find((x) => x === slotId);
   if (slot === undefined) return { ok: false, error: "這個區域沒有空店面了" };
   const start = s.tick + FITOUT_TICKS;
-  const tenant: Tenant = { brand: c.brand, quality: c.quality, fame: c.fame, rent: c.rent, commission: c.commission, startTick: start, endTick: start + c.termDays * TICKS_PER_DAY, satisfaction: 60, lowDays: 0 };
-  s.builds.push({ id: nextId(s, "bld"), kind: "open", slot, category: c.category, completeTick: start, cost: 0, tenant });
+  const tenant: Tenant = {
+    brand: c.brand,
+    quality: c.quality,
+    fame: c.fame,
+    rent: c.rent,
+    commission: c.commission,
+    startTick: start,
+    endTick: start + c.termDays * TICKS_PER_DAY,
+    lockEndTick: start + leaseLockDays(c.termDays) * TICKS_PER_DAY,
+    satisfaction: 60,
+    lowDays: 0,
+  };
+  s.builds.push({ id: nextId(s, "bld"), kind: "open", slot, category: c.category, completeTick: start, startTick: s.tick, cost: 0, tenant });
   s.leasing.candidates = s.leasing.candidates.filter((x) => x.id !== c.id);
   bump(s, "tenants");
   logLease(s, `與「${c.brand}」（${cat.name}）簽下 ${c.termDays} 天租約：每日租金 ${money(c.rent)}、抽成 ${Math.round(c.commission * 100)}%。`);
@@ -167,6 +206,9 @@ export function terminateLease(s: MallState, shopId: string): GuestResult {
   const shop = s.shops.find((x) => x.id === shopId);
   if (!shop || shop.mode !== "lease") return { ok: false, error: "這間店不是出租中的店" };
   const t = shop.tenant;
+  if (t && !t.own && t.lockEndTick !== undefined && s.tick < t.lockEndTick) {
+    return { ok: false, error: `簽約鎖定期內不能解約，還要 ${Math.ceil((t.lockEndTick - s.tick) / TICKS_PER_DAY)} 天` };
+  }
   const penalty = t ? Math.round(leaseRemainingRent(t.rent, t.endTick, s.tick) * TERMINATE_PENALTY) : 0;
   if (s.funds < penalty) return { ok: false, error: `資金不足（違約金 ${money(penalty)}）` };
   s.funds -= penalty;
@@ -224,6 +266,24 @@ export function leasingDaily(s: MallState): void {
   const rng = createRng(hash32(s.seed ^ 0x51d7, s.tick));
   const L = s.leasing;
   L.candidates = L.candidates.filter((c) => c.expireTick > s.tick);
+
+  // 主動邀約：到時間品牌回覆；沒有空店面或找不到品牌就退洽談費
+  if (L.invites && L.invites.length > 0) {
+    for (const iv of L.invites.slice()) {
+      if (iv.readyTick > s.tick) continue;
+      L.invites = L.invites.filter((x) => x.id !== iv.id);
+      const c = makeCandidate(s, createRng(hash32(s.seed ^ 0x7a31, s.tick + iv.id.length * 131)), iv.category);
+      const name = CATEGORY_BY_ID[iv.category]?.name ?? "";
+      if (c) {
+        L.candidates.push(c);
+        logLease(s, `收到邀約的回音：「${c.brand}」（${name}）想進駐，來洽談了。`);
+      } else {
+        s.funds += iv.fee;
+        s.today.repairs -= iv.fee;
+        logLease(s, `${name}的邀約沒有品牌回覆（店面已滿或品牌用完），洽談費 ${money(iv.fee)} 已退回。`);
+      }
+    }
+  }
 
   if (s.tick >= L.nextAt) {
     L.nextAt = s.tick + Math.round(TICKS_PER_DAY * (0.8 + rng.next() * 1.6));

@@ -16,6 +16,7 @@ import {
   baselineRevenue,
   leaseEnabled,
   marketRent,
+  inviteFee,
   techBlocker,
   techFx,
   techSlots,
@@ -338,6 +339,11 @@ describe("leasing: signing and living with tenants", () => {
     const { s, c } = withCandidate({ termDays: 60 });
     let t = apply(s, { type: "signTenant", candidateId: c.id });
     t = advanceTo(t, t.tick + FITOUT_TICKS + 2);
+    const locked = t.shops.find((x) => x.name === c.brand)!;
+    // 鎖定期內（租期 60 天 → 15 天）不能解約
+    expect(fails(t, { type: "terminateLease", shopId: locked.id })).toContain("鎖定期");
+    t = advanceTo(t, locked.tenant!.lockEndTick! + 1);
+    t.funds = 100_000_000; // 鎖定期間的租金與營運不影響這裡的金額檢查
     const shop = t.shops.find((x) => x.name === c.brand)!;
     const remaining = Math.ceil((shop.tenant!.endTick - t.tick) / TICKS_PER_DAY) * shop.tenant!.rent;
     const r = apply(t, { type: "terminateLease", shopId: shop.id });
@@ -345,6 +351,34 @@ describe("leasing: signing and living with tenants", () => {
     expect(r.shops.some((x) => x.id === shop.id)).toBe(false);
     expect(fails({ ...t, funds: 0 }, { type: "terminateLease", shopId: shop.id })).toContain("資金不足");
     expect(fails(t, { type: "terminateLease", shopId: t.shops[0]!.id })).toContain("不是出租");
+  });
+
+  it("signing sets a lock period of a quarter of the term (at least 5 days)", () => {
+    for (const [term, days] of [[30, 8], [60, 15], [90, 23]] as const) {
+      const { s, c } = withCandidate({ termDays: term });
+      const t = apply(s, { type: "signTenant", candidateId: c.id });
+      const b = t.builds.find((x) => x.tenant)!;
+      expect(b.tenant!.lockEndTick).toBe(b.completeTick + days * TICKS_PER_DAY);
+    }
+  });
+
+  it("inviting a tenant: pays a fee, the brand replies after ~1.5 days as a candidate; limits apply", () => {
+    const s = mk(7, 3);
+    s.leasing.candidates = [];
+    const fee = inviteFee("udon");
+    expect(fee).toBeGreaterThan(0);
+    let t = apply(s, { type: "inviteTenant", category: "udon" });
+    expect(s.funds - t.funds).toBe(fee);
+    expect(t.leasing.invites).toHaveLength(1);
+    expect(fails(t, { type: "inviteTenant", category: "udon" })).toContain("已經發出");
+    expect(fails({ ...t, funds: 0 }, { type: "inviteTenant", category: "ramen" })).toContain("資金不足");
+    t = apply(t, { type: "inviteTenant", category: "ramen" });
+    expect(fails(t, { type: "inviteTenant", category: "yakitori" })).toContain("最多");
+    t = advanceTo(t, t.tick + 3 * TICKS_PER_DAY);
+    expect(t.leasing.invites ?? []).toHaveLength(0);
+    const got = t.leasing.candidates.filter((c) => c.invited);
+    expect(got.map((c) => c.category).sort()).toEqual(["ramen", "udon"]);
+    expect(fails(mk(7, 2), { type: "inviteTenant", category: "udon" })).toContain("Lv.3");
   });
 
   it("direct shops can be renamed and closed; leased ones cannot", () => {

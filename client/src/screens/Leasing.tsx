@@ -5,6 +5,7 @@ import {
   LEASE_MIN_LEVEL,
   TICKS_PER_DAY,
   leaseEnabled,
+  leaseLockDays,
   leaseRemainingRent,
   marketRent,
   TERMINATE_PENALTY,
@@ -46,6 +47,9 @@ function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
         開價：每日租金 <b>{money(c.rent)}</b>（行情 {money(market)}，{vsMarket >= 1 ? "高" : "低"} {Math.abs(Math.round((vsMarket - 1) * 100))}%）＋ 營業額抽成 {Math.round(c.commission * 100)}%・租期 {c.termDays} 天
       </p>
       <p class="small dim">
+        簽約後 {leaseLockDays(c.termDays)} 天鎖定期內不能解約，之後提前解約要付剩餘租金 {Math.round(TERMINATE_PENALTY * 100)}% 的違約金。{c.invited ? "（你主動邀約來的）" : ""}
+      </p>
+      <p class="small dim">
         想進駐的程度：{c.eagerness >= 0.7 ? "很想" : c.eagerness >= 0.45 ? "普通" : "不太急"}・洽談到{gameDeadline(c.expireTick, s.tick)}
       </p>
       {free.length > 1 && (
@@ -83,6 +87,7 @@ function TenantRow({ s, shop }: { s: PublicMallState; shop: Shop }) {
   const left = t.endTick - s.tick;
   const penalty = Math.round(leaseRemainingRent(t.rent, t.endTick, s.tick) * TERMINATE_PENALTY);
   const fitting = t.startTick > s.tick;
+  const lockLeft = t.lockEndTick !== undefined ? t.lockEndTick - s.tick : 0;
   return (
     <div class="tenant">
       <div class="row between">
@@ -97,8 +102,8 @@ function TenantRow({ s, shop }: { s: PublicMallState; shop: Shop }) {
         {left > 0 ? `租約剩 ${Math.ceil(left / TICKS_PER_DAY)} 天（到 ${dateText(t.endTick)}）` : "租約已到期，等待續約"}
       </p>
       <div class="row">
-        <Btn small kind="danger" onClick={() => confirmThen(`提前解約要付違約金 ${money(penalty)}，確定嗎？`, () => run({ type: "terminateLease", shopId: shop.id }, "已解約"))}>
-          提前解約（違約金 {money(penalty)}）
+        <Btn small kind="danger" disabled={lockLeft > 0} title={lockLeft > 0 ? "簽約鎖定期內不能解約" : ""} onClick={() => confirmThen(`提前解約要付違約金 ${money(penalty)}，確定嗎？`, () => run({ type: "terminateLease", shopId: shop.id }, "已解約"))}>
+          {lockLeft > 0 ? `鎖定期內不能解約（還 ${Math.ceil(lockLeft / TICKS_PER_DAY)} 天）` : `提前解約（違約金 ${money(penalty)}）`}
         </Btn>
       </div>
     </div>
@@ -143,9 +148,17 @@ export function Leasing() {
         );
       })}
 
+      {(s.leasing.invites ?? []).map((iv) => (
+        <div class="alert cyan" key={iv.id}>
+          <p class="small">
+            📨 已向{CATEGORY_BY_ID[iv.category]?.name}品牌發出邀約（洽談費 {money(iv.fee)}），{gameDeadline(iv.readyTick, s.tick)}回覆。想再邀約，點場景裡的空地，切到「招商」分頁。
+          </p>
+        </div>
+      ))}
+
       <Card title="🤝 洽談中的品牌" right={<span class="small dim">{s.leasing.candidates.length} 個</span>}>
         {s.leasing.candidates.length === 0 ? (
-          <Empty>目前沒有品牌來洽談。有空店面、區域也開放的話，品牌會陸續上門；升級與口碑越好，來的品牌越好。</Empty>
+          <Empty>目前沒有品牌來洽談。有空店面、區域也開放的話，品牌會陸續上門；也可以點場景裡的空地，到「招商」分頁付洽談費主動邀約。升級與口碑越好，來的品牌越好。</Empty>
         ) : (
           <div class="stack">
             {s.leasing.candidates.map((c) => (

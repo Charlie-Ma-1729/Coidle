@@ -168,6 +168,8 @@ export interface BuildTask {
   category?: CategoryId;
   shopId?: string;
   completeTick: number;
+  /** 開工的 tick（進度條用；舊存檔沒有就由業態／大小／許認可推算） */
+  startTick?: number;
   cost: number;
   /** 自營新店的店名（沒有＝依業態自動命名） */
   name?: string;
@@ -1141,6 +1143,8 @@ export interface RndJob {
   sig: string;
   /** 小遊戲的結果（驗證過的；舊存檔與沒玩的研發沒有） */
   play?: { score: number; bonus: number; tweak: Record<string, number> };
+  /** 一鍵研發（素材由系統隨機搭配，成功率較手動低） */
+  auto?: boolean;
   /** 等待期中途事件（進度過半才出現；舊存檔與沒觸發的研發沒有）。pick＝已選的選項；skill＝對有效廚藝經驗的調整 */
   mid?: { kind: string; pick?: string; skill: number; auto?: boolean };
 }
@@ -1307,6 +1311,8 @@ export interface Tenant {
   lowDays: number;
   /** 自己的店轉成出租（匿名租戶）：可以隨時收回自營，沒有租約約束 */
   own?: boolean;
+  /** 簽約鎖定期結束的 tick：之前玩家不能提前解約（沒有＝舊租約，沒有鎖定） */
+  lockEndTick?: number;
 }
 
 export interface TenantCandidate {
@@ -1326,6 +1332,17 @@ export interface TenantCandidate {
   countered: boolean;
   /** 品牌簡介（來自 AI 內容池時才有） */
   blurb?: string;
+  /** 玩家主動邀約來的 */
+  invited?: boolean;
+}
+
+/** 玩家主動發出的招商邀約：到 readyTick 品牌才回覆（變成候選品牌） */
+export interface LeaseInvite {
+  id: string;
+  category: CategoryId;
+  fee: number;
+  createdTick: number;
+  readyTick: number;
 }
 
 /** 租約到期的續約洽談 */
@@ -1345,6 +1362,8 @@ export interface LeasingState {
   /** 下次可能有新品牌來洽談的 tick */
   nextAt: number;
   log: { tick: number; text: string }[];
+  /** 主動招商：等待品牌回覆的邀約（沒有＝空） */
+  invites?: LeaseInvite[];
 }
 
 // ───────── 目標、團隊事件、成就與線索 ─────────
