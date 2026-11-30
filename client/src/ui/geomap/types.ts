@@ -12,7 +12,7 @@ export type GeoColor = number | string;
 /** 圖釘與移動物件可以用的圖示（向量繪製，不用圖檔） */
 export type GeoIcon =
   | "dot" | "truck" | "bolt" | "plant" | "hotel" | "onsen" | "warehouse" | "port"
-  | "flag" | "star" | "house" | "alert" | "drill" | "sun" | "wind" | "ship" | "plane" | "box";
+  | "flag" | "star" | "house" | "alert" | "drill" | "sun" | "wind" | "ship" | "plane" | "box" | "train" | "station";
 
 export interface GeoPin {
   id: string;

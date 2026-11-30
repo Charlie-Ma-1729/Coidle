@@ -4,6 +4,7 @@ import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
+import { RailMap } from "./RailMap";
 import { RailStageView } from "./RailStageView";
 import { snapshotOf } from "./RailStage.sim";
 
@@ -36,7 +37,10 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
   const off = calendarDay(today).offDay;
   return (
     <>
-      <Card title="🚃 沿線場景" right={<Chip tone={running ? (input.suspended ? "red" : "green") : "dim"}>{running ? (input.suspended ? "颱風停駛" : "營運中") : "尚未通車"}</Chip>}>
+      <Card title="🗺️ 路線圖" right={<Chip tone={running ? (input.suspended ? "red" : "green") : "dim"}>{running ? (input.suspended ? "颱風停駛" : "營運中") : "尚未通車"}</Chip>}>
+        <RailMap input={input} eventSeq={today} />
+      </Card>
+      <Card title="🚃 沿線實景" right={<Chip tone={running ? (input.suspended ? "red" : "green") : "dim"}>{running ? (input.suspended ? "颱風停駛" : "營運中") : "尚未通車"}</Chip>}>
         <div class="stack">
           <RailStageView input={input} />
           <p class="small dim">

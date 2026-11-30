@@ -145,6 +145,8 @@ export const PIN_ICONS: Record<string, readonly string[]> = {
   drill: ["....a....", "...a.a...", "...aaa...", "..a.a.a..", "..aaaaa..", ".a..a..a.", ".aaaaaaa.", "a...a...a", "aaaaaaaaa"],
   sun: ["....y....", ".y..y..y.", "..yyyyy..", ".yyyyyyy.", "yyyyyyyyy", ".yyyyyyy.", "..yyyyy..", ".y..y..y.", "....y...."],
   wind: ["....a....", "....a....", "..a.a.a..", "...aaa...", "....w....", "....w....", "....w....", "...www...", "..wwwww.."],
+  train: [".........", ".wwwwwww.", ".wkwkwkw.", ".wwwwwww.", ".aaaaaaa.", ".aaaaaaay", "..k...k..", "kkkkkkkkk", "........."],
+  station: ["...aaa...", "..aaaaa..", ".aaaaaaa.", "aaaaaaaaa", ".wkwkwkw.", ".wwwwwww.", ".wkwwwkw.", ".wkwwwkw.", "ddddddddd"],
 };
 
 /** 連線上跑的小圖（比圖釘小一點，貨車左右會翻面） */
@@ -153,6 +155,7 @@ export const MOVER_ICONS: Record<string, readonly string[]> = {
   box: ["lllll", "laaal", "laaal", "adddd"],
   ship: ["..w..", ".www.", "aaaaaaa", ".ddddd."],
   plane: ["..a..", "..a..", "aaaaa", "..a..", ".aaa."],
+  train: ["aaaaaaaaaaaa", "awkwkwkwkwky", "awwwwwwwwwwa", "aaaaaaaaaaaa", ".kk..kk..kk."],
 };
 
 export function iconPalette(color: number, dim = false): Record<string, number> {
