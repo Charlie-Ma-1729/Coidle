@@ -7,6 +7,7 @@
  */
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics, Sprite, Text, Texture } from "pixi.js";
+import { lifeBegin, lifeEnd, retireApp } from "../pixiLife";
 import {
   FREQ_BORDER, GEO_PREF_BY_ID, GEO_POWER_BY_ID, GEO_REGION_BY_ID, KINKI_PREFECTURES, PREF_IDS, clampZoom, fromMapSpace, groupIdOf, groupName,
   invMercY, makeProjection, mercY, panBy, prefBounds, prefCentroid, prefectureAt, prefsInGroup, viewJapan, viewOfPrefs, zoomAt,
@@ -135,10 +136,17 @@ export class GeoMapScene {
   static async create(host: HTMLElement, cb: SceneCallbacks): Promise<GeoMapScene> {
     const s = new GeoMapScene(host);
     s.cb = cb;
+    lifeBegin();
     const app = new Application();
-    await app.init({ background: BG, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    try {
+      await app.init({ background: BG, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    } catch (e) {
+      lifeEnd(null);
+      throw e;
+    }
+    lifeEnd(app);
     if (s.destroyed) {
-      app.destroy(true, { children: true });
+      retireApp(app, true, { children: true });
       return s;
     }
     s.app = app;
@@ -234,7 +242,7 @@ export class GeoMapScene {
     for (const u of this.unlisten) u();
     if (this.app) {
       this.app.ticker.stop();
-      this.app.destroy(true, { children: true, texture: true });
+      retireApp(this.app, true, { children: true, texture: true }); // 頁面上還有別的 Application 時只封存，見 ui/pixiLife.ts
     }
     this.texts.clear();
   }

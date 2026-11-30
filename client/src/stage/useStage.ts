@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { Weather } from "@coidle/shared";
-import { disposeFacilityApp } from "./facilitypark";
+import type { FacilitySpec } from "./facilityspec";
 import type { StageFloor } from "./model";
 import type { StageScene } from "./scene";
 
@@ -11,6 +11,8 @@ const RETRY_DELAY_MS = 1500;
 
 export interface UseStageOptions {
   floor: StageFloor;
+  /** 設施樓層（停車場、影城…）的畫面規格；非 null 時場景換成設施地圖（同一個 Pixi Application，不疊第二個） */
+  facility?: FacilitySpec | null;
   selected: number | null;
   /** 有側邊／底部面板蓋住場景時為 true */
   panelOpen: boolean;
@@ -88,8 +90,6 @@ export function useStage(host: { current: HTMLElement | null }, o: UseStageOptio
       sceneRef.current = null;
       lastFloor.current = null;
       sc?.destroy();
-      // Pixi 的批次物件池全域共用：停靠中的設施場景要跟著主場景一起收掉（見 facilityscene.ts 檔頭）
-      disposeFacilityApp();
     };
   }, [generation]);
 
@@ -123,6 +123,10 @@ export function useStage(host: { current: HTMLElement | null }, o: UseStageOptio
       sc.setFloor(o.floor);
     } else sc.updateFloor(o.floor);
   }, [ready, o.floor]);
+
+  useEffect(() => {
+    sceneRef.current?.setFacility(o.facility ?? null);
+  }, [ready, o.facility]);
 
   useEffect(() => {
     sceneRef.current?.setCleaning(o.cleaningLevel);
