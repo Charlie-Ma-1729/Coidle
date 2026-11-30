@@ -80,6 +80,12 @@ export function ventureLab(input: MallState, days: number): LabResult {
       const want = leads[0].want?.screens ?? 1;
       step({ type: "ventureAct", kind: "ads", action: "sign", args: { leadId: leads[0].id, alloc: { screens: Math.max(1, Math.min(want, 3)) } } });
     }
+    if (d === 2) step({ type: "ventureAct", kind: "energy", action: "researchStart", args: { id: "r_pv_eff" } });
+    if (d === Math.min(35, n - 1)) {
+      step({ type: "ventureAct", kind: "energy", action: "maintDo", args: { site: "s_koga", depth: "small" } });
+      step({ type: "ventureAct", kind: "energy", action: "localDeal", args: { site: "s_kirigamine", offer: "hearing" } });
+      step({ type: "ventureAct", kind: "energy", action: "hedgeOpen", args: { kind: "swap", notional: 3000, tenor: 14 } });
+    }
     if (d === Math.min(25, n - 1)) {
       step({ type: "ventureAct", kind: "energy", action: "setDispatch", args: { site: "s_koga", mode: "arb" } });
       step({ type: "ventureAct", kind: "energy", action: "setDest", args: { site: "s_shizuoka", area: "kansai" } });
@@ -87,5 +93,8 @@ export function ventureLab(input: MallState, days: number): LabResult {
     s = advanceTo(s, Math.min(end, s.tick + DAY));
   }
   if (s.tick < end) s = advanceTo(s, end);
+  // 電力：實驗室結束時放一個待處理事件，讓事件卡有真實畫面可看（其他時候由每日 8% 的抽籤決定）
+  const labE = (s.ventures as Record<string, GState> | undefined)?.energy?.deep?.energy as { ev?: { id: string; day: number; deadline: number }; last?: { day: number } } | undefined;
+  if (labE && !labE.ev && labE.last) labE.ev = { id: "heat", day: labE.last.day + 1, deadline: labE.last.day + 3 };
   return { state: s, notes: notes.slice(0, 20) };
 }

@@ -46,6 +46,8 @@ export interface BuildOrder {
   start: number;
   done: number;
   stalled: number;
+  /** 補助：這張工程拿到的資本支出折扣（逾期未完工會收回） */
+  sub?: number;
 }
 
 export interface EnergySite {
@@ -69,6 +71,16 @@ export interface EnergySite {
   destSince?: number;
   /** 生質：價差（小時價 − 燃料）至少多少才開機 */
   bioMinMargin: number;
+  /** 設備磨耗 0–1（維護歸零；越高出力越低、故障越多） */
+  wear?: number;
+  /** 停機到這一天為止（維護或故障；不含這天） */
+  down?: number;
+  /** 地方關係 0–100（沒有＝100 − 場址的反對初值） */
+  local?: number;
+  /** 回饋金協議（永久日成本） */
+  fund?: boolean;
+  /** 上次說明會／景觀植栽的日子（30 天冷卻） */
+  localAt?: number;
 }
 
 export interface EnergyHour {
@@ -104,6 +116,8 @@ export interface EnergyDay {
   lcoe: number;
   batteryNet: number;
   hours: EnergyHour[];
+  /** 避險損益、容量給付、容量罰款 */
+  ext?: { hedge: number; capacity: number; penalty: number };
 }
 
 /** PPA：與企業買家的長期購電契約（照發電量供電，price 固定） */
@@ -136,6 +150,91 @@ export interface EnergyDeep {
   prefs?: string[];
   /** 每個 rank 的升級日（紀錄） */
   rankAt?: number[];
+  // ───────── 第三期 ─────────
+  tech?: { done: string[]; cur?: { id: string; end: number; start: number }; rp: number };
+  hedges?: Hedge[];
+  /** 30 天避險損益累計（上限用） */
+  hcum?: { from: number; pnl: number };
+  cap?: CapCommit;
+  sub?: { pct: number; left: number; until: number };
+  ev?: { id: string; day: number; deadline: number; site?: string };
+  evLog?: { day: number; id: string; opt: string; text: string }[];
+  fx?: Fx[];
+  /** 近 7 日營收與發電（事件成本單位 D、避險名目上限） */
+  rev7?: number[];
+  gen7?: number[];
+  goals?: { day: number; ids: number[]; done: boolean[] };
+  weekly?: { week: number; ids: number[]; done: boolean[]; acc: WeekAcc };
+  ach?: Record<string, number>;
+  cnt?: Record<string, number>;
+  reports?: MonthReport[];
+  acc30?: MonthAcc;
+  /** 測試與平衡掃描用：不抽事件 */
+  noEvents?: boolean;
+  /** 今日賣出証書（目標用） */
+  soldCertDay?: number;
+}
+
+export interface Fx {
+  kind: "out" | "down" | "rev" | "fuel";
+  site?: string;
+  until: number;
+  v: number;
+}
+export interface Hedge {
+  id: string;
+  kind: "swap" | "collar" | "weather";
+  start: number;
+  end: number;
+  /** 名目量（度／日） */
+  notional: number;
+  fixed?: number;
+  floor?: number;
+  cap?: number;
+  /** weather：日照指數門檻（相對值） */
+  thr?: number;
+  margin: number;
+  pnl: number;
+}
+export interface CapCommit {
+  q: number;
+  kw: number;
+  price: number;
+  won: boolean;
+  clear: number;
+  earned: number;
+  penalty: number;
+}
+export interface WeekAcc {
+  gen: number;
+  rated: number;
+  rev: number;
+  cost: number;
+  hedgeAbs: number;
+  maint: number;
+  fault: number;
+  ppa: number;
+}
+export interface MonthAcc {
+  from: number;
+  rev: { market: number; fit: number; fip: number; ppa: number; da: number; imbalance: number };
+  extra: { hedge: number; capacity: number; penalty: number; cert: number };
+  cash: number;
+  fuel: number;
+  depr: number;
+  capex: number;
+  gen: number;
+  out: number;
+  spot: number;
+  days: number;
+  sites: Record<string, { gen: number; rev: number }>;
+}
+export interface MonthReport extends Omit<MonthAcc, "sites" | "spot" | "days"> {
+  to: number;
+  spotAvg: number;
+  captureAvg: number;
+  lcoe: number;
+  sites: { id: string; gen: number; rev: number }[];
 }
 
 /** 價格曲線（供畫面與競標；日前價是「公開部分」，client 只拿得到昨日與今日） */

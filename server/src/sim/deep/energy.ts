@@ -2,7 +2,7 @@
 // 這個檔案歸「energy」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 有深度狀態（v.deep.energy）的實例走逐小時模擬，沒有的（舊事業）維持原本的 spec.day 結果。
 import type { GCtx, GDay, GState, MallState } from "@coidle/shared";
-import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setRoute, setDispatch, unitSell, ppaSign, bidSet, certSell, rankUp, setDest, type EnergyEnv } from "../../../../shared/src/game/deep/energyCore";
+import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setRoute, setDispatch, unitSell, ppaSign, bidSet, certSell, rankUp, setDest, researchStart, maintDo, localDeal, hedgeOpen, hedgeClose, capBid, eventPick, type EnergyEnv } from "../../../../shared/src/game/deep/energyCore";
 import type { EnergyDeep } from "../../../../shared/src/game/deep/energyTypes";
 import type { DeepSim } from "./index";
 import { credit, pay, walletOf } from "../wallet";
@@ -64,6 +64,13 @@ export const energySim: DeepSim = {
       case "certSell": err = certSell(e, env, args, day); break;
       case "setDest": err = setDest(e, args, day); break;
       case "rankUp": err = rankUp(e, env, day); break;
+      case "researchStart": err = researchStart(e, env, args, day); break;
+      case "maintDo": err = maintDo(e, env, args, day); break;
+      case "localDeal": err = localDeal(e, env, args, day); break;
+      case "hedgeOpen": err = hedgeOpen(e, env, args, day); break;
+      case "hedgeClose": err = hedgeClose(e, env, args, day); break;
+      case "capBid": err = capBid(e, env, args, day); break;
+      case "eventPick": err = eventPick(e, env, args, day); break;
       default: err = "沒有這個動作";
     }
     return err;

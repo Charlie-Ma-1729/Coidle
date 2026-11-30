@@ -93,4 +93,26 @@ describe("EnergyScene", () => {
     expect(k).toContain("日照");
     expect(k).toContain("進入費");
   });
+  it("營運與成長分頁：研發、維護、避險、目標與成就；有事件時最上面出現事件卡", async () => {
+    const e = initEnergyDeep();
+    e.rank = 4;
+    let cash = 1e10;
+    const env: EnergyEnv = { seed: 1, salt: 9, cash: () => cash, pay: (n) => void (cash -= n), credit: (n) => void (cash += n) };
+    siteApply(e, env, { pool: "s_koga" }, START);
+    unitBuild(e, env, { site: "s_koga", type: "solar", n: 4 }, START);
+    for (let d = START; d < START + 40; d++) energyDaily(e, env, d);
+    e.ev = { id: "heat", day: START + 40, deadline: START + 42 };
+    const el = mount(base(e));
+    await tick();
+    expect(el.querySelector('[data-testid="energy-event"]')?.textContent).toContain("全力放電");
+    [...el.querySelectorAll("button")].find((b) => b.textContent === "營運與成長")!.click();
+    await tick();
+    const t = el.textContent!;
+    expect(t).toContain("高效率面板包");
+    expect(t).toContain("設備磨耗");
+    expect(t).toContain("古賀原遊休地");
+    expect(el.querySelector('[data-testid="energy-hedge"]')).not.toBeNull();
+    expect(t).toContain("今日目標");
+    expect(t).toContain("第一度電");
+  });
 });

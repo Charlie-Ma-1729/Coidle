@@ -1,7 +1,7 @@
 // 電力深度事業的平衡掃描（純函式，不需要整座商場）。設計見 docs/venture-energy.md 第 6 節。
 // 用法：npx tsx --tsconfig tsconfig.json server/src/bots/energysweep.ts [種子數=8] [天數=540]
 // 每組配置：先一次付清資本支出（不受資金限制），跑 N 天，看穩定期（後半段）的日淨利、報酬率與回收天數。
-import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setDispatch, setRoute, energyAssets, ppaSign, bidSet, certSell, type EnergyEnv } from "../../../shared/src/game/deep/energyCore";
+import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setDispatch, setRoute, energyAssets, ppaSign, bidSet, certSell, maintDo, type EnergyEnv } from "../../../shared/src/game/deep/energyCore";
 import type { BatteryMode, EnergyDeep, GenType, Route } from "../../../shared/src/game/deep/energyTypes";
 import { priceCurves } from "../../../shared/src/game/deep/energyPrice";
 
@@ -47,6 +47,7 @@ export function build(cfg: Cfg, seed: number, salt: number): { e: EnergyDeep; en
   const env = makeEnv(seed, salt, ledger);
   const e = initEnergyDeep();
   e.rank = cfg.rank;
+  e.noEvents = true;
   const day = START_DAY;
   for (const sc of cfg.sites) {
     // 規模上限由 rank 決定；掃描時放寬以便比較單一場址
@@ -88,6 +89,8 @@ export function run(cfg: Cfg, seed: number, salt: number, days = 540, hook?: (e:
     const day = START_DAY + i;
     // 蓄電要等工程完成才存在；完成後一次設定調度模式（idle 配置不設，維持預設的閒置）
     if (!cfg.idle) for (const sc of cfg.sites) if (sc.battery && e.sites.find((x) => x.id === sc.pool)?.battery?.mode === "idle" && sc.battery.mode !== "idle") setDispatch(e, { site: sc.pool, mode: sc.battery.mode, curtailBelow: sc.battery.curtailBelow ?? 40 });
+    // 認真經營：磨耗 ≥ 30% 就小修（idle 配置不維護）
+    if (!cfg.idle) for (const s of e.sites) if ((s.wear ?? 0) >= 0.3) maintDo(e, env, { site: s.id, depth: "small" }, day);
     cfg.later?.(e, env, day);
     hook?.(e, env, day);
     const d = energyDaily(e, env, day);

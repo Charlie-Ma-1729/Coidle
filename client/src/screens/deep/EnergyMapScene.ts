@@ -5,6 +5,7 @@
 // 進到事業頁才動態載入（Pixi 要先載入不用 eval 的實作）。動畫只是示意，帳目以伺服器日報為準。
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics, Sprite, type Texture } from "pixi.js";
+import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { getGlowTexture, getPersonTexture, mix } from "../../stage/sprites";
 import { FX, dayTint, lampWithWeather } from "../../stage/lighting";
 import type { EnergyDay, EnergySite } from "../../../../shared/src/game/deep/energyTypes";
@@ -121,9 +122,16 @@ export class EnergyMapScene {
   static async create(host: HTMLElement): Promise<EnergyMapScene> {
     const s = new EnergyMapScene(host);
     const app = new Application();
-    await app.init({ background: 0x0a0e1d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    lifeBegin();
+    try {
+      await app.init({ background: 0x0a0e1d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    } catch (err) {
+      lifeEnd(null);
+      throw err;
+    }
+    lifeEnd(app);
     if (s.destroyed) {
-      app.destroy(true, { children: true });
+      retireApp(app, true, { children: true });
       return s;
     }
     s.app = app;
@@ -168,8 +176,7 @@ export class EnergyMapScene {
     this.destroyed = true;
     this.ro?.disconnect();
     if (this.app) {
-      this.app.ticker.stop();
-      this.app.destroy(true, { children: true });
+      retireApp(this.app, true, { children: true });
     }
   }
 
