@@ -208,6 +208,10 @@ export interface EvalResult {
   clue: string | null;
 }
 
+/** 一鍵研發的代價：命中配方時成功率打 75 折、手滑報銷多 8%（沒有小遊戲加成、素材又是隨機搭的） */
+const AUTO_RND_SUCCESS = 0.75;
+const AUTO_RND_BURNT = 0.08;
+
 export function chefLevel(s: MallState, shop: Shop): number {
   return shop.level + Math.floor((s.workshop.skill[shop.id] ?? 0) / 4) + trainingSkillBonus(s.ventures); // 集團的研修班：店員手藝 +1
 }
@@ -261,7 +265,7 @@ function autoName(group: CategoryGroup, picks: Picks): string {
   return `${w("season")}${w("method")}${w("base")}${WORKSHOP_INFO[group].suffix}`;
 }
 
-export function evaluate(category: string, picks: Picks, skill: number, rng: Rng, discovered: string[], play?: { score: number; tweak: Record<string, number> }): EvalResult {
+export function evaluate(category: string, picks: Picks, skill: number, rng: Rng, discovered: string[], play?: { score: number; tweak: Record<string, number> }, auto = false): EvalResult {
   const group = CATEGORY_BY_ID[category]?.group ?? "food";
   const tagDefs = TAG_BY_ID[group];
   const totals = tagTotals(picks);
@@ -279,7 +283,7 @@ export function evaluate(category: string, picks: Picks, skill: number, rng: Rng
   const full = scored.filter((x) => x.m.score >= 0.999 && !x.m.broken && !discovered.includes(x.r.id)).sort((a, b) => b.r.quality - a.r.quality)[0];
   if (full) {
     const r = full.r;
-    const ok = rng.chance(clamp(0.6 + 0.07 * skill, 0.5, 0.95));
+    const ok = rng.chance(clamp(0.6 + 0.07 * skill, 0.5, 0.95) * (auto ? AUTO_RND_SUCCESS : 1));
     if (!ok) {
       return { ...base, outcome: "almost", quality: 0, appeal: {}, tags: [], feedback: ["配方的方向沒錯！只是火候差了一點點——再試一次，說不定就成了。"] };
     }
@@ -299,7 +303,7 @@ export function evaluate(category: string, picks: Picks, skill: number, rng: Rng
   if (over) {
     return { ...base, outcome: "flop", quality: 0, appeal: {}, tags: [], feedback: [tagDefs[over[0]]?.much ?? "搭配失衡"] };
   }
-  if (rng.chance(clamp(0.16 - 0.025 * skill, 0.04, 0.16))) {
+  if (rng.chance(clamp(0.16 - 0.025 * skill, 0.04, 0.16) + (auto ? AUTO_RND_BURNT : 0))) {
     return { ...base, outcome: "burnt", quality: 0, appeal: {}, tags: [], feedback: ["手一滑，整份報銷了。這次只能怪運氣。"] };
   }
 
@@ -351,12 +355,34 @@ export function playSeedOf(s: MallState): number {
   return ws.playSeed;
 }
 
-export function startRnd(s: MallState, shopId: string, picks: Picks, play?: PlayInput): GuestResult {
+/** 一鍵研發：從這間店認得的素材裡，隨機挑一組還沒試過的搭配（決定性：同 seed／tick／店同結果） */
+function autoPicks(s: MallState, shop: Shop): Picks | null {
+  const rng = createRng(hash32(s.seed ^ 0x4a17c3, (Number(shop.id.replace(/\D/g, "")) || 0) * 7919 + s.tick));
+  const pool = (k: SlotKind) => s.workshop.ingredients.filter((i) => ingredientFitsCategory(i, shop.category) && i.slot === k);
+  const base = pool("base");
+  const season = pool("season");
+  const method = pool("method");
+  if (base.length === 0 || season.length === 0 || method.length === 0) return null;
+  for (let n = 0; n < 60; n++) {
+    const picks: Picks = { base: base[rng.int(0, base.length - 1)]!.id, season: season[rng.int(0, season.length - 1)]!.id, method: method[rng.int(0, method.length - 1)]!.id };
+    if (!((comboKey(shop.category, picks) + tweakKey(undefined)) in s.workshop.tried)) return picks;
+  }
+  return null;
+}
+
+export function startRnd(s: MallState, shopId: string, picks: Picks, play?: PlayInput, auto = false): GuestResult {
   const shop = s.shops.find((x) => x.id === shopId);
   const cat = shop && CATEGORY_BY_ID[shop.category];
   if (!shop || !cat) return { ok: false, error: "找不到這間店" };
   if (shop.mode !== "direct") return { ok: false, error: "出租的店由租戶自己研發" };
   if (s.workshop.jobs.some((j) => j.shopId === shopId)) return { ok: false, error: "這間店正在研發，等完成再開始下一件" };
+  if (auto) {
+    // 一鍵研發：素材交給系統隨機搭配、不玩小遊戲，所以成功率比手動低（見 evaluate 的 auto）
+    const ap = autoPicks(s, shop);
+    if (!ap) return { ok: false, error: "找不到新的搭配可以試（先認識更多素材）" };
+    picks = ap;
+    play = undefined;
+  }
   const pd = pickData(s, shop.category, cat.group, picks);
   if (!pd.ok) return pd;
   // 小遊戲：用伺服器的關卡重新計分，只認算出來的分數；關卡過期或沒玩就當自動（沒有加成）
@@ -373,10 +399,11 @@ export function startRnd(s: MallState, shopId: string, picks: Picks, play?: Play
   s.today.purchases += cost;
   const ticks = picks.special ? RND_TICKS_SPECIAL : RND_TICKS;
   const job: RndJob = { uid: nextId(s, "rnd"), shopId, picks: { ...picks }, startTick: s.tick, endTick: s.tick + ticks, cost, sig };
+  if (auto) job.auto = true;
   if (result) job.play = { score: Math.round(result.score * 1000) / 1000, bonus: result.bonus, tweak: result.tweak };
   s.workshop.jobs.push(job);
   s.workshop.playSeed = nextPlaySeed(seed, (s.tick + 1) >>> 0); // 每次開始研發就換一份新關卡
-  addLog(s, "info", `🧪 「${shop.name}」開始${WORKSHOP_INFO[cat.group].verb}${result ? `（手藝 ${Math.round(result.score * 100)} 分，加成 +${result.bonus}）` : play ? "（關卡已更新，這次沒有小遊戲加成）" : ""}。`);
+  addLog(s, "info", `🧪 「${shop.name}」開始${auto ? "一鍵" : ""}${WORKSHOP_INFO[cat.group].verb}${result ? `（手藝 ${Math.round(result.score * 100)} 分，加成 +${result.bonus}）` : play ? "（關卡已更新，這次沒有小遊戲加成）" : ""}。`);
   return { ok: true, note: `開始研發（花 ${cost}）${result ? `，手藝 ${Math.round(result.score * 100)} 分` : ""}` };
 }
 
@@ -460,7 +487,7 @@ function resolveJob(s: MallState, job: RndJob, rng: Rng): void {
   const cat = shop && CATEGORY_BY_ID[shop.category];
   if (!shop || !cat) return;
   const first = !(job.sig in ws.tried);
-  const res = evaluate(shop.category, job.picks, chefLevel(s, shop) + (job.play?.bonus ?? 0) + (job.mid?.skill ?? 0), rng, ws.discovered, job.play);
+  const res = evaluate(shop.category, job.picks, chefLevel(s, shop) + (job.play?.bonus ?? 0) + (job.mid?.skill ?? 0), rng, ws.discovered, job.play, !!job.auto);
   ws.tried[job.sig] = res.outcome;
   bump(s, "research");
   if (res.outcome === "signature") bump(s, "signatures");

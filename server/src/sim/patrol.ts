@@ -118,17 +118,19 @@ export function inspectSpot(s: MallState, shopId: string, spot: string): PatrolR
 
 /** 查明一個有線索的問題：花 1 點行動力，知道是什麼、有多嚴重 */
 export function deepenIssue(s: MallState, uid: string): PatrolResult {
-  const bad = needSession(s);
-  if (bad) return bad;
+  expireSession(s);
   const p = patrolOf(s);
   const issue = p.issues.find((i) => i.uid === uid);
   if (!issue || issue.status === "hidden") return { ok: false, error: "找不到這個問題" };
   if (issue.status !== "hinted") return { ok: false, error: "這個問題已經查明了" };
   const def = PATROL_KINDS[issue.kind];
   if (!def) return { ok: false, error: "找不到這個問題" };
-  p.session!.ap--;
+  // 巡店中且還有行動力：花 1 點、得熟練度；否則（巡店結束、行動力用完）也能查明，只是沒有熟練度——已知的問題不該永遠卡住
+  if (p.session && p.session.ap >= 1) {
+    p.session.ap--;
+    p.xp += 2;
+  }
   issue.status = "confirmed";
-  p.xp += 2;
   const shop = shopOf(s, issue.shopId);
   return { ok: true, note: `查明了：${shop?.name ?? "某店"}的「${def.label}」（嚴重度 ${issue.severity}／5）。${def.detail}` };
 }

@@ -62,8 +62,8 @@ function IssueCard({ s, i }: { s: PublicMallState; i: PatrolIssue }) {
           <h4>
             ❓ {where}
           </h4>
-          <Btn small disabled={!canAct} title={canAct ? "花 1 點行動力，查明是什麼問題、多嚴重" : "要在巡店中、而且還有行動力"} onClick={() => run({ type: "patrolDeepen", issueId: i.uid }, "查明了")}>
-            🔎 查明（1 點）
+          <Btn small onClick={() => run({ type: "patrolDeepen", issueId: i.uid }, "查明了")} title={canAct ? "花 1 點行動力，查明是什麼問題、多嚴重" : "沒有行動力也能查明，只是不會增加巡店熟練度"}>
+            🔎 查明{canAct ? "（1 點）" : ""}
           </Btn>
         </div>
         <p class="quote">「{i.hint}」</p>

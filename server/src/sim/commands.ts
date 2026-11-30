@@ -256,6 +256,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
         slot: slot.id,
         category: cat.id,
         completeTick: s.tick + Math.round(cat.buildTicks * spanTicksFactor(span)) + (lic?.extraTicks ?? 0),
+        startTick: s.tick,
         cost: total,
         ...(name ? { name } : {}),
       });
@@ -363,6 +364,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
         slot: shop.slot,
         shopId: shop.id,
         completeTick: s.tick + UPGRADE_TICKS,
+        startTick: s.tick,
         cost,
       });
       addLog(s, "build", `「${shop.name}」開始翻新。`);
@@ -389,7 +391,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       s.funds -= q.cost;
       s.today.repairs += q.cost;
       const completeTick = s.tick + q.ticks;
-      s.builds.push({ id: nextId(s, "bld"), kind: "move", slot: to.id, fromSlot: from.id, shopId: shop.id, completeTick, cost: q.cost });
+      s.builds.push({ id: nextId(s, "bld"), kind: "move", slot: to.id, fromSlot: from.id, shopId: shop.id, completeTick, startTick: s.tick, cost: q.cost });
       shop.closedUntilTick = Math.max(shop.closedUntilTick, completeTick);
       addLog(s, "build", `「${shop.name}」開始搬遷（搬遷費 ¥${q.cost.toLocaleString("en-US")}，搬遷期間歇業）。`);
       if (instantBuildEnabled(s)) finishBuildsNow(s);
@@ -598,7 +600,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
     }
 
     case "startRnd": {
-      const r = startRnd(s, cmd.shopId, cmd.picks ?? {}, cmd.play);
+      const r = startRnd(s, cmd.shopId, cmd.picks ?? {}, cmd.play, cmd.auto === true);
       if (!r.ok) return err(r.error);
       break;
     }

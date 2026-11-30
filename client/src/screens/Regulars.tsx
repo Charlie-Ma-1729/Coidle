@@ -292,7 +292,7 @@ export function Regulars() {
   const metList = s.regulars.filter((r) => r.met);
   const unmet = s.regulars.filter((r) => !r.met);
   const zoneOf = (r: RegularState) => CATEGORY_BY_ID[REGULAR_BY_ID[r.id]?.fav ?? ""]?.zone ?? "";
-  const shown = metList.filter((r) => zone === "all" || zoneOf(r) === zone).sort((a, b) => b.affinity - a.affinity);
+  const shown = metList.filter((r) => zone === "all" || zoneOf(r) === zone).sort((a, b) => b.lastVisitTick - a.lastVisitTick || b.affinity - a.affinity); // 最近來過的排前面，沒來過（-1）的最後
   const zonesMet = ZONES.filter((z) => metList.some((r) => zoneOf(r) === z.id));
   const total = metList.reduce((a, r) => a + (r.contrib?.revenue ?? 0) + r.tipsTotal, 0);
   return (

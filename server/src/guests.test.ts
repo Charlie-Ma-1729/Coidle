@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CATEGORIES,
   COMPLAINT_CAUSES,
   COMPLAINT_DEADLINE_TICKS,
   COMPLAINT_OPTIONS,
@@ -15,13 +16,40 @@ import {
   complaintIdx,
   defaultComplaintOption,
   reviewIdx,
+  reviewTextsFor,
+  walkTextsFor,
+  REVIEW_TEXTS,
   type MallState,
 } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, migrateState, stepTick, type Command } from "./sim";
 import { isUnreasonable, noteGrievance, resolveInbox } from "./sim/guests";
 import { createRng } from "./sim/rng";
 
-const START = (Date.UTC(2027, 2, 2) - 9 * 3_600_000) / (TICK_MINUTES * 60_000); // 3 月（沒有颱風季事件）
+describe("review / walk texts match the shop type", () => {
+  it("non-food reviews never talk about eating", () => {
+    for (const group of ["retail", "entertainment", "service"] as const) {
+      for (const b of ["high", "mid", "low"] as const) {
+        for (const t of reviewTextsFor(group, b)) expect(t).not.toMatch(/好吃|吃了|味道|吃到/);
+      }
+    }
+    expect(reviewTextsFor("food", "high")).toBe(REVIEW_TEXTS.high);
+    // 業態專屬句庫：每句都有 {shop}，非餐飲不談吃
+    for (const c of CATEGORIES.filter((x) => !x.facility)) {
+      for (const b of ["high", "mid", "low"] as const) {
+        const list = reviewTextsFor(c.group, b, c.id);
+        expect(list.length).toBeGreaterThanOrEqual(3);
+        for (const t of list) {
+          expect(t).toContain("{shop}");
+          if (c.group !== "food") expect(t).not.toMatch(/好吃|味道|料理|點餐/);
+        }
+      }
+    }
+    expect(walkTextsFor(WALK_SITUATIONS.happy!, "retail").join("")).not.toMatch(/好吃/);
+    expect(walkTextsFor(WALK_SITUATIONS.happy!, "food")).toBe(WALK_SITUATIONS.happy!.texts);
+  });
+});
+
+const START =(Date.UTC(2027, 2, 2) - 9 * 3_600_000) / (TICK_MINUTES * 60_000); // 3 月（沒有颱風季事件）
 const DAY = TICKS_PER_DAY;
 
 const must = (r: ReturnType<typeof applyCommand>): MallState => {

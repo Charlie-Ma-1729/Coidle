@@ -1,4 +1,5 @@
-import type { ComplaintCause, ComplaintTone, PersonaId, ReviewReplyId, Stance, WalkVoice } from "./types";
+import reviewsGenerated from "./reviews.generated.json";
+import type { CategoryGroup, ComplaintCause, ComplaintTone, PersonaId, ReviewReplyId, Stance, WalkVoice } from "./types";
 
 // 客人互動層的資料與純函式（模擬引擎與介面共用）。
 // 文案帶一點關西腔的輕鬆語氣；不點名真實地名與品牌。
@@ -175,6 +176,89 @@ export const REVIEW_TEXTS: Record<"high" | "mid" | "low", string[]> = {
     "服務跟品質都不穩定，希望店家好好檢討。",
   ],
 };
+
+/** 非餐飲業態的評價（餐飲沿用上面的 REVIEW_TEXTS）：藥妝店不會有人說「好吃」 */
+export const REVIEW_TEXTS_BY_GROUP: Record<"retail" | "entertainment" | "service", Record<"high" | "mid" | "low", string[]>> = {
+  retail: {
+    high: [
+      "「{shop}」商品齊全、價格實在，逛起來很舒服，下次還會再來。",
+      "店員很親切又不會一直推銷，「{shop}」買得安心，會推薦給朋友。",
+      "「{shop}」東西好找、陳列清楚，結帳也很快，下次要帶朋友一起逛。",
+      "在「{shop}」挖到不少好貨，整家店乾淨明亮，讓人想常來。",
+    ],
+    mid: [
+      "「{shop}」東西還算齊，只是有幾樣想買的剛好缺貨。",
+      "逛「{shop}」人有點多，結帳等了一下，其他還可以。",
+      "整體中規中矩，價錢稍微偏高，會再看看。",
+    ],
+    low: [
+      "「{shop}」想買的東西缺貨，跑了一趟白工，有點失望。",
+      "商品擺得亂、價格又偏高，「{shop}」下次不會特地來了。",
+      "結帳等太久、店內也不太整潔，希望店家改善。",
+      "「{shop}」跟網路上說的差很多，買到的東西不太新鮮。",
+    ],
+  },
+  entertainment: {
+    high: [
+      "「{shop}」玩得超開心，設備新、氣氛好，下次還要帶朋友一起來！",
+      "在「{shop}」度過很愉快的一段時光，工作人員很親切，會再來。",
+      "「{shop}」好玩又不會太貴，全家都玩得很盡興。",
+      "「{shop}」是這次逛商場最大的驚喜，值得再訪。",
+    ],
+    mid: [
+      "「{shop}」還不錯玩，只是假日人多要排一下。",
+      "設備普通，沒有特別驚豔，價錢尚可接受。",
+      "整體還可以，但有幾台機器在維修，有點可惜。",
+    ],
+    low: [
+      "「{shop}」排隊太久、設備又舊，玩得不太開心。",
+      "價錢偏高、內容普通，「{shop}」不會再來了。",
+      "環境吵雜又不太乾淨，希望店家好好檢討。",
+      "「{shop}」跟宣傳的差很多，有點失望。",
+    ],
+  },
+  service: {
+    high: [
+      "「{shop}」服務細心、流程順暢，整個過程很舒服，下次還會再來。",
+      "「{shop}」的師傅很專業，價格也透明，會推薦給朋友。",
+      "環境乾淨、人員親切，「{shop}」讓人很放心。",
+      "第一次來「{shop}」就很滿意，下次要帶朋友一起來。",
+    ],
+    mid: [
+      "「{shop}」服務還可以，只是等候時間稍長。",
+      "整體中規中矩，價錢偏高一點，會再考慮。",
+      "人員態度不錯，但預約有點難排。",
+    ],
+    low: [
+      "「{shop}」等候太久、效率不太好，這次體驗有點差。",
+      "價格偏高、服務也不穩定，「{shop}」不會再來了。",
+      "環境不太整潔、說明也不清楚，希望店家改進。",
+      "「{shop}」跟預期落差很大，有點失望。",
+    ],
+  },
+};
+
+const REVIEWS_BY_CATEGORY = reviewsGenerated as Record<string, Partial<Record<"high" | "mid" | "low", string[]>>>;
+
+/** 依業態（優先）或大類挑評價句庫 */
+export function reviewTextsFor(group: CategoryGroup | undefined, bucket: "high" | "mid" | "low", category?: string): string[] {
+  // 優先用該業態專屬的句庫（reviews.generated.json：OpenRouter 生成、Claude 審過）
+  const own = category ? REVIEWS_BY_CATEGORY[category]?.[bucket] : undefined;
+  if (own && own.length >= 3) return own;
+  if (!group || group === "food") return REVIEW_TEXTS[bucket];
+  return REVIEW_TEXTS_BY_GROUP[group][bucket];
+}
+
+/** 巡場心聲：餐飲以外的業態改用的句子（沒列的情境沿用原句，這些原句和吃沒關係） */
+export const WALK_TEXTS_NONFOOD: Record<string, string[]> = {
+  stockout: ["「{shop}」想買的東西又賣完了？我特地來的耶……", "欸，「{shop}」缺貨了嗎？那我今天白跑一趟了。"],
+  happy: ["「{shop}」好好逛！下次要帶朋友一起來！", "這家店的氣氛真好，待著就覺得放鬆。"],
+};
+
+export function walkTextsFor(sit: WalkSituation, group: CategoryGroup | undefined): string[] {
+  if (group && group !== "food" && WALK_TEXTS_NONFOOD[sit.id]) return WALK_TEXTS_NONFOOD[sit.id]!;
+  return sit.texts;
+}
 
 export const PERSONA_TAG: Record<PersonaId, string> = {
   tourist: "旅行中的客人",

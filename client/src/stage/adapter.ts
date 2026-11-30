@@ -3,7 +3,7 @@
  * 場景只認 StageModel；真實資料與示範資料（fixtures）走同一條路。
  * 純函式、不依賴 DOM／Pixi。
  */
-import { CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, mallStars, moveQuote, techFx, timeInfo, weatherNow, type CategoryDef, type PublicMallState, type Shop } from "@coidle/shared";
+import { CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, spanTicksFactor, techFx, timeInfo, weatherNow, type CategoryDef, type PublicMallState, type Shop } from "@coidle/shared";
 import { dateText } from "../format";
 import { buildAttention, shopFlagsFrom, type PendingInvite } from "../ui/attention";
 import type { FloorLinkKind } from "./floorplan";
@@ -92,7 +92,12 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
         const moving = task.kind === "move" ? s.shops.find((x) => x.id === task.shopId) : undefined;
         const catId = moving?.category ?? task.category ?? "";
         const cat = CATEGORY_BY_ID[catId];
-        const total = Math.max(1, moving && cat ? moveQuote(cat.buildCost, cat.buildTicks, 1).ticks : (cat?.buildTicks ?? 144) + 0);
+        // 總工期：新存檔有 startTick；舊存檔依業態×大小（√span）＋許認可延長推算，避免大店進度算錯
+        const fallback =
+          moving && cat
+            ? moveQuote(cat.buildCost, cat.buildTicks, 1).ticks
+            : Math.round((cat?.buildTicks ?? 144) * spanTicksFactor(slot.span)) + (task.category ? (licenseOf(task.category)?.extraTicks ?? 0) : 0);
+        const total = Math.max(1, task.startTick !== undefined ? task.completeTick - task.startTick : fallback);
         const left = Math.max(0, task.completeTick - s.tick);
         return {
           slot: slot.id,

@@ -14,7 +14,7 @@ import {
 } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, migrateState, type Command } from "./sim";
 import { INGREDIENTS, INGREDIENT_BY_ID, RECIPES } from "./sim/recipes";
-import type { Rng } from "./sim/rng";
+import { createRng, hash32, type Rng } from "./sim/rng";
 import { shopQuality } from "./sim/state";
 import { evaluate, syncWorkshop, tagTotals } from "./sim/workshop";
 
@@ -105,6 +105,30 @@ describe("evaluation", () => {
     if (r.outcome === "original") {
       expect(r.clue ?? "").not.toContain("柑香");
     }
+  });
+});
+
+describe("auto research (一鍵研發)", () => {
+  it("picks an untried combo itself and marks the job auto", () => {
+    const s0 = levelUp(mk(), 2);
+    const shop = shopOf(s0, "kushikatsu");
+    const s1 = apply(s0, { type: "startRnd", shopId: shop.id, picks: {}, auto: true });
+    expect(s1.workshop.jobs).toHaveLength(1);
+    expect(s1.workshop.jobs[0]!.auto).toBe(true);
+    expect(s1.workshop.jobs[0]!.picks.base && s1.workshop.jobs[0]!.picks.season && s1.workshop.jobs[0]!.picks.method).toBeTruthy();
+    expect(fails(s1, { type: "startRnd", shopId: shop.id, picks: {}, auto: true })).toContain("正在研發");
+  });
+
+  it("succeeds less often than manual on a matching recipe", () => {
+    const run = (auto: boolean) => {
+      let n = 0;
+      for (let i = 0; i < 400; i++) {
+        const rng = createRng(hash32(7, i));
+        if (evaluate("kushikatsu", ZESTY, 2, rng, [], undefined, auto).outcome === "signature") n++;
+      }
+      return n;
+    };
+    expect(run(true)).toBeLessThan(run(false));
   });
 });
 

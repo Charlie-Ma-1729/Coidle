@@ -185,7 +185,12 @@ describe("a patrol", () => {
     const shop = foodShop(s);
     const i = plant(s, shop, "hygiene_corner", "back", 3, "hinted");
     expect(applyCommand(s, { type: "patrolFix", issueId: i.uid, option: "now" }).ok).toBe(false); // 還只是線索
-    expect(applyCommand(s, { type: "patrolDeepen", issueId: i.uid }).ok).toBe(false); // 還沒開始巡店
+    // 沒在巡店也能查明（不花行動力、沒熟練度），已知的問題不會永遠卡住
+    const j = plant(s, shop, "hygiene_corner", "kitchen", 2, "hinted");
+    const xp0 = s.patrol!.xp;
+    s = must(applyCommand(s, { type: "patrolDeepen", issueId: j.uid }));
+    expect(s.patrol!.issues.find((x) => x.uid === j.uid)!.status).toBe("confirmed");
+    expect(s.patrol!.xp).toBe(xp0);
     s = must(applyCommand(s, { type: "patrolStart" }));
     const ap = s.patrol!.session!.ap;
     s = must(applyCommand(s, { type: "patrolDeepen", issueId: i.uid }));

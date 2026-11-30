@@ -192,6 +192,7 @@ function Research({ s, shop }: { s: PublicMallState; shop: Shop }) {
           <p class="small">
             {SLOT_KINDS.filter((k) => job.picks[k]).map((k) => `${info.slots[k]}：${ingName(s, job.picks[k])}`).join("　")}
           </p>
+          {job.auto && <p class="small dim">⚡ 一鍵研發：素材由系統隨機搭配，成功率較低。</p>}
           <Meter label="進度" value={done} hint={`到${gameDeadline(job.endTick, s.tick)}（離線也會繼續）`} tone="cyan" />
           {job.play && (
             <p class="small dim">
@@ -279,6 +280,9 @@ function Research({ s, shop }: { s: PublicMallState; shop: Shop }) {
           </Btn>
           <Btn small disabled={!ready || blocked || s.funds < cost} onClick={() => run({ type: "startRnd", shopId: shop.id, picks }, "開始研發！")} title="不玩小遊戲，沒有加成">
             自動
+          </Btn>
+          <Btn small disabled={!!s.workshop.jobs.some((j) => j.shopId === shop.id) || s.funds < RND_BASE_COST[cat.group]} onClick={() => run({ type: "startRnd", shopId: shop.id, picks: {}, auto: true }, "一鍵研發開始！")} title="系統隨機搭一組還沒試過的素材，不玩小遊戲：省事，但做出招牌的機率比手動低、也比較容易手滑報銷">
+            ⚡ 一鍵{info.verb}
           </Btn>
           <Btn small onClick={() => setPicks({})}>
             清空

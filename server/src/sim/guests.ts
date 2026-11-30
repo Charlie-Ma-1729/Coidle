@@ -12,7 +12,6 @@ import {
   PERSONA_TAG,
   REVIEW_DEADLINE_TICKS,
   REVIEW_REPLIES,
-  REVIEW_TEXTS,
   WALK_COOLDOWN_TICKS,
   WALK_SITUATIONS,
   WALK_VOICE_TTL_TICKS,
@@ -22,6 +21,9 @@ import {
   complaintIdx,
   defaultComplaintOption,
   reviewIdx,
+  reviewTextsFor,
+  walkTextsFor,
+  type WalkSituation,
   type ComplaintCause,
   type ComplaintTone,
   type InboxItem,
@@ -178,8 +180,12 @@ export function generateDailyReviews(s: MallState): void {
     const shopW = s.shops.map((sh) => (bucket === "low" ? sh.day.stockouts + sh.day.lost + 1 : sh.day.revenue + 1));
     const shop = s.shops[rng.weighted(shopW)];
     // 一半的評價用 AI 內容池裡的句子（有的話），其餘用手寫的，風格才不會一成不變
-    const pooled = flavor().reviews(bucket);
-    const texts = pooled.length > 0 && rng.chance(0.5) ? pooled : REVIEW_TEXTS[bucket];
+    // AI 內容池的句子多半在講吃的，只用在餐飲店；其他業態用對應大類的手寫句，不會出現「藥妝店好好吃」
+    const group = shop ? CATEGORY_BY_ID[shop.category]?.group : undefined;
+    // 通用 AI 池的句子多半在講吃的，只混入餐飲店；每個業態另有專屬句庫（reviews.generated.json）
+    const own = reviewTextsFor(group, bucket, shop?.category);
+    const pooled = !group || group === "food" ? flavor().reviews(bucket) : [];
+    const texts = pooled.length > 0 && rng.chance(0.5) ? pooled : own;
     const text = `${(texts[rng.int(0, texts.length - 1)] ?? "").replaceAll("{shop}", shop?.name ?? "這裡")}（${PERSONA_TAG[persona]}）`;
     // 收件匣太滿時，最舊的先依偏好自動處理掉
     while (s.inbox.filter((x) => x.kind === "review").length >= MAX_OPEN_REVIEWS) {
@@ -225,6 +231,11 @@ function candidatesFor(s: MallState, shop: Shop): Candidate[] {
   return out;
 }
 
+function pickWalkText(sit: WalkSituation, shop: Shop, rng: Rng): string {
+  const texts = walkTextsFor(sit, CATEGORY_BY_ID[shop.category]?.group);
+  return (texts[rng.int(0, texts.length - 1)] ?? "").replaceAll("{shop}", shop.name);
+}
+
 /** 在某間店和客人聊聊：依這間店此刻的狀況抽一則客人心聲（巡店的「與客人聊聊」用） */
 export function chatVoiceFor(s: MallState, rng: Rng, shop: Shop): WalkVoice | null {
   const pool = candidatesFor(s, shop);
@@ -239,7 +250,7 @@ export function chatVoiceFor(s: MallState, rng: Rng, shop: Shop): WalkVoice | nu
     persona,
     mood: sit.mood,
     situation: sit.id,
-    text: (sit.texts[rng.int(0, sit.texts.length - 1)] ?? "").replaceAll("{shop}", shop.name),
+    text: pickWalkText(sit, shop, rng),
     expireTick: s.tick + WALK_VOICE_TTL_TICKS,
   };
 }
@@ -270,7 +281,7 @@ export function walkFloor(s: MallState, rng: Rng, open: boolean): GuestResult {
       persona,
       mood: sit.mood,
       situation: sit.id,
-      text: (sit.texts[rng.int(0, sit.texts.length - 1)] ?? "").replaceAll("{shop}", c.shop.name),
+      text: pickWalkText(sit, c.shop, rng),
       expireTick: s.tick + WALK_VOICE_TTL_TICKS,
     });
   }
