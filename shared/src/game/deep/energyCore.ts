@@ -5,6 +5,7 @@ import { BRAND_BY_ENTITY, BUYER_BY_ENTITY, DEFAULT_BRAND, NODE_CURTAIL, SITE_BY_
 import { powerPrice } from "../ventureSpecs";
 import { DEST_COOLDOWN, TIER_RULES, areaOfSite, deliverAdjust, distTier, entryFeeOf, gridDay, pathBetween, prefOfSite, type PowerAreaId } from "./energyGrid";
 import { POWER_AREA_IDS } from "../geo/prefectures";
+import { extExtras, extPost, extPre, fxOut, isDown, outWear, subDiscount, techBatLife, techImbalance, techOpex, techOut, techRte } from "./energyExt";
 import { avgPublic30, certPrice, curtailKeep, fuelPrice, genHourly, priceCurves, u01 } from "./energyPrice";
 import {
   BALANCE,
@@ -155,13 +156,16 @@ export function unitBuild(e: EnergyDeep, env: EnergyEnv, args: Record<string, un
     if (slotsUsed(s) + n > def.slots) return `${def.name}的槽位只剩 ${def.slots - slotsUsed(s)} 個`;
     if (e.rank === 0 && slotsUsed(s) + n > BALANCE.rank0MaxUnits) return `rank 0 單一場址最多 ${BALANCE.rank0MaxUnits} 組`;
   }
-  const total = unitCapex(type, brand, def) * n;
+  const gross = unitCapex(type, brand, def) * n;
+  const subPeek = e.sub && day <= e.sub.until ? Math.min(gross * e.sub.pct, e.sub.left) : 0;
+  const total = Math.round(gross - subPeek);
   const first = Math.round(total * 0.3);
   if (env.cash() < first) return `現金不足：開工款 ${yen(first)}`;
+  const sub = subDiscount(e, gross, day);
   env.pay(first);
   const start = Math.max(day, s.permit.doneDay);
   const dur = Math.max(1, Math.round(BALANCE.unit[type].build * b.lead));
-  s.builds.push({ type, brand, n, total, paid: first, stage: 0, start, done: start + dur, stalled: 0 });
+  s.builds.push({ type, brand, n, total: gross - sub, paid: first, stage: 0, start, done: start + dur, stalled: 0, ...(sub > 0 ? { sub } : {}) });
   return null;
 }
 
@@ -351,15 +355,19 @@ function runSite(
   let certs = 0;
   // 各電源每小時發電（不調度的）
   const perType = new Map<GenType, number[]>();
+  const down = isDown(e, s, day);
   for (const u of s.units) {
     if (u.type === "bio") continue;
     const b = brandOf(u.brand);
     const arr = genHourly(u.type, u.n, day, { seed: env.seed ^ hashStr(s.id), site: def, age: day - u.since, degrade: b?.degrade ?? 0.006, out: b?.out ?? 1 });
+    const m = techOut(e, u.type) * outWear(s) * fxOut(e, s, day) * (down ? 0 : 1);
+    const arr2 = m === 1 ? arr : arr.map((x) => x * m);
     const prev = perType.get(u.type);
-    perType.set(u.type, prev ? prev.map((x, i) => x + arr[i]!) : arr);
+    perType.set(u.type, prev ? prev.map((x, i) => x + arr2[i]!) : arr2);
   }
-  const bioUnits = s.units.filter((u) => u.type === "bio").reduce((p, u) => p + u.n, 0);
-  const fuel = fuelPrice(day, env.salt) * (1 - (def.fuelDiscount ?? 0));
+  const bioUnits = down ? 0 : s.units.filter((u) => u.type === "bio").reduce((p, u) => p + u.n, 0);
+  const fuelFx = (e.fx ?? []).filter((f) => f.kind === "fuel" && f.until > day).reduce((p, f) => p * f.v, 1);
+  const fuel = fuelPrice(day, env.salt) * (1 - (def.fuelDiscount ?? 0)) * fuelFx;
   const bat = s.battery;
   // 蓄電的充放時段（以日前價決定）
   const k = bat ? Math.max(1, Math.round(((bat.n * BALANCE.batCap * bat.soh) / (bat.n * BALANCE.batPower)))) : 0;
@@ -368,7 +376,7 @@ function runSite(
   const dischargeH = new Set(order.slice(-k).map((x) => x.h));
   const capKwh = bat ? bat.n * BALANCE.batCap * bat.soh : 0;
   const power = bat ? bat.n * BALANCE.batPower : 0;
-  const rte = bat ? (brandOf(bat.brand)?.rte ?? 0.88) : 0.88;
+  const rte = bat ? Math.min(0.95, (brandOf(bat.brand)?.rte ?? 0.88) + techRte(e)) : 0.88;
   let stored = 0;
   let throughput = 0;
   const sold = { market: 0, fit: 0, ppa: 0 };
@@ -478,7 +486,7 @@ function runSite(
         if (bid && da[h]! >= bid.floor) {
           const vol = rest * bid.share * (1 + (u01(env.seed, day * 24 + h, 0xfc) - 0.5) * 2 * BALANCE.daForecastErr);
           const diff = vol * da[h]! + (rest - vol) * spot[h]! - rest * spot[h]!;
-          const imb = (vol > rest ? (vol - rest) * (BALANCE.imbalanceMult - 1) * spot[h]! : 0) + vol * BALANCE.daFee;
+          const imb = ((vol > rest ? (vol - rest) * (BALANCE.imbalanceMult - 1) * spot[h]! : 0) + vol * BALANCE.daFee) * techImbalance(e);
           rev.da += diff - (vol > rest ? 0 : 0);
           rev.imbalance -= imb;
           r += diff - imb;
@@ -497,7 +505,7 @@ function runSite(
   if (bat) {
     const cycles = throughput / Math.max(1, capKwh);
     bat.cycles += cycles;
-    bat.soh = Math.max(0.5, bat.soh - cycles * BALANCE.batSohPerCycle);
+    bat.soh = Math.max(0.5, bat.soh - cycles * BALANCE.batSohPerCycle * techBatLife(e));
   }
   rev.market += revBat;
   revenue = rev.market + rev.fit + rev.fip + rev.ppa;
@@ -559,6 +567,9 @@ export function energyDaily(e: EnergyDeep, env: EnergyEnv, day: number): EnergyD
   const grid = gridDay(day);
   const usedLinks = new Map<string, number>();
   const wheel = { delta: 0, fee: 0, kwh: 0 };
+  const pre = extPre(e, env, day);
+  const optMult = techOpex(e);
+  const siteGen: Record<string, { gen: number; rev: number }> = {};
   for (const s of e.sites) {
     const def = SITE_BY_ID[s.pool]!;
     if (s.grid.pending && day >= s.grid.pending.ready) {
@@ -576,6 +587,7 @@ export function energyDaily(e: EnergyDeep, env: EnergyEnv, day: number): EnergyD
     const before = cashCost;
     const r = runSite(e, s, env, day, pc.spot, pc.da, hours, gen);
     for (const k of Object.keys(revParts) as (keyof typeof revParts)[]) revParts[k] += r.rev[k];
+    siteGen[s.id] = { gen: r.genTotal, rev: r.revenue };
     certDay += r.certs;
     revenue += r.revenue;
     if (s.dest && e.rank >= 3) {
@@ -601,7 +613,7 @@ export function energyDaily(e: EnergyDeep, env: EnergyEnv, day: number): EnergyD
     let assets = 0;
     for (const u of s.units) {
       const spec = BALANCE.unit[u.type];
-      cashCost += u.n * spec.opex;
+      cashCost += u.n * spec.opex * optMult;
       assets += u.capex;
       if (day - u.since < spec.deprDays) depr += u.capex / spec.deprDays;
     }
@@ -616,6 +628,10 @@ export function energyDaily(e: EnergyDeep, env: EnergyEnv, day: number): EnergyD
   }
   cashCost += fuel;
   const spotAvg = sum(pc.spot) / 24;
+  if (pre.revMult !== 1) revenue *= pre.revMult;
+  const ext = extExtras(e, env, day, spotAvg);
+  revenue += ext.revenue;
+  cashCost += ext.cost;
   const out = sum(hours.map((h) => h.out));
   const rev = revenue;
   const day_: EnergyDay = {
@@ -638,8 +654,10 @@ export function energyDaily(e: EnergyDeep, env: EnergyEnv, day: number): EnergyD
     lcoe: genTotal > 0 ? (depr + cashCost) / genTotal : 0,
     batteryNet,
     hours,
+    ...(ext.hedge || ext.capacity || ext.penalty ? { ext: { hedge: Math.round(ext.hedge), capacity: Math.round(ext.capacity), penalty: Math.round(ext.penalty) } } : {}),
   };
   e.accProfit += rev - cashCost - depr;
+  extPost(e, env, day, day_, ext, siteGen);
   e.certs ??= { held: 0, sold: 0 };
   e.certs.held += certDay;
   if (e.contracts) e.contracts = e.contracts.filter((c) => c.end > day);
@@ -716,6 +734,7 @@ export function certSell(e: EnergyDeep, env: EnergyEnv, args: Record<string, unk
   const price = certPrice(day, env.salt);
   c.held -= qty;
   c.sold += qty;
+  e.soldCertDay = day;
   env.credit(Math.round(qty * price));
   return null;
 }
@@ -740,3 +759,13 @@ export function rankUp(e: EnergyDeep, env: EnergyEnv, day: number): Err {
   (e.rankAt ??= [])[e.rank] = day;
   return null;
 }
+
+export {
+  researchStart,
+  maintDo,
+  localDeal,
+  hedgeOpen,
+  hedgeClose,
+  capBid,
+  eventPick,
+} from "./energyExt";

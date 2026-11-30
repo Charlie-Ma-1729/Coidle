@@ -68,7 +68,7 @@ describe("發電", () => {
 });
 
 describe("核心動作與每日結算", () => {
-  const setup = (cash: number) => ({ env: walletEnv(cash), e: initEnergyDeep() });
+  const setup = (cash: number) => ({ env: walletEnv(cash), e: { ...initEnergyDeep(), noEvents: true } });
   it("開辦的狀態可序列化，沒有場址也能結算", () => {
     const { env, e } = setup(1e9);
     expect(JSON.parse(JSON.stringify(e))).toEqual(e);
@@ -143,7 +143,7 @@ describe("核心動作與每日結算", () => {
     const outcomes = new Set<boolean>();
     for (let salt = 1; salt < 40; salt++) {
       const env = walletEnv(1e10, 1, salt);
-      const e = initEnergyDeep();
+      const e = { ...initEnergyDeep(), noEvents: true };
       e.rank = 5;
       siteApply(e, env, { pool: "s_jigoku" }, START);
       const ok = e.sites[0]!.geoOk!;
@@ -190,7 +190,7 @@ describe("世界登記簿（廠牌企業）", () => {
 describe("第二期：PPA、FIP、日前競標、証書、升級", () => {
   const ready = (rank = 4) => {
     const env = walletEnv(1e10);
-    const e = initEnergyDeep();
+    const e = { ...initEnergyDeep(), noEvents: true };
     e.rank = rank;
     siteApply(e, env, { pool: "s_koga" }, START);
     unitBuild(e, env, { site: "s_koga", type: "solar", n: 8 }, START);
@@ -211,7 +211,7 @@ describe("第二期：PPA、FIP、日前競標、証書、升級", () => {
     expect(q).toBeGreaterThan(14);
     expect(q).toBeLessThan(22);
     expect(e.contracts![0]!.price).toBe(q);
-    const low = initEnergyDeep();
+    const low = { ...initEnergyDeep(), noEvents: true };
     expect(low.rank).toBe(0);
   });
   it("PPA 到期後自動移除；有 PPA 的日子營收分項有 ppa", () => {
@@ -247,7 +247,7 @@ describe("第二期：PPA、FIP、日前競標、証書、升級", () => {
   });
   it("升級資格：條件、費用與最高階", () => {
     const env = walletEnv(1e10);
-    const e = initEnergyDeep();
+    const e = { ...initEnergyDeep(), noEvents: true };
     expect(rankUp(e, env, START)).toMatch(/條件未達/);
     e.stats.genKWh = 200_000;
     e.rep = 25;

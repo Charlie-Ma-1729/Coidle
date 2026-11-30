@@ -3,6 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { EnergyMapView } from "./EnergyMapView";
 import { EnergyGridMap } from "./EnergyGridMap";
+import { EnergyEventCard, EnergyOps } from "./EnergyOps";
 import { BUYERS, SITES, SITE_BY_ID, DEFAULT_BRAND, brandOf } from "../../../../shared/src/game/deep/energyPool";
 import { MAX_RANK, RANK_UP, fitPriceNow, ppaQuote, slotsUsed } from "../../../../shared/src/game/deep/energyCore";
 import { BALANCE, UNIT_NAME, type EnergyDay, type EnergyDeep, type EnergySite, type GenType, type UnitType } from "../../../../shared/src/game/deep/energyTypes";
@@ -49,7 +50,7 @@ const kwh = (x: number): string => `${Math.round(x).toLocaleString("en-US")} 度
 export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   const st = v.deep?.energy as EnergyDeep | undefined;
   const [pick, setPick] = useState<string>("");
-  const [tab, setTab] = useState<"map" | "report">("map");
+  const [tab, setTab] = useState<"map" | "ops" | "report">("map");
   const nowHour = (((s.tick * 300_000 + 9 * 3_600_000) % 86_400_000) / 3_600_000);
   const [hourF, setHourF] = useState<number>(nowHour);
   const [playing, setPlaying] = useState(true);
@@ -92,13 +93,17 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   );
   return (
     <>
+      <EnergyEventCard st={st} day={day} act={act} />
       <EnergyGridMap st={st} day={day} minute={nowHour * 60} act={act} />
       {mapView}
       <div class="row">
         <Btn small kind={tab === "map" ? "primary" : "ghost"} onClick={() => setTab("map")}>概況</Btn>
+        <Btn small kind={tab === "ops" ? "primary" : "ghost"} onClick={() => setTab("ops")}>營運與成長</Btn>
         <Btn small kind={tab === "report" ? "primary" : "ghost"} onClick={() => setTab("report")}>報表與設定</Btn>
       </div>
-      {tab === "map" ? (
+      {tab === "ops" ? (
+        <EnergyOps st={st} day={day} cash={cash} act={act} />
+      ) : tab === "map" ? (
         <Card title="⚡ 電廠" right={<Chip tone="cyan">{RANK_NAMES[st.rank] ?? "—"}（rank {st.rank}）</Chip>}>
           <div class="kv-grid">
             <div><small class="dim">事業現金</small><b>{money(cash)}</b></div>

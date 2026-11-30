@@ -19,5 +19,12 @@ export const ENERGY_DEEP: DeepModule = {
     certSell: { label: "賣出証書", scope: "fin" },
     setDest: { label: "跨區送電", scope: "fin" },
     rankUp: { label: "升級資格", scope: "fin" },
+    researchStart: { label: "研發", scope: "ops" },
+    maintDo: { label: "維護", scope: "ops" },
+    localDeal: { label: "地方關係", scope: "ops" },
+    hedgeOpen: { label: "開避險", scope: "fin" },
+    hedgeClose: { label: "平避險", scope: "fin" },
+    capBid: { label: "容量拍賣報價", scope: "fin" },
+    eventPick: { label: "處理事件", scope: "ops" },
   },
 };

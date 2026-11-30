@@ -93,7 +93,7 @@ describe("全日本電網", () => {
   });
   it("遠地開場址：要 rank、付進入費（每縣一次）、土地費與許可期加成", () => {
     const env = mkEnv();
-    const e = initEnergyDeep();
+    const e = { ...initEnergyDeep(), noEvents: true };
     e.rank = 1;
     expect(siteApply(e, env, { pool: "s_shizuoka" }, START)).toMatch(/rank/); // 靜岡 tier 1 → rank 2
     e.rank = 2;
@@ -107,7 +107,7 @@ describe("全日本電網", () => {
   });
   it("跨區送電：需要 rank 3、不能送到同區與離島、30 天才能改一次、容量限制下的收入調整有上限", () => {
     const env = mkEnv();
-    const e = initEnergyDeep();
+    const e = { ...initEnergyDeep(), noEvents: true };
     e.rank = 2;
     siteApply(e, env, { pool: "s_koga" }, START);
     expect(setDest(e, { site: "s_koga", area: "tokyo" }, START)).toMatch(/rank 3/);
@@ -123,7 +123,7 @@ describe("全日本電網", () => {
   it("送電的長期期望：相對在地賣，最多小賺（≤ +6%），遠路與周波數變換會賠（不是必賺）", () => {
     const build = (dest?: string) => {
       const env = mkEnv();
-      const e = initEnergyDeep();
+      const e = { ...initEnergyDeep(), noEvents: true };
       e.rank = 3;
       siteApply(e, env, { pool: "s_koga" }, START);
       unitBuild(e, env, { site: "s_koga", type: "solar", n: 8 }, START);
