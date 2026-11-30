@@ -2,6 +2,7 @@
 // 在正式環境會直接壞掉（畫面全黑）；這個模組換成不用 eval 的實作。一定要比 Application 先載入。
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics, Sprite, Text } from "pixi.js";
+import { lifeBegin, lifeEnd, retireApp } from "../ui/pixiLife";
 import { CrowdSim, WARMUP_SECONDS, makeRng, type Agent } from "./crowd";
 import { getFloorBackground } from "./background";
 import { cleanCrewSize, type Weather } from "@coidle/shared";
@@ -150,17 +151,24 @@ export class StageScene {
   }
 
   private async init(): Promise<void> {
+    lifeBegin();
     const app = new Application();
-    await app.init({
-      background: 0x0a0e1d,
-      resizeTo: this.host,
-      antialias: false,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
-      autoDensity: true,
-      roundPixels: true,
-    });
+    try {
+      await app.init({
+        background: 0x0a0e1d,
+        resizeTo: this.host,
+        antialias: false,
+        resolution: Math.min(window.devicePixelRatio || 1, 2),
+        autoDensity: true,
+        roundPixels: true,
+      });
+    } catch (e) {
+      lifeEnd(null);
+      throw e;
+    }
+    lifeEnd(app);
     if (this.destroyed) {
-      app.destroy(true, { children: true });
+      retireApp(app, true, { children: true });
       return;
     }
     this.app = app;
@@ -426,7 +434,7 @@ export class StageScene {
     if (this.onPageShow) window.removeEventListener("pageshow", this.onPageShow);
     if (this.app) {
       if (this.onContextLost) this.app.canvas.removeEventListener("webglcontextlost", this.onContextLost);
-      this.app.destroy(true, { children: true });
+      retireApp(this.app, true, { children: true }); // 頁面上還有別的 Application 時只封存，見 ui/pixiLife.ts
     }
     this.crowds.clear();
   }
