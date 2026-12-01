@@ -1,5 +1,8 @@
 import { TICKS_PER_DAY } from "./data";
 import { SUPPLIERS } from "./supply";
+import { SITE_FEATURE } from "./site/assign";
+import { SUPPLIER_ZONE, ZONE_SHOCK } from "./site/supplyRegion";
+import { SITE_ZONES, SITE_ZONE_IDS, type SiteZoneId } from "./site/zones";
 import type { ShockKind, SupplierShock, SupplyFamily } from "./types";
 
 // 全服供應衝擊：罷工、颱風、食安回收、海關延誤……同一家供應商出事，所有用它的商場都會受影響。
@@ -135,6 +138,8 @@ const MAX_LOOKBACK_DAYS = 12;
 export interface WorldShock extends SupplierShock {
   supplierId: string;
   family: SupplyFamily;
+  /** 區域衝擊（7.5f）：發生的氣候區；全國衝擊沒有這欄 */
+  zone?: SiteZoneId;
 }
 
 function mix(a: number, b: number): number {
@@ -207,6 +212,38 @@ function pickWeighted(r: () => number, weights: number[]): number {
   return weights.length - 1;
 }
 
+const ZONE_SHOCK_SEED = 0x2b0e5a17;
+const ZONE_KINDS = ["typhoon", "poor_harvest"] as const;
+const zoneDayCache = new Map<number, WorldShock[]>();
+
+/**
+ * 區域衝擊（7.5f）：颱風／風雪、歉收只打「某一區」的供應商（同區所有符合種類的供應商一起受影響）。
+ * 獨立的亂數串流，不動全國衝擊的排程；位置功能關閉時不排程（與以前逐位元相同）。
+ */
+export function zoneShocksStartingOnDay(day: number): WorldShock[] {
+  if (!SITE_FEATURE.enabled) return [];
+  const hit = zoneDayCache.get(day);
+  if (hit) return hit;
+  const r = stream(mix(ZONE_SHOCK_SEED, day + 7_000_001));
+  const out: WorldShock[] = [];
+  if (r() < ZONE_SHOCK.perDay) {
+    const kind = ZONE_KINDS[r() < 0.5 ? 0 : 1]!;
+    const def = SHOCK_KINDS[kind];
+    const zone = SITE_ZONE_IDS[pickWeighted(r, SITE_ZONE_IDS.map((z) => (kind === "typhoon" ? SITE_ZONES[z].typhoon : 1)))]!;
+    const startTick = day * TICKS_PER_DAY + Math.floor(r() * TICKS_PER_DAY);
+    const lead = Math.round(between(r, def.warn));
+    const days = def.days[0] + Math.floor(r() * (def.days[1] - def.days[0] + 1));
+    const fill = Math.round(between(r, def.fill) * 100) / 100;
+    for (const sup of SUPPLIERS) {
+      if (SUPPLIER_ZONE[sup.id] !== zone || (def.families && !def.families.includes(sup.family))) continue;
+      out.push({ id: `z${day}.${sup.id}`, supplierId: sup.id, family: sup.family, kind, warnTick: Math.max(0, startTick - lead), startTick, endTick: startTick + days * TICKS_PER_DAY, fill, zone });
+    }
+  }
+  if (zoneDayCache.size > 400) zoneDayCache.clear();
+  zoneDayCache.set(day, out);
+  return out;
+}
+
 /**
  * 此刻（含預告期）有效的衝擊，每家供應商只留一件（開始得較晚的蓋過較早的）。
  * 預告期＝tick 已到 warnTick 但還沒到 startTick。
@@ -215,7 +252,7 @@ export function activeSupplyShocks(tick: number): Map<string, WorldShock> {
   const day = Math.floor(tick / TICKS_PER_DAY);
   const found: WorldShock[] = [];
   for (let d = Math.max(0, day - MAX_LOOKBACK_DAYS); d <= day + 1; d++) {
-    for (const sh of shocksStartingOnDay(d)) {
+    for (const sh of [...shocksStartingOnDay(d), ...zoneShocksStartingOnDay(d)]) {
       if (sh.warnTick <= tick && tick < sh.endTick) found.push(sh);
     }
   }

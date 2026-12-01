@@ -1,4 +1,5 @@
 import { CATEGORY_BY_ID, SUPPLY_LEAD_TICKS, SUPPLY_LOT, TICKS_PER_DAY } from "./data";
+import { supplyReach } from "./site/supplyRegion";
 import type { MallState, Shop, SupplierDef, SupplierState, SupplyFamily } from "./types";
 
 // 供應商：進貨不再只是一個全域價格倍率，而是和具體的「人」打交道。
@@ -279,7 +280,7 @@ export function initialSupply(): { suppliers: SupplierState[]; choice: Record<st
   return { suppliers: SUPPLIERS.map(newSupplierState), choice, autoFallback: true };
 }
 
-type SupplyView = Pick<MallState, "supply" | "tick">;
+type SupplyView = Pick<MallState, "supply" | "tick"> & Partial<Pick<MallState, "site">>;
 
 export function supplierState(s: Pick<MallState, "supply">, id: string): SupplierState | undefined {
   return s.supply.suppliers.find((x) => x.id === id);
@@ -297,14 +298,14 @@ export function relDiscount(rel: number): number {
 /** 這家供應商此刻的價格倍率（含暫時漲跌、長約鎖價、關係折扣） */
 export function supplierPriceNow(s: SupplyView, st: SupplierState, def: SupplierDef): number {
   const hiked = st.priceUntil > s.tick ? st.priceMult : 1;
-  const base = def.price * hiked;
+  const base = def.price * hiked * supplyReach(s.site, def.id).price;
   const price = st.contract && st.contract.untilTick > s.tick ? st.contract.lockedMult : base;
   return price * relDiscount(st.relationship);
 }
 
 /** 沒有長約、關係也一般的情況下的市價（簽長約時鎖定的就是這個） */
 export function supplierMarketPrice(s: SupplyView, st: SupplierState, def: SupplierDef): number {
-  return def.price * (st.priceUntil > s.tick ? st.priceMult : 1);
+  return def.price * supplyReach(s.site, def.id).price * (st.priceUntil > s.tick ? st.priceMult : 1);
 }
 
 export function supplierUnavailable(st: SupplierState, tick: number): boolean {
@@ -423,7 +424,7 @@ const lot = (n: number) => Math.max(SUPPLY_LOT, Math.ceil(n / SUPPLY_LOT) * SUPP
  * 這間店現在實際用的補貨規則。固定規則＝玩家設定的下限與目標；
  * 智慧補貨＝日均銷量 ×（供應商交期 + 安全天數），再依供應狀況與預告調整。
  */
-export function restockPlan(s: Pick<MallState, "supply" | "tick">, shop: Shop): RestockPlan {
+export function restockPlan(s: Pick<MallState, "supply" | "tick"> & Partial<Pick<MallState, "site">>, shop: Shop): RestockPlan {
   const rule = shop.restock;
   if (!rule.smart) return { min: rule.min, target: rule.target, notes: [] };
   const notes: string[] = [];
@@ -431,7 +432,7 @@ export function restockPlan(s: Pick<MallState, "supply" | "tick">, shop: Shop): 
   const avg = Math.max(shop.avgDaily ?? 0, 20);
   const fam = familyOf(shop.category);
   const main = fam ? chosenSupplier(s, fam) : null;
-  const leadTicks = SUPPLY_LEAD_TICKS * (main?.def.lead ?? 1) * (main && (main.st.status === "shortage" || liveShock(main.st, s.tick)) ? 1.6 : 1);
+  const leadTicks = SUPPLY_LEAD_TICKS * (main?.def.lead ?? 1) * (main ? supplyReach(s.site, main.def.id).lead : 1) * (main && (main.st.status === "shortage" || liveShock(main.st, s.tick)) ? 1.6 : 1);
   const leadDays = leadTicks / TICKS_PER_DAY;
   const cover = Math.min(6, Math.max(1, rule.coverDays ?? SMART_COVER_DAYS));
   let min = avg * (leadDays + SMART_SAFETY_DAYS);

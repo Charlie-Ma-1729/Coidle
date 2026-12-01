@@ -60,7 +60,7 @@ import {
   type PersonaDef,
   type Shop,
 } from "@coidle/shared";
-import { mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, ventureFx } from "@coidle/shared";
+import { logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, ventureFx } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
 import { expireModifiers, maybeSpawnEvent, resolveDeadlines } from "./events";
 import { generateDailyReviews, noteGrievance, resolveInboxDeadlines } from "./guests";
@@ -249,7 +249,7 @@ export interface OrderOpts {
 function buyFrom(s: MallState, shop: Shop, quote: Quote, qty: number, rush: boolean): number {
   const d = deliveryTerms(s, shop, quote.pick, qty);
   if (d.qty <= 0) return 0;
-  const unit = (rush ? Math.ceil(quote.unit * RUSH_PREMIUM) : quote.unit) * ventureFx(s).purchaseMult; // 物流事業的進貨運費折扣（有上限）
+  const unit = (rush ? Math.ceil(quote.unit * RUSH_PREMIUM) : quote.unit) * ventureFx(s).purchaseMult * logisticsCover(s).price; // 物流事業的進貨運費折扣（有上限；配送圈折扣見 7.5f）
   const cost = unit * d.qty;
   s.funds -= cost;
   shop.spentToday += cost;

@@ -13,6 +13,8 @@ import {
   SUPPLIER_SWITCH_FEE,
   SUPPLY_FAMILIES,
   SUPPLY_LEAD_TICKS,
+  supplyReach,
+  logisticsCover,
   SHOCK_KINDS,
   activeSupplyShocks,
   chosenSupplier,
@@ -123,8 +125,9 @@ export function deliveryTerms(s: MallState, shop: Shop, pick: Pick, qty: number)
   const hit = shock && shock.kind !== "price_spike" ? shock : null;
   const short = !!hit || (st.status === "shortage" && st.statusUntil > s.tick);
   // 全服衝擊：供貨比例看關係與長約；其他（舊的單店事件）缺貨沿用固定比例
-  const fill = hit ? shockFill(hit.fill, tier) : short && !priority ? SHORTAGE_FILL : 1;
-  let lead = SUPPLY_LEAD_TICKS * def.lead * (short ? 1.6 : 1);
+  const cover = logisticsCover(s);
+  const fill = hit ? Math.min(1, shockFill(hit.fill, tier) + cover.fill) : short && !priority ? Math.min(1, SHORTAGE_FILL + cover.fill) : 1;
+  let lead = SUPPLY_LEAD_TICKS * def.lead * supplyReach(s.site, def.id).lead * cover.lead * (short ? 1.6 : 1);
   // 可靠度低的供應商偶爾會延遲（由種子決定，所以可重現）
   const roll = createRng(hash32(s.seed ^ 0x7a11, s.tick * 31 + (Number(shop.id.replace(/\D/g, "")) || 0))).next();
   if (roll < (1 - def.reliability) * 0.4) lead *= 1.6;
