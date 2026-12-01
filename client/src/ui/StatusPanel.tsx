@@ -1,4 +1,4 @@
-import { LEVELS, weatherSummary, type DayWeather, type Weather } from "@coidle/shared";
+import { LEVELS, weatherSummary, zoneOfSite, type DayWeather, type Weather } from "@coidle/shared";
 import { Meter } from "../components/ui";
 import { moneyShort, pct } from "../format";
 import { state } from "../store";
@@ -118,7 +118,7 @@ export function StatusPopover(props: { onClose: () => void; onMore: () => void; 
       </div>
       <div class="st-pop-body">
         {props.weather && <WeatherCard weather={props.weather} tomorrow={props.tomorrow ?? null} />}
-        {state.value && <CalendarCard tick={state.value.tick} />}
+        {state.value && <CalendarCard tick={state.value.tick} zone={zoneOfSite(state.value.site)} />}
         <StatusMeters />
         <button class="st-btn" style={{ justifyContent: "center" }} onClick={props.onMore}>
           看財務明細

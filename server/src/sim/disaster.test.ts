@@ -1,6 +1,6 @@
-import { SITE_FEATURE, TICKS_PER_DAY, majorOnDay, minorOnDay, disasterHits, stationById, DISASTER, type MallState } from "@coidle/shared";
+import { npcDisasterLoss, SITE_FEATURE, TICKS_PER_DAY, majorOnDay, minorOnDay, disasterHits, stationById, DISASTER, type MallState } from "@coidle/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { disasterDaily } from "./disaster";
+import { disasterDaily, disasterPrep } from "./disaster";
 import { createInitialState } from "./state";
 
 afterEach(() => void (SITE_FEATURE.enabled = true));
@@ -54,5 +54,30 @@ describe("區域災害（7.5g）", () => {
     expect(b.funds).toBe(50_000_000);
     expect(b.modifiers.length).toBe(0);
     void TICKS_PER_DAY;
+  });
+});
+
+describe("NPC 與防災（7.5g 補完）", () => {
+  it("NPC 受災：天災當天起近 30 日營收損失 > 0、最多 0.3；旗標關閉或沒站＝0", () => {
+    SITE_FEATURE.enabled = true;
+    let hit = -1;
+    for (let d = 0; d < 20_000 && hit < 0; d++) {
+      const m = majorOnDay(d);
+      if (m && m.zone === "kt") hit = d;
+    }
+    expect(hit).toBeGreaterThanOrEqual(0);
+    const loss = npcDisasterLoss("tokyo", hit);
+    expect(loss).toBeGreaterThan(0);
+    expect(loss).toBeLessThanOrEqual(0.3);
+    expect(npcDisasterLoss(undefined, hit)).toBe(0);
+    SITE_FEATURE.enabled = false;
+    expect(npcDisasterLoss("tokyo", hit)).toBe(0);
+  });
+  it("防災投資疊加：儲能 ×0.5、物聯網 ×0.85、數位孿生 ×0.9", () => {
+    const mk = (done: string[]) => ({ tech: { done } }) as unknown as Pick<MallState, "tech">;
+    expect(disasterPrep(mk([]))).toBe(1);
+    expect(disasterPrep(mk(["t_iot"]))).toBeCloseTo(0.85);
+    expect(disasterPrep(mk(["t_iot", "t_digital_twin"]))).toBeCloseTo(0.765);
+    expect(disasterPrep(mk(["t_storage"]))).toBe(0.5);
   });
 });

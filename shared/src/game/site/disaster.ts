@@ -106,3 +106,31 @@ export function disasterHits(d: Pick<Disaster, "kind" | "zone">, st: Station | u
 }
 
 export const disasterHitsSite = (d: Pick<Disaster, "kind" | "zone">, site?: { station: string }): boolean => disasterHits(d, stationById(site?.station));
+
+/**
+ * NPC 商場沒有狀態、不模擬每一天，所以用「近 30 遊戲日裡被災害波及的天數」折成營收損失比例（0–0.3）：
+ * 每個受災日損失 (1 − 當日客流倍率)／30。沒給站（或功能關閉＝majorOnDay／minorOnDay 不排程）＝0。
+ */
+const NPC_LOSS_CACHE = new Map<string, number>();
+export function npcDisasterLoss(stationId: string | undefined, day: number): number {
+  const st = stationById(stationId);
+  if (!st) return 0;
+  const key = `${st.id}:${day}:${SITE_FEATURE.enabled ? 1 : 0}`;
+  const hit = NPC_LOSS_CACHE.get(key);
+  if (hit !== undefined) return hit;
+  let loss = 0;
+  for (let back = 0; back < 30; back++) {
+    const d = day - back;
+    const list = [majorOnDay(d), ...minorOnDay(d)].filter((x): x is Disaster => !!x && disasterHits(x, st));
+    for (const x of list) {
+      const def = DISASTER_KINDS[x.kind];
+      const mult = def.major ? CLOSED_MULT : def.mult;
+      // 災害從 d 起持續 x.days 天；今天（back）落在期間內才算
+      if (back < x.days) loss += (1 - mult) / 30;
+    }
+  }
+  const out = Math.min(0.3, loss);
+  if (NPC_LOSS_CACHE.size > 5000) NPC_LOSS_CACHE.clear();
+  NPC_LOSS_CACHE.set(key, out);
+  return out;
+}

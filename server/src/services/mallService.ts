@@ -147,7 +147,9 @@ import {
   SITE_ANNOUNCE_MS,
   SITE_FEATURE,
   SITE_TRIAL_STATION,
+  START_HEAT_BY_TYPE,
   siteLandPrice,
+  recentDailyProfit,
   siteMoveCost,
   STATIONS,
   SITE_TIER,
@@ -1053,7 +1055,7 @@ export class MallService {
       crowd: s.site.crowd ?? 0,
       moves: s.site.moves ?? 0,
       freeMove: free,
-      moveCost: free ? 0 : siteMoveCost(mallBookValue(s)),
+      moveCost: free ? 0 : siteMoveCost(mallBookValue(s), recentDailyProfit(s.reports)),
       cooldownLeft: free ? 0 : Math.max(0, Math.ceil(SITE.move.cooldownDays - days)),
       closedDays: SITE.move.closedDays,
     };
@@ -1076,7 +1078,7 @@ export class MallService {
     if (site.station === to.id) throw new ServiceError(409, "已經在這一站了");
     if (site.owned) throw new ServiceError(409, "這塊地是自己的，要先請不動產事業賣回土地才能搬遷");
     const free = !this.siteRequired() && !site.freeMoveUsed && !site.moves;
-    const cost = free ? 0 : siteMoveCost(mallBookValue(cur));
+    const cost = free ? 0 : siteMoveCost(mallBookValue(cur), recentDailyProfit(cur.reports));
     if (!free) {
       const days = (cur.tick - site.since) / TICKS_PER_DAY;
       if (days < SITE.move.cooldownDays) throw new ServiceError(409, `剛搬來不久，還要 ${Math.ceil(SITE.move.cooldownDays - days)} 遊戲日才能再搬`);
@@ -1091,7 +1093,7 @@ export class MallService {
       s.site = { station: to.id, since: s.tick, moves: (s.site!.moves ?? 0) + (free ? 0 : 1), freeMoveUsed: free ? true : s.site!.freeMoveUsed };
       if (!free) {
         s.localRep *= SITE.move.goodwillKeep;
-        s.touristHeat = INDEX_START;
+        s.touristHeat = START_HEAT_BY_TYPE[to.type] ?? INDEX_START;
         s.modifiers.push({ kind: "traffic", persona: "all", mult: 0.02, endTick: s.tick + SITE.move.closedDays * TICKS_PER_DAY });
       }
       addLog(s, "info", `📍 商場從 ${fromName} 站搬到 ${to.name} 站${free ? "（免費重選）" : `，搬遷費用 ¥${cost.toLocaleString()}，停業 ${SITE.move.closedDays} 遊戲日重新開幕`}。`);
@@ -1116,6 +1118,8 @@ export class MallService {
     if (!this.repo.claimSite(mallId, st.id, since, stationCapacity(st), npcAt)) throw new ServiceError(409, `${st.name}站的名額已滿`);
     this.mutate(mallId, (s) => {
       s.site = { station: st.id, since };
+      // 觀光熱度起點依站型（觀光站高、住宅站低），只在還沒累積過（仍是起始值）時套用，不動既有玩家的熱度
+      if (s.touristHeat === INDEX_START) s.touristHeat = START_HEAT_BY_TYPE[st.type] ?? s.touristHeat;
     });
     this.refreshDirectory(mallId, this.load(mallId), this.now(), true);
   }

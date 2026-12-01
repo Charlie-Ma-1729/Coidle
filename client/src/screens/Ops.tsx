@@ -173,7 +173,7 @@ export function HoursCards() {
       <ConceptCard />
 
       <Card title="📅 日本日曆" right={<span class="small dim">連假與節日的人潮</span>}>
-        <CalendarCard tick={s.tick} />
+        <CalendarCard tick={s.tick} zone={zoneOfSite(s.site)} />
       </Card>
 
       <Card title="🕒 營業時間" right={<Chip tone="green">涵蓋約 {Math.round((captured / total) * 100)}% 的客流</Chip>}>

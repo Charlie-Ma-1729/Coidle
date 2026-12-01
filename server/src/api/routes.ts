@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { SITE_FEATURE, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
+import { SITE_FEATURE, SITE_ZONES, zoneOfSite, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
 import type { ContentService, ContentKind } from "../ai/service";
 import { hashPassword, hashToken, newInviteCode, newSessionToken, verifyPassword } from "../auth/password";
 import type { Config } from "../config";
@@ -1318,8 +1318,15 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     if (!kind) throw new ServiceError(400, "衝擊種類不正確");
     const days = typeof b.days === "number" && Number.isFinite(b.days) ? Math.min(10, Math.max(1, Math.round(b.days))) : 3;
     const fill = typeof b.fill === "number" && Number.isFinite(b.fill) ? Math.min(1, Math.max(0, b.fill)) : SHOCK_KINDS[kind].fill[0];
-    const malls = targetsOf(b.malls);
-    note(req, "supply.shock", supplierId, { kind, days, fill, malls });
+    let malls = targetsOf(b.malls);
+    // 指定氣候區（7.5f）：只套用在所在站屬於該區的商場；沒給＝全國
+    const zone = typeof b.zone === "string" && b.zone in SITE_ZONES ? b.zone : null;
+    if (zone) {
+      const ids = malls === "all" ? repo.allMallIds() : malls;
+      malls = ids.filter((id) => zoneOfSite(repo.siteOf(id) ?? undefined) === zone);
+      if (malls.length === 0) throw new ServiceError(400, "這個區域目前沒有符合的商場（位置功能關閉時所有商場都沒有位置）");
+    }
+    note(req, "supply.shock", supplierId, { kind, days, fill, malls, zone });
     return { sent: service.adminBroadcast(malls, "admin_supply_shock", { supplierId, kind, days, fill }) };
   });
 

@@ -28,7 +28,7 @@ export function SiteCard() {
     if (st.id === info.station) return;
     const msg = info.freeMove
       ? `搬到 ${st.name} 站？\n公告期內有一次免費重選，不用付費、也不停業。`
-      : `搬到 ${st.name} 站？\n搬遷費用 ${moneyShort(info.moveCost)}（商場估值的 15%），停業 ${info.closedDays} 遊戲日，本地口碑減半、觀光熱度歸零，之後 30 遊戲日內不能再搬。`;
+      : `搬到 ${st.name} 站？\n搬遷費用 ${moneyShort(info.moveCost)}（商場估值 15% 或近期 100 日利潤，取較大者），停業 ${info.closedDays} 遊戲日，本地口碑減半、觀光熱度歸零，之後 30 遊戲日內不能再搬。`;
     if (!(await ask(msg, { danger: !info.freeMove, ok: "搬遷" }))) return;
     setBusy(true);
     try {

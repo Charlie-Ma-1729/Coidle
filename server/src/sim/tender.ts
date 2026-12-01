@@ -30,6 +30,7 @@ import {
   type GState,
   type MallState,
   type TenderBook,
+  tenderLocalBonus,
 } from "@coidle/shared";
 import { addLog } from "./state";
 import { addBrand } from "./groupReview";
@@ -72,7 +73,7 @@ export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; p
   if (collude && walletOf(s, v) < deposit + fee) return `保證金加談合費不夠：要 ${money(deposit + fee)}`;
   pay(s, v, deposit + fee);
   const quality = qualityOf(v.hist.length, book);
-  const cr = brandCredit(jvTenderCredit(creditOf(book), v.jv?.rel), brandOf(s.group));
+  const cr = Math.min(100, brandCredit(jvTenderCredit(creditOf(book), v.jv?.rel), brandOf(s.group)) + tenderLocalBonus(s.site, tender.issuer.pref)); // 在地加成（7.5）
   const nonce = bidNonce(s.seed, tender.id);
   book.bids[tender.id] = { tenderId: tender.id, price, deposit, quality, credit: cr, at: day, nonce, ...(collude ? { collude: true, fee } : {}) };
   (book.outbox ??= []).push({ tenderId: tender.id, score: scoreOf(tender.weights, price, tender.budget, quality, cr), nonce }); // 通知其他玩家集團（D3 互搶）

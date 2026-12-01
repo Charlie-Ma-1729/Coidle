@@ -3,7 +3,7 @@ import { moneyShort } from "../format";
 import type { GlyphKey } from "../stage/glyphs";
 import { Icon } from "./Icon";
 import { weatherGlyph, weatherLabel } from "./weatherUi";
-import type { Weather } from "@coidle/shared";
+import { WEATHER_NAMES, type Weather } from "@coidle/shared";
 
 export interface SpeedOption {
   id: number;
@@ -62,7 +62,9 @@ export function TopBar(props: {
       </button>
       <div class="st-title st-panel" style={{ padding: "4px 12px" }}>
         <b>{props.mallName}</b>
-        {props.siteName && <span class="dim" data-testid="hud-site">📍 {props.siteName}站</span>}
+        {props.siteName && <span class="dim" data-testid="hud-site">
+            📍 {props.siteName}站{props.weather ? `・當地${WEATHER_NAMES[props.weather.kind]}` : ""}
+          </span>}
         <span title="商場評鑑（綜合評分）：用在世界排名與賽季名次，不直接增加客人；真正影響客流的是口碑。詳見「☰ 選單 → 成就 → 商場評鑑」">
           Lv.{props.level}・{"★".repeat(props.stars)}
           {"☆".repeat(Math.max(0, 5 - props.stars))}

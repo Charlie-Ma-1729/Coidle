@@ -1,5 +1,10 @@
 import { useState } from "preact/hooks";
 import {
+  SITE_ZONES,
+  SUPPLIER_ZONE,
+  supplyReach,
+  zoneKm,
+  zoneOfSite,
   CONTRACT_CANCEL_FEE,
   CONTRACT_DAYS,
   CONTRACT_MIN_REL,
@@ -68,6 +73,21 @@ function Traits({ def }: { def: SupplierDef }) {
 }
 
 /** 全服供應衝擊的說明：預告或進行中，以及這座商場在對方心中的優先層級 */
+/** 產地與距離成本（7.5f）：有位置才顯示；同區不加價 */
+function ReachNote({ s, id }: { s: PublicMallState; id: string }) {
+  const mz = zoneOfSite(s.site);
+  const sz = SUPPLIER_ZONE[id];
+  if (!mz || !sz) return null;
+  const r = supplyReach(s.site, id);
+  const km = Math.round(zoneKm(mz, sz));
+  return (
+    <p class="small dim">
+      📍 產地：{SITE_ZONES[sz].name}
+      {km === 0 ? "（和商場同區，沒有距離成本）" : `，離商場約 ${km} km：進貨價 +${Math.round((r.price - 1) * 100)}%、到貨慢 ${Math.round((r.lead - 1) * 100)}%`}
+    </p>
+  );
+}
+
 function ShockNote({ s, st }: { s: PublicMallState; st: SupplierState }) {
   const sh = st.shock && st.shock.endTick > s.tick ? st.shock : null;
   if (!sh) return null;
@@ -117,6 +137,7 @@ function FamilyCard({ s, family }: { s: PublicMallState; family: SupplyFamily })
             </div>
             <p class="small dim">{main.def.bio}</p>
             <ShockNote s={s} st={main.st} />
+            <ReachNote s={s} id={main.def.id} />
             <Traits def={main.def} />
             <div class="row small">
               <span>
@@ -194,6 +215,7 @@ function FamilyCard({ s, family }: { s: PublicMallState; family: SupplyFamily })
               </div>
               <p class="small dim">{d.bio}</p>
               <ShockNote s={s} st={st} />
+              <ReachNote s={s} id={d.id} />
               <div class="row between">
                 <Traits def={d} />
                 <Btn small disabled={down || (!!main && hasContract(main.st, s.tick))} title={main && hasContract(main.st, s.tick) ? "要先和目前的主力解約" : ""} onClick={() => run({ type: "chooseSupplier", family, supplierId: d.id }, `改向「${d.name}」進貨`)}>

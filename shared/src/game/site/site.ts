@@ -55,8 +55,8 @@ export const SITE_DIST = {
 export const SITE = {
   /** 同站擁擠：每多一座同站商場，地租 +8% */
   crowdRent: 0.08,
-  /** 搬遷：估值 15%＋停業 3 遊戲日＋口碑 ×0.5＋冷卻 30 遊戲日 */
-  move: { valuePct: 0.15, closedDays: 3, goodwillKeep: 0.5, cooldownDays: 30 },
+  /** 搬遷：估值 15% 與近期 100 日利潤取大者（7.5k：避免搬到最佳站的回收期 < 100 日；最差搬最好的回收期約 110–170 日）＋停業 3 遊戲日＋口碑 ×0.5＋冷卻 30 遊戲日 */
+  move: { valuePct: 0.15, profitDays: 100, closedDays: 3, goodwillKeep: 0.5, cooldownDays: 30 },
   /** 自有地買價＝24 個月租金（以 Lv5 規模計，避免低等級時買到便宜貨）；賣回退 70%，其餘離開遊戲 */
   landBuyMonths: 24,
   landPriceLevel: 5,
@@ -126,7 +126,13 @@ export function siteLandPrice(st: Station | undefined, day: number, sameStationO
 }
 
 /** 搬遷費用（離開遊戲的現金）＝估值 × 比例 */
-export const siteMoveCost = (valuation: number): number => Math.round(Math.max(0, valuation) * SITE.move.valuePct);
+export const siteMoveCost = (valuation: number, avgDailyProfit = 0): number => Math.round(Math.max(Math.max(0, valuation) * SITE.move.valuePct, Math.max(0, avgDailyProfit) * SITE.move.profitDays));
+
+/** 近 7 日的平均日利潤（沒有紀錄＝0） */
+export const recentDailyProfit = (reports: readonly { profit: number }[] | undefined): number => {
+  const r = (reports ?? []).slice(-7);
+  return r.length ? r.reduce((a, x) => a + x.profit, 0) / r.length : 0;
+};
 
 /** 各站目前使用數：給容量檢查（`occupied` 為 station→商場數） */
 export const siteHasRoom = (st: Station, occupied: Record<string, number> | undefined): boolean => (occupied?.[st.id] ?? 0) < stationCapacity(st);

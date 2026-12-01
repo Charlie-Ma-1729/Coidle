@@ -1,4 +1,4 @@
-import { NPC_BY_ID, dayOfTick, npcEntries, npcEntry, npcGroupBuzz, npcGroupName, type DirectoryEntry, type NpcOverride } from "@coidle/shared";
+import { NPC_BY_ID, NPC_STATION, SITE_FEATURE, dayOfTick, npcDisasterLoss, npcEntries, npcEntry, npcGroupBuzz, npcGroupName, type DirectoryEntry, type NpcOverride } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 
 // NPC 商場的設定：Overseer 的調整（覆寫）與自動出手的開關／頻率。
@@ -85,6 +85,12 @@ export class NpcService {
     if (!this.buzzCache || this.buzzCache.day !== day) this.buzzCache = { day, map: npcGroupBuzz(day) };
     return this.buzzCache.map;
   }
+  /** 區域災害（7.5g）：NPC 沒有狀態，近 30 遊戲日受災天數折成營收與分數的小幅下降（位置功能關閉＝不變） */
+  private withDisaster(e: DirectoryEntry, at: number): DirectoryEntry {
+    if (!SITE_FEATURE.enabled) return e;
+    const loss = npcDisasterLoss(NPC_STATION[e.key.replace(/^n:/, "")], dayOfTick(this.repo.serverTick(at)));
+    return loss > 0 ? { ...e, revenue30: Math.round((e.revenue30 * (1 - loss)) / 10_000) * 10_000, score: Math.round(e.score * (1 - loss * 0.25) * 10) / 10 } : e;
+  }
   private withBuzz(e: DirectoryEntry, at: number): DirectoryEntry {
     const group = npcGroupName(e.key.replace(/^n:/, ""));
     const b = group ? this.buzz(at).get(group) : undefined;
@@ -92,13 +98,13 @@ export class NpcService {
   }
 
   entries(at = this.now()): DirectoryEntry[] {
-    return npcEntries(at, this.overrides(), this.pace()).map((e) => this.withBuzz(e, at));
+    return npcEntries(at, this.overrides(), this.pace()).map((e) => this.withDisaster(this.withBuzz(e, at), at));
   }
 
   /** 包含被隱藏的（管理畫面要看得到） */
   entryAny(npcId: string, at = this.now()): DirectoryEntry | null {
     const def = NPC_BY_ID[npcId];
-    return def ? this.withBuzz(npcEntry(def, at, this.overrides()[npcId], this.pace()), at) : null;
+    return def ? this.withDisaster(this.withBuzz(npcEntry(def, at, this.overrides()[npcId], this.pace()), at), at) : null;
   }
 
   isHidden(npcId: string): boolean {

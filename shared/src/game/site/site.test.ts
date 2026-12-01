@@ -63,6 +63,8 @@ describe("位置係數", () => {
     expect(siteMonthlyRent(1e6, st("tokyo"), 100)).toBeLessThan(siteMonthlyRent(1e6, st("saga"), 100) * 5);
     expect(siteMonthlyRent(1e6, st("tokyo"), 100, 2)).toBeGreaterThan(siteMonthlyRent(1e6, st("tokyo"), 100, 0));
     expect(siteMoveCost(1e9)).toBe(1e9 * SITE.move.valuePct);
+    expect(siteMoveCost(1e6, 1e6)).toBe(SITE.move.profitDays * 1e6); // 利潤高的商場以利潤計
+    expect(siteMoveCost(1e9, 1e6)).toBe(1e9 * SITE.move.valuePct); // 估值高的以估值計
   });
 });
 

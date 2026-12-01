@@ -18,6 +18,7 @@ import {
   emptyWeatherTicks,
   calendarDemand,
   calendarTraffic,
+  regionTraffic,
   conceptDemand,
   conceptTraffic,
   dayOfTick,
@@ -258,7 +259,7 @@ export function trafficMult(s: MallState, persona: PersonaId, tick: number): num
   }
   // 商場位置（階段 7.5）：沒有位置時三個係數都是 1（結果與舊版相同）
   const st = siteOf(s.site);
-  const siteFx = st ? siteTraffic(st) * siteMix(st)[persona] * (persona === "tourist" ? zoneTouristSeason(stationZone(st), ymdOfDay(dayOfTick(tick)).m) : 1) : 1;
+  const siteFx = st ? siteTraffic(st) * siteMix(st)[persona] * (persona === "tourist" ? zoneTouristSeason(stationZone(st), ymdOfDay(dayOfTick(tick)).m) : 1) * regionTraffic(dayOfTick(tick), stationZone(st), persona) : 1;
   return m * fx * siteFx * weatherTraffic(weatherNow(s), persona) * calendarTraffic(dayOfTick(tick), persona) * conceptTraffic(s.concept?.id, persona) * memberTrafficMult(s.members);
 }
 

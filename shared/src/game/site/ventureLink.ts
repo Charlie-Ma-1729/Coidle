@@ -4,6 +4,7 @@
 // 事業內部的細部係數仍由各事業 session 之後再深化（讀 siteOf／這裡的函式即可）。
 import { STATIONS, type Station, stationById } from "./stations";
 import { stationCapacity } from "./site";
+import { GEO_PREFECTURES } from "../geo/prefectures";
 import { ZONE_OF_PREF, zoneTouristSeason, type SiteZoneId } from "./zones";
 
 type Raw = (st: Station, month: number) => number;
@@ -12,12 +13,20 @@ const TYPE_HOTEL: Record<Station["type"], number> = { tour: 1.25, air: 1.15, biz
 const TIER_FLOW: Record<Station["tier"], number> = { xl: 1.2, l: 1.05, m: 0.95, s: 0.8 };
 const ZONE_SUN: Record<SiteZoneId, number> = { ky: 1.08, cs: 1.06, tk: 1.04, ks: 1.03, kt: 1.0, th: 0.92, hs: 0.9, hk: 0.9 };
 
+/** 站型對各事業的需求偏好（7.5 補完）：不動產看住宅與商辦、藝人場地看人潮型站、廣告看商圈 */
+const TYPE_ESTATE: Record<Station["type"], number> = { res: 1.08, biz: 1.08, shop: 1.0, tour: 0.96, air: 0.94, retro: 0.98, campus: 1.02 };
+const TIER_LAND: Record<Station["tier"], number> = { xl: 1.1, l: 1.05, m: 1.0, s: 0.92 };
+const TYPE_VENUE: Record<Station["type"], number> = { shop: 1.1, tour: 1.08, retro: 1.1, campus: 1.05, biz: 1.0, air: 0.95, res: 0.92 };
+const TYPE_AD: Record<Station["type"], number> = { shop: 1.1, biz: 1.1, tour: 1.05, retro: 1.0, campus: 1.0, air: 1.0, res: 0.92 };
+
 const zoneOf = (st: Station): SiteZoneId | undefined => ZONE_OF_PREF[st.pref];
 
 const RAW: Record<string, Raw> = {
   hotel: (st, m) => TYPE_HOTEL[st.type] * zoneTouristSeason(zoneOf(st), m),
   rail: (st) => TIER_FLOW[st.tier],
-  ads: (st) => TIER_FLOW[st.tier],
+  ads: (st) => TIER_FLOW[st.tier] * TYPE_AD[st.type],
+  estate: (st) => TIER_LAND[st.tier] * TYPE_ESTATE[st.type],
+  talent: (st) => TIER_FLOW[st.tier] * TYPE_VENUE[st.type],
   energy: (st) => ZONE_SUN[zoneOf(st) ?? "kt"],
 };
 
@@ -41,4 +50,28 @@ export function siteVentureMult(kind: string, site: { station: string } | undefi
   const f = RAW[kind];
   const st = stationById(site?.station);
   return f && st ? f(st, month) / MEAN[kind]! : 1;
+}
+
+const PREF_ZH_ID = new Map<string, string>(GEO_PREFECTURES.map((p) => [p.zh, p.id]));
+
+/**
+ * 旅館選址「靠近所在站」：旅館目的地（縣名）和商場所在站同縣 +6%（商場客流導給旅館）、同氣候區 +3%；
+ * 沒有位置或查不到縣＝1。
+ */
+export function hotelNearMult(site: { station: string } | undefined, destPrefZh: string | undefined): number {
+  const st = stationById(site?.station);
+  const destId = destPrefZh ? PREF_ZH_ID.get(destPrefZh) : undefined;
+  if (!st || !destId) return 1;
+  if (destId === st.pref) return 1.06;
+  const z = ZONE_OF_PREF[st.pref];
+  return z && z === ZONE_OF_PREF[destId as keyof typeof ZONE_OF_PREF] ? 1.03 : 1;
+}
+
+/** 標案「在地加成」：發標機關和商場同縣，信用分 +8；同氣候區 +4；沒位置＝0 */
+export function tenderLocalBonus(site: { station: string } | undefined, issuerPref: string | undefined): number {
+  const st = stationById(site?.station);
+  if (!st || !issuerPref) return 0;
+  if (issuerPref === st.pref) return 8;
+  const z = ZONE_OF_PREF[st.pref];
+  return z && z === ZONE_OF_PREF[issuerPref as keyof typeof ZONE_OF_PREF] ? 4 : 0;
 }

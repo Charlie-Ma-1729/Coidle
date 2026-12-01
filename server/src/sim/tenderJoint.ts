@@ -21,6 +21,7 @@ import {
   type JointBid,
   type JointMember,
   type MallState,
+  tenderLocalBonus,
 } from "@coidle/shared";
 import { addLog } from "./state";
 import { credit, pay, walletOf } from "./wallet";
@@ -63,8 +64,8 @@ export function jointBid(s: MallState, cmd: { tenderId: string; price: number; s
   }
   const book = (s.group.tj ??= emptyJointBook());
   const nonce = bidNonce(s.seed, tender.id);
-  book.bids[tender.id] = { tenderId: tender.id, price, shares: parsed.shares, deposits, quality: parts.quality, credit: parts.credit, at: day, nonce };
-  (book.outbox ??= []).push({ tenderId: tender.id, score: scoreOf(tender.weights, price, tender.budget, parts.quality, parts.credit), nonce });
+  book.bids[tender.id] = { tenderId: tender.id, price, shares: parsed.shares, deposits, quality: parts.quality, credit: Math.min(100, parts.credit + tenderLocalBonus(s.site, tender.issuer.pref)), at: day, nonce };
+  (book.outbox ??= []).push({ tenderId: tender.id, score: scoreOf(tender.weights, price, tender.budget, parts.quality, Math.min(100, parts.credit + tenderLocalBonus(s.site, tender.issuer.pref))), nonce });
   addLog(s, "info", `共同企業體（${members.map((m) => `${nameOf(m.key)} ${Math.round(parsed.shares[m.key]! * 100)}%`).join("、")}）對「${tender.issuer.name}」的「${tender.title}」投標，全案報價 ${money(price)}／日，保證金合計 ${money(Object.values(deposits).reduce((a, b) => a + b, 0))}。${tender.closes} 日開標。`);
   return null;
 }

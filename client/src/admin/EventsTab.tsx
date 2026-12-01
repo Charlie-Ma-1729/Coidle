@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { PERSONAS, SHOCK_KINDS, SHOCK_KIND_ORDER, SUPPLIERS, SUPPLY_FAMILIES, WEATHER_NAMES, type ShockKind } from "@coidle/shared";
+import { PERSONAS, SHOCK_KINDS, SITE_ZONES, SHOCK_KIND_ORDER, SUPPLIERS, SUPPLY_FAMILIES, WEATHER_NAMES, type ShockKind } from "@coidle/shared";
 import type { ComponentChildren } from "preact";
 import { fullTimeText } from "../serverTime";
 import { adminApi, type Overview } from "./adminApi";
@@ -84,6 +84,7 @@ function SupplyShockCard(props: { targetOptions: ComponentChildren; targets: (v:
   const [days, setDays] = useState("3");
   const [fill, setFill] = useState(String(SHOCK_KINDS.strike.fill[0]));
   const [target, setTarget] = useState("all");
+  const [zone, setZone] = useState("");
   const load = async () => {
     try {
       const r = await adminApi.get<{ tick: number; shocks: ShockRow[] }>("/supply-shocks");
@@ -98,7 +99,7 @@ function SupplyShockCard(props: { targetOptions: ComponentChildren; targets: (v:
   }, []);
   const trigger = async () => {
     try {
-      await adminApi.post("/supply-shocks/trigger", { supplierId, kind, days: Number(days), fill: Number(fill), malls: props.targets(target) });
+      await adminApi.post("/supply-shocks/trigger", { supplierId, kind, days: Number(days), fill: Number(fill), malls: props.targets(target), zone: zone || undefined });
       toast("已對所選商場加上供應衝擊", "ok");
       await load();
       props.onDone();
@@ -165,6 +166,16 @@ function SupplyShockCard(props: { targetOptions: ComponentChildren; targets: (v:
       <Field label="對象">
         <select value={target} onChange={(e) => setTarget((e.target as HTMLSelectElement).value)} aria-label="衝擊對象">
           {props.targetOptions}
+        </select>
+      </Field>
+      <Field label="區域（只影響所在站屬於該氣候區的商場）">
+        <select value={zone} onChange={(e) => setZone((e.target as HTMLSelectElement).value)} aria-label="衝擊區域">
+          <option value="">全國</option>
+          {Object.values(SITE_ZONES).map((z) => (
+            <option key={z.id} value={z.id}>
+              {z.name}
+            </option>
+          ))}
         </select>
       </Field>
       <div class="ad-row end">
