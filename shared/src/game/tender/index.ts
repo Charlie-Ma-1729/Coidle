@@ -171,6 +171,28 @@ export const KIND_SECTORS: Record<string, string[]> = {
 };
 /** 這個主業的集團對該事業的標案是不是本行 */
 export const isSpecialist = (sector: string, kind: string): boolean => (KIND_SECTORS[kind] ?? []).includes(sector);
+/** 旗下事業組合（D1 補完 P0）：主業之外，集團旗下還有哪些事業類型的標案也算本行（key＝登記簿 id） */
+export const PORTFOLIO: Record<string, string[]> = {
+  "g:hokurei_rail": ["ads", "hotel"],
+  "g:minato_rail": ["ads", "logistics"],
+  "g:yamato_travel": ["hotel", "ads"],
+  "g:sorakoh_air": ["hotel", "logistics"],
+  "g:momiji_hotels": ["energy"],
+  "g:mitsuhashi_trading": ["logistics", "energy"],
+  "g:aoba_estate": ["hotel", "energy"],
+  "g:takanosu_const": ["energy"],
+  "g:hinata_retail": ["logistics", "ads"],
+  "g:hakuen_dept": ["ads", "hotel"],
+  "g:hoshino_ent": ["ads", "hotel"],
+  "g:hikari_renewable": ["energy"],
+  "g:kagayaki_ad": ["hotel"],
+  "g:hayate_logi": ["energy"],
+};
+/** 這家集團對該事業的標案是不是本行：主業對口，或旗下事業組合有這一類 */
+export const isHome = (groupName: string, kind: string): boolean => {
+  const e = entitiesOfKind("group").find((x) => x.name === groupName);
+  return !!e && (isSpecialist(e.sector ?? "", kind) || (PORTFOLIO[e.id] ?? []).includes(kind));
+};
 /** 本行對手的出場機率（%）與品質加成 */
 export const SPECIALIST = { pickPct: 60, qualityBonus: 6 } as const;
 export const sectorOfGroup = (name: string): string => entitiesOfKind("group").find((e) => e.name === name)?.sector ?? "";
@@ -194,7 +216,7 @@ export function announcedOn(day: number): Tender[] {
       const cw = 0.1 + rnd(sd, 5) * 0.1; // 信用 10–20%
       const weights = { price: round2(pw), credit: round2(cw), quality: round2(1 - round2(pw) - round2(cw)) };
       const names = rivalPool();
-      const specialists = entitiesOfKind("group").filter((e) => isSpecialist(e.sector ?? "", kind)).map((e) => e.name);
+      const specialists = entitiesOfKind("group").filter((e) => isHome(e.name, kind)).map((e) => e.name);
       const nr = 2 + (h32(sd, 6) % 3); // 2–4 家
       const rivals: Rival[] = [];
       const used = new Set<string>();
@@ -206,7 +228,7 @@ export function announcedOn(day: number): Tender[] {
         used.add(name);
         rivals.push({
           name,
-          quality: Math.min(100, Math.round(38 + rnd(sd, 20 + r) * 40) + (isSpecialist(sectorOfGroup(name), kind) ? SPECIALIST.qualityBonus : 0)),
+          quality: Math.min(100, Math.round(38 + rnd(sd, 20 + r) * 40) + (isHome(name, kind) ? SPECIALIST.qualityBonus : 0)),
           priceRatio: round2(0.8 + rnd(sd, 30 + r) * 0.17),
           credit: Math.round(45 + rnd(sd, 40 + r) * 25),
         });

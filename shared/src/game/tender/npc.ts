@@ -1,7 +1,7 @@
 // NPC 集團的標案動態（D1，見 docs/group-interaction.md §一）：
 // 每份標案公告時就決定了對手，開標當天（截止日）NPC 之間的結果也是 (種子, 日期) 的純函式——不需要伺服器狀態，
 // 全服每個人看到同一份「業界動態」與「得標排行」。玩家的得標與否**不影響**這份動態（也不動股價）。
-import { TENDER, announcedOn, isSpecialist, scoreOf, sectorOfGroup, type Tender } from "./index";
+import { TENDER, announcedOn, isHome, scoreOf, sectorOfGroup, type Tender } from "./index";
 
 export interface NpcResult {
   id: string;
@@ -40,7 +40,7 @@ export function npcResultOf(t: Tender): NpcResult | undefined {
     price: Math.round(t.budget * w.priceRatio),
     budget: t.budget,
     period: t.period,
-    home: isSpecialist(sector, t.kind),
+    home: isHome(w.name, t.kind),
   };
 }
 

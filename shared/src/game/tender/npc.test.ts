@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { KIND_SECTORS, SPECIALIST, TENDER, TENDER_KINDS, announcedOn, isSpecialist, sectorOfGroup } from "./index";
+import { KIND_SECTORS, SPECIALIST, TENDER, TENDER_KINDS, announcedOn, isHome, isSpecialist, sectorOfGroup, PORTFOLIO, rivalPool } from "./index";
+import { entitiesOfKind } from "../world/entities";
 import { industryBoard, industryFeed, npcResultOf } from "./npc";
 
 const D0 = 20_000;
@@ -13,6 +14,14 @@ describe("NPC 集團專長（D1）", () => {
     expect(isSpecialist("飯店", "hotel")).toBe(true);
     expect(isSpecialist("飯店", "energy")).toBe(false);
   });
+  it("旗下事業組合：主業之外也算本行；登記簿裡找不到的 id 不能亂寫", () => {
+    expect(isHome("北嶺鉄道グループ", "ads")).toBe(true);
+    expect(isHome("北嶺鉄道グループ", "energy")).toBe(false);
+    expect(isHome("不存在的集團", "ads")).toBe(false);
+    const ids = new Set(rivalPool().length ? Object.keys(PORTFOLIO) : []);
+    expect(ids.size).toBe(Object.keys(PORTFOLIO).length);
+    for (const id of Object.keys(PORTFOLIO)) expect(isHome(entitiesOfKind("group").find((e) => e.id === id)?.name ?? "", PORTFOLIO[id]![0]!), id).toBe(true);
+  });
   it("對手名單仍是 2–4 家、不重複；本行集團出場比例明顯高於隨機（約六成）", () => {
     let spec = 0;
     let all = 0;
@@ -23,7 +32,7 @@ describe("NPC 集團專長（D1）", () => {
         expect(new Set(t.rivals.map((r) => r.name)).size).toBe(t.rivals.length);
         for (const r of t.rivals) {
           all++;
-          if (isSpecialist(sectorOfGroup(r.name), t.kind)) spec++;
+          if (isHome(r.name, t.kind)) spec++;
           expect(r.quality).toBeLessThanOrEqual(100);
         }
       }
@@ -33,7 +42,7 @@ describe("NPC 集團專長（D1）", () => {
   });
   it("本行對手的品質平均比非本行高（加成 +6）", () => {
     const q = { h: [] as number[], o: [] as number[] };
-    for (let d = D0; d < D0 + 800; d++) for (const t of announcedOn(d)) for (const r of t.rivals) (isSpecialist(sectorOfGroup(r.name), t.kind) ? q.h : q.o).push(r.quality);
+    for (let d = D0; d < D0 + 800; d++) for (const t of announcedOn(d)) for (const r of t.rivals) (isHome(r.name, t.kind) ? q.h : q.o).push(r.quality);
     const avg = (a: number[]): number => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
     expect(avg(q.h)).toBeGreaterThan(avg(q.o) + 3);
   });
