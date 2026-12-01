@@ -9,6 +9,7 @@ import type {
 } from "./types";
 import { ZONE_EVENTS } from "./events_zones";
 import { ECON, buildCostFromMargin, marginOf } from "./economy";
+import { spanCostFactor, type Span } from "./floor";
 
 // ───────── 時間與全域常數 ─────────
 export const TICK_MINUTES = 5;
@@ -320,6 +321,11 @@ export const CATEGORIES: CategoryDef[] = [
 export function upgradeBaseOf(categoryId: string): number {
   const c = CATEGORY_BY_ID[categoryId];
   return c ? Math.round((c.buildCost * ECON.upgradeOfBuild) / 50_000) * 50_000 : UPGRADE_BASE_COST;
+}
+
+/** 這間店現在升一級要多少錢（伺服器扣款、店面面板、「更多」裡的翻新頁都用這個，免得價格各算各的）：每級基本價 × 目前等級 × 大店係數 */
+export function upgradeCostOf(shop: { category: string; level: number; span?: Span }): number {
+  return upgradeBaseOf(shop.category) * shop.level * spanCostFactor(shop.span);
 }
 
 export const CATEGORY_BY_ID = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<string, CategoryDef>;

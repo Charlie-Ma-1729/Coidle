@@ -16,3 +16,15 @@ describe("lease vs direct economics", () => {
     expect(ratio).toBeGreaterThan(0.6);
   });
 });
+
+import { upgradeCostOf, upgradeBaseOf } from "./data";
+import { spanCostFactor } from "./floor";
+describe("upgrade price is one number everywhere", () => {
+  it("big shops cost more to upgrade, and the shared helper matches the server's formula", () => {
+    const small = upgradeCostOf({ category: "ramen", level: 2 });
+    const big = upgradeCostOf({ category: "ramen", level: 2, span: 2 });
+    expect(small).toBe(upgradeBaseOf("ramen") * 2);
+    expect(big).toBe(small * spanCostFactor(2));
+    expect(big).toBeGreaterThan(small);
+  });
+});

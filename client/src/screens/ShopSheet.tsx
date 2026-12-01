@@ -11,7 +11,7 @@ import {
   coverDays,
   restockPlan,
   storageCap,
-  upgradeBaseOf,
+  upgradeCostOf,
   UPGRADE_TICKS,
   categoryHasStock,
   chosenSupplier,
@@ -134,7 +134,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
   const step = Math.max(10, Math.round((cat.refPrice * 0.05) / 10) * 10);
   const incoming = shop.incoming.reduce((a, b) => a + b.qty, 0);
   const upgrading = s.builds.some((b) => b.kind === "upgrade" && b.shopId === shop.id);
-  const upgradeCost = upgradeBaseOf(shop.category) * shop.level;
+  const upgradeCost = upgradeCostOf(shop);
   const refreshCost = REFRESH_COST * shop.level;
   const ruleChanged =
     rule.enabled !== shop.restock.enabled ||

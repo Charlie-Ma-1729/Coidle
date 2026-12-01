@@ -17,7 +17,7 @@ import {
   SUPPLY_LOT,
   RUSH_PREMIUM,
   currentUnitCost,
-  upgradeBaseOf,
+  upgradeCostOf,
   UPGRADE_TICKS,
   categoryHasStock,
   conceptChangeCost,
@@ -358,7 +358,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       if (shop.level >= MAX_SHOP_LEVEL) return err("已達最高等級");
       if (s.builds.some((b) => b.shopId === shop.id)) return err("正在翻新中");
       if (shop.mode === "lease" && shop.tenant) return err("出租中的店由租戶自己升級（客人超過容量時）；想自己升級請先收回自營");
-      const cost = upgradeBaseOf(shop.category) * shop.level * spanCostFactor(shop.span);
+      const cost = upgradeCostOf(shop);
       if (s.funds < cost) return err("資金不足");
       s.funds -= cost;
       s.builds.push({
