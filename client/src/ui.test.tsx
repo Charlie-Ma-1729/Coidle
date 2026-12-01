@@ -409,6 +409,9 @@ describe("screens render with real simulated state", () => {
     const { Achievements } = await import("./screens/Achievements");
     await mount(<Achievements />);
     expect(container.textContent).toContain("商場評鑑");
+    // 新手要看得懂評鑑與口碑各自有什麼用
+    expect(container.querySelector("[data-testid=rating-help]")?.textContent).toContain("不直接增加客人");
+    expect(container.querySelector("[data-testid=rep-help]")?.textContent).toContain("直接決定客流");
     expect(container.textContent).toContain("線索收集");
     expect(container.textContent).toContain("猜猜看");
     expect(container.textContent).toContain("開幕大吉");

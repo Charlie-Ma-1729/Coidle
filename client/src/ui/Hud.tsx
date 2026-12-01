@@ -60,7 +60,7 @@ export function TopBar(props: {
       </button>
       <div class="st-title st-panel" style={{ padding: "4px 12px" }}>
         <b>{props.mallName}</b>
-        <span>
+        <span title="商場評鑑（綜合評分）：用在世界排名與賽季名次，不直接增加客人；真正影響客流的是口碑。詳見「☰ 選單 → 成就 → 商場評鑑」">
           Lv.{props.level}・{"★".repeat(props.stars)}
           {"☆".repeat(Math.max(0, 5 - props.stars))}
         </span>

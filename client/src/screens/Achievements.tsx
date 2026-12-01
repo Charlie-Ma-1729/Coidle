@@ -3,6 +3,7 @@ import { ACHIEVEMENTS, CLUES, mallScore, mallScoreParts, mallStars, repTrend, ty
 import { Btn, Card, Chip, Meter } from "../components/ui";
 import { dateText, money } from "../format";
 import { run, state } from "../store";
+import { RatingHelp, RepHelp } from "../ui/StatusPanel";
 
 export function Stars({ n }: { n: number }) {
   return <span title={`商場評鑑 ${n} 星`}>{"★".repeat(n)}<span class="dim">{"☆".repeat(5 - n)}</span></span>;
@@ -18,6 +19,8 @@ function Rating({ s }: { s: PublicMallState }) {
     <Card title="⭐ 商場評鑑" right={<span style={{ color: "var(--amber, #ffcb52)", fontSize: "1.2em" }}><Stars n={stars} /></span>}>
       <div class="stack">
         <Meter label="綜合評分" value={score} hint={`${Math.round(score)}／100`} tone="amber" />
+        <RatingHelp />
+        <RepHelp />
         <div class="stack" data-testid="score-parts">
           {parts.map((p) => (
             <div key={p.id}>
