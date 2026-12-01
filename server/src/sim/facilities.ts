@@ -357,7 +357,8 @@ export function setFacilityOps(s: MallState, cmd: { kind: string; priceMult?: nu
   if (cmd.films !== undefined) {
     if (def.kind !== "cinema") return "只有影城能排片";
     if (!Array.isArray(cmd.films) || cmd.films.length > f.units) return "排片清單無效";
-    for (const id of cmd.films) if (id !== "" && !FILM_BY_ID[id]) return "沒有這部片";
+    // 事務所自製片（`h:` 開頭）只接受原本就已排在這間影城的，玩家不能自己捏一部
+    for (const id of cmd.films) if (id !== "" && !FILM_BY_ID[id] && !f.ops?.films?.includes(id)) return "沒有這部片";
     ops.films = cmd.films.slice();
   }
   return null;

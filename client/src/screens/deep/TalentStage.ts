@@ -258,6 +258,35 @@ export class TalentStage {
       g.rect(122, 74, 3, 2).fill(Math.floor(t * 2) % 2 === 0 ? 0xff3b3b : 0x6a1d1d); // REC 燈
     }
 
+    // 場地演出：商場活動場地的聚光燈打在演出者身上（光錐＋閃動的燈點）
+    for (const a of inp.artists) {
+      if (a.special !== "venue" || a.pose === "hurt") continue;
+      const p = spotOf(a.zone, a.slot);
+      g.poly([p.x - 2, 4, p.x + 3, 4, p.x + 16, p.y + 14, p.x - 15, p.y + 14]).fill({ color: 0xfff2a8, alpha: 0.13 + 0.05 * Math.sin(t * 5) });
+      g.rect(p.x - 3, 2, 7, 3).fill(0x2b2745);
+      g.rect(p.x - 1, 4, 3, 1).fill(Math.floor(t * 4) % 2 === 0 ? 0xffe14f : 0xb59a2a);
+    }
+    // 自製電影：拍攝中＝場記板（左上，開合拍板）；上映中＝海報看板（發光邊框）
+    if (inp.film === "shooting") {
+      const clap = Math.floor(t * 1.5) % 2 === 0;
+      g.rect(12, 20, 22, 14).fill(0x1d1b2e);
+      g.rect(12, 20, 22, 2).fill(0xffffff);
+      for (let i = 0; i < 4; i++) g.rect(13 + i * 6, 20, 3, 2).fill(0x1d1b2e);
+      g.rect(12, clap ? 16 : 18, 22, 3).fill(0x2b2745);
+      for (let i = 0; i < 4; i++) g.rect(14 + i * 6, clap ? 16 : 18, 3, 3).fill(0xffffff);
+      g.rect(15, 25, 14, 1).fill(0x8a90b8);
+      g.rect(15, 28, 9, 1).fill(0x8a90b8);
+    } else if (inp.film === "showing") {
+      const glow = 0.5 + 0.5 * Math.sin(t * 3);
+      g.rect(10, 8, 26, 34).fill({ color: 0xffe14f, alpha: 0.25 + 0.25 * glow });
+      g.rect(12, 10, 22, 30).fill(0x1d1b2e);
+      g.rect(14, 12, 18, 16).fill(0x6a4dbf);
+      g.poly([14, 28, 23, 18, 32, 28]).fill(0xe05a47);
+      g.circle(27, 17, 3).fill(0xffe14f);
+      g.rect(15, 31, 16, 2).fill(0xffffff);
+      g.rect(15, 35, 10, 2).fill(0x8a90b8);
+    }
+
     // 周邊攤與夾娃娃機（有團體在授權周邊時才出現）
     const merch = inp.troupes.filter((x) => x.merch);
     if (merch.length) this.drawMerch(g, t, merch.length);

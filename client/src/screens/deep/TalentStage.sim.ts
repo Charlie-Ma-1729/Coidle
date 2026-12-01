@@ -29,6 +29,8 @@ export interface ArtistView {
   troupe: number;
   /** 正在做外部邀約（電視台攝影機來拍） */
   ext: boolean;
+  /** 特別安排：場地演出（聚光燈）、拍電影（場記板） */
+  special?: "venue" | "film";
 }
 export interface TroupeView {
   area: "idol" | "band";
@@ -53,6 +55,8 @@ export interface StageInput {
   troupes: TroupeView[];
   /** 邀約箱裡待回覆的外部邀約數（場景右上角的信件） */
   offers: number;
+  /** 自製電影：拍攝中（場記板）、上映中（海報） */
+  film?: "shooting" | "showing";
 }
 
 export function poseOf(a: TalentArtist, day: number): { zone: Zone; pose: Pose } {
@@ -76,10 +80,11 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number }, even
     .slice(0, MAX_ARTISTS)
     .map((a): ArtistView => {
       const p = poseOf(a, ctx.day);
-      return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6, poach: !!a.poach, troupe: troupeIdx(a.id), ext: !!(a.job && JOB_BY_ID[a.job.id]?.ext) };
+      return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6, poach: !!a.poach, troupe: troupeIdx(a.id), ext: !!(a.job && JOB_BY_ID[a.job.id]?.ext), special: a.job ? JOB_BY_ID[a.job.id]?.special : undefined };
     });
   return { day: ctx.day, minute: ctx.minute, area: talentOf(v).area ?? null, artists, fans: artistsOf(v).reduce((s, a) => s + fansOf(a), 0), rooms: roomsOf(v), studios: studiosOf(v), event: eventPending,
     offers: (talentOf(v).offers ?? []).length,
+    film: talentOf(v).film ? "shooting" : (talentOf(v).screening?.until ?? -1) >= ctx.day ? "showing" : undefined,
     troupes: troupeList.map((g) => ({
       area: g.area,
       chem: g.chem,

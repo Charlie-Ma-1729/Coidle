@@ -95,7 +95,22 @@ export interface TalentOffer {
   /** 最晚幾號之前要回覆（遊戲日序） */
   until: number;
 }
+/** 自製電影：拍攝中（ready 日上映到影城）、上映中的紀錄由影城 ops.films 的 `h:` 片 id 承載 */
+export interface TalentFilm {
+  name: string;
+  /** 主演藝人 id */
+  cast: string[];
+  /** 殺青上映日（遊戲日序） */
+  ready: number;
+  heat: number;
+}
 export interface TalentDeep {
+  /** 拍攝中的自製電影（同時只能拍一部）、已上映部數、場地演出場次 */
+  film?: TalentFilm;
+  /** 上映中的自製片：片名與下檔日（影城海報、畫面用；票房由影城自己算） */
+  screening?: { name: string; until: number };
+  films?: number;
+  venues?: number;
   /** 外部邀約箱（階段 7.1 第 5 步） */
   offers?: TalentOffer[];
   oseq?: number;
@@ -239,6 +254,8 @@ export interface TalentJob {
   area: Specialty | "any";
   /** 外部邀約：只能從邀約箱接；clients＝可能的委託方（虛構） */
   ext?: { clients: string[]; areas?: Specialty[] };
+  /** 特別安排（階段 7.1 第 6 步）：venue＝商場場地演出、film＝影城自製電影；不在案子目錄、不從邀約箱來，只能由專屬按鈕排 */
+  special?: "venue" | "film";
   name: string;
   icon: string;
   days: number;
@@ -311,13 +328,37 @@ export const JOBS: TalentJob[] = [
   J({ id: "xanime", area: "any", ext: { clients: ["月影アニメーション", "ひなた制作委員会"], areas: ["voice", "singer"] }, name: "動畫電影主要角色／主題曲", icon: "🎞️", days: 14, perDay: 95_000, minPop: 38, minSkill: 52, drain: 4, studio: true, pop: 5, hint: "要錄音室；十四天的長案" }),
   J({ id: "xdrama", area: "any", ext: { clients: ["朝霧テレビ", "日曜劇場制作部"], areas: ["stage", "model", "comedian", "idol", "host"] }, name: "電視劇固定角色", icon: "🎬", days: 12, perDay: 80_000, minPop: 34, minSkill: 40, drain: 5, pop: 3.5, hint: "電視劇十二天的固定角色" }),
   J({ id: "xcm", area: "any", ext: { clients: ["あおぞら飲料", "みらい化粧品", "月灯ビール"] }, name: "全國廣告代言", icon: "🏷️", days: 5, perDay: 112_000, minPop: 44, minSkill: 0, drain: 5, pop: 3, hint: "全國電視廣告與平面代言" }),
+  // 特別安排：場地演出（商場活動場地／會議中心的藝人檔期）、自製電影（影城放映）
+  J({ id: "xvenue", area: "any", special: "venue", name: "商場場地演出", icon: "🎪", days: 1, perDay: 70_000, minPop: 12, minSkill: 0, drain: 6, pop: 1.5, hint: "在自家商場的活動場地演出；場租進商場、演出費進事務所" }),
+  J({ id: "xfilm", area: "any", special: "film", name: "自製電影拍攝", icon: "🎥", days: 10, perDay: 70_000, minPop: 20, minSkill: 0, drain: 4, pop: 3, hint: "事務所自製的電影，拍完上映在自家影城" }),
   J({ id: "hssports", area: "host", name: "賽事轉播", icon: "🏟️", days: 3, perDay: 101_000, minPop: 30, minSkill: 40, drain: 7, months: [2, 7, 8, 11], pop: 2, hint: "冬季賽事、夏季賽事與秋季賽事的轉播" }),
 ];
 export const JOB_BY_ID: Record<string, TalentJob> = Object.fromEntries(JOBS.map((j) => [j.id, j]));
 export const jobsOf = (area: Specialty): TalentJob[] => JOBS.filter((j) => j.area === area);
 export const EXT_JOBS: TalentJob[] = JOBS.filter((j) => j.ext);
 /** 這位藝人的領域能不能接這個案子（外部邀約看 ext.areas） */
-const areaOk = (job: TalentJob, area: Specialty): boolean => (job.ext ? !job.ext.areas || job.ext.areas.includes(area) : job.area === area);
+const areaOk = (job: TalentJob, area: Specialty): boolean => (job.special ? true : job.ext ? !job.ext.areas || job.ext.areas.includes(area) : job.area === area);
+
+/** 特別安排的規則：場地演出的場租加成、自製電影的製作費／拍攝天數／上映天數 */
+export const HOUSE = {
+  /** 場租 = 該場地標準場租 × (1 + min(venueCap, 人氣 / venuePopDiv))；進商場營收（既有預約結算，不是新資金路徑） */
+  venueCap: 2,
+  venuePopDiv: 60,
+  filmFee: vScale(3_000_000),
+  filmMin: 1,
+  filmMax: 3,
+  filmDays: 10,
+  /** 上映天數、熱度範圍（片熱度倍率，授權費固定 0.12） */
+  filmRun: 14,
+  heatMin: 0.9,
+  heatMax: 1.4,
+  licensePct: 0.12,
+} as const;
+/** 自製電影的熱度：主演藝人的平均人氣越高越熱（0.9–1.4） */
+export const filmHeat = (pops: number[]): number => {
+  const avg = pops.length ? pops.reduce((a, b) => a + b, 0) / pops.length : 0;
+  return Math.round(Math.min(HOUSE.heatMax, HOUSE.heatMin + (avg / 100) * (HOUSE.heatMax - HOUSE.heatMin)) * 100) / 100;
+};
 
 /** 外部邀約：每日出現機率、邀約箱上限、有效天數、報酬倍率範圍 */
 export const OFFER = { chance: 0.15, inbox: 4, validDays: 5, xMin: 1.0, xMax: 1.4 } as const;
@@ -376,11 +417,12 @@ export const STUDIO_SLOTS = 3;
 export const ROOM_SLOTS = 2;
 
 /** 這位藝人現在能不能開這個案子（回傳原因；null＝可以） */
-export function jobBlocker(v: GState, a: TalentArtist, job: TalentJob, day: number, via: boolean | "offer" = false): string | null {
+export function jobBlocker(v: GState, a: TalentArtist, job: TalentJob, day: number, via: boolean | "offer" | "special" = false): string | null {
   const artists = artistsOf(v);
   const viaGroup = via === true;
   if (!areaOk(job, a.area)) return "這個案子不是這位藝人的領域";
   if (job.ext && via !== "offer") return "外部邀約要從邀約箱接";
+  if (job.special && via !== "special") return "這是特別安排，要從場地演出／自製電影的專屬按鈕排";
   if (job.group && !viaGroup) return "團體案子要由團體接";
   if (a.job) return "已經有案子在跑";
   if (a.lesson) return "正在上課";
@@ -394,6 +436,14 @@ export function jobBlocker(v: GState, a: TalentArtist, job: TalentJob, day: numb
   return null;
 }
 /** 團體能不能接這個案子：全員都要能接；錄音室檔期要夠全員同時用 */
+/** 特別安排開案（場地演出／自製電影）：days 可覆蓋，品質照一般案子算 */
+export function startSpecialJob(v: GState, a: TalentArtist, job: TalentJob, day: number, seed: number, days = job.days): string | null {
+  const why = jobBlocker(v, a, job, day, "special");
+  if (why) return why;
+  a.job = { id: job.id, start: day, due: day + days, q: jobQuality(a, job, studiosOf(v), seed, day) };
+  a.plan = "normal";
+  return null;
+}
 /** 接下外部邀約：指定藝人、報酬倍率 x 記在案子上 */
 export function startOfferJob(v: GState, a: TalentArtist, offer: TalentOffer, day: number, seed: number): string | null {
   const job = JOB_BY_ID[offer.job];

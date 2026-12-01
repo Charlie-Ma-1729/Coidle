@@ -15,6 +15,8 @@ export const TALENT_DEEP: DeepModule = {
     bookGroup: { label: "排團體案子" },
     acceptOffer: { label: "接下外部邀約" },
     declineOffer: { label: "婉拒外部邀約" },
+    bookVenue: { label: "安排商場場地演出" },
+    makeFilm: { label: "拍自製電影（上映在自家影城）", scope: "fin" },
     licenseMerch: { label: "周邊授權（IP 聯名）", scope: "fin" },
     release: { label: "解約（付違約金）", scope: "fin" },
     renew: { label: "續約", scope: "fin" },

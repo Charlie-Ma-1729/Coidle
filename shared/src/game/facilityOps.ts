@@ -117,12 +117,27 @@ export function weekFilms(day: number): Film[] {
   return Array.from({ length: 6 }, (_, i) => FILM_POOL[(start + i) % FILM_POOL.length]!);
 }
 
+/**
+ * 掛點：藝人經紀事務所的自製電影。片 id＝`h:<熱度×100>:<下檔日>:<片名>`，由事務所寫進 ops.films；
+ * 熱度夾在 0.8–1.5、授權費固定（不看 id），過了下檔日就回到院線平均片。玩家自己不能排這種片（見 setFacilityOps 的驗證）。
+ */
+export const HOUSE_FILM_PREFIX = "h:";
+export const HOUSE_FILM_LICENSE = 0.12;
+export function houseFilmOf(id: string | undefined, day: number): Film | null {
+  if (!id || !id.startsWith(HOUSE_FILM_PREFIX)) return null;
+  const [, heat, until, ...name] = id.split(":");
+  if (day > Number(until)) return null;
+  const h = Math.min(1.5, Math.max(0.8, Number(heat) / 100));
+  if (!Number.isFinite(h)) return null;
+  return { id, name: name.join(":") || "自製電影", genre: "自製", heat: h, licensePct: HOUSE_FILM_LICENSE };
+}
+
 /** 每廳實際放的片（沒排、排的片已下檔＝院線平均片） */
 export function screeningFilms(f: Facility | undefined, day: number): Film[] {
   const week = weekFilms(day);
   return Array.from({ length: f?.units ?? 0 }, (_, i) => {
     const id = f?.ops?.films?.[i];
-    return (id && week.find((x) => x.id === id)) || AVERAGE_FILM;
+    return (id && week.find((x) => x.id === id)) || houseFilmOf(id, day) || AVERAGE_FILM;
   });
 }
 

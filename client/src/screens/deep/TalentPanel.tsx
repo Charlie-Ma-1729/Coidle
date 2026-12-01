@@ -1,5 +1,5 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { HOUSE, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
 import { money } from "../../format";
@@ -49,6 +49,7 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
   const studioAsset = spec.assets.find((a) => a.id === "studio")!;
   const [pickArea, setPickArea] = useState<Specialty>(area ?? "singer");
   const [pickMembers, setPickMembers] = useState<string[]>([]);
+  const [pickCast, setPickCast] = useState<string[]>([]);
   const troupes = troupesOf(v);
   const hasGroupArea = areasOf(t).some(isGroupArea);
   const fans = artists.reduce((n, a) => n + fansOf(a), 0);
@@ -246,6 +247,94 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
               這不是現金、不能領出：它會被加進集團（商場）的股權估值，所以日後集團公開發行新股（IPO）時發行價會比較高；藝人離開、解約或畢業就不再計。
               上市的單位永遠是集團，事務所本身不會單獨發行股票。募到的錢進集團現金，再自己用「集團內轉帳」撥給事業。
             </p>
+          </div>
+        </Card>
+      )}
+
+      {area && (
+        <Card title="🎪 商場場地演出・🎥 自製電影" right={<Chip tone="cyan">{`已演出 ${t.venues ?? 0} 場・拍片 ${t.films ?? 0} 部`}</Chip>}>
+          <div class="stack">
+            <p class="small dim">
+              事務所和自家商場互相拉抬：藝人到商場的活動場地／會議中心演出（場租進商場營收、演出費進事務所）；自製電影拍完上映在自家影城（熱度看主演人氣）。沒有這些設施就不能排。
+            </p>
+            {(["event_space", "conference"] as const).map((k) => {
+              const f = facilityOf(s, k);
+              const name = k === "event_space" ? "活動場地" : "會議中心";
+              const mine = (f?.ops?.bookings ?? []).filter((b) => b.kind === "artist" && b.day >= day);
+              const ready = !!f && !f.building && f.units > 0 && !isLeased(f);
+              return (
+                <div key={k} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 8 }}>
+                  <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <b>🎪 {name}</b>
+                    <Chip tone={ready ? "green" : "dim"}>{ready ? `${f!.units} 間・排了 ${mine.length} 場` : f?.building ? "興建中" : f && isLeased(f) ? "已招商" : "尚未興建"}</Chip>
+                  </div>
+                  {ready && (
+                    <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                      {artists.map((a) => {
+                        const why = jobBlocker(v, a, JOB_BY_ID.xvenue!, day, "special");
+                        return (
+                          <Btn key={a.id} small kind="primary" disabled={!!why} title={why ?? `明天在${name}演出（場租 ×${(1 + Math.min(HOUSE.venueCap, a.pop / HOUSE.venuePopDiv)).toFixed(2)}）`} onClick={() => act("bookVenue", { artist: a.id, kind: k }, `已排 ${talentById(a.id)?.name ?? a.id} 明天在${name}演出`)}>
+                            {talentById(a.id)?.name ?? a.id}
+                          </Btn>
+                        );
+                      })}
+                      {artists.length === 0 && <span class="small dim">還沒有藝人</span>}
+                    </div>
+                  )}
+                  {mine.map((b) => (
+                    <p key={`${b.day}-${b.unit}-${b.slot}`} class="small dim">
+                      第 {b.day} 日・{b.client}・場租 {money(b.fee)}
+                      {b.paid ? "（已結算）" : ""}
+                    </p>
+                  ))}
+                </div>
+              );
+            })}
+            {(() => {
+              const cin = facilityOf(s, "cinema");
+              const cinOk = !!cin && !cin.building && cin.units > 0 && !isLeased(cin);
+              return (
+                <div class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 8 }}>
+                  <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <b>🎥 自製電影</b>
+                    <Chip tone={t.film ? "amber" : t.screening && t.screening.until >= day ? "green" : "dim"}>
+                      {t.film ? `拍攝中・${Math.max(0, t.film.ready - day)} 天後上映` : t.screening && t.screening.until >= day ? `上映中・剩 ${t.screening.until - day + 1} 天` : cinOk ? "可以開拍" : "沒有影城"}
+                    </Chip>
+                  </div>
+                  {t.film && (
+                    <p class="small">
+                      「{t.film.name}」主演：{t.film.cast.map((id) => talentById(id)?.name ?? id).join("、")}・預期熱度 ×{t.film.heat.toFixed(2)}
+                    </p>
+                  )}
+                  {!t.film && t.screening && t.screening.until >= day && <p class="small">「{t.screening.name}」在影城上映中（授權費 {Math.round(HOUSE.licensePct * 100)}%）。</p>}
+                  {!t.film && cinOk && (
+                    <>
+                      <p class="small dim">
+                        製作費 {money(HOUSE.filmFee)}、主演 {HOUSE.filmMin}–{HOUSE.filmMax} 位（人氣 ≥ {JOB_BY_ID.xfilm!.minPop}）、拍 {HOUSE.filmDays} 天、上映 {HOUSE.filmRun} 天。
+                      </p>
+                      <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                        {artists.map((a) => {
+                          const why = jobBlocker(v, a, JOB_BY_ID.xfilm!, day, "special");
+                          const on = pickCast.includes(a.id);
+                          return (
+                            <Btn key={a.id} small kind={on ? "primary" : "ghost"} disabled={!!why} title={why ?? "選為主演"} onClick={() => setPickCast(on ? pickCast.filter((x) => x !== a.id) : [...pickCast, a.id].slice(0, HOUSE.filmMax))}>
+                              {on ? "✔ " : ""}
+                              {talentById(a.id)?.name ?? a.id}
+                            </Btn>
+                          );
+                        })}
+                      </div>
+                      <Btn kind="primary" disabled={pickCast.length < HOUSE.filmMin} onClick={() => {
+                          act("makeFilm", { ids: pickCast }, "開拍自製電影");
+                          setPickCast([]);
+                        }}>
+                        開拍（{pickCast.length} 位主演）
+                      </Btn>
+                    </>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         </Card>
       )}

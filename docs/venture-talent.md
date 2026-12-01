@@ -108,12 +108,24 @@
 - 新狀態全是可選欄位：`TalentDeep.offers`／`oseq`／`extDone`、`TalentArtist.job.x`。`valuation.ts` 只多一個可選項（沒有藝人事務所＝0）。測試：`server/src/talentExternal.test.ts`（6 項）。
 - **平衡**（`talentsweep.ts`，sweep 的 `auto: true`＝自動接邀約；`OFFER.chance` 0.15／日、x 1.0–1.4、各 ext 案子單價約 80–145k／日）：邀約讓各領域約 +10%（第一版 chance 0.28、x 到 1.5 時 +25–30%，回收掉到 107–140 天，太快所以降）。勤勞中型第 2 年：歌手 4.0B、聲優 3.4B、偶像 3.7B、樂團 3.8B、搞笑 3.5B、模特 4.0B、舞台劇 4.0B、主持 4.0B（±8%）；起步回收 歌手 223、聲優 149、偶像 290、樂團 267、搞笑 155、模特 146、舞台劇 149、主持 140 天；專精 vs 多角化 −8～−18%。懶人在偶像／樂團仍較慢（中型 269／397 天回收）——需要玩家自己帶團體案子，刻意保留。
 
+## 第 6 步（2026-12-01）：商場場地演出＋影城自製電影（只加掛點，沒動飯店／影城設施的內部）
+- **場地演出**（`bookVenue {artist, kind: "event_space"|"conference"}`）：把 `FacilityBooking.kind="artist"` 這個預留值接起來。在自家活動場地／會議中心**明天**的空檔（`ops.bookings` 沒人訂的 unit×slot，從晚場往前找）加一筆 `{kind:"artist", client:藝人名, fee}`，同時讓藝人開一天的 `xvenue` 案子。
+  - 場租 ＝ 該場地標準場租（`BOOKING_FEE`）× 價格倍率 ×（1＋min(2, 人氣/60)），**進商場營收**，由設施原本的 `settleBookings` 結算（它本來就不分 `kind`，所以設施檔案一行都沒改）；藝人另外拿 `xvenue` 的演出費（案子報酬，營收乘 `VENTURE_REV.talent`）。兩邊都是系統發放的收入，**不是商場轉給事業**，沒有新資金路徑；事務所沒付場租。
+  - 只用已補好的檔期（`≤ ops.bookedDay`），不碰 `ensureBookings`；沒有場地、場地興建中、已招商（`isLeased`）、明天還沒開放、明天訂滿都會回原因。
+  - `xvenue`／`xfilm` 是 `JOBS` 裡 `special` 的兩筆（`area: "any"`），**不在案子目錄、`book` 排不了、不進邀約**，只有專屬按鈕能開（`jobBlocker(..., "special")`）。
+- **自製電影**（`makeFilm {ids: 1–3 位主演}`）：付 `HOUSE.filmFee`（`vScale(3M)`）、主演開 10 天 `xfilm`；`TalentDeep.film` 記片名（十部虛構片名輪替）、殺青日、熱度（主演平均人氣 0.9–1.4）。**殺青日（`talentSim.daily` 末尾）把片掛進影城**：寫進 `cinema.ops.films[廳]` 一個 `h:<熱度×100>:<下檔日>:<片名>` 的片 id，上映 14 天；下檔後該廳自動回到院線平均片。同時只能拍一部；影城沒有／已招商就改串流發行、沒有票房（日誌說明）。
+  - 掛點只有兩處、都是加法：`facilityOps.ts` 的 `houseFilmOf()`＋`screeningFilms` 多認一種片 id（熱度夾 0.8–1.5、授權費固定 12%，**不看 id 裡寫什麼**）；`sim/facilities.ts` 的排片驗證多一句「已經排在這間影城的自製片 id 可以保留」——所以**玩家自己不能捏一部**（測試鎖定），改別的設定時既有自製片不會被擋。影城的票房、授權費照原公式算，沒有新資金路徑。
+- **畫面**：場地演出的藝人頭上有一束聚光燈（光錐＋閃動燈點）；拍片中左上角有開合的場記板，上映中換成發光邊框的海報；面板新卡「🎪 商場場地演出・🎥 自製電影」（每個場地一排藝人按鈕、已排場次與場租、影城狀態、主演挑選與開拍）。截圖：`docs/venture-talent-shots/step6-scene-clapper-venue.jpg`（場記板＋聚光燈）、`step6-scene-poster.jpg`（上映海報）、`step6-panel-venue-film.jpg`（面板）。
+- 新狀態全是可選欄位：`TalentDeep.film`／`screening`／`films`／`venues`；`TalentJob.special`。**沒有新增 `MallFx` 欄位或信件類型**。測試：`server/src/talentHouse.test.ts`（8 項）。
+- **平衡**：這兩條是商場↔事務所的互相拉抬、不是獨立賺錢線，`talentsweep` 沒有排它（機器人不用它）——各領域報酬、回收數字與第 5 步相同。單次收益很小：演出費是一般小案子的量級，電影製作費 3M×12 與 10 天主演檔期差不多打平、主要好處是影城熱度（最高 ×1.4、授權費 12% 比同熱度的院線片便宜）。
+
 ## 實作紀錄／交接
-第 1、2、3、4、5 步已完成並 commit。第 2 步之後仍未做（第 1 項的洽談、挖角、畢業、第二專攻已做完，剩設施可賣）：
+第 1、2、3、4、5、6 步已完成並 commit（階段 7.1 完）。第 2 步之後仍未做（第 1 項的洽談、挖角、畢業、第二專攻已做完，剩設施可賣）：
 1. **步驟 2 簽約洽談與續約**：重用招商流程（`regulars-patrol`／招商）；NPC 事務所挖角（要走 `world/` 伺服器層、信件 `at_tick`）；畢業與補人；**第二專攻槽、專精度、多角化成本**（`lineMult`／`multiLineFee` 已經在 `talentDay` 接好，第二專攻開了之後 `activeLines` 回傳兩條線就會生效；`TalentDeep.area` 要改成 `areas[]`）；設施可賣。
 2. ~~步驟 3 團體搭配機制~~：已做（見上）。
 3. ~~步驟 4 其他領域~~：已做（見上）。
 4. ~~步驟 5 外部邀約與事務所 IPO~~：已做（見上；IPO 以「評價連動集團 IPO」實作）。
-5. **步驟 6 `kind:"artist"` 活動場地掛點**（`types.ts:951`，商場演出）、影城自製片。要加 `MallFx` 欄位或新信件類型時找主對話。
+5. ~~步驟 6 `kind:"artist"` 活動場地掛點、影城自製片~~：已做（見上）。
+6. 已知小缺口：影城面板（`FacilityOps.tsx`，別的 session 的檔案）的排片下拉只列院線片，自製片廳會顯示成空白，沒有影響結算；要在那裡顯示自製片名要請設施的 session 加。
 - 改規則的旋鈕：`talentRules.ts` 的 `TALENT`／`JOBS`；賺錢速度優先動 `VENTURE_REV.talent`。
 - 名冊 JSON 很大：任何新檔案要 import `pool.ts` 都請走動態載入，不要塞進主程式。

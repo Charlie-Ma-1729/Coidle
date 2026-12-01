@@ -2,6 +2,17 @@
 // 每日推進（藝人工作、上課、體力士氣、收案子報酬）在 shared 的 talentDay（純函式）；這裡只處理玩家動作與日誌。
 // 錢一律走 wallet（pay／walletOf），不新增資金路徑；案子報酬是系統發放的收入，由報酬倍率、體力與錄音室檔期限制，平衡見 docs/venture-talent.md。
 import {
+  BOOKING_FEE,
+  BOOKING_SLOT_HOURS,
+  HOUSE,
+  HOUSE_FILM_PREFIX,
+  facilityOf,
+  filmHeat,
+  houseFilmOf,
+  isLeased,
+  jobBlocker,
+  priceMultOf,
+  startSpecialJob,
   JOB_BY_ID,
   LESSONS,
   SPECS,
@@ -251,6 +262,88 @@ export function declineOffer(s: MallState, v: GState, offerId: unknown): Err {
   return null;
 }
 
+/**
+ * 商場場地演出（掛點：FacilityBooking.kind="artist"）：在自家活動場地／會議中心明天的空檔排一場藝人演出。
+ * 場租＝標準場租 ×（1＋人氣加成），進商場營收（既有的 settleBookings 結算，不是新資金路徑）；藝人拿演出費（案子報酬）。
+ * 只用已經補好的檔期（≤ bookedDay），不碰設施的預約補齊邏輯。
+ */
+export function bookVenue(s: MallState, v: GState, artistId: unknown, kind: unknown, day: number): Err {
+  const a = find(v, artistId);
+  if (!a) return "沒有這位藝人";
+  const k = String(kind);
+  if (k !== "event_space" && k !== "conference") return "場地要是活動場地或會議中心";
+  const f = facilityOf(s, k);
+  if (!f || f.building || f.units <= 0) return `商場還沒有${k === "event_space" ? "活動場地" : "會議中心"}`;
+  if (isLeased(f)) return "這個場地已招商給營運商，檔期不歸你";
+  const ops = (f.ops ??= {});
+  const target = day + 1;
+  if ((ops.bookedDay ?? -1) < target) return "明天的檔期還沒開放預約，等商場過一天再排";
+  const hours = BOOKING_SLOT_HOURS[k]!;
+  const list = (ops.bookings ??= []);
+  let found: { unit: number; slot: number } | null = null;
+  for (let slot = hours.length - 1; slot >= 0 && !found; slot--) {
+    for (let unit = 0; unit < f.units && !found; unit++) if (!list.some((b) => b.day === target && b.unit === unit && b.slot === slot)) found = { unit, slot };
+  }
+  if (!found) return "明天的檔期都被訂滿了";
+  const job = JOB_BY_ID.xvenue!;
+  const why = startSpecialJob(v, a, job, day, s.seed, 1);
+  if (why) return why;
+  const fee = Math.round((BOOKING_FEE[k]! * (priceMultOf(f) * (1 + Math.min(HOUSE.venueCap, a.pop / HOUSE.venuePopDiv)))) / 100) * 100;
+  list.push({ day: target, unit: found.unit, slot: found.slot, kind: "artist", client: nameOf(a.id), fee });
+  deepOf(v).venues = (deepOf(v).venues ?? 0) + 1;
+  addLog(s, "info", `🎪 ${nameOf(a.id)} 明天在商場${k === "event_space" ? "活動場地" : "會議中心"}演出（場租 ${money(fee)} 進商場）。`);
+  return null;
+}
+
+const FILM_TITLES = ["夜明けの交差点", "ネオン横丁の約束", "星屑ラジオ", "最後の改札", "路地裏のコンチェルト", "はちみつ色の午後", "夏の終わりの二重奏", "さよならバスターミナル", "雨上がりのスクリーン", "月曜日のアンコール"];
+/** 自製電影：付製作費、主演 1–3 位藝人拍 10 天；殺青日（daily）自動排進自家影城一廳，上映 14 天 */
+export function makeFilm(s: MallState, v: GState, ids: unknown, day: number): Err {
+  const t = deepOf(v);
+  if (t.film) return "已經有一部電影在拍了";
+  const cast = Array.isArray(ids) ? [...new Set(ids.map(String))] : [];
+  if (cast.length < HOUSE.filmMin || cast.length > HOUSE.filmMax) return `主演要 ${HOUSE.filmMin}–${HOUSE.filmMax} 位藝人`;
+  const as = cast.map((id) => find(v, id));
+  if (as.some((a) => !a)) return "有藝人不在事務所裡";
+  const cin = facilityOf(s, "cinema");
+  if (!cin || cin.building || cin.units <= 0) return "商場還沒有影城";
+  if (isLeased(cin)) return "影城已招商給營運商，不能排自製片";
+  if (walletOf(s, v) < HOUSE.filmFee) return `資金不足（製作費 ${money(HOUSE.filmFee)}）`;
+  const job = JOB_BY_ID.xfilm!;
+  for (const a of as) {
+    const why = jobBlocker(v, a!, job, day, "special");
+    if (why) return `${nameOf(a!.id)}：${why}`;
+  }
+  spendOut(s, v, HOUSE.filmFee);
+  for (const a of as) startSpecialJob(v, a!, job, day, s.seed, HOUSE.filmDays);
+  const star = nameOf(cast[0]!);
+  const title = FILM_TITLES[Math.abs(s.seed + day + (t.films ?? 0) * 3) % FILM_TITLES.length]!;
+  t.film = { name: `${title}`, cast, ready: day + HOUSE.filmDays, heat: filmHeat(as.map((a) => a!.pop)) };
+  addLog(s, "info", `🎥 自製電影「${title}」開拍（主演 ${star}${cast.length > 1 ? ` 等 ${cast.length} 位` : ""}，製作費 ${money(HOUSE.filmFee)}，${HOUSE.filmDays} 天後上映）。`);
+  return null;
+}
+
+/** 殺青日把片掛進影城：優先放沒有自製片的廳；寫成 `h:` 片 id（見 facilityOps.houseFilmOf） */
+function releaseFilm(s: MallState, v: GState, day: number): void {
+  const t = deepOf(v);
+  const m = t.film;
+  if (!m || day < m.ready) return;
+  t.film = undefined;
+  const cin = facilityOf(s, "cinema");
+  if (!cin || cin.building || cin.units <= 0 || isLeased(cin)) {
+    addLog(s, "info", `🎥 「${m.name}」殺青了，但影城已經不能放（沒有影城或已招商），改成串流發行，沒有票房。`);
+    return;
+  }
+  const ops = (cin.ops ??= {});
+  const films = (ops.films ??= []);
+  while (films.length < cin.units) films.push("");
+  let idx = films.findIndex((id, i) => i < cin.units && !houseFilmOf(id, day));
+  if (idx < 0) idx = 0;
+  films[idx] = `${HOUSE_FILM_PREFIX}${Math.round(m.heat * 100)}:${day + HOUSE.filmRun}:${m.name}`;
+  t.films = (t.films ?? 0) + 1;
+  t.screening = { name: m.name, until: day + HOUSE.filmRun };
+  addLog(s, "info", `🎬 自製電影「${m.name}」在影城第 ${idx + 1} 廳上映（熱度 ×${m.heat.toFixed(2)}，${HOUSE.filmRun} 天）。`);
+}
+
 export function lesson(s: MallState, v: GState, id: unknown, kind: unknown, day: number): Err {
   const a = find(v, id);
   if (!a) return "沒有這位藝人";
@@ -285,6 +378,7 @@ export const talentSim: DeepSim = {
   daily(s, v, _key, c: GCtx, _base: GDay): GDay {
     const { logs, ...out } = talentDay(v, c, s.seed);
     for (const l of logs) addLog(s, "info", l.replace(ID_RE, nameOf).replace(GID_RE, groupName));
+    releaseFilm(s, v, c.day);
     return out;
   },
   act(s, v, _key, action, args, day) {
@@ -315,6 +409,10 @@ export const talentSim: DeepSim = {
         return acceptOffer(v, args.id, args.artist, day, s.seed);
       case "declineOffer":
         return declineOffer(s, v, args.id);
+      case "bookVenue":
+        return bookVenue(s, v, args.artist, args.kind, day);
+      case "makeFilm":
+        return makeFilm(s, v, args.ids, day);
       case "licenseMerch":
         return licenseMerch(s, v, args.id, day);
       case "book": {
