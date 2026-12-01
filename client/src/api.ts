@@ -69,6 +69,8 @@ export interface SiteInfo {
   zoneName: string;
   sandbox: boolean;
   owned: boolean;
+  /** 自有地：買下的價款；沒買＝現在的買價 */
+  landPrice: number;
   monthlyRent: number;
   crowd: number;
   moves: number;

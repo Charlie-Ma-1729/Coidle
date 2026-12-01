@@ -62,7 +62,7 @@ export function SiteCard() {
           </div>
         </div>
         <div class="small">
-          {info.sandbox ? "測試商場使用試用站，不收地租。" : info.owned ? "自有地，免付地租。" : `每月地租約 ${moneyShort(info.monthlyRent)}（每月 1 日開立上個月的帳單，可抵所得）。`}
+          {info.sandbox ? "測試商場使用試用站，不收地租。" : info.owned ? `自有地（買價 ${moneyShort(info.landPrice)}），免付地租；要搬遷得先請不動產事業賣回土地。` : `每月地租約 ${moneyShort(info.monthlyRent)}（每月 1 日開立上個月的帳單，可抵所得）。集團的不動產事業可以用 ${moneyShort(info.landPrice)} 買下這塊地，之後免付地租。`}
         </div>
         {!info.sandbox && (
           <div class="small dim">{info.freeMove ? "公告期內還有一次免費重選。" : `搬遷費用約 ${moneyShort(info.moveCost)}${info.cooldownLeft > 0 ? `；剛搬來，還要 ${info.cooldownLeft} 遊戲日才能再搬` : ""}。`}</div>

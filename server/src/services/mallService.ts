@@ -147,6 +147,7 @@ import {
   SITE_ANNOUNCE_MS,
   SITE_FEATURE,
   SITE_TRIAL_STATION,
+  siteLandPrice,
   siteMoveCost,
   STATIONS,
   SITE_TIER,
@@ -1047,6 +1048,7 @@ export class MallService {
       zoneName: SITE_ZONES[stationZone(st)!].name,
       sandbox: this.repo.isSandbox(mallId),
       owned: !!s.site.owned,
+      landPrice: s.site.owned ? (s.site.landPrice ?? 0) : siteLandPrice(st, dayOfTick(s.tick), s.site.crowd ?? 0),
       monthlyRent: this.repo.isSandbox(mallId) || s.site.owned ? 0 : siteMonthlyRent(siteRentScale(s.level), st, dayOfTick(s.tick), s.site.crowd ?? 0),
       crowd: s.site.crowd ?? 0,
       moves: s.site.moves ?? 0,
@@ -1072,6 +1074,7 @@ export class MallService {
     const cur = this.sync(mallId);
     const site = cur.site!;
     if (site.station === to.id) throw new ServiceError(409, "已經在這一站了");
+    if (site.owned) throw new ServiceError(409, "這塊地是自己的，要先請不動產事業賣回土地才能搬遷");
     const free = !this.siteRequired() && !site.freeMoveUsed && !site.moves;
     const cost = free ? 0 : siteMoveCost(mallBookValue(cur));
     if (!free) {

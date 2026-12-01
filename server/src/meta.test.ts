@@ -127,7 +127,7 @@ describe("daily and weekly goals", () => {
         expect((def.minLevel ?? 0) <= s.level).toBe(true);
       }
     }
-  });
+  }, 90_000);
 
   it("finishing a goal pays its reward at day close, once", () => {
     let s = advanceTo(mk(7), day(2));

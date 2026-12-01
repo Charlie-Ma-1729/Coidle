@@ -3,6 +3,10 @@
 import {
   ALL_VENTURE_BY_KIND,
   ESTATE,
+  SITE,
+  SITE_FEATURE,
+  siteLandPrice,
+  siteOf,
   buildCostOf,
   isPref,
   landIndex,
@@ -110,6 +114,33 @@ export function sellLot(s: MallState, v: GState, lotId: unknown, day: number): E
   return null;
 }
 
+/**
+ * 買下自己商場所在地（階段 7.5d 自有地）：事業現金 → 系統（和稅金同類的離開遊戲現金，不是跨玩家路徑）。
+ * 買下後商場免付地租；價款不計入事業資產（不虛增估值）。賣回退 SITE.landSellPct，差額留在系統。
+ */
+export function buyMallLand(s: MallState, v: GState, day: number): Err {
+  if (!SITE_FEATURE.enabled) return "車站位置還沒開放";
+  const st = siteOf(s.site);
+  if (!st || !s.site) return "商場還沒有所在車站";
+  if (s.site.owned) return "這塊地已經是自己的了";
+  const price = Math.round(siteLandPrice(st, day, s.site.crowd ?? 0));
+  if (walletOf(s, v) < price) return `資金不足（地價 ${money(price)}）`;
+  spendOut(s, v, price);
+  s.site = { ...s.site, owned: true, landPrice: price };
+  addLog(s, "info", `🏞️ 「${v.name ?? ALL_VENTURE_BY_KIND.estate!.name}」買下了 ${st.name} 站的商場用地（${money(price)}），之後免付地租。`);
+  return null;
+}
+
+export function sellMallLand(s: MallState, v: GState): Err {
+  if (!s.site?.owned) return "商場用地不是自己的";
+  const back = Math.round((s.site.landPrice ?? 0) * SITE.landSellPct);
+  takeBack(s, v, back);
+  const { owned: _o, landPrice: _p, ...rest } = s.site;
+  s.site = rest;
+  addLog(s, "info", `🏞️ 賣回商場用地，收回 ${money(back)}，之後要付地租。`);
+  return null;
+}
+
 function complete(s: MallState, v: GState, lot: EstateLot, day: number): void {
   const kind = lot.build!.kind;
   delete lot.build;
@@ -145,6 +176,10 @@ export const estateSim: DeepSim = {
         return demolish(s, v, args.lot);
       case "sellLot":
         return sellLot(s, v, args.lot, day);
+      case "buyMallLand":
+        return buyMallLand(s, v, day);
+      case "sellMallLand":
+        return sellMallLand(s, v);
       case "setTieUp": {
         const n = Number(args.tier);
         if (n !== 0 && n !== 1 && n !== 2) return "契約等級要是 0、1、2";

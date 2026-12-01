@@ -14,8 +14,10 @@ export interface MallSite {
   moves?: number;
   /** 同站其他商場數（含 NPC；伺服器排程更新，用於地租的擁擠係數） */
   crowd?: number;
-  /** 自有地：地租免收（7.5d 的自有地功能；欄位先預留） */
+  /** 自有地：地租免收（不動產事業買下，見 siteLandPrice） */
   owned?: boolean;
+  /** 買地價款（賣回時退 SITE.landSellPct） */
+  landPrice?: number;
   /** 上線後的免費重選是否已用 */
   freeMoveUsed?: boolean;
 }
@@ -55,8 +57,10 @@ export const SITE = {
   crowdRent: 0.08,
   /** 搬遷：估值 15%＋停業 3 遊戲日＋口碑 ×0.5＋冷卻 30 遊戲日 */
   move: { valuePct: 0.15, closedDays: 3, goodwillKeep: 0.5, cooldownDays: 30 },
-  /** 自有地買價＝24 個月租金 */
+  /** 自有地買價＝24 個月租金（以 Lv5 規模計，避免低等級時買到便宜貨）；賣回退 70%，其餘離開遊戲 */
   landBuyMonths: 24,
+  landPriceLevel: 5,
+  landSellPct: 0.7,
   /** 月租規模基數：商場等級 L 的基數 ＝ rentBase × L^rentExp（目標：中型站約占月利潤 10%、大站 15–25%、小站 5–10%；7.5k 用 sitesweep 調） */
   rentBase: 1_800_000,
   rentExp: 1.8,
@@ -114,6 +118,11 @@ export function siteMonthlyRent(scale: number, st: Station | undefined, day: num
   if (!st) return 0;
   const crowd = 1 + SITE.crowdRent * Math.max(0, sameStationOthers);
   return Math.round(scale * stationLand(st) * landIndex(day, st.pref) * crowd);
+}
+
+/** 自有地買價（離開遊戲的現金）：24 個月租金，以固定規模（Lv5）計 */
+export function siteLandPrice(st: Station | undefined, day: number, sameStationOthers = 0): number {
+  return siteMonthlyRent(siteRentScale(SITE.landPriceLevel), st, day, sameStationOthers) * SITE.landBuyMonths;
 }
 
 /** 搬遷費用（離開遊戲的現金）＝估值 × 比例 */

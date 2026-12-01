@@ -1,5 +1,5 @@
 // 不動產開發（estate）的專屬畫面：街區動態場景＋地塊與工程面板。規則見 shared/src/game/estate.ts；設計見 docs/venture-estate.md。
-import { ESTATE, buildCostOf, calendarDay, dayOfTick, dayWeather, estateRailBuildingsOf, estateRailLiftOf, holdingsValue, landIndex, lotCostOf, lotsMax, lotsOf, prefName, railStationsByPref, tieUpOf, timeInfo, type EstateBuilding, type EstateDistrict, type EstateLot, type GState, type PrefId } from "@coidle/shared";
+import { ESTATE, SITE, siteLandPrice, siteOf, buildCostOf, calendarDay, dayOfTick, dayWeather, estateRailBuildingsOf, estateRailLiftOf, holdingsValue, landIndex, lotCostOf, lotsMax, lotsOf, prefName, railStationsByPref, tieUpOf, timeInfo, type EstateBuilding, type EstateDistrict, type EstateLot, type GState, type PrefId } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
@@ -166,6 +166,23 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
             </div>
             <p class="small dim">要蓋了住宅、入居率過半才有效，兩棟以上拿滿，最多 +3%（和其他客流加成共用上限）。商場越大越划算。</p>
           </div>
+          {s.site && (
+            <div class="stack">
+              <b class="small">商場用地（{s.site.owned ? "自有地" : "租地"}）</b>
+              <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                {s.site.owned ? (
+                  <Btn small kind="ghost" onClick={() => act("sellMallLand", {}, "已賣回商場用地")}>
+                    賣回商場用地（退 {Math.round(SITE.landSellPct * 100)}%＝{money(Math.round((s.site.landPrice ?? 0) * SITE.landSellPct))}）
+                  </Btn>
+                ) : (
+                  <Btn small onClick={() => act("buyMallLand", {}, "已買下商場用地")}>
+                    買下商場所在地（{money(siteLandPrice(siteOf(s.site), today, s.site.crowd ?? 0))}）
+                  </Btn>
+                )}
+              </div>
+              <p class="small dim">買下後商場不用再付地租（約 24 個月租金回本）；價款離開遊戲、不算事業資產。要搬遷得先賣回，只退 {Math.round(SITE.landSellPct * 100)}%。</p>
+            </div>
+          )}
           <p class="small dim">
             新築大樓有招租期：完工後 {ESTATE.leaseDays} 天入居率才從 {Math.round(ESTATE.leaseStart * 100)}% 爬到滿。租金倍率在下方「定價」調：略高於 1 賺最多，到 1.2 以上客人嫌貴。賣地只能賣空地，價格跟著該縣的地價指數浮動（各縣景氣錯開），指數低時賣會虧。
           </p>

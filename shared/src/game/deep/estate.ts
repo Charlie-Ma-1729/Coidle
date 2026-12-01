@@ -9,6 +9,8 @@ export const ESTATE_DEEP: DeepModule = {
     cancelBuild: { label: "中止施工（退 50% 工程款）", scope: "fin" },
     demolish: { label: "拆除建物（退 20% 造價）", scope: "fin" },
     sellLot: { label: "賣地（依地價指數）", scope: "fin" },
+    buyMallLand: { label: "買下商場所在地（免付地租）", scope: "fin" },
+    sellMallLand: { label: "賣回商場所在地", scope: "fin" },
     setTieUp: { label: "商場連動契約（住民優待）", scope: "fin" },
   },
   lockLegacyAssets: true,
