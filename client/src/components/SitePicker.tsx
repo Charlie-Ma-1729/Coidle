@@ -1,4 +1,4 @@
-// 商場位置（階段 7.5c）：選 JR 站。列表＋篩選；之後 7.5i 會換成日本地圖選站。
+// 商場位置（階段 7.5c）：選車站。列表＋篩選；之後 7.5i 會換成日本地圖選站。
 import { useEffect, useMemo, useState } from "preact/hooks";
 import { api, type SiteStation } from "../api";
 import { Btn, Chip, Empty } from "./ui";

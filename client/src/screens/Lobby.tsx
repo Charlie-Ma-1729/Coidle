@@ -105,7 +105,7 @@ export function Lobby() {
               <input type="text" maxLength={30} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} required />
             </Field>
             {SITE_FEATURE.enabled && (
-            <Field label="所在車站" hint="只能開在 JR 站前；決定客群、天氣與租金。公告期內可以先不選，之後在商場裡選。">
+            <Field label="所在車站" hint="只能開在車站站前；決定客群、天氣與租金。公告期內可以先不選，之後在商場裡選。">
               <div class="row between">
                 <span>{station ? `${station.name} 站` : "尚未選擇"}</span>
                 <Btn small type="button" onClick={() => setPickSite(!pickSite)}>
