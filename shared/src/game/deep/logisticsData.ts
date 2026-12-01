@@ -1,7 +1,7 @@
 // 物流深度事業的內容池（純資料）。設計見 docs/venture-logistics.md §2 B；數字是暫定值，用 logisticssweep.ts 調。
 // 貨主與同業一律引用世界企業登記簿（entity id），名稱與介紹由登記簿提供，這裡不另存。
 
-import { vCap, vScale } from "../economy";
+import { VENTURE, vCap, vScale } from "../economy";
 export type RouteClass = "S" | "M" | "L" | "XL";
 export type CargoTag = "cold" | "frozen" | "fragile" | "hazmat" | "heavy" | "timed" | "parcel";
 export type RouteGroup = "kinki" | "kanto" | "chubu" | "tohoku" | "kyushu" | "hokkaido" | "trunk";
@@ -247,7 +247,7 @@ export const LOCAL_RIVAL_WEIGHT = 0.7;
 // ───────── 其他常數（旋鈕） ─────────
 export const LG = {
   /** 全體貨主需求倍率（平衡旋鈕） */
-  demand: 2.8,
+  demand: 2.8 * VENTURE.capMult * 1.5, // 需求池隨資產上限（vCap）一起放大，滿配的車隊才有貨可載（2026-12-01，見 docs/balance-report.md「滿配實測」）
   /** 往其他區域的需求倍率（平衡旋鈕：遠地需求池小、競爭多） */
   extDemand: 0.4,
   /** 全體運價倍率（平衡旋鈕） */
