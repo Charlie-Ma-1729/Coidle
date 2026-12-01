@@ -28,6 +28,7 @@ import { JointTenderCard } from "./JointTenderCard";
 import { IndustryCard } from "./IndustryCard";
 import { ElectionCard } from "./ElectionCard";
 import { CrossGroupCard } from "./CrossGroupCard";
+import { GuildCard } from "./GuildCard";
 import { RelationCard } from "./RelationCard";
 import { JvCard } from "./JvCard";
 import { GroupMgmtCard } from "./GroupMgmtCard";
@@ -113,6 +114,7 @@ export function GroupHome() {
       <GroupMgmtCard s={s} />
       <JvCard s={s} />
       <CrossGroupCard s={s} />
+      <GuildCard s={s} />
       <FundsCard s={s} />
       <OpenNew s={s} />
     </div>

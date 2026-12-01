@@ -845,6 +845,18 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, `結束／撤回了與「${d.otherName}」的${d.type === "joint" ? "聯合投標" : "事業委託"}`);
     return { deal: d, deals: service.deals.list(mallId) };
   });
+  // ── 業界公會：自願加入、同業排行
+  app.get("/api/malls/:id/world/guild/:kind", async (req) => {
+    const { mallId } = memberOf(req, req.params);
+    return service.guildBoard(mallId, str((req.params as { kind: string }).kind, "kind", 2, 20));
+  });
+  app.post("/api/malls/:id/world/guild", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const on = body(req).on === true;
+    service.setGuild(mallId, on);
+    service.logWorld(mallId, user.display_name, on ? "加入了業界公會" : "退出了業界公會");
+    return { joined: on };
+  });
   app.post("/api/malls/:id/world/alliance/:aid/joint", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
     const out = service.alliances.joint(mallId, aidOf(req.params));

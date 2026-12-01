@@ -39,6 +39,7 @@ export * from "./game/jv";
 export * from "./game/groupReview";
 export * from "./game/election";
 export * from "./game/groupDeals";
+export * from "./game/guild";
 export * from "./game/tender";
 export * from "./game/tender/hooks";
 export * from "./game/tender/joint";

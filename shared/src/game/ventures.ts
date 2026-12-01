@@ -68,6 +68,8 @@ export interface GroupState {
   /** 發包出去的事業間委託（每天從集團庫付款）與待寄出的付款通知。見 groupDeals.ts */
   cmOut?: CmOut[];
   cmOutbox?: CmNote[];
+  /** 加入業界公會（同意公開集團名與事業近 7 日平均日利潤給同業排行）。見 guild.ts */
+  guild?: boolean;
 }
 
 /** 分配制：集團庫存在 */

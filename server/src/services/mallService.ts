@@ -126,6 +126,10 @@ import {
   type RoleId,
   type ServerMessage,
   type SpeedId,
+  type GState,
+  type GuildBoard,
+  guildScore,
+  rankGuild,
 } from "@coidle/shared";
 import { newInviteCode } from "../auth/password";
 import { ensureWorldSalt } from "../sim/deep/salt";
@@ -1968,6 +1972,34 @@ export class MallService {
   /** 世界功能（聯名、貿易、搶客）：測試商場不參與 */
   assertInWorld(mallId: number): void {
     if (this.repo.isSandbox(mallId)) throw new ServiceError(403, "測試商場獨立於世界之外，不能聯名、貿易或搶客");
+  }
+
+  /** 業界公會：加入／退出（同意公開集團名與事業近 7 日平均日利潤） */
+  setGuild(mallId: number, on: boolean): void {
+    this.assertInWorld(mallId);
+    if (!this.sync(mallId).group) throw new ServiceError(400, "要先開設集團");
+    this.mutate(mallId, (s) => {
+      if (!s.group) return;
+      if (on) s.group.guild = true;
+      else delete s.group.guild;
+    });
+  }
+
+  /** 業界公會排行：只讀已存的狀態（不替每座商場補時鐘），只列自願加入的集團 */
+  guildBoard(mallId: number, kind: string): GuildBoard {
+    const mine = this.sync(mallId);
+    const rows: { group: string; venture: string; avgProfit: number; mine?: boolean }[] = [];
+    let members = 0;
+    for (const m of this.repo.allMalls()) {
+      if (m.sandbox) continue;
+      const s = m.id === mallId ? mine : this.load(m.id);
+      if (!s.group?.guild) continue;
+      const sc = guildScore(s.group, s.ventures as Record<string, GState> | undefined, kind);
+      if (!sc) continue;
+      members++;
+      rows.push({ group: s.group.name, venture: sc.venture, avgProfit: sc.avgProfit, ...(m.id === mallId ? { mine: true } : {}) });
+    }
+    return { kind, members, entries: rankGuild(rows), joined: !!mine.group?.guild };
   }
 
   logWorld(mallId: number, actor: string, text: string): void {
