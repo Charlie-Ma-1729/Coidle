@@ -1,7 +1,7 @@
 // 物流深度事業（第 1 期）的全年損益掃描：純函式，直接跑 runLogisticsDay 一年。
 // 用法：npx tsx --tsconfig tsconfig.json server/src/bots/logisticssweep.ts [店數] [等級] [模式 grid|price|risk|cover]
 // 看的是回收天數（開辦費＋資產投資 ÷ 日均淨利）、報價 ×1.2 是否最佳、策略差異與各天氣年份的波動。
-import { summarizeWeatherDay, weatherAt, type GCtx, type GState, type WeatherKind } from "@coidle/shared";
+import { summarizeWeatherDay, ventureRevMult, weatherAt, type GCtx, type GState, type WeatherKind } from "@coidle/shared";
 import { VEHICLE_BY_ID, WAREHOUSE_BY_ID } from "../../../shared/src/game/deep/logistics";
 import { runLogisticsDay } from "../../../shared/src/game/deep/logisticsSim";
 import { TECHS } from "../../../shared/src/game/deep/logisticsTech";
@@ -110,7 +110,7 @@ function runYear(p: Plan, offset = 0): Res {
     const day = start + d;
     const c: GCtx = { day, shops, level, groups: 5000, weather: wx(day) };
     const { day: r } = runLogisticsDay(v, st, { day, c, seed: 12345 + offset, shocks: {}, salt: 77 });
-    const net = r.revenue - r.cost;
+    const net = r.revenue * ventureRevMult("logistics") - r.cost; // 事業收入係數（economy.ts）
     cum += net;
     year += net;
     util += r.m.util ?? 0;

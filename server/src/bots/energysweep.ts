@@ -1,6 +1,7 @@
 // 電力深度事業的平衡掃描（純函式，不需要整座商場）。設計見 docs/venture-energy.md 第 6 節。
 // 用法：npx tsx --tsconfig tsconfig.json server/src/bots/energysweep.ts [種子數=8] [天數=540]
 // 每組配置：先一次付清資本支出（不受資金限制），跑 N 天，看穩定期（後半段）的日淨利、報酬率與回收天數。
+import { ventureRevMult } from "@coidle/shared";
 import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setDispatch, setRoute, energyAssets, ppaSign, bidSet, certSell, maintDo, type EnergyEnv } from "../../../shared/src/game/deep/energyCore";
 import type { BatteryMode, EnergyDeep, GenType, Route } from "../../../shared/src/game/deep/energyTypes";
 import { priceCurves } from "../../../shared/src/game/deep/energyPrice";
@@ -95,10 +96,11 @@ export function run(cfg: Cfg, seed: number, salt: number, days = 540, hook?: (e:
     hook?.(e, env, day);
     const d = energyDaily(e, env, day);
     if (i >= from) {
-      daily.push(d.revenue - d.cashCost);
+      const rev = d.revenue * ventureRevMult("energy"); // 事業收入係數（economy.ts）
+      daily.push(rev - d.cashCost);
       certRev += 0;
-      stable += d.revenue - d.cashCost;
-      revSum += d.revenue;
+      stable += rev - d.cashCost;
+      revSum += rev;
       const out = d.hours.reduce((p, h) => p + h.out, 0);
       outSum += out;
       spotSum += priceCurves(day, env.salt).spot.reduce((p, x) => p + x, 0) / 24;

@@ -114,12 +114,13 @@ describe("電力深度事業（第一期）", () => {
 });
 
 describe("電力平衡（機器人掃描，第一期不變量 3、6）", () => {
-  it("各電源報酬接近（日淨利 ÷ 資本支出在 0.17%–0.30% 之間），回收天數都不低於 330 天", () => {
+  it("各電源報酬接近（含事業收入係數；日淨利 ÷ 資本支出在 0.35%–0.90% 之間），回收天數 110–290 天", () => {
     for (const c of MONO) {
       const r = avg(c, 2, 540);
-      expect(r.roi, c.label).toBeGreaterThan(0.0017);
-      expect(r.roi, c.label).toBeLessThan(0.003);
-      expect(r.payback, c.label).toBeGreaterThan(330);
+      expect(r.roi, c.label).toBeGreaterThan(0.0035);
+      expect(r.roi, c.label).toBeLessThan(0.009);
+      expect(r.payback, c.label).toBeGreaterThan(110);
+      expect(r.payback, c.label).toBeLessThan(290);
     }
   });
   it("放置不是最優：不升級併網、不調度的日淨利 ≤ 認真經營的 70%", () => {

@@ -45,6 +45,14 @@ export const VENTURE = {
   openMult: 2.5,
 } as const;
 
+/**
+ * 各事業的收入係數（2026-12-01，放大後統一調回收期；每日結算的營收乘它，成本不動）。
+ * 目標：起步回收 150–250 遊戲日、起步日利潤約 L5 商場的 10–20%、滿規模約 120–200%。
+ * 要調事業的賺錢速度，優先動這裡，不要動 VENTURE.scale。
+ */
+export const VENTURE_REV: Record<string, number> = { logistics: 0.9, hotel: 2.0, energy: 1.8, ads: 2.0, rail: 2.6, estate: 1.0 };
+export const ventureRevMult = (kind: string): number => VENTURE_REV[kind] ?? 1;
+
 export const vScale = (n: number): number => Math.round(n * VENTURE.scale);
 export const vCap = (n: number): number => Math.max(1, Math.round(n * VENTURE.capMult));
 

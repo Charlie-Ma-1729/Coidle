@@ -4,6 +4,7 @@
 // 看的是：回收天數（開辦費＋追加投資 ÷ 最後一年日均淨利）、住房率、ADR、RevPAR、GOP 率、最大單月虧損。
 // 不含：通用事件（食安、颱風…）、稅（框架另算）、商場側的觀光客加成。
 import type { GCtx, GDay, GState, MallState } from "@coidle/shared";
+import { ventureRevMult } from "@coidle/shared";
 import { calendarDay } from "@coidle/shared";
 import { SITES, SITE_IDS, ROOM_TYPES, TUNE, type HotelDeep, type RoomId, type SiteId } from "../../../shared/src/game/deep/hotelData";
 import { BATHS, LEASE_COST, SITE_SPRINGS, defaultStaff, type BathId, type RoleId } from "../../../shared/src/game/deep/hotelSpa";
@@ -199,7 +200,8 @@ function simulate(site: SiteId, botName: string, years: number, seed: number, le
     const day = START_DAY + i;
     const c: GCtx = { day, shops: 20, level, groups: 5000 };
     const base: GDay = { day, revenue: 0, cost: 0, m: {} };
-    const r = hotelDay(s, v, "hotel", c, base);
+    const r0 = hotelDay(s, v, "hotel", c, base);
+    const r = { ...r0, revenue: Math.round(r0.revenue * ventureRevMult("hotel")) }; // 事業收入係數（economy.ts）
     v.cash = (v.cash ?? 0) + r.revenue - r.cost;
     const cal = calendarDay(day);
     const mk = `${cal.y}-${cal.m}`;

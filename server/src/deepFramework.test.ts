@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { DEEP, GROUP_MIN_REVENUE, STARTER_QUESTS, registerDeep, ventureFx, type DeepModule, type GState, type MallState } from "@coidle/shared";
+import { DEEP, GROUP_MIN_REVENUE, STARTER_QUESTS, registerDeep, ventureFx, ventureRevMult, type DeepModule, type GState, type MallState } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
 import { DEEP_SIM, type DeepSim } from "./sim/deep";
 
@@ -93,7 +93,7 @@ describe("deep venture foundation", () => {
     const a = advanceTo(structuredClone(opened("hotel")), START + 3 * DAY);
     const b = advanceTo(structuredClone(opened("hotel")), START + 3 * DAY);
     expect(vOf(a, "hotel").last!.m.deep).toBe(1);
-    expect(vOf(a, "hotel").last!.revenue).toBe(vOf(plain, "hotel").last!.revenue + 1_000_000);
+    expect(vOf(a, "hotel").last!.revenue).toBeCloseTo(vOf(plain, "hotel").last!.revenue + 1_000_000 * ventureRevMult("hotel"), -1); // 事業收入係數會一起乘
     expect(vOf(a, "hotel").hist).toEqual(vOf(b, "hotel").hist);
   });
 

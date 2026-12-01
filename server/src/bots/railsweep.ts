@@ -3,6 +3,7 @@
 // 看的是：(1) 各種規模／班次／票價的一年淨利與回收天數——要「各組合報酬接近、沒有必選」，線拉太長邊際遞減；
 //         (2) 站前導流契約：協力費 vs 商場多賺的（客流 +x% × 日營收 × 淨利率），不能是必簽；
 //         (3) 班次密度太高／太低都不佔便宜。
+import { ventureRevMult } from "@coidle/shared";
 import { RAIL, RAIL_LINES, VENTURE, SPECS, summarizeWeatherDay, weatherAt, type GCtx, type GState, type WeatherKind } from "@coidle/shared";
 
 const shops = Number(process.argv[2] ?? 20);
@@ -43,8 +44,8 @@ function run(tracks: number, stations: number, trains: number, service: 1 | 2 | 
     const day = START_DAY + d;
     const r = spec.day(v, { day, shops, level, groups: 5000, weather: weatherOf(day) });
     v.last = r;
-    year += r.revenue - r.cost;
-    cum += r.revenue - r.cost;
+    year += r.revenue * ventureRevMult("rail") - r.cost;
+    cum += r.revenue * ventureRevMult("rail") - r.cost;
     if (payback < 0 && cum >= 0) payback = d + 1;
     util += r.m.util!;
     const f = spec.fx?.(v, level)?.stationTraffic ?? 1;
@@ -90,8 +91,8 @@ for (const l of RAIL_LINES) {
   for (let d = 0; d < 365; d++) {
     const r = spec.day(v, { day: START_DAY + d, shops, level, groups: 5000, weather: weatherOf(START_DAY + d) });
     v.last = r;
-    year += r.revenue - r.cost;
-    cum += r.revenue - r.cost;
+    year += r.revenue * ventureRevMult("rail") - r.cost;
+    cum += r.revenue * ventureRevMult("rail") - r.cost;
     if (payback < 0 && cum >= 0) payback = d + 1;
     for (const line of spec.activeLines(v)) v.xp[line] = (v.xp[line] ?? 0) + 1;
   }
