@@ -148,6 +148,7 @@ import { VentureSaleService } from "../world/ventureSale";
 import { TenderRivalService } from "../world/tenderRivals";
 import { GroupDealService } from "../world/groupDeals";
 import { IpoService } from "../world/ipo";
+import { BookService } from "../world/book";
 import { drainRivalNotes } from "../sim/tender";
 import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
@@ -418,6 +419,7 @@ export class MallService {
   readonly tenderRivals: TenderRivalService;
   readonly deals: GroupDealService;
   readonly ipo: IpoService;
+  readonly book: BookService;
   readonly railLines: RailLineService;
   /** 股票市場：玩家用個人錢包買賣虛構集團的股票（和商場無關） */
   readonly market: MarketService;
@@ -551,6 +553,12 @@ export class MallService {
       mallName: (id) => this.mallNameOf(id),
       equityBlocker: (uid) => this.equityBlockerOf(uid),
       outstanding: (id) => this.outstanding(id),
+    });
+    this.book = new BookService(repo, now, {
+      assertEquityMall: (id) => this.assertEquityMall(id),
+      equityBlocker: (uid) => this.equityBlockerOf(uid),
+      mallName: (id) => this.mallNameOf(id),
+      move: (id, from, to, shares) => this.bookMove(id, from, to, shares),
     });
     this.railLines = new RailLineService(
       repo,
@@ -1226,6 +1234,14 @@ export class MallService {
     if (this.repo.walletOf(r.user_id) < r.amount) throw new ServiceError(409, "申請人的錢包已經不夠了");
     this.applyCapital(r.mall_id, r.user_id, r.amount);
     return { mallId: r.mall_id };
+  }
+
+  /** 二級市場成交：股份從賣方移到買方（總股數不變），並處理控制權與大股東離開紀錄 */
+  private bookMove(mallId: number, fromId: number, toId: number, shares: number): void {
+    const total = this.outstanding(mallId);
+    const before = this.controllerOf(mallId);
+    this.moveShares(mallId, fromId, toId, shares, total);
+    this.noteControl(mallId, before);
   }
 
   /** IPO 用：目前的發行價（和注資換股同一個估值）、資格要看的事實、商場落後伺服器多少 tick */

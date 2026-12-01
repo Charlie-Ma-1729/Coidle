@@ -878,6 +878,24 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, "取消了公開發行");
     return { offer: v, offers: service.ipo.historyOf(mallId) };
   });
+  // ── 玩家商場二級市場（限價簿）
+  app.get("/api/book", async (req) => {
+    const user = requireUser(req, repo, now());
+    return { books: service.book.list(user.id) };
+  });
+  app.post("/api/book/:mid/order", async (req) => {
+    const user = requireUser(req, repo, now());
+    const b = body(req);
+    const side = b.side === "sell" ? "sell" : b.side === "buy" ? "buy" : null;
+    if (!side) throw new ServiceError(400, "方向要是買或賣");
+    const v = service.book.place(user.id, Number((req.params as { mid: string }).mid), side, Number(b.shares), Number(b.price));
+    return { book: v, books: service.book.list(user.id) };
+  });
+  app.post("/api/book/orders/:oid/cancel", async (req) => {
+    const user = requireUser(req, repo, now());
+    const v = service.book.cancel(user.id, oidOf(req.params));
+    return { book: v, books: service.book.list(user.id) };
+  });
   // ── 業界公會：自願加入、同業排行
   app.get("/api/malls/:id/world/guild/:kind", async (req) => {
     const { mallId } = memberOf(req, req.params);

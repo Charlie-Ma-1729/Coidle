@@ -572,6 +572,34 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (offer_id, user_id)
   );
   `,
+  // 玩家商場二級市場：限價簿（買單預扣在 reserved，錢包已扣）與成交紀錄
+  `
+  CREATE TABLE book_orders (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mall_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    side TEXT NOT NULL,
+    price REAL NOT NULL,
+    shares INTEGER NOT NULL,
+    remaining INTEGER NOT NULL,
+    reserved INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_book_mall ON book_orders (mall_id, status);
+  CREATE INDEX idx_book_user ON book_orders (user_id, status);
+  CREATE TABLE book_trades (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mall_id INTEGER NOT NULL,
+    price REAL NOT NULL,
+    shares INTEGER NOT NULL,
+    buyer INTEGER NOT NULL,
+    seller INTEGER NOT NULL,
+    fees INTEGER NOT NULL,
+    at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_book_trades_mall ON book_trades (mall_id, id);
+  `,
 ];
 
 export function openDb(path: string): Db {

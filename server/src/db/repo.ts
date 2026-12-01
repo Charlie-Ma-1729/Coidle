@@ -30,6 +30,18 @@ export interface IpoOfferRow {
   fees: number;
   created_by: number;
 }
+export interface BookOrderRow {
+  id: number;
+  mall_id: number;
+  user_id: number;
+  side: "buy" | "sell";
+  price: number;
+  shares: number;
+  remaining: number;
+  reserved: number;
+  status: "open" | "filled" | "cancelled";
+  created_at: number;
+}
 export interface IpoOrderRow {
   offer_id: number;
   user_id: number;
@@ -638,6 +650,51 @@ export class Repo {
   /** 這個人曾經離開過這座商場（含被請出）：算內部人 */
   hasLeftMall(mallId: number, userId: number): boolean {
     return this.db.prepare("SELECT 1 AS x FROM membership_trail WHERE mall_id = ? AND user_id = ?").get(mallId, userId) !== undefined;
+  }
+
+  // ── 玩家商場二級市場（限價簿）
+  /** 這座商場有沒有成功發行過（完成 IPO ＝ 上市，才有二級市場） */
+  lastIpoPrice(mallId: number): number | null {
+    const r = this.db.prepare("SELECT price FROM ipo_offers WHERE mall_id = ? AND status = 'done' ORDER BY id DESC LIMIT 1").get(mallId) as { price: number } | undefined;
+    return r?.price ?? null;
+  }
+  listedMalls(): number[] {
+    return (this.db.prepare("SELECT DISTINCT mall_id FROM ipo_offers WHERE status = 'done' ORDER BY mall_id").all() as { mall_id: number }[]).map((r) => r.mall_id);
+  }
+  bookOpen(mallId: number): BookOrderRow[] {
+    return this.db.prepare("SELECT * FROM book_orders WHERE mall_id = ? AND status = 'open' ORDER BY id").all(mallId) as unknown as BookOrderRow[];
+  }
+  bookOpenOfUser(userId: number): BookOrderRow[] {
+    return this.db.prepare("SELECT * FROM book_orders WHERE user_id = ? AND status = 'open' ORDER BY id").all(userId) as unknown as BookOrderRow[];
+  }
+  bookOrderById(id: number): BookOrderRow | undefined {
+    return this.db.prepare("SELECT * FROM book_orders WHERE id = ?").get(id) as BookOrderRow | undefined;
+  }
+  addBookOrder(o: { mallId: number; userId: number; side: "buy" | "sell"; price: number; shares: number; reserved: number; at: number }): number {
+    const r = this.db
+      .prepare("INSERT INTO book_orders (mall_id, user_id, side, price, shares, remaining, reserved, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)")
+      .run(o.mallId, o.userId, o.side, o.price, o.shares, o.shares, o.reserved, o.at);
+    return Number(r.lastInsertRowid);
+  }
+  updateBookOrder(id: number, remaining: number, reserved: number, status: "open" | "filled" | "cancelled"): void {
+    this.db.prepare("UPDATE book_orders SET remaining = ?, reserved = ?, status = ? WHERE id = ?").run(remaining, reserved, status, id);
+  }
+  addBookTrade(t: { mallId: number; price: number; shares: number; buyer: number; seller: number; fees: number; at: number }): void {
+    this.db.prepare("INSERT INTO book_trades (mall_id, price, shares, buyer, seller, fees, at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(t.mallId, t.price, t.shares, t.buyer, t.seller, t.fees, t.at);
+  }
+  lastBookPrice(mallId: number): number | null {
+    const r = this.db.prepare("SELECT price FROM book_trades WHERE mall_id = ? ORDER BY id DESC LIMIT 1").get(mallId) as { price: number } | undefined;
+    return r?.price ?? null;
+  }
+  bookVolume(mallId: number, since: number): number {
+    return (this.db.prepare("SELECT COALESCE(SUM(shares), 0) AS n FROM book_trades WHERE mall_id = ? AND at >= ?").get(mallId, since) as { n: number }).n;
+  }
+  /** 掛單中的買單預扣合計（守恆測試對帳用） */
+  bookReservedTotal(): number {
+    return (this.db.prepare("SELECT COALESCE(SUM(reserved), 0) AS n FROM book_orders WHERE status = 'open' AND side = 'buy'").get() as { n: number }).n;
+  }
+  bookFeesTotal(): number {
+    return (this.db.prepare("SELECT COALESCE(SUM(fees), 0) AS n FROM book_trades").get() as { n: number }).n;
   }
 
   // ── 個人錢包

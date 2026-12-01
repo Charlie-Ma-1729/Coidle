@@ -1,5 +1,5 @@
 // 玩家商場 IPO（一級市場）的畫面：發行方（管事的人）開檔與取消、投資人認購與撤回。規則見 shared/src/game/ipo.ts、docs/group-ma.md。
-import { IPO, corporateCost, ipoMaxOffered, type IpoOfferView } from "@coidle/shared";
+import { BOOK, IPO, buyReserve, corporateCost, ipoMaxOffered, type BookSide, type BookView, type IpoOfferView } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api";
 import { Btn, Chip } from "./ui";
@@ -123,6 +123,82 @@ export function IpoIssuerBlock(props: { mallId: number; outstanding: number }) {
             {o.status === "done" && ` 配售 ${(o.sold ?? 0).toLocaleString()} 股，募得 ${moneyShort(o.raised ?? 0)}`}
           </div>
         ))}
+    </div>
+  );
+}
+
+/** 上市商場的二級市場：限價單。買單掛出時預扣（股款＋手續費），成交價是掛單價，兩邊各付 0.5% 手續費 */
+export function BookMarketSection(props: { reload?: () => Promise<unknown> }) {
+  const [books, setBooks] = useState<BookView[] | null>(null);
+  const [form, setForm] = useState<Record<number, { side: BookSide; shares: string; price: string }>>({});
+  const load = async () => {
+    try {
+      setBooks((await api.bookList()).books);
+    } catch {
+      setBooks([]);
+    }
+    await props.reload?.();
+  };
+  const { busy, run } = useAction(load);
+  useEffect(() => {
+    void load();
+  }, []);
+  if (!books || books.length === 0) return null;
+  return (
+    <div class="st-sec">
+      <h4>上市商場的股票（玩家之間買賣）</h4>
+      <p class="st-hint">
+        完成過公開發行的商場，股份可以在玩家之間用限價單買賣。限價要在參考價的 ±{Math.round(BOOK.bandPct * 100)}% 內；成交價是先掛的那張單的價格；買賣雙方各付 0.5% 手續費；買單掛出時先預扣。沒有造市者，沒人掛對面的單就不會成交。
+      </p>
+      <div class="st-list">
+        {books.map((b) => {
+          const f = form[b.mallId] ?? { side: "buy" as BookSide, shares: "", price: String(b.ref) };
+          const set = (patch: Partial<typeof f>) => setForm({ ...form, [b.mallId]: { ...f, ...patch } });
+          const n = whole(f.shares);
+          const p = Number(f.price);
+          const need = f.side === "buy" && n >= 1 && p > 0 ? buyReserve(p, n) : 0;
+          return (
+            <div key={b.mallId} class="st-stake">
+              <div class="st-li">
+                <span class="grow">
+                  <b>{b.mallName}</b>
+                  <small>
+                    參考價 {price(b.ref)}{b.last !== null ? `（最近成交 ${price(b.last)}）` : "（IPO 發行價）"}・限價區間 {price(b.bandMin)}–{price(b.bandMax)}・24 小時成交 {b.volume.toLocaleString()} 股
+                  </small>
+                  <small>
+                    買盤 {b.bids.length ? b.bids.slice(0, 3).map((l) => `${price(l.price)}×${l.shares.toLocaleString()}`).join("　") : "—"}　賣盤 {b.asks.length ? b.asks.slice(0, 3).map((l) => `${price(l.price)}×${l.shares.toLocaleString()}`).join("　") : "—"}
+                  </small>
+                  <small>
+                    我持有 {(b.held ?? 0).toLocaleString()} 股{(b.listedForSale ?? 0) > 0 ? `（其中 ${b.listedForSale!.toLocaleString()} 股掛賣中）` : ""}
+                  </small>
+                </span>
+              </div>
+              <div class="row" style={{ gap: "6px", flexWrap: "wrap", marginTop: "4px" }}>
+                <select value={f.side} onChange={(e) => set({ side: (e.target as HTMLSelectElement).value as BookSide })}>
+                  <option value="buy">買</option>
+                  <option value="sell">賣</option>
+                </select>
+                <input type="number" min={1} step={1} placeholder="股數" style={{ width: "90px" }} value={f.shares} onInput={(e) => set({ shares: (e.target as HTMLInputElement).value })} />
+                <input type="number" min={0.01} step={0.01} placeholder="限價" style={{ width: "110px" }} value={f.price} onInput={(e) => set({ price: (e.target as HTMLInputElement).value })} />
+                <span class="small dim">{need > 0 ? `預扣 ${moneyShort(need)}` : ""}</span>
+                <Btn small disabled={busy || n < 1 || !(p > 0)} onClick={() => run(() => api.bookPlace(b.mallId, f.side, n, p), "已掛單")}>
+                  掛單
+                </Btn>
+              </div>
+              {(b.mine ?? []).map((o) => (
+                <div key={o.id} class="row between small" style={{ marginTop: "2px" }}>
+                  <span>
+                    {o.side === "buy" ? "買" : "賣"} {o.remaining.toLocaleString()}／{o.shares.toLocaleString()} 股 @ {price(o.price)}
+                  </span>
+                  <Btn small kind="ghost" disabled={busy} onClick={() => run(() => api.bookCancel(o.id), "已取消")}>
+                    取消
+                  </Btn>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
