@@ -6,6 +6,7 @@ import { GEO_PREFECTURES, type PrefId } from "./geo/prefectures";
 import { railStationsByPref, type RailStationsByPref } from "./estate";
 import { SITES } from "./deep/hotelData";
 import type { GState } from "./ventureKit";
+import { vScale } from "./economy";
 
 export const SYN = {
   /** 旅客套票：同縣每座車站讓休閒客的訂房需求 +1.5%，最多 +9% */
@@ -17,7 +18,7 @@ export const SYN = {
   pkgRailLift: 0.04,
   pkgRailMax: 2,
   /** 車廂看板：廣告事業每面每天付給鐵路的版位租金（¥） */
-  carRent: 2500,
+  carRent: vScale(2500),
 } as const;
 
 const PREF_BY_ZH: Record<string, PrefId> = Object.fromEntries(GEO_PREFECTURES.map((p) => [p.zh, p.id]));
