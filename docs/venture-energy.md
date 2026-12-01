@@ -636,3 +636,7 @@ interface EnergySite {
 
 ### 14.1 Pixi Application 規則（2026-11-30）
 `EnergyMapScene.ts` 建立前 `lifeBegin()`、`init` 後 `lifeEnd(app)`（失敗 catch 裡 `lifeEnd(null)` 再丟出）、離開與 dead 路徑一律 `retireApp(app, true, { children: true })`，不自己 `app.destroy()`。電力頁同時有共用地圖與發電場兩個 Application。驗收（本機測試伺服器＋事業實驗室真實資料）：連續 4 輪「進電力頁→切場址→回集團首頁」、再進電力頁→回商場→回集團→再進電力頁，頁面 `error`／`unhandledrejection` 都沒有，發電場與商場舞台都正常繪製（`docs/img/energy-after-4-switches-desktop.jpg`、`energy-switch-back-to-mall.jpg`）；主控台只有登入前的 401 與 service worker 抓取訊息，與 Pixi 無關。
+
+
+## 2026-12 平衡對照（與全站基準對齊）
+本事業的金額由 `economy.ts` 的 `vScale`／`vCap` 放大（`scale`＝12、`capMult`＝3、`openMult`＝2.5），收入乘 `VENTURE_REV.energy`＝1.8；上文若有舊金額、天數，以 `venture-deep-framework.md`「2026-12 平衡基準」與 `balance-report.md` 文末為準。單場址 ¥2–4.5M/日、回收 128–225 天；多場址疊加 >¥15M/日，由許可／rank／反對聲浪決定到滿配的時間。

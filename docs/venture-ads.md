@@ -662,3 +662,7 @@ npx tsx --tsconfig tsconfig.json server/src/bots/ventsweep3.ts ads 20 6 5000
 - **驗證**（2026-11-29）：用本機測試伺服器（鏡像資料夾、獨立 DB、port 2341）＋ Overseer「事業實驗室」模擬 60 天後，**接真實商場資料**進事業頁，桌面與 677px 寬各截圖，點選看板有反應、console 無錯誤。截圖在 `docs/venture-ads-shots/`：`v2-real-data-desktop-morning-rain.jpg`、`v2-real-data-mobile-677.jpg`（真實資料，M1 階段，早檔雨天）；`v2-demo-desktop-afternoon-full-stage.jpg`、`v2-demo-mobile-677-evening-crowd-event.jpg`（假資料示範頁，M5 全版位，下午與傍晚＋活動日事件）。
 - **誠實的缺點**：真實資料只到 M1（版位少，戶外大看板是空白面板），要看全版位要靠 M5 假資料示範頁；室內一排排小螢幕還是偏密；人物縮半後街上行人細節少；沒有做夜間的霓虹招牌文字（只有光暈）。
 - **框架附帶發現**：677px 寬時事業頁會橫向溢出，是 `VenturePanel` 的報價列（`.row` 內的 INPUT）把版面撐寬；我的場景用 `max-width: calc(100vw - 24px)` 自保，但 `VenturePanel` 本身仍會溢出，需要主對話處理。
+
+
+## 2026-12 平衡對照（與全站基準對齊）
+本事業的金額由 `economy.ts` 的 `vScale`／`vCap` 放大（`scale`＝12、`capMult`＝3、`openMult`＝2.5），收入乘 `VENTURE_REV.ads`＝3.0；上文若有舊金額、天數，以 `venture-deep-framework.md`「2026-12 平衡基準」與 `balance-report.md` 文末為準。Lv8 balanced 約 ¥9.8M／p2-full 約 ¥11.5M/日（預估）、起步回收約 155 天；商場 Lv8（約 d637）才滿版位。

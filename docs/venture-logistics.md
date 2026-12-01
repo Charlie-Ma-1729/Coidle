@@ -677,3 +677,7 @@ export interface Contract { id: string; shipper: string; route: string; perDay: 
 
 ### Pixi Application 生命週期（2026-11-30，依框架文件新規則）
 `LogisticsStage.create` 改成建立前 `lifeBegin()`、`init` 後 `lifeEnd(app)`（失敗 `lifeEnd(null)` 再丟出）、離開與已被丟棄的路徑一律 `retireApp(app, true, { children: true })`，不再自己 `app.destroy()`。物流自己只有這一個 Application；分區地圖用共用 `geomapScene.ts`（它自己 `new Application`，不歸我，需主對話確認有照新規則）。驗收：開著調度室，4 次輪流切分頁並整個事業頁卸載再掛回（同頁有碼頭場景與地圖兩個 Application），主控台沒有 `clear`／TypeError 類錯誤（只有測試頁沒有後端的 502）。**沒在真實的「回集團首頁／回商場」路由上切換**（測試頁沒有路由），只做了掛載／卸載與分頁切換。
+
+
+## 2026-12 平衡對照（與全站基準對齊）
+本事業的金額由 `economy.ts` 的 `vScale`／`vCap` 放大（`scale`＝12、`capMult`＝3、`openMult`＝2.5），收入乘 `VENTURE_REV.logistics`＝0.9；上文若有舊金額、天數，以 `venture-deep-framework.md`「2026-12 平衡基準」與 `balance-report.md` 文末為準。需求池已乘 `capMult×1.5`：Lv8／40 店 14 輛 +¥4.5M、30 輛 +¥8.0M、60 輛 +¥13.8M/日（單調）。

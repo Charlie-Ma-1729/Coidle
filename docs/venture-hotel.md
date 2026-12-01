@@ -836,3 +836,7 @@ docs/venture-hotel.md                                  // 本文件
 - 需要框架改動的項目沿用前面回報（`spec.fx` 觀光加成、`groupTransfer` 的預約金、`foundVenture` 的選址）。
 
 - **Pixi Application 規則（2026-11-30）**：`HotelStage.ts` 改用 `lifeBegin`／`lifeEnd`／`retireApp`，不再自己 `app.destroy()`。驗收：在鏡像資料夾的示範頁連續做 4 輪（館內↔選址分頁、整個場景卸載再掛回），主控台無錯誤、畫布數量維持 1 個、最後仍正常渲染（`pixilife-after-4-switches.jpg`）；沒有走正式伺服器的「集團首頁／商場」真實路由。
+
+
+## 2026-12 平衡對照（與全站基準對齊）
+本事業的金額由 `economy.ts` 的 `vScale`／`vCap` 放大（`scale`＝12、`capMult`＝3、`openMult`＝2.5），收入乘 `VENTURE_REV.hotel`＝2.0；上文若有舊金額、天數，以 `venture-deep-framework.md`「2026-12 平衡基準」與 `balance-report.md` 文末為準。旅館格 2（24 房）約 ¥7–8M/日、回收 116–152 天；滿配需格 5+（72 房，Lv8 上限 48）預估 ¥14M 以上，升格門檻（8,000 晚、評分 4.2）是時間閘門。
