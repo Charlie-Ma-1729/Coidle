@@ -2,6 +2,7 @@
 // 錢：保證金與履約收入走 wallet（事業自己的現金）；履約收入是系統發放的獲利，受「合約金額 ≤ 日營收 30%」
 // 與「毛利 ≤ 日常毛利 × 1.15」限制；罰款與沒收的保證金進系統（不新增進出玩家的路徑）。
 import {
+  ELECTION_TENDER,
   TENDER,
   auditChance,
   checkBid,
@@ -151,6 +152,10 @@ export function tendersDaily(s: MallState, key: string, v: GState, day: number, 
       });
       pushResult(book, { tenderId: tender.id, title: tender.title, day, won: true });
       addLog(s, "event", `🏛️ ${name}：得標！「${tender.issuer.name}」的「${tender.title}」，${tender.period} 天、每日 ${money(bid.price)}（評分 ${op.playerScore}）。`);
+      if (tender.election) {
+        addBrand(s, ELECTION_TENDER.brandBonus); // 選舉案：薄利，但集團品牌 +1
+        addLog(s, "info", `🗳️ 承接選舉相關公共案件，集團品牌 +${ELECTION_TENDER.brandBonus}。`);
+      }
     } else {
       credit(s, v, bid.deposit);
       pushResult(book, { tenderId: tender.id, title: tender.title, day, won: false, winner: op.winner });

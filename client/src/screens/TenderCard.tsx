@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import {
+  ELECTION_TENDER,
   PREFECTURE_NAME,
   TENDER,
   auditChance,
@@ -147,9 +148,10 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
     <div class="card-inner" style={{ border: "1px solid var(--line, #2a3150)", borderRadius: 8, padding: 8 }}>
       <div class="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
         <b class="small">
-          {t.title}　<span class="dim">{t.issuer.name}</span>
+          {t.election ? "🗳️ " : ""}{t.title}　<span class="dim">{t.issuer.name}</span>
         </b>
         <span class="row" style={{ gap: 4 }}>
+          {t.election && <Chip tone="green">選舉案・得標品牌 +{ELECTION_TENDER.brandBonus}</Chip>}
           <Chip tone="dim">{SIZE_LABEL[t.size]}</Chip>
           <Chip tone={err?.startsWith("入札資格") ? "red" : "dim"}>要 {t.minGrade} 級</Chip>
         </span>

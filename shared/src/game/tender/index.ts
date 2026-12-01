@@ -4,6 +4,7 @@
 // 事業出面投標、集團背書（保證金從事業自己的現金出）；標案收入是系統發放的獲利，有上限。
 import { entitiesOfKind } from "../world/entities";
 import { vScale } from "../economy";
+import { noticedOn, type Election } from "../election";
 
 export type TenderGrade = "A" | "B" | "C" | "D";
 export type TenderSize = "S" | "M" | "L";
@@ -138,6 +139,8 @@ export interface Tender {
   /** 總合評価權重（和 = 1） */
   weights: { price: number; quality: number; credit: number };
   rivals: Rival[];
+  /** 選舉案（D2）：對應的選舉 id（`E<投票日>`）；一般標案沒有 */
+  election?: string;
 }
 
 export const WORLD_SEED = 0x7e4d3b1;
@@ -197,7 +200,78 @@ export const isHome = (groupName: string, kind: string): boolean => {
 export const SPECIALIST = { pickPct: 60, qualityBonus: 6 } as const;
 export const sectorOfGroup = (name: string): string => entitiesOfKind("group").find((e) => e.name === name)?.sector ?? "";
 
-/** 某一天新公告的標案（決定性；每個事業最多 TENDER.maxPerKindPerDay 件） */
+/** 挑這份標案的 NPC 對手（2–4 家；本行的集團六成機率優先）。決定性：只看標案種子與事業種類 */
+function pickRivals(sd: number, kind: string): Rival[] {
+  const names = rivalPool();
+  const specialists = entitiesOfKind("group").filter((e) => isHome(e.name, kind)).map((e) => e.name);
+  const nr = 2 + (h32(sd, 6) % 3); // 2–4 家
+  const rivals: Rival[] = [];
+  const used = new Set<string>();
+  for (let r = 0; r < nr && names.length > 0; r++) {
+    const pool = specialists.length > 0 && h32(sd, 50 + r) % 100 < SPECIALIST.pickPct ? specialists : names; // 六成機率從本行的集團挑
+    let name = pool[h32(sd, 10 + r) % pool.length]!;
+    for (let k = 1; used.has(name) && k < 8; k++) name = pool[h32(sd, 10 + r + k * 37) % pool.length]!;
+    for (let k = 1; used.has(name) && k < 8; k++) name = names[h32(sd, 10 + r + k * 53) % names.length]!;
+    used.add(name);
+    rivals.push({
+      name,
+      quality: Math.min(100, Math.round(38 + rnd(sd, 20 + r) * 40) + (isHome(name, kind) ? SPECIALIST.qualityBonus : 0)),
+      priceRatio: round2(0.8 + rnd(sd, 30 + r) * 0.17),
+      credit: Math.round(45 + rnd(sd, 40 + r) * 25),
+    });
+  }
+  return rivals;
+}
+
+/** 選舉管理委員會（D2 選舉案的發案方；不放進 ISSUERS，免得動到一般標案的發案方抽選） */
+export const ELECTION_ISSUERS: Issuer[] = [
+  { id: "iss:ec-osaka", name: "大阪府選挙管理委員会", pref: "osaka" },
+  { id: "iss:ec-hyogo", name: "兵庫県選挙管理委員会", pref: "hyogo" },
+  { id: "iss:ec-kyoto", name: "京都府選挙管理委員会", pref: "kyoto" },
+  { id: "iss:ec-nara", name: "奈良県選挙管理委員会", pref: "nara" },
+  { id: "iss:ec-wakayama", name: "和歌山県選挙管理委員会", pref: "wakayama" },
+];
+/** 選舉案：每場選舉公示當天，四個事業各出一件（預算小、毛利薄，但得標的集團品牌 +1） */
+export const ELECTION_TENDER = { brandBonus: 1 } as const;
+const ELECTION_TYPES: { kind: string; id: string; title: string; size: TenderSize; minGrade: TenderGrade }[] = [
+  { kind: "ads", id: "vote-campaign", title: "投票宣導（請去投票）", size: "M", minGrade: "C" },
+  { kind: "logistics", id: "ballot-transport", title: "投開票所器材與票匭輸送", size: "M", minGrade: "C" },
+  { kind: "hotel", id: "election-lodging", title: "選舉事務人員與開票待機住宿", size: "S", minGrade: "D" },
+  { kind: "energy", id: "polling-backup", title: "投開票所備援電力", size: "S", minGrade: "D" },
+];
+export function electionTenders(day: number, e: Election): Tender[] {
+  const out: Tender[] = [];
+  for (const [i, ty] of ELECTION_TYPES.entries()) {
+    const sd = h32(h32(WORLD_SEED, e.vote), hs(ty.kind) + 7);
+    const issuer = ELECTION_ISSUERS[h32(sd, 1) % ELECTION_ISSUERS.length]!;
+    const range = SIZE_DAILY[ty.size];
+    const budget = roundTo((range[0] + rnd(sd, 2) * (range[1] - range[0])) * e.scale, 1000);
+    const closes = Math.min(day + TENDER.window, e.vote - 1);
+    const period = Math.max(3, e.vote - closes + 2); // 履約要涵蓋投票日與隔天的開票
+    const pw = 0.35;
+    const cw = 0.2;
+    out.push({
+      id: `T${day}-${ty.kind}-9`,
+      kind: ty.kind,
+      typeId: `${ty.kind}:${ty.id}`,
+      title: `${e.short}・${ty.title}`,
+      issuer,
+      size: ty.size,
+      announced: day,
+      closes,
+      period,
+      budget,
+      minGrade: ty.minGrade,
+      weights: { price: pw, credit: cw, quality: round2(1 - pw - cw) },
+      rivals: pickRivals(sd, ty.kind).slice(0, 3),
+      election: e.id,
+    });
+    void i;
+  }
+  return out;
+}
+
+/** 某一天新公告的標案（決定性；每個事業最多 TENDER.maxPerKindPerDay 件，另加當天公示的選舉案） */
 export function announcedOn(day: number): Tender[] {
   const out: Tender[] = [];
   for (const kind of TENDER_KINDS) {
@@ -215,24 +289,7 @@ export function announcedOn(day: number): Tender[] {
       const pw = 0.45 + rnd(sd, 4) * 0.2; // 價格 45–65%
       const cw = 0.1 + rnd(sd, 5) * 0.1; // 信用 10–20%
       const weights = { price: round2(pw), credit: round2(cw), quality: round2(1 - round2(pw) - round2(cw)) };
-      const names = rivalPool();
-      const specialists = entitiesOfKind("group").filter((e) => isHome(e.name, kind)).map((e) => e.name);
-      const nr = 2 + (h32(sd, 6) % 3); // 2–4 家
-      const rivals: Rival[] = [];
-      const used = new Set<string>();
-      for (let r = 0; r < nr && names.length > 0; r++) {
-        const pool = specialists.length > 0 && h32(sd, 50 + r) % 100 < SPECIALIST.pickPct ? specialists : names; // 六成機率從本行的集團挑
-        let name = pool[h32(sd, 10 + r) % pool.length]!;
-        for (let k = 1; used.has(name) && k < 8; k++) name = pool[h32(sd, 10 + r + k * 37) % pool.length]!;
-        for (let k = 1; used.has(name) && k < 8; k++) name = names[h32(sd, 10 + r + k * 53) % names.length]!;
-        used.add(name);
-        rivals.push({
-          name,
-          quality: Math.min(100, Math.round(38 + rnd(sd, 20 + r) * 40) + (isHome(name, kind) ? SPECIALIST.qualityBonus : 0)),
-          priceRatio: round2(0.8 + rnd(sd, 30 + r) * 0.17),
-          credit: Math.round(45 + rnd(sd, 40 + r) * 25),
-        });
-      }
+      const rivals = pickRivals(sd, kind);
       out.push({
         id: `T${day}-${kind}-${i}`,
         kind,
@@ -250,6 +307,7 @@ export function announcedOn(day: number): Tender[] {
       });
     }
   }
+  for (const e of noticedOn(day)) out.push(...electionTenders(day, e));
   return out;
 }
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
