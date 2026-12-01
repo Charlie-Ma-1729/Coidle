@@ -219,4 +219,5 @@
 - **集團間聯合投標**：邀請與回覆走同一張 `group_deals`；雙方各付自己那份保證金，評分用兩邊的品質／信用依出資比例加權（異業 +3），只有領銜方發 `RivalNote`；撤標沒收 20%，開標當天不能撤。路由 `/api/malls/:id/world/deals*`。畫面 `CrossGroupCard.tsx`。
 - **業界公會**（`shared/src/game/guild.ts`、`GuildCard.tsx`、`/api/malls/:id/world/guild*`）：`GroupState.guild`（可選欄位）自願加入，同意公開集團名、事業名與近 7 日平均日利潤；伺服器讀已存狀態（不替他人補時鐘）排行前 10。**純展示，沒有加成、沒有獎金、不新增資金路徑**；共同採購與業界意見投票沒做。
 - 測試：`election.test.ts`、`tenderRivals.test.ts`、`groupDeals.test.ts`、`guild.test.ts`。
-- **還沒做**：NPC 得標與旗下商場名聲的輕微連動；公會共同採購／意見投票；新卡片的瀏覽器截圖（這幾張都是報表卡，沒有 Pixi 場景）。
+- **截圖**（`docs/venture-estate-rail-shots/`，sandbox 商場＋事業實驗室 60 天、桌面寬度）：`group-election-card.jpg`（選舉日程）、`group-crossgroup-card.jpg`（🤝 集團間往來＋業界公會，sandbox 不在世界內，公會「加入」鈕是停用的）、`group-guild-card.jpg`（業界公會）、`tender-rival-row.jpg`（標案卡「🥊 其他玩家集團也投了這份標案」那一行；對手資料是直接寫進測試商場狀態的假資料）。這幾張都是報表卡，沒有 Pixi 場景。
+- **還沒做**：NPC 得標與旗下商場名聲的輕微連動；公會共同採購／意見投票。
