@@ -845,6 +845,39 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, `結束／撤回了與「${d.otherName}」的${d.type === "joint" ? "聯合投標" : "事業委託"}`);
     return { deal: d, deals: service.deals.list(mallId) };
   });
+  // ── 玩家商場 IPO（一級市場）
+  const oidOf = (params: unknown): number => Number((params as { oid: string }).oid);
+  app.get("/api/ipo", async (req) => {
+    const user = requireUser(req, repo, now());
+    return { offers: service.ipo.list(user.id) };
+  });
+  app.post("/api/ipo/:oid/order", async (req) => {
+    const user = requireUser(req, repo, now());
+    const b = body(req);
+    const v = service.ipo.order(user.id, oidOf(req.params), Number(b.shares));
+    return { offer: v, offers: service.ipo.list(user.id) };
+  });
+  app.post("/api/ipo/:oid/withdraw", async (req) => {
+    const user = requireUser(req, repo, now());
+    const v = service.ipo.withdraw(user.id, oidOf(req.params));
+    return { offer: v, offers: service.ipo.list(user.id) };
+  });
+  app.get("/api/malls/:id/world/ipo", async (req) => {
+    const { mallId } = memberOf(req, req.params);
+    return { offers: service.ipo.historyOf(mallId) };
+  });
+  app.post("/api/malls/:id/world/ipo", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const v = service.ipo.open(mallId, user.id, Number(body(req).offered));
+    service.logWorld(mallId, user.display_name, `公開發行新股 ${v.offered.toLocaleString()} 股，每股 ${v.price.toLocaleString()}`);
+    return { offer: v, offers: service.ipo.historyOf(mallId) };
+  });
+  app.post("/api/malls/:id/world/ipo/:oid/cancel", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const v = service.ipo.cancel(mallId, user.id, oidOf(req.params));
+    service.logWorld(mallId, user.display_name, "取消了公開發行");
+    return { offer: v, offers: service.ipo.historyOf(mallId) };
+  });
   // ── 業界公會：自願加入、同業排行
   app.get("/api/malls/:id/world/guild/:kind", async (req) => {
     const { mallId } = memberOf(req, req.params);

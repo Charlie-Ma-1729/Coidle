@@ -257,7 +257,7 @@ export interface StockSummaryView {
 }
 
 /** 錢包流水的種類 */
-export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend";
+export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend" | "ipo_buy" | "ipo_refund";
 
 export const LEDGER_LABEL: Record<LedgerKind, string> = {
   dividend: "收到股利",
@@ -269,6 +269,8 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   stock_buy: "買進股票",
   stock_sell: "賣出股票",
   stock_dividend: "股票配息",
+  ipo_buy: "認購新股（預扣）",
+  ipo_refund: "認購退款",
 };
 
 /** 錢包的一筆流水（正＝進、負＝出） */

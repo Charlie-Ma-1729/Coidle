@@ -5,6 +5,7 @@ import { Btn, Card, Chip, Empty } from "./ui";
 import { moneyShort } from "../format";
 import { errMsg, mallId, mallInfo, openPersonal, toast, user } from "../store";
 import { confirmThen } from "./ConfirmHost";
+import { IpoIssuerBlock } from "./IpoPanels";
 
 const whole = (v: string) => Math.floor(Number(v));
 
@@ -150,6 +151,8 @@ export function EquityCard() {
             ))}
           </div>
         )}
+
+        {isAuthority && view && <IpoIssuerBlock mallId={id} outstanding={view.total} />}
 
         {isAuthority && view && (
           <div class="stack">

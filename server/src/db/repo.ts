@@ -16,6 +16,28 @@ export interface SaleRow {
   done_at: number | null;
 }
 
+export interface IpoOfferRow {
+  id: number;
+  mall_id: number;
+  price: number;
+  offered: number;
+  status: "open" | "done" | "cancelled" | "failed";
+  opened_at: number;
+  closes_at: number;
+  settled_at: number | null;
+  sold: number;
+  raised: number;
+  fees: number;
+  created_by: number;
+}
+export interface IpoOrderRow {
+  offer_id: number;
+  user_id: number;
+  shares: number;
+  reserved: number;
+  created_at: number;
+}
+
 export interface GroupDealRow {
   id: number;
   type: "commission" | "joint";
@@ -573,6 +595,49 @@ export class Repo {
   }
   setLastDividendAt(mallId: number, at: number): void {
     this.db.prepare("UPDATE malls SET last_dividend_at = ? WHERE id = ?").run(at, mallId);
+  }
+
+  // ── 玩家商場 IPO（一級市場）
+  ipoOfferById(id: number): IpoOfferRow | undefined {
+    return this.db.prepare("SELECT * FROM ipo_offers WHERE id = ?").get(id) as IpoOfferRow | undefined;
+  }
+  ipoOffers(where: "open" | "all", mallId?: number): IpoOfferRow[] {
+    const cond = [where === "open" ? "status = 'open'" : "1=1", mallId === undefined ? "1=1" : `mall_id = ${Math.floor(mallId)}`].join(" AND ");
+    return this.db.prepare(`SELECT * FROM ipo_offers WHERE ${cond} ORDER BY id DESC LIMIT 200`).all() as unknown as IpoOfferRow[];
+  }
+  addIpoOffer(o: { mallId: number; price: number; offered: number; openedAt: number; closesAt: number; createdBy: number }): number {
+    const r = this.db
+      .prepare("INSERT INTO ipo_offers (mall_id, price, offered, status, opened_at, closes_at, created_by) VALUES (?, ?, ?, 'open', ?, ?, ?)")
+      .run(o.mallId, o.price, o.offered, o.openedAt, o.closesAt, o.createdBy);
+    return Number(r.lastInsertRowid);
+  }
+  finishIpoOffer(id: number, status: "done" | "cancelled" | "failed", at: number, sold = 0, raised = 0, fees = 0): void {
+    this.db.prepare("UPDATE ipo_offers SET status = ?, settled_at = ?, sold = ?, raised = ?, fees = ? WHERE id = ?").run(status, at, sold, raised, fees, id);
+  }
+  ipoOrdersOf(offerId: number): IpoOrderRow[] {
+    return this.db.prepare("SELECT * FROM ipo_orders WHERE offer_id = ? ORDER BY user_id").all(offerId) as unknown as IpoOrderRow[];
+  }
+  ipoOrder(offerId: number, userId: number): IpoOrderRow | undefined {
+    return this.db.prepare("SELECT * FROM ipo_orders WHERE offer_id = ? AND user_id = ?").get(offerId, userId) as IpoOrderRow | undefined;
+  }
+  setIpoOrder(offerId: number, userId: number, shares: number, reserved: number, at: number): void {
+    this.db
+      .prepare("INSERT INTO ipo_orders (offer_id, user_id, shares, reserved, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(offer_id, user_id) DO UPDATE SET shares = excluded.shares, reserved = excluded.reserved, created_at = excluded.created_at")
+      .run(offerId, userId, shares, reserved, at);
+  }
+  deleteIpoOrder(offerId: number, userId: number): void {
+    this.db.prepare("DELETE FROM ipo_orders WHERE offer_id = ? AND user_id = ?").run(offerId, userId);
+  }
+  lastIpoAt(mallId: number): number {
+    return (this.db.prepare("SELECT COALESCE(MAX(opened_at), 0) AS t FROM ipo_offers WHERE mall_id = ? AND status IN ('open','done')").get(mallId) as { t: number }).t;
+  }
+  /** 還在認購中的預扣金額合計（守恆測試與管理室對帳用） */
+  ipoReservedTotal(): number {
+    return (this.db.prepare("SELECT COALESCE(SUM(o.reserved), 0) AS n FROM ipo_orders o JOIN ipo_offers f ON f.id = o.offer_id WHERE f.status = 'open'").get() as { n: number }).n;
+  }
+  /** 這個人曾經離開過這座商場（含被請出）：算內部人 */
+  hasLeftMall(mallId: number, userId: number): boolean {
+    return this.db.prepare("SELECT 1 AS x FROM membership_trail WHERE mall_id = ? AND user_id = ?").get(mallId, userId) !== undefined;
   }
 
   // ── 個人錢包

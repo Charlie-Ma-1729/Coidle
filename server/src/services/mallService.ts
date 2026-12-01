@@ -128,6 +128,7 @@ import {
   type SpeedId,
   type GState,
   type GuildBoard,
+  type IpoFacts,
   guildScore,
   rankGuild,
 } from "@coidle/shared";
@@ -146,6 +147,7 @@ import { JvService } from "../world/jv";
 import { VentureSaleService } from "../world/ventureSale";
 import { TenderRivalService } from "../world/tenderRivals";
 import { GroupDealService } from "../world/groupDeals";
+import { IpoService } from "../world/ipo";
 import { drainRivalNotes } from "../sim/tender";
 import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
@@ -415,6 +417,7 @@ export class MallService {
   readonly sales: VentureSaleService;
   readonly tenderRivals: TenderRivalService;
   readonly deals: GroupDealService;
+  readonly ipo: IpoService;
   readonly railLines: RailLineService;
   /** 股票市場：玩家用個人錢包買賣虛構集團的股票（和商場無關） */
   readonly market: MarketService;
@@ -539,6 +542,16 @@ export class MallService {
       this.tenderRivals,
       () => dayOfTick(this.serverTick()),
     );
+    this.ipo = new IpoService(repo, now, {
+      assertEquityMall: (id) => this.assertEquityMall(id),
+      assertAuthority: (id, uid, what) => this.assertAuthority(id, uid, what),
+      assertCanInteract: (id) => this.assertCanInteract(id),
+      quote: (id) => this.ipoQuote(id),
+      issue: (id, buyers) => this.ipoIssue(id, buyers),
+      mallName: (id) => this.mallNameOf(id),
+      equityBlocker: (uid) => this.equityBlockerOf(uid),
+      outstanding: (id) => this.outstanding(id),
+    });
     this.railLines = new RailLineService(
       repo,
       now,
@@ -1213,6 +1226,48 @@ export class MallService {
     if (this.repo.walletOf(r.user_id) < r.amount) throw new ServiceError(409, "申請人的錢包已經不夠了");
     this.applyCapital(r.mall_id, r.user_id, r.amount);
     return { mallId: r.mall_id };
+  }
+
+  /** IPO 用：目前的發行價（和注資換股同一個估值）、資格要看的事實、商場落後伺服器多少 tick */
+  private ipoQuote(mallId: number): { price: number; outstanding: number; facts: IpoFacts; lagTicks: number } {
+    const st = this.sync(mallId);
+    const outstanding = this.outstanding(mallId);
+    const price = Math.round(issuePrice(this.entryValueOf(mallId, st), outstanding) * 100) / 100;
+    const recent = st.reports.slice(-7);
+    return {
+      price,
+      outstanding,
+      facts: { level: st.level, totalRevenue: st.totalRevenue ?? 0, profitDays: recent.filter((r) => r.profit > 0).length, outstanding },
+      lagTicks: Math.max(0, this.serverTick() - st.tick),
+    };
+  }
+
+  /**
+   * IPO 配售：把股款記進商場現金、股份記給投資人（先用庫藏股、不夠再發新股）。錢包已在認購時預扣，這裡不動錢包。
+   * 呼叫端（IpoService）在同一個資料庫交易內處理退款與認購單。
+   */
+  private ipoIssue(mallId: number, buyers: { userId: number; shares: number; cost: number }[]): void {
+    const shares = buyers.reduce((a, b) => a + b.shares, 0);
+    const cost = buyers.reduce((a, b) => a + b.cost, 0);
+    if (shares < 1) return;
+    const issuedTotal = this.repo.totalSharesOf(mallId);
+    const total = this.outstanding(mallId);
+    const treasury = this.repo.treasuryOf(mallId);
+    const fromTreasury = Math.min(treasury, shares);
+    const issued = shares - fromTreasury;
+    if (issuedTotal + issued > MAX_TOTAL_SHARES) throw new ServiceError(409, "這座商場的股數已達上限，不能再發新股");
+    const before = this.controllerOf(mallId);
+    const holders = this.repo.holdingsOfMall(mallId);
+    this.mutate(mallId, (s) => {
+      s.funds += cost;
+    });
+    this.repo.setTreasury(mallId, treasury - fromTreasury);
+    this.repo.setTotalShares(mallId, issuedTotal + issued);
+    for (const b of buyers) this.repo.setShares(mallId, b.userId, this.repo.sharesOf(mallId, b.userId) + b.shares);
+    const buyerIds = new Set(buyers.map((b) => b.userId));
+    for (const h of holders) if (!buyerIds.has(h.userId)) this.trailIfDropped(mallId, h.userId, h.shares, h.shares, total, total + shares);
+    this.logActivity(mallId, "IPO", `公開發行完成：${buyers.length} 位投資人認購 ${shares.toLocaleString()} 股，募得 ${cost.toLocaleString()}（其中新發 ${issued.toLocaleString()} 股）`);
+    this.noteControl(mallId, before);
   }
 
   /** 成交：先賣庫藏股、不夠再發新股；價格是成交當下的帳面價值每股（原股東被稀釋，但每股帳面價值不變） */
@@ -2070,6 +2125,7 @@ export class MallService {
       this.jv.tick();
       this.sales.tick();
       this.deals.tick();
+      this.ipo.tick();
       this.npcActor.tick();
     } catch (e) {
       console.error("world tick failed", e);

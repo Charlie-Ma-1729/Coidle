@@ -546,6 +546,32 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX idx_gdeal_from ON group_deals (from_mall, status);
   CREATE INDEX idx_gdeal_to ON group_deals (to_mall, status);
   `,
+  // 玩家商場 IPO（一級市場）：認購期間的發行與認購單。錢包預扣在這裡的 reserved，結算時一次進商場／退回／手續費離開遊戲
+  `
+  CREATE TABLE ipo_offers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mall_id INTEGER NOT NULL,
+    price REAL NOT NULL,
+    offered INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    opened_at INTEGER NOT NULL,
+    closes_at INTEGER NOT NULL,
+    settled_at INTEGER,
+    sold INTEGER NOT NULL DEFAULT 0,
+    raised INTEGER NOT NULL DEFAULT 0,
+    fees INTEGER NOT NULL DEFAULT 0,
+    created_by INTEGER NOT NULL
+  );
+  CREATE INDEX idx_ipo_mall ON ipo_offers (mall_id, status);
+  CREATE TABLE ipo_orders (
+    offer_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    shares INTEGER NOT NULL,
+    reserved INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (offer_id, user_id)
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {
