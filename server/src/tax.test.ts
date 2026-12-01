@@ -195,6 +195,20 @@ describe("paying", () => {
     expect(s.funds).toBe(-500_000);
   });
 
+  it("payBill: pays a not-yet-due bill early, rejects when short of cash or unknown", () => {
+    let s = mk();
+    s.tax.bills.push({ uid: "tx902", kind: "property", label: "提前繳測試", amount: 2_000_000, createdTick: s.tick, dueTick: s.tick + 20 * TICKS_PER_DAY, paid: 0, lateFee: 0 });
+    s.funds = 1_000_000;
+    expect(() => apply(s, { type: "payBill", uid: "tx902" })).toThrow("資金不足");
+    expect(() => apply(s, { type: "payBill", uid: "nope" })).toThrow("找不到");
+    s.funds = 5_000_000;
+    s = apply(s, { type: "payBill", uid: "tx902" });
+    expect(s.funds).toBe(3_000_000);
+    expect(s.tax.bills.some((b) => b.uid === "tx902")).toBe(false);
+    expect(s.tax.history[0]).toMatchObject({ kind: "property", amount: 2_000_000, late: false });
+    expect(s.tax.totalPaid.property).toBe(2_000_000);
+  });
+
   it("a consumption-tax refund (input > output) pays the mall", () => {
     let s = mk();
     s.tax.quarter = { outputTax: 0, inputTax: 1e9 };

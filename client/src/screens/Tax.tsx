@@ -17,10 +17,10 @@ import {
   timeInfo,
   type PublicMallState,
 } from "@coidle/shared";
-import { Card, Chip, Empty } from "../components/ui";
+import { Btn, Card, Chip, Empty } from "../components/ui";
 import { dateText, gameDeadline, money, moneyShort, pct } from "../format";
 import { categoryIcon } from "../icons";
-import { state } from "../store";
+import { run, state } from "../store";
 
 const DAY30 = 30 * 288;
 
@@ -54,7 +54,7 @@ function Summary({ s }: { s: PublicMallState }) {
 function Bills({ s }: { s: PublicMallState }) {
   const bills = s.tax.bills.slice().sort((a, b) => a.dueTick - b.dueTick);
   return (
-    <Card title="🧾 待繳帳單" right={<span class="small dim">到期自動扣款，不用手動處理</span>}>
+    <Card title="🧾 待繳帳單" right={<span class="small dim">到期自動扣款，也可以提前繳清</span>}>
       {bills.length === 0 ? (
         <Empty>目前沒有待繳的帳單。稅金與保險會在每月 1 日、每季與決算時開立。</Empty>
       ) : (
@@ -71,6 +71,9 @@ function Bills({ s }: { s: PublicMallState }) {
                     {OBLIGATION_NAMES[b.kind].icon} {b.label}：<b>{money(billOutstanding(b))}</b>
                     <span class="small dim">（{dateText(b.dueTick)}到期{b.lateFee > 0 ? `，含延滯稅 ${money(b.lateFee)}` : ""}）</span>
                   </span>
+                  <Btn small disabled={s.funds < billOutstanding(b)} onClick={() => run({ type: "payBill", uid: b.uid }, "已繳清")}>
+                    提前繳清
+                  </Btn>
                 </li>
               );
             })}

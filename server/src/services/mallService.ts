@@ -115,7 +115,7 @@ import {
   hoursRangeLabel,
   presetOfSpeed,
   speedPreset,
-  tickAt,
+  tickAt,
   type NotifyAlert,
   type MallState,
   type ServerClock,
@@ -263,6 +263,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 還了一筆貸款`;
     case "setBizInsurance":
       return `${actor} 調整了營業中斷險`;
+    case "payBill":
+      return `${actor} 提前繳了一筆稅金／帳單`;
     case "setSupplyPrefs":
       return `${actor} 調整了供應商的自動備援${cmd.backup ? "與首選備用供應商" : ""}設定`;
     case "rivalIntel":

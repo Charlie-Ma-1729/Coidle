@@ -62,6 +62,7 @@ import { regularAction } from "./regulars";
 import { rivalCounter, rivalIntel, rivalPact } from "./rivals";
 import { cancelContract, chooseSupplier, signContract } from "./suppliers";
 import { isForcedLease, repayLoan, restructureBlock, setBizInsurance, takeLoan } from "./finance";
+import { payBillNow } from "./tax";
 import { rngForTick } from "./rng";
 import { bump, checkStarters, contribute, guessPlace, trackActor, type Actor } from "./meta";
 import { counterTenant, declineTenant, inviteTenant, resolveRenewal, signTenant, terminateLease, vacate } from "./leasing";
@@ -815,7 +816,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
     }
 
     case "inviteTenant": {
-      const r = inviteTenant(s, String(cmd.category));
+      const r = inviteTenant(s, String(cmd.category), cmd.span);
       if (!r.ok) return err(r.error);
       break;
     }
@@ -872,6 +873,12 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
 
     case "setBizInsurance": {
       const r = setBizInsurance(s, cmd.level);
+      if (!r.ok) return err(r.error);
+      break;
+    }
+
+    case "payBill": {
+      const r = payBillNow(s, cmd.uid);
       if (!r.ok) return err(r.error);
       break;
     }

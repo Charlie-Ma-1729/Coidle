@@ -122,7 +122,7 @@ export type Command =
   | { type: "resolveRenewal"; uid: string; action: "renew" | "raise" | "release" }
   | { type: "terminateLease"; shopId: string }
   /** 主動招商：付洽談費，邀請某業態的品牌來談（約 1.5 遊戲日後變成候選品牌） */
-  | { type: "inviteTenant"; category: string }
+  | { type: "inviteTenant"; category: string; /** 店面大小（2＝大店；沒有＝1 格） */ span?: 1 | 2 | 4 }
   /** 團隊事件：認領一項任務（需要不同隊員各自認領；身分由伺服器填入） */
   | { type: "contribute"; taskId: string }
   /** 猜猜這座商場像是哪裡（只留含蓄線索，答案以雜湊比對） */
@@ -133,4 +133,6 @@ export type Command =
   /** 還款：指定哪一筆（loanId）與金額；沒給金額＝還清那一筆 */
   | { type: "repayLoan"; loanId: string; amount?: number }
   /** 營業中斷險：0＝退保 */
-  | { type: "setBizInsurance"; level: number };
+  | { type: "setBizInsurance"; level: number }
+  /** 提前手動繳清一張稅金／保險帳單（uid＝Obligation.uid），不用等扣款日 */
+  | { type: "payBill"; uid: string };

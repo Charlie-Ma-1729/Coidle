@@ -173,6 +173,21 @@ export function settleBills(s: MallState): void {
   if (overdue) s.inspections.compliance = Math.max(0, s.inspections.compliance - 1.5);
 }
 
+/** 玩家手動提前繳清一張帳單（含已累積的延滯稅）；資金不足就不動，避免半繳又把帳弄亂 */
+export function payBillNow(s: MallState, uid: string): { ok: true } | { ok: false; error: string } {
+  const b = s.tax.bills.find((x) => x.uid === uid);
+  if (!b) return { ok: false, error: "找不到這張帳單（可能已經繳過了）" };
+  const owe = billOutstanding(b);
+  if (owe <= 0) return { ok: false, error: "這張帳單已經繳清" };
+  if (Math.floor(s.funds) < owe) return { ok: false, error: `資金不足：要 ${money(owe)}，帳上只有 ${money(Math.max(0, Math.floor(s.funds)))}` };
+  s.funds -= owe;
+  b.paid += owe;
+  record(s, b.kind, b.label, b.paid, s.tick > b.dueTick + TICKS_PER_DAY);
+  note(s, `${OBLIGATION_NAMES[b.kind].icon} 已提前繳納：${b.label} ${money(b.paid)}`);
+  s.tax.bills = s.tax.bills.filter((x) => x.uid !== b.uid);
+  return { ok: true };
+}
+
 /** 已經辦理但還沒繳的稅，加上預估 30 天內到期的金額（給介面提醒「現金夠不夠」用） */
 export function upcomingCash(s: MallState, ticks = 30 * TICKS_PER_DAY): number {
   return s.tax.bills.filter((b) => b.dueTick <= s.tick + ticks).reduce((a, b) => a + billOutstanding(b), 0);
