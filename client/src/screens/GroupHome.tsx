@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
   ALL_VENTURE_DEFS,
   EXTRA_MIN_LEVEL,
@@ -19,8 +19,10 @@ import {
   type StaffingState,
 } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../components/ui";
+import { api } from "../api";
+import { IpoIssuerBlock } from "../components/IpoPanels";
 import { money } from "../format";
-import { groupPage, leaveMall, run, state } from "../store";
+import { groupPage, leaveMall, mallId, mallInfo, run, state, user } from "../store";
 import { Staffing } from "./Group";
 import { VenturePanel } from "./VenturePanel";
 import { TenderSummary } from "./TenderCard";
@@ -116,8 +118,29 @@ export function GroupHome() {
       <CrossGroupCard s={s} />
       <GuildCard s={s} />
       <FundsCard s={s} />
+      <IpoCard />
       <OpenNew s={s} />
     </div>
+  );
+}
+
+/** 公開發行（IPO）：上市的是集團，所以入口在集團首頁；只有管事的人（掌權者，沒有就是店主）看得到 */
+export function IpoCard() {
+  const id = mallId.value;
+  const info = mallInfo.value;
+  const me = user.value;
+  const [total, setTotal] = useState<number | null>(null);
+  useEffect(() => {
+    if (id === null) return;
+    api.holdings(id).then((v) => setTotal(v.total)).catch(() => setTotal(null));
+  }, [id]);
+  const mine = info?.members.find((m) => m.userId === me?.id);
+  const isAuthority = info?.members.some((m) => m.isController) ? !!mine?.isController : !!mine?.isOwner;
+  if (id === null || !isAuthority || total === null) return null;
+  return (
+    <Card title="📈 公開發行（IPO）">
+      <IpoIssuerBlock mallId={id} outstanding={total} />
+    </Card>
   );
 }
 
