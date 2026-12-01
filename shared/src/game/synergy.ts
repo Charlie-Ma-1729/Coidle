@@ -6,7 +6,6 @@ import { GEO_PREFECTURES, type PrefId } from "./geo/prefectures";
 import { railStationsByPref, type RailStationsByPref } from "./estate";
 import { SITES } from "./deep/hotelData";
 import type { GState } from "./ventureKit";
-import { vScale } from "./economy";
 
 export const SYN = {
   /** 旅客套票：同縣每座車站讓休閒客的訂房需求 +1.5%，最多 +9% */
@@ -17,8 +16,8 @@ export const SYN = {
   /** 鐵路的休閒載客：每間有開套票的同縣飯店 +4%，最多算 2 間 */
   pkgRailLift: 0.04,
   pkgRailMax: 2,
-  /** 車廂看板：廣告事業每面每天付給鐵路的版位租金（¥） */
-  carRent: vScale(2500),
+  /** 車廂看板：廣告事業付給鐵路的版位租金＝每面「名目廣告收入」（曝光×CPM）的 20%；曝光少（載客少）就付得少，不會讓小線的看板變成虧本生意 */
+  carRentRate: 0.2,
 } as const;
 
 const PREF_BY_ZH: Record<string, PrefId> = Object.fromEntries(GEO_PREFECTURES.map((p) => [p.zh, p.id]));

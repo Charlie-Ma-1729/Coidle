@@ -183,7 +183,7 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
             </div>
           </div>
           <p class="small dim">
-            同集團的廣告事業可以租你的電車車廂掛看板，每面每天付 {money(SYN.carRent)}；同縣的飯店開了旅客套票，你的行楽客會多 {Math.round(SYN.pkgRailLift * 100)}%（最多算 {SYN.pkgRailMax} 間），飯店把休閒客房費的 {Math.round(SYN.pkgFeeRate * 100)}% 分給你。電車上的廣告色塊與月台的套票旗就是這兩項合作。
+            同集團的廣告事業可以租你的電車車廂掛看板，付你每面「名目廣告收入」的 {Math.round(SYN.carRentRate * 100)}%（載客越多越多）；同縣的飯店開了旅客套票，你的行楽客會多 {Math.round(SYN.pkgRailLift * 100)}%（最多算 {SYN.pkgRailMax} 間），飯店把休閒客房費的 {Math.round(SYN.pkgFeeRate * 100)}% 分給你。電車上的廣告色塊與月台的套票旗就是這兩項合作。
           </p>
         </div>
       </Card>

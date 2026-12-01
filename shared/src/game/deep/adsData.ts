@@ -56,7 +56,7 @@ export const PLACEMENTS: AdsPlacement[] = [
   { id: "entrance", name: "入口大型 LED 牆", icon: "🏙️", cost: vScale(4_500_000), viewRate: 0.7, cpm: vScale(3400), noise: 1.5, opMult: 1.6, stage: 4, outdoor: true, hint: "形象向；落雨曝光較低" },
   { id: "atrium", name: "中庭巨幕", icon: "🎞️", cost: vScale(6_000_000), viewRate: 0.55, cpm: vScale(3800), noise: 2, opMult: 1.6, stage: 4, hint: "活動直播檔；陳情風險高" },
   { id: "arcade", name: "老街拱廊看板", icon: "🏮", cost: vScale(2_800_000), viewRate: 0.4, cpm: vScale(3000), noise: 0.8, opMult: 1.1, stage: 5, outdoor: true, hint: "昭和復古風，需要屋外廣告物許可" },
-  { id: "railcar", name: "車廂看板", icon: "🚃", cost: vScale(1_200_000), viewRate: 0.35, cpm: vScale(2600), noise: 0, opMult: 0.8, stage: 3, hint: "跟同集團的私鐵租車廂吊環與車門上方版位：曝光吃私鐵載客量，每面每天付鐵路租金；沒有私鐵（或沒通車）就沒有曝光" },
+  { id: "railcar", name: "車廂看板", icon: "🚃", cost: vScale(1_200_000), viewRate: 0.35, cpm: vScale(2600), noise: 0, opMult: 0.1, stage: 3, hint: "跟同集團的私鐵租車廂吊環與車門上方版位：曝光吃私鐵載客量，每面每天付鐵路租金；沒有私鐵（或沒通車）就沒有曝光" },
   { id: "street", name: "街頭屋外巨幕", icon: "🌆", cost: vScale(8_000_000), viewRate: 0.5, cpm: vScale(2200), noise: 3, opMult: 1.6, stage: 5, outdoor: true, hint: "吃路人流量，不吃商場客組；風險最高" },
 ];
 export const PLACEMENT_BY_ID: Record<string, AdsPlacement> = Object.fromEntries(PLACEMENTS.map((p) => [p.id, p]));

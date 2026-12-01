@@ -435,7 +435,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
   const noise = totalNoise(a, v.assets);
   const opCost = PLACEMENTS.reduce((t, p) => t + boardCount(a, v.assets, p.id) * ADS_TUNE.opCost * p.opMult, 0) * fx.opCost;
   const carBoards = riders > 0 ? boardCount(a, v.assets, "railcar") : 0;
-  const carRent = carBoards > 0 ? payRail(s, "ads", carBoards * SYN.carRent) : 0; // 車廂看板租金：付給同集團私鐵（鐵路下次結算入帳）
+  const carRent = carBoards > 0 ? payRail(s, "ads", carBoards * (boardImpressions(PLACEMENT_BY_ID.railcar!, groups, passers, riders) / 1000) * PLACEMENT_BY_ID.railcar!.cpm * ADS_TUNE.cpmScale * SYN.carRentRate) : 0; // 車廂看板租金：付給同集團私鐵（鐵路下次結算入帳）
   a.railPaid = (a.railPaid ?? 0) + carRent;
   const cost = opCost + carRent + (v.assets.studio ?? 0) * ADS_TUNE.studioCost + multiLineFee(activeLines, gross);
 
