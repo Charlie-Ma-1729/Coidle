@@ -169,55 +169,11 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "a_promo10", icon: "📣", name: "活動名人", desc: "累計辦 10 場優惠活動", reward: 300_000, check: (s) => tally(s, "promos") >= 10 },
   { id: "a_team", icon: "🧑‍🤝‍🧑", name: "大家一起來", desc: "完成一次團隊事件", reward: 500_000, check: (s) => tally(s, "teamDone") >= 1 },
   { id: "a_goals", icon: "🎯", name: "目標達人", desc: "累計達成 30 個目標", reward: 500_000, check: (s) => tally(s, "goalsDone") >= 30 },
-  { id: "a_clues10", icon: "🔎", name: "留心的人", desc: "收集 10 則線索", reward: 100_000, secret: true, check: (s) => Object.keys(s.meta.clues).length >= 10 },
-  { id: "a_place", icon: "🗺️", name: "我知道這是哪裡", desc: "猜出這座商場的所在地", reward: 3_000_000, title: "在地通", secret: true, check: (s) => s.meta.placeSolved },
+  { id: "a_clues10", icon: "🔎", name: "留心的人", desc: "收集 10 則線索（線索收集已於 7.5j 移除，已解鎖的保留）", reward: 100_000, secret: true, check: () => false },
+  { id: "a_place", icon: "🗺️", name: "我知道這是哪裡", desc: "猜出這座商場的所在地（猜地點已於 7.5j 移除，已解鎖的保留）", reward: 3_000_000, title: "在地通", secret: true, check: () => false },
+  { id: "a_station", icon: "🚉", name: "站前開張", desc: "選定商場所在的車站", reward: 200_000, check: (s) => !!s.site },
 ];
 export const ACHIEVEMENT_BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a])) as Record<string, AchievementDef>;
-
-// ───────── 線索收集（含蓄地提示這座商場在哪裡） ─────────
-export interface ClueDef {
-  id: string;
-  icon: string;
-  text: string;
-  /** 發現的條件 */
-  when: (s: MallState) => boolean;
-}
-const seen = (s: MallState, id: string) => (s.meta.seen[id] ?? 0) > 0;
-const has = (s: MallState, c: string) => s.shops.some((x) => x.category === c);
-const regAff = (s: MallState, id: string, a: number) => (s.regulars.find((r) => r.id === id)?.affinity ?? 0) >= a;
-
-export const CLUES: ClueDef[] = [
-  { id: "c_sauce", icon: "🍢", text: "串炸店的牆上貼著一張老舊的告示：「沾醬，只能沾一次。」客人們都很自覺。", when: (s) => has(s, "kushikatsu") },
-  { id: "c_tako", icon: "🐙", text: "章魚燒師傅說：「我們這一帶，家家戶戶都有一個章魚燒鐵板，就像別的地方有電鍋。」", when: (s) => has(s, "takoyaki") },
-  { id: "c_aunt", icon: "🗣️", text: "阿富叔說話時總愛在句尾加一句「なんでやねん」，連觀光客都學會了。", when: (s) => regAff(s, "afu", 30) },
-  { id: "c_tower", icon: "🗼", text: "夜裡從屋頂往對面看，老街那頭有一座會變換顏色的高塔，據說明天的天氣就藏在顏色裡。", when: (s) => seen(s, "tower_lights") },
-  { id: "c_baseball", icon: "⚾", text: "球隊贏球的晚上，整條街的人會一起唱同一首歌，唱到嗓子啞掉。", when: (s) => seen(s, "team_win") },
-  { id: "c_airport", icon: "✈️", text: "站前的電車線有一班直通機場，班機一誤點，月台就擠滿了拖著行李箱的旅客。", when: (s) => seen(s, "airport_chaos") },
-  { id: "c_festival", icon: "🥁", text: "夏天有一場以河為舞台的大祭典，鼓聲能傳好幾條街，船上的燈籠像一串星星。", when: (s) => seen(s, "summer_festival") },
-  { id: "c_rain", icon: "☔", text: "梅雨季的雨像是永遠下不完，老街的阿嬤說：「這時候最適合在店裡吃熱呼呼的炸物。」", when: (s) => seen(s, "rainy_season") },
-  { id: "c_zoo", icon: "🦁", text: "週末的家庭客裡，常有人說「剛從動物園出來」，孩子們手上還拿著獅子的氣球。", when: (s) => (s.meta.tally.groups ?? 0) >= 30_000 && s.level >= 2 },
-  { id: "c_shopping", icon: "🔌", text: "往北走一段，有條專賣電器與動漫周邊的老街，假日滿滿都是打扮成角色的年輕人。", when: (s) => seen(s, "z_cul_cosplay") || has(s, "electronics") },
-  { id: "c_view", icon: "🏙️", text: "展望台往南看是一座像是被切開的高樓，往北看是一座老塔，兩座塔之間就是這座商場。", when: (s) => has(s, "observatory") },
-  { id: "c_izakaya", icon: "🍶", text: "老街的立飲酒館傍晚就擠滿了人，大家站著喝、站著聊，一杯酒的價錢便宜得讓人不好意思。", when: (s) => has(s, "izakaya") || s.level >= 6 },
-  { id: "c_fugu", icon: "🐡", text: "景觀餐廳的主廚說，最有名的冬季料理，是一種要有執照才能處理的河中怪魚。", when: (s) => has(s, "fine_dining") || has(s, "sushi") },
-  { id: "c_neon", icon: "💡", text: "老街的霓虹招牌亮起時，每一塊都是手工彎出來的：一隻巨大的螃蟹、一個笑得很開的廚師。", when: (s) => (s.meta.tally.groups ?? 0) >= 10_000 },
-  { id: "c_showa", icon: "📻", text: "「昭和」是這裡的口頭禪：老店、老味道、老朋友。商場的人說，我們是來跟昭和做鄰居的。", when: (s) => s.workshop.discovered.includes("rc_r_showa") || regAff(s, "obaa", 30) },
-  { id: "c_community", icon: "🏘️", text: "這一帶住著很多辛苦工作了一輩子的人。老街的互助會長說：「歡迎來，但請記得，這裡是大家的家。」", when: (s) => (s.meta.tally.tenants ?? 0) >= 1 || s.level >= 4 },
-  { id: "c_year", icon: "🎍", text: "跨年時，老街的小廟前會排起長長的隊伍，人們雙手合十，一起迎接新的一年。", when: (s) => seen(s, "year_end_countdown") || seen(s, "z_plaza_fireworks") },
-  { id: "c_bank", icon: "🏦", text: "財務部的人說：消費稅、法人稅、固定資產稅，什麼都有，連 8% 和 10% 的差別都得記住。", when: (s) => Object.values(s.tax.totalPaid).some((v) => v > 0) },
-  { id: "c_zones", icon: "🚉", text: "車站的出口標示有三種語言，其中一種是你每天都在聽的關西腔。", when: (s) => s.level >= 3 },
-  { id: "c_map", icon: "🗺️", text: "有位旅客把你們的商場標在地圖上，說：「就在那座塔的腳下，過了鐵道就是。」", when: (s) => (s.meta.clues ? Object.keys(s.meta.clues).length >= 8 : false) },
-];
-export const CLUE_BY_ID = Object.fromEntries(CLUES.map((c) => [c.id, c])) as Record<string, ClueDef>;
-
-/** 猜地點：只比對雜湊，程式碼裡不放答案本身 */
-export const PLACE_HASHES = ["d67516287c898a6a71ade603", "e90f378f774e50f65f52ad89", "3012ba4c52f98a6aaaf05afd", "5b9d76a77efc434f02ee3094", "2fbd5f4da1fb6d2f267e3164", "8c1f99e83218313e10d5032e", "70c435a21e9799bb72d0be99", "279e471afc6067bfcbe52ffb", "17b64084c5b699bfc22c87d6", "c8fd6fb1f3808493c41eeaf8", "bfe60d500e9ec73ea169637a", "3cf06e75a91387c1d95dfc56", "c8b69e9a20c84a1f503f237b", "0729fa0ed3c2c0ac0918aba0"];
-export const PLACE_HASH_SALT = "coidle-place:";
-export const PLACE_GUESS_COOLDOWN = 288;
-export function normalizeGuess(text: string): string {
-  return text.toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "").slice(0, 40);
-}
-export const PLACE_REWARD = 3_000_000;
 
 // ───────── 商場評鑑星級 ─────────
 /** 綜合分數 0–100：等級、口碑、合規、成就、規模與多樣性 */

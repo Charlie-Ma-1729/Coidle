@@ -64,7 +64,7 @@ import { cancelContract, chooseSupplier, signContract } from "./suppliers";
 import { isForcedLease, repayLoan, restructureBlock, setBizInsurance, takeLoan } from "./finance";
 import { payBillNow } from "./tax";
 import { rngForTick } from "./rng";
-import { bump, checkStarters, contribute, guessPlace, trackActor, type Actor } from "./meta";
+import { bump, checkStarters, contribute, trackActor, type Actor } from "./meta";
 import { counterTenant, declineTenant, inviteTenant, resolveRenewal, signTenant, terminateLease, vacate } from "./leasing";
 import { cancelTech, startTech, techExperiment } from "./tech";
 import { cancelRnd, refineDish, resolveRndEvent, discardDish, listDish, startRnd, syncWorkshop, tastingAction, unlistDish } from "./workshop";
@@ -755,12 +755,6 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
 
     case "contribute": {
       const r = contribute(s, cmd.taskId, actor);
-      if (!r.ok) return err(r.error);
-      break;
-    }
-
-    case "guessPlace": {
-      const r = guessPlace(s, cmd.text);
       if (!r.ok) return err(r.error);
       break;
     }

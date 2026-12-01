@@ -404,7 +404,7 @@ describe("screens render with real simulated state", () => {
     expect(container.querySelectorAll(".meter, .meter-track").length).toBeGreaterThanOrEqual(3);
   });
 
-  it("Achievements screen shows the star rating, clue collection with the guess box, and hides secret achievements", async () => {
+  it("Achievements screen shows the star rating (no clue collection or place guessing any more), and hides secret achievements", async () => {
     store.state.value = publicState(2);
     const { Achievements } = await import("./screens/Achievements");
     await mount(<Achievements />);
@@ -412,8 +412,8 @@ describe("screens render with real simulated state", () => {
     // 新手要看得懂評鑑與口碑各自有什麼用
     expect(container.querySelector("[data-testid=rating-help]")?.textContent).toContain("不直接增加客人");
     expect(container.querySelector("[data-testid=rep-help]")?.textContent).toContain("直接決定客流");
-    expect(container.textContent).toContain("線索收集");
-    expect(container.textContent).toContain("猜猜看");
+    expect(container.textContent).not.toContain("線索收集");
+    expect(container.textContent).not.toContain("猜猜看");
     expect(container.textContent).toContain("開幕大吉");
     expect(container.textContent).toContain("？？？");
     expect(container.textContent).not.toContain("我知道這是哪裡");

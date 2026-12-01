@@ -126,7 +126,6 @@ export type Command =
   /** 團隊事件：認領一項任務（需要不同隊員各自認領；身分由伺服器填入） */
   | { type: "contribute"; taskId: string }
   /** 猜猜這座商場像是哪裡（只留含蓄線索，答案以雜湊比對） */
-  | { type: "guessPlace"; text: string }
   | { type: "setLease"; shopId: string; enabled: boolean; rent?: number; commission?: number }
   /** 向金融機構借款。terms 由伺服器填入（授信氣候），前端送的會被覆蓋 */
   | { type: "takeLoan"; product: LoanProduct; amount: number; terms?: { climate: Climate } }

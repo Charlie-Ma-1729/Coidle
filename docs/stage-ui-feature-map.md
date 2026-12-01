@@ -48,7 +48,6 @@
 | `signTenant` / `counterTenant` / `declineTenant` / `resolveRenewal` | 開發 → 招商 | |
 | `rivalIntel` / `rivalPact` / `rivalCounter` / `setRivalStance` | 世界 → 商戰 | |
 | `contribute` | 待辦中心（團隊事件）＋ 商場選單 → 目標 | 現有只在 `Goals`（不在 `Team`） |
-| `guessPlace` | 商場選單 → 成就 | 現有在 `Achievements`（猜商場像哪裡的小遊戲） |
 | `touch` | （內部心跳，無 UI） | |
 
 **不是 `Command`、走獨立 API 的功能**（全部已核對 `api.ts`）：

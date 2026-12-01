@@ -334,8 +334,6 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
     }
     case "contribute":
       return `${actor} 認領了團隊事件的一項任務`;
-    case "guessPlace":
-      return null;
     case "startTech":
       return `${actor} 開始研發科技「${TECH_BY_ID[cmd.id]?.name ?? "新科技"}」`;
     case "techExperiment":

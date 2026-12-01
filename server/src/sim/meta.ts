@@ -1,14 +1,9 @@
-import { createHash } from "node:crypto";
 import {
   ACHIEVEMENTS,
-  CLUES,
   STARTER_QUESTS,
   DAILY_PICKS,
   GOALS,
   GOAL_BY_ID,
-  PLACE_GUESS_COOLDOWN,
-  PLACE_HASHES,
-  PLACE_HASH_SALT,
   TEAM_EVENTS,
   TEAM_EVENT_BY_ID,
   TEAM_EVENT_GAP_DAYS,
@@ -20,7 +15,6 @@ import {
   goalLabel,
   goalProgress,
   leaseEnabled,
-  normalizeGuess,
   TICKS_PER_DAY,
   type GoalDef,
   type GoalPeriod,
@@ -242,7 +236,7 @@ export function trackActor(s: MallState, actor: Actor | undefined, cmdType: stri
 }
 
 // ───────── 成就與線索 ─────────
-function achievementsAndClues(s: MallState): void {
+function achievements(s: MallState): void {
   for (const a of ACHIEVEMENTS) {
     if (s.meta.achievements[a.id] !== undefined) continue;
     let ok = false;
@@ -269,19 +263,6 @@ function achievementsAndClues(s: MallState): void {
     s.funds += q.reward;
     metaLog(s, `🌱 新手任務完成：${q.icon}「${q.name}」（獎金 ${money(q.reward)}）`);
   }
-  for (const c of CLUES) {
-    if (s.meta.clues[c.id] !== undefined) continue;
-    let ok = false;
-    try {
-      ok = c.when(s);
-    } catch {
-      ok = false;
-    }
-    if (ok) {
-      s.meta.clues[c.id] = s.tick;
-      addLog(s, "info", `🔎 發現一則線索：${c.icon} ${c.text.slice(0, 24)}…`);
-    }
-  }
 }
 
 /** 指令完成當下就檢查新手任務，玩家馬上看到打勾與獎金 */
@@ -299,25 +280,5 @@ export function checkStarters(s: MallState): void {
 export function metaDaily(s: MallState, time: TimeInfo): void {
   goalsDaily(s, time);
   teamDaily(s, time);
-  achievementsAndClues(s);
-}
-
-// ───────── 猜地點 ─────────
-export function placeHash(text: string): string {
-  return createHash("sha256").update(PLACE_HASH_SALT + normalizeGuess(text)).digest("hex").slice(0, 24);
-}
-
-export function guessPlace(s: MallState, text: string): GuestResult {
-  const m = s.meta;
-  if (m.placeSolved) return { ok: false, error: "你已經猜中了！" };
-  if (typeof text !== "string" || text.trim().length < 2) return { ok: false, error: "請輸入你的猜測" };
-  if (s.tick < m.lastGuessTick + PLACE_GUESS_COOLDOWN) return { ok: false, error: "剛猜過，隔一個遊戲日再來，順便多收集幾則線索" };
-  m.lastGuessTick = s.tick;
-  m.guesses++;
-  if (PLACE_HASHES.includes(placeHash(text))) {
-    m.placeSolved = true;
-    achievementsAndClues(s);
-    return { ok: true, note: "猜對了！你一定很熟這個地方。" };
-  }
-  return { ok: true, note: "還沒猜中。再多留意線索吧，答案其實就藏在日常的細節裡。" };
+  achievements(s);
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   ACHIEVEMENTS,
-  CLUES,
   EVENTS,
   EVENT_BY_ID,
   GOALS,
@@ -19,7 +18,7 @@ import { ZONE_EVENTS } from "../../shared/src/game/events_zones";
 import { checkText } from "./ai/validate";
 import { advanceTo, applyCommand, createInitialState, migrateState, type Command } from "./sim";
 import { maybeSpawnEvent } from "./sim/events";
-import { contribute, guessPlace, metaDaily, placeHash, recentAverages, trackActor } from "./sim/meta";
+import { contribute, metaDaily, recentAverages, trackActor } from "./sim/meta";
 import { createRng } from "./sim/rng";
 import { timeInfo } from "./sim/time";
 
@@ -265,39 +264,6 @@ describe("achievements, stars and clues", () => {
     const t = repTrend(s);
     expect(t.causes.some((c) => c.text.includes("整潔度"))).toBe(true);
     expect(t.causes.some((c) => c.text.includes("設備度"))).toBe(true);
-  });
-
-  it("clues are found as the story unfolds and never disappear; every clue text is clean", () => {
-    const s = mk(7, 3);
-    s.meta.seen["tower_lights"] = 1;
-    s.meta.seen["summer_festival"] = 2;
-    s.tick = day(10);
-    metaDaily(s, timeInfo(s.tick));
-    expect(s.meta.clues["c_sauce"]).toBeDefined(); // 開局就有串炸店
-    expect(s.meta.clues["c_tower"]).toBeDefined();
-    expect(s.meta.clues["c_festival"]).toBeDefined();
-    const n = Object.keys(s.meta.clues).length;
-    s.shops = [];
-    metaDaily(s, timeInfo(s.tick));
-    expect(Object.keys(s.meta.clues).length).toBeGreaterThanOrEqual(n);
-    for (const c of CLUES) expect(checkText(c.text, { min: 10, max: 140 }), c.id).toBeNull();
-  });
-
-  it("guessing the place: hashed answers, a cooldown, and a reward through the achievement", () => {
-    let s = mk(7, 1);
-    expect(fails(s, { type: "guessPlace", text: "?" })).toContain("猜測");
-    s = apply(s, { type: "guessPlace", text: "東京車站" });
-    expect(s.meta.placeSolved).toBe(false);
-    expect(s.meta.guesses).toBe(1);
-    expect(fails(s, { type: "guessPlace", text: "台北" })).toContain("剛猜過");
-    s.tick += TICKS_PER_DAY + 1;
-    const f = s.funds;
-    s = apply(s, { type: "guessPlace", text: " 大阪・新今宮 " });
-    expect(s.meta.placeSolved).toBe(true);
-    expect(s.meta.achievements["a_place"]).toBeDefined();
-    expect(s.funds).toBeGreaterThanOrEqual(f + 3_000_000);
-    expect(fails(s, { type: "guessPlace", text: "新今宮" })).toContain("已經猜中");
-    expect(placeHash("Shin-Imamiya")).toBe(placeHash("shinimamiya"));
   });
 });
 
