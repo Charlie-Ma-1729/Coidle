@@ -28,6 +28,7 @@ import {
   calendarTrafficAverage,
   dayWeather,
   weatherAt,
+  zoneOfSite,
   weatherNow,
   weatherTrafficAverage,
 } from "@coidle/shared";
@@ -152,7 +153,7 @@ export function HoursCards() {
               const h = ti.hour;
               const wk = ti.offDay;
               // 天氣與日曆也算進去：下雨、颱風時整體人流會明顯變少；連假、節日則會變多（i = 0 是此刻，含事件強制的天氣）
-              const w = i === 0 ? weatherNow(s) : weatherAt(ti.day, h);
+              const w = i === 0 ? weatherNow(s) : weatherAt(ti.day, h, zoneOfSite(s.site));
               const v = (hourlyTraffic(wk)[h] ?? 0) * weatherTrafficAverage(w) * calendarTrafficAverage(ti.day);
               const mx = Math.max(...hourlyTraffic(wk)) * 1.1;
               return <div class="bar" key={i} title={`${h}:00　${WEATHER_NAMES[w.kind]}　${Math.round((v / mx) * 100)}%`} style={{ height: `${Math.max(4, Math.min(100, (v / mx) * 100))}%` }} />;
@@ -161,8 +162,8 @@ export function HoursCards() {
           <p class="small dim">柱子越高人越多（已含天氣與日曆）；尖峰前把庫存補好、人手排滿。</p>
           <p class="small">
             <b>明日預報：</b>
-            {forecastText(dayWeather(timeInfo(s.tick).day + 1))}
-            {forecastAdvice(dayWeather(timeInfo(s.tick).day + 1)) && <span class="dim">　{forecastAdvice(dayWeather(timeInfo(s.tick).day + 1))}</span>}
+            {forecastText(dayWeather(timeInfo(s.tick).day + 1, zoneOfSite(s.site)))}
+            {forecastAdvice(dayWeather(timeInfo(s.tick).day + 1, zoneOfSite(s.site))) && <span class="dim">　{forecastAdvice(dayWeather(timeInfo(s.tick).day + 1, zoneOfSite(s.site)))}</span>}
           </p>
         </Card>
       )}

@@ -64,3 +64,38 @@ describe("位置係數", () => {
     expect(siteMoveCost(1e9)).toBe(1e9 * SITE.move.valuePct);
   });
 });
+
+import { dayWeather, weatherAt, weatherNow } from "../weather";
+import { SITE_ZONE_IDS, zoneOfSite, zoneTouristSeason } from "./zones";
+
+describe("區域天氣（7.5b）", () => {
+  const days = Array.from({ length: 720 }, (_, i) => 20000 + i);
+  it("沒給區域＝與舊版逐位元相同；關東區是基準（偏移 0、係數 1）", () => {
+    for (const d of days) {
+      expect(dayWeather(d, undefined)).toEqual(dayWeather(d));
+      expect(dayWeather(d, "kt")).toEqual(dayWeather(d));
+      expect(weatherAt(d, 9, "kt")).toEqual(weatherAt(d, 9));
+    }
+  });
+  it("各區天氣不同：北海道較冷、九州較暖、颱風天數九州＞北海道", () => {
+    const avg = (z: Parameters<typeof dayWeather>[1]) => days.reduce((a, d) => a + dayWeather(d, z).temp, 0) / days.length;
+    expect(avg("hk")).toBeLessThan(avg("kt") - 4);
+    expect(avg("ky")).toBeGreaterThan(avg("kt") + 2);
+    const storms = (z: Parameters<typeof dayWeather>[1]) => days.filter((d) => dayWeather(d, z).kind === "storm").length;
+    expect(storms("ky")).toBeGreaterThan(storms("hk"));
+    expect(new Set(SITE_ZONE_IDS.map((z) => days.map((d) => dayWeather(d, z).temp).join())).size).toBe(8);
+  });
+  it("weatherNow 依商場所在站；沒有位置與舊版相同", () => {
+    const base = { tick: 288 * 20100 + 100, modifiers: [] as never[] };
+    expect(weatherNow(base)).toEqual(weatherAt(20100, Math.floor(((base.tick % 288) / 288) * 24)));
+    const hk = { ...base, site: { station: "sapporo", since: 0 } };
+    expect(weatherNow(hk).temp).toBe(weatherAt(20100, Math.floor(((base.tick % 288) / 288) * 24), "hk").temp);
+    expect(zoneOfSite(hk.site)).toBe("hk");
+    expect(zoneOfSite(undefined)).toBeUndefined();
+  });
+  it("觀光季節：高峰月份才有加成，無區域＝1", () => {
+    expect(zoneTouristSeason(undefined, 4)).toBe(1);
+    expect(zoneTouristSeason("kt", 4)).toBeGreaterThan(1);
+    expect(zoneTouristSeason("kt", 9)).toBe(1);
+  });
+});

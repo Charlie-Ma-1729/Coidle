@@ -67,16 +67,18 @@ export const siteTraffic = (st?: Station): number => (st ? SITE_TIER[st.tier].tr
 /**
  * 各客群的相對需求（無位置＝全 1）。以各客群 dailyBase 加權正規化：改的是組成，總客流（Σ dailyBase×mix）不變。
  */
+const MIX_CACHE = new Map<string, Record<PersonaId, number>>();
+const NEUTRAL_MIX = Object.fromEntries(PERSONAS.map((p) => [p.id, 1])) as Record<PersonaId, number>;
 export function siteMix(st?: Station): Record<PersonaId, number> {
+  if (!st) return NEUTRAL_MIX;
+  const hit = MIX_CACHE.get(st.id);
+  if (hit) return hit;
   const out = {} as Record<PersonaId, number>;
-  if (!st) {
-    for (const p of PERSONAS) out[p.id] = 1;
-    return out;
-  }
   const w = SITE_MIX[st.type];
   const total = PERSONAS.reduce((a, p) => a + p.dailyBase, 0);
   const weighted = PERSONAS.reduce((a, p) => a + p.dailyBase * w[p.id], 0);
   for (const p of PERSONAS) out[p.id] = (w[p.id] * total) / weighted;
+  MIX_CACHE.set(st.id, out);
   return out;
 }
 

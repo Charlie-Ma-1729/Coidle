@@ -1,5 +1,6 @@
 // 氣候區（階段 7.5）：8 區，沖繩無 JR 不在內。數值是起始值，7.5b 接天氣／日曆時再用，7.5k 用 sitesweep 調。
 import type { PrefId } from "../geo/prefectures";
+import { stationById } from "./stations";
 
 export type SiteZoneId = "hk" | "th" | "kt" | "hs" | "tk" | "ks" | "cs" | "ky";
 export const SITE_ZONE_IDS: SiteZoneId[] = ["hk", "th", "kt", "hs", "tk", "ks", "cs", "ky"];
@@ -44,3 +45,13 @@ const OF: Record<SiteZoneId, PrefId[]> = {
   ky: ["fukuoka", "saga", "nagasaki", "kumamoto", "oita", "miyazaki", "kagoshima"],
 };
 export const ZONE_OF_PREF: Partial<Record<PrefId, SiteZoneId>> = Object.fromEntries(SITE_ZONE_IDS.flatMap((z) => OF[z].map((p) => [p, z])));
+
+/** 商場所在的氣候區（沒有位置＝undefined，天氣與日曆走全國基準） */
+export const zoneOfSite = (site?: { station: string }): SiteZoneId | undefined => {
+  const st = stationById(site?.station);
+  return st ? ZONE_OF_PREF[st.pref] : undefined;
+};
+
+/** 觀光季節：該區高峰月份的觀光客客流倍率（⚠ 起始值 ×1.15）；無區域＝1 */
+export const ZONE_PEAK_TOURIST = 1.15;
+export const zoneTouristSeason = (zone: SiteZoneId | undefined, month: number): number => (zone && SITE_ZONES[zone].peakMonths.includes(month) ? ZONE_PEAK_TOURIST : 1);

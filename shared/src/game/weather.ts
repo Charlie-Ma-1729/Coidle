@@ -8,6 +8,7 @@
  */
 import { CLEANING_COST_PER_DAY, PERSONAS, TICKS_PER_DAY, TICKS_PER_HOUR } from "./data";
 import { timeInfo } from "./time";
+import { SITE_ZONES, zoneOfSite, type SiteZoneId } from "./site/zones";
 import type { EventDef, MallState, PersonaId, WeatherKind, WeatherSummary } from "./types";
 
 export interface Weather {
@@ -63,10 +64,10 @@ export interface DayWeather extends Weather {
  * 颱風：一次連續 2–3 天。第一天下午起風雨、中間整天、最後一天只到上午；
  * 往前找最近 3 天內有沒有颱風開始。回傳這一天是第幾天、共幾天，以及那天的風雨時段。
  */
-function typhoonOn(day: number): { day: number; days: number; window: [number, number] } | null {
+function typhoonOn(day: number, zone?: SiteZoneId): { day: number; days: number; window: [number, number] } | null {
   for (let back = 0; back < 3; back++) {
     const d0 = day - back;
-    const p = MONTH_STORM[monthOfDay(d0) - 1]! / TYPHOON_AVG_DAYS;
+    const p = (MONTH_STORM[monthOfDay(d0) - 1]! * (zone ? SITE_ZONES[zone].typhoon : 1)) / TYPHOON_AVG_DAYS;
     if (p <= 0 || rnd(d0, 21) >= p) continue;
     const days = 2 + Math.floor(rnd(d0, 22) * 2); // 2 或 3 天
     if (back >= days) continue;
@@ -78,20 +79,23 @@ function typhoonOn(day: number): { day: number; days: number; window: [number, n
 }
 
 /** 這一天的天氣概況（預報用）。kind 是整天的主要天氣，雨與颱風只在 window 內下。 */
-export function dayWeather(day: number): DayWeather {
+/** zone＝商場所在氣候區（階段 7.5）；不給就是全國基準（與舊版逐位元相同）。同一個擲骰，只依區域調整溫度、梅雨雨量與颱風強度，所以各區天氣相近但不同。 */
+export function dayWeather(day: number, zone?: SiteZoneId): DayWeather {
   const m = monthOfDay(day) - 1;
-  const ty = typhoonOn(day);
+  const z = zone ? SITE_ZONES[zone] : undefined;
+  const ty = typhoonOn(day, zone);
   if (ty) {
-    const temp = Math.round(MONTH_TEMP[m]! - 1 + (rnd(day, 5) - 0.5) * 4);
+    const temp = Math.round(MONTH_TEMP[m]! - 1 + (rnd(day, 5) - 0.5) * 4 + (z?.tempOffset ?? 0));
     return { kind: "storm", temp, window: ty.window, typhoon: { day: ty.day, days: ty.days } };
   }
   const x = roll(day);
-  const rain = MONTH_RAIN[m]!;
+  const rainy = z && (m === 5 || m === 6) ? Math.max(0.3, z.rainy) : 1;
+  const rain = MONTH_RAIN[m]! * rainy;
   let kind: WeatherKind;
   if (x < rain) kind = "rain";
   else kind = rnd(day, 3) < CLOUDY_SHARE ? "cloudy" : "clear";
 
-  let temp = MONTH_TEMP[m]! + (rnd(day, 5) - 0.5) * 7;
+  let temp = MONTH_TEMP[m]! + (rnd(day, 5) - 0.5) * 7 + (z?.tempOffset ?? 0);
   if (kind === "rain") temp -= 2;
   else if (kind === "clear") temp += 1.5;
   temp = Math.round(temp);
@@ -105,17 +109,17 @@ export function dayWeather(day: number): DayWeather {
 }
 
 /** 某一天某個小時的實際天氣（雨、颱風只在時段內，時段外是陰天） */
-export function weatherAt(day: number, hour: number): Weather {
-  const d = dayWeather(day);
+export function weatherAt(day: number, hour: number, zone?: SiteZoneId): Weather {
+  const d = dayWeather(day, zone);
   if (d.window && (hour < d.window[0] || hour >= d.window[1])) return { kind: "cloudy", temp: d.temp };
   return { kind: d.kind, temp: d.temp };
 }
 
-let cache: { s: unknown; tick: number; n: number; w: Weather } | null = null;
+let cache: { s: unknown; tick: number; n: number; z: string | undefined; w: Weather } | null = null;
 
 /** 這座商場此刻的天氣：有事件強制的天氣就用它，否則依遊戲日期（同一個 tick 內有快取） */
-export function weatherNow(s: Pick<MallState, "tick" | "modifiers">): Weather {
-  if (cache && cache.s === s && cache.tick === s.tick && cache.n === s.modifiers.length) return cache.w;
+export function weatherNow(s: Pick<MallState, "tick" | "modifiers"> & { site?: MallState["site"] }): Weather {
+  if (cache && cache.s === s && cache.tick === s.tick && cache.n === s.modifiers.length && cache.z === s.site?.station) return cache.w;
   let w: Weather | null = null;
   for (let i = s.modifiers.length - 1; i >= 0; i--) {
     const m = s.modifiers[i]!;
@@ -126,9 +130,9 @@ export function weatherNow(s: Pick<MallState, "tick" | "modifiers">): Weather {
   }
   if (!w) {
     const t = timeInfo(s.tick);
-    w = weatherAt(t.day, t.hour);
+    w = weatherAt(t.day, t.hour, zoneOfSite(s.site));
   }
-  cache = { s, tick: s.tick, n: s.modifiers.length, w };
+  cache = { s, tick: s.tick, n: s.modifiers.length, z: s.site?.station, w };
   return w;
 }
 
