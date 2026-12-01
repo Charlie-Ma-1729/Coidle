@@ -62,6 +62,7 @@ export * from "./game/site/site";
 export * from "./game/site/assign";
 export * from "./game/site/supplyRegion";
 export * from "./game/site/disaster";
+export * from "./game/site/ventureLink";
 export * from "./game/deep/logisticsCover";
 export * from "./game/deep/talentRules";
 export * from "./game/deep/talentSpec";

@@ -11,6 +11,7 @@ import {
   type GCtx,
   estateRailLiftOf,
   ventureRevMult,
+  siteVentureMult,
   railStationsByPref,
   railSummary,
   type GState,
@@ -166,7 +167,7 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     }
     const raw = spec.day(v, c);
     const base = DEEP_SIM[spec.kind]?.daily?.(s, v, key, c, raw) ?? raw;
-    const mult = (v.slump?.mult ?? 1) * ventureRevMult(spec.kind);
+    const mult = (v.slump?.mult ?? 1) * ventureRevMult(spec.kind) * siteVentureMult(spec.kind, s.site, time.month); // 所在站連動（7.5h；沒位置＝1）
     const r0 = mult === 1 ? base : { ...base, revenue: Math.round(base.revenue * mult) };
     const r = commissionProviderDaily(v, day, tendersDaily(s, key, v, day, r0)); // 政府標案：到期、開標、履約收支併進當天的帳；事業間委託：收款與履約成本
     const noncash = Math.max(0, Math.min(r.cost, r.noncash ?? 0)); // 折舊：算費用、不動現金
