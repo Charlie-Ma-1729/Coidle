@@ -9,6 +9,8 @@ import {
   STARTER_QUESTS,
   WORLD_EPOCH_MS,
   competeCost,
+  competeCostScouted,
+  COMPETE_SCOUT_COST,
   type MallState,
 } from "@coidle/shared";
 import { publicKey } from "@coidle/shared";
@@ -86,6 +88,24 @@ describe("eligibility", () => {
     clock.t += COMPETE_COOLDOWN_MS + 61_000;
     a.service.sync(t.malls[2]!);
     expect((await hit(a, alice, t.malls[0]!, `m:${t.malls[2]}`)).statusCode).toBe(200);
+  });
+});
+
+describe("scouting", () => {
+  it("costs money once, then makes the next attack cheaper", async () => {
+    const a = make();
+    const t = await trio(a);
+    const alice = t.users[0]!;
+    const f0 = a.service.sync(t.malls[0]!).funds;
+    const sc = await post(a, alice.cookie, `/api/malls/${t.malls[0]}/world/scout`, { target: `m:${t.malls[1]}` });
+    expect(sc.statusCode).toBe(200);
+    expect(a.service.sync(t.malls[0]!).funds).toBe(f0 - COMPETE_SCOUT_COST);
+    expect((await post(a, alice.cookie, `/api/malls/${t.malls[0]}/world/scout`, { target: `m:${t.malls[1]}` })).statusCode).toBe(400);
+    const f1 = a.service.sync(t.malls[0]!).funds;
+    const r = await hit(a, alice, t.malls[0]!, `m:${t.malls[1]}`, "tourist");
+    expect(r.json()).toMatchObject({ cost: competeCostScouted(3, true) });
+    expect(competeCostScouted(3, true)).toBeLessThan(competeCost(3));
+    expect(f1 - a.service.sync(t.malls[0]!).funds).toBeGreaterThanOrEqual(competeCostScouted(3, true) - 1);
   });
 });
 

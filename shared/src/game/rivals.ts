@@ -57,6 +57,8 @@ export const RIVAL_COUNTER_FACTOR_INTEL = 0.2;
 export const RIVAL_COUNTER_INTEL_DISCOUNT = 0.5;
 /** 反制成功後，活動期間被搶走的客群（該活動加成為正的）每個多回來的客流倍率 */
 export const RIVAL_RECLAIM = 0.04;
+/** 知己知彼：情報有效時，該對手的吸引力在客流計算裡扣這麼多點 */
+export const RIVAL_INTEL_EDGE = 3;
 export const RIVAL_AUTO_DEFENSE_COST = 40_000;
 export const RIVAL_AUTO_AGGRESSIVE_COST = 60_000;
 /** 每座對手平均每幾個遊戲日有一次動作 */
@@ -143,7 +145,8 @@ export function rivalMult(s: Pick<MallState, "rivals" | "localRep" | "touristHea
   let sum = 0;
   let pacts = 0;
   for (const r of list) {
-    sum += rivalAppealNow(r, persona, s.tick);
+    // 知己知彼：情報有效期間，對手在你眼中的吸引力少算一點
+    sum += rivalAppealNow(r, persona, s.tick) - (r.intelUntil > s.tick ? RIVAL_INTEL_EDGE : 0);
     if (r.pactUntil > s.tick) pacts++;
   }
   const mean = sum / list.length;

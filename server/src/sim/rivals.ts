@@ -93,6 +93,13 @@ function startCampaign(s: MallState, r: RivalState, kind: RivalCampaignKind, rng
     s.today.purchases += RIVAL_AUTO_DEFENSE_COST;
     campaign.factor = 0.5;
     addLog(s, "info", `🛡 依「防守」姿態自動推出應對方案（花 ${money(RIVAL_AUTO_DEFENSE_COST)}），衝擊減半。`);
+  } else if (stance === "neutral" && r.intelUntil > s.tick && s.funds >= rivalCounterCost(true)) {
+    const cost = rivalCounterCost(true);
+    s.funds -= cost;
+    s.today.purchases += cost;
+    campaign.factor = RIVAL_COUNTER_FACTOR_INTEL;
+    campaign.reclaim = true;
+    addLog(s, "info", `🕵️ 先前刺探的情報派上用場：自動半價反制「${def.name}」的${c.name}（花 ${money(cost)}）。`);
   } else if (stance === "aggressive" && s.funds >= RIVAL_AUTO_AGGRESSIVE_COST) {
     s.funds -= RIVAL_AUTO_AGGRESSIVE_COST;
     s.today.purchases += RIVAL_AUTO_AGGRESSIVE_COST;

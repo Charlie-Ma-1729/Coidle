@@ -1283,6 +1283,15 @@ export class Repo {
     return this.db.prepare("SELECT * FROM trades ORDER BY id DESC LIMIT ?").all(limit) as never;
   }
 
+  // ── 刺探其他商場
+  setScout(mall: number, targetKey: string, until: number): void {
+    this.db.prepare("INSERT INTO scouts (mall_id, target_key, until_ms) VALUES (?, ?, ?) ON CONFLICT(mall_id, target_key) DO UPDATE SET until_ms = excluded.until_ms").run(mall, targetKey, until);
+  }
+  scoutsOf(mall: number, now: number): Record<string, number> {
+    const rows = this.db.prepare("SELECT target_key, until_ms FROM scouts WHERE mall_id = ? AND until_ms > ?").all(mall, now) as { target_key: string; until_ms: number }[];
+    return Object.fromEntries(rows.map((r) => [r.target_key, Number(r.until_ms)]));
+  }
+
   // ── 商戰搶客紀錄
   addAttack(ts: number, attacker: number, targetKey: string, persona: string): void {
     this.db.prepare("INSERT INTO attacks (ts, attacker, target_key, persona) VALUES (?, ?, ?, ?)").run(ts, attacker, targetKey, persona);

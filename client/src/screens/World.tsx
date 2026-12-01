@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCost, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { gameDeadlineAtMs, moneyShort } from "../format";
@@ -72,13 +72,28 @@ function TradePanel({ entry, onDone }: { entry: DirectoryEntry; onDone: () => vo
 }
 
 /** 商戰搶客：只能找等級相近的商場，或以小打大 */
-function CompetePanel({ entry, shieldedUntil, onDone, defaultPersona }: { entry: DirectoryEntry; shieldedUntil: number; onDone: () => void; defaultPersona?: string }) {
+function CompetePanel({ entry, shieldedUntil, scoutedUntil, onDone, defaultPersona }: { entry: DirectoryEntry; shieldedUntil: number; scoutedUntil: number; onDone: () => void; defaultPersona?: string }) {
   const s = state.value!;
   const [persona, setPersona] = useState<string>(defaultPersona ?? "tourist");
   const [busy, setBusy] = useState(false);
   const allowed = canCompete(s.level, entry.level);
   const shielded = shieldedUntil > Date.now();
-  const cost = competeCost(s.level);
+  const scouted = scoutedUntil > Date.now();
+  const cost = competeCostScouted(s.level, scouted);
+  const scout = async () => {
+    const id = mallId.value;
+    if (id === null || busy) return;
+    setBusy(true);
+    try {
+      const r = await api.scout(id, entry.key);
+      toast(`刺探「${r.target}」成功：搶客費用 ${Math.round(COMPETE_SCOUT_DISCOUNT * 10)} 折`, "ok");
+      onDone();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "失敗了", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
   const go = async () => {
     const id = mallId.value;
     if (id === null || busy) return;
@@ -110,7 +125,10 @@ function CompetePanel({ entry, shieldedUntil, onDone, defaultPersona }: { entry:
             ))}
           </select>
           <Btn small kind="danger" disabled={busy || shielded} onClick={() => void go()}>
-            {shielded ? "對方保護期中" : `辦搶客促銷 ${moneyShort(cost)}`}
+            {shielded ? "對方保護期中" : `辦搶客促銷 ${moneyShort(cost)}${scouted ? "（情報折扣）" : ""}`}
+          </Btn>
+          <Btn small disabled={busy || scouted} onClick={() => void scout()} title={`情報有效期間搶客費用 ${Math.round(COMPETE_SCOUT_DISCOUNT * 10)} 折（約 2 遊戲日）`}>
+            {scouted ? "🕵️ 情報有效" : `🕵️ 刺探 ${moneyShort(COMPETE_SCOUT_COST)}`}
           </Btn>
         </div>
       )}
@@ -128,17 +146,24 @@ export function World() {
   const [alliances, setAlliances] = useState<AllianceView[]>([]);
   /** 和你有共同經營者的商場（關係企業）：不能聯名、貿易、搶客 */
   const [related, setRelated] = useState<string[]>([]);
+  const [scouts, setScouts] = useState<Record<string, number>>({});
   const [busy, setBusy] = useState(false);
   const [focusPersona, setFocusPersona] = useState<{ key: string; persona?: string } | null>(null);
 
-  const load = () =>
-    api.world().then(
+  const loadScouts = () => {
+    const id = mallId.value;
+    if (id !== null) void api.scouts(id).then((r) => setScouts(r.scouts), () => undefined);
+  };
+  const load = () => {
+    loadScouts();
+    return api.world().then(
       (v) => {
         setView(v);
         setErr("");
       },
       (e) => setErr(e instanceof Error ? e.message : "讀取失敗"),
     );
+  };
   const loadAlliances = () => {
     const id = mallId.value;
     if (id === null) return Promise.resolve();
@@ -307,7 +332,7 @@ export function World() {
                     <div class="small" style={{ marginTop: "6px" }}>
                       {!isMine && related.includes(e.key) && <p class="small">🔗 {RELATED_BLOCK_TEXT}。</p>}
                       {!isMine && !related.includes(e.key) && <TradePanel entry={e} onDone={() => void load()} />}
-                      {!isMine && !related.includes(e.key) && <CompetePanel key={focusPersona?.key === e.key ? focusPersona.persona ?? "f" : "-"} entry={e} shieldedUntil={view?.shields[e.key] ?? 0} onDone={() => void load()} defaultPersona={focusPersona?.key === e.key ? focusPersona.persona : undefined} />}
+                      {!isMine && !related.includes(e.key) && <CompetePanel key={focusPersona?.key === e.key ? focusPersona.persona ?? "f" : "-"} entry={e} shieldedUntil={view?.shields[e.key] ?? 0} scoutedUntil={scouts[e.key] ?? 0} onDone={() => void load()} defaultPersona={focusPersona?.key === e.key ? focusPersona.persona : undefined} />}
                       {!isMine && !related.includes(e.key) && (
                         <Btn
                           small

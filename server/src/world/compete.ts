@@ -10,7 +10,9 @@ import {
   PERSONA_BY_ID,
   RELATED_BLOCK_TEXT,
   canCompete,
-  competeCost,
+  COMPETE_SCOUT_COST,
+  COMPETE_SCOUT_MS,
+  competeCostScouted,
   npcNumericId,
   publicKey,
   type DirectoryEntry,
@@ -78,6 +80,27 @@ export class CompeteService {
     return null;
   }
 
+  /** 刺探一座商場：花錢換 8 小時內搶客費用 8 折（真人與 NPC 規則一樣，沒有其他資訊洩漏） */
+  scout(mallId: number, targetKey: string): { target: string; cost: number; until: number } {
+    const target = this.world.entries().find((e) => e.key === targetKey);
+    if (!target) throw new ServiceError(404, "找不到這座商場");
+    this.host.assertCanInteract?.(mallId);
+    if (target.key === `m:${mallId}`) throw new ServiceError(400, "不能刺探自己的商場");
+    const t = this.now();
+    if ((this.repo.scoutsOf(mallId, t)[target.key] ?? 0) > 0) throw new ServiceError(400, "已經掌握他們的情報了");
+    if (!this.host.spend(mallId, COMPETE_SCOUT_COST)) throw new ServiceError(400, "資金不足");
+    const until = t + COMPETE_SCOUT_MS;
+    this.repo.setScout(mallId, target.key, until);
+    this.host.deliver(mallId);
+    return { target: target.name, cost: COMPETE_SCOUT_COST, until };
+  }
+
+  scouts(mallId: number): Record<string, number> {
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(this.repo.scoutsOf(mallId, this.now()))) out[publicKey(k)] = v;
+    return out;
+  }
+
   attack(mallId: number, targetKey: string, persona: string): CompeteResult {
     if (!(persona in PERSONA_BY_ID)) throw new ServiceError(400, "請選擇一種客人");
     const target = this.world.entries().find((e) => e.key === targetKey);
@@ -86,7 +109,7 @@ export class CompeteService {
     const me = this.host.snapshot(mallId);
     const why = this.blocker(mallId, target, me.level);
     if (why) throw new ServiceError(400, why);
-    const cost = competeCost(me.level);
+    const cost = competeCostScouted(me.level, (this.repo.scoutsOf(mallId, this.now())[target.key] ?? 0) > 0);
     if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
 
     const t = this.now();

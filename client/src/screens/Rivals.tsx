@@ -11,6 +11,7 @@ import {
   RIVAL_COUNTER_FACTOR_INTEL,
   RIVAL_COUNTER_INTEL_DISCOUNT,
   RIVAL_INTEL_COST,
+  RIVAL_INTEL_EDGE,
   RIVAL_PACT_COST,
   RIVAL_PACT_TICKS,
   RIVAL_RECLAIM,
@@ -170,7 +171,7 @@ function RivalCard({ s, r }: { s: PublicMallState; r: RivalState }) {
         </Btn>
       </div>
       <p class="small dim">
-        🕵️ 刺探：看清對方底細；情報有效時，反制只要半價、衝擊削到 {Math.round(RIVAL_COUNTER_FACTOR_INTEL * 100)}%（沒刺探是 {Math.round(RIVAL_COUNTER_FACTOR * 100)}%）。 🤝 合作：{Math.round(RIVAL_PACT_TICKS / 288)} 天不被找麻煩、客流 +3%。 🛡 反制：只能在對方辦活動時用，被搶的客群多回來 {Math.round(RIVAL_RECLAIM * 100)}%。
+        🕵️ 刺探：看清對方底細；情報有效時，對方在你客流計算裡的吸引力少算 {RIVAL_INTEL_EDGE} 點、就算「對等」姿態對方一開活動也會自動半價反制，且反制只要半價、衝擊削到 {Math.round(RIVAL_COUNTER_FACTOR_INTEL * 100)}%（沒刺探是 {Math.round(RIVAL_COUNTER_FACTOR * 100)}%）。 🤝 合作：{Math.round(RIVAL_PACT_TICKS / 288)} 天不被找麻煩、客流 +3%。 🛡 反制：只能在對方辦活動時用，被搶的客群多回來 {Math.round(RIVAL_RECLAIM * 100)}%。
       </p>
     </div>
   );

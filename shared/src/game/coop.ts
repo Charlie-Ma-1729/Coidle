@@ -117,3 +117,9 @@ export const COMPETE_NEWBIE_MS = 3 * DAY_MS;
 export function competeCost(level: number): number {
   return COMPETE_BASE_COST * Math.max(1, level);
 }
+
+/** 先刺探過對方商場：搶客費用打折。刺探費用同商戰對手的刺探，情報有效約 2 遊戲日（真實 8 小時） */
+export const COMPETE_SCOUT_COST = 30_000;
+export const COMPETE_SCOUT_MS = 8 * 3_600_000;
+export const COMPETE_SCOUT_DISCOUNT = 0.8;
+export const competeCostScouted = (level: number, scouted: boolean): number => Math.round(competeCost(level) * (scouted ? COMPETE_SCOUT_DISCOUNT : 1));

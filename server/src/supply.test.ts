@@ -594,6 +594,25 @@ describe("rivals", () => {
     expect(run("defend", 1000).c.factor).toBe(1);
   });
 
+  it("with fresh intel a neutral stance still counters automatically at half price", () => {
+    let s = createInitialState(3, START);
+    s = apply(s, { type: "setRivalStance", stance: "neutral" });
+    s.funds = 5_000_000;
+    for (const id of Object.keys(s.rivals.nextAt)) s.rivals.nextAt[id] = s.tick + 10_000_000;
+    const h = s.rivals.list.find((r) => r.id === "harbor")!;
+    h.pactUntil = 0;
+    h.intelUntil = s.tick + 500;
+    const f0 = s.funds;
+    for (let i = 0; i < 40 && !(h.campaign && h.campaign.kind !== "scandal"); i++) {
+      s.rivals.nextAt.harbor = s.tick;
+      h.campaign = null;
+      s.funds = f0;
+      rivalsTick(s, createRng(i + 10));
+    }
+    expect(h.campaign?.factor).toBe(0.2);
+    expect(f0 - s.funds).toBe(RIVAL_COUNTER_COST / 2);
+  });
+
   it("intel, pact and counter cost money and have sensible rules", () => {
     let s = createInitialState(4, START);
     quiet(s);
@@ -637,6 +656,10 @@ describe("rivals", () => {
     s = apply(s, { type: "rivalCounter", rivalId: "skyline" });
     expect(s.funds).toBe(f2 - RIVAL_COUNTER_COST / 2);
     expect(s.rivals.list.find((r) => r.id === "skyline")!.campaign!.factor).toBe(0.2);
+    // 知己知彼：情報有效時客流倍率略高
+    const noIntel = structuredClone(s);
+    noIntel.rivals.list.find((r) => r.id === "skyline")!.intelUntil = 0;
+    expect(rivalMult(s, "couple")).toBeGreaterThan(rivalMult(noIntel, "couple"));
     // 對方正在辦活動時簽不了協議
     const gourmet = s.rivals.list.find((r) => r.id === "gourmet")!;
     gourmet.campaign = { kind: "food_fest", startTick: s.tick, endTick: s.tick + 100, boost: { local: 8 }, factor: 1 };

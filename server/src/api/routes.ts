@@ -719,6 +719,17 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, `對「${r.target}」辦了一場搶客促銷（花費 ¥${r.cost.toLocaleString("en-US")}）`);
     return r;
   });
+  app.post("/api/malls/:id/world/scout", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const r = service.compete.scout(mallId, service.world.resolve(str(b.target, "target", 3, 40)));
+    service.logWorld(mallId, user.display_name, `刺探了「${r.target}」（花費 ¥${r.cost.toLocaleString("en-US")}）`);
+    return r;
+  });
+  app.get("/api/malls/:id/world/scouts", async (req) => {
+    const { mallId } = memberOf(req, req.params, false);
+    return { scouts: service.compete.scouts(mallId) };
+  });
   app.post("/api/malls/:id/world/trade/funds", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
     const b = body(req);

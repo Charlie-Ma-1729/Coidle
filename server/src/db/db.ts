@@ -655,6 +655,15 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_reit_asks_mall ON reit_asks (mall_id);
   `,
+  // 刺探其他商場（搶客費用折扣用）
+  `
+  CREATE TABLE scouts (
+    mall_id INTEGER NOT NULL,
+    target_key TEXT NOT NULL,
+    until_ms INTEGER NOT NULL,
+    PRIMARY KEY (mall_id, target_key)
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {
