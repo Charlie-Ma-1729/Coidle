@@ -137,7 +137,7 @@ describe("directory API", () => {
     expect(body.season.index).toBe(0);
 
     // 只有公開欄位：沒有資金、成員、庫存、種子…
-    const allowed = new Set(["key", "kind", "name", "tagline", "level", "stars", "score", "localRep", "touristHeat", "revenue30", "shops", "topCategory", "stockouts", "stockoutCats", "group", "updatedAt"]);
+    const allowed = new Set(["key", "kind", "name", "tagline", "level", "stars", "score", "localRep", "touristHeat", "revenue30", "shops", "topCategory", "stockouts", "stockoutCats", "group", "station", "updatedAt"]);
     for (const e of body.entries) for (const k of Object.keys(e)) expect(allowed.has(k), k).toBe(true);
     // 所屬集團是名稱下面的小字欄位，不寫進名稱；老店聯合體沒有集團
     const station = body.entries.find((e: { name: string }) => e.name === "北門車站大樓");

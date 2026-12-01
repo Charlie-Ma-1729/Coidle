@@ -1,7 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
-import { ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { GEO_PREF_BY_ID, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
+import { GeoMapView } from "../ui/geomap/GeoMapView";
+import type { GeoPin } from "../ui/geomap/types";
 import { gameDeadlineAtMs, moneyShort } from "../format";
 import { mallId, state, toast, worldFocus } from "../store";
 import { serverTickNow } from "../serverTime";
@@ -142,6 +144,9 @@ export function World() {
   const [view, setView] = useState<WorldView | null>(null);
   const [err, setErr] = useState("");
   const [board, setBoard] = useState<BoardId>("score");
+  /** 名錄的地區篩選（階段 7.5i）：氣候區或都市圈名稱；空＝全部 */
+  const [area, setArea] = useState("");
+  const [showMap, setShowMap] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [alliances, setAlliances] = useState<AllianceView[]>([]);
   /** 和你有共同經營者的商場（關係企業）：不能聯名、貿易、搶客 */
@@ -207,8 +212,24 @@ export function World() {
 
   if (!s) return null;
   const mine = `m:${mallId.value}`;
-  const ranked = view ? rankEntries(view.entries, board) : [];
-  const myRank = ranked.findIndex((e) => e.key === mine) + 1;
+  const rankedAll = view ? rankEntries(view.entries, board) : [];
+  const myRank = rankedAll.findIndex((e) => e.key === mine) + 1;
+  const siteOf = (e: DirectoryEntry) => stationById(e.station);
+  const zoneName = (e: DirectoryEntry): string => {
+    const st = siteOf(e);
+    return st ? SITE_ZONES[ZONE_OF_PREF[st.pref]!]?.name ?? "" : "";
+  };
+  const areas = [...new Set(rankedAll.flatMap((e) => { const st = siteOf(e); return st ? [zoneName(e), METRO_NAME[st.metro]] : []; }).filter(Boolean))];
+  const ranked = area ? rankedAll.filter((e) => { const st = siteOf(e); return !!st && (zoneName(e) === area || METRO_NAME[st.metro] === area); }) : rankedAll;
+  const seenPref: Record<string, number> = {};
+  const mapPins: GeoPin[] = ranked.flatMap((e) => {
+    const st = siteOf(e);
+    const base = st && GEO_PREF_BY_ID[st.pref];
+    if (!st || !base) return [];
+    const k = (seenPref[st.pref] = (seenPref[st.pref] ?? 0) + 1) - 1;
+    const r = k === 0 ? 0 : 0.12 + 0.07 * Math.sqrt(k);
+    return [{ id: e.key, lon: base.lon + Math.cos(k * 2.4) * r * 1.2, lat: base.lat + Math.sin(k * 2.4) * r, icon: "station" as const, color: e.key === mine ? 0xff5fa2 : 0x4ad0e0, label: e.name, sub: `${st.name}站`, size: e.key === mine ? 1.4 : 1, priority: e.key === mine ? 5 : 0 }];
+  });
   const daysLeft = view ? Math.max(0, Math.ceil((view.season.end - view.now) / DAY)) : 0;
   const last: SeasonResult | undefined = view?.history[0];
 
@@ -231,7 +252,7 @@ export function World() {
             </p>
             {myRank > 0 && (
               <p class="small">
-                你的商場目前在「{BOARDS.find((b) => b.id === board)?.name}」排名 <b>第 {myRank}</b>／{ranked.length}。
+                你的商場目前在「{BOARDS.find((b) => b.id === board)?.name}」排名 <b>第 {myRank}</b>／{rankedAll.length}。
               </p>
             )}
             <p class="small dim">這裡只看得到公開資料：名稱、等級、星級、評分、口碑、近 30 天營收與店數。對方的資金與經營細節看不到。</p>
@@ -304,8 +325,27 @@ export function World() {
               </button>
             ))}
           </nav>
+          {areas.length > 0 && (
+            <div class="row" style={{ gap: "6px", marginTop: "8px", flexWrap: "wrap" }} data-testid="world-area-filter">
+              <select value={area} onChange={(ev) => setArea((ev.target as HTMLSelectElement).value)}>
+                <option value="">全部地區</option>
+                {areas.map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
+              <Btn small kind={showMap ? "primary" : undefined} onClick={() => setShowMap(!showMap)}>
+                🗾 {showMap ? "收起地圖" : "地圖圖釘"}
+              </Btn>
+            </div>
+          )}
+          {showMap && mapPins.length > 0 && (
+            <div style="height:min(44vh,360px);min-height:240px;position:relative;margin-top:8px" data-testid="world-map">
+              <GeoMapView groupBy="prefecture" pins={mapPins} view="japan" layers={{ prefLabels: false }} controls={{ japan: true, kinki: true }} ariaLabel="名錄地圖：各商場所在的車站" />
+            </div>
+          )}
           <div class="stack" style={{ marginTop: "8px" }}>
-            {ranked.map((e, i) => {
+            {ranked.map((e) => {
+              const i = rankedAll.indexOf(e);
               const isMine = e.key === mine;
               return (
                 <div key={e.key} id={`world-${e.key}`} class="tenant" style={isMine ? { borderColor: "var(--pink, #ff5fa2)" } : undefined}>
@@ -319,6 +359,11 @@ export function World() {
                       </span>
                     </div>
                     {e.group && <div class="small dim">{e.group}</div>}
+                    {siteOf(e) && (
+                      <div class="small dim" data-testid="world-site">
+                        📍 {siteOf(e)!.name}站・{GEO_PREF_BY_ID[siteOf(e)!.pref].short}・{STATION_TIER_NAME[siteOf(e)!.tier]}站／{STATION_TYPE_NAME[siteOf(e)!.type]}
+                      </div>
+                    )}
                     <div class="row between small dim">
                       <span>
                         Lv.{e.level}・{stars(e.stars)}

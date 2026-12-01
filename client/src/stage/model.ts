@@ -106,6 +106,8 @@ export function attentionShopId(it: AttentionItem): string | null {
 
 export interface StageModel {
   mallName: string;
+  /** 所在車站（階段 7.5；沒位置＝沒有）：HUD 顯示站名、B1 連通道依站型換外觀 */
+  site?: { name: string; type: string; typeName: string };
   floors: StageFloor[];
   funds: number;
   todayProfit: number;

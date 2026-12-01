@@ -135,6 +135,7 @@ function StageGameInner() {
     panelOpen,
     minuteOfDay: liveMinute,
     weather: model.weather,
+    stationType: model.site?.type,
     cleaningLevel: model.cleaningLevel,
     openHour: model.openHour,
     closeHour: model.closeHour,
@@ -210,6 +211,7 @@ function StageGameInner() {
       <TopBar
         onBack={isOverseer ? leaveMall : undefined}
         mallName={model.mallName}
+        siteName={model.site?.name}
         level={model.level}
         stars={model.stars}
         funds={model.funds}

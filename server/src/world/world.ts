@@ -16,6 +16,8 @@ import {
   type SeasonResult,
   type SeasonResultRow,
   npcGroupName,
+  NPC_STATION,
+  SITE_FEATURE,
 } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { NpcService } from "./npc";
@@ -59,6 +61,7 @@ export class WorldService {
 
   /** 真人商場在名錄裡的資料（從資料庫讀，所有商場都定時被推進，所以不會太舊） */
   playerEntries(): DirectoryEntry[] {
+    const sites = SITE_FEATURE.enabled ? new Map(this.repo.allSites().map((x) => [x.mallId, x.station])) : null;
     return this.repo.directoryRows().map((r) => ({
       key: `m:${r.mall_id}`,
       kind: "player" as const,
@@ -75,6 +78,7 @@ export class WorldService {
       stockouts: r.stockouts,
       stockoutCats: r.stockout_cats ? r.stockout_cats.split(",") : [],
       ...(r.group_name ? { group: r.group_name } : {}),
+      ...(sites?.get(r.mall_id) ? { station: sites.get(r.mall_id) } : {}),
       updatedAt: r.updated_at,
     }));
   }
@@ -82,8 +86,10 @@ export class WorldService {
   /** 內部用：含 NPC 的完整名錄（NPC 的代號是 "n:…"，kind 是 "npc"） */
   entries(at = this.now()): DirectoryEntry[] {
     return [...this.playerEntries(), ...this.npc.entries(at).map((e) => {
-      const group = npcGroupName(e.key.replace(/^n:/, ""));
-      return group ? { ...e, group } : e;
+      const id = e.key.replace(/^n:/, "");
+      const group = npcGroupName(id);
+      const station = SITE_FEATURE.enabled ? NPC_STATION[id] : undefined;
+      return { ...e, ...(group ? { group } : {}), ...(station ? { station } : {}) };
     })];
   }
 

@@ -110,6 +110,7 @@ export function StageScreen(props: { model: StageModel }) {
 
       <TopBar
         mallName={model.mallName}
+        siteName={model.site?.name}
         level={model.level}
         stars={model.stars}
         funds={model.funds}

@@ -36,6 +36,8 @@ export interface DirectoryEntry {
   stockoutCats?: string[];
   /** 所屬集團名稱（小字標在商場名下面，不寫進名稱）；沒有集團就沒有這欄。NPC 商場與玩家集團旗下的商場一樣處理 */
   group?: string;
+  /** 所在車站 id（階段 7.5；位置功能關閉或沒選站就沒有這欄）。站名、縣、站型由 `stationById` 查表 */
+  station?: string;
   updatedAt: number;
 }
 

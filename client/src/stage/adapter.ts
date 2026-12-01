@@ -3,7 +3,7 @@
  * 場景只認 StageModel；真實資料與示範資料（fixtures）走同一條路。
  * 純函式、不依賴 DOM／Pixi。
  */
-import { CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, spanTicksFactor, techFx, timeInfo, weatherNow, zoneOfSite, type CategoryDef, type PublicMallState, type Shop } from "@coidle/shared";
+import { CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, stationById, STATION_TYPE_NAME, spanTicksFactor, techFx, timeInfo, weatherNow, zoneOfSite, type CategoryDef, type PublicMallState, type Shop } from "@coidle/shared";
 import { dateText } from "../format";
 import { buildAttention, shopFlagsFrom, type PendingInvite } from "../ui/attention";
 import type { FloorLinkKind } from "./floorplan";
@@ -25,6 +25,11 @@ const CAFE_RE = /咖啡|茶|甜點|蛋糕|麵包|烘焙|冰|飲|果汁|輕食|�
 const RACK_RE = /服|衣|鞋|包|飾|美妝|化妝|藥妝|配件|選物|精品|珠寶|眼鏡|美容|SPA|診所|造型|美髮|美甲/;
 
 /** 84 種業態只對應到 5 種室內擺設 */
+function siteOfState(s: PublicMallState): { name: string; type: string; typeName: string } | undefined {
+  const st = stationById(s.site?.station);
+  return st ? { name: st.name, type: st.type, typeName: STATION_TYPE_NAME[st.type] } : undefined;
+}
+
 export function archetypeOf(cat: Pick<CategoryDef, "name" | "group">): Archetype {
   switch (cat.group) {
     case "food":
@@ -148,6 +153,7 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
   const d = s.today;
   return {
     mallName: "",
+    ...(siteOfState(s) ? { site: siteOfState(s)! } : {}),
     floors,
     funds: s.funds,
     todayProfit: dayLedger(d).operating, // 營運損益：進貨是存貨不是虧損，明細在「資金與損益」

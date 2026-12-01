@@ -20,6 +20,8 @@ export function hhmm(minuteOfDay: number): string {
 /** 頂部 HUD：選單、商場名與等級、資金、今日損益、日期時間、時間流速、待辦中心 */
 export function TopBar(props: {
   mallName: string;
+  /** 所在車站（階段 7.5i）：顯示在商場名下方 */
+  siteName?: string;
   level: number;
   stars: number;
   funds: number;
@@ -60,6 +62,7 @@ export function TopBar(props: {
       </button>
       <div class="st-title st-panel" style={{ padding: "4px 12px" }}>
         <b>{props.mallName}</b>
+        {props.siteName && <span class="dim" data-testid="hud-site">📍 {props.siteName}站</span>}
         <span title="商場評鑑（綜合評分）：用在世界排名與賽季名次，不直接增加客人；真正影響客流的是口碑。詳見「☰ 選單 → 成就 → 商場評鑑」">
           Lv.{props.level}・{"★".repeat(props.stars)}
           {"☆".repeat(Math.max(0, 5 - props.stars))}

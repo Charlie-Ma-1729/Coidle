@@ -3,6 +3,7 @@
  * 全部畫在一張離屏 canvas（一次生成、每個版型快取）。
  */
 import type { Texture } from "pixi.js";
+import { getStationLook } from "./stationLook";
 import { SIDE, TILE, type EndKind, type FloorPlan, type ServiceBlock } from "./floorplan";
 import { darken, lighten, makeCanvas, mix, r, toTexture, type Ctx } from "./sprites";
 
@@ -212,12 +213,29 @@ function drawEnd(x: Ctx, t: Theme, kind: EndKind, side: "left" | "right", W: num
         r(x, 0xcfd3e0, dx + 3, gy, 6, 3);
         r(x, 0x52e0a4, dx + 4, gy + 1, 4, 1);
       }
-      sign(0x2f8fd0);
+      const look = STATION_LOOK[getStationLook() ?? ""] ?? STATION_LOOK.default!;
+      sign(look.sign);
       const cx = sx + 20;
-      r(x, 0xffffff, cx - 8, my - 6, 16, 4);
-      r(x, 0x2f8fd0, cx - 6, my - 5, 3, 2);
-      r(x, 0x2f8fd0, cx - 1, my - 5, 3, 2);
-      r(x, 0x2f8fd0, cx + 4, my - 5, 3, 2);
+      r(x, look.car, cx - 8, my - 6, 16, 4);
+      r(x, look.sign, cx - 6, my - 5, 3, 2);
+      r(x, look.sign, cx - 1, my - 5, 3, 2);
+      r(x, look.sign, cx + 4, my - 5, 3, 2);
+      if (look.extra === "plane") {
+        // 機場站：連通道上方一架小飛機
+        r(x, 0xffffff, cx - 6, my - 12, 12, 2);
+        r(x, 0xffffff, cx - 2, my - 15, 4, 8);
+        r(x, look.sign, cx - 1, my - 11, 2, 1);
+      } else if (look.extra === "lantern") {
+        // 老街站：紅燈籠
+        r(x, 0xd8402f, cx - 11, my - 13, 4, 5);
+        r(x, 0xd8402f, cx + 7, my - 13, 4, 5);
+        r(x, 0xf0c040, cx - 10, my - 14, 2, 1);
+        r(x, 0xf0c040, cx + 8, my - 14, 2, 1);
+      } else if (look.extra === "tree") {
+        // 住宅／學園站：站前的小樹
+        r(x, 0x3f8f4f, cx - 3, my - 15, 6, 6);
+        r(x, 0x6a4a2a, cx - 1, my - 9, 2, 3);
+      }
       break;
     }
     case "parking": {
@@ -249,10 +267,21 @@ function drawEnd(x: Ctx, t: Theme, kind: EndKind, side: "left" | "right", W: num
 
 // ───────── 主函式 ─────────
 
+// ───────── 車站外觀（階段 7.5i）：連通道的標示與小電車依站型換顏色與小物件 ─────────
+const STATION_LOOK: Record<string, { sign: number; car: number; extra?: "plane" | "lantern" | "tree" }> = {
+  default: { sign: 0x2f8fd0, car: 0xffffff },
+  biz: { sign: 0x2f6fd0, car: 0xe6eefc },
+  shop: { sign: 0xd0388f, car: 0xffffff },
+  tour: { sign: 0xe08a2f, car: 0xfff3d6 },
+  res: { sign: 0x3f9f5f, car: 0xffffff, extra: "tree" },
+  air: { sign: 0x2fb0c8, car: 0xffffff, extra: "plane" },
+  retro: { sign: 0xc0502f, car: 0xf0e0b0, extra: "lantern" },
+  campus: { sign: 0x7a4fd0, car: 0xffffff, extra: "tree" },
+};
 const cache = new Map<string, Texture>();
 
 export function getFloorBackground(plan: FloorPlan, key: string): Texture {
-  const full = `${key}|${plan.sig}`;
+  const full = `${key}|${plan.sig}|${getStationLook() ?? ""}`;
   const hit = cache.get(full);
   if (hit) return hit;
 
