@@ -1,18 +1,25 @@
 # systemd：讓 Coidle 開機自動啟動、掛掉自動重啟。
-# 安裝：sudo cp /opt/coidle/deploy/coidle.service /etc/systemd/system/coidle.service
+# 這份是 charliema 那台伺服器的設定（專案放在 /home/charliema/文件/github/Coidle）。
+# 安裝：
+#   sudo cp "/home/charliema/文件/github/Coidle/deploy/coidle.service" /etc/systemd/system/coidle.service
+#   sudo systemctl daemon-reload && sudo systemctl restart coidle
+# 放在別的路徑／別的帳號的話，把下面的路徑與 User／Group 換掉（見 deploy/README.md 的 /opt/coidle 範例）。
 [Unit]
 Description=Coidle game server
 After=network.target
 
 [Service]
 Type=simple
-User=coidle
-Group=coidle
-WorkingDirectory=/opt/coidle
-EnvironmentFile=/opt/coidle/.env
+User=charliema
+Group=charliema
+WorkingDirectory=/home/charliema/文件/github/Coidle
+EnvironmentFile=/home/charliema/文件/github/Coidle/.env
 Environment=NODE_ENV=production
 Environment=PATH=/usr/local/bin:/usr/bin:/bin
-ExecStart=/usr/local/bin/node /opt/coidle/node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.json server/src/index.ts
+# 啟動前先檢查前端要不要重新打包（來源比 dist 新才打；失敗不擋啟動）。「+」＝不受下面沙箱限制
+ExecStartPre=-+/bin/bash /home/charliema/文件/github/Coidle/deploy/build-if-stale.sh
+TimeoutStartSec=300
+ExecStart=/usr/local/bin/node /home/charliema/文件/github/Coidle/node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.json server/src/index.ts
 Restart=always
 RestartSec=3
 # 優雅關閉：等 SQLite 寫完
@@ -23,8 +30,8 @@ KillSignal=SIGTERM
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ProtectHome=true
-ReadWritePaths=/opt/coidle/data /opt/coidle/backups
+ProtectHome=read-only
+ReadWritePaths=/home/charliema/文件/github/Coidle/data /home/charliema/文件/github/Coidle/backups
 ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
