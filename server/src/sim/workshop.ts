@@ -1,5 +1,6 @@
 import { flavor } from "./flavor";
 import {
+  AUTO_RND_COST,
   AUTO_RND_QUALITY,
   BRIEF_APPEAL,
   BRIEF_PER_CATEGORY,
@@ -411,19 +412,32 @@ function pickData(s: MallState, category: string, group: CategoryGroup, picks: P
   return { ok: true, list };
 }
 
-/** 一鍵研發：從這間店認得的素材裡，隨機挑一組還沒試過的搭配（決定性：同 seed／tick／店同結果） */
-function autoPicks(s: MallState, shop: Shop): Picks | null {
+/**
+ * 請人試作：從這間店認得的素材裡，隨機挑一組還沒試過的搭配（決定性：同 seed／tick／店同結果）。
+ * 有題目時多試幾組（只收不失衡的），挑達成度最高的那組。
+ */
+function autoPicks(s: MallState, shop: Shop, brief?: Brief): Picks | null {
   const rng = createRng(hash32(s.seed ^ 0x4a17c3, (Number(shop.id.replace(/\D/g, "")) || 0) * 7919 + s.tick));
   const pool = (k: SlotKind) => s.workshop.ingredients.filter((i) => ingredientFitsCategory(i, shop.category) && i.slot === k);
   const base = pool("base");
   const season = pool("season");
   const method = pool("method");
   if (base.length === 0 || season.length === 0 || method.length === 0) return null;
-  for (let n = 0; n < 60; n++) {
+  let best: Picks | null = null;
+  let bestRatio = -1;
+  for (let n = 0; n < (brief ? 120 : 60); n++) {
     const picks: Picks = { base: base[rng.int(0, base.length - 1)]!.id, season: season[rng.int(0, season.length - 1)]!.id, method: method[rng.int(0, method.length - 1)]!.id };
-    if (!(comboKey(shop.category, picks) in s.workshop.tried)) return picks;
+    if (comboKey(shop.category, picks) in s.workshop.tried) continue;
+    if (!brief) return picks;
+    const totals = tagTotals(picks);
+    if (Object.values(totals).some((v) => v > EXCESS_TAG)) continue;
+    const r = briefRatio(brief.want, totals);
+    if (r > bestRatio) {
+      best = picks;
+      bestRatio = r;
+    }
   }
-  return null;
+  return best;
 }
 
 export interface StartOpts {
@@ -439,9 +453,20 @@ export function startRnd(s: MallState, shopId: string, picks: Picks, opts: Start
   if (shop.mode !== "direct") return { ok: false, error: "出租的店由租戶自己研發" };
   if (s.workshop.jobs.some((j) => j.shopId === shopId)) return { ok: false, error: "這間店正在研發，等完成再開始下一件" };
   const auto = opts.auto === true;
+  // 題目先找出來（用掉要等確定開工才扣）
+  let brief: Brief | undefined;
+  let briefIdx = -1;
+  if (opts.briefId) {
+    const bl = s.workshop.briefs ?? [];
+    briefIdx = bl.findIndex((b) => b.id === opts.briefId);
+    const b = bl[briefIdx];
+    if (!b || b.expireTick <= s.tick) return { ok: false, error: "這張題目已經過期了" };
+    if (b.category !== shop.category) return { ok: false, error: "這張題目不是給這種店的" };
+    brief = b;
+  }
   if (auto) {
-    // 一鍵研發：素材交給系統隨機搭配、不接題目、品質略低
-    const ap = autoPicks(s, shop);
+    // 請人試作：素材交給對方依題目（沒題目就隨機）搭配、品質略低、費用多 30%
+    const ap = autoPicks(s, shop, brief);
     if (!ap) return { ok: false, error: "找不到新的搭配可以試（先認識更多素材）" };
     picks = ap;
   }
@@ -454,18 +479,9 @@ export function startRnd(s: MallState, shopId: string, picks: Picks, opts: Start
   if (prev === "signature") return { ok: false, error: "這個組合已經做出招牌了，直接去食譜本上架吧" };
   if (prev === "original") return { ok: false, error: "這個組合你試過了（做出的是普通創作），換個搭配，或到食譜本「精進」那道作品" };
   if (prev === "flop") return { ok: false, error: "這個組合你試過了（搭配失衡），換個搭配吧" };
-  let brief: Brief | undefined;
-  if (!auto && opts.briefId) {
-    const list = s.workshop.briefs ?? [];
-    const bi = list.findIndex((b) => b.id === opts.briefId);
-    const b = list[bi];
-    if (!b || b.expireTick <= s.tick) return { ok: false, error: "這張題目已經過期了" };
-    if (b.category !== shop.category) return { ok: false, error: "這張題目不是給這種店的" };
-    brief = b;
-    list.splice(bi, 1); // 一張題目只能用一次
-  }
-  const cost = Math.round(rndCostOf(cat.group, pd.list.map((d) => d.cost)) * P.cost);
+  const cost = Math.round(rndCostOf(cat.group, pd.list.map((d) => d.cost)) * P.cost * (auto ? AUTO_RND_COST : 1));
   if (s.funds < cost) return { ok: false, error: "資金不足" };
+  if (brief) (s.workshop.briefs ?? []).splice(briefIdx, 1); // 一張題目只能用一次
   s.funds -= cost;
   s.today.purchases += cost;
   const ticks = Math.round((picks.special ? RND_TICKS_SPECIAL : RND_TICKS) * P.time);
@@ -474,7 +490,7 @@ export function startRnd(s: MallState, shopId: string, picks: Picks, opts: Start
   if (pace !== "std") job.pace = pace;
   if (brief) job.brief = brief;
   s.workshop.jobs.push(job);
-  addLog(s, "info", `🧪 「${shop.name}」開始${auto ? "一鍵" : ""}${WORKSHOP_INFO[cat.group].verb}${pace !== "std" ? `（${P.label}）` : ""}${brief ? `，題目：${brief.title}` : ""}。`);
+  addLog(s, "info", `🧪 「${shop.name}」開始${auto ? "請人" : ""}${WORKSHOP_INFO[cat.group].verb}${pace !== "std" ? `（${P.label}）` : ""}${brief ? `，題目：${brief.title}` : ""}。`);
   return { ok: true, note: `開始研發（花 ${cost}）` };
 }
 

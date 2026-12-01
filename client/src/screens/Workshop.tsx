@@ -7,6 +7,7 @@ import {
   REFINE_COST_RATE,
   REFINE_MAX,
   REFINE_TICKS,
+  AUTO_RND_COST,
   RND_BASE_COST,
   RND_PACE,
   RND_TICKS,
@@ -247,7 +248,7 @@ function Research({ s, shop }: { s: PublicMallState; shop: Shop }) {
           ) : (
             <p class="small">{SLOT_KINDS.filter((k) => job.picks[k]).map((k) => `${info.slots[k]}：${ingName(s, job.picks[k])}`).join("　")}</p>
           )}
-          {job.auto && <p class="small dim">⚡ 一鍵研發：素材由系統隨機搭配，品質略低。</p>}
+          {job.auto && <p class="small dim">🧑‍🍳 請人試作：素材由對方挑選，品質略低，費用多 30%。</p>}
           {job.pace && <p class="small dim">節奏：{RND_PACE[job.pace].label}（{RND_PACE[job.pace].hint}）</p>}
           {job.brief && <p class="small">🎯 題目：{job.brief.title}</p>}
           <Meter label="進度" value={done} hint={`到${gameDeadline(job.endTick, s.tick)}（離線也會繼續）`} tone="cyan" />
@@ -337,8 +338,8 @@ function Research({ s, shop }: { s: PublicMallState; shop: Shop }) {
           <Btn kind="primary" disabled={!ready || blocked || !!overTag || s.funds < cost} onClick={() => run({ type: "startRnd", shopId: shop.id, picks, pace, ...(briefId ? { briefId } : {}) }, "開始研發！")}>
             🧪 開始{info.verb}
           </Btn>
-          <Btn small disabled={s.funds < RND_BASE_COST[cat.group]} onClick={() => run({ type: "startRnd", shopId: shop.id, picks: {}, auto: true }, "一鍵研發開始！")} title="系統隨機搭一組還沒試過的素材，不接題目、品質略低：省事，但多半是普通創作">
-            ⚡ 一鍵{info.verb}
+          <Btn small disabled={s.funds < Math.round(RND_BASE_COST[cat.group] * AUTO_RND_COST)} onClick={() => run({ type: "startRnd", shopId: shop.id, picks: {}, auto: true, ...(briefId ? { briefId } : {}) }, "已請人試作！")} title={`多花 30% 的錢請人代為試作：${briefId ? "對方會依你選的題目挑素材（不一定全中）" : "沒選題目就隨機搭一組還沒試過的素材"}，品質略低（−3）`}>
+            🧑‍🍳 請人{info.verb}（費用 +30%）
           </Btn>
           <Btn small onClick={() => setPicks({})}>
             清空

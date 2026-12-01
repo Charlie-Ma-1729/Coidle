@@ -142,6 +142,8 @@ export const RND_PACE: Record<RndPace, { label: string; hint: string; time: numb
 };
 /** 一鍵研發：素材隨機搭、不接題目，品質固定打折 */
 export const AUTO_RND_QUALITY = -3;
+/** 請人試作（原「一鍵研發」）：研發費多花 30%，由對方依題目挑素材 */
+export const AUTO_RND_COST = 1.3;
 
 // 題目：客群想要的特性。達成度 0–1 → 品質加成與該客群吸引力
 export const BRIEF_PER_CATEGORY = 2;

@@ -6,6 +6,7 @@ import {
   RND_PACE,
   RND_TICKS,
   REFINE_MAX,
+  AUTO_RND_COST,
   briefRatio,
   SLOT_KINDS,
   TAG_BY_ID,
@@ -148,7 +149,7 @@ describe("普通創作的改進建議", () => {
   });
 });
 
-describe("auto research (一鍵研發)", () => {
+describe("auto research (請人試作)", () => {
   it("picks an untried combo itself and marks the job auto", () => {
     const s0 = levelUp(mk(), 2);
     const shop = shopOf(s0, "kushikatsu");
@@ -159,12 +160,36 @@ describe("auto research (一鍵研發)", () => {
     expect(fails(s1, { type: "startRnd", shopId: shop.id, picks: {}, auto: true })).toContain("正在研發");
   });
 
-  it("ignores pace and briefs", () => {
+  it("ignores pace, costs 30% more, and can take a brief (the hired hand picks toward it)", () => {
     const s0 = levelUp(mk(), 2);
     const shop = shopOf(s0, "kushikatsu");
     const s1 = apply(s0, { type: "startRnd", shopId: shop.id, picks: {}, auto: true, pace: "fine" });
     expect(s1.workshop.jobs[0]!.pace).toBeUndefined();
     expect(s1.workshop.jobs[0]!.brief).toBeUndefined();
+    // 同一組素材，自己做的費用 × 1.3 ＝ 請人做的費用
+    const j = s1.workshop.jobs[0]!;
+    const own = apply(s0, { type: "startRnd", shopId: shop.id, picks: j.picks });
+    expect(j.cost).toBe(Math.round(own.workshop.jobs[0]!.cost * AUTO_RND_COST));
+    // 選題目：題目被用掉、掛在工作上；挑到的組合不失衡
+    const s2 = structuredClone(s0);
+    refreshBriefs(s2);
+    const br = (s2.workshop.briefs ?? []).find((x) => x.category === "kushikatsu");
+    expect(br).toBeDefined();
+    const s3 = apply(s2, { type: "startRnd", shopId: shop.id, picks: {}, auto: true, briefId: br!.id });
+    expect(s3.workshop.jobs[0]!.brief?.id).toBe(br!.id);
+    expect((s3.workshop.briefs ?? []).some((x) => x.id === br!.id)).toBe(false);
+    expect(Object.values(tagTotals(s3.workshop.jobs[0]!.picks)).every((v) => v <= 7)).toBe(true);
+  });
+
+  it("a brief is not used up when the funds are short", () => {
+    const s0 = levelUp(mk(), 2);
+    const shop = shopOf(s0, "kushikatsu");
+    const poor = structuredClone(s0);
+    refreshBriefs(poor);
+    const br = (poor.workshop.briefs ?? []).find((x) => x.category === "kushikatsu")!;
+    poor.funds = 0;
+    expect(fails(poor, { type: "startRnd", shopId: shop.id, picks: {}, auto: true, briefId: br.id })).toContain("資金");
+    expect((poor.workshop.briefs ?? []).some((x) => x.id === br.id)).toBe(true);
   });
 });
 
