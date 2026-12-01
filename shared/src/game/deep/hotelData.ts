@@ -304,6 +304,10 @@ export interface HotelDeep {
   rep: { rating: number; n: number };
   pipe: PipeEntry[];
   escrow: number;
+  /** 旅客套票（與同縣私鐵合作）：開了才有需求加成，也才要付分潤；舊存檔沒有＝關 */
+  pkg?: boolean;
+  /** 套票累計付給鐵路的分潤 */
+  pkgPaid?: number;
   stat: HotelStats;
   today?: HotelDay;
   /** 源泉開發的候補點（key＝溫泉地:0–2）與外售的源泉 */

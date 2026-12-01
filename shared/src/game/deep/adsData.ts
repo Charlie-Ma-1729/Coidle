@@ -14,7 +14,8 @@ export type AdsPlacementId =
   | "entrance"
   | "atrium"
   | "arcade"
-  | "street";
+  | "street"
+  | "railcar";
 
 export type AdObjective = "awareness" | "launch" | "traffic" | "promo" | "event";
 export type AdTier = "local" | "regional" | "national";
@@ -54,6 +55,7 @@ export const PLACEMENTS: AdsPlacement[] = [
   { id: "entrance", name: "入口大型 LED 牆", icon: "🏙️", cost: 4_500_000, viewRate: 0.7, cpm: 3400, noise: 1.5, opMult: 1.6, stage: 4, outdoor: true, hint: "形象向；落雨曝光較低" },
   { id: "atrium", name: "中庭巨幕", icon: "🎞️", cost: 6_000_000, viewRate: 0.55, cpm: 3800, noise: 2, opMult: 1.6, stage: 4, hint: "活動直播檔；陳情風險高" },
   { id: "arcade", name: "老街拱廊看板", icon: "🏮", cost: 2_800_000, viewRate: 0.4, cpm: 3000, noise: 0.8, opMult: 1.1, stage: 5, outdoor: true, hint: "昭和復古風，需要屋外廣告物許可" },
+  { id: "railcar", name: "車廂看板", icon: "🚃", cost: 1_200_000, viewRate: 0.35, cpm: 2600, noise: 0, opMult: 0.8, stage: 3, hint: "跟同集團的私鐵租車廂吊環與車門上方版位：曝光吃私鐵載客量，每面每天付鐵路租金；沒有私鐵（或沒通車）就沒有曝光" },
   { id: "street", name: "街頭屋外巨幕", icon: "🌆", cost: 8_000_000, viewRate: 0.5, cpm: 2200, noise: 3, opMult: 1.6, stage: 5, outdoor: true, hint: "吃路人流量，不吃商場客組；風險最高" },
 ];
 export const PLACEMENT_BY_ID: Record<string, AdsPlacement> = Object.fromEntries(PLACEMENTS.map((p) => [p.id, p]));
@@ -84,6 +86,8 @@ export function placementMax(id: AdsPlacementId, level: number): number {
       return Math.min(4, Math.max(0, level - 6));
     case "street":
       return level >= 7 ? Math.min(3, level - 6) : 0;
+    case "railcar":
+      return Math.min(6, 1 + L);
   }
 }
 
@@ -226,8 +230,8 @@ export const ADS_TUNE = {
 export const AD_ORDER_DAYS = [7, 14, 28] as const;
 
 /** 預期單面日曝光（還沒算麻痺與天氣） */
-export function boardImpressions(p: AdsPlacement, groups: number, passers: number): number {
-  const v = p.id === "street" ? passers : groups * ADS_TUNE.peoplePerGroup;
+export function boardImpressions(p: AdsPlacement, groups: number, passers: number, riders = 0): number {
+  const v = p.id === "street" ? passers : p.id === "railcar" ? riders : groups * ADS_TUNE.peoplePerGroup;
   return v * p.viewRate;
 }
 
@@ -322,6 +326,10 @@ export interface AdsDeep {
   sat?: number;
   vis?: number;
   pass?: number;
+  /** 前一日同集團私鐵載客（車廂看板的曝光基數；報價用） */
+  rail?: number;
+  /** 車廂看板累計付給鐵路的租金 */
+  railPaid?: number;
   log: { day: number; text: string }[];
   /** 累計交付曝光（成就用） */
   imps: number;

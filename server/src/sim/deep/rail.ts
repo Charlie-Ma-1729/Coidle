@@ -159,6 +159,14 @@ export const railSim: DeepSim = {
         addLog(s, "build", `🚃 「${v.name ?? ALL_VENTURE_BY_KIND.rail!.name}」的${specAsset(p.asset).name}完工了。`);
       }
     }
+    // 協同收入：廣告的車廂看板租金、飯店的套票分潤（付款方已記成本，這裡記營收）
+    const ib = st.inbox;
+    const extra = Math.round((ib?.ads ?? 0) + (ib?.pkg ?? 0));
+    if (ib && extra !== 0) {
+      st.earned = { ads: (st.earned?.ads ?? 0) + (ib.ads ?? 0), pkg: (st.earned?.pkg ?? 0) + (ib.pkg ?? 0) };
+      delete st.inbox;
+      return { ...base, revenue: base.revenue + extra };
+    }
     return base;
   },
   act(s, v, _key, action, args, day) {

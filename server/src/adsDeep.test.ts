@@ -46,7 +46,7 @@ describe("ads registry", () => {
     }
     expect(new Set(ADVERTISERS.map((a) => a.entity)).size).toBe(ADVERTISERS.length);
     expect(ADVERTISERS.length).toBeGreaterThanOrEqual(28);
-    expect(PLACEMENTS).toHaveLength(12);
+    expect(PLACEMENTS).toHaveLength(13); // 12 種＋車廂看板（私鐵協同）
   });
   it("industry cycle is bounded and the same for everyone", () => {
     for (let d = 20000; d < 20100; d++) {

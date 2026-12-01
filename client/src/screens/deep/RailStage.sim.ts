@@ -28,6 +28,9 @@ export interface StageInput {
   suspended: boolean;
   /** 有待處理的事件（場景上平交道閃燈） */
   event: boolean;
+  /** 協同（階段 5 ③）：同集團廣告掛在電車上的車廂看板面數、有開旅客套票的同縣飯店數 */
+  adCars?: number;
+  pkgHotels?: number;
 }
 
 export function snapshotOf(v: GState, ctx: { day: number; minute: number; weather: WeatherKind }, eventPending: boolean): StageInput {

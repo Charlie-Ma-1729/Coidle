@@ -208,6 +208,13 @@ export class RailStage {
         g.rect(x, y, len, 8).fill(col);
         g.rect(x, y + 6, len, 2).fill(mix(col, 0x000000, 0.4));
         for (let w = 0; w < 5; w++) g.rect(x + 2 + w * 4, y + 2, 3, 3).fill(nightLit ? 0xffe9a3 : 0xcfe3f6);
+        if (i < (inp.adCars ?? 0)) {
+          // 廣告電車（車廂看板）：車身包成廣告色塊
+          const ad = [0xff6b9d, 0xffb84d, 0x6bd6ff, 0xb48cff][i % 4]!;
+          g.rect(x, y + 1, len, 5).fill(ad);
+          for (let w = 0; w < 5; w++) g.rect(x + 2 + w * 4, y + 2, 3, 3).fill(nightLit ? 0xffe9a3 : 0xcfe3f6);
+          g.rect(x + 1, y, len - 2, 1).fill(0xffffff, 0.7);
+        }
         g.rect(dir > 0 ? x + len - 2 : x, y + 3, 2, 2).fill(0xfff6b0); // 前燈
         if (nightLit) g.rect(dir > 0 ? x + len : x - 5, y + 3, 5, 2).fill(0xfff6b0, 0.25);
       }
@@ -238,6 +245,15 @@ export class RailStage {
     if (inp.suspended) {
       g.rect(W / 2 - 22, 8, 44, 12).fill(0x7a1c1c);
       g.rect(W / 2 - 20, 10, 40, 8).fill(0xd94b4b);
+    }
+    // 旅客套票：月台旁的套票旗（和同縣飯店合作）
+    if ((inp.pkgHotels ?? 0) > 0 && bounds.length > 0) {
+      const sx = boundaryX(bounds[0]!);
+      g.rect(sx + 10, LINE_Y - 24, 1, 16).fill(0xcfd6e6);
+      g.rect(sx + 11, LINE_Y - 24, 14, 8).fill(0xe05fa2);
+      g.rect(sx + 13, LINE_Y - 22, 10, 1).fill(0xffffff, 0.85);
+      g.rect(sx + 13, LINE_Y - 20, 6, 1).fill(0xffffff, 0.85);
+      g.rect(sx + 21, LINE_Y - 20, 2, 2).fill(0xffe9a3);
     }
     // 運行密度燈：班次 1–3 顆
     for (let k = 0; k < 3; k++) g.rect(8 + k * 5, 8, 3, 3).fill(k < inp.service ? 0x4fd1c5 : 0x2a3a4a);

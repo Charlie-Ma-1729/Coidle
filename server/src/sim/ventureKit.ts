@@ -10,6 +10,7 @@ import {
   taxPortion,
   type GCtx,
   railStationsByPref,
+  railSummary,
   type GState,
   type MallState,
   type TimeInfo,
@@ -151,7 +152,12 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     }
     if (v.slump && v.slump.until <= day) delete v.slump;
     const c: GCtx = { day, shops: s.shops.length, level: s.level, groups: s.today.groups, weather: summarizeWeatherDay(s.today.wx, s.today.temp) };
-    if (spec.kind === "estate") c.railStations = railStationsByPref(s.ventures as Record<string, GState | undefined>); // 站前連動：同集團私鐵的車站
+    if (spec.kind === "estate" || spec.kind === "hotel") c.railStations = railStationsByPref(s.ventures as Record<string, GState | undefined>); // 站前連動：同集團私鐵的車站
+    if (spec.kind === "ads" || spec.kind === "rail") {
+      const rs = railSummary(s.ventures as Record<string, GState | undefined>); // 協同：廣告看私鐵載客（車廂看板）、私鐵看有套票的飯店
+      c.railRiders = rs.riders;
+      c.railPkgHotels = rs.pkgHotels;
+    }
     const raw = spec.day(v, c);
     const base = DEEP_SIM[spec.kind]?.daily?.(s, v, key, c, raw) ?? raw;
     const mult = v.slump?.mult ?? 1;

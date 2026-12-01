@@ -34,6 +34,8 @@ export interface Actor {
   umbrella?: boolean;
   /** 動畫相位（走路步伐、拍翅） */
   ph: number;
+  /** 電車：包裝成廣告的車廂數與廣告主色相（-1＝空白版位） */
+  wrap?: { n: number; hue: number };
 }
 
 export interface WorldInput {
@@ -50,6 +52,8 @@ export interface WorldInput {
   cap: number;
   /** 午餐／晚餐時段（美食街有人坐） */
   mealtime: boolean;
+  /** 車廂看板（私鐵協同）：電車上的廣告車廂 */
+  railcar?: { n: number; hue: number };
 }
 
 /** 電車通過的間隔（秒） */
@@ -125,7 +129,7 @@ export class World {
     if (this.trainClock <= 0) {
       this.trainClock = TRAIN_EVERY + r() * 10;
       const right = r() < 0.5;
-      this.add({ kind: "train", x: right ? -90 : MAP_W + 90, y: Y_RAIL, vx: (right ? 1 : -1) * 70, vy: 0, v: Math.floor(r() * 3) });
+      this.add({ kind: "train", x: right ? -90 : MAP_W + 90, y: Y_RAIL, vx: (right ? 1 : -1) * 70, vy: 0, v: Math.floor(r() * 3), wrap: inp.railcar && inp.railcar.n > 0 ? { ...inp.railcar } : undefined });
     }
     // 鳥、雲、鴿子
     for (let n = accrue("bird", inp.wet ? 0 : 0.06); n > 0; n--) this.add({ kind: "bird", x: r() < 0.5 ? -6 : MAP_W + 6, y: 6 + r() * 16, vx: (r() < 0.5 ? 1 : -1) * (14 + r() * 10), vy: (r() - 0.5) * 3, v: 0 });

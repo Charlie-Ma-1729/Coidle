@@ -38,7 +38,18 @@ export const ANCHORS: Record<AdsPlacementId, Rect[]> = {
   directory: row(6, 112, 160, 10, 7, 12),
   restroom: row(6, 116, 148, 13, 10, 6),
   kiosk: row(6, 178, 164, 11, 8, 12),
+  /** 車廂看板貼在高架電車的車身（會動），不是固定位置：這裡沒有固定座標，畫面看 railcarLook() */
+  railcar: [],
 };
+
+/** 電車車廂看板的外觀：有幾節車身被包裝成廣告電車（最多 4 節）、廣告主色相（沒有檔期＝-1，顯示空白版位） */
+export function railcarLook(a: AdsDeep, assets: Record<string, number>, day: number, minute: number): { n: number; hue: number } {
+  const own = Math.min(4, boardCount(a, assets, "railcar"));
+  if (own <= 0 || (a.rail ?? 0) <= 0) return { n: 0, hue: -1 };
+  const bit = slotBitOfMinute(minute);
+  const c = bit === 0 ? undefined : a.contracts.filter((x) => x.startDay <= day && day < x.endDay && (x.alloc.railcar ?? 0) > 0 && ((x.mask ?? ALL_SLOTS) & bit) !== 0).sort((p, q) => (p.id < q.id ? -1 : 1))[0];
+  return { n: own, hue: c ? advertiserHue(c.advertiser) : -1 };
+}
 
 /** 早 9–13、午 13–17、晚 17–21；其他時間螢幕待機 */
 export function slotBitOfMinute(minute: number): number {

@@ -66,6 +66,10 @@ export interface GCtx {
   weather?: WeatherSummary;
   /** 這個集團的私鐵各縣營運中車站數（不動產的站前連動用；沒有私鐵＝沒給） */
   railStations?: Partial<Record<string, number>>;
+  /** 這個集團的私鐵昨日載客合計（廣告的車廂看板用；沒有私鐵＝沒給） */
+  railRiders?: number;
+  /** 有開旅客套票、同縣有車站的飯店數（私鐵的休閒載客加成用） */
+  railPkgHotels?: number;
 }
 
 export interface GMetric {

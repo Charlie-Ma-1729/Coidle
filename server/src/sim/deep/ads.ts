@@ -2,6 +2,8 @@
 // 這個檔案歸「ads」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫（整個換掉當天的營收與成本）；act 處理 ventureAct 指令。
 // 全部決定性：亂數只用 hash32／createRng（種子＋日＋鍵），候選案與合約都依 id 排序後處理，所以追趕與逐日推進結果一致。
 import {
+  SYN,
+  railSummary,
   COUNTER_STEPS,
   LOW_SAT,
   LOW_SAT_DAYS,
@@ -80,6 +82,7 @@ import {
 import { AD_STAGES, noiseLimit } from "../../../../shared/src/game/deep/adsData";
 import { createRng, hash32 } from "../rng";
 import { credit, pay, walletOf } from "../wallet";
+import { payRail } from "../synergy";
 import type { DeepSim } from "./index";
 
 type Err = string | null;
@@ -113,7 +116,7 @@ const peopleOf = (groups: number): number => groups * ADS_TUNE.peoplePerGroup;
 const passersOf = (shops: number): number => ADS_TUNE.passerBase + ADS_TUNE.passerPerShop * shops;
 
 /** 這份合約每天預期的曝光與該算的價（簽約時鎖定）。rateMul 是各版位刊例倍率 × 報價倍率的曝光加權平均 */
-export function quoteAlloc(a: AdsDeep, v: GState, alloc: Partial<Record<AdsPlacementId, number>>, groups: number, passers: number, image: boolean, counterMult: number, satPrev: number, mask = ALL_SLOTS): { expected: number; flat: number; cpm: number; rateAvg: number } {
+export function quoteAlloc(a: AdsDeep, v: GState, alloc: Partial<Record<AdsPlacementId, number>>, groups: number, passers: number, image: boolean, counterMult: number, satPrev: number, mask = ALL_SLOTS, riders = 0): { expected: number; flat: number; cpm: number; rateAvg: number } {
   let imps = 0;
   let money1000 = 0;
   let rateWeighted = 0;
@@ -121,7 +124,7 @@ export function quoteAlloc(a: AdsDeep, v: GState, alloc: Partial<Record<AdsPlace
   for (const p of PLACEMENTS) {
     const n = alloc[p.id] ?? 0;
     if (n <= 0) continue;
-    const imp = n * boardImpressions(p, groups, passers) * maskShare(mask);
+    const imp = n * boardImpressions(p, groups, passers, riders) * maskShare(mask);
     const rate = rateOf(a, p.id) * line;
     imps += imp;
     money1000 += imp * p.cpm * ADS_TUNE.cpmScale * rate;
@@ -165,7 +168,7 @@ function leadWeights(a: AdsDeep, v: GState, day: number, level: number, personas
   });
 }
 
-function makeLead(a: AdsDeep, v: GState, ad: (typeof ADVERTISERS)[number], day: number, groups: number, passers: number, rng: ReturnType<typeof createRng>): AdLead {
+function makeLead(a: AdsDeep, v: GState, ad: (typeof ADVERTISERS)[number], day: number, groups: number, passers: number, riders: number, rng: ReturnType<typeof createRng>): AdLead {
   const studio = v.assets.studio ?? 0;
   const objs = ad.objectives.filter((o) => !isImageObjective(o) || studio > 0);
   const objective: AdObjective = objs[rng.int(0, objs.length - 1)]!;
@@ -186,7 +189,7 @@ function makeLead(a: AdsDeep, v: GState, ad: (typeof ADVERTISERS)[number], day: 
   const want: AdLead["want"] = {};
   const perKind = budget / Math.max(1, picks.length);
   for (const p of picks) {
-    const fee = (boardImpressions(p, groups, passers) / 1000) * p.cpm * ADS_TUNE.cpmScale;
+    const fee = (boardImpressions(p, groups, passers, riders) / 1000) * p.cpm * ADS_TUNE.cpmScale;
     want[p.id] = Math.max(1, Math.min(6, Math.round(perKind / Math.max(1, fee))));
   }
   const termDays = AD_ORDER_DAYS[rng.int(0, AD_ORDER_DAYS.length - 1)]!;
@@ -269,6 +272,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
   const groups = c.groups;
   const visitors = peopleOf(groups);
   const passers = passersOf(c.shops);
+  const riders = c.railRiders ?? 0; // 同集團私鐵昨日載客：車廂看板的曝光基數
   const econ = adEconomy(day);
   const cal = calendarDay(day);
   const quietMult = a.policy?.quiet ? 0.92 : 1;
@@ -320,7 +324,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     for (const p of PLACEMENTS) {
       const n = (x.alloc[p.id] ?? 0) * scale(p.id);
       if (n <= 0) continue;
-      imp += n * boardImpressions(p, groups, passers) * share * wm(p) * kio(p) * quietMult;
+      imp += n * boardImpressions(p, groups, passers, riders) * share * wm(p) * kio(p) * quietMult;
       boardsUsed += n * share;
       if (isImageObjective(x.objective)) imageBoards += n * share;
     }
@@ -337,7 +341,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     const free = Math.max(0, boardCount(a, v.assets, l.type) - (slotUse[l.type]?.[2] ?? 0));
     const n = Math.min(l.n, free);
     const rng = createRng(hash32(hash32(s.seed ^ (ADS_SALT + 3), day), strHash(l.id)));
-    const ref = (boardImpressions(p, groups, passers) * 0.32 * wm(p) / 1000) * p.cpm * ADS_TUNE.cpmScale * (cal.offDay ? 1.25 : 1) * Math.pow(econ, 0.8);
+    const ref = (boardImpressions(p, groups, passers, riders) * 0.32 * wm(p) / 1000) * p.cpm * ADS_TUNE.cpmScale * (cal.offDay ? 1.25 : 1) * Math.pow(econ, 0.8);
     const bids = Array.from({ length: rng.poisson(2.2 * econ * (cal.offDay ? 1.4 : 1)) }, () => ref * (0.8 + 0.6 * rng.next())).sort((x, y) => y - x);
     const winners = bids.filter((b) => b >= l.reserve).slice(0, n);
     if (winners.length > 0) {
@@ -348,7 +352,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
         st.aucRatio = price / Math.max(1, ref);
       }
       aucSold += winners.length;
-      const imp = winners.length * boardImpressions(p, groups, passers) * 0.32 * wm(p) * quietMult;
+      const imp = winners.length * boardImpressions(p, groups, passers, riders) * 0.32 * wm(p) * quietMult;
       totalImps += imp;
       if (isImageObjective("awareness")) imageBoards += winners.length * 0.32;
       boardsUsed += winners.length * 0.32;
@@ -373,7 +377,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     const free = used.reduce((t, u, i) => t + Math.max(0, own - u) * SLOTS[i]!.share, 0);
     freeUnits += free;
     if (rem?.on && a.stage >= CPM_MIN_STAGE) {
-      const imp = free * boardImpressions(p, groups, passers) * wm(p) * kio(p) * quietMult;
+      const imp = free * boardImpressions(p, groups, passers, riders) * wm(p) * kio(p) * quietMult;
       remRev += (imp / 1000) * p.cpm * ADS_TUNE.cpmScale * Math.min(0.5, Math.max(0.3, rem.floor) * fx.remnant);
       totalImps += imp;
     }
@@ -430,7 +434,10 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
   // 3. 嫌吵、成本
   const noise = totalNoise(a, v.assets);
   const opCost = PLACEMENTS.reduce((t, p) => t + boardCount(a, v.assets, p.id) * ADS_TUNE.opCost * p.opMult, 0) * fx.opCost;
-  const cost = opCost + (v.assets.studio ?? 0) * ADS_TUNE.studioCost + multiLineFee(activeLines, gross);
+  const carBoards = riders > 0 ? boardCount(a, v.assets, "railcar") : 0;
+  const carRent = carBoards > 0 ? payRail(s, "ads", carBoards * SYN.carRent) : 0; // 車廂看板租金：付給同集團私鐵（鐵路下次結算入帳）
+  a.railPaid = (a.railPaid ?? 0) + carRent;
+  const cost = opCost + carRent + (v.assets.studio ?? 0) * ADS_TUNE.studioCost + multiLineFee(activeLines, gross);
 
   // 4. 媒體分、口碑、狀態
   a.imps += totalImps;
@@ -439,6 +446,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
   a.sat = Math.round(satf * 100) / 100;
   a.vis = visitors;
   a.pass = passers;
+  a.rail = riders;
 
   // 5. 結案、撤檔、欠量補償（依 id 排序）
   for (const x of [...a.contracts].sort((p, q) => (p.id < q.id ? -1 : 1))) {
@@ -515,7 +523,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     const idx = rng.weighted(leadWeights(a, v, day, c.level, s.today.groupsByPersona as Record<string, number>, taken));
     if (idx < 0) break;
     const ad = ADVERTISERS[idx]!;
-    a.leads.push(makeLead(a, v, ad, day, groups, passers, rng));
+    a.leads.push(makeLead(a, v, ad, day, groups, passers, riders, rng));
     taken.add(ad.entity);
   }
 
@@ -709,6 +717,7 @@ export const adsSim: DeepSim = {
         const n = args.n;
         if (typeof n !== "number" || !Number.isInteger(n) || n < 0) return "面數無效";
         const cur = a.boards[id] ?? 0;
+        if (id === "railcar" && n > cur && railSummary(s.ventures as Record<string, GState | undefined>).stations <= 0) return "要先有同集團的私鐵（至少一座營運中的車站）才能掛車廂看板";
         if (n > placementMax(id, s.level)) return `以現在的規模，${p.name}最多 ${placementMax(id, s.level)} 面`;
         if (n > cur && a.stage < p.stage) return `${p.name}要媒體網第 ${p.stage} 階才開放`;
         if (n < cur) {
@@ -844,7 +853,7 @@ export const adsSim: DeepSim = {
         const passers = a.pass ?? passersOf(s.shops.length);
         const image = isImageObjective(l.objective);
         const mult = l.cpmMult ?? 1;
-        const q = quoteAlloc(a, v, alloc, groups, passers, image, mult, a.sat ?? 1, mask);
+        const q = quoteAlloc(a, v, alloc, groups, passers, image, mult, a.sat ?? 1, mask, a.rail ?? 0);
         const cap = Math.round(l.budget * priceFactor(q.rateAvg) * mult * Math.max(0.4, maskShare(mask) / 0.8));
         const fee = Math.min(Math.round(q.flat), cap);
         (a.st ??= {}).signDay = day;

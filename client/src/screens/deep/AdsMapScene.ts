@@ -9,7 +9,7 @@ import { mix } from "../../stage/color";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { CROWD_CAP, FPS_CAP, FX, PerfGovernor, lampWithWeather, stageTint, nextFlashDelay } from "../../stage/lighting";
 import { PERSON_H, UMBRELLA_H, getBubbleTexture, getGlowTexture, getPersonTexture, getUmbrellaTexture, type IconKey } from "../../stage/sprites";
-import { MAP_H, MAP_W, SPLIT_Y, heatAt, hitSlot, slotBitOfMinute, slotNameOfBit, slotViews, type SlotView } from "./AdsMap";
+import { MAP_H, MAP_W, SPLIT_Y, railcarLook, heatAt, hitSlot, slotBitOfMinute, slotNameOfBit, slotViews, type SlotView } from "./AdsMap";
 import { World, lookAtScreens, type Actor } from "./AdsMapSim";
 import { birdTexture, buildWorld, busTexture, carTexture, cloudTexture, confettiTexture, creativeTexture, lanternTexture, pigeonTexture, puffTexture, signalTexture, standbyTexture, trainTexture } from "./AdsArt";
 
@@ -217,6 +217,7 @@ export class AdsMapScene {
       crowdEvent: d.a.event?.id === "crowd",
       cap: Math.round(CROWD_CAP[this.perf.level] * 0.45),
       mealtime: (h >= 11.5 && h < 14) || (h >= 17.5 && h < 21),
+      railcar: railcarLook(d.a, d.assets, d.day, minute),
     };
   }
 
@@ -379,7 +380,7 @@ export class AdsMapScene {
         break;
       }
       case "train":
-        s.texture = trainTexture(a.v);
+        s.texture = trainTexture(a.v, a.wrap?.n ?? 0, a.wrap?.hue ?? -1);
         s.anchor.set(0.5, 1);
         s.scale.x = a.vx < 0 ? -1 : 1;
         s.position.set(a.x, a.y);

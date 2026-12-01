@@ -1,5 +1,5 @@
 // 私鐵（rail）的專屬畫面：沿線動態場景＋工程與營運面板。規則見 shared/src/game/rail.ts；設計見 docs/venture-rail.md。
-import { calendarDay, dayOfTick, dayWeather, railOf, RAIL, RAIL_LINE_BY_ID, railCanExtend, railNetOf, railPlannedSegs, RAIL_NODE_BY_ID as NODE_BY_ID, timeInfo, assetOf, type RailLineView } from "@coidle/shared";
+import { railSummary, SYN, type GState, calendarDay, dayOfTick, dayWeather, railOf, RAIL, RAIL_LINE_BY_ID, railCanExtend, railNetOf, railPlannedSegs, RAIL_NODE_BY_ID as NODE_BY_ID, timeInfo, assetOf, type RailLineView } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api";
 import { Btn, Card, Chip } from "../../components/ui";
@@ -19,7 +19,9 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
   const today = dayOfTick(s.tick);
   const clock = timeInfo(s.tick);
   const wx = dayWeather(today);
-  const input = snapshotOf(v, { day: today, minute: clock.hour * 60 + clock.minute, weather: wx.kind }, !!v.event);
+  const syn = railSummary(s.ventures as Record<string, GState | undefined>);
+  const adBoards = Object.entries(s.ventures ?? {}).reduce((t, [k, x]) => (k.split("#")[0] === "ads" && x ? t + ((x.deep?.ads as { boards?: Record<string, number> } | undefined)?.boards?.railcar ?? 0) : t), 0);
+  const input = { ...snapshotOf(v, { day: today, minute: clock.hour * 60 + clock.minute, weather: wx.kind }, !!v.event), adCars: adBoards, pkgHotels: syn.pkgHotels };
   const act = (action: string, args: Record<string, unknown>, ok: string) => run({ type: "ventureAct", kind: vkey, action, args }, ok);
   const queue = st.queue ?? [];
   const m = v.last?.m ?? {};
@@ -156,6 +158,33 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
             </div>
             <p class="small dim">要通車營運中才有效，加成依車站數打折，最多 +4%（和其他客流加成共用上限）。商場越大越划算，小商場可能比協力費還少。</p>
           </div>
+        </div>
+      </Card>
+      <Card title="🤝 事業協同" right={<Chip tone={adBoards + syn.pkgHotels > 0 ? "green" : "dim"}>{adBoards + syn.pkgHotels > 0 ? "有合作" : "尚無合作"}</Chip>}>
+        <div class="stack">
+          <div class="kv-grid">
+            <div>
+              <small class="dim">車廂看板（廣告）</small>
+              <b>{adBoards} 面</b>
+            </div>
+            <div>
+              <small class="dim">旅客套票（飯店）</small>
+              <b>{syn.pkgHotels} 間</b>
+            </div>
+            <div>
+              <small class="dim">累計租金／分潤</small>
+              <b>
+                {money(st.earned?.ads ?? 0)}／{money(st.earned?.pkg ?? 0)}
+              </b>
+            </div>
+            <div>
+              <small class="dim">待入帳</small>
+              <b>{money((st.inbox?.ads ?? 0) + (st.inbox?.pkg ?? 0))}</b>
+            </div>
+          </div>
+          <p class="small dim">
+            同集團的廣告事業可以租你的電車車廂掛看板，每面每天付 {money(SYN.carRent)}；同縣的飯店開了旅客套票，你的行楽客會多 {Math.round(SYN.pkgRailLift * 100)}%（最多算 {SYN.pkgRailMax} 間），飯店把休閒客房費的 {Math.round(SYN.pkgFeeRate * 100)}% 分給你。電車上的廣告色塊與月台的套票旗就是這兩項合作。
+          </p>
         </div>
       </Card>
     </>

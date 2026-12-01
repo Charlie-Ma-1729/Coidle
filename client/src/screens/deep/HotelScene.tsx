@@ -1,6 +1,6 @@
 // hotel 的專屬畫面（第一期：收益管理）。設計見 docs/venture-hotel.md；框架見 docs/venture-deep-framework.md。歸「hotel」那個子對話所有。
 // 沒有深度狀態的舊飯店不顯示（回到共用面板）。送動作：run({ type: "ventureAct", kind: vkey, action, args }, "已…")。
-import { calendarDay, dayOfTick, dayWeather, timeInfo } from "@coidle/shared";
+import { SYN, calendarDay, dayOfTick, dayWeather, hotelPref, railSummary, timeInfo, type GState } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { Btn, Card, Chip, Field } from "../../components/ui";
 import { money } from "../../format";
@@ -82,7 +82,9 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const opened = h.stat.nights > 0;
   const clock = timeInfo(s.tick);
   const wx = dayWeather(today);
-  const input = buildInput(h, today, clock.hour * 60 + clock.minute, { kind: wx.kind, temp: wx.temp }, calendarDay(today).m, (r) => ratePrice(h, r, today));
+  const pkgPref = hotelPref(h.site);
+  const pkgStationsHere = pkgPref ? railSummary(s.ventures as Record<string, GState | undefined>).byPref[pkgPref] ?? 0 : 0;
+  const input = { ...buildInput(h, today, clock.hour * 60 + clock.minute, { kind: wx.kind, temp: wx.temp }, calendarDay(today).m, (r) => ratePrice(h, r, today)), pkgStations: h.pkg ? pkgStationsHere : 0 };
   const evDef = h.ev ? HOTEL_EVENTS.find((e) => e.id === h.ev!.id) : undefined;
   const tabs = (
     <div class="row">
@@ -218,6 +220,17 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
             ))}
           </div>
           <p class="small dim">改一格時，差額會自動由其他通路中占比最大的那格補上，加總永遠是 100。</p>
+          <div class="row" style={{ alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <b class="small">🚃 旅客套票</b>
+            <Btn small kind={h.pkg ? "primary" : "ghost"} disabled={!h.pkg && pkgStationsHere <= 0} onClick={() => act("setPackage", { on: !h.pkg }, h.pkg ? "已停售套票" : "已開賣旅客套票")}>
+              {h.pkg ? "販售中（點擊停售）" : "開賣套票"}
+            </Btn>
+            <span class="small dim">
+              {pkgStationsHere > 0
+                ? `「${site.pref}」有 ${pkgStationsHere} 座同集團私鐵車站：休閒客的訂房需求 +${(Math.min(SYN.pkgCap, SYN.pkgPerStation * pkgStationsHere) * 100).toFixed(1)}%（最多 +${SYN.pkgCap * 100}%），分 ${SYN.pkgFeeRate * 100}% 休閒客房費給鐵路`
+                : `「${site.pref}」還沒有同集團的私鐵車站，沒有套票可賣（到私鐵事業在那一縣蓋車站）`}
+            </span>
+          </div>
           <div class="row">
             <Field label="取消政策" hint="嚴格：取消留全額預約金但轉換率低；彈性相反">
               <select value={h.policy.cancel} onChange={(e) => act("setPolicy", { cancel: (e.target as HTMLSelectElement).value })}>

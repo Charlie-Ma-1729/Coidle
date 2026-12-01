@@ -3,6 +3,7 @@
 import { calendarDay } from "./calendar";
 import { railLineDemand, type RailNetState, type RailQueueItem } from "./railLines";
 import { priceFactor } from "./facilityOps";
+import { railPkgLift } from "./synergy";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState, type VentureSpec } from "./ventureKit";
 
 export const RAIL = {
@@ -46,6 +47,9 @@ export interface RailDeep extends RailNetState {
   service?: 1 | 2 | 3;
   /** 站前導流契約 0 無／1 標準／2 加強 */
   contract?: 0 | 1 | 2;
+  /** 協同收入（廣告車廂看板租金、飯店套票分潤）：inbox＝還沒入帳的暫存，earned＝累計 */
+  inbox?: { ads?: number; pkg?: number };
+  earned?: { ads?: number; pkg?: number };
 }
 export const railOf = (v: { deep?: Record<string, unknown> }): RailDeep => (v.deep?.rail as RailDeep | undefined) ?? {};
 export const serviceOf = (v: GState): 1 | 2 | 3 => railOf(v).service ?? 2;
@@ -82,7 +86,7 @@ export function railDay(v: GState, c: GCtx): GDay {
   const price = Math.min(priceOf(v, "fare"), RAIL.fareCap);
   const scale = scaleOf(c) * railLineDemand(v); // 路線需求倍率：沿線人口與市況（railLines.ts）
   const commuters = running ? commuterBase(stations, tracks) * (off ? 0.4 : 1) * (rain >= 8 ? 0.95 : 1) * scale * pf : 0;
-  const leisure = running ? stations * RAIL.leisurePerStation * leisureSeason(c.day) * (off ? 1.6 : 0.6) * (rain >= 8 ? 0.6 : 1) * scale * pf : 0;
+  const leisure = running ? stations * RAIL.leisurePerStation * leisureSeason(c.day) * (off ? 1.6 : 0.6) * (rain >= 8 ? 0.6 : 1) * scale * pf * railPkgLift(c.railPkgHotels ?? 0) : 0;
   const cap = running && !suspended ? capacityOf(trains, tracks, service) : 0;
   const demand = suspended ? 0 : commuters + leisure;
   const riders = Math.min(demand, cap);

@@ -162,12 +162,30 @@ export class HotelStage {
     const day = daylight(inp.minute);
     this.sky(g, inp, day);
     this.ground(g, inp, day);
+    this.railBack(g, inp, day);
     this.building(g, inp, day);
     this.pool(g, inp, day);
     this.actors(g, inp);
     this.windows(g, inp, day);
     this.weather(g, inp);
     this.eventFx(g, inp);
+  }
+
+  /** 旅客套票的遠景：山腳下的鐵道與一列電車（和同縣私鐵合作時才有） */
+  private railBack(g: Graphics, inp: StageInput, day: number): void {
+    const n = inp.pkgStations ?? 0;
+    if (n <= 0) return;
+    const y = GROUND - 74; // 山腰的高架線，在小飯店的屋頂上方
+    g.rect(-EX, y + 6, W + 2 * EX, 1).fill(mix(0x20243a, 0x6a728e, day));
+    for (let x = -EX; x < W + EX; x += 6) g.rect(x, y + 7, 2, 1).fill(mix(0x20243a, 0x4a4e5c, day));
+    const len = 12 * Math.min(4, 1 + n);
+    const x0 = ((this.t * 26) % (W + len + 60)) - len - 20; // 約 16 秒一班，穿過畫面（被主建築擋住的那段看不到）
+    for (let k = 0; k < Math.min(4, 1 + n); k++) {
+      const px = x0 + k * 12;
+      g.rect(px, y, 11, 6).fill(mix(0x2c3150, 0xe4e6ee, day));
+      g.rect(px, y + 4, 11, 1).fill(0xe05fa2);
+      for (let i = 0; i < 3; i++) g.rect(px + 1 + i * 3, y + 1, 2, 2).fill(day < 0.5 ? 0xffe3a0 : 0x6f8fb8);
+    }
   }
 
   private sky(g: Graphics, inp: StageInput, day: number): void {

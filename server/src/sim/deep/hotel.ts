@@ -2,7 +2,7 @@
 // 這個檔案歸「hotel」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 狀態全在 v.deep.hotel（可選欄位、不遷移）：沒有這份狀態的舊飯店 daily 原樣放行，act 只接受 chooseSite（升級為新版）。
 import type { GState, MallState } from "@coidle/shared";
-import { baseKind } from "@coidle/shared";
+import { baseKind, hotelPref, railSummary } from "@coidle/shared";
 import {
   BUILDABLE,
   CHANNEL_IDS,
@@ -285,6 +285,15 @@ export const hotelSim: DeepSim = {
         const ob = args.overbook === undefined ? h.policy.overbook : Number(args.overbook);
         if (ob !== 0 && ob !== 5 && ob !== 10 && ob !== 15) return "超賣比例只能是 0、5、10、15";
         h.policy = { cancel, overbook: ob };
+        return null;
+      }
+      case "setPackage": {
+        const on = args.on === true || args.on === "true" || args.on === 1;
+        if (on) {
+          const pref = hotelPref(h.site);
+          if (!pref || (railSummary(s.ventures as Record<string, GState | undefined>).byPref[pref] ?? 0) <= 0) return `「${SITES[h.site].pref}」還沒有同集團的私鐵車站，沒有套票可賣`;
+        }
+        h.pkg = on;
         return null;
       }
       case "setShifts": {

@@ -1,7 +1,8 @@
 // 飯店的每日模擬（第一期：預約管線與收益管理）。設計見 docs/venture-hotel.md §2-D。
 // 決定性：亂數只用 (seed, 實例, 日) 的雜湊，依階段分流（取消、滿意度、需求各自一條，改一段不影響別段）。
 // 錢：預約金進事業現金並記 escrow 負債；入住或取消時轉成營收（營收由框架統一入帳，所以這裡要把已收的預約金沖回去）。
-import type { GCtx, GDay, GState, MallState } from "@coidle/shared";
+import { SYN, hotelPref, pkgBoost, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
+import { payRail } from "../synergy";
 import { CHANNELS, MEALS, ROOM_IDS, ROOM_TYPES, SEGMENTS, SEG_IDS, SHIFTS, TUNE, type HotelDeep, type PipeEntry, type RoomId, type SegId } from "../../../../shared/src/game/deep/hotelData";
 import {
   bookedByDay,
@@ -155,6 +156,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   const load = rooms > 0 ? soldRooms / rooms : 0;
   const rngS = stream(2);
   let roomRev = 0;
+  let leisureRev = 0;
   let mealRev = 0;
   let bizNights = 0;
   const reviews: { w: number; r: number }[] = [];
@@ -223,6 +225,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
     const meal = MEALS[e.m];
     const guests = e.k * seg.guests;
     roomRev += e.p * e.k;
+    if (e.s !== "biz") leisureRev += e.p * e.k;
     mealRev += guests * meal.price;
     addCost("food", guests * meal.price * meal.foodRate * foodMult);
     if (!h.staff) addCost("kitchen", guests * meal.labor);
@@ -252,6 +255,16 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   if (walkPenalty.w > 0) reviews.push({ w: walkPenalty.w * 0.5, r: 1.3 });
   h.stat.nights += soldRooms;
   h.stat.roomRev += roomRev;
+  // 旅客套票：同縣私鐵車站讓休閒客需求變多（bookNew），代價是把休閒客房費的一小部分分給鐵路
+  const pkgPref = hotelPref(h.site);
+  const pkgStations = h.pkg && pkgPref ? c.railStations?.[pkgPref] ?? 0 : 0;
+  if (pkgStations > 0 && leisureRev > 0) {
+    const paid = payRail(s, "pkg", leisureRev * SYN.pkgFeeRate, pkgPref);
+    if (paid > 0) {
+      addCost("pkg", paid);
+      h.pkgPaid = (h.pkgPaid ?? 0) + paid;
+    }
+  }
   h.stat.mealRev += mealRev;
   // 評價：近 90 天加權（半衰期 45 天）
   const nDecay = h.rep.n * TUNE.RATING_DECAY;
@@ -264,7 +277,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   h.pipe = h.pipe.filter((e) => e.a + e.n > day + 1);
 
   // 4. 新預約：未來 1–21 天抵達
-  bookNew(s, v, h, day, stream(3), h.rate.mode === "demand" && !h.manager && (h.staff?.sales?.n ?? 0) === 0);
+  bookNew(s, v, h, day, stream(3), pkgBoost(pkgStations), h.rate.mode === "demand" && !h.manager && (h.staff?.sales?.n ?? 0) === 0);
 
   // 4b. 水質、源泉磨耗、合規、溫泉魅力（明天的需求用）
   const circ = circFraction(h);
@@ -375,7 +388,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
 }
 
 /** 新預約：對未來 21 天的每個抵達日、每個客群、每個房型抽預約數，檢查容量與價格，收預約金 */
-function bookNew(s: MallState, v: GState, h: HotelDeep, day: number, rng: Rng, noSales = false): void {
+function bookNew(s: MallState, v: GState, h: HotelDeep, day: number, rng: Rng, boost: number, noSales = false): void {
   const rooms = totalRooms(h);
   if (rooms === 0) return;
   const span = TUNE.LEAD_MAX + 6;
@@ -396,7 +409,7 @@ function bookNew(s: MallState, v: GState, h: HotelDeep, day: number, rng: Rng, n
       const seg = SEGMENTS[sid];
       const [lo, hi] = [Math.max(1, seg.lead[0]), Math.min(TUNE.LEAD_MAX, seg.lead[1])];
       if (L < lo || L > hi) continue;
-      const lam0 = (segDemand(h, sid, a, ctx) / (hi - lo + 1)) / ((seg.nights[0] + seg.nights[1]) / 2) / ((seg.party[0] + seg.party[1]) / 2);
+      const lam0 = (sid === "biz" ? 1 : boost) * (segDemand(h, sid, a, ctx) / (hi - lo + 1)) / ((seg.nights[0] + seg.nights[1]) / 2) / ((seg.party[0] + seg.party[1]) / 2);
       const cw = channelWeights(h, sid);
       const cwTot = Object.values(cw).reduce((x, y) => x + y, 0);
       const rw = roomWeights(sid, h.rooms);

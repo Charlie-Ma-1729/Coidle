@@ -38,6 +38,8 @@ interface Strategy {
   events?: "default" | "first";
   /** 第三期：依序研發技術 */
   tech?: string[];
+  /** 階段 5 ③：同集團有一間海風線私鐵（4 區間 5 站 6 編成，直接蓋好）；railcar＝掛幾面車廂看板 */
+  rail?: boolean;
 }
 const mid = (st: number, l: number): Boards => ({ screens: 10, elevator: 3, foodcourt: 3, escalator: st >= 2 ? 2 : 0, directory: st >= 2 ? 2 : 0, entrance: st >= 4 ? 1 : 0, atrium: st >= 4 && l >= 8 ? 1 : 0 });
 const STRATS: Strategy[] = [
@@ -47,6 +49,9 @@ const STRATS: Strategy[] = [
   { name: "p2-full", boards: mid, rate: 1.2, studio: 1, sign: true, cpm: true, remnant: true, auction: true, src: "studio", review: "basic", events: "first" },
   { name: "p2-noreview", boards: mid, rate: 1.2, studio: 1, sign: true, cpm: true, remnant: true, auction: true, src: "client", review: "none", events: "default" },
   { name: "p2-strict", boards: mid, rate: 1.2, studio: 1, sign: true, cpm: true, remnant: true, auction: true, src: "studio", review: "strict", events: "first" },
+  { name: "bal+rail0", boards: mid, rate: 1.2, studio: 1, sign: true, cpm: true, rail: true },
+  { name: "bal+railcar2", boards: (st, l) => ({ ...mid(st, l), railcar: st >= 3 ? 2 : 0 }), rate: 1.2, studio: 1, sign: true, cpm: true, rail: true },
+  { name: "bal+railcar4", boards: (st, l) => ({ ...mid(st, l), railcar: st >= 3 ? 4 : 0 }), rate: 1.2, studio: 1, sign: true, cpm: true, rail: true },
   { name: "p3-grow", boards: mid, rate: 1.2, studio: 1, sign: true, cpm: true, remnant: true, auction: true, src: "studio", review: "basic", events: "first", tech: ["led_hi", "cms", "sensor", "lowpower", "autodim", "dco", "qr", "attrib", "privacy", "programmatic", "ar", "network"] },
   { name: "greedy-1.0", boards: (_st, l) => ({ screens: 16, elevator: placementMax("elevator", l), foodcourt: placementMax("foodcourt", l) }), rate: 1, studio: 1, sign: true },
   { name: "overbuild", boards: (_st, l) => Object.fromEntries(PLACEMENTS.map((p) => [p.id, p.id === "screens" ? 24 : placementMax(p.id, l)])) as Boards, rate: 1.2, studio: 2, sign: true },
@@ -118,7 +123,7 @@ for (let seed = 1; seed <= seeds; seed++) {
   const base = runBot("diligent", seed * 101, warm, { sampleEvery: warm }).final;
   console.log(`\n=== seed ${seed * 101}：暖機 ${warm} 天後 Lv.${base.level}、店 ${base.shops.length}、資金 ${fmt(base.funds)} ===`);
   console.log("策略            日淨利(近30天)  日收入  日成本  累計淨損益  回收天數  曝光/日  階段  口碑  結案數  滿意度  技術 成就 目標");
-  for (const st of STRATS) {
+  for (const st of STRATS.filter((x) => !process.env.ONLY || process.env.ONLY.split(",").includes(x.name))) {
     let s = structuredClone(base);
     s.level = Math.max(s.level, 8);
     s.funds = Math.max(s.funds, 3_000_000_000);
@@ -130,6 +135,13 @@ for (let seed = 1; seed <= seeds; seed++) {
       continue;
     }
     s = tryApply(s, { type: "groupTransfer", from: "mall", to: "ads", amount: 800_000_000 });
+    if (st.rail) {
+      s = tryApply(s, { type: "foundVenture", kind: "rail" });
+      const rv = (s.ventures as Record<string, GState>).rail!;
+      rv.assets = { tracks: 4, stations: 5, trains: 6 };
+      rv.deep = { rail: { line: "umikaze", segs: 4, nodes: ["umikaze.0", "umikaze.1", "umikaze.2", "umikaze.3", "umikaze.4"], service: 2, contract: 0, queue: [] } };
+      rv.cash = 100_000_000;
+    }
     for (let d = 0; d < days; d++) {
       s = policy(s, st);
       s = advanceTo(s, s.tick + DAY);
@@ -142,11 +154,12 @@ for (let seed = 1; seed <= seeds; seed++) {
     const cost = avg((h) => h.cost);
     const net = rev - cost;
     const sats = a.closed.map((c) => c.sat);
+    const railNote = st.rail ? `  鐵路協同收入 ${fmt(((s.ventures as Record<string, GState>).rail!.deep?.rail as { earned?: { ads?: number } } | undefined)?.earned?.ads ?? 0)}` : "";
     const avgSat = sats.length ? sats.reduce((x, y) => x + y, 0) / sats.length : 0;
     // v.profit 是含開辦費與建置的累計淨損益；負值＝還沒回本，回收天數用「已投入 ÷ 日淨利」估
     const invested = net > 0 ? Math.max(0, net * days - v.profit) : 0;
     console.log(
-      `${st.name.padEnd(14)} ${k(net).padStart(10)} ${k(rev).padStart(8)} ${k(cost).padStart(7)} ${fmt(v.profit).padStart(10)}  ${net > 0 ? Math.round(invested / net).toString().padStart(6) : "   ∞"}  ${Math.round(avg((h) => h.m.imp ?? 0)).toLocaleString("en-US").padStart(9)}   M${a.stage}  ${a.rep.toFixed(1).padStart(5)}  ${String(a.closed.length).padStart(5)}  ${avgSat.toFixed(0).padStart(5)}  技${String(a.tech?.length ?? 0).padStart(2)} 成${String(Object.keys(a.ach ?? {}).length).padStart(2)} 目${String(a.st?.goalsDone ?? 0).padStart(3)}`,
+      `${st.name.padEnd(14)} ${k(net).padStart(10)} ${k(rev).padStart(8)} ${k(cost).padStart(7)} ${fmt(v.profit).padStart(10)}  ${net > 0 ? Math.round(invested / net).toString().padStart(6) : "   ∞"}  ${Math.round(avg((h) => h.m.imp ?? 0)).toLocaleString("en-US").padStart(9)}   M${a.stage}  ${a.rep.toFixed(1).padStart(5)}  ${String(a.closed.length).padStart(5)}  ${avgSat.toFixed(0).padStart(5)}  技${String(a.tech?.length ?? 0).padStart(2)} 成${String(Object.keys(a.ach ?? {}).length).padStart(2)} 目${String(a.st?.goalsDone ?? 0).padStart(3)}${railNote}`,
     );
   }
 }

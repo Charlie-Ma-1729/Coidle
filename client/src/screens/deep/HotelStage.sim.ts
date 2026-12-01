@@ -84,6 +84,8 @@ export interface StageInput {
   month: number;
   weather: "clear" | "cloudy" | "rain" | "storm";
   temp: number;
+  /** 旅客套票：同縣私鐵車站數（有開套票才有；場景遠景會有電車經過） */
+  pkgStations?: number;
 }
 
 /** 由飯店狀態換算場景輸入 */

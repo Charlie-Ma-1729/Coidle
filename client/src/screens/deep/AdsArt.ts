@@ -483,8 +483,8 @@ export function busTexture(hue: number, industry: string): Texture {
 const creativeAdPixels = (hue: number, _ind: string): { bg: number; fg: number } => ({ bg: hsl(hue, 0.7, 0.4), fg: 0xffffff });
 
 /** 電車一列（朝右）：每節 18 寬、窗戶亮黃 */
-export function trainTexture(v: number): Texture {
-  return cached(`train${v % 3}`, () => {
+export function trainTexture(v: number, wrapped = 0, hue = -1): Texture {
+  return cached(`train${v % 3}_${wrapped}_${hue < 0 ? "x" : Math.round(hue / 10)}`, () => {
     const cars = 4;
     const { c, x } = makeCanvas(cars * 19 + 1, 15);
     const stripe = [0x2a8a5a, 0x2a4a8a, 0xd9534f][v % 3]!;
@@ -499,6 +499,26 @@ export function trainTexture(v: number): Texture {
       r(x, 0x2c3150, px + 3, 12, 4, 2);
       r(x, 0x2c3150, px + 11, 12, 4, 2);
       r(x, 0x6a728e, px + 18, 6, 1, 3);
+      if (k < wrapped) {
+        // 車廂看板：整節包裝成廣告電車（私鐵協同）；沒有檔期就是空白的虛線版位
+        if (hue >= 0) {
+          const ad = creativeAdPixels(hue, "railcar");
+          r(x, ad.bg, px, 2, 18, 8);
+          r(x, 0x24304a, px + 2, 3, 3, 3);
+          r(x, 0xffe3a0, px + 2, 3, 3, 3, 0.5);
+          r(x, 0x24304a, px + 13, 3, 3, 3);
+          r(x, 0xffe3a0, px + 13, 3, 3, 3, 0.5);
+          r(x, ad.fg, px + 6, 4, 6, 3);
+          r(x, lighten(ad.bg, 0.4), px + 5, 8, 8, 1);
+        } else {
+          for (let i = 0; i < 18; i += 2) {
+            r(x, 0x8a92ad, px + i, 2, 1, 1);
+            r(x, 0x8a92ad, px + i, 9, 1, 1);
+          }
+          r(x, 0x8a92ad, px, 3, 1, 6, 0.6);
+          r(x, 0x8a92ad, px + 17, 3, 1, 6, 0.6);
+        }
+      }
     }
     r(x, 0xfff1a0, cars * 19, 6, 1, 3);
     return toTexture(c);
