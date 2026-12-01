@@ -1,0 +1,91 @@
+// 藝人經紀動態場景的純邏輯（可測）：把事業狀態轉成場景輸入——每位藝人在哪個區（練習室／舞台／錄音室／休息室）、人潮大小。
+// 場景本體（Pixi）在 TalentStage.ts；這裡不碰 Pixi。
+import { JOB_BY_ID, artistsOf, fansOf, roomsOf, studiosOf, talentOf, tStrHash, type GState, type Specialty, type TalentArtist } from "@coidle/shared";
+
+export const W = 360;
+export const H = 170;
+/** 場景最多畫 16 位（遊戲上限） */
+export const MAX_ARTISTS = 16;
+
+export type Zone = "practice" | "stage" | "studio" | "lounge";
+export type Pose = "lesson" | "live" | "record" | "rest" | "idle" | "hurt";
+
+export interface ArtistView {
+  id: string;
+  area: Specialty;
+  zone: Zone;
+  pose: Pose;
+  /** 0–1 */
+  stamina: number;
+  morale: number;
+  pop: number;
+  /** 同一區內的第幾位（排位置用） */
+  slot: number;
+  /** 衣服顏色序號 */
+  tint: number;
+}
+
+export interface StageInput {
+  day: number;
+  minute: number;
+  area: Specialty | null;
+  artists: ArtistView[];
+  fans: number;
+  rooms: number;
+  studios: number;
+  /** 有待處理的事件 */
+  event: boolean;
+}
+
+export function poseOf(a: TalentArtist, day: number): { zone: Zone; pose: Pose } {
+  if ((a.hurt ?? 0) > day) return { zone: "lounge", pose: "hurt" };
+  if (a.job) {
+    const j = JOB_BY_ID[a.job.id];
+    return j?.studio ? { zone: "studio", pose: "record" } : { zone: "stage", pose: "live" };
+  }
+  if (a.lesson) return { zone: "practice", pose: "lesson" };
+  if (a.plan === "rest") return { zone: "lounge", pose: "rest" };
+  return { zone: "lounge", pose: "idle" };
+}
+
+export function snapshotOf(v: GState, ctx: { day: number; minute: number }, eventPending: boolean): StageInput {
+  const count: Record<Zone, number> = { practice: 0, stage: 0, studio: 0, lounge: 0 };
+  const artists = artistsOf(v)
+    .slice(0, MAX_ARTISTS)
+    .map((a): ArtistView => {
+      const p = poseOf(a, ctx.day);
+      return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6 };
+    });
+  return { day: ctx.day, minute: ctx.minute, area: talentOf(v).area ?? null, artists, fans: artistsOf(v).reduce((s, a) => s + fansOf(a), 0), rooms: roomsOf(v), studios: studiosOf(v), event: eventPending };
+}
+
+/** 人潮人數：粉絲數換算（每 1,500 粉絲一個點，最多 80）；舞台上沒人時只剩路人 */
+export function crowdSize(fans: number, onStage: boolean): number {
+  const n = Math.min(80, Math.round(fans / 1500));
+  return onStage ? n : Math.round(n * 0.3);
+}
+
+/** 各區的站位（場景座標）：同一區的人依 slot 排成兩列 */
+export function spotOf(zone: Zone, slot: number): { x: number; y: number } {
+  const col = slot % 6;
+  const row = Math.floor(slot / 6);
+  switch (zone) {
+    case "practice":
+      return { x: 22 + col * 15, y: 78 + row * 18 };
+    case "stage":
+      return { x: 140 + col * 17, y: 68 + row * 6 };
+    case "studio":
+      return { x: 268 + (col % 3) * 26, y: 84 + (row + Math.floor(col / 3)) * 0 };
+    default:
+      return { x: 20 + col * 16, y: 138 + row * 12 };
+  }
+}
+
+/** 窗外亮度 0–1（早 6 點亮、傍晚 18 點暗） */
+export const daylight = (minute: number): number => {
+  const h = (minute / 60) % 24;
+  if (h < 5 || h >= 19.5) return 0.05;
+  if (h < 7) return 0.05 + ((h - 5) / 2) * 0.95;
+  if (h < 17) return 1;
+  return 1 - ((h - 17) / 2.5) * 0.95;
+};

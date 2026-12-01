@@ -1,0 +1,297 @@
+// 藝人經紀的動態場景（Pixi）：三個區——練習室（鏡牆、窗光、上課的人對著鏡子練）、舞台（聚光燈、LED 牆、粉絲人潮揮螢光棒）、
+// 錄音室（玻璃隔間、ON AIR 紅燈、VU 表跳動），底下是休息室（沙發、休養的人冒 z、倒下的人有紅十字）。
+// 每位藝人頭上有體力條與士氣小圖示；粉絲數換算成人潮大小。沿用不動產場景的做法（整數倍放大、ResizeObserver、retireApp）。
+import "pixi.js/unsafe-eval";
+import { Application, Container, Graphics } from "pixi.js";
+import { makeRng } from "../../stage/crowd";
+import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
+import { H, W, crowdSize, daylight, spotOf, type ArtistView, type StageInput } from "./TalentStage.sim";
+
+const mix = (a: number, b: number, t: number): number => {
+  const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
+  const br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+  return (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
+};
+const SHIRT = [0xe0577b, 0x4f9dde, 0xe0b44a, 0x6fbf73, 0xb99be0, 0xef8a3d];
+const HAIR = [0x2a1d1a, 0x5a3a22, 0xc9a24a, 0x7a3b8f, 0x1d3a5a, 0xb53f4a];
+const STICK = [0xff4f8b, 0x4fd8ff, 0xffe14f, 0x8bff4f, 0xc08bff, 0xffffff];
+const NEON = [0xff4f8b, 0x4fd8ff, 0xffe14f];
+const DESK = [0xe0577b, 0x4f9dde, 0xe0b44a, 0x6fbf73, 0xb99be0];
+
+export class TalentStage {
+  private app!: Application;
+  private world = new Container();
+  private g = new Graphics();
+  private input: StageInput | null = null;
+  private minute = 12 * 60;
+  private t = 0;
+  private destroyed = false;
+  private ro: ResizeObserver | null = null;
+  private notes: { x: number; y: number; v: number; life: number }[] = [];
+  private noteTimer = 0;
+  private fans: { ph: number; col: number; sk: number }[] = [];
+  private rng = makeRng(7741);
+
+  private constructor(private host: HTMLElement) {
+    const r = makeRng(4417);
+    for (let i = 0; i < 80; i++) this.fans.push({ ph: r() * 6.28, col: Math.floor(r() * STICK.length), sk: Math.floor(r() * 3) });
+  }
+
+  static async create(host: HTMLElement): Promise<TalentStage> {
+    const s = new TalentStage(host);
+    const app = new Application();
+    lifeBegin();
+    try {
+      await app.init({ background: 0x120d22, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    } catch (e) {
+      lifeEnd(null);
+      throw e;
+    }
+    lifeEnd(app);
+    if (s.destroyed) {
+      retireApp(app, true, { children: true });
+      return s;
+    }
+    s.app = app;
+    host.appendChild(app.canvas);
+    app.canvas.style.display = "block";
+    s.ro = new ResizeObserver(() => {
+      if (s.destroyed || !s.app) return;
+      s.app.resize();
+      s.fit();
+    });
+    s.ro.observe(host);
+    s.world.addChild(s.g);
+    app.stage.addChild(s.world);
+    s.fit();
+    app.ticker.add((tk) => s.tick(tk.deltaMS / 1000));
+    return s;
+  }
+
+  setInput(inp: StageInput): void {
+    const resync = !this.input || Math.abs(inp.minute - this.minute) > 3 || inp.day !== this.input.day;
+    this.input = inp;
+    if (resync) this.minute = inp.minute;
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.ro?.disconnect();
+    if (this.app) retireApp(this.app, true, { children: true });
+  }
+
+  private fit(): void {
+    if (!this.app) return;
+    const sw = this.app.screen.width;
+    const sh = this.app.screen.height;
+    const raw = Math.min(sw / W, sh / H);
+    const sc = raw >= 1 ? Math.floor(raw * 4) / 4 : raw;
+    this.world.scale.set(sc);
+    this.world.position.set(Math.round((sw - W * sc) / 2), Math.round((sh - H * sc) / 2));
+  }
+
+  private tick(dt: number): void {
+    if (this.destroyed || !this.input) return;
+    this.t += dt;
+    this.minute = (this.minute + dt * 6) % 1440;
+    this.draw(this.input, dt);
+  }
+
+  private draw(inp: StageInput, dt: number): void {
+    const g = this.g;
+    g.clear();
+    const t = this.t;
+    const light = daylight(this.minute);
+    const onStage = inp.artists.filter((a) => a.pose === "live");
+    const recording = inp.artists.filter((a) => a.pose === "record");
+    g.rect(0, 0, W, H).fill(0x151030);
+    // 頂部霓虹燈帶
+    for (let i = 0; i < 45; i++) {
+      const on = (i + Math.floor(t * 6)) % 5 < 2;
+      g.rect(4 + i * 8, 4, 4, 2).fill(on ? NEON[i % 3]! : 0x3a2f5c);
+    }
+
+    // ───── 練習室
+    g.rect(4, 14, 108, 106).fill(0x2a2347);
+    g.rect(8, 18, 70, 66).fill(mix(0x34305a, 0x6f77a6, 0.45)); // 鏡牆
+    g.rect(8, 18, 70, 66).stroke({ width: 1, color: 0x8f93c4, alpha: 0.7 });
+    for (let k = 0; k < 4; k++) g.rect(14 + k * 18 + ((t * 14) % 18) * 0.2, 18, 2, 66).fill(0xffffff, 0.06); // 鏡面反光
+    g.rect(84, 20, 24, 26).fill(mix(0x0c1030, 0x8fd0f2, light)); // 窗
+    g.rect(84, 20, 24, 26).stroke({ width: 1, color: 0x8f93c4 });
+    g.rect(95, 20, 1, 26).fill(0x8f93c4);
+    g.rect(8, 82, 100, 2).fill(0x8a6a4a); // 把杆
+    g.rect(4, 98, 108, 22).fill(0x5b4330); // 木地板
+    for (let x = 4; x < 112; x += 12) g.rect(x, 98, 1, 22).fill(0x3d2c1f, 0.7);
+    for (let i = 0; i < Math.max(1, inp.rooms); i++) g.rect(10 + i * 11, 22, 8, 3).fill(0xe0b44a, 0.85); // 練習室數量的小燈牌
+
+    // ───── 舞台
+    g.rect(118, 14, 132, 82).fill(0x0f0a24);
+    for (let k = 0; k < 22; k++) {
+      // LED 牆：跳動的等化器
+      const lvl = onStage.length ? 0.3 + 0.7 * Math.abs(Math.sin(t * 4 + k * 0.9)) : 0.08 + 0.08 * Math.abs(Math.sin(t * 1.3 + k));
+      const h = Math.round(lvl * 40);
+      g.rect(124 + k * 5.6, 58 - h, 4, h).fill(mix(0x4fd8ff, 0xff4f8b, k / 22), 0.9);
+    }
+    g.rect(118, 10, 132, 3).fill(0x4a4470); // 燈架
+    const beams = onStage.length
+      ? onStage.map((a) => ({ x: spotOf("stage", a.slot).x, hot: true }))
+      : [
+          { x: 150 + 50 * (0.5 + 0.5 * Math.sin(t * 1.4)), hot: false },
+          { x: 220 - 50 * (0.5 + 0.5 * Math.sin(t * 1.1)), hot: false },
+        ];
+    for (const b of beams) {
+      g.poly([b.x - 3, 13, b.x + 3, 13, b.x + 16, 88, b.x - 16, 88]).fill({ color: 0xfff4c8, alpha: b.hot ? 0.2 : 0.07 });
+      g.rect(b.x - 3, 11, 6, 3).fill(b.hot ? 0xfff4c8 : 0x8a84b0);
+    }
+    g.rect(118, 78, 132, 14).fill(0x3b2f68); // 舞台地板
+    g.rect(118, 78, 132, 2).fill({ color: 0xff4f8b, alpha: 0.8 });
+    g.rect(118, 92, 132, 2).fill(0x1a1238);
+
+    // 人潮
+    const n = crowdSize(inp.fans, onStage.length > 0);
+    for (let i = 0; i < n; i++) {
+      const f = this.fans[i % this.fans.length]!;
+      const row = Math.floor(i / 16);
+      const x = 124 + (i % 16) * 7.6 + (row % 2) * 3.6;
+      const y = 106 + row * 9 + (onStage.length ? Math.sin(t * 5 + f.ph) * 1.4 : 0);
+      g.rect(x - 2, y, 4, 4).fill(0x241c3d);
+      g.rect(x - 1, y - 3, 3, 3).fill([0xf0d5b5, 0xe3bf98, 0xcda27a][f.sk]!);
+      if (onStage.length) {
+        const sway = Math.sin(t * 3 + f.ph) * 2;
+        const on = Math.sin(t * 7 + f.ph * 3) > -0.5;
+        g.rect(x + sway, y - 8, 1, 5).fill({ color: STICK[f.col]!, alpha: on ? 0.95 : 0.35 });
+      }
+    }
+    if (n === 0) for (let i = 0; i < 6; i++) g.rect(130 + i * 18, 112, 4, 4).fill({ color: 0x241c3d, alpha: 0.6 }); // 空場：椅子的影子
+
+    // ───── 錄音室
+    g.rect(256, 14, 100, 106).fill(0x1f1a3a);
+    g.rect(258, 36, 96, 62).fill(0x2c2a52); // 玻璃隔間
+    g.rect(258, 36, 96, 62).stroke({ width: 1, color: 0x7fd6ff, alpha: 0.6 });
+    g.rect(262, 40, 3, 56).fill({ color: 0xffffff, alpha: 0.08 });
+    g.rect(258, 98, 96, 18).fill(0x2a2447); // 控制台
+    g.rect(262, 102, 88, 10).fill(0x141028);
+    const vuOn = recording.length > 0;
+    for (let k = 0; k < 12; k++) {
+      const lvl = vuOn ? 0.2 + 0.8 * Math.abs(Math.sin(t * 6 + k * 1.3)) : 0.05;
+      const h = Math.max(1, Math.round(lvl * 8));
+      g.rect(266 + k * 7, 110 - h, 4, h).fill(lvl > 0.8 ? 0xe05a47 : lvl > 0.55 ? 0xe0b44a : 0x6fbf73);
+    }
+    const lamp = vuOn ? 0.55 + 0.45 * Math.abs(Math.sin(t * 3)) : 0.15;
+    g.rect(290, 18, 40, 12).fill(0x2a0d14);
+    g.rect(292, 20, 36, 8).fill({ color: 0xff3b3b, alpha: lamp });
+    if (vuOn) g.rect(286, 16, 48, 16).fill({ color: 0xff3b3b, alpha: 0.12 });
+    for (let i = 0; i < Math.max(0, inp.studios); i++) g.rect(262 + i * 7, 22, 5, 3).fill({ color: 0x7fd6ff, alpha: 0.8 });
+    // 麥克風架
+    g.rect(300, 56, 1, 34).fill(0x9a95c0);
+    g.rect(297, 54, 7, 5).fill(0xcfd3ee);
+
+    // ───── 休息室與櫃台
+    g.rect(4, 124, 108, 42).fill(0x23203f);
+    g.rect(6, 148, 90, 12).fill(0x6a3c7a); // 沙發
+    g.rect(6, 142, 90, 7).fill(0x7d4a8f);
+    g.rect(98, 134, 10, 26).fill(0x3a6a52); // 盆栽
+    g.rect(100, 128, 6, 8).fill(0x5bb581);
+    g.rect(252, 124, 104, 42).fill(0x1c1836);
+    g.rect(262, 138, 84, 8).fill(0x4a4470);
+    g.rect(262, 146, 84, 12).fill(0x2f2956);
+    for (let i = 0; i < 5; i++) g.rect(268 + i * 16, 140, 10, 5).fill({ color: DESK[i]!, alpha: 0.8 }); // 排班板
+
+    // 音符
+    this.noteTimer -= dt;
+    if (onStage.length && this.noteTimer <= 0) {
+      this.noteTimer = 0.35;
+      const a = onStage[Math.floor(this.rng() * onStage.length)]!;
+      const p = spotOf("stage", a.slot);
+      this.notes.push({ x: p.x + (this.rng() - 0.5) * 8, y: p.y - 14, v: 14 + this.rng() * 10, life: 1 });
+    }
+    this.notes = this.notes.filter((o) => {
+      o.y -= o.v * dt;
+      o.x += Math.sin(t * 4 + o.y) * 0.3;
+      o.life -= dt * 0.6;
+      if (o.life <= 0) return false;
+      g.rect(o.x, o.y, 1, 4).fill({ color: 0xffe14f, alpha: o.life });
+      g.rect(o.x - 1, o.y + 3, 2, 2).fill({ color: 0xffe14f, alpha: o.life });
+      return true;
+    });
+
+    // 藝人
+    for (const a of inp.artists) this.drawArtist(g, a, t);
+
+    // 事件閃燈
+    if (inp.event) {
+      const on = Math.floor(t * 3) % 2 === 0;
+      g.rect(0, 0, W, 2).fill(on ? 0xff4f4f : 0x6a1d1d);
+      g.rect(0, H - 2, W, 2).fill(on ? 0xff4f4f : 0x6a1d1d);
+    }
+    // 空事務所：舞台上預留的人影
+    if (inp.artists.length === 0) for (let i = 0; i < 3; i++) g.rect(150 + i * 28, 70 + Math.sin(t * 2 + i) * 2, 4, 6).fill({ color: 0xffffff, alpha: 0.08 });
+  }
+
+  private drawArtist(g: Graphics, a: ArtistView, t: number): void {
+    const p = spotOf(a.zone, a.slot);
+    let x = p.x;
+    let y = p.y;
+    const shirt = SHIRT[a.tint]!;
+    const hair = HAIR[(a.tint + 2) % HAIR.length]!;
+    if (a.pose === "idle") x += Math.sin(t * 0.8 + a.slot) * 5;
+    if (a.pose === "live") y -= Math.abs(Math.sin(t * 7 + a.slot)) * 2;
+    if (a.pose === "lesson") x += Math.sin(t * 3 + a.slot) * 2;
+    if (a.pose === "rest" || a.pose === "hurt") {
+      // 躺在沙發上
+      const sy = 146;
+      g.rect(x - 5, sy, 10, 3).fill(shirt);
+      g.rect(x - 8, sy - 1, 4, 4).fill(0xf0d5b5);
+      g.rect(x - 8, sy - 2, 4, 1).fill(hair);
+      if (a.pose === "rest") {
+        const zz = (t * 0.8 + a.slot * 0.3) % 1;
+        const al = 1 - zz;
+        g.rect(x + 2 + zz * 4, sy - 6 - zz * 8, 3, 1).fill({ color: 0xcfd3ee, alpha: al });
+        g.rect(x + 3 + zz * 4, sy - 5 - zz * 8, 1, 1).fill({ color: 0xcfd3ee, alpha: al });
+        g.rect(x + 2 + zz * 4, sy - 4 - zz * 8, 3, 1).fill({ color: 0xcfd3ee, alpha: al });
+      } else {
+        g.rect(x - 1, sy - 9, 3, 1).fill(0xff4f4f);
+        g.rect(x, sy - 10, 1, 3).fill(0xff4f4f);
+      }
+      this.bars(g, x - 6, sy - 14, a);
+      return;
+    }
+    // 站姿
+    g.rect(x - 2, y - 6, 4, 5).fill(shirt);
+    g.rect(x - 2, y - 1, 1, 3).fill(0x2b2745);
+    g.rect(x + 1, y - 1, 1, 3).fill(0x2b2745);
+    g.rect(x - 1, y - 9, 3, 3).fill(0xf0d5b5);
+    g.rect(x - 1, y - 10, 3, 1).fill(hair);
+    if (a.pose === "live") {
+      const up = Math.sin(t * 7 + a.slot) > 0;
+      g.rect(x - 4, y - (up ? 11 : 6), 1, 4).fill(0xf0d5b5);
+      g.rect(x + 3, y - 7, 1, 3).fill(0xf0d5b5);
+      if (a.area === "singer") g.rect(x + 3, y - 9, 1, 2).fill(0xcfd3ee); // 麥克風
+    } else if (a.pose === "lesson") {
+      const s = Math.sin(t * 6) > 0;
+      g.rect(x - 4, y - 6 + (s ? -2 : 1), 1, 3).fill(0xf0d5b5);
+      g.rect(x + 3, y - 6 + (s ? 1 : -2), 1, 3).fill(0xf0d5b5);
+    } else if (a.pose === "record") {
+      g.rect(x - 2, y - 10, 5, 1).fill(0x2b2745); // 耳機
+      g.rect(x - 2, y - 9, 1, 2).fill(0x2b2745);
+      g.rect(x + 2, y - 9, 1, 2).fill(0x2b2745);
+      if (Math.sin(t * 9 + a.slot) > 0) g.rect(x, y - 7, 1, 1).fill(0x8a3a3a); // 嘴
+    }
+    this.bars(g, x - 4, y - 15, a);
+  }
+
+  /** 體力條（綠／黃／紅）＋士氣小圖示（愛心／烏雲） */
+  private bars(g: Graphics, x: number, y: number, a: ArtistView): void {
+    g.rect(x, y, 8, 2).fill({ color: 0x0b0820, alpha: 0.8 });
+    g.rect(x, y, Math.max(1, Math.round(8 * a.stamina)), 2).fill(a.stamina > 0.55 ? 0x6fbf73 : a.stamina > 0.25 ? 0xe0b44a : 0xe05a47);
+    if (a.morale >= 0.65) {
+      g.rect(x + 9, y - 1, 1, 1).fill(0xff6f9f);
+      g.rect(x + 11, y - 1, 1, 1).fill(0xff6f9f);
+      g.rect(x + 9, y, 3, 1).fill(0xff6f9f);
+      g.rect(x + 10, y + 1, 1, 1).fill(0xff6f9f);
+    } else if (a.morale < 0.35) {
+      g.rect(x + 9, y - 1, 4, 2).fill(0x7a7f95);
+      g.rect(x + 10, y + 1, 1, 2).fill(0x6aa0d8);
+    }
+  }
+}

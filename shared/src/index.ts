@@ -55,6 +55,8 @@ export * from "./game/ventureKit";
 export * from "./game/ventureSpecs";
 export * from "./game/rail";
 export * from "./game/estate";
+export * from "./game/deep/talentRules";
+export * from "./game/deep/talentSpec";
 export * from "./game/synergy";
 export * from "./game/railLines";
 export * from "./game/permissions";

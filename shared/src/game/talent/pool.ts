@@ -1,0 +1,68 @@
+// 藝人名冊的執行期查詢：從 roster.data.json 取人、徵選抽人、決定初始數值。不從 shared 的 index 匯出（檔案大，
+// server 與 client 的藝人畫面各自用相對路徑 import，client 走動態載入）。名冊只有「這個人是誰」，數值全由這裡決定且決定性。
+import { vScale } from "../economy";
+import { tHash, tStrHash, TALENT, type Specialty, type TalentCand } from "../deep/talentRules";
+import data from "./roster.data.json";
+import { TALENT_AREA_SPEC, type RosterFile, type Talent } from "./rosterSpec";
+
+const ROSTER = data as unknown as RosterFile;
+export const TALENT_BY_ID: Record<string, Talent> = Object.fromEntries(ROSTER.talents.map((t) => [t.id, t]));
+export const talentById = (id: string): Talent | undefined => TALENT_BY_ID[id];
+export const poolOf = (area: Specialty): Talent[] => ROSTER.talents.filter((t) => t.area === area);
+/** 特質的繁中標籤（畫面用） */
+export const traitLabels = (t: Talent): string[] => t.traits.map((id) => TALENT_AREA_SPEC[t.area].tags.find((x) => x.id === id)?.label ?? id);
+
+const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
+/** 徵選等級：人氣、素質、實力的範圍（再依特質與年代微調） */
+const TIER = {
+  1: { pop: [4, 24], skill: [8, 34], pot: [40, 70] },
+  2: { pop: [14, 40], skill: [22, 54], pot: [55, 85] },
+  3: { pop: [30, 58], skill: [42, 74], pot: [70, 95] },
+} as const;
+const AGE_POP: Record<string, number> = { "10s": -6, "20s": 0, "30s": 3, "40s": 5, "50s": 6 };
+const AGE_POT: Record<string, number> = { "10s": 6, "20s": 2, "30s": -2, "40s": -6, "50s": -9 };
+
+/** 簽約金（人氣越高、素質越好越貴） */
+export const askOf = (pop: number, pot: number): number => Math.round((vScale(150_000) * (1 + pop / 12) * (0.6 + pot / 100)) / 1000) * 1000;
+
+/** 一位候選人的數值：同一個人、同一等級永遠一樣（不隨日期變），所以簽約前後看到的是同一個人 */
+export function candOf(id: string, tier: 1 | 2 | 3): TalentCand | undefined {
+  const t = TALENT_BY_ID[id];
+  if (!t || (t.area !== "singer" && t.area !== "voice")) return undefined;
+  const u = (k: number): number => tHash(tStrHash(id), k * 977 + tier) / 4294967296;
+  const R = TIER[tier];
+  let pop = R.pop[0] + u(1) * (R.pop[1] - R.pop[0]) + (AGE_POP[t.ageBand] ?? 0);
+  let skill = R.skill[0] + u(2) * (R.skill[1] - R.skill[0]);
+  let pot = R.pot[0] + u(3) * (R.pot[1] - R.pot[0]) + (AGE_POT[t.ageBand] ?? 0);
+  if (t.traits.includes("veteran")) {
+    pop += 12;
+    pot -= 8;
+    skill += 6;
+  }
+  if (t.traits.includes("viral")) {
+    pop += 8;
+    skill -= 6;
+  }
+  if (t.traits.includes("live") || t.traits.includes("powerhouse") || t.traits.includes("multivoice") || t.traits.includes("lead")) skill += 4;
+  pop = clamp(Math.round(pop), 1, 80);
+  pot = clamp(Math.round(pot), 30, 98);
+  skill = clamp(Math.round(skill), 3, pot);
+  return { id, area: t.area, tier, pop, skill, pot, ask: askOf(pop, pot) };
+}
+
+/** 徵選：從專攻領域抽 count 位（排除已簽約與目前候選），決定性（seed、日期、流水號） */
+export function drawCands(area: Specialty, tier: 1 | 2 | 3, seed: number, day: number, seq: number, taken: ReadonlySet<string>, count: number = TALENT.candCount): TalentCand[] {
+  const ids = poolOf(area)
+    .map((t) => t.id)
+    .filter((id) => !taken.has(id));
+  const out: TalentCand[] = [];
+  const used = new Set<number>();
+  for (let k = 0; out.length < count && k < count * 20 && ids.length > used.size; k++) {
+    const idx = tHash(seed ^ (day * 131 + seq * 7919), k + tier * 97) % ids.length;
+    if (used.has(idx)) continue;
+    used.add(idx);
+    const c = candOf(ids[idx]!, tier);
+    if (c) out.push(c);
+  }
+  return out;
+}
