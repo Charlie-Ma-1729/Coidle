@@ -2,7 +2,7 @@
 // 註冊時 registerSpec 會把開辦費與資產單價放大（×scale），資產上限 ×capMult；規則表自己的金額已經 vScale。
 import { calendarDay } from "../calendar";
 import type { VentureSpec } from "../ventureKit";
-import { SPECIALTY_NAME, TALENT, artistsOf, talentOf, roomsOf, studiosOf } from "./talentRules";
+import { SPECIALTY_NAME, TALENT, areasOf, artistsOf, talentOf, roomsOf, studiosOf } from "./talentRules";
 
 export const TALENT_SPEC: VentureSpec = {
   kind: "talent",
@@ -69,8 +69,8 @@ export const TALENT_SPEC: VentureSpec = {
     },
   ],
   activeLines: (v) => {
-    const a = talentOf(v).area;
-    return a && artistsOf(v).length > 0 ? [a] : [];
+    const t = talentOf(v);
+    return areasOf(t).filter((x) => artistsOf(v).some((a) => a.area === x));
   },
   /** 純函式的固定開銷估算；真正的每日收支由深度模擬（talentDay）算，這裡營收為 0 */
   day: (v, c) => ({
@@ -86,6 +86,9 @@ export const TALENT_SPEC: VentureSpec = {
     "素質（pot）是實力的上限，徵選時看得到；課程只能把實力養到素質為止。",
     "體力低於 8 就會倒下、案子中斷；連續衝刺會拉低士氣，士氣低、忠誠就掉，忠誠 30 以下會被挖角。",
     "開啟「自動排檔」：閒置的藝人自動接最划算的案子、體力低自動休養，適合離線時間長的玩家；但課程與徵選要自己安排。",
-    "合約 360 天，到期不續就離開；續約費是簽約金的 8 成。",
+    "合約 360 天，到期不續就離開；續約要談判（出價高、忠誠與士氣高比較容易），費用約簽約金的 8 成。",
+    "他社會寄挖角邀約（人氣 35 以上、忠誠低更容易）：3 天內花慰留金留人；忠誠 75 以上的藝人自己會拒絕。",
+    `畢業：人氣 ${TALENT.gradPop}、完成 ${TALENT.gradDone} 案以上的藝人可以風光畢業，畢業生越多，徵選越便宜、候選人越好。`,
+    `商場 Lv${TALENT.secondMinLevel} 起可以開第二專攻槽；兩個領域都有藝人時，沒專攻的那邊單價打 94 折、再收 2.5% 管理費，專精度也會分散。`,
   ],
 };

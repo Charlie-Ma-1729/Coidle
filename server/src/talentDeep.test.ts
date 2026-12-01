@@ -32,7 +32,7 @@ const today = (s: MallState): number => dayOfTick(s.tick);
 const hired = (): MallState => {
   let s = act(base(), "setSpecialty", { area: "singer" });
   s = act(s, "audition", { tier: 2 });
-  for (const c of (v(s).deep!.talent as TalentDeep).cands!.slice(0, 2)) s = act(s, "sign", { id: c.id });
+  for (const c of (v(s).deep!.talent as TalentDeep).cands!.slice(0, 2)) s = act(s, "sign", { id: c.id, offer: 1.4 });
   return s;
 };
 const zero = { day: 0, revenue: 0, cost: 0, m: {} };
@@ -58,8 +58,8 @@ describe("藝人經紀：開辦、專攻、徵選、簽約", () => {
     expect((v(s2).deep!.talent as TalentDeep).cands).toEqual(cands);
     const c0 = cands[0]!;
     const before = v(s).cash!;
-    s = act(s, "sign", { id: c0.id });
-    expect(v(s).cash).toBe(before - c0.ask);
+    s = act(s, "sign", { id: c0.id, offer: 1.4 });
+    expect(v(s).cash).toBe(before - Math.round(c0.ask * 1.4));
     expect(artistsOf(v(s))).toHaveLength(1);
     expect(artistsOf(v(s))[0]).toMatchObject({ id: c0.id, pop: c0.pop, pot: c0.pot });
     expect(fails(s, actCmd("sign", { id: c0.id }))).toMatch(/不在候選/);
@@ -70,7 +70,7 @@ describe("藝人經紀：開辦、專攻、徵選、簽約", () => {
     expect(fails(s, { type: "ventureOps", kind: "talent", assets: { studio: 1 } })).toMatch(/專屬畫面/);
     s = act(s, "audition", { tier: 1 });
     const cands = (v(s).deep!.talent as TalentDeep).cands!;
-    s = act(s, "sign", { id: cands[0]!.id });
+    s = act(s, "sign", { id: cands[0]!.id, offer: 1.4 });
     expect(artistsOf(v(s))).toHaveLength(3);
   });
 });
@@ -168,8 +168,8 @@ describe("藝人經紀：每日結算、守恆、決定性", () => {
     expect(fails(s, actCmd("renew", { id: a.id }))).toMatch(/60 天內/);
     a.end = today(s) + 30;
     const cash = v(s).cash!;
-    s = act(s, "renew", { id: a.id });
-    expect(v(s).cash).toBe(cash - Math.round(askOf(a.pop, a.pot) * TALENT.renewMult));
+    s = act(s, "renew", { id: a.id, offer: 1.4 });
+    expect(v(s).cash).toBe(cash - Math.round(askOf(a.pop, a.pot) * TALENT.renewMult * 1.4));
     expect(artistsOf(v(s))[0]!.end).toBe(a.end + TALENT.contractDays);
     const b = artistsOf(v(s))[1]!;
     const c2 = v(s).cash!;

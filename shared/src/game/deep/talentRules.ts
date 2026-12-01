@@ -3,7 +3,7 @@
 // 金額一律 vScale；收入係數在 economy.ts 的 VENTURE_REV.talent。名冊（名字、人設）在 talent/pool.ts，這裡完全不碰。
 import { calendarDay } from "../calendar";
 import { vScale } from "../economy";
-import { assetOf, lineMult, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
+import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
 
 export const SPECIALTIES = ["singer", "voice"] as const;
 export type Specialty = (typeof SPECIALTIES)[number];
@@ -38,6 +38,10 @@ export interface TalentArtist {
   done?: number;
   earned?: number;
   lastQ?: number;
+  /** 他社的挖角邀約：by＝NPC 事務所序號，until＝處理期限（遊戲日），raise＝對方開的薪水倍率 */
+  poach?: { by: number; until: number; raise: number };
+  /** 續約談判失敗後的冷卻（遊戲日） */
+  renewLock?: number;
 }
 export interface TalentCand {
   id: string;
@@ -51,6 +55,12 @@ export interface TalentCand {
 }
 export interface TalentDeep {
   area?: Specialty;
+  /** 第二專攻槽（階段 7.1 第 2 步） */
+  area2?: Specialty;
+  /** 畢業生人數：提高徵選候選人的水準、降低徵選費 */
+  alumni?: number;
+  /** 簽約洽談被拒的候選人 id → 幾號之前不能再談 */
+  locks?: Record<string, number>;
   artists?: TalentArtist[];
   cands?: TalentCand[];
   auditionDay?: number;
@@ -87,7 +97,37 @@ export const TALENT = {
   feeCap: 1.2,
   feeSlope: 0.85,
   renewMult: 0.8,
+  /** 第二專攻槽：商場等級、第一專攻至少幾位藝人、開辦費 */
+  secondMinLevel: 8,
+  secondMinArtists: 3,
+  secondFee: vScale(30_000_000),
+  /** 洽談：出價倍率範圍、被拒後的冷卻天數 */
+  offerMin: 0.8,
+  offerMax: 1.4,
+  lockDays: 3,
+  /** 挖角：回應期限、慰留金占簽約金的比例；忠誠高到這個程度不會走 */
+  poachDays: 3,
+  counterFee: 0.35,
+  poachStay: 75,
+  /** 畢業：條件；徵選折扣（每位畢業生 3%，最多 30%）、候選人人氣加成（每位 +2，最多 +10） */
+  gradPop: 70,
+  gradDone: 10,
 } as const;
+
+/** 對手事務所（虛構，沒有進企業登記簿）：挖角邀約的來源 */
+export const NPC_AGENCIES = ["未來芸能", "月燈製作", "藍調企劃"] as const;
+export const alumniOf = (t: { alumni?: number }): number => t.alumni ?? 0;
+export const auditionDiscount = (t: { alumni?: number }): number => Math.min(0.3, 0.03 * alumniOf(t));
+export const areasOf = (t: { area?: Specialty; area2?: Specialty }): Specialty[] => [t.area, t.area2].filter((x): x is Specialty => !!x);
+
+/** 簽約洽談：出價倍率達到這個門檻才肯簽（決定性，隨候選人與日期變） */
+export function signThreshold(id: string, day: number, seed: number): number {
+  return 0.82 + 0.3 * (tHash(seed ^ tStrHash(id), day * 17 + 5) / 4294967296);
+}
+/** 續約談判門檻：忠誠、士氣高比較好談 */
+export function renewThreshold(a: Pick<TalentArtist, "id" | "loyalty" | "morale">, day: number, seed: number): number {
+  return Math.max(0.7, 0.92 - (a.loyalty - 50) / 150 - (a.morale - 50) / 300 + 0.15 * (tHash(seed ^ tStrHash(a.id), day * 19 + 7) / 4294967296));
+}
 
 export const LESSONS: Record<LessonKind, { name: string; icon: string; hint: string }> = {
   vocal: { name: "歌唱課", icon: "🎤", hint: "實力＋（歌手加成、聲優打折）" },
@@ -230,9 +270,9 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
   const artists = (t.artists ??= []);
   const logs: string[] = [];
   const day = c.day;
-  const area = t.area;
-  const active = area && artists.length > 0 ? [area] : [];
-  const mult = feeEffect(priceOf(v, "fee")) * (area ? lineMult(v, area, active) : 1);
+  const active = areasOf(t).filter((x) => artists.some((a) => a.area === x));
+  const feeM = feeEffect(priceOf(v, "fee"));
+  const mult = (a: TalentArtist): number => feeM * lineMult(v, a.area, active);
   const studios = studiosOf(v);
   let revenue = 0;
   let salary = 0;
@@ -254,7 +294,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
     } else if (a.job) {
       const job = JOB_BY_ID[a.job.id]!;
       working++;
-      earnedToday = (job.perDay * popMult(a.pop) * a.job.q * mult);
+      earnedToday = (job.perDay * popMult(a.pop) * a.job.q * mult(a));
       a.stamina -= job.drain;
       a.lastWork = day;
       if (a.stamina <= 8) {
@@ -292,7 +332,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
         a.stamina = Math.min(100, a.stamina + 16);
         a.morale = clamp(a.morale + 1, 0, 100);
       } else {
-        earnedToday = TALENT.baseline * (1 + a.pop / 30) * (p === "push" ? 1.5 : 1) * mult;
+        earnedToday = TALENT.baseline * (1 + a.pop / 30) * (p === "push" ? 1.5 : 1) * mult(a);
         a.stamina = clamp(a.stamina + (p === "push" ? -3 : 7), 0, 100);
         if (p === "push") a.morale = clamp(a.morale - 0.6, 0, 100);
         if (t.auto && p === "normal") {
@@ -310,6 +350,25 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
     const target = 52 + (a.job ? 6 : 0) + (a.stamina < 30 ? -22 : a.stamina > 70 ? 4 : 0) + ((a.lastQ ?? 1) >= 1.1 ? 8 : 0);
     a.morale = clamp(a.morale + (target - a.morale) * 0.06, 0, 100);
     a.loyalty = clamp(a.loyalty + (a.morale >= 60 ? 0.05 : a.morale < 35 ? -0.2 : 0), 0, 100);
+    // 他社挖角：邀約到期，忠誠夠高就留下，否則走人
+    if (a.poach && day >= a.poach.until) {
+      if (a.loyalty >= TALENT.poachStay) {
+        a.loyalty -= 5;
+        logs.push(`🤝 ${a.id} 婉拒了 ${NPC_AGENCIES[a.poach.by]} 的挖角，留了下來。`);
+      } else {
+        gone.push(a);
+        logs.push(`💼 ${a.id} 跳槽到 ${NPC_AGENCIES[a.poach.by]} 了。`);
+      }
+      delete a.poach;
+      if (gone.includes(a)) continue;
+    } else if (!a.poach && a.pop >= 35 && day >= a.since + 30) {
+      const p = 0.004 + Math.max(0, 55 - a.loyalty) * 0.0004 + Math.max(0, 50 - a.morale) * 0.0003;
+      const u = tHash(seed ^ tStrHash(a.id), day * 13 + 9) / 4294967296;
+      if (u < p) {
+        a.poach = { by: tHash(seed ^ tStrHash(a.id), day) % NPC_AGENCIES.length, until: day + TALENT.poachDays, raise: 1.2 + 0.3 * (u / p) };
+        logs.push(`📨 ${a.id} 收到 ${NPC_AGENCIES[a.poach.by]} 的挖角邀約，${TALENT.poachDays} 天內處理（慰留或放手）。`);
+      }
+    }
     // 小事件：感冒、爆紅、被挖角
     if (roll < 0.006 && !a.job) {
       a.stamina = Math.max(5, a.stamina - 30);
@@ -326,7 +385,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
   if (gone.length) t.artists = artists.filter((a) => !gone.includes(a));
   const roster = t.artists!;
   const fixed = (artists.length || t.area ? TALENT.fixedDay : 0) + roomsOf(v) * TALENT.roomDay + studios * TALENT.studioDay;
-  const cost = fixed + salary;
+  const cost = fixed + salary + multiLineFee(active, revenue);
   const n = roster.length;
   const avg = (f: (a: TalentArtist) => number): number => (n ? roster.reduce((s, a) => s + f(a), 0) / n : 0);
   return {

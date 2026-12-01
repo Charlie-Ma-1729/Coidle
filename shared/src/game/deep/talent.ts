@@ -6,7 +6,10 @@ export const TALENT_DEEP: DeepModule = {
   actions: {
     setSpecialty: { label: "選定專攻領域（歌手／聲優）", scope: "authority" },
     audition: { label: "舉辦徵選", scope: "fin" },
-    sign: { label: "簽約新藝人", scope: "fin" },
+    sign: { label: "簽約洽談", scope: "fin" },
+    counter: { label: "慰留（回應挖角）", scope: "fin" },
+    graduate: { label: "畢業（風光送別）" },
+    openSecond: { label: "開第二專攻槽", scope: "authority" },
     release: { label: "解約（付違約金）", scope: "fin" },
     renew: { label: "續約", scope: "fin" },
     book: { label: "排案子（檔期）" },

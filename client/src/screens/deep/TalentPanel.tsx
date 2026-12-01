@@ -1,5 +1,6 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { JOBS, LESSONS, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { JOBS, LESSONS, NPC_AGENCIES, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { useState } from "preact/hooks";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -8,6 +9,7 @@ import type { DeepSceneProps } from "./index";
 import { TalentStageView } from "./TalentStageView";
 import { snapshotOf } from "./TalentStage.sim";
 
+const OFFERS = [0.9, 1, 1.2] as const;
 const PLAN_NAME: Record<TalentPlan, string> = { rest: "休養", normal: "一般", push: "衝刺" };
 const AREA_NOTE: Record<Specialty, string> = {
   singer: "現場、專輯與音樂祭：案子短、報酬高、體力消耗大；夏祭與年末最忙。",
@@ -39,6 +41,7 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
   const studios = studiosOf(v);
   const roomAsset = spec.assets.find((a) => a.id === "rehearsal")!;
   const studioAsset = spec.assets.find((a) => a.id === "studio")!;
+  const [pickArea, setPickArea] = useState<Specialty>(area ?? "singer");
   const fans = artists.reduce((n, a) => n + fansOf(a), 0);
 
   return (
@@ -112,6 +115,14 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
                     <Meter label="忠誠" value={a.loyalty} hint={a.loyalty.toFixed(0)} tone="amber" />
                   </div>
                   <p class="small">{stateText(a, day)}</p>
+                  {a.poach && (
+                    <div class="row" style={{ gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                      <Chip tone="red">{`📨 ${NPC_AGENCIES[a.poach.by]} 挖角，剩 ${Math.max(0, a.poach.until - day)} 天`}</Chip>
+                      <Btn small kind="primary" title={a.loyalty >= TALENT.poachStay ? "忠誠夠高，不處理他也會婉拒" : "不處理＝跳槽"} onClick={() => act("counter", { id: a.id }, "已慰留")}>
+                        慰留 {money(Math.round(askOf(a.pop, a.pot) * TALENT.counterFee * a.poach.raise))}
+                      </Btn>
+                    </div>
+                  )}
                   <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
                     {!busy &&
                       jobsOf(a.area).map((j) => {
@@ -145,9 +156,15 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
                           {PLAN_NAME[p]}
                         </Btn>
                       ))}
-                    {left <= 60 && (
-                      <Btn small kind="primary" onClick={() => act("renew", { id: a.id }, "已續約一年")}>
-                        續約 {money(Math.round(askOf(a.pop, a.pot) * TALENT.renewMult))}
+                    {left <= 60 &&
+                      OFFERS.map((o) => (
+                        <Btn key={o} small kind={o === 1 ? "primary" : "ghost"} disabled={(a.renewLock ?? 0) > day} title="續約談判：忠誠與士氣高比較容易；失敗忠誠 −6" onClick={() => act("renew", { id: a.id, offer: o }, "已送出續約條件（結果看日誌）")}>
+                          續約 ×{o} {money(Math.round(askOf(a.pop, a.pot) * TALENT.renewMult * o))}
+                        </Btn>
+                      ))}
+                    {a.pop >= TALENT.gradPop && (a.done ?? 0) >= TALENT.gradDone && (
+                      <Btn small kind="ghost" title="風光畢業：畢業生讓徵選更便宜、候選人更好" onClick={() => act("graduate", { id: a.id }, "畢業了！")}>
+                        🎓 畢業
                       </Btn>
                     )}
                     <Btn small kind="danger" onClick={() => act("release", { id: a.id }, "已解約")}>
@@ -164,13 +181,23 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
       {area && (
         <Card title="🔍 徵選" right={<Chip tone="dim">{t.cands?.length ? `候選 ${t.cands.length} 位` : "尚無候選"}</Chip>}>
           <div class="stack">
+            {areasOf(t).length > 1 && (
+              <div class="row" style={{ gap: 6 }}>
+                {areasOf(t).map((x) => (
+                  <Btn key={x} small kind={pickArea === x ? "primary" : "ghost"} onClick={() => setPickArea(x)}>
+                    {SPECIALTY_NAME[x]}
+                  </Btn>
+                ))}
+              </div>
+            )}
             <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
               {([1, 2, 3] as const).map((n) => (
-                <Btn key={n} small kind={n === 2 ? "primary" : "ghost"} onClick={() => act("audition", { tier: n }, "徵選完成")}>
-                  {n === 1 ? "公開徵選" : n === 2 ? "星探推薦" : "挖角名單"} {money(TALENT.audition[n])}
+                <Btn key={n} small kind={n === 2 ? "primary" : "ghost"} onClick={() => act("audition", { tier: n, area: pickArea }, "徵選完成")}>
+                  {n === 1 ? "公開徵選" : n === 2 ? "星探推薦" : "挖角名單"} {money(Math.round(TALENT.audition[n] * (1 - auditionDiscount(t))))}
                 </Btn>
               ))}
             </div>
+            {alumniOf(t) > 0 && <p class="small dim">畢業生 {alumniOf(t)} 位：徵選費 −{Math.round(auditionDiscount(t) * 100)}%、候選人人氣 +{Math.min(10, alumniOf(t) * 2)}。</p>}
             <p class="small dim">每次抽 {TALENT.candCount} 位候選（取代上一批）。公開徵選多是新人、素質普通；星探推薦已有些人氣；挖角名單人氣與素質都高，簽約金也貴。</p>
             {(t.cands ?? []).map((c) => {
               const tl = talentById(c.id);
@@ -181,12 +208,45 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
                     <b>{tl?.name ?? c.id}</b>　{tl ? traitLabels(tl).join("・") : ""}　人氣 {c.pop}・實力 {c.skill}・素質 {c.pot}
                     {tl && <span class="dim">　{tl.persona}</span>}
                   </span>
-                  <Btn small kind="primary" disabled={!!why} onClick={() => act("sign", { id: c.id }, `已簽下 ${tl?.name ?? c.id}`)}>
-                    {why ?? `簽約 ${money(c.ask)}`}
-                  </Btn>
+                  <div class="row" style={{ gap: 4, flexWrap: "wrap" }}>
+                    {OFFERS.map((o) => (
+                      <Btn key={o} small kind={o === 1 ? "primary" : "ghost"} disabled={!!why || (t.locks?.[c.id] ?? 0) > day} title="出價倍率越高越容易談成，起始忠誠也越高；談不成不扣錢、3 天內不再談" onClick={() => act("sign", { id: c.id, offer: o }, "已送出簽約條件（結果看日誌）")}>
+                        {why ?? ((t.locks?.[c.id] ?? 0) > day ? "冷卻中" : `×${o} ${money(Math.round(c.ask * o))}`)}
+                      </Btn>
+                    ))}
+                  </div>
                 </div>
               );
             })}
+          </div>
+        </Card>
+      )}
+
+      {area && (
+        <Card title="🎯 專攻槽" right={<Chip tone="dim">{t.area2 ? "2／2" : "1／2"}</Chip>}>
+          <div class="stack">
+            <p class="small">
+              專攻 1：<b>{SPECIALTY_NAME[area]}</b>
+              {t.area2 && (
+                <>
+                  　專攻 2：<b>{SPECIALTY_NAME[t.area2]}</b>
+                </>
+              )}
+              　專精度：{areasOf(t).map((x) => `${SPECIALTY_NAME[x]} ${Math.floor(v.xp[x] ?? 0)}`).join("、")}
+            </p>
+            {!t.area2 && (
+              <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                {SPECIALTIES.filter((x) => x !== area).map((x) => {
+                  const why = s.level < TALENT.secondMinLevel ? `商場 Lv${TALENT.secondMinLevel} 才能開` : artists.filter((a) => a.area === area).length < TALENT.secondMinArtists ? `第一專攻要有 ${TALENT.secondMinArtists} 位藝人` : null;
+                  return (
+                    <Btn key={x} small kind="ghost" disabled={!!why} title={why ?? ""} onClick={() => act("openSecond", { area: x }, `已開第二專攻：${SPECIALTY_NAME[x]}`)}>
+                      {why ?? `開第二專攻：${SPECIALTY_NAME[x]} ${money(TALENT.secondFee)}`}
+                    </Btn>
+                  );
+                })}
+              </div>
+            )}
+            <p class="small dim">多角化的代價：沒設為重點的領域單價 94 折、再收 2.5% 管理費，專精度也分散；換來案子與季節互補。</p>
           </div>
         </Card>
       )}
@@ -216,7 +276,7 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
       {area && (
         <Card title="📋 案子目錄">
           <div class="stack">
-            {jobsOf(area).map((j) => (
+            {areasOf(t).flatMap((x) => jobsOf(x)).map((j) => (
               <p key={j.id} class="small">
                 <b>
                   {j.icon} {j.name}

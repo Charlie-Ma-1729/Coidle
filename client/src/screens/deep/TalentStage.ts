@@ -254,6 +254,7 @@ export class TalentStage {
         g.rect(x, sy - 10, 1, 3).fill(0xff4f4f);
       }
       this.bars(g, x - 6, sy - 14, a);
+      this.mail(g, x, sy - 22, a, t);
       return;
     }
     // 站姿
@@ -278,6 +279,16 @@ export class TalentStage {
       if (Math.sin(t * 9 + a.slot) > 0) g.rect(x, y - 7, 1, 1).fill(0x8a3a3a); // 嘴
     }
     this.bars(g, x - 4, y - 15, a);
+    this.mail(g, x, y - 22, a, t);
+  }
+
+  /** 挖角邀約：頭上飄一封閃爍的信 */
+  private mail(g: Graphics, x: number, y: number, a: ArtistView, t: number): void {
+    if (!a.poach) return;
+    const by = y - Math.abs(Math.sin(t * 4)) * 2;
+    g.rect(x - 4, by, 8, 6).fill(0xfff4c8);
+    g.rect(x - 4, by, 8, 1).fill(0xe0b44a);
+    g.poly([x - 4, by, x + 4, by, x, by + 3]).fill({ color: 0xe05a47, alpha: 0.8 });
   }
 
   /** 體力條（綠／黃／紅）＋士氣小圖示（愛心／烏雲） */

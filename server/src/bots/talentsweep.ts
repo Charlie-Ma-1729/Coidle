@@ -7,22 +7,24 @@ const START = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
 const DAYS = 720;
 const SEED = 20270401;
 
-interface Plan { name: string; n: number; rooms: number; studios: number; tier: 1 | 2 | 3; fee: number; diligent: boolean }
+interface Plan { name: string; n: number; rooms: number; studios: number; tier: 1 | 2 | 3; fee: number; diligent: boolean; split?: boolean }
 
 function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: number; payback: number; pop: number; busy: number; day720: number } {
   const spec = SPECS.talent!;
-  const v = { since: 0, assets: { rehearsal: p.rooms, studio: p.studios }, prices: { fee: p.fee }, xp: {}, hist: [], profit: 0, deep: { talent: { area, artists: [], auto: true, seq: 0 } } } as unknown as GState;
+  const v = { since: 0, assets: { rehearsal: p.rooms, studio: p.studios }, prices: { fee: p.fee }, xp: {}, hist: [], profit: 0, deep: { talent: { area, area2: p.split ? (area === "singer" ? "voice" : "singer") : undefined, artists: [], auto: true, seq: 0 } } } as unknown as GState;
   const t = v.deep!.talent as TalentDeep;
   let upfront = spec.cost + p.rooms * spec.assets[0]!.cost + p.studios * spec.assets[1]!.cost;
   const taken = new Set<string>();
   const hire = (day: number): number => {
     let paid = 0;
-    for (const tl of poolOf(area)) {
-      if (artistsOf(v).length >= p.n) break;
-      if (taken.has(tl.id)) continue;
+    const second: Specialty = area === "singer" ? "voice" : "singer";
+    while (artistsOf(v).length < p.n) {
+      const want: Specialty = p.split && artistsOf(v).length % 2 === 1 ? second : area;
+      const tl = poolOf(want).find((x) => !taken.has(x.id));
+      if (!tl) break;
       const c = candOf(tl.id, p.tier)!;
       taken.add(tl.id);
-      (t.artists ??= []).push({ id: c.id, area, pop: c.pop, skill: c.skill, pot: c.pot, stamina: 85, morale: 65, loyalty: 55, since: day, end: day + TALENT.contractDays, plan: "normal" } satisfies TalentArtist);
+      (t.artists ??= []).push({ id: c.id, area: want, pop: c.pop, skill: c.skill, pot: c.pot, stamina: 85, morale: 65, loyalty: 55, since: day, end: day + TALENT.contractDays, plan: "normal" } satisfies TalentArtist);
       paid += c.ask;
     }
     return paid;
@@ -40,6 +42,7 @@ function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: numbe
     let spend = 0;
     for (const a of artistsOf(v)) if (a.end - day <= 30 && a.end - day > 0) { spend += askOf(a.pop, a.pot) * TALENT.renewMult; a.end += TALENT.contractDays; }
     spend += hire(day);
+    for (const a of artistsOf(v)) if (a.poach) { spend += askOf(a.pop, a.pot) * TALENT.counterFee * a.poach.raise; delete a.poach; a.loyalty = Math.min(100, a.loyalty + 15); }
     if (p.diligent) {
       for (const a of artistsOf(v)) {
         if (canLesson(v, a, day) === null && a.skill < a.pot - 6 && a.stamina > 55) {
@@ -76,6 +79,11 @@ for (const area of areas) {
     const r = run(area, p);
     console.log(p.name.padEnd(22), (p.diligent ? "勤勞" : "懶人").padEnd(6), M(r.upfront), M(r.y1), M(r.y2), (r.y2 / 360 / 1e6).toFixed(2).padStart(10), String(r.payback).padStart(6), r.pop.toFixed(1).padStart(8), (r.busy * 100).toFixed(0).padStart(5) + "%");
   }
+}
+console.log("\n=== 專精 vs 多角化（中型 8 人；多角化＝歌手聲優各半）===");
+for (const area of areas) for (const split of [false, true]) for (const diligent of [false, true]) {
+  const r = run(area, { name: "", n: 8, rooms: 3, studios: 2, tier: 2, fee: 1.0, diligent, split });
+  console.log(area.padEnd(8), split ? "多角化" : "專精  ", diligent ? "勤勞" : "懶人", "年2(M)", M(r.y2), "回本", r.payback);
 }
 console.log("\n=== 報酬倍率（中型、勤勞）===");
 for (const area of areas) for (const fee of [0.8, 1.0, 1.1, 1.2, 1.4]) {

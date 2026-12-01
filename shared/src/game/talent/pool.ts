@@ -51,7 +51,7 @@ export function candOf(id: string, tier: 1 | 2 | 3): TalentCand | undefined {
 }
 
 /** 徵選：從專攻領域抽 count 位（排除已簽約與目前候選），決定性（seed、日期、流水號） */
-export function drawCands(area: Specialty, tier: 1 | 2 | 3, seed: number, day: number, seq: number, taken: ReadonlySet<string>, count: number = TALENT.candCount): TalentCand[] {
+export function drawCands(area: Specialty, tier: 1 | 2 | 3, seed: number, day: number, seq: number, taken: ReadonlySet<string>, count: number = TALENT.candCount, alumni = 0): TalentCand[] {
   const ids = poolOf(area)
     .map((t) => t.id)
     .filter((id) => !taken.has(id));
@@ -62,7 +62,13 @@ export function drawCands(area: Specialty, tier: 1 | 2 | 3, seed: number, day: n
     if (used.has(idx)) continue;
     used.add(idx);
     const c = candOf(ids[idx]!, tier);
-    if (c) out.push(c);
+    if (c) {
+      if (alumni > 0) {
+        c.pop = Math.min(80, c.pop + Math.min(10, 2 * alumni)); // 畢業生的口碑
+        c.ask = askOf(c.pop, c.pot);
+      }
+      out.push(c);
+    }
   }
   return out;
 }

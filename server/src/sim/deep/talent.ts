@@ -5,6 +5,11 @@ import {
   JOB_BY_ID,
   LESSONS,
   SPECS,
+  alumniOf,
+  areasOf,
+  auditionDiscount,
+  renewThreshold,
+  signThreshold,
   SPECIALTIES,
   SPECIALTY_NAME,
   TALENT,
@@ -52,30 +57,44 @@ export function setSpecialty(v: GState, area: unknown): Err {
   return null;
 }
 
-export function audition(s: MallState, v: GState, tier: unknown, day: number): Err {
+export function audition(s: MallState, v: GState, tier: unknown, day: number, area?: unknown): Err {
   const t = deepOf(v);
   const n = Number(tier);
   if (n !== 1 && n !== 2 && n !== 3) return "徵選等級要是 1、2、3";
   if (!t.area) return "先選專攻領域";
-  const fee = TALENT.audition[n];
+  const want = (area ?? t.area) as Specialty;
+  if (!areasOf(t).includes(want)) return "這個領域不是你的專攻";
+  const fee = Math.round(TALENT.audition[n] * (1 - auditionDiscount(t)));
   if (walletOf(s, v) < fee) return `資金不足（徵選費 ${money(fee)}）`;
   spendOut(s, v, fee);
   t.seq = (t.seq ?? 0) + 1;
   t.auditionDay = day;
-  t.cands = drawCands(t.area, n, s.seed, day, t.seq, new Set(artistsOf(v).map((a) => a.id)));
+  t.cands = drawCands(want, n, s.seed, day, t.seq, new Set(artistsOf(v).map((a) => a.id)), TALENT.candCount, alumniOf(t));
   return null;
 }
 
-export function sign(s: MallState, v: GState, id: unknown, day: number): Err {
+const offerOf = (x: unknown): number => Math.min(TALENT.offerMax, Math.max(TALENT.offerMin, Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : 1));
+
+/** 簽約洽談：出價倍率（0.8–1.4）要達到對方的門檻；被拒不扣錢、3 天內不再談（結果寫進日誌）。出價高的藝人起始忠誠也高 */
+export function sign(s: MallState, v: GState, id: unknown, day: number, offerRaw?: unknown): Err {
   const t = deepOf(v);
   const cand = t.cands?.find((c) => c.id === String(id));
   if (!cand) return "這位不在候選名單裡";
+  if (!areasOf(t).includes(cand.area)) return "這個領域已不是你的專攻";
   if (artistsOf(v).length >= rosterMax(v)) return `事務所最多 ${rosterMax(v)} 位藝人（增設練習室可以多收）`;
-  if (walletOf(s, v) < cand.ask) return `資金不足（簽約金 ${money(cand.ask)}）`;
-  spendOut(s, v, cand.ask);
-  (t.artists ??= []).push({ id: cand.id, area: cand.area, pop: cand.pop, skill: cand.skill, pot: cand.pot, stamina: 85, morale: 65, loyalty: 55, since: day, end: day + TALENT.contractDays, plan: "normal" });
+  if ((t.locks?.[cand.id] ?? 0) > day) return `對方還在生氣，${t.locks![cand.id]! - day} 天後再談`;
+  const offer = offerOf(offerRaw);
+  const price = Math.round(cand.ask * offer);
+  if (walletOf(s, v) < price) return `資金不足（簽約金 ${money(price)}）`;
+  if (offer < signThreshold(cand.id, day, s.seed)) {
+    (t.locks ??= {})[cand.id] = day + TALENT.lockDays;
+    addLog(s, "info", `🤝 ${nameOf(cand.id)} 拒絕了出價 ×${offer.toFixed(2)} 的條件，${TALENT.lockDays} 天內不再談。`);
+    return null;
+  }
+  spendOut(s, v, price);
+  (t.artists ??= []).push({ id: cand.id, area: cand.area, pop: cand.pop, skill: cand.skill, pot: cand.pot, stamina: 85, morale: 65, loyalty: Math.round(Math.min(90, Math.max(30, 55 + (offer - 1) * 60))), since: day, end: day + TALENT.contractDays, plan: "normal" });
   t.cands = t.cands!.filter((c) => c.id !== cand.id);
-  addLog(s, "info", `🎤 ${nameOf(cand.id)} 簽約加入事務所（${SPECIALTY_NAME[cand.area]}，簽約金 ${money(cand.ask)}）。`);
+  addLog(s, "info", `🎤 ${nameOf(cand.id)} 簽約加入事務所（${SPECIALTY_NAME[cand.area]}，簽約金 ${money(price)}）。`);
   return null;
 }
 
@@ -90,15 +109,64 @@ export function release(s: MallState, v: GState, id: unknown): Err {
   return null;
 }
 
-export function renew(s: MallState, v: GState, id: unknown, day: number): Err {
+/** 續約談判：剩 60 天內；出價倍率對上門檻（忠誠、士氣高好談）才成；失敗忠誠 −6、2 天內不能再談 */
+export function renew(s: MallState, v: GState, id: unknown, day: number, offerRaw?: unknown): Err {
   const a = find(v, id);
   if (!a) return "沒有這位藝人";
   if (a.end - day > 60) return "合約剩 60 天內才能續約";
-  const fee = Math.round(askOf(a.pop, a.pot) * TALENT.renewMult);
+  if ((a.renewLock ?? 0) > day) return "剛談崩，過兩天再談";
+  const offer = offerOf(offerRaw);
+  const fee = Math.round(askOf(a.pop, a.pot) * TALENT.renewMult * offer);
   if (walletOf(s, v) < fee) return `資金不足（續約金 ${money(fee)}）`;
+  if (offer < renewThreshold(a, day, s.seed)) {
+    a.renewLock = day + 2;
+    a.loyalty = Math.max(0, a.loyalty - 6);
+    addLog(s, "info", `🤝 ${nameOf(a.id)} 對續約條件（×${offer.toFixed(2)}）不滿意，談判破局。`);
+    return null;
+  }
   spendOut(s, v, fee);
   a.end += TALENT.contractDays;
   a.loyalty = Math.min(100, a.loyalty + 5);
+  return null;
+}
+
+/** 慰留：回應他社的挖角邀約，付慰留金（簽約金 × 35% × 對方開價倍率），忠誠 +15 */
+export function counter(s: MallState, v: GState, id: unknown): Err {
+  const a = find(v, id);
+  if (!a?.poach) return "這位藝人沒有收到挖角邀約";
+  const fee = Math.round(askOf(a.pop, a.pot) * TALENT.counterFee * a.poach.raise);
+  if (walletOf(s, v) < fee) return `資金不足（慰留金 ${money(fee)}）`;
+  spendOut(s, v, fee);
+  a.loyalty = Math.min(100, a.loyalty + 15);
+  a.morale = Math.min(100, a.morale + 5);
+  delete a.poach;
+  addLog(s, "info", `🤝 ${nameOf(a.id)} 接受慰留，留在事務所（慰留金 ${money(fee)}）。`);
+  return null;
+}
+
+/** 畢業：人氣與案件數夠的藝人風光送別；畢業生讓徵選更便宜、候選人更好（口碑，不是現金） */
+export function graduate(s: MallState, v: GState, id: unknown): Err {
+  const a = find(v, id);
+  if (!a) return "沒有這位藝人";
+  if (a.pop < TALENT.gradPop || (a.done ?? 0) < TALENT.gradDone) return `人氣要 ${TALENT.gradPop} 以上、完成 ${TALENT.gradDone} 個案子才能畢業`;
+  const t = deepOf(v);
+  t.artists = artistsOf(v).filter((x) => x !== a);
+  t.alumni = alumniOf(t) + 1;
+  addLog(s, "info", `🎓 ${nameOf(a.id)} 風光畢業！畢業生 ${t.alumni} 位，事務所的口碑更好了。`);
+  return null;
+}
+
+/** 開第二專攻槽：商場等級、第一專攻的藝人數、開辦費 */
+export function openSecond(s: MallState, v: GState, area: unknown): Err {
+  const t = deepOf(v);
+  if (!t.area) return "先選第一專攻";
+  if (t.area2) return "第二專攻已經開了";
+  if (!(SPECIALTIES as readonly string[]).includes(String(area)) || area === t.area) return "要選另一個領域";
+  if (s.level < TALENT.secondMinLevel) return `商場要 Lv${TALENT.secondMinLevel} 才能開第二專攻`;
+  if (artistsOf(v).filter((a) => a.area === t.area).length < TALENT.secondMinArtists) return `第一專攻至少要有 ${TALENT.secondMinArtists} 位藝人`;
+  if (walletOf(s, v) < TALENT.secondFee) return `資金不足（${money(TALENT.secondFee)}）`;
+  spendOut(s, v, TALENT.secondFee);
+  t.area2 = area as Specialty;
   return null;
 }
 
@@ -143,13 +211,19 @@ export const talentSim: DeepSim = {
       case "setSpecialty":
         return setSpecialty(v, args.area);
       case "audition":
-        return audition(s, v, args.tier, day);
+        return audition(s, v, args.tier, day, args.area);
       case "sign":
-        return sign(s, v, args.id, day);
+        return sign(s, v, args.id, day, args.offer);
       case "release":
         return release(s, v, args.id);
       case "renew":
-        return renew(s, v, args.id, day);
+        return renew(s, v, args.id, day, args.offer);
+      case "counter":
+        return counter(s, v, args.id);
+      case "graduate":
+        return graduate(s, v, args.id);
+      case "openSecond":
+        return openSecond(s, v, args.area);
       case "book": {
         const a = find(v, args.id);
         const job = JOB_BY_ID[String(args.job)];

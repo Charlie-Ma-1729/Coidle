@@ -23,6 +23,8 @@ export interface ArtistView {
   slot: number;
   /** 衣服顏色序號 */
   tint: number;
+  /** 收到他社的挖角邀約（頭上飄信封） */
+  poach: boolean;
 }
 
 export interface StageInput {
@@ -54,7 +56,7 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number }, even
     .slice(0, MAX_ARTISTS)
     .map((a): ArtistView => {
       const p = poseOf(a, ctx.day);
-      return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6 };
+      return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6, poach: !!a.poach };
     });
   return { day: ctx.day, minute: ctx.minute, area: talentOf(v).area ?? null, artists, fans: artistsOf(v).reduce((s, a) => s + fansOf(a), 0), rooms: roomsOf(v), studios: studiosOf(v), event: eventPending };
 }
