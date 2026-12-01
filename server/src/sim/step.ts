@@ -73,6 +73,7 @@ import { inventoryDaily } from "./inventory";
 import { legalDaily, resolveLegalDeadlines } from "./legal";
 import { earnPoints, membersDaily } from "./members";
 import { financeDaily, noteClosure } from "./finance";
+import { disasterDaily } from "./disaster";
 import { reitDaily } from "./reit";
 import { patrolDaily } from "./patrol";
 import { deliveryTerms, pickAlternative, quoteOrder, quoteWith, recordOrder, suppliersTick, warnSupplyTrouble, type Quote } from "./suppliers";
@@ -674,6 +675,7 @@ function rollover(s: MallState, time: TimeInfo): void {
   }
   const closedDay = s.today;
   s.today = newDayStats(time.day, { localRep: s.localRep, touristHeat: s.touristHeat });
+  disasterDaily(s, time.day); // 區域災害（大型天災與大雪、強颱；位置功能關閉時什麼都不做）
   taxDaily(s, time, closedDay); // 稅務：累積損益、依日曆開帳單、到期自動扣款
 }
 
