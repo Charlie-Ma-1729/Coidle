@@ -61,6 +61,8 @@ export interface BookOrderRow {
   reserved: number;
   status: "open" | "filled" | "cancelled";
   created_at: number;
+  /** 公司資金的單（掛單主體是這座商場）；null＝個人的單。user_id 是下單的管事的人 */
+  owner_mall: number | null;
 }
 export interface IpoOrderRow {
   offer_id: number;
@@ -819,20 +821,39 @@ export class Repo {
   bookOrderById(id: number): BookOrderRow | undefined {
     return this.db.prepare("SELECT * FROM book_orders WHERE id = ?").get(id) as BookOrderRow | undefined;
   }
-  addBookOrder(o: { mallId: number; userId: number; side: "buy" | "sell"; price: number; shares: number; reserved: number; at: number }): number {
+  addBookOrder(o: { mallId: number; userId: number; side: "buy" | "sell"; price: number; shares: number; reserved: number; at: number; ownerMall?: number | null }): number {
     const r = this.db
-      .prepare("INSERT INTO book_orders (mall_id, user_id, side, price, shares, remaining, reserved, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)")
-      .run(o.mallId, o.userId, o.side, o.price, o.shares, o.shares, o.reserved, o.at);
+      .prepare("INSERT INTO book_orders (mall_id, user_id, side, price, shares, remaining, reserved, status, created_at, owner_mall) VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)")
+      .run(o.mallId, o.userId, o.side, o.price, o.shares, o.shares, o.reserved, o.at, o.ownerMall ?? null);
     return Number(r.lastInsertRowid);
   }
   updateBookOrder(id: number, remaining: number, reserved: number, status: "open" | "filled" | "cancelled"): void {
     this.db.prepare("UPDATE book_orders SET remaining = ?, reserved = ?, status = ? WHERE id = ?").run(remaining, reserved, status, id);
   }
-  addBookTrade(t: { mallId: number; price: number; shares: number; buyer: number; seller: number; fees: number; at: number }): void {
-    this.db.prepare("INSERT INTO book_trades (mall_id, price, shares, buyer, seller, fees, at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(t.mallId, t.price, t.shares, t.buyer, t.seller, t.fees, t.at);
+  addBookTrade(t: { mallId: number; price: number; shares: number; buyer: number; seller: number; fees: number; at: number; buyerMall?: number | null; sellerMall?: number | null }): void {
+    this.db
+      .prepare("INSERT INTO book_trades (mall_id, price, shares, buyer, seller, fees, at, buyer_mall, seller_mall) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(t.mallId, t.price, t.shares, t.buyer, t.seller, t.fees, t.at, t.buyerMall ?? null, t.sellerMall ?? null);
+  }
+  /** 某座商場（公司資金）從某個時刻起買進玩家集團的股款合計（每日額度用） */
+  bookBoughtByMall(mallId: number, since: number): number {
+    return Number((this.db.prepare("SELECT COALESCE(SUM(price * shares), 0) AS n FROM book_trades WHERE buyer_mall = ? AND at >= ?").get(mallId, since) as { n: number }).n);
+  }
+  /** 這座商場（公司資金）還掛著的單 */
+  bookOpenOfMall(mallId: number): BookOrderRow[] {
+    return this.db.prepare("SELECT * FROM book_orders WHERE owner_mall = ? AND status = 'open' ORDER BY id").all(mallId) as unknown as BookOrderRow[];
   }
   lastBookPrice(mallId: number): number | null {
     const r = this.db.prepare("SELECT price FROM book_trades WHERE mall_id = ? ORDER BY id DESC LIMIT 1").get(mallId) as { price: number } | undefined;
+    return r?.price ?? null;
+  }
+  /** 某個時刻之後的成交（走勢圖用，由舊到新） */
+  bookTradesSince(mallId: number, since: number): { price: number; shares: number; at: number }[] {
+    return this.db.prepare("SELECT price, shares, at FROM book_trades WHERE mall_id = ? AND at >= ? ORDER BY id").all(mallId, since) as { price: number; shares: number; at: number }[];
+  }
+  /** 某個時刻之前的最後一筆成交價（前一交易日收盤用） */
+  lastBookPriceBefore(mallId: number, ms: number): number | null {
+    const r = this.db.prepare("SELECT price FROM book_trades WHERE mall_id = ? AND at < ? ORDER BY id DESC LIMIT 1").get(mallId, ms) as { price: number } | undefined;
     return r?.price ?? null;
   }
   bookVolume(mallId: number, since: number): number {

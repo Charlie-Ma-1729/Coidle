@@ -4,8 +4,8 @@
 import { CORPORATE_FEE_RATE } from "./ma";
 
 export const BOOK = {
-  /** 限價相對參考價（最近成交價，沒有就用最近一次 IPO 發行價）最多偏離多少 */
-  bandPct: 0.1,
+  /** 限價相對參考價（前一交易日收盤；當天還沒開盤就用最近成交價；都沒有用最近一次 IPO 發行價）最多偏離多少，和 40 檔的制限值幅（PRICE_LIMIT）一致 */
+  bandPct: 0.15,
   /** 一個人在同一座商場同時最多幾張未成交的單 */
   maxOpenPerMall: 5,
   /** 一個人同時最多幾張未成交的單（全部商場） */
@@ -92,10 +92,35 @@ export interface BookMyOrder {
   remaining: number;
   reserved: number;
   createdAt: number;
+  /** 公司資金的單：掛單主體是這座商場（null／沒有＝個人的單） */
+  ownerMall?: number | null;
+}
+/** 我管事的一座商場（公司資金）對這檔玩家集團的交易帳戶 */
+export interface BookCorpAccount {
+  mallId: number;
+  mallName: string;
+  /** 公司現金 */
+  funds: number;
+  /** 公司目前持有這檔多少股 */
+  held: number;
+  /** 不能用這個帳戶交易的原因（自己、關係企業、互持、落後、測試商場…）；null＝可以 */
+  blocked: string | null;
 }
 export interface BookView {
   mallId: number;
+  /** 掛牌名稱（有集團就是集團名） */
   mallName: string;
+  /** 主力事業（集團旗下價值最大的事業） */
+  mainBusiness?: string;
+  /** 板塊：玩家集團一律是グロース */
+  tier: "グロース";
+  /** 市場現在開不開（休市時可以掛單、不會成交；開盤時才撮合）與下次開盤的真實時間 */
+  marketOpen: boolean;
+  nextOpenAt: number;
+  /** 休市原因（假日、週末、臨時暫停…）；開市為 null */
+  closedReason: string | null;
+  /** 較參考價的漲跌幅（%，最近成交價相對參考價；沒成交過＝0） */
+  change: number;
   /** 參考價（最近成交價，沒有就是最近 IPO 發行價） */
   ref: number;
   last: number | null;
@@ -108,6 +133,12 @@ export interface BookView {
   /** 我的未成交單與我的持股 */
   mine?: BookMyOrder[];
   held?: number;
-  /** 持股中有多少已掛賣單 */
+  /** 持股中有多少已掛賣單（個人的單；公司的單不算） */
   listedForSale?: number;
+  /** 公允價（估值÷流通股）：公司資金的單限價要在它的 ±5% 內 */
+  fair?: number;
+  /** 我可以用公司資金交易的帳戶（我管事的商場）；沒有就沒有這個欄位 */
+  accounts?: BookCorpAccount[];
+  /** 這檔目前被商場（公司資金）持有的股數合計；沒有就沒有這個欄位 */
+  corpHeld?: number;
 }

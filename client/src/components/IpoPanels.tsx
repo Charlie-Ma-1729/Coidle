@@ -1,10 +1,11 @@
 // 玩家商場 IPO（一級市場）的畫面：發行方（管事的人）開檔與取消、投資人認購與撤回。規則見 shared/src/game/ipo.ts、docs/group-ma.md。
-import { BOOK, IPO, buyReserve, corporateCost, ipoMaxOffered, type BookSide, type BookView, type IpoOfferView, type TobView, premiumRange, TOB } from "@coidle/shared";
+import { BOOK, CORP_BOOK, IPO, buyReserve, corporateCost, ipoMaxOffered, type BookSide, type BookView, type IpoOfferView, type MarketHistory, type MarketRange, type TobView, premiumRange, TOB } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api";
 import { Btn, Chip } from "./ui";
 import { moneyShort, timeText } from "../format";
 import { useAction } from "./finance/useAction";
+import { PriceChart, canCandle } from "./PriceChart";
 
 const whole = (v: string) => Math.floor(Number(v));
 const price = (n: number) => `¥${(Math.round(n * 100) / 100).toLocaleString("en-US")}`;
@@ -29,7 +30,7 @@ export function IpoMarketSection(props: { reload?: () => Promise<unknown> }) {
   return (
     <div class="st-sec">
       <h4>新股公開發行（IPO）</h4>
-      <p class="st-hint">玩家商場公開釋出新股。認購時先預扣「股款＋手續費 0.5%」，截止後超額按比例配售，沒配到的退回；自家商場的成員、離開的人與持股 20% 以上的股東不能認購。</p>
+      <p class="st-hint">玩家集團公開釋出新股。認購時先預扣「股款＋手續費 0.5%」，截止後超額按比例配售，沒配到的退回；自家商場的成員、離開的人與持股 20% 以上的股東不能認購。</p>
       <div class="st-list">
         {offers.map((o) => {
           const n = whole(qty[o.id] ?? "");
@@ -39,7 +40,7 @@ export function IpoMarketSection(props: { reload?: () => Promise<unknown> }) {
             <div key={o.id} class="st-stake">
               <div class="st-li">
                 <span class="grow">
-                  <b>{o.mallName}</b> {o.insider && <span class="st-tag">內部人</span>} {over && <span class="st-tag">超額 {(o.ordered / o.offered).toFixed(1)}×</span>}
+                  <b>{o.mallName}</b> {o.mainBusiness && <span class="st-tag">主力：{o.mainBusiness}</span>} {o.insider && <span class="st-tag">內部人</span>} {over && <span class="st-tag">超額 {(o.ordered / o.offered).toFixed(1)}×</span>}
                   <small>
                     每股 {price(o.price)}・釋出 {o.offered.toLocaleString()} 股・目前認購 {o.ordered.toLocaleString()} 股・單人上限 {o.cap.toLocaleString()} 股・截止 {timeText(o.closesAt)}
                   </small>
@@ -95,7 +96,7 @@ export function IpoIssuerBlock(props: { mallId: number; outstanding: number }) {
       <b class="small">公開發行新股（IPO）</b>
       <p class="small dim">
         一次最多釋出流通股的 {Math.round(IPO.maxOfferPct * 100)}%（目前約 {max.toLocaleString()} 股），價格依公開公式（估值不低於淨資產 ÷ 流通股）；認購 {Math.round(IPO.windowMs / 3_600_000)} 小時，超額按比例配售，
-        募到的錢進商場現金，手續費 0.5% 由投資人付。要 Lv{IPO.minLevel} 以上、累計營業額 ¥{IPO.minRevenue.toLocaleString("en-US")}、近 7 日至少 {IPO.minProfitDays} 天賺錢；成功發行後要隔 7 天才能再發。
+        上市的是集團（要先設立集團）；募到的錢進集團庫，手續費 0.5% 由投資人付。要累計營業額 ¥{IPO.minRevenue.toLocaleString("en-US")}、近 7 日至少 {IPO.minProfitDays} 天賺錢；成功發行後要隔 7 天才能再發。
       </p>
       {open ? (
         <div class="row between">
@@ -127,10 +128,63 @@ export function IpoIssuerBlock(props: { mallId: number; outstanding: number }) {
   );
 }
 
+const BOOK_RANGES: { id: MarketRange; label: string }[] = [
+  { id: "1d", label: "今日" },
+  { id: "5d", label: "5 日" },
+  { id: "1m", label: "1 個月" },
+  { id: "3m", label: "3 個月" },
+  { id: "all", label: "全部" },
+];
+
+/** 玩家集團的走勢：只有成交紀錄（沒有價格引擎），沒成交的時段圖是空的 */
+function BookChart(props: { mallId: number }) {
+  const [range, setRange] = useState<MarketRange>("1d");
+  const [mode, setMode] = useState<"line" | "candle">("line");
+  const [hist, setHist] = useState<MarketHistory | null>(null);
+  const [err, setErr] = useState(false);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    setLoading(true);
+    api
+      .bookHistory(props.mallId, range)
+      .then((h) => {
+        if (!alive) return;
+        setHist(h);
+        setErr(false);
+      })
+      .catch(() => alive && setErr(true))
+      .finally(() => alive && setLoading(false));
+    return () => {
+      alive = false;
+    };
+  }, [props.mallId, range]);
+  return (
+    <div class="st-sec">
+      {err && <p class="st-hint">走勢讀取失敗。</p>}
+      {hist && !err && (hist.points.length > 0 ? <PriceChart history={hist} mode={mode} loading={loading} /> : <p class="st-hint">這個區間還沒有成交。</p>)}
+      <div class="st-row" role="group" aria-label="時間範圍">
+        {BOOK_RANGES.map((r) => (
+          <button key={r.id} class={`st-btn${range === r.id ? " on" : ""}`} aria-pressed={range === r.id} onClick={() => setRange(r.id)}>
+            {r.label}
+          </button>
+        ))}
+        {hist && canCandle(hist) && (
+          <button class={`st-btn${mode === "candle" ? " on" : ""}`} aria-pressed={mode === "candle"} onClick={() => setMode(mode === "candle" ? "line" : "candle")}>
+            K 線
+          </button>
+        )}
+      </div>
+      <p class="st-hint">圖上的日期是遊戲時間；玩家集團只有成交紀錄，沒成交的時段不畫。</p>
+    </div>
+  );
+}
+
 /** 上市商場的二級市場：限價單。買單掛出時預扣（股款＋手續費），成交價是掛單價，兩邊各付 0.5% 手續費 */
 export function BookMarketSection(props: { reload?: () => Promise<unknown> }) {
   const [books, setBooks] = useState<BookView[] | null>(null);
-  const [form, setForm] = useState<Record<number, { side: BookSide; shares: string; price: string }>>({});
+  const [form, setForm] = useState<Record<number, { side: BookSide; shares: string; price: string; acct: number | null }>>({});
+  const [chartOf, setChartOf] = useState<number | null>(null);
   const load = async () => {
     try {
       setBooks((await api.bookList()).books);
@@ -146,13 +200,19 @@ export function BookMarketSection(props: { reload?: () => Promise<unknown> }) {
   if (!books || books.length === 0) return null;
   return (
     <div class="st-sec">
-      <h4>上市商場的股票（玩家之間買賣）</h4>
+      <h4>グロース・玩家集團（玩家之間買賣）</h4>
       <p class="st-hint">
-        完成過公開發行的商場，股份可以在玩家之間用限價單買賣。限價要在參考價的 ±{Math.round(BOOK.bandPct * 100)}% 內；成交價是先掛的那張單的價格；買賣雙方各付 0.5% 手續費；買單掛出時先預扣。沒有造市者，沒人掛對面的單就不會成交。
+        完成過公開發行的集團，股份在股市開市時於玩家之間用限價單成交；<b>休市時可以掛單，但不會成交</b>，開盤後才撮合。限價要在參考價（前一交易日收盤）的 ±{Math.round(BOOK.bandPct * 100)}% 內；成交價是先掛的那張單的價格；買賣雙方各付 0.5% 手續費；買單掛出時先預扣。沒有造市者，沒人掛對面的單就不會成交。
       </p>
+      {!books[0]!.marketOpen && (
+        <p class="st-hint" role="status">
+          目前休市{books[0]!.closedReason ? `（${books[0]!.closedReason}）` : ""}，下次開盤 {new Date(books[0]!.nextOpenAt).toLocaleString("zh-TW", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })}。
+        </p>
+      )}
       <div class="st-list">
         {books.map((b) => {
-          const f = form[b.mallId] ?? { side: "buy" as BookSide, shares: "", price: String(b.ref) };
+          const f = form[b.mallId] ?? { side: "buy" as BookSide, shares: "", price: String(b.ref), acct: null as number | null };
+          const acct = b.accounts?.find((x) => x.mallId === f.acct);
           const set = (patch: Partial<typeof f>) => setForm({ ...form, [b.mallId]: { ...f, ...patch } });
           const n = whole(f.shares);
           const p = Number(f.price);
@@ -161,34 +221,57 @@ export function BookMarketSection(props: { reload?: () => Promise<unknown> }) {
             <div key={b.mallId} class="st-stake">
               <div class="st-li">
                 <span class="grow">
-                  <b>{b.mallName}</b>
+                  <b>{b.mallName}</b> <span class="st-tag">{b.tier}</span> {b.mainBusiness && <span class="st-tag">主力：{b.mainBusiness}</span>}
                   <small>
-                    參考價 {price(b.ref)}{b.last !== null ? `（最近成交 ${price(b.last)}）` : "（IPO 發行價）"}・限價區間 {price(b.bandMin)}–{price(b.bandMax)}・24 小時成交 {b.volume.toLocaleString()} 股
+                    參考價 {price(b.ref)}{b.last !== null ? `（最近成交 ${price(b.last)}，${b.change >= 0 ? "+" : ""}${b.change}%）` : "（IPO 發行價）"}・限價區間 {price(b.bandMin)}–{price(b.bandMax)}・24 小時成交 {b.volume.toLocaleString()} 股
                   </small>
                   <small>
                     買盤 {b.bids.length ? b.bids.slice(0, 3).map((l) => `${price(l.price)}×${l.shares.toLocaleString()}`).join("　") : "—"}　賣盤 {b.asks.length ? b.asks.slice(0, 3).map((l) => `${price(l.price)}×${l.shares.toLocaleString()}`).join("　") : "—"}
                   </small>
                   <small>
                     我持有 {(b.held ?? 0).toLocaleString()} 股{(b.listedForSale ?? 0) > 0 ? `（其中 ${b.listedForSale!.toLocaleString()} 股掛賣中）` : ""}
+                    {(b.accounts ?? []).filter((x) => x.held > 0).map((x) => `・${x.mallName}（公司）持有 ${x.held.toLocaleString()} 股`).join("")}
+                    {b.fair !== undefined ? `・公允價 ${price(b.fair)}` : ""}
+                    {(b.corpHeld ?? 0) > 0 ? `・被公司持有 ${b.corpHeld!.toLocaleString()} 股` : ""}
                   </small>
                 </span>
               </div>
               <div class="row" style={{ gap: "6px", flexWrap: "wrap", marginTop: "4px" }}>
+                {(b.accounts?.length ?? 0) > 0 && (
+                  <select aria-label="交易帳戶" value={f.acct ?? ""} onChange={(e) => set({ acct: (e.target as HTMLSelectElement).value ? Number((e.target as HTMLSelectElement).value) : null })}>
+                    <option value="">個人錢包</option>
+                    {b.accounts!.map((x) => (
+                      <option key={x.mallId} value={x.mallId} disabled={!!x.blocked && f.side === "buy"}>
+                        {x.mallName}（公司資金 {moneyShort(x.funds)}）{x.blocked ? `・${x.blocked}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <select value={f.side} onChange={(e) => set({ side: (e.target as HTMLSelectElement).value as BookSide })}>
                   <option value="buy">買</option>
                   <option value="sell">賣</option>
                 </select>
                 <input type="number" min={1} step={1} placeholder="股數" style={{ width: "90px" }} value={f.shares} onInput={(e) => set({ shares: (e.target as HTMLInputElement).value })} />
                 <input type="number" min={0.01} step={0.01} placeholder="限價" style={{ width: "110px" }} value={f.price} onInput={(e) => set({ price: (e.target as HTMLInputElement).value })} />
-                <span class="small dim">{need > 0 ? `預扣 ${moneyShort(need)}` : ""}</span>
-                <Btn small disabled={busy || n < 1 || !(p > 0)} onClick={() => run(() => api.bookPlace(b.mallId, f.side, n, p), "已掛單")}>
+                <span class="small dim">{need > 0 ? `預扣 ${moneyShort(need)}${acct ? "（公司現金）" : ""}` : ""}</span>
+                <Btn small disabled={busy || n < 1 || !(p > 0) || (!!acct && f.side === "buy" && !!acct.blocked)} onClick={() => run(() => api.bookPlace(b.mallId, f.side, n, p, f.acct), b.marketOpen ? "已掛單" : "已掛單（休市中，開盤後才會成交）")}>
                   掛單
                 </Btn>
+                <Btn small kind="ghost" onClick={() => setChartOf(chartOf === b.mallId ? null : b.mallId)}>
+                  {chartOf === b.mallId ? "收起走勢" : "走勢"}
+                </Btn>
               </div>
+              {acct && (
+                <p class="st-hint">
+                  用「{acct.mallName}」的公司資金交易：限價要在公允價{b.fair !== undefined ? ` ${price(b.fair)}` : ""}的 ±{Math.round(CORP_BOOK.fairBandPct * 100)}% 內；單一集團最多持有流通股 10%、全部投資最多公司現金 40%、每個遊戲日買進最多公司現金 {Math.round(CORP_BOOK.dailyPct * 100)}%；
+                  只能開市中下單、不買自己與關係企業的集團、不能互相持股；賣出損益併入年度所得決算，股利進公司現金。
+                </p>
+              )}
+              {chartOf === b.mallId && <BookChart mallId={b.mallId} />}
               {(b.mine ?? []).map((o) => (
                 <div key={o.id} class="row between small" style={{ marginTop: "2px" }}>
                   <span>
-                    {o.side === "buy" ? "買" : "賣"} {o.remaining.toLocaleString()}／{o.shares.toLocaleString()} 股 @ {price(o.price)}
+                    {o.ownerMall ? "［公司］" : ""}{o.side === "buy" ? "買" : "賣"} {o.remaining.toLocaleString()}／{o.shares.toLocaleString()} 股 @ {price(o.price)}
                   </span>
                   <Btn small kind="ghost" disabled={busy} onClick={() => run(() => api.bookCancel(o.id), "已取消")}>
                     取消

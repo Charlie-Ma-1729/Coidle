@@ -15,6 +15,8 @@ export interface IpoHost {
   /** 把配到的股份與股款記進商場（錢包已預扣、不在這裡動） */
   issue(mallId: number, buyers: { userId: number; shares: number; cost: number }[]): void;
   mallName(mallId: number): string;
+  /** 掛牌用的名稱與主力事業（集團名優先；不推進時間） */
+  listing(mallId: number): { name: string; main?: string };
   /** 股權變現門檻（帳號夠老、真的有在營運）；回原因或 null */
   equityBlocker(userId: number): string | null;
   outstanding(mallId: number): number;
@@ -40,10 +42,12 @@ export class IpoService {
   private view(r: IpoOfferRow, userId?: number): IpoOfferView {
     const orders = r.status === "open" ? this.repo.ipoOrdersOf(r.id) : [];
     const mine = userId === undefined ? undefined : this.repo.ipoOrder(r.id, userId);
+    const li = this.host.listing(r.mall_id);
     return {
       id: r.id,
       mallId: r.mall_id,
-      mallName: this.host.mallName(r.mall_id),
+      mallName: li.name,
+      ...(li.main ? { mainBusiness: li.main } : {}),
       price: r.price,
       offered: r.offered,
       ordered: orders.reduce((a, o) => a + o.shares, 0),

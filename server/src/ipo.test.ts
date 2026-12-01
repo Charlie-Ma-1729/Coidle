@@ -36,6 +36,7 @@ async function setup() {
   s.level = 5;
   s.totalRevenue = 2_000_000_000;
   s.funds = 400_000_000;
+  s.group = { name: "發行集團", foundedTick: s.tick, treasury: 0 }; // 上市主體是集團：分配制集團，募到的錢進集團庫
   const day = Math.floor(s.tick / 288);
   s.reports = Array.from({ length: 7 }, (_, i) => ({ day: day - 7 + i, date: "", revenue: 10_000_000, rentIncome: 0, purchases: 0, fixed: 0, repairs: 0, profit: 1_000_000, groups: 0, units: 0, walkouts: 0, avgSat: {}, shops: [], localRep: { start: 0, end: 0 }, touristHeat: { start: 0, end: 0 }, events: [], headline: "", notes: [] })) as unknown as MallState["reports"];
   cacheOf(a).set(target, s);
@@ -45,7 +46,10 @@ async function setup() {
   const total = () => {
     let sum = a.repo.ipoReservedTotal();
     for (const u of [issuer, ...inv]) sum += a.repo.walletOf(u.id);
-    for (const m of mallIds) sum += a.service.sync(m).funds;
+    for (const m of mallIds) {
+      const st = a.service.sync(m);
+      sum += st.funds + (st.group?.treasury ?? 0);
+    }
     return sum;
   };
   return { a, issuer, inv, target, total };
@@ -140,6 +144,19 @@ describe("玩家商場 IPO（一級市場）", () => {
     expect(walletSum()).toBe(b2);
   });
 
+  it("掛牌用集團名，並帶出主力事業（只有商場時就是商場）；募到的錢進集團庫", async () => {
+    const { a, issuer, inv, target } = await setup();
+    const offer = a.service.ipo.open(target, issuer.id, 300);
+    expect(offer.mallName).toBe("發行集團");
+    expect(offer.mainBusiness).toBe("商場");
+    a.service.ipo.order(inv[0]!.id, offer.id, 100);
+    const funds = a.service.sync(target).funds;
+    a.service.ipo.settle(a.repo.ipoOfferById(offer.id)!);
+    const st = a.service.sync(target);
+    expect(st.group!.treasury).toBeGreaterThan(0);
+    expect(st.funds).toBe(funds);
+  });
+
   it("擋下：內部人不能認購、超過單人上限、錢包不夠、重複開檔、冷卻、資格不足、測試商場", async () => {
     const { a, issuer, inv, target } = await setup();
     const offer = a.service.ipo.open(target, issuer.id, 300);
@@ -161,10 +178,11 @@ describe("玩家商場 IPO（一級市場）", () => {
     // 資格不足
     const t2 = await setup();
     const s = structuredClone(t2.a.service.sync(t2.target));
-    s.level = 2;
+    const group = s.group;
+    delete s.group; // 沒開集團：商場再大也不能發行
     cacheOf(t2.a).set(t2.target, s);
-    expect(() => t2.a.service.ipo.open(t2.target, t2.issuer.id, 100)).toThrow(/Lv5/);
-    s.level = 5;
+    expect(() => t2.a.service.ipo.open(t2.target, t2.issuer.id, 100)).toThrow(/設立集團/);
+    s.group = group;
     expect(() => t2.a.service.ipo.open(t2.target, t2.issuer.id, 4_000)).toThrow(/最多釋出/);
     expect(() => t2.a.service.ipo.open(t2.target, t2.issuer.id, 10)).toThrow(/至少釋出/);
   });

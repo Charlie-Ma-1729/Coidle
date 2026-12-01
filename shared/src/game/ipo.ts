@@ -1,11 +1,10 @@
-// 玩家商場 IPO（階段 6.1，一級市場）：商場把一批新股公開賣給其他玩家，募到的錢進商場現金。
+// 玩家集團 IPO（階段 6.1，一級市場；2026-12-02 改成「集團」才能上市）：集團把一批新股公開賣給其他玩家，募到的錢進集團庫（舊集團＝商場現金）。
+// 上市主體是集團（商場只是旗下事業之一，沒開集團的商場不能發行）；估值是 mallBookValue，本來就含集團庫與各事業現金。
 // 只有純規則與型別；握手、錢包與商場帳在 server/src/world/ipo.ts。資金路徑與守恆見 docs/group-ma.md §4.7、securities.ts。
 // 這一版只有「發行」：上市後的二級市場（掛 グロース、依伺服器 tick 定價）、TOB 都還沒做。
 
 export const IPO = {
-  /** 商場等級下限 */
-  minLevel: 5,
-  /** 累計營業額下限（和集團設立同一把尺） */
+  /** 累計營業額下限（和集團設立同一把尺；上市前提是已設立集團） */
   minRevenue: 2_000_000_000,
   /** 最近 7 個營業日要有幾天是賺錢的 */
   minProfitDays: 5,
@@ -26,7 +25,8 @@ export const IPO = {
 export type IpoStatus = "open" | "done" | "cancelled" | "failed";
 
 export interface IpoFacts {
-  level: number;
+  /** 已經設立集團（上市主體是集團） */
+  hasGroup: boolean;
   totalRevenue: number;
   /** 最近 7 個營業日賺錢的天數 */
   profitDays: number;
@@ -34,9 +34,9 @@ export interface IpoFacts {
   outstanding: number;
 }
 
-/** 這座商場能不能發行這麼多股；可以回 null，不行回原因 */
+/** 這個集團能不能發行這麼多股；可以回 null，不行回原因 */
 export function ipoBlocker(f: IpoFacts, offered: number): string | null {
-  if (f.level < IPO.minLevel) return `商場要 Lv${IPO.minLevel} 以上才能公開發行`;
+  if (!f.hasGroup) return "要先設立集團才能公開發行（上市的是集團，不是單一商場）";
   if (f.totalRevenue < IPO.minRevenue) return `累計營業額要達 ¥${IPO.minRevenue.toLocaleString("en-US")}`;
   if (f.profitDays < IPO.minProfitDays) return `最近 7 個營業日要有 ${IPO.minProfitDays} 天以上是賺錢的`;
   if (!Number.isInteger(offered) || offered < IPO.minOffered) return `一次至少釋出 ${IPO.minOffered} 股（整數）`;
@@ -52,7 +52,10 @@ export const ipoInvestorCap = (offered: number): number => Math.max(1, Math.floo
 export interface IpoOfferView {
   id: number;
   mallId: number;
+  /** 掛牌名稱（有集團就是集團名，否則商場名） */
   mallName: string;
+  /** 主力事業（集團旗下價值最大的事業；商場本身也算一個）。和 40 檔虛構標的的「主力事業」註解同一種呈現 */
+  mainBusiness?: string;
   /** 每股發行價（公開公式：估值不低於淨資產、除以流通股） */
   price: number;
   offered: number;

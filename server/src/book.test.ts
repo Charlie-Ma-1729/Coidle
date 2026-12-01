@@ -1,12 +1,23 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { BOOK, WORLD_EPOCH_MS, fillAmounts, matchOrder, priceBand, buyReserve, crossesOwn, type BookOrder, type MallState } from "@coidle/shared";
+import { BOOK, WORLD_EPOCH_MS, fillAmounts, marketStatus, matchOrder, priceBand, buyReserve, crossesOwn, type BookOrder, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
 // 玩家商場二級市場：每筆成交都是一位玩家付、另一位玩家收，只有兩邊手續費離開遊戲。
 
 const DAY = 86_400_000;
-const clock = { t: WORLD_EPOCH_MS + 60 * DAY };
+/** 第一個開市中的時刻（從第 60 天往後找）；限價簿只在股市開市時成交 */
+function openAt(from: number): number {
+  let t = from;
+  for (let i = 0; i < 20; i++) {
+    const st = marketStatus(t);
+    if (st.open) return t;
+    t = st.nextOpenAt + 60_000;
+  }
+  throw new Error("找不到開市時刻");
+}
+const T0 = openAt(WORLD_EPOCH_MS + 60 * DAY);
+const clock = { t: T0 };
 const opened: ReturnType<typeof buildApp>[] = [];
 afterEach(async () => {
   while (opened.length) await opened.pop()!.app.close();
@@ -35,7 +46,7 @@ async function reg(a: App, username: string) {
 
 /** 一座已上市的商場：三位投資人各認購 100 股，現金 50M */
 async function setup() {
-  clock.t = WORLD_EPOCH_MS + 60 * DAY;
+  clock.t = T0;
   const a = buildApp({ config: { dbPath: ":memory:" }, now: () => clock.t });
   opened.push(a);
   const issuer = await reg(a, "alice");
@@ -48,6 +59,7 @@ async function setup() {
   s.level = 5;
   s.totalRevenue = 2_000_000_000;
   s.funds = 400_000_000;
+  s.group = { name: "發行集團", foundedTick: s.tick, treasury: 0 }; // 上市主體是集團：募到的錢進集團庫
   const day = Math.floor(s.tick / 288);
   s.reports = Array.from({ length: 7 }, (_, i) => ({ day: day - 7 + i, date: "", revenue: 10_000_000, rentIncome: 0, purchases: 0, fixed: 0, repairs: 0, profit: 1_000_000, groups: 0, units: 0, walkouts: 0, avgSat: {}, shops: [], localRep: { start: 0, end: 0 }, touristHeat: { start: 0, end: 0 }, events: [], headline: "", notes: [] })) as unknown as MallState["reports"];
   cacheOf(a).set(target, s);
@@ -60,7 +72,10 @@ async function setup() {
   const total = () => {
     let sum = a.repo.bookReservedTotal() + a.repo.bookFeesTotal() + a.repo.ipoOfferById(offer.id)!.fees;
     for (const u of [issuer, ...inv]) sum += a.repo.walletOf(u.id);
-    for (const m of mallIds) sum += a.service.sync(m).funds;
+    for (const m of mallIds) {
+      const st = a.service.sync(m);
+      sum += st.funds + (st.group?.treasury ?? 0);
+    }
     return sum;
   };
   return { a, issuer, inv, target, total, ref: a.service.book.refPrice(target) };
@@ -145,6 +160,61 @@ describe("二級市場（含錢包與持股）", () => {
     expect(a.repo.bookReservedTotal()).toBe(0);
     expect(total()).toBe(before);
     void carol;
+  });
+
+
+  it("休市只掛單不成交；開盤後 tick 才撮合，成交價是先掛的那張", async () => {
+    const { a, inv, target, ref } = await setup();
+    const [bob, carol] = inv;
+    const wallets = () => a.repo.walletOf(bob!.id) + a.repo.walletOf(carol!.id);
+    const before = wallets();
+    const close = marketStatus(clock.t).nextCloseAt!;
+    clock.t = close + 60_000; // 收盤後
+    expect(marketStatus(clock.t).open).toBe(false);
+    a.service.book.place(bob!.id, target, "sell", 40, ref);
+    const v = a.service.book.place(carol!.id, target, "buy", 40, ref + 1); // 價格交叉，但休市不成交
+    expect(v.marketOpen).toBe(false);
+    expect(v.tier).toBe("グロース");
+    expect(a.repo.sharesOf(target, bob!.id)).toBe(100);
+    expect(a.repo.sharesOf(target, carol!.id)).toBe(100);
+    a.service.book.tick(); // 休市中 tick 不動作
+    expect(a.repo.sharesOf(target, carol!.id)).toBe(100);
+    clock.t = marketStatus(clock.t).nextOpenAt + 60_000; // 下一次開盤
+    expect(marketStatus(clock.t).open).toBe(true);
+    a.service.book.tick();
+    expect(a.repo.sharesOf(target, bob!.id)).toBe(60);
+    expect(a.repo.sharesOf(target, carol!.id)).toBe(140);
+    expect(a.service.book.view(target).last).toBe(ref); // 先掛的是賣單，成交價是賣單的價格
+    expect(a.repo.bookReservedTotal()).toBe(0);
+    expect(wallets() + a.repo.bookFeesTotal()).toBe(before); // 兩人錢包合計只少了離開遊戲的手續費
+  });
+
+  it("參考價是前一交易日收盤；限價區間 ±15%", async () => {
+    const { a, inv, target, ref } = await setup();
+    const [bob, carol] = inv;
+    a.service.book.place(bob!.id, target, "sell", 10, ref);
+    a.service.book.place(carol!.id, target, "buy", 10, ref); // 今天成交一筆
+    clock.t = marketStatus(marketStatus(clock.t).nextOpenAt + 60_000).open ? marketStatus(clock.t).nextOpenAt + 60_000 : clock.t;
+    const band = priceBand(a.service.book.refPrice(target));
+    expect(band.max).toBeCloseTo(a.service.book.refPrice(target) * 1.15, 1);
+    expect(BOOK.bandPct).toBe(0.15);
+  });
+
+  it("走勢：1d 每筆成交一點、1m 每個遊戲日一根 OHLC；沒上市的不給", async () => {
+    const { a, inv, target, ref } = await setup();
+    const [bob, carol] = inv;
+    a.service.book.place(bob!.id, target, "sell", 10, ref);
+    a.service.book.place(carol!.id, target, "buy", 10, ref);
+    a.service.book.place(bob!.id, target, "sell", 10, ref + 1);
+    a.service.book.place(carol!.id, target, "buy", 10, ref + 1);
+    const d1 = a.service.book.history(target, "1d");
+    expect(d1.kind).toBe("intraday");
+    expect(d1.points.map((p) => p.price)).toEqual([ref, ref + 1]);
+    const m1 = a.service.book.history(target, "1m");
+    expect(m1.kind).toBe("daily");
+    expect(m1.points).toHaveLength(1);
+    expect(m1.points[0]).toMatchObject({ open: ref, high: ref + 1, low: ref, price: ref + 1 });
+    expect(() => a.service.book.history(99999, "1d")).toThrow(/還沒有上市/);
   });
 
   it("擋下：未上市、限價超出區間、自己對自己、超賣、錢包不夠、掛單過多、別人的單不能取消", async () => {

@@ -31,6 +31,9 @@ import {
   type TradeResult,
   dayOfGstep,
   gstepAt,
+  gstepOf,
+  realMsOfGstep,
+  AM_OPEN,
   STEPS_PER_DAY,
   stepOfDayOf,
   INSPECTIONS,
@@ -79,6 +82,11 @@ import {
   clampToAnchor,
   marketConfidence,
   mallBookValue,
+  ALL_VENTURE_BY_KIND,
+  conservativePrice,
+  corpDividendGross,
+  dividendExemptRatio,
+  wouldCycle,
   netAssets,
   groupCashOf,
   baseKind,
@@ -166,10 +174,11 @@ import { CompeteService } from "../world/compete";
 import { NpcActor } from "../world/npcActor";
 import { RelationService } from "../world/relations";
 import { JvService } from "../world/jv";
-import { VentureSaleService } from "../world/ventureSale";
+import { VentureSaleService, valueOfVenture } from "../world/ventureSale";
 import { TenderRivalService } from "../world/tenderRivals";
 import { GroupDealService } from "../world/groupDeals";
 import { IpoService } from "../world/ipo";
+import type { CorpHost } from "../world/book";
 import { ReitService } from "../world/reit";
 import { BookService } from "../world/book";
 import { TobService } from "../world/tob";
@@ -460,6 +469,10 @@ export class MallService {
     this.initServerClock();
     ensureWorldSalt(repo);
     this.market = new MarketService(repo, now, () => this.serverClock);
+    this.market.setGroupNamer((key) => {
+      const gid = MallService.groupIdOf(key);
+      return gid === null ? null : this.listingOf(gid).name;
+    });
     this.market.setCorporateSink((mallId, gross, exempt, note) => {
       this.mutate(mallId, (s) => {
         // 配息不當場扣稅：全額入公司資金、算進今天的投資損益；益金不算入的部分決算時不課稅
@@ -577,6 +590,7 @@ export class MallService {
       quote: (id) => this.ipoQuote(id),
       issue: (id, buyers) => this.ipoIssue(id, buyers),
       mallName: (id) => this.mallNameOf(id),
+      listing: (id) => this.listingOf(id),
       equityBlocker: (uid) => this.equityBlockerOf(uid),
       outstanding: (id) => this.outstanding(id),
     });
@@ -596,6 +610,19 @@ export class MallService {
       assertEquityMall: (id) => this.assertEquityMall(id),
       equityBlocker: (uid) => this.equityBlockerOf(uid),
       mallName: (id) => this.mallNameOf(id),
+      listing: (id) => this.listingOf(id),
+      corp: this.corpHost(),
+      clock: () => this.serverClock,
+      market: () => {
+        const st = this.market.status(); // 含管理室臨時暫停
+        const sessionStarted = st.session === "am" || st.session === "lunch" || st.session === "pm" || st.session === "after";
+        return {
+          open: st.open,
+          nextOpenAt: st.nextOpenAt,
+          dayOpenMs: sessionStarted && !st.halted ? realMsOfGstep(gstepOf(st.day, AM_OPEN), this.serverClock) : null,
+          reason: st.reason,
+        };
+      },
       move: (id, from, to, shares) => this.bookMove(id, from, to, shares),
       outstanding: (id) => this.outstanding(id),
     });
@@ -1245,11 +1272,12 @@ export class MallService {
       holders: holders.map((h) => ({ ...h, pct: sharePct(h.shares, total), isController: isControlling(h.shares, total) })),
       people: [...people.values()],
       treasury: this.repo.treasuryOf(mallId),
+      ...(this.repo.mallHoldersOf(`m:${mallId}`).length > 0 ? { corporate: this.repo.mallHoldersOf(`m:${mallId}`).map((c) => ({ mallId: c.mallId, mallName: this.mallNameOf(c.mallId), shares: c.shares, pct: sharePct(c.shares, total) })) } : {}),
       mallCash: cash,
       equityValue: value,
       netAssetsValue: this.navOf(mallId),
       sharePrice: Math.round(issuePrice(value, total) * 100) / 100,
-      dividendMax: ready ? Math.max(0, Math.floor(cash * DIVIDEND_MAX_CASH_PCT)) : 0,
+      dividendMax: ready ? Math.max(0, Math.floor(this.dividendPoolOf(this.load(mallId)) * DIVIDEND_MAX_CASH_PCT)) : 0,
       dividendReadyAt: ready ? 0 : readyAt,
     };
   }
@@ -1387,7 +1415,12 @@ export class MallService {
     return this.holdings(mallId);
   }
 
-  // ── 股利：管事的人宣布，按持股分給每位股東，收到時扣所得稅；商場支出＝各股東稅前加總
+  /** 可分配給股東的現金：商場現金加集團庫（分配制集團）；事業自己的現金不算 */
+  private dividendPoolOf(s: MallState): number {
+    return Math.max(0, Math.floor(s.funds)) + (s.group && s.group.treasury !== undefined ? Math.max(0, Math.floor(s.group.treasury)) : 0);
+  }
+
+  // ── 股利：管事的人宣布，按持股分給每位股東，收到時扣所得稅；支出＝各股東稅前加總（先扣集團庫、再扣商場現金）
   declareDividend(mallId: number, userId: number, amount: number): { view: HoldingsView; paid: number; tax: number } {
     this.assertEquityMall(mallId);
     this.assertAuthority(mallId, userId, "宣布發股利");
@@ -1395,22 +1428,39 @@ export class MallService {
     this.assertCanInteract(mallId);
     const last = this.repo.lastDividendAt(mallId);
     if (last > 0 && this.now() < last + DIVIDEND_COOLDOWN_MS) throw new ServiceError(409, "還在冷卻中，兩次股利之間要隔 2 天（約 12 遊戲日）");
-    const funds = Math.floor(this.sync(mallId).funds);
-    const cap = Math.floor(funds * DIVIDEND_MAX_CASH_PCT);
-    if (amount > cap) throw new ServiceError(409, `一次最多發商場現金的 30%（目前 ${cap.toLocaleString()}）`);
+    const cap = Math.floor(this.dividendPoolOf(this.sync(mallId)) * DIVIDEND_MAX_CASH_PCT);
+    if (amount > cap) throw new ServiceError(409, `一次最多發可分配現金（商場現金加集團庫）的 30%（目前 ${cap.toLocaleString()}）`);
     const total = this.outstanding(mallId);
     const split = splitDividend(amount, total, this.repo.holdingsOfMall(mallId));
-    if (split.paid <= 0) throw new ServiceError(409, "金額太小，分不到任何一位股東");
+    // 公司股東（別的集團用公司資金持有的股份）：同一個比例，不當場扣稅、益金不算入的部分決算時不課稅（法人投資同款）
+    const corpLines = this.repo
+      .mallHoldersOf(`m:${mallId}`)
+      .map((c) => ({ mallId: c.mallId, shares: c.shares, gross: corpDividendGross(amount, c.shares, total) }))
+      .filter((c) => c.gross > 0);
+    const paidAll = split.paid + corpLines.reduce((a, c) => a + c.gross, 0);
+    if (paidAll <= 0) throw new ServiceError(409, "金額太小，分不到任何一位股東");
     this.mutate(mallId, (s) => {
-      if (s.funds < split.paid) throw new ServiceError(409, "商場現金不足");
-      s.funds -= split.paid;
+      if (this.dividendPoolOf(s) < paidAll) throw new ServiceError(409, "可分配現金不足");
+      // 分配制集團：股利先從集團庫出（股權估值裡的錢本來就在那），不夠再扣商場現金；事業自己的現金不動
+      const fromTreasury = s.group && s.group.treasury !== undefined ? Math.min(Math.max(0, s.group.treasury), paidAll) : 0;
+      if (fromTreasury > 0) s.group!.treasury! -= fromTreasury;
+      s.funds -= paidAll - fromTreasury;
     });
+    for (const c of corpLines) {
+      const exempt = Math.floor(c.gross * dividendExemptRatio(c.shares, total));
+      this.mutate(c.mallId, (s) => {
+        s.funds += c.gross;
+        s.today.invest = (s.today.invest ?? 0) + c.gross;
+        s.today.investExempt = (s.today.investExempt ?? 0) + exempt;
+      });
+      this.logActivity(c.mallId, "投資", `收到 ${this.listingOf(mallId).name} 的股利 ¥${c.gross.toLocaleString()}（持股 ${c.shares.toLocaleString()} 股；不當場扣稅，併入年度所得決算）`);
+    }
     const mallName = this.mallNameOf(mallId);
     for (const l of split.lines) this.repo.addCash(l.userId, l.net, this.ledger("dividend", `${mallName}（稅前 ${l.gross.toLocaleString()}，扣稅 ${l.tax.toLocaleString()}）`));
     this.repo.setLastDividendAt(mallId, this.now());
     const name = this.repo.userById(userId)?.display_name ?? "管理者";
-    this.logActivity(mallId, name, `${name} 宣布發放股利 ${split.paid.toLocaleString()}（股東共扣所得稅 ${split.tax.toLocaleString()}）`);
-    return { view: this.holdings(mallId), paid: split.paid, tax: split.tax };
+    this.logActivity(mallId, name, `${name} 宣布發放股利 ${paidAll.toLocaleString()}（個人股東共扣所得稅 ${split.tax.toLocaleString()}${corpLines.length > 0 ? `；另有 ${corpLines.length} 家公司股東` : ""}）`);
+    return { view: this.holdings(mallId), paid: paidAll, tax: split.tax };
   }
 
   // ── 注資換股：成員從個人錢包拿錢投入商場，照帳面價值每股的價格換股份
@@ -1478,7 +1528,7 @@ export class MallService {
     return {
       price,
       outstanding,
-      facts: { level: st.level, totalRevenue: st.totalRevenue ?? 0, profitDays: recent.filter((r) => r.profit > 0).length, outstanding },
+      facts: { hasGroup: !!st.group, totalRevenue: st.totalRevenue ?? 0, profitDays: recent.filter((r) => r.profit > 0).length, outstanding },
       lagTicks: Math.max(0, this.serverTick() - st.tick),
     };
   }
@@ -1500,7 +1550,9 @@ export class MallService {
     const before = this.controllerOf(mallId);
     const holders = this.repo.holdingsOfMall(mallId);
     this.mutate(mallId, (s) => {
-      s.funds += cost;
+      // 分配制集團：募到的錢進集團庫；舊集團沒有集團庫，進商場現金
+      if (s.group && s.group.treasury !== undefined) s.group.treasury += cost;
+      else s.funds += cost;
     });
     this.repo.setTreasury(mallId, treasury - fromTreasury);
     this.repo.setTotalShares(mallId, issuedTotal + issued);
@@ -1607,6 +1659,24 @@ export class MallService {
     return this.repo.mallById(mallId)?.name ?? `商場 #${mallId}`;
   }
 
+  /** 掛牌用的名稱與主力事業：有集團就用集團名；主力事業＝商場本身與各事業（估值＋現金）裡最大的一個。不推進時間 */
+  private listingOf(mallId: number): { name: string; main?: string } {
+    const fallback = this.mallNameOf(mallId);
+    try {
+      const s = this.load(mallId);
+      if (!s.group) return { name: fallback };
+      let best = { label: "商場", value: Math.max(0, mallBookValue({ ...s, group: undefined, ventures: undefined })) };
+      for (const [key, raw] of Object.entries((s.ventures ?? {}) as Record<string, GState | undefined>)) {
+        if (!raw) continue;
+        const v = Math.max(0, valueOfVenture(raw, key)) + Math.max(0, raw.cash ?? 0);
+        if (v > best.value) best = { label: raw.name ?? ALL_VENTURE_BY_KIND[key.split("#")[0]!]?.name ?? "事業", value: v };
+      }
+      return { name: s.group.name || fallback, main: best.label };
+    } catch {
+      return { name: fallback };
+    }
+  }
+
   /** 一位玩家的持股與帳面價值：持股比例 × 商場帳上現金，加上個人錢包（不推進時間，只看目前存檔／快取） */
   wealth(userId: number): WealthView {
     const stakes = this.repo.holdingsOfUser(userId).map((h) => {
@@ -1635,7 +1705,7 @@ export class MallService {
 
   /** 一座商場持有的股票「市價淨值」（扣一次賣出手續費；估值用，`MallState.holdMark`） */
   private holdingsNet(mallId: number): number {
-    return this.repo.mallPositions(mallId).reduce((a, p) => a + corporateSellQuote(this.market.price(p.company), p.shares, { shares: p.shares, costTotal: p.costTotal }).net, 0);
+    return this.repo.mallPositions(mallId).reduce((a, p) => a + corporateSellQuote(this.positionPrice(p.company), p.shares, { shares: p.shares, costTotal: p.costTotal }).net, 0);
   }
 
   /** 把持股市價淨值寫進商場狀態（估值與日終錨點用）；沒有持股也沒有舊值就不碰狀態。變動夠大才寫（避免每次價格跳動都存檔） */
@@ -1650,13 +1720,19 @@ export class MallService {
 
   /** 一座商場持有的股票現值 */
   private corporateValueOf(mallId: number): number {
-    return this.repo.mallPositions(mallId).reduce((a, p) => a + this.market.price(p.company) * p.shares, 0);
+    return this.repo.mallPositions(mallId).reduce((a, p) => a + this.positionPrice(p.company) * p.shares, 0);
   }
 
   private corporateAccount(mallId: number): CorporateAccount {
     const s = this.sync(mallId);
     const funds = Math.round(s.funds);
     const holdings: CorporateHolding[] = this.repo.mallPositions(mallId).flatMap((p) => {
+      const gid = MallService.groupIdOf(p.company);
+      if (gid !== null) {
+        const price = this.groupMarkPrice(gid);
+        const value = price * p.shares;
+        return [{ key: p.company, name: this.listingOf(gid).name, sector: "グロース", shares: p.shares, cost: p.costTotal, price, value, pnl: value - p.costTotal, pct: Math.round((p.shares / this.outstanding(gid)) * 10_000) / 100 }];
+      }
       const g = stockGroupOf(p.company);
       if (!g) return [];
       const price = this.market.price(p.company);
@@ -1682,6 +1758,7 @@ export class MallService {
     if (this.repo.isSandbox(mallId)) throw new ServiceError(403, "測試商場不能做投資");
     if (!this.repo.mallById(mallId)) throw new ServiceError(404, "找不到這座商場");
     this.assertAuthority(mallId, userId, "動用公司資金投資");
+    if (MallService.groupIdOf(key) !== null) throw new ServiceError(400, "玩家集團的股份要在股市頁「グロース」區用限價單買賣（公司資金帳戶）");
     const g = stockGroupOf(key);
     if (!g) throw new ServiceError(404, "找不到這檔股票");
     if (typeof sharesIn !== "number" || !Number.isInteger(sharesIn) || sharesIn < 1 || sharesIn > 1_000_000_000) throw new ServiceError(400, "股數要是 1 以上的整數");
@@ -1730,6 +1807,108 @@ export class MallService {
     this.logActivity(mallId, "投資", `賣出 ${g.name} ${shares.toLocaleString()} 股 @ ${price.toLocaleString()}（${q.gain >= 0 ? `獲利 ¥${q.gain.toLocaleString()}` : `虧損 ¥${(-q.gain).toLocaleString()}`}，併入年度所得決算課稅）`);
     this.mutate(mallId, (s) => void this.markHoldings(mallId, s, true));
     return { mallId, key, side, shares, price, fee: q.fee, tax: q.tax, cash: q.net, gain: q.gain };
+  }
+
+  // ───────── 公司資金買賣玩家集團（docs/group-ma.md §10） ─────────
+
+  /** `m:<編號>` → 編號；不是玩家集團的鍵回 null */
+  private static groupIdOf(company: string): number | null {
+    return /^m:\d+$/.test(company) ? Number(company.slice(2)) : null;
+  }
+
+  /** 公允價（估值÷流通股）與流通股數；不推進時間 */
+  private fairOf(targetId: number): { price: number; outstanding: number } {
+    const outstanding = this.outstanding(targetId);
+    return { price: Math.round(issuePrice(this.valueOf(targetId), outstanding) * 100) / 100, outstanding };
+  }
+
+  /** 玩家集團股份的持股市價（估值用）：最近成交價與公允價取小，避免用拉抬成交價墊高自己的估值 */
+  private groupMarkPrice(targetId: number): number {
+    return conservativePrice(this.repo.lastBookPrice(targetId), this.fairOf(targetId).price);
+  }
+
+  /** 一檔持倉的現價：40 檔用股市價，玩家集團用保守價 */
+  private positionPrice(company: string): number {
+    const gid = MallService.groupIdOf(company);
+    return gid !== null ? this.groupMarkPrice(gid) : this.market.price(company);
+  }
+
+  /** 這個人是不是這座商場的關係人：現任成員、離開過、持股 ≥ 20% */
+  private userRelatedTo(mallId: number, userId: number): boolean {
+    if (this.repo.member(mallId, userId) || this.repo.hasLeftMall(mallId, userId)) return true;
+    return this.repo.sharesOf(mallId, userId) >= Math.ceil(this.outstanding(mallId) * RELATED_STAKE_PCT);
+  }
+
+  /** 限價簿用的公司帳戶操作：動公司現金、持倉、持股市價；每一步都在 BookService 的資料庫交易內 */
+  private corpHost(): CorpHost {
+    const holds = (m: number): number[] => this.repo.mallPositions(m).flatMap((p) => MallService.groupIdOf(p.company) ?? []);
+    return {
+      accountsOf: (userId) =>
+        this.repo
+          .mallsOfUser(userId)
+          .filter((m) => !this.repo.isSandbox(m.id) && this.authorityOf(m.id) === userId)
+          .map((m) => ({ mallId: m.id, mallName: this.mallNameOf(m.id), funds: this.cashOf(m.id) })),
+      assertCanTrade: (mallId, userId) => {
+        if (this.repo.isSandbox(mallId)) throw new ServiceError(403, "測試商場不能做投資");
+        if (!this.repo.mallById(mallId)) throw new ServiceError(404, "找不到這座商場");
+        this.assertAuthority(mallId, userId, "動用公司資金投資");
+        const blocked = financeBlocker(this.serverTick() - this.sync(mallId).tick);
+        if (blocked) throw new ServiceError(400, blocked);
+      },
+      funds: (mallId) => Math.floor(this.sync(mallId).funds),
+      portfolioValue: (mallId) => this.corporateValueOf(mallId),
+      position: (mallId, target) => this.repo.mallPositionOf(mallId, `m:${target}`),
+      related: (a, b) => this.related(a, b),
+      userRelated: (mallId, userId) => this.userRelatedTo(mallId, userId),
+      cyclic: (buyer, target) => wouldCycle(holds, buyer, target),
+      fair: (target) => this.fairOf(target),
+      reserve: (mallId, amount) =>
+        this.mutate(mallId, (s) => {
+          if (s.funds < amount) throw new ServiceError(409, "公司資金不足");
+          s.funds -= amount;
+        }),
+      refund: (mallId, amount) =>
+        this.mutate(mallId, (s) => {
+          s.funds += amount;
+        }),
+      buyFill: (mallId, target, shares, spend) => {
+        const key = `m:${target}`;
+        const pos = this.repo.mallPositionOf(mallId, key);
+        const total = this.outstanding(target);
+        this.repo.setMallPosition(mallId, key, pos.shares + shares, pos.costTotal + spend);
+        if (disclosureCrossing(pos.shares, pos.shares + shares, total) === "up") this.repo.addDisclosure({ company: key, holder: this.mallNameOf(mallId), pct: ((pos.shares + shares) / total) * 100, kind: "cross", at: this.now() });
+        this.mutate(mallId, (s) => void this.markHoldings(mallId, s, true));
+        this.logActivity(mallId, "投資", `買進 ${this.listingOf(target).name} ${shares.toLocaleString()} 股（含手續費 ¥${spend.toLocaleString()}）`);
+      },
+      sellFill: (mallId, target, shares, net) => {
+        const key = `m:${target}`;
+        const pos = this.repo.mallPositionOf(mallId, key);
+        const total = this.outstanding(target);
+        const costBasis = pos.shares > 0 ? Math.round((pos.costTotal * shares) / pos.shares) : 0;
+        const gain = net - costBasis;
+        this.repo.setMallPosition(mallId, key, pos.shares - shares, pos.costTotal - costBasis);
+        if (disclosureCrossing(pos.shares, pos.shares - shares, total) === "down") this.repo.addDisclosure({ company: key, holder: this.mallNameOf(mallId), pct: ((pos.shares - shares) / total) * 100, kind: "drop", at: this.now() });
+        this.mutate(mallId, (s) => {
+          s.funds += net;
+          s.today.invest = (s.today.invest ?? 0) + gain; // 稅前已實現損益併入日報與年度所得（虧損可結轉）
+        });
+        this.mutate(mallId, (s) => void this.markHoldings(mallId, s, true));
+        this.logActivity(mallId, "投資", `賣出 ${this.listingOf(target).name} ${shares.toLocaleString()} 股（${gain >= 0 ? `獲利 ¥${gain.toLocaleString()}` : `虧損 ¥${(-gain).toLocaleString()}`}，併入年度所得決算課稅）`);
+      },
+      moveToCorp: (target, fromUser, shares) => {
+        const before = this.controllerOf(target);
+        const total = this.outstanding(target);
+        const held = this.repo.sharesOf(target, fromUser);
+        this.repo.setShares(target, fromUser, held - shares);
+        this.trailIfDropped(target, fromUser, held, held - shares, total, total);
+        this.noteControl(target, before);
+      },
+      moveFromCorp: (target, toUser, shares) => {
+        const before = this.controllerOf(target);
+        this.repo.setShares(target, toUser, this.repo.sharesOf(target, toUser) + shares);
+        this.noteControl(target, before);
+      },
+    };
   }
 
   /** 個人財務頁：我在所有商場的持股、和我有關的出價（收到的與送出的）、需要我處理（或我送出）的注資申請 */
@@ -2372,6 +2551,7 @@ export class MallService {
       this.sales.tick();
       this.deals.tick();
       this.ipo.tick();
+      this.book.tick();
       this.reit.tick();
       this.tob.tick();
       this.npcActor.tick();

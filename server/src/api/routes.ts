@@ -962,12 +962,19 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const user = requireUser(req, repo, now());
     return { books: service.book.list(user.id) };
   });
+  app.get("/api/book/:mid/history", async (req) => {
+    requireUser(req, repo, now());
+    const range = (req.query as { range?: string }).range;
+    const ok = range === "1d" || range === "5d" || range === "1m" || range === "3m" || range === "all";
+    return service.book.history(Number((req.params as { mid: string }).mid), ok ? range : "1d");
+  });
   app.post("/api/book/:mid/order", async (req) => {
     const user = requireUser(req, repo, now());
     const b = body(req);
     const side = b.side === "sell" ? "sell" : b.side === "buy" ? "buy" : null;
     if (!side) throw new ServiceError(400, "方向要是買或賣");
-    const v = service.book.place(user.id, Number((req.params as { mid: string }).mid), side, Number(b.shares), Number(b.price));
+    const asMall = b.asMall === undefined || b.asMall === null ? null : Number(b.asMall);
+    const v = service.book.place(user.id, Number((req.params as { mid: string }).mid), side, Number(b.shares), Number(b.price), asMall);
     return { book: v, books: service.book.list(user.id) };
   });
   app.post("/api/book/orders/:oid/cancel", async (req) => {

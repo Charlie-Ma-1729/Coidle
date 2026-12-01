@@ -232,6 +232,33 @@ describe("dividends", () => {
     expect((await post(a, w.alice.cookie, `/api/malls/${w.A}/dividend`, { amount: 100_000 })).statusCode).toBe(200);
   });
 
+  it("分配制集團：上限算商場現金加集團庫，股利先扣集團庫、不夠再扣商場現金；事業現金不動", async () => {
+    const a = make();
+    const w = await world(a);
+    const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+    const s = structuredClone(a.service.sync(w.A));
+    s.funds = 1_000_000;
+    s.group = { name: "甲集團", foundedTick: s.tick, treasury: 9_000_000 };
+    cache.set(w.A, s);
+    // 商場現金只有 100 萬，但可分配 1000 萬 → 上限 300 萬
+    const view = (await get(a, w.alice.cookie, `/api/malls/${w.A}/holdings`)).json();
+    expect(view.dividendMax).toBe(3_000_000);
+    expect((await post(a, w.alice.cookie, `/api/malls/${w.A}/dividend`, { amount: 3_000_001 })).statusCode).toBe(409);
+    const r = await post(a, w.alice.cookie, `/api/malls/${w.A}/dividend`, { amount: 2_000_000 });
+    expect(r.statusCode).toBe(200);
+    const after = a.service.sync(w.A);
+    expect(after.group!.treasury).toBe(7_000_000); // 全部從集團庫出
+    expect(Math.round(after.funds)).toBe(1_000_000);
+    // 集團庫不夠時才動商場現金
+    a.repo.setLastDividendAt(w.A, clock.t - DIVIDEND_COOLDOWN_MS - 1);
+    after.group!.treasury = 500_000;
+    after.funds = 4_000_000;
+    expect((await post(a, w.alice.cookie, `/api/malls/${w.A}/dividend`, { amount: 1_000_000 })).statusCode).toBe(200);
+    const end = a.service.sync(w.A);
+    expect(end.group!.treasury).toBe(0);
+    expect(Math.round(end.funds)).toBe(3_500_000);
+  });
+
   it("treasury shares get nothing and rounding never pays out more than the amount", () => {
     const r = splitDividend(1_000_001, 10_000, [
       { userId: 1, shares: 3333 },

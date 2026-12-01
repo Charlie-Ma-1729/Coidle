@@ -27,6 +27,7 @@ import { api } from "../../api";
 import { money, moneyShort, moneySigned, timeText } from "../../format";
 import { PriceChart, Spark, canCandle } from "../PriceChart";
 import { useAction } from "./useAction";
+import { BookMarketSection } from "../IpoPanels";
 import { confirmThen } from "../ConfirmHost";
 
 /** 區間都是「遊戲時間」：1 遊戲日＝4 真實小時，所以 1 個月（30 遊戲日）約 5 個真實日 */
@@ -260,6 +261,7 @@ export function Market(props: { onChanged: () => Promise<unknown> | unknown }) {
             </div>
             <p class="st-hint">價格更新於 {timeText(view.at)}。漲跌幅是較前日收盤。</p>
           </div>
+          <BookMarketSection reload={reload} />
         </>
       )}
 

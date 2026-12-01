@@ -89,6 +89,8 @@ export class MarketService {
   private lastDivDay: number | null = null;
   /** 法人投資（商場持股）的配息出口：由 MallService 設定 */
   private corpSink: ((mallId: number, gross: number, exempt: number, note: string) => void) | null = null;
+  /** 玩家集團（`m:<編號>`）的顯示名稱；大量持有報告用 */
+  private groupName: (key: string) => string | null = () => null;
 
   constructor(
     private readonly repo: Repo,
@@ -98,6 +100,10 @@ export class MarketService {
   ) {}
 
   /** 設定商場收配息的出口（商場用公司資金持有股票時，配息入商場資金） */
+  setGroupNamer(fn: (key: string) => string | null): void {
+    this.groupName = fn;
+  }
+
   setCorporateSink(fn: (mallId: number, gross: number, exempt: number, note: string) => void): void {
     this.corpSink = fn;
   }
@@ -341,7 +347,7 @@ export class MarketService {
     }
     out.sort((a, b) => b.day - a.day || b.stepOfDay - a.stepOfDay);
     const disclosures: MarketNewsItem[] = this.repo.disclosuresSince(this.now() - 14 * 4 * 3_600_000, this.now()).map((d) => {
-      const name = stockGroupOf(d.company)?.name ?? d.company;
+      const name = stockGroupOf(d.company)?.name ?? this.groupName(d.company) ?? d.company;
       const pct = Math.round(d.pct * 10) / 10;
       return {
         id: `disc-${d.id}`,

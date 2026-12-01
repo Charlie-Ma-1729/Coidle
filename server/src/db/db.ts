@@ -673,6 +673,13 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_mall_sites_station ON mall_sites (station);
   `,
+  // 公司資金買賣玩家集團股份（docs/group-ma.md §10）：限價簿的單與成交可以有「公司」這一方（owner_mall／buyer_mall／seller_mall，null＝個人）
+  `
+  ALTER TABLE book_orders ADD COLUMN owner_mall INTEGER;
+  ALTER TABLE book_trades ADD COLUMN buyer_mall INTEGER;
+  ALTER TABLE book_trades ADD COLUMN seller_mall INTEGER;
+  CREATE INDEX idx_book_trades_buyer_mall ON book_trades (buyer_mall, at);
+  `,
 ];
 
 export function openDb(path: string): Db {
