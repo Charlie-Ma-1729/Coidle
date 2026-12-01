@@ -8,6 +8,7 @@ import {
   INVITE_DELAY,
   INVITE_FAME_MULT,
   INVITE_MAX,
+  LEASE_BURDEN_OK,
   inviteFee,
   footprintOf,
   leaseLockDays,
@@ -122,7 +123,7 @@ function makeCandidate(s: MallState, rng: Rng, forCategory?: string, wantSpan: S
     quality,
     fame,
     rent,
-    commission: Math.round((0.06 + 0.06 * rng.next()) * 100) / 100,
+    commission: Math.round((0.08 + 0.06 * rng.next()) * 100) / 100,
     termDays: LEASE_TERMS[rng.int(0, LEASE_TERMS.length - 1)]!,
     eagerness: Math.round((0.3 + rng.next() * 0.6) * 100) / 100,
     createdTick: s.tick,
@@ -281,7 +282,7 @@ export function tenantTarget(s: MallState, shop: Shop, t: Tenant): number {
   const rev = shop.day.revenue;
   const traffic = base > 0 ? clamp((rev / (base * 0.8) - 1) * 20, -25, 20) : 0;
   const burden = rev > 0 ? (t.rent + t.commission * rev) / rev : 1;
-  const burdenTerm = -clamp((burden - 0.2) * 60, 0, 60);
+  const burdenTerm = -clamp((burden - LEASE_BURDEN_OK) * 60, 0, 60);
   const env = (s.cleanliness - 60) * 0.15 + (s.equipment - 60) * 0.1 + ((s.localRep + s.touristHeat) / 2 - 50) * 0.2;
   return clamp(55 + traffic + burdenTerm + env + techFx(s.tech.done).tenantSat, 0, 100);
 }

@@ -63,9 +63,31 @@ export function baselineRevenue(category: string): number {
   return c ? c.refPrice * c.baseCapacity * 90 : 0;
 }
 
-/** 行情租金：基準營收的 10% */
+/**
+ * 行情租金占基準營收的比例（2026-12：10% → 26%）。
+ * 招商是零資本、零人手、零庫存的收入，行情要讓「低毛利業態招商比自營賺、高毛利業態自營賺更多」。
+ */
+export const LEASE_RENT_RATIO = 0.26;
+/** 租戶覺得租金＋抽成「不重」的上限（占它營收的比例），超過才開始扣滿意度 */
+export const LEASE_BURDEN_OK = 0.36;
+/** 租戶平均營收約為基準的幾成（估算用） */
+const TENANT_REV_FACTOR = 0.9;
+
+/** 行情租金：基準營收的 26% */
 export function marketRent(category: string): number {
-  return Math.round((baselineRevenue(category) * 0.1) / 100) * 100;
+  return Math.round((baselineRevenue(category) * LEASE_RENT_RATIO) / 100) * 100;
+}
+
+/** 自己經營這個業態一間店一天大約賺多少（毛利 − 店員薪資，一級店；不含建置費與進貨週轉金、水電） */
+export function directDailyEstimate(category: string, span?: Span): number {
+  const c = CATEGORY_BY_ID[category];
+  if (!c) return 0;
+  return Math.round(baselineRevenue(category) * leaseSpanMult(span, category) * (1 - c.costRatio) - c.wage);
+}
+
+/** 招商這個業態一天大約收多少（租金＋抽成；不用建置、不用人手、不用進貨） */
+export function leaseDailyEstimate(category: string, rent: number, commission: number, span?: Span): number {
+  return Math.round(rent + commission * baselineRevenue(category) * leaseSpanMult(span, category) * TENANT_REV_FACTOR);
 }
 
 const PREFIX = [

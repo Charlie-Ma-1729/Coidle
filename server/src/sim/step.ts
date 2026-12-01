@@ -616,7 +616,8 @@ export function strainShopLimit(level: number): number {
   return 8 + 6 * level;
 }
 function expansionStrainDaily(s: MallState): void {
-  const over = s.shops.length - strainShopLimit(s.level);
+  // 招商出去的店由租戶自己撐，不算擴張過快
+  const over = s.shops.filter((x) => x.mode !== "lease").length - strainShopLimit(s.level);
   if (over <= 0) return;
   const drop = Math.min(0.4, over * 0.03);
   for (const which of ["localRep", "touristHeat"] as const) s[which] = Math.max(INDEX_FLOOR_ABS, s[which] - drop);

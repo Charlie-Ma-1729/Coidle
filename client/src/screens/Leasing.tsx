@@ -2,12 +2,15 @@ import { useState } from "preact/hooks";
 import {
   CATEGORY_BY_ID,
   COUNTER_STEPS,
+  LEASE_BURDEN_OK,
   LEASE_MIN_LEVEL,
   TICKS_PER_DAY,
   leaseEnabled,
   leaseLockDays,
   leaseRemainingRent,
   marketRent,
+  directDailyEstimate,
+  leaseDailyEstimate,
   leaseSpanMult,
   planResize,
   type Span,
@@ -51,6 +54,9 @@ function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
       </div>
       <p class="small">
         開價：每日租金 <b>{money(c.rent)}</b>（行情 {money(market)}，{vsMarket >= 1 ? "高" : "低"} {Math.abs(Math.round((vsMarket - 1) * 100))}%）＋ 營業額抽成 {Math.round(c.commission * 100)}%・租期 {c.termDays} 天
+      </p>
+      <p class="small" data-testid="lease-compare">
+        💡 比一比（一級店估算）：自營每天約 <b>{money(directDailyEstimate(c.category, c.span))}</b>（要付建置費、薪資、進貨，還要自己顧）；招商每天約 <b>{money(leaseDailyEstimate(c.category, c.rent, c.commission, c.span))}</b>（零資本、零人手、零庫存）。
       </p>
       <p class="small dim">
         簽約後 {leaseLockDays(c.termDays)} 天鎖定期內不能解約，之後提前解約要付剩餘租金 {Math.round(TERMINATE_PENALTY * 100)}% 的違約金。{c.invited ? "（你主動邀約來的）" : ""}
@@ -161,6 +167,22 @@ export function Leasing() {
           </p>
         </div>
       ))}
+
+      <details class="small dim" data-testid="lease-why" open={tenants.length === 0}>
+        <summary>🏪 招商跟自營差在哪？</summary>
+        <ul style={{ margin: "4px 0 0", paddingLeft: "1.2em" }}>
+          <li>
+            <b>零資本、零人手、零庫存</b>：租戶自己出錢裝修、進貨、請人，你不用付建置費、薪資和進貨週轉金，簽約就開始收租金和營業額抽成。
+          </li>
+          <li>
+            <b>低毛利業態招商比較划算</b>（便利商店、文具、花店這類成本占比高的）；高毛利的店（劇場、鞋、酒吧等）自營賺得更多，但要付建置、薪資、進貨並自己顧。
+          </li>
+          <li>
+            <b>不算「擴張過快」</b>：招商出去的店不計入店數上限，不會因為店太多拖累口碑；知名品牌還會每天替商場帶一點觀光熱度。
+          </li>
+          <li>租金別開太高：租金加抽成超過租戶營收的 {Math.round(LEASE_BURDEN_OK * 100)}% 開始扣滿意度，連續 4 天低於 30 就撤櫃。</li>
+        </ul>
+      </details>
 
       <Card title="🤝 洽談中的品牌" right={<span class="small dim">{s.leasing.candidates.length} 個</span>}>
         {s.leasing.candidates.length === 0 ? (
