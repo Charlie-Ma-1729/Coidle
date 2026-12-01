@@ -243,6 +243,21 @@ export class TalentStage {
       return true;
     });
 
+    // 外部邀約：右上角的信件（待回覆的邀約數，閃動）、電視台攝影機來拍（舞台左側，紅色 REC 燈）
+    for (let i = 0; i < Math.min(5, inp.offers); i++) {
+      const bx = 330 - i * 9;
+      const on = (Math.floor(t * 2) + i) % 4 !== 0;
+      g.rect(bx, 7, 7, 5).fill(on ? 0xfff4c8 : 0xcfc08a);
+      g.poly([bx, 7, bx + 7, 7, bx + 3.5, 10]).fill({ color: 0xe05a47, alpha: 0.85 });
+    }
+    if (inp.artists.some((a) => a.ext && a.pose !== "hurt")) {
+      g.rect(121, 76, 9, 6).fill(0x2b2745); // 攝影機機身
+      g.rect(130, 77, 3, 4).fill(0x6b7090); // 鏡頭
+      g.rect(124, 82, 1, 8).fill(0x6b7090); // 腳架
+      g.rect(121, 90, 7, 1).fill(0x6b7090);
+      g.rect(122, 74, 3, 2).fill(Math.floor(t * 2) % 2 === 0 ? 0xff3b3b : 0x6a1d1d); // REC 燈
+    }
+
     // 周邊攤與夾娃娃機（有團體在授權周邊時才出現）
     const merch = inp.troupes.filter((x) => x.merch);
     if (merch.length) this.drawMerch(g, t, merch.length);

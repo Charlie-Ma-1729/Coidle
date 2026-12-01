@@ -13,6 +13,8 @@ export const TALENT_DEEP: DeepModule = {
     formGroup: { label: "成立團體（偶像團體／樂團）", scope: "fin" },
     disbandGroup: { label: "解散團體" },
     bookGroup: { label: "排團體案子" },
+    acceptOffer: { label: "接下外部邀約" },
+    declineOffer: { label: "婉拒外部邀約" },
     licenseMerch: { label: "周邊授權（IP 聯名）", scope: "fin" },
     release: { label: "解約（付違約金）", scope: "fin" },
     renew: { label: "續約", scope: "fin" },

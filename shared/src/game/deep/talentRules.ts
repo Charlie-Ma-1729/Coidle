@@ -43,7 +43,7 @@ export interface TalentArtist {
   end: number;
   plan?: TalentPlan;
   /** 目前的案子：q 是開案時定下的品質係數 */
-  job?: { id: string; start: number; due: number; q: number };
+  job?: { id: string; start: number; due: number; q: number; /** 外部邀約的報酬倍率（沒有＝1） */ x?: number };
   lesson?: { kind: LessonKind; until: number };
   /** 倒下後強制休養到這天 */
   hurt?: number;
@@ -84,7 +84,23 @@ export interface TalentTroupe {
   /** 累計周邊授權金 */
   royalty?: number;
 }
+/** 外部邀約（電視、音樂祭、動畫電影…）：一段時間內有效，接下後以邀約的報酬倍率 x 計酬（每日結算，決定性） */
+export interface TalentOffer {
+  id: number;
+  /** 外部案子的 id（JOBS 裡 ext 的那幾筆） */
+  job: string;
+  client: string;
+  /** 報酬倍率 1.0–1.4 */
+  x: number;
+  /** 最晚幾號之前要回覆（遊戲日序） */
+  until: number;
+}
 export interface TalentDeep {
+  /** 外部邀約箱（階段 7.1 第 5 步） */
+  offers?: TalentOffer[];
+  oseq?: number;
+  /** 完成的外部邀約數 */
+  extDone?: number;
   /** 團體（階段 7.1 第 3 步） */
   troupes?: TalentTroupe[];
   area?: Specialty;
@@ -219,7 +235,10 @@ export const LESSONS: Record<LessonKind, { name: string; icon: string; hint: str
 
 export interface TalentJob {
   id: string;
-  area: Specialty;
+  /** "any"＝外部邀約，由 ext.areas 限定可接的領域（沒寫＝任何領域） */
+  area: Specialty | "any";
+  /** 外部邀約：只能從邀約箱接；clients＝可能的委託方（虛構） */
+  ext?: { clients: string[]; areas?: Specialty[] };
   name: string;
   icon: string;
   days: number;
@@ -286,10 +305,31 @@ export const JOBS: TalentJob[] = [
   J({ id: "hsevent", area: "host", name: "活動主持", icon: "🎪", days: 1, perDay: 65_000, minPop: 12, minSkill: 0, drain: 4, pop: 0.6, hint: "商場、發表會與婚宴主持" }),
   J({ id: "hsquiz", area: "host", name: "益智節目主持", icon: "❓", days: 10, perDay: 59_000, minPop: 32, minSkill: 38, drain: 3, pop: 2.2, hint: "十天的錄影週期" }),
   J({ id: "hsnews", area: "host", name: "新聞播報", icon: "🗞️", days: 20, perDay: 48_000, minPop: 24, minSkill: 46, drain: 2, pop: 1.8, hint: "二十天的長案，體力負擔最小" }),
+  // 外部邀約（不在案子目錄裡，只能從邀約箱接）：電視、音樂祭、動畫電影、電視劇、廣告代言
+  J({ id: "xtv", area: "any", ext: { clients: ["シティ放送", "夕凪テレビ", "サンライズTV"] }, name: "電視特別節目", icon: "📺", days: 2, perDay: 100_000, minPop: 28, minSkill: 0, drain: 8, pop: 2, hint: "電視台的特別節目來賓／主角" }),
+  J({ id: "xfest", area: "any", ext: { clients: ["湾岸ロックフェス", "夏風フェスティバル", "みなと音楽祭"], areas: ["singer", "band", "idol"] }, name: "大型音樂祭壓軸", icon: "🎆", days: 3, perDay: 145_000, minPop: 42, minSkill: 48, drain: 14, pop: 4, hint: "大型音樂祭的壓軸場次" }),
+  J({ id: "xanime", area: "any", ext: { clients: ["月影アニメーション", "ひなた制作委員会"], areas: ["voice", "singer"] }, name: "動畫電影主要角色／主題曲", icon: "🎞️", days: 14, perDay: 95_000, minPop: 38, minSkill: 52, drain: 4, studio: true, pop: 5, hint: "要錄音室；十四天的長案" }),
+  J({ id: "xdrama", area: "any", ext: { clients: ["朝霧テレビ", "日曜劇場制作部"], areas: ["stage", "model", "comedian", "idol", "host"] }, name: "電視劇固定角色", icon: "🎬", days: 12, perDay: 80_000, minPop: 34, minSkill: 40, drain: 5, pop: 3.5, hint: "電視劇十二天的固定角色" }),
+  J({ id: "xcm", area: "any", ext: { clients: ["あおぞら飲料", "みらい化粧品", "月灯ビール"] }, name: "全國廣告代言", icon: "🏷️", days: 5, perDay: 112_000, minPop: 44, minSkill: 0, drain: 5, pop: 3, hint: "全國電視廣告與平面代言" }),
   J({ id: "hssports", area: "host", name: "賽事轉播", icon: "🏟️", days: 3, perDay: 101_000, minPop: 30, minSkill: 40, drain: 7, months: [2, 7, 8, 11], pop: 2, hint: "冬季賽事、夏季賽事與秋季賽事的轉播" }),
 ];
 export const JOB_BY_ID: Record<string, TalentJob> = Object.fromEntries(JOBS.map((j) => [j.id, j]));
 export const jobsOf = (area: Specialty): TalentJob[] => JOBS.filter((j) => j.area === area);
+export const EXT_JOBS: TalentJob[] = JOBS.filter((j) => j.ext);
+/** 這位藝人的領域能不能接這個案子（外部邀約看 ext.areas） */
+const areaOk = (job: TalentJob, area: Specialty): boolean => (job.ext ? !job.ext.areas || job.ext.areas.includes(area) : job.area === area);
+
+/** 外部邀約：每日出現機率、邀約箱上限、有效天數、報酬倍率範圍 */
+export const OFFER = { chance: 0.15, inbox: 4, validDays: 5, xMin: 1.0, xMax: 1.4 } as const;
+
+/** 事務所的評價（階段 7.1 第 5 步，連動集團 IPO 估值）：每位藝人以簽約金估價的一半計入。不是現金、不能領出，只在集團公開發行（階段 6）時墊高股權估值 */
+export const APPRAISAL_RATE = 0.5;
+/** 簽約金估價（人氣、素質越高越貴） */
+export const askOf = (pop: number, pot: number): number => Math.round((vScale(150_000) * (1 + pop / 12) * (0.6 + pot / 100)) / 1000) * 1000;
+export function talentAppraisal(s: { ventures?: object }): number {
+  const arts = ((s.ventures as Record<string, { deep?: Record<string, unknown> } | undefined> | undefined)?.talent?.deep?.talent as TalentDeep | undefined)?.artists ?? [];
+  return Math.round(arts.reduce((sum, a) => sum + askOf(a.pop, a.pot) * APPRAISAL_RATE, 0));
+}
 
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
 const r = (n: number): number => Math.round(n);
@@ -336,9 +376,11 @@ export const STUDIO_SLOTS = 3;
 export const ROOM_SLOTS = 2;
 
 /** 這位藝人現在能不能開這個案子（回傳原因；null＝可以） */
-export function jobBlocker(v: GState, a: TalentArtist, job: TalentJob, day: number, viaGroup = false): string | null {
+export function jobBlocker(v: GState, a: TalentArtist, job: TalentJob, day: number, via: boolean | "offer" = false): string | null {
   const artists = artistsOf(v);
-  if (job.area !== a.area) return "這個案子不是這位藝人的領域";
+  const viaGroup = via === true;
+  if (!areaOk(job, a.area)) return "這個案子不是這位藝人的領域";
+  if (job.ext && via !== "offer") return "外部邀約要從邀約箱接";
   if (job.group && !viaGroup) return "團體案子要由團體接";
   if (a.job) return "已經有案子在跑";
   if (a.lesson) return "正在上課";
@@ -352,6 +394,19 @@ export function jobBlocker(v: GState, a: TalentArtist, job: TalentJob, day: numb
   return null;
 }
 /** 團體能不能接這個案子：全員都要能接；錄音室檔期要夠全員同時用 */
+/** 接下外部邀約：指定藝人、報酬倍率 x 記在案子上 */
+export function startOfferJob(v: GState, a: TalentArtist, offer: TalentOffer, day: number, seed: number): string | null {
+  const job = JOB_BY_ID[offer.job];
+  if (!job) return "沒有這個邀約";
+  if (offer.until < day) return "邀約已經過期";
+  const why = jobBlocker(v, a, job, day, "offer");
+  if (why) return why;
+  a.job = { id: job.id, start: day, due: day + job.days, q: jobQuality(a, job, studiosOf(v), seed, day), x: offer.x };
+  a.plan = "normal";
+  const t = talentOf(v);
+  t.offers = (t.offers ?? []).filter((o) => o.id !== offer.id);
+  return null;
+}
 export function groupBlocker(v: GState, g: TalentTroupe, job: TalentJob, day: number): string | null {
   if (job.area !== g.area) return "這個案子不是這個團體的領域";
   if (!job.group) return "這是個人案子";
@@ -427,6 +482,31 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
   for (const g of troupes) for (const m of g.members) gOf.set(m, g);
   const gWork = new Map<string, number>();
   const gDone = new Set<string>();
+  // 外部邀約：過期的收掉；每日依種子與日期決定性地出新邀約（只出領域對得上、人氣不太離譜的）；自動排檔開著就直接派人
+  const offers = (t.offers ??= []).filter((o) => {
+    if (o.until >= day) return true;
+    logs.push(`📪 ${o.client} 的邀約「${JOB_BY_ID[o.job]?.name ?? o.job}」期限過了，沒有回覆。`);
+    return false;
+  });
+  t.offers = offers;
+  if (artists.length && offers.length < OFFER.inbox && unit(seed ^ 0x0ff3, day * 7 + 1) < OFFER.chance) {
+    const cand = EXT_JOBS.filter((j) => artists.some((a) => areaOk(j, a.area) && a.pop >= j.minPop - 12));
+    if (cand.length) {
+      const job = cand[tHash(seed ^ 0x0ff4, day * 11 + 3) % cand.length]!;
+      const client = job.ext!.clients[tHash(seed ^ 0x0ff5, day * 13 + 5) % job.ext!.clients.length]!;
+      const x = Math.round((OFFER.xMin + (OFFER.xMax - OFFER.xMin) * unit(seed ^ 0x0ff6, day * 17 + 7)) * 100) / 100;
+      const o: TalentOffer = { id: (t.oseq = (t.oseq ?? 0) + 1), job: job.id, client, x, until: day + OFFER.validDays };
+      offers.push(o);
+      logs.push(`📨 ${client} 的邀約「${job.name}」（報酬 ×${x.toFixed(2)}，${OFFER.validDays} 天內回覆）。`);
+    }
+  }
+  if (t.auto) {
+    for (const o of [...offers]) {
+      const job = JOB_BY_ID[o.job];
+      const pick = job ? artists.filter((a) => a.stamina >= 60 && (a.plan ?? "normal") !== "rest" && jobBlocker(v, a, job, day, "offer") === null).sort((p, q) => q.pop - p.pop)[0] : undefined;
+      if (pick && startOfferJob(v, pick, o, day, seed) === null) logs.push(`📨 自動排檔：${pick.id} 接下 ${o.client} 的「${job!.name}」。`);
+    }
+  }
   for (const a of artists) {
     const roll = unit(seed ^ tStrHash(a.id), day * 7 + 3);
     salary += salaryOf(a);
@@ -444,7 +524,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
       const job = JOB_BY_ID[a.job.id]!;
       working++;
       const grp = job.group ? gOf.get(a.id) : undefined;
-      earnedToday = job.perDay * popMult(a.pop) * a.job.q * mult(a) * (grp ? groupMult(grp) : 1);
+      earnedToday = job.perDay * popMult(a.pop) * a.job.q * mult(a) * (grp ? groupMult(grp) : 1) * (a.job.x ?? 1);
       if (grp) gWork.set(grp.id, (gWork.get(grp.id) ?? 0) + 1);
       a.stamina -= job.drain;
       a.lastWork = day;
@@ -465,6 +545,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
         a.morale = clamp(a.morale + (a.job.q >= 1 ? 4 : -3), 0, 100);
         a.lastQ = a.job.q;
         a.done = (a.done ?? 0) + 1;
+        if (job.ext) t.extDone = (t.extDone ?? 0) + 1;
         t.gigs = (t.gigs ?? 0) + 1;
         delete a.job;
       }

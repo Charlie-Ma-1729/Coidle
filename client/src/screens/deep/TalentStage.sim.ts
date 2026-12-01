@@ -27,6 +27,8 @@ export interface ArtistView {
   poach: boolean;
   /** 所屬團體的序號（-1＝個人）：同團穿同色服裝、團體案子時整隊同步跳 */
   troupe: number;
+  /** 正在做外部邀約（電視台攝影機來拍） */
+  ext: boolean;
 }
 export interface TroupeView {
   area: "idol" | "band";
@@ -49,6 +51,8 @@ export interface StageInput {
   /** 有待處理的事件 */
   event: boolean;
   troupes: TroupeView[];
+  /** 邀約箱裡待回覆的外部邀約數（場景右上角的信件） */
+  offers: number;
 }
 
 export function poseOf(a: TalentArtist, day: number): { zone: Zone; pose: Pose } {
@@ -72,9 +76,10 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number }, even
     .slice(0, MAX_ARTISTS)
     .map((a): ArtistView => {
       const p = poseOf(a, ctx.day);
-      return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6, poach: !!a.poach, troupe: troupeIdx(a.id) };
+      return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6, poach: !!a.poach, troupe: troupeIdx(a.id), ext: !!(a.job && JOB_BY_ID[a.job.id]?.ext) };
     });
   return { day: ctx.day, minute: ctx.minute, area: talentOf(v).area ?? null, artists, fans: artistsOf(v).reduce((s, a) => s + fansOf(a), 0), rooms: roomsOf(v), studios: studiosOf(v), event: eventPending,
+    offers: (talentOf(v).offers ?? []).length,
     troupes: troupeList.map((g) => ({
       area: g.area,
       chem: g.chem,

@@ -23,6 +23,7 @@ import {
   canLesson,
   rosterMax,
   startJob,
+  startOfferJob,
   talentDay,
   type GCtx,
   type GDay,
@@ -232,6 +233,24 @@ export function licenseMerch(s: MallState, v: GState, gid: unknown, day: number)
   return null;
 }
 
+/** 接下外部邀約：指定藝人（品質、報酬倍率在 startOfferJob 定下；每日結算在 talentDay） */
+export function acceptOffer(v: GState, offerId: unknown, artistId: unknown, day: number, seed: number): Err {
+  const o = (deepOf(v).offers ?? []).find((x) => x.id === Number(offerId));
+  if (!o) return "這個邀約已經不在了";
+  const a = find(v, artistId);
+  if (!a) return "沒有這位藝人";
+  return startOfferJob(v, a, o, day, seed);
+}
+
+export function declineOffer(s: MallState, v: GState, offerId: unknown): Err {
+  const t = deepOf(v);
+  const o = (t.offers ?? []).find((x) => x.id === Number(offerId));
+  if (!o) return "這個邀約已經不在了";
+  t.offers = (t.offers ?? []).filter((x) => x !== o);
+  addLog(s, "info", `📪 婉拒了 ${o.client} 的邀約。`);
+  return null;
+}
+
 export function lesson(s: MallState, v: GState, id: unknown, kind: unknown, day: number): Err {
   const a = find(v, id);
   if (!a) return "沒有這位藝人";
@@ -292,6 +311,10 @@ export const talentSim: DeepSim = {
         return disbandGroup(s, v, args.id);
       case "bookGroup":
         return bookGroup(s, v, args.id, args.job, day);
+      case "acceptOffer":
+        return acceptOffer(v, args.id, args.artist, day, s.seed);
+      case "declineOffer":
+        return declineOffer(s, v, args.id);
       case "licenseMerch":
         return licenseMerch(s, v, args.id, day);
       case "book": {

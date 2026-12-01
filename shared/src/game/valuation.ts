@@ -13,6 +13,7 @@ import { CATEGORY_BY_ID } from "./data";
 import { debtOf } from "./finance";
 import { REIT_UNIT_PRICE } from "./reitConst";
 import type { MallState } from "./types";
+import { talentAppraisal } from "./deep/talentRules";
 import { groupCashOf } from "./ventures";
 
 /** 店面／設備折舊係數：帳面＝建造費 × 等級 × （BASE ＋ 設備狀況 0–100% × EQUIP） */
@@ -74,7 +75,7 @@ export function profitValue(s: Pick<ValuationInput, "reports">): number {
 export function mallBookValue(s: ValuationInput): number {
   const na = Math.max(0, netAssets(s));
   const premium = Math.min(na * PROFIT_PREMIUM_CAP, Math.max(0, profitValue(s) - na) * PROFIT_PREMIUM_SHARE);
-  return Math.max(0, Math.round(na + premium));
+  return Math.max(0, Math.round(na + premium + talentAppraisal(s))); // 藝人事務所的評價（階段 7.1 第 5 步）：只墊高股權估值，不是現金
 }
 
 /**

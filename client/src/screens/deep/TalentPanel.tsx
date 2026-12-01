@@ -1,5 +1,5 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
 import { money } from "../../format";
@@ -185,6 +185,67 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
                 </div>
               );
             })}
+          </div>
+        </Card>
+      )}
+
+      {area && (
+        <Card title="📨 外部邀約" right={<Chip tone={(t.offers ?? []).length ? "amber" : "dim"}>{`待回覆 ${(t.offers ?? []).length} 件`}</Chip>}>
+          <div class="stack">
+            <p class="small dim">
+              電視台、音樂祭、動畫製作與廣告主會依你的藝人人氣寄來邀約（每個 {OFFER.validDays} 天內回覆；報酬倍率 ×{OFFER.xMin}–×{OFFER.xMax}、依伺服器日期決定性結算，不會因為離線而變）。
+              自動排檔開著時，會直接派最有名氣、體力夠的藝人去接。已完成 {t.extDone ?? 0} 件。
+            </p>
+            {(t.offers ?? []).length === 0 && <p class="small dim">目前沒有待回覆的邀約。人氣越高、領域越多，邀約越容易出現。</p>}
+            {(t.offers ?? []).map((o) => {
+              const job = JOB_BY_ID[o.job];
+              if (!job) return null;
+              const eligible = artists.filter((a) => !job.ext?.areas || job.ext.areas.includes(a.area));
+              return (
+                <div key={o.id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 8 }}>
+                  <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <span>
+                      <b>
+                        {job.icon} {o.client}：{job.name}
+                      </b>{" "}
+                      <span class="small dim">
+                        {job.days} 天・每日 {money(Math.round(job.perDay * o.x))}（再乘人氣與品質）・人氣 ≥ {job.minPop}・實力 ≥ {job.minSkill}
+                      </span>
+                    </span>
+                    <Chip tone={o.until - day <= 1 ? "red" : "amber"}>{`×${o.x.toFixed(2)}・剩 ${Math.max(0, o.until - day)} 天`}</Chip>
+                  </div>
+                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                    {eligible.length === 0 && <span class="small dim">沒有符合領域的藝人</span>}
+                    {eligible.map((a) => {
+                      const why = jobBlocker(v, a, job, day, "offer");
+                      return (
+                        <Btn key={a.id} small kind="primary" disabled={!!why} title={why ?? `派 ${talentById(a.id)?.name ?? a.id} 去（人氣 ${Math.round(a.pop)}、實力 ${Math.round(a.skill)}）`} onClick={() => act("acceptOffer", { id: o.id, artist: a.id }, `已接下 ${o.client} 的邀約`)}>
+                          {talentById(a.id)?.name ?? a.id}
+                        </Btn>
+                      );
+                    })}
+                    <Btn small kind="ghost" onClick={() => act("declineOffer", { id: o.id }, "已婉拒")}>
+                      婉拒
+                    </Btn>
+                  </div>
+                </div>
+              );
+            })}
+            <p class="small dim">外部邀約不在案子目錄裡：{EXT_JOBS.map((j) => `${j.icon}${j.name}`).join("、")}。</p>
+          </div>
+        </Card>
+      )}
+
+      {area && (
+        <Card title="📈 事務所評價（集團 IPO 估值）" right={<Chip tone="cyan">{money(talentAppraisal(s))}</Chip>}>
+          <div class="stack">
+            <p class="small">
+              每位藝人以簽約金估價的 {Math.round(APPRAISAL_RATE * 100)}% 計入評價，合計 <b>{money(talentAppraisal(s))}</b>。
+            </p>
+            <p class="small dim">
+              這不是現金、不能領出：它會被加進集團（商場）的股權估值，所以日後集團公開發行新股（IPO）時發行價會比較高；藝人離開、解約或畢業就不再計。
+              上市的單位永遠是集團，事務所本身不會單獨發行股票。募到的錢進集團現金，再自己用「集團內轉帳」撥給事業。
+            </p>
           </div>
         </Card>
       )}

@@ -1,7 +1,6 @@
 // 藝人名冊的執行期查詢：從 roster.data.json 取人、徵選抽人、決定初始數值。不從 shared 的 index 匯出（檔案大，
 // server 與 client 的藝人畫面各自用相對路徑 import，client 走動態載入）。名冊只有「這個人是誰」，數值全由這裡決定且決定性。
-import { vScale } from "../economy";
-import { tHash, tStrHash, troupeBalance, SPECIALTIES, TALENT, type Specialty, type TalentCand } from "../deep/talentRules";
+import { askOf, tHash, tStrHash, troupeBalance, SPECIALTIES, TALENT, type Specialty, type TalentCand } from "../deep/talentRules";
 import data from "./roster.data.json";
 import { TALENT_AREA_SPEC, type RosterFile, type Talent, type TalentGroup } from "./rosterSpec";
 
@@ -33,7 +32,7 @@ const AGE_POP: Record<string, number> = { "10s": -6, "20s": 0, "30s": 3, "40s": 
 const AGE_POT: Record<string, number> = { "10s": 6, "20s": 2, "30s": -2, "40s": -6, "50s": -9 };
 
 /** 簽約金（人氣越高、素質越好越貴） */
-export const askOf = (pop: number, pot: number): number => Math.round((vScale(150_000) * (1 + pop / 12) * (0.6 + pot / 100)) / 1000) * 1000;
+export { askOf };
 
 /** 一位候選人的數值：同一個人、同一等級永遠一樣（不隨日期變），所以簽約前後看到的是同一個人 */
 export function candOf(id: string, tier: 1 | 2 | 3): TalentCand | undefined {
