@@ -8,7 +8,7 @@ import { stationCapacity } from "./site";
  * 關閉時：不能選站／搬遷、不自動分配、介面不出現；排程會把已選的站清掉（地租帳單一併作廢）。
  * 資料表與規則都保留，打開後 siteTick 會恢復「沒選站的商場自動分配」。測試要用位置時暫時設成 true。
  */
-export const SITE_FEATURE = { enabled: false };
+export const SITE_FEATURE = { enabled: true };
 export const SITE_ANNOUNCE_MS = 7 * 86_400_000;
 /** 沙盒商場的試用站（不佔容量） */
 export const SITE_TRIAL_STATION = "tokyo";

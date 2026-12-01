@@ -3,10 +3,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { disasterDaily } from "./disaster";
 import { createInitialState } from "./state";
 
-afterEach(() => void (SITE_FEATURE.enabled = false));
+afterEach(() => void (SITE_FEATURE.enabled = true));
 
 describe("區域災害（7.5g）", () => {
   it("旗標關閉：不排程", () => {
+    SITE_FEATURE.enabled = false;
     for (let d = 0; d < 5000; d++) expect(majorOnDay(d)).toBeNull();
     expect(minorOnDay(100)).toEqual([]);
   });

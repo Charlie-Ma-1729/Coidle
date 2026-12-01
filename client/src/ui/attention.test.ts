@@ -20,8 +20,9 @@ function stateAt(days: number, mutate?: (s: Mutable) => void): PublicMallState {
 const ids = (items: { id: string }[]) => items.map((i) => i.id);
 
 describe("buildAttention", () => {
-  it("還沒選車站：位置功能開著才有「選擇車站」待辦，關閉（預設）時沒有", () => {
+  it("還沒選車站：位置功能開著才有「選擇車站」待辦，關閉時沒有", () => {
     const noSite = (s: Mutable) => void delete (s as { site?: unknown }).site;
+    SITE_FEATURE.enabled = false;
     expect(ids(buildAttention(stateAt(0, noSite)))).not.toContain("site-pick");
     SITE_FEATURE.enabled = true;
     try {
@@ -30,7 +31,7 @@ describe("buildAttention", () => {
       const has = buildAttention(stateAt(0, (s) => { (s as { site?: unknown }).site = { stationId: "x", chosenAt: 0 }; }));
       expect(ids(has)).not.toContain("site-pick");
     } finally {
-      SITE_FEATURE.enabled = false;
+      SITE_FEATURE.enabled = true;
     }
   });
 

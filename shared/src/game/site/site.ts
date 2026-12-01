@@ -58,8 +58,8 @@ export const SITE = {
   /** 自有地買價＝24 個月租金 */
   landBuyMonths: 24,
   /** 月租規模基數：商場等級 L 的基數 ＝ rentBase × L^rentExp（目標：中型站約占月利潤 10%、大站 15–25%、小站 5–10%；7.5k 用 sitesweep 調） */
-  rentBase: 3_000_000,
-  rentExp: 1.35,
+  rentBase: 1_800_000,
+  rentExp: 1.8,
 } as const;
 
 /** 月租規模基數（依商場等級） */

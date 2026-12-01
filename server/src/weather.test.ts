@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { CLEANING_COST_PER_DAY, EVENT_BY_ID, TICKS_PER_DAY, TICK_MINUTES, dayWeather, type MallState } from "@coidle/shared";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CLEANING_COST_PER_DAY, EVENT_BY_ID, SITE_FEATURE, TICKS_PER_DAY, TICK_MINUTES, dayWeather, type MallState } from "@coidle/shared";
 import { advanceTo, createInitialState, timeInfo } from "./sim";
 import { applyEffects } from "./sim/events";
 import { createRng as makeRng } from "./sim/rng";
@@ -23,6 +23,10 @@ function groupsOver(s: MallState, ticks: number): number {
   const r = advanceTo(s, s.tick + ticks);
   return r.reports.reduce((a, x) => a + x.groups, 0) + r.today.groups;
 }
+
+// 這裡只驗天氣：區域災害（7.5g）另有 disaster.test.ts，避免剛好撞上災害日的備註
+beforeAll(() => void (SITE_FEATURE.enabled = false));
+afterAll(() => void (SITE_FEATURE.enabled = true));
 
 describe("weather in the simulation", () => {
   it("event weather replaces any earlier forced weather instead of stacking", () => {
