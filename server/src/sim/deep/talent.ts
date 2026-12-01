@@ -12,6 +12,12 @@ import {
   signThreshold,
   SPECIALTIES,
   SPECIALTY_NAME,
+  isGroupArea,
+  groupBlocker,
+  startGroupJob,
+  troupeOfArtist,
+  troupesOf,
+  type TalentTroupe,
   TALENT,
   artistsOf,
   canLesson,
@@ -28,7 +34,7 @@ import {
   type TalentDeep,
   type TalentPlan,
 } from "@coidle/shared";
-import { askOf, drawCands, talentById } from "../../../../shared/src/game/talent/pool";
+import { askOf, balanceOf, drawCands, groupById, nextGroupId, talentById } from "../../../../shared/src/game/talent/pool";
 import { addLog } from "../state";
 import { pay, walletOf } from "../wallet";
 import type { DeepSim } from "./index";
@@ -46,10 +52,12 @@ const spendOut = (s: MallState, v: GState, n: number): void => {
   s.today.fixed += n;
   v.profit -= n;
 };
-const ID_RE = /\b(?:singer|voice)-\d{3}\b/g;
+const ID_RE = /\b(?:singer|voice|idol|band|comedian|model|stage|host)-\d{3}\b/g;
+const GID_RE = /\bgrp-(?:idol|band)-\d{2}\b/g;
+const groupName = (id: string): string => groupById(id)?.name ?? id;
 
 export function setSpecialty(v: GState, area: unknown): Err {
-  if (!(SPECIALTIES as readonly string[]).includes(String(area))) return "專攻領域要選歌手或聲優";
+  if (!(SPECIALTIES as readonly string[]).includes(String(area))) return "沒有這個專攻領域";
   const t = deepOf(v);
   if (t.area && t.area !== area && artistsOf(v).length > 0) return "已有簽約藝人時不能改專攻領域（先解約或等合約到期）";
   t.area = area as Specialty;
@@ -170,6 +178,60 @@ export function openSecond(s: MallState, v: GState, area: unknown): Err {
   return null;
 }
 
+/** 成立團體：同領域（偶像／樂團）的 3–5 位藝人、付成立費；團名由名冊決定性抽出，編成平衡由成員特質決定 */
+export function formGroup(s: MallState, v: GState, ids: unknown, day: number): Err {
+  const t = deepOf(v);
+  const list = Array.isArray(ids) ? [...new Set(ids.map(String))] : [];
+  if (list.length < TALENT.groupMin || list.length > TALENT.groupMax) return `團體要 ${TALENT.groupMin}–${TALENT.groupMax} 位成員`;
+  if (s.level < TALENT.groupMinLevel) return `商場要 Lv${TALENT.groupMinLevel} 才能成立團體`;
+  const ms = list.map((id) => find(v, id));
+  if (ms.some((a) => !a)) return "有成員不在事務所裡";
+  const area = ms[0]!.area;
+  if (!isGroupArea(area) || ms.some((a) => a!.area !== area)) return "團體的成員要是同一個領域的偶像或樂手";
+  if (list.some((id) => troupeOfArtist(v, id))) return "有成員已經在別的團體裡了";
+  if (ms.some((a) => a!.job || a!.lesson)) return "成員有案子或課程在進行，等結束再成立";
+  if (walletOf(s, v) < TALENT.groupFee) return `資金不足（成立費 ${money(TALENT.groupFee)}）`;
+  const gid = nextGroupId(area as "idol" | "band", new Set(troupesOf(v).map((g) => g.id)), s.seed, (t.seq ?? 0) + troupesOf(v).length);
+  if (!gid) return "團名用完了";
+  spendOut(s, v, TALENT.groupFee);
+  const bal = balanceOf(area as "idol" | "band", list);
+  (t.troupes ??= []).push({ id: gid, area: area as "idol" | "band", members: list, since: day, chem: 20 + 10 * bal, bal });
+  for (const a of ms) a!.morale = Math.min(100, a!.morale + 4);
+  addLog(s, "info", `🎼 團體「${groupName(gid)}」成立（${list.length} 人，編成平衡 ${Math.round(bal * 100)}%）。`);
+  return null;
+}
+
+export function disbandGroup(s: MallState, v: GState, gid: unknown): Err {
+  const g = troupesOf(v).find((x) => x.id === String(gid));
+  if (!g) return "沒有這個團體";
+  const busy = artistsOf(v).some((a) => g.members.includes(a.id) && a.job && JOB_BY_ID[a.job.id]?.group);
+  if (busy) return "團體案子進行中，結束後才能解散";
+  deepOf(v).troupes = troupesOf(v).filter((x) => x !== g);
+  addLog(s, "info", `🎼 團體「${groupName(g.id)}」解散了，成員回到個人活動。`);
+  return null;
+}
+
+export function bookGroup(s: MallState, v: GState, gid: unknown, jobId: unknown, day: number): Err {
+  const g = troupesOf(v).find((x) => x.id === String(gid));
+  const job = JOB_BY_ID[String(jobId)];
+  if (!g) return "沒有這個團體";
+  if (!job) return "沒有這個案子";
+  return startGroupJob(v, g, job, day, s.seed);
+}
+
+/** 周邊授權（IP 聯名）：一期 30 天；授權金依成員粉絲數、團體默契、商場裡賣周邊與夾娃娃機的店數，每日入帳（talentDay） */
+export function licenseMerch(s: MallState, v: GState, gid: unknown, day: number): Err {
+  const g = troupesOf(v).find((x) => x.id === String(gid));
+  if (!g) return "沒有這個團體";
+  if (g.merch && g.merch.until > day) return "授權期還沒結束";
+  if (g.chem < 25) return "團體默契太低（25 以上），周邊廠商不敢簽";
+  if (walletOf(s, v) < TALENT.merchFee) return `資金不足（授權製作費 ${money(TALENT.merchFee)}）`;
+  spendOut(s, v, TALENT.merchFee);
+  g.merch = { until: day + TALENT.merchDays };
+  addLog(s, "info", `🧸 「${groupName(g.id)}」周邊聯名開賣（${TALENT.merchDays} 天，製作費 ${money(TALENT.merchFee)}）。`);
+  return null;
+}
+
 export function lesson(s: MallState, v: GState, id: unknown, kind: unknown, day: number): Err {
   const a = find(v, id);
   if (!a) return "沒有這位藝人";
@@ -203,7 +265,7 @@ export const talentSim: DeepSim = {
   },
   daily(s, v, _key, c: GCtx, _base: GDay): GDay {
     const { logs, ...out } = talentDay(v, c, s.seed);
-    for (const l of logs) addLog(s, "info", l.replace(ID_RE, nameOf));
+    for (const l of logs) addLog(s, "info", l.replace(ID_RE, nameOf).replace(GID_RE, groupName));
     return out;
   },
   act(s, v, _key, action, args, day) {
@@ -224,6 +286,14 @@ export const talentSim: DeepSim = {
         return graduate(s, v, args.id);
       case "openSecond":
         return openSecond(s, v, args.area);
+      case "formGroup":
+        return formGroup(s, v, args.ids, day);
+      case "disbandGroup":
+        return disbandGroup(s, v, args.id);
+      case "bookGroup":
+        return bookGroup(s, v, args.id, args.job, day);
+      case "licenseMerch":
+        return licenseMerch(s, v, args.id, day);
       case "book": {
         const a = find(v, args.id);
         const job = JOB_BY_ID[String(args.job)];

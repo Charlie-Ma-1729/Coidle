@@ -16,6 +16,7 @@ const SHIRT = [0xe0577b, 0x4f9dde, 0xe0b44a, 0x6fbf73, 0xb99be0, 0xef8a3d];
 const HAIR = [0x2a1d1a, 0x5a3a22, 0xc9a24a, 0x7a3b8f, 0x1d3a5a, 0xb53f4a];
 const STICK = [0xff4f8b, 0x4fd8ff, 0xffe14f, 0x8bff4f, 0xc08bff, 0xffffff];
 const NEON = [0xff4f8b, 0x4fd8ff, 0xffe14f];
+const TROUPE_COL = [0xff6fa8, 0x4fc3ff, 0xffd84f, 0x8bff6f];
 const DESK = [0xe0577b, 0x4f9dde, 0xe0b44a, 0x6fbf73, 0xb99be0];
 
 export class TalentStage {
@@ -215,8 +216,13 @@ export class TalentStage {
       return true;
     });
 
+    // 周邊攤與夾娃娃機（有團體在授權周邊時才出現）
+    const merch = inp.troupes.filter((x) => x.merch);
+    if (merch.length) this.drawMerch(g, t, merch.length);
+
     // 藝人
     for (const a of inp.artists) this.drawArtist(g, a, t);
+    this.drawLinks(g, inp, t);
 
     // 事件閃燈
     if (inp.event) {
@@ -232,10 +238,11 @@ export class TalentStage {
     const p = spotOf(a.zone, a.slot);
     let x = p.x;
     let y = p.y;
-    const shirt = SHIRT[a.tint]!;
+    const shirt = a.troupe >= 0 ? TROUPE_COL[a.troupe % TROUPE_COL.length]! : SHIRT[a.tint]!;
+    const sync = a.troupe >= 0 ? a.troupe * 3 : a.slot;
     const hair = HAIR[(a.tint + 2) % HAIR.length]!;
     if (a.pose === "idle") x += Math.sin(t * 0.8 + a.slot) * 5;
-    if (a.pose === "live") y -= Math.abs(Math.sin(t * 7 + a.slot)) * 2;
+    if (a.pose === "live") y -= Math.abs(Math.sin(t * 7 + sync)) * 2;
     if (a.pose === "lesson") x += Math.sin(t * 3 + a.slot) * 2;
     if (a.pose === "rest" || a.pose === "hurt") {
       // 躺在沙發上
@@ -264,10 +271,14 @@ export class TalentStage {
     g.rect(x - 1, y - 9, 3, 3).fill(0xf0d5b5);
     g.rect(x - 1, y - 10, 3, 1).fill(hair);
     if (a.pose === "live") {
-      const up = Math.sin(t * 7 + a.slot) > 0;
+      const up = Math.sin(t * 7 + sync) > 0;
       g.rect(x - 4, y - (up ? 11 : 6), 1, 4).fill(0xf0d5b5);
       g.rect(x + 3, y - 7, 1, 3).fill(0xf0d5b5);
       if (a.area === "singer") g.rect(x + 3, y - 9, 1, 2).fill(0xcfd3ee); // 麥克風
+      else if (a.area === "band") {
+        g.rect(x - 4, y - 5, 6, 2).fill(0x8a5a2a); // 吉他琴身
+        g.rect(x + 1, y - 7, 5, 1).fill(0xcfd3ee); // 琴頸
+      } else if (a.area === "idol") g.rect(x + 3, y - 12, 1, 4).fill(TROUPE_COL[(a.troupe + 4) % TROUPE_COL.length]!); // 螢光棒
     } else if (a.pose === "lesson") {
       const s = Math.sin(t * 6) > 0;
       g.rect(x - 4, y - 6 + (s ? -2 : 1), 1, 3).fill(0xf0d5b5);
@@ -280,6 +291,53 @@ export class TalentStage {
     }
     this.bars(g, x - 4, y - 15, a);
     this.mail(g, x, y - 22, a, t);
+  }
+
+  /** 同團成員之間的默契線：越亮默契越高，高默契時中間飄愛心 */
+  private drawLinks(g: Graphics, inp: StageInput, t: number): void {
+    inp.troupes.forEach((tr, ti) => {
+      const ms = inp.artists.filter((a) => a.troupe === ti && a.pose !== "rest" && a.pose !== "hurt");
+      for (let i = 1; i < ms.length; i++) {
+        const a = ms[i - 1]!;
+        const b = ms[i]!;
+        if (a.zone !== b.zone) continue;
+        const pa = spotOf(a.zone, a.slot);
+        const pb = spotOf(b.zone, b.slot);
+        if (Math.abs(pa.y - pb.y) > 8) continue;
+        const col = TROUPE_COL[ti % TROUPE_COL.length]!;
+        g.rect(Math.min(pa.x, pb.x) + 3, pa.y - 3, Math.abs(pb.x - pa.x) - 6, 1).fill({ color: col, alpha: 0.2 + 0.6 * (tr.chem / 100) });
+        if (tr.chem >= 60) {
+          const hx = (pa.x + pb.x) / 2;
+          const hy = pa.y - 14 - Math.abs(Math.sin(t * 3 + i)) * 2;
+          g.rect(hx - 1, hy, 1, 1).fill(0xff6f9f);
+          g.rect(hx + 1, hy, 1, 1).fill(0xff6f9f);
+          g.rect(hx - 1, hy + 1, 3, 1).fill(0xff6f9f);
+          g.rect(hx, hy + 2, 1, 1).fill(0xff6f9f);
+        }
+      }
+    });
+  }
+
+  /** 周邊聯名：櫃台上擺滿周邊商品、旁邊一台亮著的夾娃娃機，夾子左右移動 */
+  private drawMerch(g: Graphics, t: number, n: number): void {
+    for (let i = 0; i < 6; i++) {
+      const col = TROUPE_COL[i % Math.max(1, Math.min(n, TROUPE_COL.length))]!;
+      g.rect(266 + i * 9, 130, 7, 8).fill(col); // 周邊盒
+      g.rect(268 + i * 9, 132, 3, 2).fill({ color: 0xffffff, alpha: 0.7 });
+    }
+    const blink = Math.floor(t * 3) % 2 === 0;
+    g.rect(264, 124, 56, 4).fill(blink ? 0xff6fa8 : 0xb04070); // 招牌燈
+    // 夾娃娃機
+    g.rect(324, 122, 26, 40).fill(0xe0577b);
+    g.rect(327, 126, 20, 20).fill(0x1c2a52);
+    g.rect(327, 126, 20, 20).stroke({ width: 1, color: 0x9fe6ff, alpha: 0.8 });
+    for (let k = 0; k < 5; k++) g.rect(329 + k * 3.6, 140, 3, 5).fill(TROUPE_COL[k % TROUPE_COL.length]!); // 娃娃
+    const cx = 332 + (0.5 + 0.5 * Math.sin(t * 1.4)) * 10;
+    const dip = Math.max(0, Math.sin(t * 1.4 - 1)) * 7;
+    g.rect(cx, 127, 1, 4 + dip).fill(0xcfd3ee);
+    g.rect(cx - 2, 131 + dip, 5, 1).fill(0xcfd3ee);
+    g.rect(327, 150, 20, 4).fill(0x2a2447);
+    g.rect(329, 156, 4, 2).fill(blink ? 0xffe14f : 0x6a5a2a);
   }
 
   /** 挖角邀約：頭上飄一封閃爍的信 */

@@ -1,6 +1,6 @@
 // 藝人經紀動態場景的純邏輯（可測）：把事業狀態轉成場景輸入——每位藝人在哪個區（練習室／舞台／錄音室／休息室）、人潮大小。
 // 場景本體（Pixi）在 TalentStage.ts；這裡不碰 Pixi。
-import { JOB_BY_ID, artistsOf, fansOf, roomsOf, studiosOf, talentOf, tStrHash, type GState, type Specialty, type TalentArtist } from "@coidle/shared";
+import { JOB_BY_ID, artistsOf, fansOf, roomsOf, studiosOf, talentOf, troupesOf, tStrHash, type GState, type Specialty, type TalentArtist } from "@coidle/shared";
 
 export const W = 360;
 export const H = 170;
@@ -25,6 +25,17 @@ export interface ArtistView {
   tint: number;
   /** 收到他社的挖角邀約（頭上飄信封） */
   poach: boolean;
+  /** 所屬團體的序號（-1＝個人）：同團穿同色服裝、團體案子時整隊同步跳 */
+  troupe: number;
+}
+export interface TroupeView {
+  area: "idol" | "band";
+  chem: number;
+  /** 周邊授權中（場景裡的周邊攤與夾娃娃機亮燈） */
+  merch: boolean;
+  /** 團體案子進行中的成員數 */
+  working: number;
+  size: number;
 }
 
 export interface StageInput {
@@ -37,6 +48,7 @@ export interface StageInput {
   studios: number;
   /** 有待處理的事件 */
   event: boolean;
+  troupes: TroupeView[];
 }
 
 export function poseOf(a: TalentArtist, day: number): { zone: Zone; pose: Pose } {
@@ -52,13 +64,25 @@ export function poseOf(a: TalentArtist, day: number): { zone: Zone; pose: Pose }
 
 export function snapshotOf(v: GState, ctx: { day: number; minute: number }, eventPending: boolean): StageInput {
   const count: Record<Zone, number> = { practice: 0, stage: 0, studio: 0, lounge: 0 };
-  const artists = artistsOf(v)
+  const troupeList = troupesOf(v);
+  const troupeIdx = (id: string): number => troupeList.findIndex((g) => g.members.includes(id));
+  // 同團的人排在一起（先放進同一區時相鄰）
+  const ordered = [...artistsOf(v)].sort((a, b) => (troupeIdx(a.id) < 0 ? 99 : troupeIdx(a.id)) - (troupeIdx(b.id) < 0 ? 99 : troupeIdx(b.id)));
+  const artists = ordered
     .slice(0, MAX_ARTISTS)
     .map((a): ArtistView => {
       const p = poseOf(a, ctx.day);
-      return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6, poach: !!a.poach };
+      return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6, poach: !!a.poach, troupe: troupeIdx(a.id) };
     });
-  return { day: ctx.day, minute: ctx.minute, area: talentOf(v).area ?? null, artists, fans: artistsOf(v).reduce((s, a) => s + fansOf(a), 0), rooms: roomsOf(v), studios: studiosOf(v), event: eventPending };
+  return { day: ctx.day, minute: ctx.minute, area: talentOf(v).area ?? null, artists, fans: artistsOf(v).reduce((s, a) => s + fansOf(a), 0), rooms: roomsOf(v), studios: studiosOf(v), event: eventPending,
+    troupes: troupeList.map((g) => ({
+      area: g.area,
+      chem: g.chem,
+      merch: !!g.merch && g.merch.until > ctx.day,
+      size: g.members.length,
+      working: artistsOf(v).filter((a) => g.members.includes(a.id) && a.job && JOB_BY_ID[a.job.id]?.group).length,
+    })),
+  };
 }
 
 /** 人潮人數：粉絲數換算（每 1,500 粉絲一個點，最多 80）；舞台上沒人時只剩路人 */

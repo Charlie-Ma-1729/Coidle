@@ -1,13 +1,13 @@
 // 藝人經紀（talent）平衡掃描：不同規模（人數、練習室、錄音室）× 玩法（懶人自動排檔／勤勞自動排檔＋上課）× 報酬倍率 × 專攻，跑 2 年看日利潤與回本。
 // 純規則（talentDay），不跑整個商場。用法：npx tsx --tsconfig tsconfig.json server/src/bots/talentsweep.ts [singer|voice]
-import { SPECS, TALENT, artistsOf, talentDay, ventureRevMult, canLesson, type GState, type Specialty, type TalentArtist, type TalentDeep } from "@coidle/shared";
-import { askOf, candOf, poolOf } from "../../../shared/src/game/talent/pool";
+import { SPECS, TALENT, artistsOf, isGroupArea, talentDay, troupesOf, ventureRevMult, canLesson, type GState, type Specialty, type TalentArtist, type TalentDeep } from "@coidle/shared";
+import { askOf, balanceOf, candOf, nextGroupId, poolOf } from "../../../shared/src/game/talent/pool";
 
 const START = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
 const DAYS = 720;
 const SEED = 20270401;
 
-interface Plan { name: string; n: number; rooms: number; studios: number; tier: 1 | 2 | 3; fee: number; diligent: boolean; split?: boolean }
+interface Plan { name: string; n: number; rooms: number; studios: number; tier: 1 | 2 | 3; fee: number; diligent: boolean; split?: boolean; merchShops?: number }
 
 function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: number; payback: number; pop: number; busy: number; day720: number } {
   const spec = SPECS.talent!;
@@ -15,6 +15,22 @@ function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: numbe
   const t = v.deep!.talent as TalentDeep;
   let upfront = spec.cost + p.rooms * spec.assets[0]!.cost + p.studios * spec.assets[1]!.cost;
   const taken = new Set<string>();
+  const grp = isGroupArea(area);
+  // 團體領域：新進的人湊成 3–5 人一團（每團最多 4 人），付成立費
+  const regroup = (day: number): number => {
+    if (!grp) return 0;
+    let paid = 0;
+    const loose = artistsOf(v).filter((a) => a.area === area && !troupesOf(v).some((g) => g.members.includes(a.id)));
+    while (loose.length >= TALENT.groupMin) {
+      const take = loose.length >= TALENT.groupMin + 4 ? 4 : Math.min(loose.length, TALENT.groupMax);
+      const members = loose.splice(0, take).map((a) => a.id);
+      const gid = nextGroupId(area as "idol" | "band", new Set(troupesOf(v).map((g) => g.id)), SEED, troupesOf(v).length);
+      if (!gid) break;
+      (t.troupes ??= []).push({ id: gid, area: area as "idol" | "band", members, since: day, chem: 25, bal: balanceOf(area as "idol" | "band", members) });
+      paid += TALENT.groupFee;
+    }
+    return paid;
+  };
   const hire = (day: number): number => {
     let paid = 0;
     const second: Specialty = area === "singer" ? "voice" : "singer";
@@ -30,6 +46,7 @@ function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: numbe
     return paid;
   };
   upfront += hire(START);
+  upfront += regroup(START);
   const years = [0, 0];
   let cum = -upfront;
   let payback = -1;
@@ -42,17 +59,19 @@ function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: numbe
     let spend = 0;
     for (const a of artistsOf(v)) if (a.end - day <= 30 && a.end - day > 0) { spend += askOf(a.pop, a.pot) * TALENT.renewMult; a.end += TALENT.contractDays; }
     spend += hire(day);
+    spend += regroup(day);
+    for (const g of troupesOf(v)) if (g.chem >= 25 && (!g.merch || g.merch.until <= day)) { g.merch = { until: day + TALENT.merchDays }; spend += TALENT.merchFee; }
     for (const a of artistsOf(v)) if (a.poach) { spend += askOf(a.pop, a.pot) * TALENT.counterFee * a.poach.raise; delete a.poach; a.loyalty = Math.min(100, a.loyalty + 15); }
     if (p.diligent) {
       for (const a of artistsOf(v)) {
         if (canLesson(v, a, day) === null && a.skill < a.pot - 6 && a.stamina > 55) {
-          const kind = (a.area === "singer") ? "vocal" : "acting";
+          const kind = a.area === "voice" ? "acting" : "vocal";
           a.lesson = { kind, until: day + TALENT.lessonDays };
           spend += TALENT.lessonFee[kind];
         }
       }
     }
-    const r = talentDay(v, { day, shops: 20, level: 8, groups: 5000 }, SEED);
+    const r = talentDay(v, { day, shops: 20, level: 8, groups: 5000, merchShops: p.merchShops ?? 2 }, SEED);
     const net = r.revenue * ventureRevMult("talent") - r.cost - spend;
     years[Math.floor(i / 360)]! += net;
     cum += net;
@@ -63,7 +82,7 @@ function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: numbe
   return { upfront, y1: years[0]!, y2: years[1]!, payback, pop: popSum / (DAYS - 360), busy: busySum / (DAYS - 360), day720: last };
 }
 
-const areas: Specialty[] = process.argv[2] ? [process.argv[2] as Specialty] : ["singer", "voice"];
+const areas: Specialty[] = process.argv[2] ? [process.argv[2] as Specialty] : ["singer", "voice", "idol", "band"];
 const plans: Plan[] = [];
 for (const diligent of [false, true]) {
   plans.push({ name: "極小 3人/1室/1錄(新人)", n: 3, rooms: 1, studios: 1, tier: 1, fee: 1.0, diligent });

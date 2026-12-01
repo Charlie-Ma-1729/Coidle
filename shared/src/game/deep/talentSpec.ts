@@ -8,7 +8,7 @@ export const TALENT_SPEC: VentureSpec = {
   kind: "talent",
   name: "藝人經紀事務所",
   icon: "🎤",
-  blurb: "簽下歌手或聲優，用課程把素質養成實力，排檔接現場、錄音與通告賺錢。人氣、體力、士氣、忠誠四個數值要一起顧：衝太兇會倒下、士氣低會被挖角。先選一個專攻領域，之後才有第二專攻。",
+  blurb: "簽下歌手、聲優、偶像或樂團，用課程把素質養成實力，排檔接現場、錄音與通告賺錢。人氣、體力、士氣、忠誠四個數值要一起顧：衝太兇會倒下、士氣低會被挖角。先選一個專攻領域，之後才有第二專攻。",
   cost: TALENT.openCost,
   minLevel: TALENT.minLevel,
   assets: [
@@ -19,6 +19,8 @@ export const TALENT_SPEC: VentureSpec = {
   lines: [
     { id: "singer", name: "歌手" },
     { id: "voice", name: "聲優" },
+    { id: "idol", name: "偶像" },
+    { id: "band", name: "樂團" },
   ],
   metrics: [
     { id: "roster", label: "所屬藝人", fmt: "int" },
@@ -28,6 +30,7 @@ export const TALENT_SPEC: VentureSpec = {
     { id: "busy", label: "接案率", fmt: "pct" },
     { id: "payroll", label: "藝人底薪（日）", fmt: "yen" },
     { id: "fans", label: "粉絲數", fmt: "int" },
+    { id: "royalty", label: "周邊授權金（日）", fmt: "yen" },
     { id: "gigs", label: "累計完成案件", fmt: "int" },
   ],
   eventPct: 6,
@@ -89,6 +92,7 @@ export const TALENT_SPEC: VentureSpec = {
     "合約 360 天，到期不續就離開；續約要談判（出價高、忠誠與士氣高比較容易），費用約簽約金的 8 成。",
     "他社會寄挖角邀約（人氣 35 以上、忠誠低更容易）：3 天內花慰留金留人；忠誠 75 以上的藝人自己會拒絕。",
     `畢業：人氣 ${TALENT.gradPop}、完成 ${TALENT.gradDone} 案以上的藝人可以風光畢業，畢業生越多，徵選越便宜、候選人越好。`,
+    `偶像與樂團可以組團（商場 Lv${TALENT.groupMinLevel}、${TALENT.groupMin}–${TALENT.groupMax} 人）：團體案子全員同時開案、報酬吃默契與編成平衡（偶像要有中心位、樂團要有主唱與鼓手）；團體有默契後可簽周邊授權，商場有夾娃娃機或動漫周邊店還有加成。`,
     `商場 Lv${TALENT.secondMinLevel} 起可以開第二專攻槽；兩個領域都有藝人時，沒專攻的那邊單價打 94 折、再收 2.5% 管理費，專精度也會分散。`,
   ],
 };

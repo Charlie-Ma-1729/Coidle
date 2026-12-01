@@ -42,7 +42,7 @@ describe("藝人經紀：開辦、專攻、徵選、簽約", () => {
     let s = base();
     expect(v(s).assets.rehearsal).toBe(1);
     expect(fails(s, actCmd("audition", { tier: 1 }))).toMatch(/先選專攻/);
-    expect(fails(s, actCmd("setSpecialty", { area: "idol" }))).toMatch(/歌手或聲優/);
+    expect(fails(s, actCmd("setSpecialty", { area: "comedian" }))).toMatch(/沒有這個專攻領域/);
     s = act(s, "setSpecialty", { area: "voice" });
     expect(talentOf(v(s)).area).toBe("voice");
   });

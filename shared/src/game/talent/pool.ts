@@ -1,13 +1,23 @@
 // 藝人名冊的執行期查詢：從 roster.data.json 取人、徵選抽人、決定初始數值。不從 shared 的 index 匯出（檔案大，
 // server 與 client 的藝人畫面各自用相對路徑 import，client 走動態載入）。名冊只有「這個人是誰」，數值全由這裡決定且決定性。
 import { vScale } from "../economy";
-import { tHash, tStrHash, TALENT, type Specialty, type TalentCand } from "../deep/talentRules";
+import { tHash, tStrHash, troupeBalance, SPECIALTIES, TALENT, type Specialty, type TalentCand } from "../deep/talentRules";
 import data from "./roster.data.json";
-import { TALENT_AREA_SPEC, type RosterFile, type Talent } from "./rosterSpec";
+import { TALENT_AREA_SPEC, type RosterFile, type Talent, type TalentGroup } from "./rosterSpec";
 
 const ROSTER = data as unknown as RosterFile;
 export const TALENT_BY_ID: Record<string, Talent> = Object.fromEntries(ROSTER.talents.map((t) => [t.id, t]));
 export const talentById = (id: string): Talent | undefined => TALENT_BY_ID[id];
+export const GROUP_BY_ID: Record<string, TalentGroup> = Object.fromEntries(ROSTER.groups.map((g) => [g.id, g]));
+export const groupById = (id: string): TalentGroup | undefined => GROUP_BY_ID[id];
+export const groupPoolOf = (area: "idol" | "band"): TalentGroup[] => ROSTER.groups.filter((g) => g.area === area);
+/** 團體的編成平衡（成員名冊特質） */
+export const balanceOf = (area: "idol" | "band", ids: string[]): number => troupeBalance(area, ids.map((id) => TALENT_BY_ID[id]?.traits ?? []));
+/** 下一個沒被用過的團名（決定性：種子與已有團體數） */
+export function nextGroupId(area: "idol" | "band", used: ReadonlySet<string>, seed: number, seq: number): string | undefined {
+  const free = groupPoolOf(area).filter((g) => !used.has(g.id));
+  return free.length ? free[tHash(seed ^ seq, 4242 + seq) % free.length]!.id : undefined;
+}
 export const poolOf = (area: Specialty): Talent[] => ROSTER.talents.filter((t) => t.area === area);
 /** 特質的繁中標籤（畫面用） */
 export const traitLabels = (t: Talent): string[] => t.traits.map((id) => TALENT_AREA_SPEC[t.area].tags.find((x) => x.id === id)?.label ?? id);
@@ -28,7 +38,7 @@ export const askOf = (pop: number, pot: number): number => Math.round((vScale(15
 /** 一位候選人的數值：同一個人、同一等級永遠一樣（不隨日期變），所以簽約前後看到的是同一個人 */
 export function candOf(id: string, tier: 1 | 2 | 3): TalentCand | undefined {
   const t = TALENT_BY_ID[id];
-  if (!t || (t.area !== "singer" && t.area !== "voice")) return undefined;
+  if (!t || !(SPECIALTIES as readonly string[]).includes(t.area)) return undefined;
   const u = (k: number): number => tHash(tStrHash(id), k * 977 + tier) / 4294967296;
   const R = TIER[tier];
   let pop = R.pop[0] + u(1) * (R.pop[1] - R.pop[0]) + (AGE_POP[t.ageBand] ?? 0);
@@ -43,11 +53,13 @@ export function candOf(id: string, tier: 1 | 2 | 3): TalentCand | undefined {
     pop += 8;
     skill -= 6;
   }
+  if (t.traits.includes("center") || t.traits.includes("visual")) pop += 4;
+  if (t.traits.includes("technical") || t.traits.includes("composer")) skill += 4;
   if (t.traits.includes("live") || t.traits.includes("powerhouse") || t.traits.includes("multivoice") || t.traits.includes("lead")) skill += 4;
   pop = clamp(Math.round(pop), 1, 80);
   pot = clamp(Math.round(pot), 30, 98);
   skill = clamp(Math.round(skill), 3, pot);
-  return { id, area: t.area, tier, pop, skill, pot, ask: askOf(pop, pot) };
+  return { id, area: t.area as Specialty, tier, pop, skill, pot, ask: askOf(pop, pot) };
 }
 
 /** 徵選：從專攻領域抽 count 位（排除已簽約與目前候選），決定性（seed、日期、流水號） */

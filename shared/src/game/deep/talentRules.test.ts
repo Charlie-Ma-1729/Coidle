@@ -84,7 +84,8 @@ describe("藝人名冊", () => {
   });
   it("同一個人同一等級數值固定；高等級平均更好；實力不超過素質", () => {
     expect(candOf("voice-010", 2)).toEqual(candOf("voice-010", 2));
-    expect(candOf("idol-001", 1)).toBeUndefined();
+    expect(candOf("idol-001", 1)?.area).toBe("idol");
+    expect(candOf("comedian-001", 1)).toBeUndefined();
     const avg = (tier: 1 | 2 | 3) => poolOf("voice").reduce((s, t) => s + candOf(t.id, tier)!.pop, 0) / 100;
     expect(avg(3)).toBeGreaterThan(avg(2));
     expect(avg(2)).toBeGreaterThan(avg(1));

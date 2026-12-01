@@ -1,10 +1,10 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { JOBS, LESSONS, NPC_AGENCIES, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
-import { askOf, talentById, traitLabels } from "../../../../shared/src/game/talent/pool";
+import { askOf, balanceOf, groupById, talentById, traitLabels } from "../../../../shared/src/game/talent/pool";
 import type { DeepSceneProps } from "./index";
 import { TalentStageView } from "./TalentStageView";
 import { snapshotOf } from "./TalentStage.sim";
@@ -14,6 +14,8 @@ const PLAN_NAME: Record<TalentPlan, string> = { rest: "休養", normal: "一般"
 const AREA_NOTE: Record<Specialty, string> = {
   singer: "現場、專輯與音樂祭：案子短、報酬高、體力消耗大；夏祭與年末最忙。",
   voice: "廣播劇、遊戲、外語配音與新番動畫：案子偏長、要錄音室，穩定但起步慢。",
+  idol: "握手會、綜藝通告與團體公演：組成團體（3–5 人）才有大型演唱會與單曲發行；默契與編成平衡決定團體案子的報酬，還能簽周邊授權。",
+  band: "錄音室樂手、廣告歌與團體演出（Live House、音樂祭、全國巡迴）：樂團要有主唱與鼓手；團體案子高報酬、默契是關鍵。",
 };
 
 function stateText(a: TalentArtist, day: number): string {
@@ -42,6 +44,9 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
   const roomAsset = spec.assets.find((a) => a.id === "rehearsal")!;
   const studioAsset = spec.assets.find((a) => a.id === "studio")!;
   const [pickArea, setPickArea] = useState<Specialty>(area ?? "singer");
+  const [pickMembers, setPickMembers] = useState<string[]>([]);
+  const troupes = troupesOf(v);
+  const hasGroupArea = areasOf(t).some(isGroupArea);
   const fans = artists.reduce((n, a) => n + fansOf(a), 0);
 
   return (
@@ -102,7 +107,9 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
                 <div key={a.id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 8 }}>
                   <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                     <span>
-                      <b>{tl?.name ?? a.id}</b> <span class="small dim">{tl ? `${traitLabels(tl).join("・")}　${tl.birthplace}` : ""}</span>
+                      <b>{tl?.name ?? a.id}</b>
+                      {troupeOfArtist(v, a.id) && <Chip tone="pink">{`🎼 ${groupById(troupeOfArtist(v, a.id)!.id)?.name ?? ""}`}</Chip>}{" "}
+                      <span class="small dim">{tl ? `${traitLabels(tl).join("・")}　${tl.birthplace}` : ""}</span>
                     </span>
                     <Chip tone={left <= 60 ? "amber" : "dim"}>{`合約剩 ${Math.max(0, left)} 天`}</Chip>
                   </div>
@@ -125,7 +132,7 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
                   )}
                   <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
                     {!busy &&
-                      jobsOf(a.area).map((j) => {
+                      jobsOf(a.area).filter((j) => !j.group).map((j) => {
                         const why = jobBlocker(v, a, j, day);
                         return (
                           <Btn key={j.id} small kind="primary" disabled={!!why} title={why ?? `${j.hint}（${j.days} 天）`} onClick={() => act("book", { id: a.id, job: j.id }, `已排「${j.name}」`)}>
@@ -174,6 +181,92 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
                 </div>
               );
             })}
+          </div>
+        </Card>
+      )}
+
+      {area && hasGroupArea && (
+        <Card title="🎼 團體" right={<Chip tone="dim">{`${troupes.length} 個團體`}</Chip>}>
+          <div class="stack">
+            {troupes.map((g) => {
+              const gi = groupById(g.id);
+              const jobs = jobsOf(g.area).filter((j) => j.group);
+              const merchOn = !!g.merch && g.merch.until > day;
+              const ms = artists.filter((a) => g.members.includes(a.id));
+              const doing = ms.find((a) => a.job && JOB_BY_ID[a.job.id]?.group)?.job;
+              return (
+                <div key={g.id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 8 }}>
+                  <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <span>
+                      <b>{gi?.name ?? g.id}</b> <span class="small dim">{SPECIALTY_NAME[g.area]}・{g.members.length} 人・成立 {Math.max(0, day - g.since)} 天・完成 {g.done ?? 0} 案</span>
+                    </span>
+                    <Chip tone={merchOn ? "amber" : "dim"}>{merchOn ? `🧸 周邊授權中（剩 ${g.merch!.until - day} 天）` : "未授權周邊"}</Chip>
+                  </div>
+                  {gi && <p class="small dim">{gi.concept}</p>}
+                  <p class="small">成員：{ms.map((a) => talentById(a.id)?.name ?? a.id).join("、")}</p>
+                  <div class="kv-grid">
+                    <Meter label="默契" value={g.chem} hint={g.chem.toFixed(0)} tone="pink" />
+                    <Meter label="編成平衡" value={g.bal * 100} hint={`${Math.round(g.bal * 100)}%`} tone="cyan" />
+                  </div>
+                  <p class="small dim">
+                    團體案子報酬 ×{groupMult(g).toFixed(2)}（默契與編成加成）　
+                    {merchOn ? `周邊授權金約 ${money(Math.round(merchRoyalty(g, artists, s.shops.filter((x) => x.category === "claw" || x.category === "anime_goods").length, day)))}／日` : "簽周邊授權後，每日依成員粉絲數與默契入帳；商場有夾娃娃機或動漫周邊店還有加成"}
+                  </p>
+                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                    {doing ? (
+                      <Chip tone="pink">{`${JOB_BY_ID[doing.id]?.icon ?? ""} ${JOB_BY_ID[doing.id]?.name ?? doing.id}（剩 ${Math.max(0, doing.due - day)} 天）`}</Chip>
+                    ) : (
+                      jobs.map((j) => {
+                        const why = groupBlocker(v, g, j, day);
+                        return (
+                          <Btn key={j.id} small kind="primary" disabled={!!why} title={why ?? `${j.hint}（${j.days} 天）`} onClick={() => act("bookGroup", { id: g.id, job: j.id }, `已排團體案子「${j.name}」`)}>
+                            {j.icon} {j.name}
+                          </Btn>
+                        );
+                      })
+                    )}
+                    <Btn small kind={merchOn ? "ghost" : "primary"} disabled={merchOn || g.chem < 25} title={g.chem < 25 ? "默契 25 以上才有廠商願意簽" : "一期 30 天；授權金依粉絲數、默契與商場周邊店鋪"} onClick={() => act("licenseMerch", { id: g.id }, "周邊聯名開賣")}>
+                      🧸 周邊授權 {money(TALENT.merchFee)}
+                    </Btn>
+                    <Btn small kind="danger" disabled={!!doing} onClick={() => act("disbandGroup", { id: g.id }, "團體已解散")}>
+                      解散
+                    </Btn>
+                  </div>
+                </div>
+              );
+            })}
+            {(() => {
+              const free = artists.filter((a) => isGroupArea(a.area) && !troupeOfArtist(v, a.id));
+              const sel = pickMembers.filter((id) => free.some((a) => a.id === id));
+              const selArea = free.find((a) => a.id === sel[0])?.area;
+              const bal = selArea && isGroupArea(selArea) && sel.length >= 2 ? balanceOf(selArea as "idol" | "band", sel) : null;
+              const why = s.level < TALENT.groupMinLevel ? `商場 Lv${TALENT.groupMinLevel} 才能組團` : sel.length < TALENT.groupMin || sel.length > TALENT.groupMax ? `選 ${TALENT.groupMin}–${TALENT.groupMax} 位同領域成員` : null;
+              return (
+                <div class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 8 }}>
+                  <p class="small">
+                    <b>成立新團體</b>：勾選 {TALENT.groupMin}–{TALENT.groupMax} 位同領域的偶像／樂手。偶像要有「中心位」、樂團要有「主唱」與「鼓手」，編成才完整。
+                  </p>
+                  {free.length === 0 && <p class="small dim">沒有可組團的藝人（先簽偶像或樂手）。</p>}
+                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                    {free.map((a) => {
+                      const on = sel.includes(a.id);
+                      const diff = !!selArea && selArea !== a.area;
+                      return (
+                        <Btn key={a.id} small kind={on ? "primary" : "ghost"} disabled={diff} onClick={() => setPickMembers(on ? sel.filter((x) => x !== a.id) : [...sel, a.id])}>
+                          {on ? "✔ " : ""}{talentById(a.id)?.name ?? a.id}（{traitLabels(talentById(a.id)!).slice(0, 2).join("・")}）
+                        </Btn>
+                      );
+                    })}
+                  </div>
+                  <div class="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    <Btn small kind="primary" disabled={!!why} title={why ?? ""} onClick={() => { act("formGroup", { ids: sel }, "團體成立了！"); setPickMembers([]); }}>
+                      {why ?? `成立團體 ${money(TALENT.groupFee)}`}
+                    </Btn>
+                    {bal !== null && <Chip tone={bal >= 0.8 ? "green" : "amber"}>{`編成平衡 ${Math.round(bal * 100)}%`}</Chip>}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </Card>
       )}
@@ -283,6 +376,7 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
                 </b>
                 　{j.days} 天・每日 {money(j.perDay)}（再乘人氣與品質）・人氣 ≥ {j.minPop}・實力 ≥ {j.minSkill}・體力 −{j.drain}／天{j.studio ? "・要錄音室" : ""}
                 {j.months ? `・${j.months.join("／")} 月開案` : ""}
+                {j.group ? "・團體案子" : ""}
                 <span class="dim">　{j.hint}</span>
               </p>
             ))}

@@ -44,4 +44,14 @@ describe("藝人場景：快照", () => {
     expect(daylight(12 * 60)).toBe(1);
     expect(daylight(2 * 60)).toBeLessThan(0.1);
   });
+  it("團體：成員排在一起、帶團體序號；周邊授權期內場景亮周邊攤", () => {
+    const v = mk([A("idol-001", { area: "idol" }), A("singer-001"), A("idol-002", { area: "idol" }), A("idol-003", { area: "idol" })]);
+    (v.deep!.talent as { troupes?: unknown }).troupes = [{ id: "grp-idol-01", area: "idol", members: ["idol-001", "idol-002", "idol-003"], since: DAY, chem: 60, bal: 1, merch: { until: DAY + 5 } }];
+    const snap = snapshotOf(v, { day: DAY, minute: 600 }, false);
+    expect(snap.artists.map((a) => a.troupe)).toEqual([0, 0, 0, -1]);
+    expect(snap.troupes).toHaveLength(1);
+    expect(snap.troupes[0]!.merch).toBe(true);
+    expect(snap.troupes[0]!.size).toBe(3);
+    expect(snapshotOf(v, { day: DAY + 9, minute: 600 }, false).troupes[0]!.merch).toBe(false);
+  });
 });
