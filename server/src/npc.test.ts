@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { COMPETE_MAX_PER_DAY, COMPETE_NEWBIE_MS, NPC_MALLS, WORLD_EPOCH_MS, internalKey, npcEntry, publicKey, type MallState } from "@coidle/shared";
+import { COMPETE_MAX_PER_DAY, COMPETE_NEWBIE_MS, NPC_BUZZ, NPC_MALLS, WORLD_EPOCH_MS, internalKey, npcEntry, publicKey, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { NPC_BASE_P } from "./world/npcActor";
 import { calm, overseerLogin } from "./testutil";
@@ -113,7 +113,10 @@ describe("Overseer adjustments to NPC malls", () => {
     expect(e.level).toBe(Math.min(8, npcEntry(def, clock.t, { scoreMult: 1.2 }).level + 2));
     expect(e.score).toBeGreaterThan(base.score);
     expect(e.revenue30).toBeGreaterThan(base.revenue30);
-    expect(e.localRep).toBeCloseTo(npcEntry(def, clock.t, { scoreMult: 1.2, repDelta: 5 }).localRep, 1);
+    // 旗下集團近期得標有 0 ~ NPC_BUZZ.cap 的名聲加成（D1 後續）
+    const expectRep = npcEntry(def, clock.t, { scoreMult: 1.2, repDelta: 5 }).localRep;
+    expect(e.localRep).toBeGreaterThanOrEqual(expectRep - 0.05);
+    expect(e.localRep).toBeLessThanOrEqual(expectRep + NPC_BUZZ.cap + 0.05);
     expect(a.service.world.view().entries.some((x) => x.name === "新機場商城")).toBe(true);
 
     a.service.world.npc.set("airport", { hidden: true });

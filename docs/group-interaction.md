@@ -220,4 +220,5 @@
 - **業界公會**（`shared/src/game/guild.ts`、`GuildCard.tsx`、`/api/malls/:id/world/guild*`）：`GroupState.guild`（可選欄位）自願加入，同意公開集團名、事業名與近 7 日平均日利潤；伺服器讀已存狀態（不替他人補時鐘）排行前 10。**純展示，沒有加成、沒有獎金、不新增資金路徑**；共同採購與業界意見投票沒做。
 - 測試：`election.test.ts`、`tenderRivals.test.ts`、`groupDeals.test.ts`、`guild.test.ts`。
 - **截圖**（`docs/venture-estate-rail-shots/`，sandbox 商場＋事業實驗室 60 天、桌面寬度）：`group-election-card.jpg`（選舉日程）、`group-crossgroup-card.jpg`（🤝 集團間往來＋業界公會，sandbox 不在世界內，公會「加入」鈕是停用的）、`group-guild-card.jpg`（業界公會）、`tender-rival-row.jpg`（標案卡「🥊 其他玩家集團也投了這份標案」那一行；對手資料是直接寫進測試商場狀態的假資料）。這幾張都是報表卡，沒有 Pixi 場景。
-- **還沒做**：NPC 得標與旗下商場名聲的輕微連動；公會共同採購／意見投票。
+- **NPC 得標連動名聲（已做）**：`npcGroupBuzz(day)`（`shared/src/game/tender/npc.ts`）＝近 60 天每得標一件，旗下商場「在地名聲」+0.4、上限 +3；純函式，`NpcService` 同一遊戲日只算一次。**只動 localRep 顯示，不動綜合分數與營收**，不影響 NPC 壓過玩家的平衡。測試：`npc.test.ts`。
+- **還沒做**：公會共同採購／意見投票。

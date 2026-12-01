@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { KIND_SECTORS, SPECIALIST, TENDER, TENDER_KINDS, announcedOn, isHome, isSpecialist, sectorOfGroup, PORTFOLIO, rivalPool } from "./index";
 import { entitiesOfKind } from "../world/entities";
-import { industryBoard, industryFeed, npcResultOf } from "./npc";
+import { NPC_BUZZ, industryBoard, industryFeed, npcBuzzOf, npcGroupBuzz, npcResultOf } from "./npc";
 
 const D0 = 20_000;
 
@@ -84,5 +84,25 @@ describe("業界動態與得標排行（D1）", () => {
     const wins = board.reduce((a, b) => a + b.wins, 0);
     const home = board.reduce((a, b) => a + b.home, 0);
     expect(home / wins).toBeGreaterThan(0.4);
+  });
+});
+
+describe("NPC 得標與旗下商場名聲（D1 後續）", () => {
+  it("加成＝得標件數×係數、有上限、決定性", () => {
+    expect(npcBuzzOf(0)).toBe(0);
+    expect(npcBuzzOf(2)).toBeCloseTo(0.8);
+    expect(npcBuzzOf(1000)).toBe(NPC_BUZZ.cap);
+    const day = D0 + 300;
+    const a = npcGroupBuzz(day);
+    expect([...npcGroupBuzz(day)]).toEqual([...a]);
+    for (const b of a.values()) {
+      expect(b).toBeGreaterThan(0);
+      expect(b).toBeLessThanOrEqual(NPC_BUZZ.cap);
+    }
+  });
+  it("只有近期有得標的集團有加成，且與排行的件數對得起來", () => {
+    const day = D0 + 300;
+    const buzz = npcGroupBuzz(day);
+    for (const r of industryBoard(day, NPC_BUZZ.days)) expect(buzz.get(r.name) ?? 0).toBe(npcBuzzOf(r.wins));
   });
 });

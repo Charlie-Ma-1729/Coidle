@@ -44,6 +44,14 @@ export function npcResultOf(t: Tender): NpcResult | undefined {
   };
 }
 
+/** NPC 得標對旗下商場「在地名聲」的輕微加成：近 N 天每得標一件加 perWin、最多 cap（只動名聲顯示，不動綜合分數與營收） */
+export const NPC_BUZZ = { days: 60, perWin: 0.4, cap: 3 };
+export const npcBuzzOf = (wins: number): number => Math.min(NPC_BUZZ.cap, Math.round(wins * NPC_BUZZ.perWin * 10) / 10);
+/** 各 NPC 集團名 → 名聲加成（只列有加成的）；(種子, 日期) 的純函式 */
+export function npcGroupBuzz(day: number): Map<string, number> {
+  return new Map(industryBoard(day, NPC_BUZZ.days).map((r) => [r.name, npcBuzzOf(r.wins)] as const).filter(([, b]) => b > 0));
+}
+
 /** 截止日落在 [day-days+1, day] 的標案結果，新的在前 */
 export function industryFeed(day: number, days = 14, kind?: string): NpcResult[] {
   const out: NpcResult[] = [];

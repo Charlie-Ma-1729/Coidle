@@ -1,4 +1,4 @@
-import { NPC_BY_ID, npcEntries, npcEntry, type DirectoryEntry, type NpcOverride } from "@coidle/shared";
+import { NPC_BY_ID, dayOfTick, npcEntries, npcEntry, npcGroupBuzz, npcGroupName, type DirectoryEntry, type NpcOverride } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 
 // NPC 商場的設定：Overseer 的調整（覆寫）與自動出手的開關／頻率。
@@ -78,14 +78,27 @@ export class NpcService {
   /** 目前最頂尖真人商場的綜合分數（由 WorldService 提供）；NPC 以此為追趕目標 */
   pace: () => number = () => 0;
 
+  private buzzCache: { day: number; map: Map<string, number> } | null = null;
+  /** 旗下集團近期得標的名聲加成（同一遊戲日只算一次） */
+  private buzz(at: number): Map<string, number> {
+    const day = dayOfTick(this.repo.serverTick(at));
+    if (!this.buzzCache || this.buzzCache.day !== day) this.buzzCache = { day, map: npcGroupBuzz(day) };
+    return this.buzzCache.map;
+  }
+  private withBuzz(e: DirectoryEntry, at: number): DirectoryEntry {
+    const group = npcGroupName(e.key.replace(/^n:/, ""));
+    const b = group ? this.buzz(at).get(group) : undefined;
+    return b ? { ...e, localRep: Math.min(100, Math.round((e.localRep + b) * 10) / 10) } : e;
+  }
+
   entries(at = this.now()): DirectoryEntry[] {
-    return npcEntries(at, this.overrides(), this.pace());
+    return npcEntries(at, this.overrides(), this.pace()).map((e) => this.withBuzz(e, at));
   }
 
   /** 包含被隱藏的（管理畫面要看得到） */
   entryAny(npcId: string, at = this.now()): DirectoryEntry | null {
     const def = NPC_BY_ID[npcId];
-    return def ? npcEntry(def, at, this.overrides()[npcId], this.pace()) : null;
+    return def ? this.withBuzz(npcEntry(def, at, this.overrides()[npcId], this.pace()), at) : null;
   }
 
   isHidden(npcId: string): boolean {
