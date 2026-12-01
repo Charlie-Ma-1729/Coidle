@@ -1,5 +1,6 @@
 // 不動產（estate）平衡掃描：各種持有組合、租金倍率，跑 3 年看年報酬與回本。純規則（estateDay），不跑整個商場。
 // 用法：npx tsx --tsconfig tsconfig.json server/src/bots/estatesweep.ts
+import { ventureRevMult } from "@coidle/shared";
 import { buildCostOf, estateDay, lotCostOf, type EstateBuilding, type EstateDistrict, type EstateLot, type GState, type PrefId } from "@coidle/shared";
 
 const START = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000); // 2027-04-01
@@ -27,7 +28,7 @@ function simulate(p: Plan): { invest: number; y1: number; y2: number; y3: number
     const day = START + i;
     for (const l of lots) if (l.build && day >= l.build.due) { l.building = l.build.kind; l.since = day; delete l.build; }
     const r = estateDay(v, { day, shops: 20, level: 9, groups: 5000, railStations: p.rail });
-    const net = r.revenue - (r.cost - (r.noncash ?? 0));
+    const net = r.revenue * ventureRevMult("estate") - (r.cost - (r.noncash ?? 0));
     years[Math.floor(i / 360)]! += net;
     cum += net;
     if (payback < 0 && cum >= 0) payback = i;
