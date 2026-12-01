@@ -187,6 +187,10 @@ export const BOOKING_CLIENTS = ["あおぞら商事", "ひまわり製薬", "北
 /** 沒有品牌目錄的設施（停車場）用的虛構營運商 */
 export const PARKING_OPERATORS = ["ほしぞらパーキング", "ミナト駐車サービス", "ひなた時間貸し", "あさひパーク", "つむぎ時間貸し", "ブルーライン駐車場"];
 export const OFFER_MAX = 2;
+/** 設施招商的行情租金占基準營收的比例（2026-12：0.2 → 0.3），讓招商（不付固定成本、不用維護、不用顧）有明顯好處 */
+export const FACILITY_RENT_RATIO = 0.3;
+/** 營運商覺得租金＋抽成「不重」的上限（占它營收的比例） */
+export const FACILITY_BURDEN_OK = 0.42;
 
 /** 一座設施預設價格下、基準的一日營收（不含日曆／天氣需求）：招商租金的依據 */
 export function facilityBaselineRevenue(s: Pick<MallState, "facilities" | "level">, def: FacilityDef): number {

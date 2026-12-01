@@ -18,6 +18,8 @@ import {
   LOW_SAT_DAYS,
   MAINT_COOLDOWN_DAYS,
   CANDIDATE_TTL,
+  FACILITY_BURDEN_OK,
+  FACILITY_RENT_RATIO,
   OFFER_MAX,
   PARKING_OPERATORS,
   PARKING_POLICIES,
@@ -450,7 +452,7 @@ function makeOffer(s: MallState, def: FacilityDef, f: Facility, rng: ReturnType<
   }
   const base = facilityBaselineRevenue(s, def);
   if (base <= 0) return null;
-  const rent = Math.max(1000, Math.round((base * 0.2 * (1.1 - 0.3 * (fame / 100)) * (0.9 + 0.2 * rng.next())) / 100) * 100);
+  const rent = Math.max(1000, Math.round((base * FACILITY_RENT_RATIO * (1.1 - 0.3 * (fame / 100)) * (0.9 + 0.2 * rng.next())) / 100) * 100);
   return {
     id: `fo_${def.kind}_${s.tick}`, // 不動全域的 id 計數器（避免擾動其他系統的決定性）
     brand,
@@ -484,7 +486,7 @@ export function facilityDaily(s: MallState): void {
       const rev = f.today?.revenue ?? 0;
       const burden = rev > 0 ? (op.rent + op.commission * rev) / rev : 1;
       const env = ((s.localRep + s.touristHeat) / 2 - 50) * 0.2;
-      const target = clamp(55 - clamp((burden - 0.35) * 60, 0, 60) + env + techFx(s.tech.done).tenantSat, 0, 100);
+      const target = clamp(55 - clamp((burden - FACILITY_BURDEN_OK) * 60, 0, 60) + env + techFx(s.tech.done).tenantSat, 0, 100);
       op.satisfaction = Math.round((op.satisfaction * 0.8 + target * 0.2) * 10) / 10;
       op.lowDays = op.satisfaction < LOW_SAT ? op.lowDays + 1 : Math.max(0, op.lowDays - 1);
       fameIdx += (op.fame / 100) * 0.02;

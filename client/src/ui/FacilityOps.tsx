@@ -143,7 +143,7 @@ function OwnView({ d }: { d: FacilityDef }) {
 
       <div class="stack">
         <b class="small">招商（交給營運商經營）</b>
-        <p class="small dim">收租金與抽成，不用管價格與維護；賺得比自營少，但穩定。</p>
+        <p class="small dim">收租金與抽成（租金約基準營收的三成），不付設施固定成本、不用維護、不用管價格與排片；每天收入約是自營淨利的六七成，但穩定、省心。</p>
         {offers.length === 0 && <p class="small dim">目前沒有營運商來洽談；商場 Lv.3 起，營運商會不定期上門。</p>}
         {offers.map((o) => (
           <div class="tenant" key={o.id}>

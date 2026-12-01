@@ -69,7 +69,7 @@
 
 **自營 vs 招商**（每種設施都能二選一）：
 - 自營：自己定價、選政策、維護；收入進營收，成本進進貨與固定成本。
-- 招商：`Facility.ops.operator`（Tenant）。營運商不定期上門（`ops.offers`，最多 2 個、6 天有效；品牌用 `brands.generated.json` 既有的 cinema／hotel／capsule_hotel／bowling／conference／event_space，停車場用 `PARKING_OPERATORS`），簽約後每日收租金＋營收抽成（`commission`），不付設施固定成本、不用維護，但價格與政策鎖住。營運商營收不進我方營收，只收抽成（比照出租店）。滿意度太低（連 4 天 <30）提前退出，到期滿意度 ≥40 自動續約 60 天；提前解約付剩餘租金 30% 違約金。租金依基準營收 ×0.3 ×（知名度折扣）。
+- 招商：`Facility.ops.operator`（Tenant）。營運商不定期上門（`ops.offers`，最多 2 個、6 天有效；品牌用 `brands.generated.json` 既有的 cinema／hotel／capsule_hotel／bowling／conference／event_space，停車場用 `PARKING_OPERATORS`），簽約後每日收租金＋營收抽成（`commission`），不付設施固定成本、不用維護，但價格與政策鎖住。營運商營收不進我方營收，只收抽成（比照出租店）。滿意度太低（連 4 天 <30）提前退出，到期滿意度 ≥40 自動續約 60 天；提前解約付剩餘租金 30% 違約金。租金依基準營收 ×`FACILITY_RENT_RATIO`（2026-12 起 0.3，原程式是 0.2）×（知名度折扣 1.1−0.3×知名度）；抽成 5–8%；營運商覺得不重的上限 `FACILITY_BURDEN_OK`＝42%。
 - 洽談：邀約可還價一次（+10/20/30%，越想經營的營運商越可能答應，不答應就離開）；租約到期滿意的營運商會來談續約（`ops.renewal`，2 天內處理：照條件／要求加租 10%（滿意度 <65 會走人）／不續約），沒處理就自動照條件續約，不滿意直接離開。
 
 **各設施可調**：
