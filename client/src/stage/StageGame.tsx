@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SPEED_PRESETS, isPaused, presetOfSpeed } from "@coidle/shared";
 import { ClockBanner } from "../components/ClockBanner";
+import { SiteBanner } from "../components/SiteBanner";
 import { money } from "../format";
 import { AttentionCenter } from "../ui/AttentionCenter";
 import { hubBadges, tabBadges } from "../ui/attention";
@@ -270,6 +271,7 @@ function StageGameInner() {
           </div>
         )}
         <ClockBanner />
+        <SiteBanner />
       </div>
 
       <FloorSwitcher

@@ -5,6 +5,7 @@ import { Btn, Card, Empty, Field } from "../components/ui";
 import { AccountCard } from "../components/AccountCard";
 import { moneyShort } from "../format";
 import { errMsg, logout, myMalls, openMall, openPersonal, personalPage, refreshMe, refreshWealth, toast, user, wealth } from "../store";
+import { SitePicker } from "../components/SitePicker";
 import { PersonalHost } from "./Personal";
 import "../stage/stage.css";
 
@@ -17,6 +18,8 @@ export function Lobby() {
   const [code, setCode] = useState("");
   const [role, setRole] = useState<RoleId>("ops");
   const [pending, setPending] = useState(false);
+  const [station, setStation] = useState<{ id: string; name: string } | null>(null);
+  const [pickSite, setPickSite] = useState(false);
 
   const guard = async (fn: () => Promise<void>) => {
     setPending(true);
@@ -32,7 +35,7 @@ export function Lobby() {
   const create = (e: Event) => {
     e.preventDefault();
     return guard(async () => {
-      const { id } = await api.createMall(name.trim());
+      const { id } = await api.createMall(name.trim(), station?.id);
       await refreshMe();
       await openMall(id);
     });
@@ -101,6 +104,23 @@ export function Lobby() {
             <Field label="商場名稱">
               <input type="text" maxLength={30} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} required />
             </Field>
+            <Field label="所在車站" hint="只能開在 JR 站前；決定客群、天氣與租金。公告期內可以先不選，之後在商場裡選。">
+              <div class="row between">
+                <span>{station ? `${station.name} 站` : "尚未選擇"}</span>
+                <Btn small type="button" onClick={() => setPickSite(!pickSite)}>
+                  {pickSite ? "收起" : "選擇車站"}
+                </Btn>
+              </div>
+            </Field>
+            {pickSite && (
+              <SitePicker
+                selected={station?.id}
+                onPick={(st) => {
+                  setStation(st);
+                  setPickSite(false);
+                }}
+              />
+            )}
             <Btn kind="primary" type="submit" disabled={pending}>
               開幕！
             </Btn>

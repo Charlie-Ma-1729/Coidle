@@ -253,8 +253,11 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.post("/api/malls", async (req) => {
     const user = requireUser(req, repo, now());
     const name = str(body(req).name, "商場名稱", 1, 30);
+    const station = typeof body(req).station === "string" ? (body(req).station as string) : undefined;
+    if (user.role !== "overseer") service.siteAssertOpen(station);
     if (user.role !== "overseer") service.chargeFounding(user.id); // 第一座免費，之後要自己出資
     const { mallId, inviteCode } = service.createMall(user.id, name);
+    if (station && user.role !== "overseer") service.chooseSite(mallId, user.id, station);
     // Overseer 開的商場一律是獨立測試商場：不進名錄／排行／賽季，也不會變成世界裡一座沒人經營的真商場
     if (user.role === "overseer") {
       service.adminMakeSandbox(user.id, mallId);
@@ -539,6 +542,18 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const r = service.market.cancelOrder(user.id, id);
     audit.record({ id: user.id, name: user.username }, "stock.order.cancel", r.key, { order: id }, req.ip);
     return r;
+  });
+
+  // 商場位置（階段 7.5c）
+  app.get("/api/sites", async (req) => {
+    requireUser(req, repo, now());
+    return service.siteList();
+  });
+  app.post("/api/malls/:id/site", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireMember(req, mallId);
+    service.chooseSite(mallId, user.id, str(body(req).station, "車站", 1, 60));
+    return service.siteList();
   });
 
   app.post("/api/malls/:id/rename", async (req) => {

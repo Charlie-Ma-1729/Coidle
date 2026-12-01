@@ -664,6 +664,15 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (mall_id, target_key)
   );
   `,
+  // 商場位置（階段 7.5c）：每座非沙盒商場最多一個 JR 站；容量在交易內檢查
+  `
+  CREATE TABLE mall_sites (
+    mall_id INTEGER PRIMARY KEY,
+    station TEXT NOT NULL,
+    since INTEGER NOT NULL
+  );
+  CREATE INDEX idx_mall_sites_station ON mall_sites (station);
+  `,
 ];
 
 export function openDb(path: string): Db {

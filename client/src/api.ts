@@ -42,6 +42,31 @@ import type {
   SpeedId,
 } from "@coidle/shared";
 
+export interface SiteStation {
+  id: string;
+  name: string;
+  pref: string;
+  prefName: string;
+  type: string;
+  typeName: string;
+  tier: string;
+  tierName: string;
+  metro: string;
+  metroName: string;
+  zone?: string;
+  zoneName: string;
+  coastal: boolean;
+  capacity: number;
+  used: number;
+  traffic: number;
+}
+export interface SiteList {
+  launchMs: number;
+  deadlineMs: number;
+  required: boolean;
+  stations: SiteStation[];
+}
+
 export interface ClockPatch {
   speed?: SpeedId;
   paused?: boolean;
@@ -118,7 +143,9 @@ export const api = {
   login: (username: string, password: string) => request<{ ok: true }>("POST", "/api/auth/login", { username, password }),
   overseerLogin: (key: string) => request<{ ok: true }>("POST", "/api/auth/overseer", { key }),
   logout: () => request<{ ok: true }>("POST", "/api/auth/logout", {}),
-  createMall: (name: string) => request<{ id: number; inviteCode: string }>("POST", "/api/malls", { name }),
+  createMall: (name: string, station?: string) => request<{ id: number; inviteCode: string }>("POST", "/api/malls", { name, station }),
+  sites: () => request<SiteList>("GET", "/api/sites"),
+  chooseSite: (id: number, station: string) => request<SiteList>("POST", `/api/malls/${id}/site`, { station }),
   joinMall: (code: string, role?: RoleId) => request<{ id: number }>("POST", "/api/malls/join", { code, role }),
   world: () => request<WorldView>("GET", "/api/world"),
   alliances: (id: number) => request<{ alliances: AllianceView[]; related?: string[] }>("GET", `/api/malls/${id}/world/alliances`),

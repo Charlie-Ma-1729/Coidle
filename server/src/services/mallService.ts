@@ -131,6 +131,20 @@ import {
   type IpoFacts,
   guildScore,
   rankGuild,
+  SITE_ANNOUNCE_MS,
+  SITE_TRIAL_STATION,
+  STATIONS,
+  SITE_TIER,
+  autoPickStation,
+  npcOccupancy,
+  stationById,
+  stationCapacity,
+  stationZone,
+  SITE_ZONES,
+  STATION_TYPE_NAME,
+  STATION_TIER_NAME,
+  METRO_NAME,
+  prefName,
 } from "@coidle/shared";
 import { newInviteCode } from "../auth/password";
 import { ensureWorldSalt } from "../sim/deep/salt";
@@ -931,6 +945,102 @@ export class MallService {
     this.repo.renameMall(mallId, name);
     this.refreshDirectory(mallId, this.load(mallId), this.now(), true);
     this.announceMembers(mallId);
+  }
+
+  // ── 商場位置（階段 7.5c）
+  /** 上線（公告期起點）：第一次被問到時記下，之後不變 */
+  siteLaunchMs(): number {
+    const v = this.repo.getMeta("site_launch_ms");
+    if (v) return Number(v);
+    const n = this.now();
+    this.repo.setMeta("site_launch_ms", String(n));
+    return n;
+  }
+  /** 公告期已過：之後新商場必須選站，沒選站的舊商場會被自動分配 */
+  siteRequired(): boolean {
+    return this.now() >= this.siteLaunchMs() + SITE_ANNOUNCE_MS;
+  }
+  /** 各站使用數（真人商場＋NPC） */
+  private siteUsed(): Record<string, number> {
+    const used = { ...this.repo.siteCounts() };
+    for (const [k, n] of Object.entries(npcOccupancy())) used[k] = (used[k] ?? 0) + n;
+    return used;
+  }
+  /** 站清單（容量、使用數、站型、氣候區）；給選站畫面 */
+  siteList(): { launchMs: number; deadlineMs: number; required: boolean; stations: Record<string, unknown>[] } {
+    const used = this.siteUsed();
+    const launchMs = this.siteLaunchMs();
+    return {
+      launchMs,
+      deadlineMs: launchMs + SITE_ANNOUNCE_MS,
+      required: this.siteRequired(),
+      stations: STATIONS.map((st) => {
+        const z = stationZone(st);
+        return {
+          id: st.id,
+          name: st.name,
+          pref: st.pref,
+          prefName: prefName(st.pref),
+          type: st.type,
+          typeName: STATION_TYPE_NAME[st.type],
+          tier: st.tier,
+          tierName: STATION_TIER_NAME[st.tier],
+          metro: st.metro,
+          metroName: METRO_NAME[st.metro],
+          zone: z,
+          zoneName: z ? SITE_ZONES[z].name : "",
+          coastal: st.coastal,
+          capacity: stationCapacity(st),
+          used: used[st.id] ?? 0,
+          traffic: SITE_TIER[st.tier].traffic,
+        };
+      }),
+    };
+  }
+  /** 指派位置（容量在資料庫交易內檢查）；已有位置要等搬遷功能（7.5d） */
+  chooseSite(mallId: number, userId: number, stationId: string): void {
+    this.assertAuthority(mallId, userId, "選擇商場位置");
+    if (this.repo.isSandbox(mallId)) throw new ServiceError(403, "測試商場使用固定的試用站");
+    const st = stationById(stationId);
+    if (!st) throw new ServiceError(400, "沒有這個車站");
+    if (this.repo.siteOf(mallId)) throw new ServiceError(409, "商場已經有位置了；搬遷還沒開放");
+    this.assignSite(mallId, st.id);
+  }
+  /** 開商場前先檢查：站存在、還有名額（沒給站時，公告期過後一律要選） */
+  siteAssertOpen(stationId: string | undefined): void {
+    if (stationId === undefined) {
+      if (this.siteRequired()) throw new ServiceError(400, "請先選擇商場所在的車站");
+      return;
+    }
+    const st = stationById(stationId);
+    if (!st) throw new ServiceError(400, "沒有這個車站");
+    if ((this.siteUsed()[st.id] ?? 0) >= stationCapacity(st)) throw new ServiceError(409, `${st.name}站的名額已滿`);
+  }
+  private assignSite(mallId: number, stationId: string): void {
+    const st = stationById(stationId)!;
+    const npcAt = npcOccupancy()[st.id] ?? 0;
+    const since = this.sync(mallId).tick;
+    if (!this.repo.claimSite(mallId, st.id, since, stationCapacity(st), npcAt)) throw new ServiceError(409, `${st.name}站的名額已滿`);
+    this.mutate(mallId, (s) => {
+      s.site = { station: st.id, since };
+    });
+    this.refreshDirectory(mallId, this.load(mallId), this.now(), true);
+  }
+  /** 排程：沙盒補試用站；公告期過了就替還沒選的商場自動分配 */
+  private siteTick(): void {
+    for (const id of this.repo.sandboxIds()) {
+      if (!this.load(id).site) this.mutate(id, (s) => void (s.site = { station: SITE_TRIAL_STATION, since: s.tick }));
+    }
+    if (!this.siteRequired()) return;
+    for (const id of this.repo.mallsWithoutSite()) {
+      const pick = autoPickStation(id, this.siteUsed());
+      if (!pick) continue;
+      try {
+        this.assignSite(id, pick);
+      } catch (e) {
+        console.error(`site auto-assign failed for mall ${id}`, e);
+      }
+    }
   }
 
   /** 刪除帳號：自己是唯一成員的商場一併解散；還有別人的商場要先轉讓 */
@@ -2150,6 +2260,11 @@ export class MallService {
 
   /** 排程呼叫：把所有商場推進到現在（離線期間也會賺錢的關鍵） */
   tickAll(): void {
+    try {
+      this.siteTick();
+    } catch (e) {
+      console.error("site tick failed", e);
+    }
     const ids = this.repo.allMallIds();
     const run = () => {
       for (const id of ids) {

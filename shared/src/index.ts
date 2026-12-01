@@ -58,6 +58,7 @@ export * from "./game/estate";
 export * from "./game/site/stations";
 export * from "./game/site/zones";
 export * from "./game/site/site";
+export * from "./game/site/assign";
 export * from "./game/deep/talentRules";
 export * from "./game/deep/talentSpec";
 export * from "./game/synergy";

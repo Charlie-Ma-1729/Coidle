@@ -227,6 +227,32 @@ export class Repo {
   mallByCode(code: string): MallRow | undefined {
     return this.db.prepare("SELECT id, name, invite_code, seed, created_at FROM malls WHERE invite_code = ?").get(code) as MallRow | undefined;
   }
+  // ── 商場位置（階段 7.5c）
+  siteOf(mallId: number): { station: string; since: number } | null {
+    return (this.db.prepare("SELECT station, since FROM mall_sites WHERE mall_id = ?").get(mallId) as { station: string; since: number } | undefined) ?? null;
+  }
+  /** 各站真人商場數（沙盒不算） */
+  siteCounts(): Record<string, number> {
+    const rows = this.db.prepare("SELECT s.station AS station, COUNT(*) AS n FROM mall_sites s JOIN malls m ON m.id = s.mall_id WHERE m.sandbox = 0 GROUP BY s.station").all() as { station: string; n: number }[];
+    return Object.fromEntries(rows.map((r) => [r.station, r.n]));
+  }
+  /** 在交易內檢查容量後寫入；容量＝站名額，npcAt＝被 NPC 佔掉的名額。成功回傳 true */
+  claimSite(mallId: number, station: string, since: number, capacity: number, npcAt: number): boolean {
+    return this.tx(() => {
+      const r = this.db.prepare("SELECT COUNT(*) AS n FROM mall_sites s JOIN malls m ON m.id = s.mall_id WHERE s.station = ? AND s.mall_id <> ? AND m.sandbox = 0").get(station, mallId) as { n: number };
+      if (r.n + npcAt >= capacity) return false;
+      this.db.prepare("INSERT INTO mall_sites (mall_id, station, since) VALUES (?, ?, ?) ON CONFLICT(mall_id) DO UPDATE SET station = excluded.station, since = excluded.since").run(mallId, station, since);
+      return true;
+    });
+  }
+  /** 還沒有位置的非沙盒商場（依 id） */
+  mallsWithoutSite(): number[] {
+    return (this.db.prepare("SELECT id FROM malls WHERE sandbox = 0 AND id NOT IN (SELECT mall_id FROM mall_sites) ORDER BY id").all() as { id: number }[]).map((r) => r.id);
+  }
+  sandboxIds(): number[] {
+    return (this.db.prepare("SELECT id FROM malls WHERE sandbox = 1 ORDER BY id").all() as { id: number }[]).map((r) => r.id);
+  }
+
   allMallIds(): number[] {
     return (this.db.prepare("SELECT id FROM malls").all() as { id: number }[]).map((r) => r.id);
   }
