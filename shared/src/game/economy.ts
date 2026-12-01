@@ -19,7 +19,7 @@ export const ECON = {
   cleaningPerDay: [0, 40_000, 100_000] as const,
   maintenancePerDay: [0, 35_000, 90_000] as const,
   /** 薪資倍率（乘在各業態的 wage 上） */
-  wageMult: 1.5,
+  wageMult: 1.3,
   /** 新鮮活動費（×店面等級） */
   refreshCost: 200_000,
   /** 研發基本費倍率 */
