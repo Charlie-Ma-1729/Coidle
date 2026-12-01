@@ -1,11 +1,12 @@
 import { ZONE_BY_ID } from "./data";
+import { ECON } from "./economy";
 import { floorArea, mergeCapacity, mergedCount } from "./floor";
 import type { MallState } from "./types";
 
 // 擴建：在已開放的區域加蓋店面。越蓋越貴；同一區域能擴建的數量有上限；
 // 後面幾個擴建案還要商場達到更高等級。擴建是土建工程，費用算進固定資產稅的評價額。
 
-export const EXPAND_BASE_COST = 2_000_000;
+export const EXPAND_BASE_COST = ECON.expandBase;
 
 /** 這個區域已經擴建了幾次（以樓板面積與基本面積的差計算；舊存檔每個 slot 一格，結果與舊算法相同） */
 export function expansionsOf(s: Pick<MallState, "slots">, zoneId: string): number {

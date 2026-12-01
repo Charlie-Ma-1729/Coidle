@@ -100,7 +100,7 @@ export function afterFee(n: number): number {
 // ───────── 競爭：商戰搶客 ─────────
 // 對任何商場（含 NPC）辦一場針對某類客人的促銷，把他們的客人搶過來一點。
 // 資格：等級相差不遠，或「小打大」（見 world.ts 的 canCompete）。效果有界、有冷卻與保護期。
-export const COMPETE_BASE_COST = 100_000;
+export const COMPETE_BASE_COST = 500_000;
 /** 被搶的一方：那一類客人客流 ×0.9；發動的一方：×1.15。約 1 個遊戲日（用模擬算過：對發動方大約打平成本，對被搶方是可承受的小損失） */
 export const COMPETE_TARGET_MULT = 0.9;
 export const COMPETE_SELF_MULT = 1.15;

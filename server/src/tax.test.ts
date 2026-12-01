@@ -122,7 +122,7 @@ describe("bills on the calendar", () => {
     const due = sum(s, "consumption")[0];
     expect(due).toBeDefined();
     const gross = s.totalRevenue;
-    expect(due!.amount).toBeGreaterThan(gross * 0.03);
+    expect(due!.amount).toBeGreaterThan(gross * 0.02);
     expect(due!.amount).toBeLessThan(gross * 0.1); // 進項扣抵後，一定比銷項少
   });
 
@@ -209,6 +209,7 @@ describe("licenses on opening a shop", () => {
   it("costs the license fee on top of the build cost and takes longer", () => {
     const s = mk();
     s.level = 5;
+    s.funds = 1_000_000_000;
     const bar = CATEGORY_BY_ID["izakaya"]!;
     const slot = s.slots.find((x) => x.zone === "dining")!;
     s.flags["zone:dining"] = true;

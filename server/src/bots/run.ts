@@ -11,6 +11,7 @@ for (const kind of kinds) {
     const t0 = Date.now();
     const r = runBot(kind, seed * 101, days, { sampleEvery: Math.max(7, Math.floor(days / 8)) });
     console.log(`\n== ${kind} seed=${seed * 101}  ${days}d  pauses=${r.pauses} (${(r.pauses / days).toFixed(2)}/day)  broke=${r.broke}  ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    console.log("到達等級的日子:", r.levelDays.map((d, lv) => (d === undefined ? "" : `L${lv}=d${d}`)).filter(Boolean).join(" "));
     if (r.pauses > 0) console.log("pause sources:", Object.entries(r.pauseBy).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k}×${v}`).join(" "));
     console.log("day   funds   lv  local tour  profit    rev groups lost%  stk  shops reg aff  cmp dish sig rank");
     for (const x of r.samples) {

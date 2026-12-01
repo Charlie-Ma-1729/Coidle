@@ -1,0 +1,43 @@
+// 商場經濟的可調參數：全部集中在這裡。
+// 目標（勤勞機器人）：L2 ≈ 第 30 天、L3 ≈ 第 48 天、L4 ≈ 第 80 天、L5 ≈ 第 140 天。
+// 原則：營收高沒關係，但成本要跟著長大——蓋店／升級／擴建／固定開銷／科技都依「單店毛利能力」放大。
+// 這個檔案不能 import data.ts（data.ts 用它算業態建造費）。
+
+export const ECON = {
+  /** 蓋店：buildCost ≈ buildK × margin^buildExp（margin＝參考價 × 基本容量 × (1 − 成本率)），四捨五入到 buildRound */
+  buildK: 2600,
+  buildExp: 0.85,
+  buildRound: 50_000,
+  /** 大型設施類業態（旅館、停車場、活動場地…）沿用各自的基準價，再乘這個倍率 */
+  facilityBuildMult: 2.5,
+  /** 升級店面：每級基本價 ＝ 該業態蓋店費 × 這個倍率（再乘目前等級與面積係數） */
+  upgradeOfBuild: 1.3,
+  /** 擴建基本價 */
+  expandBase: 5_000_000,
+  /** 每日固定開銷 */
+  utilitiesPerDay: 120_000,
+  cleaningPerDay: [0, 40_000, 100_000] as const,
+  maintenancePerDay: [0, 35_000, 90_000] as const,
+  /** 薪資倍率（乘在各業態的 wage 上） */
+  wageMult: 1.5,
+  /** 新鮮活動費（×店面等級） */
+  refreshCost: 200_000,
+  /** 研發基本費倍率 */
+  rndMult: 3,
+  /** 科技研發費倍率 */
+  techMult: 3,
+  /** 大型設施每個單位的建造費倍率 */
+  facilityMult: 2,
+  /** 起始資金 */
+  initialFunds: 4_000_000,
+} as const;
+
+export function marginOf(refPrice: number, baseCapacity: number, costRatio: number): number {
+  return refPrice * baseCapacity * (1 - costRatio);
+}
+
+/** 一般業態的蓋店費 */
+export function buildCostFromMargin(margin: number): number {
+  const raw = ECON.buildK * Math.pow(Math.max(1, margin), ECON.buildExp);
+  return Math.max(ECON.buildRound, Math.round(raw / ECON.buildRound) * ECON.buildRound);
+}

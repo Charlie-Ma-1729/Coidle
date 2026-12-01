@@ -390,9 +390,13 @@ function zoneOfSlot(s: MallState, slot: number): string | undefined {
 function pickShop(s: MallState, rng: Rng, p: PersonaDef, shops: Shop[], withOutside: boolean, wallet = 1): Shop | null {
   const weather = weatherNow(s);
   const wealth = (p.wealth ?? 1) * wallet;
+  // 同業態飽和：同一種店開到第 3 間起，客人被分流（每多一間 ×0.85），逼玩家做多樣化而不是複製最賺的店
+  const copies = new Map<string, number>();
+  for (const x of shops) copies.set(x.category, (copies.get(x.category) ?? 0) + 1);
   const weights = shops.map((shop) => {
     const cat = CATEGORY_BY_ID[shop.category];
     if (!cat) return 0;
+    const dupF = Math.max(0.3, Math.pow(SAME_CATEGORY_DECAY, Math.max(0, (copies.get(shop.category) ?? 1) - 2)));
     // 天氣／節慶／事件的影響每天強弱不同（指數抖動），再加上每日業態雜訊；經濟能力決定「付不付得起」
     const situation = Math.pow(demandMult(s, cat.id, s.tick), effectStrength(s, cat.id, s.tick)) * categoryNoise(s, cat.id, s.tick);
     const d = (shop.span ? shopDemand(cat, shop.span, p.id) : cat.demand[p.id] ?? 0) * situation * affordability(wealth, 1, cat) * weatherZoneFactor(weather, zoneOfSlot(s, shop.slot) ?? "");
@@ -401,7 +405,7 @@ function pickShop(s: MallState, rng: Rng, p: PersonaDef, shops: Shop[], withOuts
     const qualityF = 0.6 + 0.8 * shopQuality(shop) * supplierQualityFactor(s, shop.category);
     const queueF = 1 - 0.5 * Math.min(1, shop.served / shopCapacity(shop, s));
     const fameF = shop.tenant ? 1 + 0.004 * shop.tenant.fame : 1;
-    return d * priceF * qualityF * queueF * (1 + MENU_APPEAL_WEIGHT * menuAppeal(shop, p.id)) * fameF * (shop.span ? spanDraw(shop.span, shop.category) : 1);
+    return dupF * d * priceF * qualityF * queueF * (1 + MENU_APPEAL_WEIGHT * menuAppeal(shop, p.id)) * fameF * (shop.span ? spanDraw(shop.span, shop.category) : 1);
   });
   if (withOutside) weights.push(OUTSIDE_WEIGHT);
   const idx = rng.weighted(weights);
@@ -601,6 +605,20 @@ function upkeep(s: MallState, units: number, rng: Rng, open: boolean): void {
   }
 }
 
+// ───────── 擴張過快的代價 ─────────
+/** 同業態飽和：第 3 間起每多一間，那種店的客流權重 ×0.85 */
+const SAME_CATEGORY_DECAY = 0.85;
+/** 店數超過「等級撐得起的數量」時，每多一間每天口碑 −0.03（最多 −0.4） */
+export function strainShopLimit(level: number): number {
+  return 8 + 6 * level;
+}
+function expansionStrainDaily(s: MallState): void {
+  const over = s.shops.length - strainShopLimit(s.level);
+  if (over <= 0) return;
+  const drop = Math.min(0.4, over * 0.03);
+  for (const which of ["localRep", "touristHeat"] as const) s[which] = Math.max(INDEX_FLOOR_ABS, s[which] - drop);
+}
+
 // ───────── 日結算 ─────────
 function rollover(s: MallState, time: TimeInfo): void {
   // 出租店的租金每日結算
@@ -622,6 +640,7 @@ function rollover(s: MallState, time: TimeInfo): void {
   }
 
   rivalsDaily(s); // 對手的實力慢慢向相稱的水準靠攏
+  expansionStrainDaily(s); // 店開得比等級撐得起的多：口碑慢慢鬆動
   promoFatigueDaily(s); // 促銷疲勞慢慢消退
   workshopDaily(s); // 菜單新鮮度退流行、招牌帶來口碑
   techDaily(s); // 科技帶來的口碑、AI 副手自動更新菜單

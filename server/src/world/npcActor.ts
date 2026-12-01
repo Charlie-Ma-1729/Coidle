@@ -147,12 +147,15 @@ export class NpcActor {
   private roll(): void {
     const t = this.now();
     const bucket = Math.floor(t / HOUR);
+    // 領先者壓力：頂尖真人商場的分數越高，NPC 越常出手（最多 2 倍），不讓人一路衝上去都沒人理
+    const lead = this.world.playerEntries().reduce((m, p) => Math.max(m, p.score), 0);
+    const pressure = 1 + Math.min(1, Math.max(0, (lead - 60) / 30));
     for (const npc of this.world.npc.entries(t)) {
       const id = npc.key.slice(2);
       const metaKey = `npc_b:${id}`;
       if (Number(this.repo.getMeta(metaKey) ?? 0) >= bucket) continue;
       this.repo.setMeta(metaKey, String(bucket));
-      const p = NPC_BASE_P * this.world.npc.activity() * (this.world.npc.overrides()[id]?.activity ?? 1);
+      const p = NPC_BASE_P * pressure * this.world.npc.activity() * (this.world.npc.overrides()[id]?.activity ?? 1);
       if (p <= 0) continue;
       const rng = createRng(hash32(strHash(id), bucket));
       if (!rng.chance(Math.min(1, p))) continue;

@@ -70,7 +70,8 @@ export function maybeSpawnInspection(s: MallState, rng: Rng): InspectionNotice |
     if (s.inspections.pending.some((p) => p.kind === kind)) continue;
 
     // 合規分數越低，稽查來得越頻繁
-    const mean = INSPECTION_MEAN_DAYS * 288 * (s.inspections.compliance < 40 ? 0.5 : 1);
+    // 店開得越多，被查得越勤（超過 12 間後每多一間縮短 1.5%，最多縮短一半）
+    const mean = INSPECTION_MEAN_DAYS * 288 * (s.inspections.compliance < 40 ? 0.5 : 1) * Math.max(0.5, 1 - 0.015 * Math.max(0, s.shops.length - 12));
     s.inspections.nextAt[kind] = s.tick + Math.round(mean * (0.6 + 0.8 * rng.next()));
 
     if (rng.chance(INSPECTION_SURPRISE_RATE)) {

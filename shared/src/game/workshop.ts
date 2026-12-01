@@ -1,4 +1,5 @@
 import { CATEGORY_BY_ID } from "./data";
+import { ECON } from "./economy";
 import type { CategoryGroup, CategoryId, Dish, IngredientInfo, MenuEntry, PersonaId, RndPace, Shop, SlotKind } from "./types";
 
 // 研發工坊的「公開」部分：標籤名稱、槽位名稱、常數與純函式。
@@ -123,7 +124,7 @@ export const TAG_BY_ID: Record<CategoryGroup, Record<string, TagDef>> = Object.f
 /** 一次研發要花的真實時間（遊戲 tick）；用到「特色」素材會更久 */
 export const RND_TICKS = 96;
 export const RND_TICKS_SPECIAL = 120;
-export const RND_BASE_COST: Record<CategoryGroup, number> = { food: 15_000, retail: 25_000, entertainment: 40_000, service: 30_000 };
+export const RND_BASE_COST: Record<CategoryGroup, number> = { food: 15_000 * ECON.rndMult, retail: 25_000 * ECON.rndMult, entertainment: 40_000 * ECON.rndMult, service: 30_000 * ECON.rndMult };
 export const RND_CANCEL_REFUND = 0.5;
 /** 試吃結果放多久沒處理就自動處理（2 個遊戲日） */
 export const TASTING_TTL = 576;

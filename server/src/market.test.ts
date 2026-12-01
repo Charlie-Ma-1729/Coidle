@@ -516,7 +516,7 @@ describe("wallet ledger", () => {
     const pending = (await get(a, alice.cookie, `/api/malls/${A.mallId}/shares/offers`)).json().requests[0];
     expect((await post(a, alice.cookie, `/api/capital/${pending.id}/respond`, { accept: true })).statusCode).toBe(200);
     // 開新商場的創業資金（先補足錢包）
-    fund(a, bob.id, 2_000_000);
+    fund(a, bob.id, 5_000_000);
     a.repo.bumpFounded(bob.id);
     a.service.chargeFounding(bob.id);
     // 買賣股票
@@ -526,7 +526,7 @@ describe("wallet ledger", () => {
     expect(kinds(bob.id)).toEqual(new Set(["dividend", "buyback", "share_sale", "capital", "founding", "stock_buy"]));
     expect(kinds(alice.id)).toEqual(new Set(["dividend", "share_buy"]));
     // 流水加總 + 手動補的錢 = 錢包；最新一筆的 balanceAfter = 錢包
-    const manual = (id: number) => (id === bob.id ? start + 2_000_000 : start);
+    const manual = (id: number) => (id === bob.id ? start + 5_000_000 : start);
     for (const id of [alice.id, bob.id]) {
       const es = a.repo.ledgerOfUser(id, 100);
       expect(manual(id) + es.reduce((x, e) => x + e.amount, 0)).toBe(a.repo.walletOf(id));

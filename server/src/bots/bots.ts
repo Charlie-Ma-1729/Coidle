@@ -36,9 +36,12 @@ export interface BotRun {
   days: number;
   final: MallState;
   broke: boolean;
+  /** 第一次到各等級的遊戲日（索引＝等級） */
+  levelDays: number[];
 }
 
-const PREFERRED = ["takoyaki", "kushikatsu", "ramen", "kissaten", "udon", "bubble_tea", "curry", "sweets", "fashion", "drugstore", "select_shop", "brunch", "italian", "cinema", "arcade_vr", "yakiniku", "sushi", "izakaya", "gym", "spa", "gyoza", "onigiri", "taiyaki", "convenience", "cosmetics", "bowling", "claw", "anime_goods", "camera", "nail", "yoga", "tonkatsu", "craft_beer", "food_truck", "capsule_hotel"];
+/** 偏好順序貼近真人：正式資料裡玩家很快就蓋高單價的鞋、服飾、卡拉 OK、夾娃娃機 */
+const PREFERRED = ["shoes", "fashion", "karaoke", "claw", "select_shop", "takoyaki", "kushikatsu", "ramen", "kissaten", "udon", "bubble_tea", "curry", "sweets", "drugstore", "brunch", "italian", "cinema", "arcade_vr", "yakiniku", "sushi", "izakaya", "gym", "spa", "gyoza", "onigiri", "taiyaki", "convenience", "cosmetics", "bowling", "claw", "anime_goods", "camera", "nail", "yoga", "tonkatsu", "craft_beer", "food_truck", "capsule_hotel"];
 
 function tryApply(s: MallState, cmd: Command): MallState {
   const r = applyCommand(s, cmd, { id: "bot", name: "機器人" });
@@ -141,6 +144,11 @@ function diligentDay(s0: MallState, rnd: () => number, f: Features = ALL): MallS
       const want = Math.min(maxWorkers(s.level), Math.max(5, Math.round(s.shops.length * 0.8)));
       if (v.workers !== want && s.funds > want * 400_000) s = tryApply(s, { type: "staffingOps", workers: want, ...(v.priceMult === 1.2 ? {} : { priceMult: 1.2 }), ...(v.focus === "dispatch" ? {} : { focus: "dispatch" as const }) });
     }
+  }
+  // 標價：真人玩家幾乎都把價格拉到參考價的 1.2 倍（再高客人會嫌貴）
+  for (const shop of s.shops) {
+    const cat = CATEGORY_BY_ID[shop.category];
+    if (cat && shop.mode === "direct" && Math.abs(shop.price - cat.refPrice * 1.2) > 0.5) s = tryApply(s, { type: "setPrice", shopId: shop.id, price: Math.round(cat.refPrice * 1.2) });
   }
   // 翻新：資金很寬裕時
   for (const shop of s.shops) {
@@ -251,6 +259,7 @@ export function runBot(kind: BotKind, seed: number, days: number, opts: { sample
   const pauseBy: Record<string, number> = {};
   let broke = false;
   const every = opts.sampleEvery ?? 7;
+  const levelDays: number[] = [];
 
   for (let d = 0; d < days; d++) {
     if (opts.dailyHook) s = opts.dailyHook(s, d);
@@ -279,7 +288,8 @@ export function runBot(kind: BotKind, seed: number, days: number, opts: { sample
     }
     advance((d + 1) * TICKS_PER_DAY);
     if (s.funds < -2_000_000) broke = true;
+    if (levelDays[s.level] === undefined) levelDays[s.level] = d + 1;
     if ((d + 1) % every === 0) samples.push(sample(s));
   }
-  return { kind, seed, samples, pauses, pauseBy, days, final: s, broke };
+  return { kind, seed, samples, pauses, pauseBy, days, final: s, broke, levelDays };
 }

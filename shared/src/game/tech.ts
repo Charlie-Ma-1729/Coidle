@@ -1,4 +1,5 @@
 import type { MallState, PersonaId, TechState } from "./types";
+import { ECON } from "./economy";
 
 // 科技樹：用資金與（真實）時間研發，離線也會繼續。效果都是「資料」，由模擬統一套用。
 
@@ -64,7 +65,7 @@ export const TECH_BRANCHES: Record<TechBranch, { name: string; icon: string }> =
   tenant: { name: "租戶與營收", icon: "🏪" },
 };
 
-export const TECHS: TechDef[] = [
+const TECHS_RAW: TechDef[] = [
   { id: "t_app", name: "智慧導覽 App", icon: "📱", branch: "guide", desc: "館內導覽、優惠推播與樓層查詢，客人更容易找到想去的店。", effectText: "客流 +3%（觀光客 +6%）", cost: 4_000_000, ticks: 288, minLevel: 1, requires: [], fx: { traffic: { all: 1.03, tourist: 1.06 } } },
   { id: "t_member", name: "會員與點數系統", icon: "💳", branch: "guide", desc: "集點、會員價與生日禮，把路過的客人變成熟客。研發完成後，「熟客 → 會員制」才能開始發點數。", effectText: "解鎖會員制（點數卡）；常客親密度成長 +25%；在地客與家庭客流 +5%", cost: 6_000_000, ticks: 432, minLevel: 2, requires: ["t_app"], fx: { memberCard: true, regularGainMult: 1.25, traffic: { local: 1.05, family: 1.05 } } },
   { id: "t_coupon", name: "電子優惠券", icon: "🎟️", branch: "guide", desc: "App 推播限時券與到店禮，離峰時段也有人願意出門。", effectText: "客流 +2%；在地客與通勤客流 +3%", cost: 5_000_000, ticks: 288, minLevel: 2, requires: ["t_app"], fx: { traffic: { all: 1.02, local: 1.03, commuter: 1.03 } } },
@@ -91,6 +92,9 @@ export const TECHS: TechDef[] = [
   { id: "t_epos", name: "共用收銀與電子發票", icon: "🧾", branch: "tenant", desc: "全館共用的收銀與電子發票平台，租戶不用自己採購設備，對帳也更快。", effectText: "租戶滿意度 +4；候選品牌品質 +0.03；服務容量 +2%", cost: 6_500_000, ticks: 360, minLevel: 3, requires: ["t_portal"], fx: { tenantSat: 4, candidateQuality: 0.03, capacityMult: 1.02 } },
   { id: "t_popup", name: "快閃店平台", icon: "🎪", branch: "tenant", desc: "空檔期出租給新創與地方品牌，常有新鮮話題，也順便幫招商試水溫。", effectText: "候選品牌品質 +0.06；觀光熱度每日 +0.03；客流 +1%", cost: 9_500_000, ticks: 504, minLevel: 4, requires: ["t_portal"], fx: { candidateQuality: 0.06, dailyIdx: { touristHeat: 0.03 }, traffic: { all: 1.01 } } },
 ];
+
+/** 研發費依經濟倍率放大（ECON.techMult） */
+export const TECHS: TechDef[] = TECHS_RAW.map((t) => ({ ...t, cost: Math.round((t.cost * ECON.techMult) / 1000) * 1000 }));
 
 export const TECH_BY_ID = Object.fromEntries(TECHS.map((t) => [t.id, t])) as Record<string, TechDef>;
 export const TECH_CANCEL_REFUND = 0.5;

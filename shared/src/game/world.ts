@@ -134,9 +134,14 @@ function npcOperatorSwing(id: string, days: number): number {
   return at(block) + (at(block + 1) - at(block)) * smooth(days / 6 - block);
 }
 
-/** 這個 NPC 追著頂尖玩家的「企圖心」：0.80～0.98，每座不同，所以有的緊貼、有的落後 */
-export function npcAmbition(def: NpcMallDef): number {
-  return 0.8 + 0.18 * hash01(`${def.id}:ambition`);
+/**
+ * 這個 NPC 追著頂尖玩家的「企圖心」：0.95～1.10，每座不同——有的略低於頂尖玩家，
+ * 有的會一直壓在頂尖玩家上面。`days`＝開服後的真實天數：前 30 天全力，之後 60 天內逐漸鬆懈 0.10，
+ * 所以真人要撐過第一個月以上才有機會超過較強的 NPC。
+ */
+export function npcAmbition(def: NpcMallDef, days = 0): number {
+  const fade = 0.1 * smooth(clampN((days - 30) / 60, 0, 1));
+  return 0.95 + 0.15 * hash01(`${def.id}:ambition`) - fade;
 }
 
 /**
@@ -152,15 +157,15 @@ export function npcEntry(def: NpcMallDef, nowMs: number, ov?: NpcOverride, pace 
   let own = def.base + growth + wobble + npcOperatorSwing(def.id, days);
   if (pace > 0) {
     // 追趕有延遲：差距越大追得越快，但不會一步到位
-    const target = pace * npcAmbition(def) + wobble * 0.6 + npcOperatorSwing(def.id, days) * 0.5;
-    if (target > own) own += (target - own) * 0.8;
+    const target = pace * npcAmbition(def, days) + wobble * 0.6 + npcOperatorSwing(def.id, days) * 0.5;
+    if (target > own) own += (target - own) * 0.9;
   }
-  const baseScore = Math.max(10, Math.min(pace > 0 ? 97 : 95, own));
+  const baseScore = Math.max(10, Math.min(pace > 0 ? 99 : 95, own));
   const score = Math.round(clampN(baseScore * (ov?.scoreMult ?? 1), 5, 99) * 10) / 10;
   const level = clampN(Math.floor((score - 22) / 6) + Math.round(ov?.levelDelta ?? 0), 1, 8);
   const rep = Math.round(clampN(Math.min(95, 38 + score * 0.55 + wobble) + (ov?.repDelta ?? 0), 0, 100) * 10) / 10;
   const heat = Math.round(clampN(rep + wobble - (ov?.repDelta ?? 0) + (ov?.heatDelta ?? 0), 0, 100) * 10) / 10;
-  const revenue30 = Math.round((0.4e6 * Math.pow(level, 1.9) * 30 * (0.9 + 0.1 * Math.sin(days / 7 + def.phase)) * (ov?.revenueMult ?? 1)) / 10_000) * 10_000;
+  const revenue30 = Math.round((1.0e6 * Math.pow(level, 1.75) * 30 * (0.9 + 0.1 * Math.sin(days / 7 + def.phase)) * (ov?.revenueMult ?? 1)) / 10_000) * 10_000;
   return {
     key: `n:${def.id}`,
     kind: "npc",
@@ -172,7 +177,7 @@ export function npcEntry(def: NpcMallDef, nowMs: number, ov?: NpcOverride, pace 
     localRep: rep,
     touristHeat: heat,
     revenue30,
-    shops: 8 + level * 6,
+    shops: 6 + level * 9,
     topCategory: def.topCategory,
     stockouts: npcStockouts(def.id, nowMs),
     stockoutCats: npcStockouts(def.id, nowMs) > 0 ? [def.topCategory] : [],

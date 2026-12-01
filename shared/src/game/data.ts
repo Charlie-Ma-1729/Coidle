@@ -8,6 +8,7 @@ import type {
   ZoneDef,
 } from "./types";
 import { ZONE_EVENTS } from "./events_zones";
+import { ECON, buildCostFromMargin, marginOf } from "./economy";
 
 // ───────── 時間與全域常數 ─────────
 export const TICK_MINUTES = 5;
@@ -38,7 +39,7 @@ export const PRICE_REJECT_RATE = 1.2;
 export const PRICE_MIN = 1;
 export const PRICE_HARD_MAX = 100_000_000;
 
-export const INITIAL_FUNDS = 2_000_000;
+export const INITIAL_FUNDS = ECON.initialFunds;
 export const INDEX_START = 50;
 export const INDEX_FLOOR_ABS = 15;
 export const INDEX_FLOOR_RATIO = 0.3;
@@ -51,13 +52,14 @@ export const MAX_ADVANCE_TICKS = 14 * TICKS_PER_DAY * 4;
 /** 「有人在場」的判定：有 WebSocket 連線，或最近這麼久有成員操作過 */
 export const PRESENCE_WINDOW_MS = 15 * 60_000;
 
-export const UTILITIES_PER_DAY = 45_000;
-export const CLEANING_COST_PER_DAY = [0, 25_000, 60_000] as const;
-export const MAINTENANCE_COST_PER_DAY = [0, 20_000, 50_000] as const;
+export const UTILITIES_PER_DAY = ECON.utilitiesPerDay;
+export const CLEANING_COST_PER_DAY = ECON.cleaningPerDay;
+export const MAINTENANCE_COST_PER_DAY = ECON.maintenancePerDay;
 export const CLEANING_RESTORE_PER_TICK = [0.01, 0.06, 0.12] as const;
 export const MAINTENANCE_RESTORE_PER_TICK = [0, 0.05, 0.1] as const;
 export const SUPPLY_LEAD_TICKS = 36;
 export const SUPPLY_LOT = 50;
+/** 舊常數（升級費改依業態算，見 upgradeBaseOf）；保留給沒有業態資料的舊呼叫 */
 export const UPGRADE_BASE_COST = 1_200_000;
 export const UPGRADE_TICKS = 96;
 export const MAX_SHOP_LEVEL = 3;
@@ -65,7 +67,7 @@ export const SHOP_QUALITY = [0, 0.5, 0.65, 0.8] as const; // 依 level 索引
 /** 新鮮感：每遊戲日衰退量、下限、新鮮活動的費用（×等級）與回復量 */
 export const FRESHNESS_DECAY_PER_DAY = 4;
 export const FRESHNESS_FLOOR = 20;
-export const REFRESH_COST = 60_000;
+export const REFRESH_COST = ECON.refreshCost;
 export const REFRESH_GAIN = 50;
 export const MAX_REPORTS = 30;
 export const MAX_LOG = 300;
@@ -185,13 +187,13 @@ export const ZONE_BY_ID = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 
 export const LEVELS: LevelDef[] = [
   { level: 1, minRevenue: 0, minIndexAvg: 0 },
-  { level: 2, minRevenue: 30_000_000, minIndexAvg: 48 },
-  { level: 3, minRevenue: 120_000_000, minIndexAvg: 50 },
-  { level: 4, minRevenue: 350_000_000, minIndexAvg: 52 },
-  { level: 5, minRevenue: 800_000_000, minIndexAvg: 54 },
-  { level: 6, minRevenue: 1_500_000_000, minIndexAvg: 56 },
-  { level: 7, minRevenue: 2_600_000_000, minIndexAvg: 58 },
-  { level: 8, minRevenue: 4_200_000_000, minIndexAvg: 60 },
+  { level: 2, minRevenue: 70_000_000, minIndexAvg: 48 },
+  { level: 3, minRevenue: 220_000_000, minIndexAvg: 50 },
+  { level: 4, minRevenue: 520_000_000, minIndexAvg: 52 },
+  { level: 5, minRevenue: 1_300_000_000, minIndexAvg: 54 },
+  { level: 6, minRevenue: 2_600_000_000, minIndexAvg: 56 },
+  { level: 7, minRevenue: 4_500_000_000, minIndexAvg: 58 },
+  { level: 8, minRevenue: 7_500_000_000, minIndexAvg: 60 },
 ];
 
 // ───────── 業態 ─────────
@@ -214,7 +216,10 @@ function cat(
   demand: D,
   extra: Partial<Pick<CategoryDef, "wage" | "buildCost" | "buildTicks" | "minLevel" | "facility">> = {},
 ): CategoryDef {
-  return { id, name, group, zone, refPrice, costRatio, baseCapacity, demand, ...GROUP_DEFAULTS[group], ...extra };
+  const base = { ...GROUP_DEFAULTS[group], ...extra };
+  // 蓋店費依單店毛利能力；大型設施類沿用各自基準價再放大；薪資統一乘倍率
+  const buildCost = base.facility ? Math.round((base.buildCost * ECON.facilityBuildMult) / ECON.buildRound) * ECON.buildRound : buildCostFromMargin(marginOf(refPrice, baseCapacity, costRatio));
+  return { id, name, group, zone, refPrice, costRatio, baseCapacity, demand, ...base, buildCost, wage: Math.round(base.wage * ECON.wageMult) };
 }
 
 export const CATEGORIES: CategoryDef[] = [
@@ -311,6 +316,12 @@ export const CATEGORIES: CategoryDef[] = [
   cat("luggage", "行李寄放", "service", "biz", 800, 0.05, 10, { tourist: 1, commuter: 0.4 }, { wage: 15_000, buildCost: 800_000, buildTicks: 144 }),
   cat("print_shop", "影印・郵務", "service", "biz", 600, 0.2, 6, { commuter: 0.8, student: 0.7, local: 0.5 }, { wage: 20_000, buildCost: 900_000 }),
 ];
+/** 升級店面的每級基本價：依該業態的蓋店費（賺得多的業態升級也貴） */
+export function upgradeBaseOf(categoryId: string): number {
+  const c = CATEGORY_BY_ID[categoryId];
+  return c ? Math.round((c.buildCost * ECON.upgradeOfBuild) / 50_000) * 50_000 : UPGRADE_BASE_COST;
+}
+
 export const CATEGORY_BY_ID = Object.fromEntries(CATEGORIES.map((c) => [c.id, c])) as Record<string, CategoryDef>;
 
 // ───────── 客人的經濟能力 ─────────

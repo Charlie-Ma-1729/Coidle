@@ -148,7 +148,7 @@ export function rivalMult(s: Pick<MallState, "rivals" | "localRep" | "touristHea
 }
 
 export function rivalTarget(def: RivalDef, level: number): number {
-  return Math.min(85, Math.max(25, 40 + level * 2.5 + def.bias));
+  return Math.min(85, Math.max(25, 40 + level * 3.5 + def.bias));
 }
 
 export function initialRivals(level: number): RivalState[] {

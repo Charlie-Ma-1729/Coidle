@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EVENT_BY_ID, TICKS_PER_DAY, TICK_MINUTES, dayWeather, type MallState } from "@coidle/shared";
+import { CLEANING_COST_PER_DAY, EVENT_BY_ID, TICKS_PER_DAY, TICK_MINUTES, dayWeather, type MallState } from "@coidle/shared";
 import { advanceTo, createInitialState, timeInfo } from "./sim";
 import { applyEffects } from "./sim/events";
 import { createRng as makeRng } from "./sim/rng";
@@ -107,7 +107,7 @@ describe("weather in the simulation", () => {
     expect(rain).toBeGreaterThan(clear);
     expect(storm).toBeGreaterThan(rain);
     // 加班費不是天文數字：颱風整天也不到一天清潔費的 90%
-    expect(storm - clear).toBeLessThan(25_000 * 0.9);
+    expect(storm - clear).toBeLessThan(CLEANING_COST_PER_DAY[1] * 0.9);
   });
 
   it("the day's weather ticks add up to a full day and end up in the daily report", () => {

@@ -2,6 +2,7 @@ import type { PersonaId } from "./types";
 import type { Facility, MallState } from "./types";
 // 營運層（價格、維護、招商）見 facilityOps.ts
 import { VENUE_DEFS, type VenueEcon } from "./venues";
+import { ECON } from "./economy";
 
 // 大型設施：不佔店面格、由「單位」逐步增加（停車場＝地下層、電影院＝廳…）。
 // 狀態是 MallState.facilities（可選欄位，舊存檔沒有）。規則見 docs/facilities.md。
@@ -77,7 +78,8 @@ const BASE_DEFS: FacilityDef[] = [
   },
 ];
 
-export const FACILITY_DEFS: FacilityDef[] = [...BASE_DEFS, ...VENUE_DEFS];
+/** 每個單位的建造費依經濟倍率放大（ECON.facilityMult） */
+export const FACILITY_DEFS: FacilityDef[] = [...BASE_DEFS, ...VENUE_DEFS].map((d) => ({ ...d, units: d.units.map((u) => ({ ...u, cost: Math.round((u.cost * ECON.facilityMult) / 10_000) * 10_000 })) }));
 
 export const FACILITY_BY_KIND: Record<string, FacilityDef> = Object.fromEntries(FACILITY_DEFS.map((d) => [d.kind, d]));
 
