@@ -40,6 +40,8 @@ export const TENDER = {
   /** 被查到：罰款（合約總額的幾成）與指名停止天數 */
   auditFine: 0.1,
   banDays: 10,
+  /** 投標、撤標時商場時間最多能落後伺服器多少 tick（玩家互搶要看得到彼此的投標） */
+  maxLagTicks: 288,
 };
 
 export const GRADE_ORDER: TenderGrade[] = ["D", "C", "B", "A"];
@@ -341,7 +343,24 @@ export interface TenderBid {
   collude?: boolean;
   /** 已付的談合費 */
   fee?: number;
+  /** 玩家集團互搶（D3）：投標當下的識別碼（同分時大的贏，兩邊算出同樣的結果）與是否在截止當天才投（晚到） */
+  nonce?: number;
 }
+/** 其他玩家集團對同一份標案的投標通知（伺服器寄信，商場自己的時鐘到那刻才收下；開標時一起比分） */
+export interface PlayerRival {
+  name: string;
+  score: number;
+  nonce: number;
+}
+/** 要寄給其他玩家集團的投標通知（模擬端產生，伺服器取走後寄出；withdraw＝撤標） */
+export interface RivalNote {
+  tenderId: string;
+  score: number;
+  nonce: number;
+  withdraw?: boolean;
+}
+/** 這份投標的識別碼：商場種子與標案編號的雜湊（同一座商場對同一份標案永遠一樣） */
+export const bidNonce = (seed: number, tenderId: string): number => h32(seed >>> 0, hs(tenderId));
 export interface TenderContract {
   tenderId: string;
   title: string;
@@ -379,6 +398,8 @@ export interface TenderBook {
   cartel?: number;
   /** 被查獲的次數 */
   caught?: number;
+  /** 待寄給其他玩家集團的投標通知（伺服器取走後清空） */
+  outbox?: RivalNote[];
 }
 export const emptyBook = (): TenderBook => ({ bids: {}, contracts: [], done: {}, breach: 0, recent: [] });
 
@@ -414,10 +435,11 @@ export interface Opening {
   playerWon: boolean;
   playerScore: number;
   winner: string;
-  ranking: { name: string; score: number; player?: boolean }[];
+  ranking: { name: string; score: number; player?: boolean; other?: boolean; nonce?: number }[];
 }
-/** 開標：總合評価最高者得標；同分時對手優先（決定性） */
-export function openBid(tender: Tender, bid: TenderBid): Opening {
+/** 開標：總合評価最高者得標；同分時 NPC 對手優先，玩家之間同分看識別碼（決定性，兩邊算出一樣的結果）。
+ *  others＝其他玩家集團的投標通知（D3 互搶）：每座商場拿同一份名單、同一個排序規則，所以兩邊算出同一個得標者 */
+export function openBid(tender: Tender, bid: TenderBid, others: PlayerRival[] = []): Opening {
   let ranking: Opening["ranking"] = tender.rivals.map((r) => ({
     name: r.name,
     score: scoreOf(tender.weights, Math.round(tender.budget * r.priceRatio), tender.budget, r.quality, r.credit),
@@ -428,8 +450,12 @@ export function openBid(tender: Tender, bid: TenderBid): Opening {
     ranking = ranking.filter((x) => x !== top);
   }
   const ps = scoreOf(tender.weights, bid.price, tender.budget, bid.quality, bid.credit);
-  ranking.push({ name: "你的事業", score: ps, player: true });
-  ranking.sort((a, b) => b.score - a.score || (a.player ? 1 : 0) - (b.player ? 1 : 0));
+  for (const o of others) ranking.push({ name: o.name, score: o.score, other: true, nonce: o.nonce });
+  ranking.push({ name: "你的事業", score: ps, player: true, nonce: bid.nonce ?? 0 });
+  const isP = (x: { player?: boolean; other?: boolean }): boolean => !!x.player || !!x.other;
+  ranking.sort((a, b) => {
+    return b.score - a.score || (isP(a) && isP(b) ? (b.nonce ?? 0) - (a.nonce ?? 0) : (isP(a) ? 1 : 0) - (isP(b) ? 1 : 0));
+  });
   const top = ranking[0]!;
   return { playerWon: !!top.player, playerScore: ps, winner: top.name, ranking };
 }

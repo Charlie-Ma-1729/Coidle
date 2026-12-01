@@ -140,7 +140,8 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
   const q = qualityOf(v.hist.length, book);
   const c = brandCredit(jvTenderCredit(creditOf(book), v.jv?.rel), brandOf(s.group));
   const myScore = scoreOf(t.weights, price, t.budget, q, c);
-  const rivalScores = t.rivals.map((r) => scoreOf(t.weights, Math.round(t.budget * r.priceRatio), t.budget, r.quality, r.credit));
+  const players = s.world.tenderRivals?.[t.id] ?? []; // 其他玩家集團對這份標案的投標（D3 互搶）
+  const rivalScores = [...t.rivals.map((r) => scoreOf(t.weights, Math.round(t.budget * r.priceRatio), t.budget, r.quality, r.credit)), ...players.map((x) => x.score)];
   const err = checkBid(book, t, price, { day, avgRevenue: avgRevenue(v), cash: cashOf(s, v), groupAlreadyBid: groupBids(s, t.id, vkey), gradeOf: ventureGradeHook(vkey, v) });
   const better = rivalScores.filter((x) => x >= myScore).length;
   const mg = contractMargin(price, t.budget, contractCostRatio(normalMarginOf(v.hist)));
@@ -159,6 +160,11 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
       <p class="small dim">
         {t.period} 天・預算上限 {money(t.budget)}／日・{t.closes} 日開標・對手 {t.rivals.length} 家・評分 價格 {Math.round(t.weights.price * 100)}％／品質 {Math.round(t.weights.quality * 100)}％／信用 {Math.round(t.weights.credit * 100)}％
       </p>
+      {players.length > 0 && (
+        <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>
+          🥊 其他玩家集團也投了這份標案：{players.map((x) => `${x.name}（評分 ${x.score}）`).join("、")}。評分最高者得標，同分看投標識別碼。
+        </p>
+      )}
       <div class="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
         <input type="range" min={lo} max={t.budget} step={500} value={price} onInput={(e) => setPrice(Number((e.target as HTMLInputElement).value))} style={{ flex: 1, minWidth: 120 }} />
         <span class="small">

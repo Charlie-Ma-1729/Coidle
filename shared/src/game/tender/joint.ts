@@ -3,7 +3,7 @@
 //  - 預算大（每日 ¥22–60 萬），單一事業的「合約合計 ≤ 日營收 30%」吃不下，要由 2–3 個事業分攤；
 //  - 案子要求不同種類的事業各出一份力（例如站前再開發＝物流＋廣告＋飯店）；
 //  - 投標主體是集團（帳在 GroupState.tj），得標後各成員簽一份自己的合約（沿用 TenderContract，履約、出狀況、違約都各自算）。
-import { GRADE_ORDER, ISSUERS, TENDER, WORLD_SEED, creditOf, depositFor, gradeAtLeast, gradeFor, h32, hs, qualityOf, rivalPool, rnd, round2, roundTo, scoreOf, type Rival, type Tender, type TenderBook, type TenderGrade } from "./index";
+import { GRADE_ORDER, ISSUERS, type RivalNote, TENDER, WORLD_SEED, creditOf, depositFor, gradeAtLeast, gradeFor, h32, hs, qualityOf, rivalPool, rnd, round2, roundTo, scoreOf, type Rival, type Tender, type TenderBook, type TenderGrade } from "./index";
 import { vScale } from "../economy";
 
 export const JOINT = {
@@ -93,9 +93,13 @@ export interface JointBid {
   quality: number;
   credit: number;
   at: number;
+  /** 玩家集團互搶（D3）：識別碼 */
+  nonce?: number;
 }
 export interface JointBook {
   bids: Record<string, JointBid>;
+  /** 待寄給其他玩家集團的投標通知（伺服器取走後清空） */
+  outbox?: RivalNote[];
 }
 export const emptyJointBook = (): JointBook => ({ bids: {} });
 

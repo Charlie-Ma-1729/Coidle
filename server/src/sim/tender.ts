@@ -20,6 +20,10 @@ import {
   h32,
   openBid,
   qualityOf,
+  bidNonce,
+  scoreOf,
+  type PlayerRival,
+  type RivalNote,
   specOfKey,
   tenderById,
   type GDay,
@@ -65,7 +69,11 @@ export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; p
   const fee = collude ? collusionFeeFor(price, tender.period) : 0;
   if (collude && walletOf(s, v) < deposit + fee) return `保證金加談合費不夠：要 ${money(deposit + fee)}`;
   pay(s, v, deposit + fee);
-  book.bids[tender.id] = { tenderId: tender.id, price, deposit, quality: qualityOf(v.hist.length, book), credit: brandCredit(jvTenderCredit(creditOf(book), v.jv?.rel), brandOf(s.group)), at: day, ...(collude ? { collude: true, fee } : {}) };
+  const quality = qualityOf(v.hist.length, book);
+  const cr = brandCredit(jvTenderCredit(creditOf(book), v.jv?.rel), brandOf(s.group));
+  const nonce = bidNonce(s.seed, tender.id);
+  book.bids[tender.id] = { tenderId: tender.id, price, deposit, quality, credit: cr, at: day, nonce, ...(collude ? { collude: true, fee } : {}) };
+  (book.outbox ??= []).push({ tenderId: tender.id, score: scoreOf(tender.weights, price, tender.budget, quality, cr), nonce }); // 通知其他玩家集團（D3 互搶）
   addLog(s, "info", `${spec.name}：對「${tender.issuer.name}」的「${tender.title}」投標，報價 ${money(price)}／日，保證金 ${money(deposit)}${collude ? `，談合費 ${money(fee)}` : ""}。${tender.closes} 日開標。`);
   return null;
 }
@@ -83,8 +91,29 @@ export function tenderWithdraw(s: MallState, cmd: { kind: string; tenderId: stri
   const fee = Math.round(bid.deposit * 0.2);
   credit(s, v, bid.deposit - fee);
   delete v.tn!.bids[bid.tenderId];
+  (v.tn!.outbox ??= []).push({ tenderId: bid.tenderId, score: 0, nonce: bid.nonce ?? bidNonce(s.seed, bid.tenderId), withdraw: true });
   addLog(s, "info", `${spec.name}：撤回「${tender?.title ?? bid.tenderId}」的投標，沒收保證金 ${money(fee)}。`);
   return null;
+}
+
+/** 其他玩家集團對這份標案的投標通知（D3 互搶） */
+export const rivalsOf = (s: MallState, tenderId: string): PlayerRival[] => s.world.tenderRivals?.[tenderId] ?? [];
+
+/** 取走（並清空）這座商場要寄給其他玩家集團的投標通知；伺服器寄信用 */
+export function drainRivalNotes(s: MallState): RivalNote[] {
+  const out: RivalNote[] = [];
+  for (const v of Object.values(ventures(s))) {
+    if (v.tn?.outbox?.length) {
+      out.push(...v.tn.outbox);
+      v.tn.outbox = [];
+    }
+  }
+  const tj = s.group?.tj;
+  if (tj?.outbox?.length) {
+    out.push(...tj.outbox);
+    tj.outbox = [];
+  }
+  return out;
 }
 
 const pushResult = (book: TenderBook, r: TenderBook["recent"][number]): void => {
@@ -134,7 +163,7 @@ export function tendersDaily(s: MallState, key: string, v: GState, day: number, 
         continue;
       }
     }
-    const op = openBid(tender, bid);
+    const op = openBid(tender, bid, rivalsOf(s, tender.id));
     if (op.playerWon) {
       const costRatio = contractCostRatio(normalMarginOf(v.hist));
       book.contracts.push({

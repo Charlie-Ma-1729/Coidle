@@ -3,6 +3,7 @@
 // 區域、業態、事件、解鎖條件全部是「資料」，新增內容不需改引擎。
 
 import type { FinanceState } from "./finance";
+import type { PlayerRival } from "./tender";
 import type { GroupState, VenturesState } from "./ventures";
 
 export type PersonaId = "tourist" | "local" | "commuter" | "family" | "student" | "couple";
@@ -916,6 +917,8 @@ export interface WorldState {
   mailCount: number;
   /** 生效中的聯名協議（以這座商場自己的遊戲時間計算期限） */
   alliances: { id: number; partner: string; endTick: number }[];
+  /** 其他玩家集團對同一份標案的投標通知（D3 互搶；開標時一起比分）。key＝標案編號 */
+  tenderRivals?: Record<string, PlayerRival[]>;
 }
 
 /** 大型設施：units＝已蓋好的單位（層、廳…）；building＝正在蓋的下一個單位 */

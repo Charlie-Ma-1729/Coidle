@@ -12,6 +12,8 @@ import {
   memberPrice,
   normalMarginOf,
   openBid,
+  bidNonce,
+  scoreOf,
   parseShares,
   specOfKey,
   ventureGradeHook,
@@ -22,7 +24,7 @@ import {
 } from "@coidle/shared";
 import { addLog } from "./state";
 import { credit, pay, walletOf } from "./wallet";
-import { baseRevenue } from "./tender";
+import { baseRevenue, rivalsOf } from "./tender";
 
 type Err = string | null;
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
@@ -59,7 +61,9 @@ export function jointBid(s: MallState, cmd: { tenderId: string; price: number; s
     deposits[m.key] = dep;
   }
   const book = (s.group.tj ??= emptyJointBook());
-  book.bids[tender.id] = { tenderId: tender.id, price, shares: parsed.shares, deposits, quality: parts.quality, credit: parts.credit, at: day };
+  const nonce = bidNonce(s.seed, tender.id);
+  book.bids[tender.id] = { tenderId: tender.id, price, shares: parsed.shares, deposits, quality: parts.quality, credit: parts.credit, at: day, nonce };
+  (book.outbox ??= []).push({ tenderId: tender.id, score: scoreOf(tender.weights, price, tender.budget, parts.quality, parts.credit), nonce });
   addLog(s, "info", `共同企業體（${members.map((m) => `${nameOf(m.key)} ${Math.round(parsed.shares[m.key]! * 100)}%`).join("、")}）對「${tender.issuer.name}」的「${tender.title}」投標，全案報價 ${money(price)}／日，保證金合計 ${money(Object.values(deposits).reduce((a, b) => a + b, 0))}。${tender.closes} 日開標。`);
   return null;
 }
@@ -77,6 +81,7 @@ export function jointWithdraw(s: MallState, cmd: { tenderId: string }, day: numb
     if (v) credit(s, v, dep - fee);
   }
   delete s.group!.tj!.bids[bid.tenderId];
+  (s.group!.tj!.outbox ??= []).push({ tenderId: bid.tenderId, score: 0, nonce: bid.nonce ?? bidNonce(s.seed, bid.tenderId), withdraw: true });
   addLog(s, "info", `撤回「${tender?.title ?? bid.tenderId}」的共同投標，沒收保證金 ${money(fees)}。`);
   return null;
 }
@@ -93,7 +98,7 @@ export function jointDaily(s: MallState, day: number): void {
     }
     if (tender.closes > day) continue;
     delete book.bids[bid.tenderId];
-    const op = openBid(tender, { tenderId: bid.tenderId, price: bid.price, deposit: 0, quality: bid.quality, credit: bid.credit, at: bid.at });
+    const op = openBid(tender, { tenderId: bid.tenderId, price: bid.price, deposit: 0, quality: bid.quality, credit: bid.credit, at: bid.at, nonce: bid.nonce }, rivalsOf(s, bid.tenderId));
     if (!op.playerWon) {
       for (const [key, dep] of Object.entries(bid.deposits)) {
         const v = ventures(s)[key];

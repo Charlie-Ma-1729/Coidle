@@ -1,4 +1,4 @@
-import { ALLIANCE_MAX_ACTIVE, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, type MallState, type ShockKind } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, type MallState, type ShockKind } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
@@ -103,6 +103,26 @@ export function applyMail(s: MallState, mail: Mail): void {
       const who = str(p.who, 30) || "對面的商場";
       const from = hit && /^m:\d{1,9}$/.test(str(p.key, 12)) ? str(p.key, 12) : undefined; // 對方的名錄 key：只收真人商場的格式
       notice(s, hit ? `「${who}」辦了針對特定客群的促銷，把我們一部分客人搶走了（暫時的）。` : `針對「${who}」的搶客促銷上線，這一類客人往我們這邊靠過來了。`, hit && from ? { from, persona } : undefined);
+      break;
+    }
+    // 其他玩家集團對同一份標案投了標（D3 互搶）：記下它的評分，開標時一起比；撤標就移除
+    case "tender_rival": {
+      const id = str(p.tenderId, 40);
+      const t = tenderById(id) ?? jointById(id);
+      if (!t) break;
+      const nonce = Math.round(num(p.nonce, 0, 4294967295));
+      const book = (s.world.tenderRivals ??= {});
+      // 順手清掉已經開完很久的案子
+      const today = dayOfTick(s.tick);
+      if (t.closes < today - 1) break; // 已經開完的案子，通知沒有意義
+      for (const k of Object.keys(book)) {
+        const o = tenderById(k) ?? jointById(k);
+        if (!o || o.closes < today - 3) delete book[k];
+      }
+      const list = (book[id] ??= []).filter((x) => x.nonce !== nonce);
+      if (p.withdraw !== true) list.push({ name: str(p.name, 30) || "其他集團", score: num(p.score, 0, 100), nonce });
+      if (list.length > 0) book[id] = list;
+      else delete book[id];
       break;
     }
     case "funds_gift": {

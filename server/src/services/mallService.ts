@@ -57,6 +57,7 @@ import {
   DEFAULT_SERVER_CLOCK,
   REAL_HOURS_PER_GAME_DAY,
   SLOWEST_SPEED,
+  TENDER,
   TICKS_PER_DAY,
   RELATED_TAIL_MS,
   BUYBACK_MAX_CASH_PCT,
@@ -139,6 +140,8 @@ import { NpcActor } from "../world/npcActor";
 import { RelationService } from "../world/relations";
 import { JvService } from "../world/jv";
 import { VentureSaleService } from "../world/ventureSale";
+import { TenderRivalService } from "../world/tenderRivals";
+import { drainRivalNotes } from "../sim/tender";
 import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
 import { ServiceError } from "./errors";
@@ -405,6 +408,7 @@ export class MallService {
   readonly jv: JvService;
   /** 事業出售 */
   readonly sales: VentureSaleService;
+  readonly tenderRivals: TenderRivalService;
   readonly railLines: RailLineService;
   /** 股票市場：玩家用個人錢包買賣虛構集團的股票（和商場無關） */
   readonly market: MarketService;
@@ -504,6 +508,12 @@ export class MallService {
       },
       this.relations,
       (id) => this.repo.mallById(id)?.name ?? "買方",
+    );
+    this.tenderRivals = new TenderRivalService(
+      repo,
+      now,
+      { related: (a, b) => this.related(a, b), assertInWorld: (id) => this.assertInWorld(id) },
+      (id) => this.repo.mallById(id)?.name ?? "其他集團",
     );
     this.railLines = new RailLineService(
       repo,
@@ -1701,9 +1711,13 @@ export class MallService {
       const product = PRODUCTS[cmd.product];
       cmd = { ...cmd, terms: { climate: product ? this.climateOf(product.lender).level : "normal" } };
     }
+    if ((cmd.type === "tenderBid" || cmd.type === "tenderWithdraw") && this.serverFor(mallId) && this.serverTick() - current.tick > TENDER.maxLagTicks) {
+      return { ok: false, error: "標案是全服一起競爭的：商場時間要追上伺服器（落後不到 1 個遊戲日）才能投標或撤標" }; // 落後的商場看不到別人的投標，開標會對不起來
+    }
     const result = applyCommand(current, cmd, { id: String(user.id), name: user.displayName });
     if (!result.ok) return result;
     const after = result.state;
+    const rivalNotes = cmd.type === "tenderBid" || cmd.type === "tenderWithdraw" ? drainRivalNotes(after) : [];
     if (gate.kind === "pass" && gate.spend) this.repo.addPermSpend(mallId, user.id, gate.spend.domain, gate.spend.day, gate.spend.cost);
     // 股權變現門檻的「活躍遊戲日」：用伺服器時間的遊戲日，同一天只算一次（狂點沒用）
     this.repo.recordActiveDay(mallId, user.id, dayOfTick(this.serverTick()));
@@ -1712,6 +1726,7 @@ export class MallService {
     this.cache.set(mallId, after);
     this.persist(mallId, after);
     this.emit(mallId, { type: "state", mallId, state: this.pub(mallId, after) });
+    if (rivalNotes.length > 0) this.tenderRivals.publish(mallId, rivalNotes); // 通知其他玩家集團（D3 互搶）
     const text = describeCommand(current, cmd, user.displayName);
     if (text) this.logActivity(mallId, user.displayName, text);
     return { ...result, state: after, publicState: this.pub(mallId, after) };
