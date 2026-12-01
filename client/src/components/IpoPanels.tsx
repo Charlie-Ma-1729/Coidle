@@ -1,5 +1,5 @@
 // 玩家商場 IPO（一級市場）的畫面：發行方（管事的人）開檔與取消、投資人認購與撤回。規則見 shared/src/game/ipo.ts、docs/group-ma.md。
-import { BOOK, IPO, buyReserve, corporateCost, ipoMaxOffered, type BookSide, type BookView, type IpoOfferView } from "@coidle/shared";
+import { BOOK, IPO, buyReserve, corporateCost, ipoMaxOffered, type BookSide, type BookView, type IpoOfferView, type TobView, premiumRange, TOB } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api";
 import { Btn, Chip } from "./ui";
@@ -199,6 +199,99 @@ export function BookMarketSection(props: { reload?: () => Promise<unknown> }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+const STATUS_TEXT: Record<string, string> = { announced: "公告期", antitrust_review: "審查中", open: "收購期間", succeeded: "成立", failed: "失敗", blocked: "不准", withdrawn: "已撤回", squeezing: "擠出中", completed: "完成" };
+
+/** 公開收購：收購方宣告（價 × 上限股數預扣進託管）、股東應賣（股份鎖住）、期滿達標按比例收、持股 ≥ 90% 擠出剩下的 */
+export function TobSection(props: { reload?: () => Promise<unknown> }) {
+  const [tobs, setTobs] = useState<TobView[] | null>(null);
+  const [books, setBooks] = useState<BookView[]>([]);
+  const [qty, setQty] = useState<Record<number, string>>({});
+  const [f, setF] = useState({ mallId: 0, kind: "hostile" as "hostile" | "friendly", price: "", max: "", min: "" });
+  const load = async () => {
+    try {
+      const [t, b] = await Promise.all([api.tobList(), api.bookList()]);
+      setTobs(t.tobs);
+      setBooks(b.books);
+    } catch {
+      setTobs([]);
+    }
+    await props.reload?.();
+  };
+  const { busy, run } = useAction(load);
+  useEffect(() => {
+    void load();
+  }, []);
+  if (!tobs || (tobs.length === 0 && books.length === 0)) return null;
+  const target = books.find((b) => b.mallId === (f.mallId || books[0]?.mallId));
+  const range = premiumRange(f.kind);
+  return (
+    <div class="st-sec">
+      <h4>公開收購（TOB）</h4>
+      <p class="st-hint">
+        想買下一座上市商場超過 33.4%，只能走公開收購：溢價 {Math.round(range.min * 100)}–{Math.round(range.max * 100)}%（參考價 ×），宣告時先預扣「價 × 上限股數 ＋ 0.5% 手續費」；公告期約 {Math.round(TOB.announceMs / 3_600_000)} 小時、收購期約 {Math.round(TOB.openMs / 3_600_000)} 小時；
+        期滿股東應賣的股數達最低門檻就按比例收，否則失敗退回（敵意失敗或撤回扣預扣本金的 0.5%）；持股到 90% 以上會把剩下的少數股東一併擠出。友好收購要目標商場管事的人同意。收購期間收購方不能在二級市場買賣該商場。
+      </p>
+      <div class="st-list">
+        {tobs.map((o) => (
+          <div key={o.id} class="st-stake">
+            <div class="st-li">
+              <span class="grow">
+                <b>{o.mallName}</b> <span class="st-tag">{o.kind === "friendly" ? "友好" : "敵意"}</span> <span class="st-tag">{STATUS_TEXT[o.status] ?? o.status}</span> {o.isBidder && <span class="st-tag">我是收購方</span>}
+                <small>
+                  {o.bidderName} 每股 {price(o.price)}（溢價 {o.premium}%）・上限 {o.maxShares.toLocaleString()} 股、最低 {o.minShares.toLocaleString()} 股・已應賣 {o.tendered.toLocaleString()} 股
+                  {o.status === "announced" ? `・開始 ${timeText(o.opensAt)}` : o.status === "open" ? `・截止 ${timeText(o.closesAt)}` : ""}
+                  {o.bought !== undefined && ` ・實際收購 ${o.bought.toLocaleString()} 股、付出 ${moneyShort(o.paid ?? 0)}`}
+                </small>
+              </span>
+            </div>
+            <div class="row" style={{ gap: "6px", flexWrap: "wrap", marginTop: "4px" }}>
+              {o.mine && (
+                <>
+                  <input type="number" min={0} step={1} placeholder={`應賣（可 ${o.mine.free.toLocaleString()}）`} style={{ width: "140px" }} value={qty[o.id] ?? (o.mine.tendered ? String(o.mine.tendered) : "")} onInput={(e) => setQty({ ...qty, [o.id]: (e.target as HTMLInputElement).value })} />
+                  <Btn small disabled={busy} onClick={() => run(() => api.tobTender(o.id, whole(qty[o.id] ?? "0")), "已更新應賣股數")}>
+                    應賣
+                  </Btn>
+                </>
+              )}
+              {o.canAccept && (
+                <Btn small disabled={busy} onClick={() => run(() => api.tobAccept(o.id), "已同意這檔友好收購")}>
+                  同意收購
+                </Btn>
+              )}
+              {o.isBidder && (o.status === "announced" || o.status === "open") && (
+                <Btn small kind="ghost" disabled={busy} onClick={() => run(() => api.tobWithdraw(o.id), "已撤回收購，託管已退回")}>
+                  撤回
+                </Btn>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      {books.length > 0 && (
+        <div class="row" style={{ gap: "6px", flexWrap: "wrap", marginTop: "6px" }}>
+          <select value={target?.mallId ?? 0} onChange={(e) => setF({ ...f, mallId: Number((e.target as HTMLSelectElement).value) })}>
+            {books.map((b) => (
+              <option key={b.mallId} value={b.mallId}>
+                {b.mallName}（參考價 {price(b.ref)}）
+              </option>
+            ))}
+          </select>
+          <select value={f.kind} onChange={(e) => setF({ ...f, kind: (e.target as HTMLSelectElement).value as "hostile" | "friendly" })}>
+            <option value="hostile">敵意</option>
+            <option value="friendly">友好</option>
+          </select>
+          <input type="number" min={0.01} step={0.01} placeholder={target ? `收購價（${price(target.ref * (1 + range.min))}–${price(target.ref * (1 + range.max))}）` : "收購價"} style={{ width: "190px" }} value={f.price} onInput={(e) => setF({ ...f, price: (e.target as HTMLInputElement).value })} />
+          <input type="number" min={1} step={1} placeholder="上限股數" style={{ width: "100px" }} value={f.max} onInput={(e) => setF({ ...f, max: (e.target as HTMLInputElement).value })} />
+          <input type="number" min={1} step={1} placeholder="最低股數" style={{ width: "100px" }} value={f.min} onInput={(e) => setF({ ...f, min: (e.target as HTMLInputElement).value })} />
+          <Btn small disabled={busy || !target || !(Number(f.price) > 0) || whole(f.max) < 1 || whole(f.min) < 1} onClick={() => run(() => api.tobCreate(target!.mallId, f.kind, Number(f.price), whole(f.max), whole(f.min)), "已宣告收購，預扣已進託管")}>
+            宣告收購
+          </Btn>
+        </div>
+      )}
     </div>
   );
 }

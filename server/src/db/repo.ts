@@ -30,6 +30,26 @@ export interface IpoOfferRow {
   fees: number;
   created_by: number;
 }
+export interface TobOfferRow {
+  id: number;
+  mall_id: number;
+  bidder: number;
+  kind: "friendly" | "hostile";
+  price: number;
+  ref_price: number;
+  max_shares: number;
+  min_shares: number;
+  status: string;
+  accepted: number;
+  escrow: number;
+  fees: number;
+  paid: number;
+  bought: number;
+  created_at: number;
+  opens_at: number;
+  closes_at: number;
+  done_at: number | null;
+}
 export interface BookOrderRow {
   id: number;
   mall_id: number;
@@ -650,6 +670,59 @@ export class Repo {
   /** 這個人曾經離開過這座商場（含被請出）：算內部人 */
   hasLeftMall(mallId: number, userId: number): boolean {
     return this.db.prepare("SELECT 1 AS x FROM membership_trail WHERE mall_id = ? AND user_id = ?").get(mallId, userId) !== undefined;
+  }
+
+  // ── 公開收購（TOB）
+  tobById(id: number): TobOfferRow | undefined {
+    return this.db.prepare("SELECT * FROM tob_offers WHERE id = ?").get(id) as TobOfferRow | undefined;
+  }
+  /** 進行中（公告或收購期間，還沒結束）的收購 */
+  tobActive(mallId?: number): TobOfferRow[] {
+    const cond = mallId === undefined ? "" : ` AND mall_id = ${Math.floor(mallId)}`;
+    return this.db.prepare(`SELECT * FROM tob_offers WHERE status IN ('announced','antitrust_review','open')${cond} ORDER BY id`).all() as unknown as TobOfferRow[];
+  }
+  tobRecent(limit = 20): TobOfferRow[] {
+    return this.db.prepare("SELECT * FROM tob_offers ORDER BY id DESC LIMIT ?").all(limit) as unknown as TobOfferRow[];
+  }
+  tobActiveOfBidder(userId: number): TobOfferRow[] {
+    return this.db.prepare("SELECT * FROM tob_offers WHERE bidder = ? AND status IN ('announced','antitrust_review','open')").all(userId) as unknown as TobOfferRow[];
+  }
+  addTob(o: { mallId: number; bidder: number; kind: string; price: number; ref: number; maxShares: number; minShares: number; at: number; opensAt: number; closesAt: number }): number {
+    const r = this.db
+      .prepare("INSERT INTO tob_offers (mall_id, bidder, kind, price, ref_price, max_shares, min_shares, status, created_at, opens_at, closes_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'announced', ?, ?, ?)")
+      .run(o.mallId, o.bidder, o.kind, o.price, o.ref, o.maxShares, o.minShares, o.at, o.opensAt, o.closesAt);
+    return Number(r.lastInsertRowid);
+  }
+  setTob(id: number, patch: { status?: string; accepted?: number; escrow?: number; fees?: number; paid?: number; bought?: number; doneAt?: number }): void {
+    const cur = this.tobById(id)!;
+    this.db
+      .prepare("UPDATE tob_offers SET status = ?, accepted = ?, escrow = ?, fees = ?, paid = ?, bought = ?, done_at = ? WHERE id = ?")
+      .run(patch.status ?? cur.status, patch.accepted ?? cur.accepted, patch.escrow ?? cur.escrow, patch.fees ?? cur.fees, patch.paid ?? cur.paid, patch.bought ?? cur.bought, patch.doneAt ?? cur.done_at, id);
+  }
+  tobTenders(offerId: number): { user_id: number; shares: number }[] {
+    return this.db.prepare("SELECT user_id, shares FROM tob_tenders WHERE offer_id = ? ORDER BY user_id").all(offerId) as { user_id: number; shares: number }[];
+  }
+  tobTenderOf(offerId: number, userId: number): number {
+    return (this.db.prepare("SELECT shares FROM tob_tenders WHERE offer_id = ? AND user_id = ?").get(offerId, userId) as { shares: number } | undefined)?.shares ?? 0;
+  }
+  setTobTender(offerId: number, userId: number, shares: number): void {
+    if (shares <= 0) this.db.prepare("DELETE FROM tob_tenders WHERE offer_id = ? AND user_id = ?").run(offerId, userId);
+    else this.db.prepare("INSERT INTO tob_tenders (offer_id, user_id, shares) VALUES (?, ?, ?) ON CONFLICT(offer_id, user_id) DO UPDATE SET shares = excluded.shares").run(offerId, userId, shares);
+  }
+  /** 這個人在進行中的收購裡已應賣（鎖住）的股數 */
+  tobLocked(mallId: number, userId: number): number {
+    return (
+      this.db
+        .prepare("SELECT COALESCE(SUM(t.shares), 0) AS n FROM tob_tenders t JOIN tob_offers o ON o.id = t.offer_id WHERE o.mall_id = ? AND t.user_id = ? AND o.status IN ('announced','antitrust_review','open')")
+        .get(mallId, userId) as { n: number }
+    ).n;
+  }
+  /** 收購託管合計（守恆測試對帳用） */
+  tobEscrowTotal(): number {
+    return (this.db.prepare("SELECT COALESCE(SUM(escrow), 0) AS n FROM tob_offers").get() as { n: number }).n;
+  }
+  tobFeesTotal(): number {
+    return (this.db.prepare("SELECT COALESCE(SUM(fees), 0) AS n FROM tob_offers").get() as { n: number }).n;
   }
 
   // ── 玩家商場二級市場（限價簿）

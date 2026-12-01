@@ -896,6 +896,33 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const v = service.book.cancel(user.id, oidOf(req.params));
     return { book: v, books: service.book.list(user.id) };
   });
+  // ── 公開收購（TOB）
+  const tidOf = (params: unknown): number => Number((params as { tid: string }).tid);
+  app.get("/api/tob", async (req) => {
+    const user = requireUser(req, repo, now());
+    return { tobs: service.tob.list(user.id) };
+  });
+  app.post("/api/tob", async (req) => {
+    const user = requireUser(req, repo, now());
+    const b = body(req);
+    const v = service.tob.create(user.id, Number(b.mallId), b.kind === "friendly" ? "friendly" : "hostile", Number(b.price), Number(b.maxShares), Number(b.minShares));
+    return { tob: v, tobs: service.tob.list(user.id) };
+  });
+  app.post("/api/tob/:tid/tender", async (req) => {
+    const user = requireUser(req, repo, now());
+    const v = service.tob.tender(user.id, tidOf(req.params), Number(body(req).shares));
+    return { tob: v, tobs: service.tob.list(user.id) };
+  });
+  app.post("/api/tob/:tid/accept", async (req) => {
+    const user = requireUser(req, repo, now());
+    const v = service.tob.accept(user.id, tidOf(req.params));
+    return { tob: v, tobs: service.tob.list(user.id) };
+  });
+  app.post("/api/tob/:tid/withdraw", async (req) => {
+    const user = requireUser(req, repo, now());
+    const v = service.tob.withdraw(user.id, tidOf(req.params));
+    return { tob: v, tobs: service.tob.list(user.id) };
+  });
   // ── 業界公會：自願加入、同業排行
   app.get("/api/malls/:id/world/guild/:kind", async (req) => {
     const { mallId } = memberOf(req, req.params);

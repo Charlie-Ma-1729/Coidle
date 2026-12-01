@@ -2,7 +2,7 @@
 // 流程：管事的人開一檔（價格由公開公式定）→ 其他玩家認購（錢包當下預扣股款＋手續費）→ 截止時按比例配售：
 // 配到的股款進商場現金、新股（先用庫藏股）進投資人持股、手續費離開遊戲、多扣的退回錢包。
 // 帳本：預扣在 ipo_orders.reserved（錢包已扣），結算同一個資料庫交易內搬完；商場落後超過金融門檻就延後，等太久整檔取消、全額退款。
-import { IPO, corporateCost, ipoBlocker, ipoInvestorCap, ipoMaxOffered, ipoSubscribe, RELATED_STAKE_PCT, type IpoFacts, type IpoOfferView } from "@coidle/shared";
+import { IPO, corporateCost, crossesTenderLine, ipoBlocker, ipoInvestorCap, ipoMaxOffered, ipoSubscribe, RELATED_STAKE_PCT, type IpoFacts, type IpoOfferView } from "@coidle/shared";
 import type { IpoOfferRow, Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 
@@ -94,6 +94,7 @@ export class IpoService {
     if (this.isInsider(o.mall_id, userId)) throw new ServiceError(403, "自家商場的成員、離開的人與持股 20% 以上的股東不能認購自己的新股");
     const why = this.host.equityBlocker(userId);
     if (why) throw new ServiceError(403, why);
+    if (crossesTenderLine(this.repo.sharesOf(o.mall_id, userId), shares, this.host.outstanding(o.mall_id) + o.offered)) throw new ServiceError(403, "持股要超過 33.4% 必須走公開收購");
     const cap = ipoInvestorCap(o.offered);
     if (shares > cap) throw new ServiceError(409, `單一投資人最多認購 ${cap.toLocaleString()} 股`);
     const need = corporateCost(shares, o.price).total;

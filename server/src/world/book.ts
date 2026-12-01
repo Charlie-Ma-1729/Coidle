@@ -1,7 +1,7 @@
 // 玩家商場二級市場（限價簿）。規則在 shared/src/game/book.ts。完成過 IPO 的商場才有（`ipo_offers.status = 'done'`）。
 // 帳本：買單掛出時錢包預扣（reserved），賣單不鎖股、掛出時檢查「持股 − 已掛賣」夠不夠，成交時再驗一次；
 // 每筆成交在同一個資料庫交易內：買方預扣 → 賣方錢包（扣手續費）、股份從賣方移到買方、雙方手續費離開遊戲。
-import { BOOK, buyReserve, crossesOwn, fillAmounts, matchOrder, priceBand, roundPrice, type BookLevel, type BookOrder, type BookSide, type BookView } from "@coidle/shared";
+import { BOOK, buyReserve, crossesOwn, crossesTenderLine, fillAmounts, matchOrder, priceBand, roundPrice, type BookLevel, type BookOrder, type BookSide, type BookView } from "@coidle/shared";
 import type { BookOrderRow, Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 
@@ -11,6 +11,7 @@ export interface BookHost {
   mallName(mallId: number): string;
   /** 把股份從賣方移到買方（含持股門檻紀錄與控制權變動通知） */
   move(mallId: number, fromId: number, toId: number, shares: number): void;
+  outstanding(mallId: number): number;
 }
 
 const led = (now: number, kind: "book_buy" | "book_sell" | "book_refund", note: string) => ({ kind, note, at: now });
@@ -77,11 +78,15 @@ export class BookService {
     const mine = this.repo.bookOpenOfUser(userId);
     if (mine.filter((o) => o.mall_id === mallId).length >= BOOK.maxOpenPerMall) throw new ServiceError(429, `同一座商場最多同時掛 ${BOOK.maxOpenPerMall} 張單，先取消幾張`);
     if (mine.length >= BOOK.maxOpenTotal) throw new ServiceError(429, `最多同時掛 ${BOOK.maxOpenTotal} 張單`);
+    // 公開收購期間：收購方不能在二級市場買賣目標股票（內線禁止期）
+    if (this.repo.tobActive(mallId).some((t) => t.bidder === userId)) throw new ServiceError(403, "你正在收購這座商場，收購期間不能在二級市場買賣它的股票");
+    // 持股要超過 33.4% 就只能走公開收購
+    if (side === "buy" && crossesTenderLine(this.repo.sharesOf(mallId, userId), shares, this.host.outstanding(mallId))) throw new ServiceError(403, "持股要超過 33.4% 必須走公開收購，不能在二級市場一路買上去");
     const open = this.repo.bookOpen(mallId);
     if (crossesOwn({ side, price, userId }, open.map(asOrder))) throw new ServiceError(409, "這張單會和你自己的掛單成交，先取消對面的單");
     let reserved = 0;
     if (side === "sell") {
-      const free = this.repo.sharesOf(mallId, userId) - mine.filter((o) => o.mall_id === mallId && o.side === "sell").reduce((a, o) => a + o.remaining, 0);
+      const free = this.repo.sharesOf(mallId, userId) - this.repo.tobLocked(mallId, userId) - mine.filter((o) => o.mall_id === mallId && o.side === "sell").reduce((a, o) => a + o.remaining, 0);
       if (free < shares) throw new ServiceError(400, `可賣的股數只有 ${Math.max(0, free).toLocaleString()}（已掛賣的不能重複賣）`);
     } else {
       reserved = buyReserve(price, shares);

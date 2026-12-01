@@ -149,6 +149,7 @@ import { TenderRivalService } from "../world/tenderRivals";
 import { GroupDealService } from "../world/groupDeals";
 import { IpoService } from "../world/ipo";
 import { BookService } from "../world/book";
+import { TobService } from "../world/tob";
 import { drainRivalNotes } from "../sim/tender";
 import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
@@ -420,6 +421,7 @@ export class MallService {
   readonly deals: GroupDealService;
   readonly ipo: IpoService;
   readonly book: BookService;
+  readonly tob: TobService;
   readonly railLines: RailLineService;
   /** 股票市場：玩家用個人錢包買賣虛構集團的股票（和商場無關） */
   readonly market: MarketService;
@@ -558,6 +560,17 @@ export class MallService {
       assertEquityMall: (id) => this.assertEquityMall(id),
       equityBlocker: (uid) => this.equityBlockerOf(uid),
       mallName: (id) => this.mallNameOf(id),
+      move: (id, from, to, shares) => this.bookMove(id, from, to, shares),
+      outstanding: (id) => this.outstanding(id),
+    });
+    this.tob = new TobService(repo, now, {
+      assertEquityMall: (id) => this.assertEquityMall(id),
+      equityBlocker: (uid) => this.equityBlockerOf(uid),
+      mallName: (id) => this.mallNameOf(id),
+      userName: (uid) => this.repo.userById(uid)?.display_name ?? "收購方",
+      outstanding: (id) => this.outstanding(id),
+      authorityOf: (id) => this.authorityOf(id),
+      refPrice: (id) => this.book.refPrice(id),
       move: (id, from, to, shares) => this.bookMove(id, from, to, shares),
     });
     this.railLines = new RailLineService(
@@ -2142,6 +2155,7 @@ export class MallService {
       this.sales.tick();
       this.deals.tick();
       this.ipo.tick();
+      this.tob.tick();
       this.npcActor.tick();
     } catch (e) {
       console.error("world tick failed", e);

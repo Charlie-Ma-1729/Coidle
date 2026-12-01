@@ -257,7 +257,7 @@ export interface StockSummaryView {
 }
 
 /** 錢包流水的種類 */
-export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend" | "ipo_buy" | "ipo_refund" | "book_buy" | "book_sell" | "book_refund";
+export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend" | "ipo_buy" | "ipo_refund" | "book_buy" | "book_sell" | "book_refund" | "tob_escrow" | "tob_pay" | "tob_refund";
 
 export const LEDGER_LABEL: Record<LedgerKind, string> = {
   dividend: "收到股利",
@@ -274,6 +274,9 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   book_buy: "買進上市商場股份",
   book_sell: "賣出上市商場股份",
   book_refund: "掛單退款",
+  tob_escrow: "公開收購託管",
+  tob_pay: "公開收購股款",
+  tob_refund: "公開收購退款",
 };
 
 /** 錢包的一筆流水（正＝進、負＝出） */

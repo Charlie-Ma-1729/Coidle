@@ -600,6 +600,37 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_book_trades_mall ON book_trades (mall_id, id);
   `,
+  // 公開收購（TOB）：收購方個人錢包 → 託管 → 應賣股東。狀態字串同 ma.ts 的 TenderState
+  `
+  CREATE TABLE tob_offers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mall_id INTEGER NOT NULL,
+    bidder INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    price REAL NOT NULL,
+    ref_price REAL NOT NULL,
+    max_shares INTEGER NOT NULL,
+    min_shares INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'announced',
+    accepted INTEGER NOT NULL DEFAULT 0,
+    escrow INTEGER NOT NULL DEFAULT 0,
+    fees INTEGER NOT NULL DEFAULT 0,
+    paid INTEGER NOT NULL DEFAULT 0,
+    bought INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    opens_at INTEGER NOT NULL,
+    closes_at INTEGER NOT NULL,
+    done_at INTEGER
+  );
+  CREATE INDEX idx_tob_mall ON tob_offers (mall_id, status);
+  CREATE INDEX idx_tob_bidder ON tob_offers (bidder, status);
+  CREATE TABLE tob_tenders (
+    offer_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    shares INTEGER NOT NULL,
+    PRIMARY KEY (offer_id, user_id)
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {
