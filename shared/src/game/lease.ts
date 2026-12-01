@@ -1,4 +1,5 @@
 import { CATEGORY_BY_ID, TICKS_PER_DAY } from "./data";
+import { spanDraw, spanFactor, type Span } from "./floor";
 import type { CategoryGroup, MallState } from "./types";
 
 // 出租招商：品牌洽談 → 簽約 → 租戶自己裝修與營運 → 每日收租金與營業額抽成。
@@ -29,8 +30,12 @@ export const INVITE_DELAY = Math.round(1.5 * TICKS_PER_DAY);
 export const INVITE_MAX = 2;
 /** 主動邀來的品牌知名度打的折（想要好品牌要靠升級與口碑） */
 export const INVITE_FAME_MULT = 0.9;
-export function inviteFee(category: string): number {
-  return Math.round((marketRent(category) * INVITE_FEE_DAYS) / 100) * 100;
+/** 大店租戶：容量與吸客力都放大，租金與滿意度的營收基準也跟著放大（span 缺＝1 格，倍率 1） */
+export function leaseSpanMult(span: Span | undefined, category: string): number {
+  return !span || span === 1 ? 1 : spanFactor(span) * spanDraw(span, category);
+}
+export function inviteFee(category: string, span?: Span): number {
+  return Math.round((marketRent(category) * leaseSpanMult(span, category) * INVITE_FEE_DAYS) / 100) * 100;
 }
 
 /** 自營店店名長度上限 */

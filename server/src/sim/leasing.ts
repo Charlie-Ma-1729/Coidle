@@ -9,7 +9,12 @@ import {
   INVITE_FAME_MULT,
   INVITE_MAX,
   inviteFee,
+  footprintOf,
   leaseLockDays,
+  leaseSpanMult,
+  openPlanEnabled,
+  SPANS,
+  type Span,
   LEASE_TERMS,
   LOW_SAT,
   LOW_SAT_DAYS,
@@ -58,13 +63,19 @@ function logLease(s: MallState, text: string): void {
   addLog(s, "info", `🏪 ${text}`);
 }
 
+/** 這個大小放得下的空店面（1 格＝所有空店面；大店要同區有相鄰空格） */
+function fitSlots(s: MallState, zone: string, span: Span): number[] {
+  const free = emptySlots(s, zone);
+  return span === 1 ? free : free.filter((id) => planResize(s, id, span).ok);
+}
+
 function emptySlots(s: MallState, zone: string): number[] {
   return s.slots.filter((x) => x.zone === zone && isLiveSlot(x) && !x.shopId && !s.builds.some((b) => b.slot === x.id) && isZoneUnlocked(s, x.zone)).map((x) => x.id);
 }
 
 // ───────── 候選品牌 ─────────
-function makeCandidate(s: MallState, rng: Rng, forCategory?: string): TenantCandidate | null {
-  const cats = CATEGORIES.filter((c) => isCategoryAvailable(s, c.id) && emptySlots(s, c.zone).length > 0 && (forCategory === undefined || c.id === forCategory));
+function makeCandidate(s: MallState, rng: Rng, forCategory?: string, wantSpan: Span = 1): TenantCandidate | null {
+  const cats = CATEGORIES.filter((c) => isCategoryAvailable(s, c.id) && fitSlots(s, c.zone, wantSpan).length > 0 && (forCategory === undefined || c.id === forCategory));
   if (cats.length === 0) return null;
   const have = new Set(s.shops.map((x) => x.category));
   const pending = new Set(s.leasing.candidates.map((c) => c.category));
@@ -72,6 +83,9 @@ function makeCandidate(s: MallState, rng: Rng, forCategory?: string): TenantCand
   const cat = cats[rng.weighted(weights)] as CategoryDef | undefined;
   if (!cat) return null;
   const invited = forCategory !== undefined;
+  // 大店（樓層空地化開了才有）：被動上門的品牌，業態預設是大店的、同區放得下，有四成想開大店
+  let span: Span = wantSpan;
+  if (!invited && openPlanEnabled(s) && footprintOf(cat).default === 2 && fitSlots(s, cat.zone, 2).length > 0 && rng.chance(0.4)) span = 2;
   const fx = techFx(s.tech.done);
   const taken = new Set([...s.shops.map((x) => x.name), ...s.leasing.candidates.map((c) => c.brand), ...s.builds.map((x) => x.name ?? "")]);
   // 品牌目錄裡這個業態還沒進駐本商場的品牌：七成機率從裡面挑（連鎖品牌，知名度與品質依目錄）
@@ -82,7 +96,7 @@ function makeCandidate(s: MallState, rng: Rng, forCategory?: string): TenantCand
   const quality = fromCatalog
     ? Math.round(clamp(fromCatalog.quality + fx.candidateQuality, 0.5, 0.95) * 100) / 100
     : Math.round(clamp(0.5 + rng.next() * 0.35 + fx.candidateQuality + s.level * 0.01, 0.5, 0.95) * 100) / 100;
-  const rent = Math.max(1000, Math.round((marketRent(cat.id) * (1.15 - 0.35 * (fame / 100)) * (0.9 + 0.2 * rng.next())) / 100) * 100);
+  const rent = Math.max(1000, Math.round((marketRent(cat.id) * leaseSpanMult(span, cat.id) * (1.15 - 0.35 * (fame / 100)) * (0.9 + 0.2 * rng.next())) / 100) * 100);
   let brand = fromCatalog?.name ?? "";
   let blurb: string | undefined = fromCatalog?.blurb;
   // 內容池裡有 AI 想的品牌名時，一半的機率用它（池子是空的就完全不動亂數，結果和以前一樣）
@@ -115,26 +129,33 @@ function makeCandidate(s: MallState, rng: Rng, forCategory?: string): TenantCand
     expireTick: s.tick + CANDIDATE_TTL,
     countered: false,
     ...(invited ? { invited: true } : {}),
+    ...(span > 1 ? { span } : {}),
   };
 }
 
 /** 主動招商：付洽談費邀請某業態的品牌，約 1.5 遊戲日後才有回覆（變成候選品牌） */
-export function inviteTenant(s: MallState, category: string): GuestResult {
+export function inviteTenant(s: MallState, category: string, spanIn?: number): GuestResult {
   if (!leaseEnabled(s)) return { ok: false, error: "招商功能尚未開放（商場 Lv.3）" };
   const cat = CATEGORY_BY_ID[category];
   const invites = (s.leasing.invites ??= []);
   if (invites.length >= INVITE_MAX) return { ok: false, error: `同時最多 ${INVITE_MAX} 個邀約在等回覆` };
   if (!cat || cat.facility || !isCategoryAvailable(s, cat.id)) return { ok: false, error: "這個業態還不能招商" };
+  const span: Span = spanIn === undefined ? 1 : (spanIn as Span);
+  if (span !== 1) {
+    if (!openPlanEnabled(s)) return { ok: false, error: "大店尚未開放" };
+    if (!SPANS.includes(span) || !footprintOf(cat).options.includes(span)) return { ok: false, error: "這個業態不能開這個大小" };
+  }
   if (emptySlots(s, cat.zone).length === 0) return { ok: false, error: "這個區域沒有空店面了" };
+  if (fitSlots(s, cat.zone, span).length === 0) return { ok: false, error: "這個區域放不下大店（要有相鄰的空格，且版面還能再併）" };
   if (invites.length + s.leasing.candidates.length >= CANDIDATE_MAX + INVITE_MAX) return { ok: false, error: "洽談名單已滿，先處理現有的品牌" };
   if (invites.some((i) => i.category === cat.id)) return { ok: false, error: "這個業態已經發出邀約了" };
   if (s.leasing.candidates.some((c) => c.category === cat.id)) return { ok: false, error: "已經有這個業態的品牌在洽談了" };
-  const fee = inviteFee(cat.id);
+  const fee = inviteFee(cat.id, span);
   if (s.funds < fee) return { ok: false, error: `資金不足（洽談費 ${money(fee)}）` };
   s.funds -= fee;
   s.today.repairs += fee;
-  invites.push({ id: nextId(s, "iv"), category: cat.id, fee, createdTick: s.tick, readyTick: s.tick + INVITE_DELAY });
-  logLease(s, `付洽談費 ${money(fee)}，向${cat.name}品牌發出招商邀約。`);
+  invites.push({ id: nextId(s, "iv"), category: cat.id, fee, createdTick: s.tick, readyTick: s.tick + INVITE_DELAY, ...(span > 1 ? { span } : {}) });
+  logLease(s, `付洽談費 ${money(fee)}，向${cat.name}品牌發出${span > 1 ? `${span} 格大店的` : ""}招商邀約。`);
   return { ok: true, note: `已發出邀約，約 1.5 天後有回覆` };
 }
 
@@ -144,9 +165,11 @@ export function signTenant(s: MallState, candidateId: string, slotId?: number): 
   const c = s.leasing.candidates.find((x) => x.id === candidateId);
   const cat = c && CATEGORY_BY_ID[c.category];
   if (!c || !cat) return { ok: false, error: "這個品牌已經不在洽談名單了" };
-  const free = emptySlots(s, cat.zone);
+  const span: Span = c.span ?? 1;
+  const free = fitSlots(s, cat.zone, span);
   const slot = slotId === undefined ? free[0] : free.find((x) => x === slotId);
-  if (slot === undefined) return { ok: false, error: "這個區域沒有空店面了" };
+  if (slot === undefined) return { ok: false, error: span > 1 ? "這個區域放不下大店了（要有相鄰的空格，且版面還能再併）" : "這個區域沒有空店面了" };
+  if (span > 1) applyResize(s, slot, span, planResize(s, slot, span)); // 先把相鄰的空格留給這間店
   const start = s.tick + FITOUT_TICKS;
   const tenant: Tenant = {
     brand: c.brand,
@@ -254,7 +277,7 @@ export function resolveRenewal(s: MallState, uid: string, action: "renew" | "rai
 // ───────── 每日 ─────────
 /** 租戶今天的滿意度目標：有沒有客人、租金會不會太重、館內環境、整體口碑 */
 export function tenantTarget(s: MallState, shop: Shop, t: Tenant): number {
-  const base = baselineRevenue(shop.category);
+  const base = baselineRevenue(shop.category) * leaseSpanMult(shop.span, shop.category);
   const rev = shop.day.revenue;
   const traffic = base > 0 ? clamp((rev / (base * 0.8) - 1) * 20, -25, 20) : 0;
   const burden = rev > 0 ? (t.rent + t.commission * rev) / rev : 1;
@@ -269,13 +292,15 @@ function tenantSelfUpgrade(s: MallState, shop: Shop, t: Tenant): void {
   const seen = shop.day.groups + shop.day.lost;
   const over = shop.day.lost >= U.minLost && seen > 0 && shop.day.lost / seen >= U.overRatio;
   t.overDays = over ? (t.overDays ?? 0) + 1 : Math.max(0, (t.overDays ?? 0) - 1);
-  if (t.overDays < U.days || shop.level >= MAX_SHOP_LEVEL || t.satisfaction < U.minSat) return;
-  if (t.endTick - s.tick < U.minTermDays * TICKS_PER_DAY) return;
+  if (t.overDays < U.days || shop.level >= MAX_SHOP_LEVEL) return;
+  // 自己出租的店（匿名租戶）沒有滿意度與租約的限制：客人多到排不下，租戶就自己翻新
+  if (!t.own && (t.satisfaction < U.minSat || t.endTick - s.tick < U.minTermDays * TICKS_PER_DAY)) return;
   if (s.builds.some((b) => b.kind === "upgrade" && b.shopId === shop.id)) return;
   t.overDays = 0;
   s.builds.push({ id: nextId(s, "bld"), kind: "upgrade", slot: shop.slot, shopId: shop.id, completeTick: s.tick + UPGRADE_TICKS, startTick: s.tick, cost: 0 });
   const before = t.rent;
   t.rent = Math.round((t.rent * (1 + U.rentUp)) / 100) * 100;
+  if (t.own) shop.rent = t.rent;
   logLease(s, `「${t.brand}」客人多到忙不過來，自己出錢翻新擴編（Lv.${shop.level}→Lv.${shop.level + 1}），每日租金 ${money(before)}→${money(t.rent)}。`);
 }
 
@@ -291,7 +316,7 @@ export function leasingDaily(s: MallState): void {
     for (const iv of L.invites.slice()) {
       if (iv.readyTick > s.tick) continue;
       L.invites = L.invites.filter((x) => x.id !== iv.id);
-      const c = makeCandidate(s, createRng(hash32(s.seed ^ 0x7a31, s.tick + iv.id.length * 131)), iv.category);
+      const c = makeCandidate(s, createRng(hash32(s.seed ^ 0x7a31, s.tick + iv.id.length * 131)), iv.category, iv.span ?? 1);
       const name = CATEGORY_BY_ID[iv.category]?.name ?? "";
       if (c) {
         L.candidates.push(c);
@@ -318,6 +343,7 @@ export function leasingDaily(s: MallState): void {
   let fameIdx = 0;
   for (const shop of s.shops.slice()) {
     const t = shop.tenant;
+    if (shop.mode === "lease" && t?.own) tenantSelfUpgrade(s, shop, t);
     if (shop.mode !== "lease" || !t || t.own || t.startTick > s.tick) continue;
     t.satisfaction = Math.round((t.satisfaction * 0.8 + tenantTarget(s, shop, t) * 0.2) * 10) / 10;
     t.lowDays = t.satisfaction < LOW_SAT ? t.lowDays + 1 : Math.max(0, t.lowDays - 1);

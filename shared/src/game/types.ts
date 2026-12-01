@@ -1364,6 +1364,8 @@ export interface TenantCandidate {
   blurb?: string;
   /** 玩家主動邀約來的 */
   invited?: boolean;
+  /** 想開的店面大小（2＝大店，要同區有相鄰空格；沒有＝1 格） */
+  span?: 1 | 2 | 4;
 }
 
 /** 玩家主動發出的招商邀約：到 readyTick 品牌才回覆（變成候選品牌） */
@@ -1373,6 +1375,8 @@ export interface LeaseInvite {
   fee: number;
   createdTick: number;
   readyTick: number;
+  /** 想招商的店面大小（沒有＝1 格） */
+  span?: 1 | 2 | 4;
 }
 
 /** 租約到期的續約洽談 */

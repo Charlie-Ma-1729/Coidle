@@ -17,6 +17,7 @@ import {
   leaseEnabled,
   marketRent,
   inviteFee,
+  OPEN_PLAN_FLAG,
   techBlocker,
   techFx,
   techSlots,
@@ -360,6 +361,48 @@ describe("leasing: signing and living with tenants", () => {
     shop.tenant!.overDays = 5;
     leasingDaily(t);
     expect(t.builds.filter((b) => b.kind === "upgrade" && b.shopId === shop.id)).toHaveLength(1);
+  });
+
+  it("a shop you rent out yourself also upgrades by the tenant when overcrowded; you can't upgrade it unless you take it back", () => {
+    const t = mk(7, 3);
+    const shop = t.shops[0]!;
+    const out = apply(t, { type: "setLease", shopId: shop.id, enabled: true });
+    const sh = out.shops.find((x) => x.id === shop.id)!;
+    expect(sh.tenant!.own).toBe(true);
+    expect(fails(out, { type: "upgradeShop", shopId: sh.id })).toContain("租戶自己升級");
+    const funds0 = out.funds;
+    const rent0 = sh.rent;
+    sh.tenant!.overDays = 2;
+    sh.day.groups = 40;
+    sh.day.lost = 300;
+    leasingDaily(out);
+    const task = out.builds.find((b) => b.kind === "upgrade" && b.shopId === sh.id);
+    expect(task).toBeTruthy();
+    expect(out.funds).toBe(funds0);
+    expect(sh.rent).toBeGreaterThan(rent0);
+    expect(sh.tenant!.rent).toBe(sh.rent);
+  });
+
+  it("big-shop tenants: invite for 2 cells needs the open-plan flag, costs and rents more, and merges the neighbouring cell on signing", () => {
+    const s = mk(7, 6);
+    s.leasing.candidates = [];
+    expect(fails(s, { type: "inviteTenant", category: "gym", span: 2 })).toContain("大店尚未開放");
+    s.flags[OPEN_PLAN_FLAG] = true;
+    expect(fails(s, { type: "inviteTenant", category: "ramen", span: 2 })).toContain("不能開這個大小");
+    const fee = inviteFee("gym", 2);
+    expect(fee).toBeGreaterThan(inviteFee("gym"));
+    let t = apply(s, { type: "inviteTenant", category: "gym", span: 2 });
+    expect(s.funds - t.funds).toBe(fee);
+    t = advanceTo(t, t.tick + 3 * TICKS_PER_DAY);
+    const c = t.leasing.candidates.find((x) => x.category === "gym")!;
+    expect(c.span).toBe(2);
+    expect(c.rent).toBeGreaterThan(marketRent("gym") * 1.5);
+    const before = t.slots.filter((x) => x.span === 0).length;
+    t = apply(t, { type: "signTenant", candidateId: c.id });
+    expect(t.slots.filter((x) => x.span === 0).length).toBe(before + 1);
+    expect(t.slots.some((x) => x.span === 2)).toBe(true);
+    t = advanceTo(t, t.tick + FITOUT_TICKS + 2);
+    expect(t.shops.find((x) => x.name === c.brand)!.span).toBe(2);
   });
 
   it("terminating early costs 30% of the remaining rent", () => {

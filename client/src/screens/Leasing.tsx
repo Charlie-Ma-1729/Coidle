@@ -8,6 +8,9 @@ import {
   leaseLockDays,
   leaseRemainingRent,
   marketRent,
+  leaseSpanMult,
+  planResize,
+  type Span,
   TERMINATE_PENALTY,
   type PublicMallState,
   type Shop,
@@ -20,13 +23,14 @@ import { FLOOR_LABELS } from "../stage/adapter";
 import { run, state } from "../store";
 import { confirmThen } from "../components/ConfirmHost";
 
-function freeSlots(s: PublicMallState, zone: string): number[] {
-  return s.slots.filter((x) => x.zone === zone && x.span !== 0 && !x.shopId && !s.builds.some((b) => b.slot === x.id)).map((x) => x.id);
+function freeSlots(s: PublicMallState, zone: string, span: Span = 1): number[] {
+  const free = s.slots.filter((x) => x.zone === zone && x.span !== 0 && !x.shopId && !s.builds.some((b) => b.slot === x.id)).map((x) => x.id);
+  return span === 1 ? free : free.filter((id) => planResize(s, id, span).ok); // 大店要同區有相鄰空格
 }
 
 function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
   const cat = CATEGORY_BY_ID[c.category];
-  const free = freeSlots(s, cat?.zone ?? "");
+  const free = freeSlots(s, cat?.zone ?? "", c.span ?? 1);
   const [slot, setSlot] = useState<number | undefined>(undefined);
   const market = marketRent(c.category);
   const vsMarket = c.rent / Math.max(1, market);
@@ -36,7 +40,9 @@ function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
         <b>
           {categoryIcon(c.category)} {c.brand}
         </b>
-        <Chip tone="dim">{cat?.name}</Chip>
+        <span>
+          {c.span && c.span > 1 && <Chip tone="cyan">{c.span} 格大店</Chip>} <Chip tone="dim">{cat?.name}</Chip>
+        </span>
       </div>
       {c.blurb && <p class="small dim">{c.blurb}</p>}
       <div class="grid two">
@@ -63,7 +69,7 @@ function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
         </div>
       )}
       <div class="row">
-        <Btn small kind="primary" disabled={free.length === 0} title={free.length === 0 ? "這個區域沒有空店面了" : ""} onClick={() => run({ type: "signTenant", candidateId: c.id, slot: slot ?? free[0] }, `與「${c.brand}」簽約`)}>
+        <Btn small kind="primary" disabled={free.length === 0} title={free.length === 0 ? (c.span && c.span > 1 ? "這個區域放不下大店了（要有相鄰的空格）" : "這個區域沒有空店面了") : ""} onClick={() => run({ type: "signTenant", candidateId: c.id, slot: slot ?? free[0] }, `與「${c.brand}」簽約`)}>
           簽約
         </Btn>
         {!c.countered &&
