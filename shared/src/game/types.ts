@@ -114,6 +114,8 @@ export interface ShopDayStats {
   waste?: number;
   /** 下單時供應商沒能湊齊、也沒補到的份數（舊存檔沒有） */
   short?: number;
+  /** 今天因為缺貨沒賣成的份數（智慧補貨估需求用；舊存檔沒有） */
+  missed?: number;
 }
 
 export interface Shop {

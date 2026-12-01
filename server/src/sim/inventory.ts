@@ -19,12 +19,13 @@ export function inventoryDaily(s: MallState): void {
   for (const shop of s.shops) {
     const cat = CATEGORY_BY_ID[shop.category];
     if (!cat || !categoryHasStock(cat) || shop.mode === "lease") continue;
-    const units = shop.day.units;
-    shop.avgDaily = shop.avgDaily === undefined ? units : shop.avgDaily * (1 - AVG_ALPHA) + units * AVG_ALPHA;
+    // 缺貨沒賣成的份數也算進需求，否則缺貨會壓低日均、讓智慧補貨越備越少
+    const demand = shop.day.units + (shop.day.missed ?? 0);
+    shop.avgDaily = shop.avgDaily === undefined ? demand : shop.avgDaily * (1 - AVG_ALPHA) + demand * AVG_ALPHA;
     const fam = familyOf(shop.category);
     const rate = (fam ? (SPOILAGE_PER_DAY[fam] ?? 0) : 0) * fx.spoilMult; // 物流事業的冷鏈降低損耗（有上限）
     if (rate <= 0) continue;
-    const spoilable = Math.max(0, shop.stock - Math.max(shop.avgDaily, units, SAFE_STOCK));
+    const spoilable = Math.max(0, shop.stock - Math.max(shop.avgDaily, shop.day.units, SAFE_STOCK));
     const waste = Math.floor(spoilable * rate);
     if (waste <= 0) continue;
     shop.stock -= waste;

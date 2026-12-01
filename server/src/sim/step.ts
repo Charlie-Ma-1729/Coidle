@@ -425,6 +425,7 @@ function serveGroup(s: MallState, rng: Rng, p: PersonaDef, open: Shop[]): number
 
   if (stocked && shop.stock < 1) {
     shop.day.stockouts++;
+    shop.day.missed = (shop.day.missed ?? 0) + size;
     s.today.walkouts++;
     recordSample(s, p, 0.2);
     noteGrievance(s, rng, shop, p.id, "stockout");
@@ -462,6 +463,7 @@ function serveGroup(s: MallState, rng: Rng, p: PersonaDef, open: Shop[]): number
     want = Math.max(1, Math.floor(x) + (rng.next() < x - Math.floor(x) ? 1 : 0));
   }
   const qty = Math.min(want, cap - shop.served, hasStock ? shop.stock : want);
+  if (hasStock && shop.stock < Math.min(want, cap - shop.served)) shop.day.missed = (shop.day.missed ?? 0) + (Math.min(want, cap - shop.served) - Math.max(0, qty));
   if (qty < 1) return 0;
   return recordSale(s, rng, p, shop, cat, qty);
 }
