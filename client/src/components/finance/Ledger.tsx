@@ -6,7 +6,7 @@ import { moneySigned, money, timeText } from "../../format";
 const GROUPS: { id: string; label: string; kinds: LedgerKind[] | null }[] = [
   { id: "all", label: "全部", kinds: null },
   { id: "stock", label: "股票", kinds: ["stock_buy", "stock_sell", "stock_dividend"] },
-  { id: "mall", label: "商場股權", kinds: ["share_sale", "share_buy", "buyback", "capital", "founding", "ipo_buy", "ipo_refund", "book_buy", "book_sell", "book_refund", "tob_escrow", "tob_pay", "tob_refund", "reit_buy", "reit_rent", "reit_redeem"] },
+  { id: "mall", label: "商場股權", kinds: ["share_sale", "share_buy", "buyback", "capital", "founding", "ipo_buy", "ipo_refund", "book_buy", "book_sell", "book_refund", "tob_escrow", "tob_pay", "tob_refund", "reit_buy", "reit_rent", "reit_redeem", "reit_sell"] },
   { id: "dividend", label: "股利", kinds: ["dividend"] },
 ];
 

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { REIT, WORLD_EPOCH_MS, corporateCost, mallBookValue, reitDailyRent, reitPayout, type MallState } from "@coidle/shared";
+import { REIT, TICKS_PER_DAY, WORLD_EPOCH_MS, corporateCost, mallBookValue, reitDailyRent, reitPayout, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { reitDaily } from "./sim/reit";
 import { calm } from "./testutil";
@@ -107,5 +107,76 @@ describe("REIT（售後租回）", () => {
     const s = cacheOf(a).get(target)!;
     s.funds = 0;
     expect(() => a.service.reit.redeem(target, owner.id)).toThrow(/現金不夠/);
+  });
+
+  it("定價審查：租金率要在公平區間，已有口數在外不能改；持股 20% 以上的關聯人不能認購", async () => {
+    const { a, owner, inv, target } = await setup();
+    expect(() => a.service.reit.offer(target, owner.id, 10, 0.01)).toThrow(/公平區間/);
+    a.service.reit.offer(target, owner.id, 10, 0.0009);
+    expect(a.service.reit.view(target).yield).toBe(0.0009);
+    expect(() => a.service.reit.offer(target, owner.id, 5, 0.001)).toThrow(/不能改/);
+    a.repo.setShares(target, inv[1]!.id, 100_000);
+    expect(() => a.service.reit.buy(inv[1]!.id, target, 1)).toThrow(/關聯人/);
+    a.service.reit.buy(inv[0]!.id, target, 4);
+  });
+
+  it("欠租：付不出就累積欠繳加違約金、連續超過 7 天違約，持有人可強制贖回；補錢後先補欠租", async () => {
+    const { a, owner, inv, target, total } = await setup();
+    a.service.reit.offer(target, owner.id, 10);
+    a.service.reit.buy(inv[0]!.id, target, 4);
+    const before = total();
+    const s = cacheOf(a).get(target)!;
+    s.funds = 0;
+    for (let i = 0; i < 8; i++) reitDaily(s);
+    expect(s.reit!.arrears).toBeGreaterThan(reitDailyRent(s.reit) * 8);
+    expect(s.reit!.streak).toBe(8);
+    expect(() => a.service.reit.offer(target, owner.id, 1)).toThrow(/違約/);
+    expect(() => a.service.reit.forceRedeem(target, inv[0]!.id)).toThrow(/現金不夠/);
+    s.funds = 500_000_000;
+    const t0 = total();
+    reitDaily(s); // 有錢了：一次補清
+    expect(s.reit!.arrears).toBe(0);
+    expect(s.reit!.streak).toBe(0);
+    expect(total()).toBe(t0); // 欠租補付只是現金 → 在途
+    s.funds = 0;
+    for (let i = 0; i < 8; i++) reitDaily(s);
+    s.funds = 500_000_000;
+    const w = a.repo.walletOf(inv[0]!.id);
+    a.service.reit.forceRedeem(target, inv[0]!.id);
+    expect(a.repo.walletOf(inv[0]!.id)).toBeGreaterThan(w + 4 * REIT.unitPrice);
+    expect(a.service.sync(target).reit).toMatchObject({ units: 0, arrears: 0, unpaid: 0 });
+    expect(total()).toBeLessThanOrEqual(before);
+  });
+
+  it("租約到期：商場有現金就自動贖回；逾期租金 ×1.5", async () => {
+    const { a, owner, inv, target } = await setup();
+    a.service.reit.offer(target, owner.id, 10);
+    a.service.reit.buy(inv[0]!.id, target, 4);
+    const s = cacheOf(a).get(target)!;
+    const end = s.reit!.leaseEnd!;
+    expect(end).toBe(s.tick + REIT.termDays * TICKS_PER_DAY);
+    expect(reitDailyRent(s.reit, end)).toBe(Math.floor(4 * REIT.unitPrice * REIT.dailyYield * REIT.holdoverMult));
+    s.tick = end;
+    a.service.reit.tick();
+    expect(a.service.sync(target).reit!.units).toBe(0);
+  });
+
+  it("二級市場：掛賣、買進，手續費離開遊戲、口數搬家，總資金只少雙邊手續費", async () => {
+    const { a, owner, inv, target, total } = await setup();
+    a.service.reit.offer(target, owner.id, 10);
+    a.service.reit.buy(inv[0]!.id, target, 4);
+    const before = total();
+    expect(() => a.service.reit.ask(inv[0]!.id, target, 5, REIT.unitPrice)).toThrow();
+    expect(() => a.service.reit.ask(inv[0]!.id, target, 2, 1)).toThrow(/50%/);
+    const v = a.service.reit.ask(inv[0]!.id, target, 3, Math.round(REIT.unitPrice * 1.1));
+    const askId = v.asks[0]!.id;
+    expect(() => a.service.reit.buyAsk(owner.id, askId, 1)).toThrow(); // 自家成員
+    a.service.reit.buyAsk(inv[1]!.id, askId, 2);
+    const amount = 2 * Math.round(REIT.unitPrice * 1.1);
+    const fee = Math.ceil(amount * REIT.tradeFee);
+    expect(a.repo.reitUnitsOf(target, inv[0]!.id)).toBe(2);
+    expect(a.repo.reitUnitsOf(target, inv[1]!.id)).toBe(2);
+    expect(total()).toBe(before - 2 * fee);
+    expect(a.service.reit.view(target).asks[0]!.units).toBe(1);
   });
 });

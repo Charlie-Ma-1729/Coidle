@@ -8,8 +8,20 @@ import type { Shop } from "./types";
 export const REIT = {
   /** 一口的面額 */
   unitPrice: REIT_UNIT_PRICE,
-  /** 每遊戲日租金＝已出售資產 × 這個比例（約 29% 年化，但一遊戲年＝365 遊戲日≈60 真實日） */
+  /** 每遊戲日租金＝已出售資產 × 這個比例；發行方在公平區間內自訂（定價審查） */
   dailyYield: 0.0008,
+  /** 定價審查：租金率的公平區間（太低＝賣價灌水、太高＝掏空商場） */
+  yieldMin: 0.0006,
+  yieldMax: 0.001,
+  /** 租約年限（遊戲日）；到期要贖回，否則進入逾期：租金 ×1.5 */
+  termDays: 720,
+  holdoverMult: 1.5,
+  /** 租金欠繳的違約金：每個遊戲日按欠繳餘額計 */
+  lateRate: 0.02,
+  /** 連續欠租超過這麼多遊戲日＝違約：不能再開放認購，持有人可以請求強制贖回（商場有現金時） */
+  defaultDays: 7,
+  /** 二級市場成交手續費（買賣各一次，離開遊戲） */
+  tradeFee: 0.005,
   /** 租金所得稅（離開遊戲） */
   taxRate: 0.2,
   /** 最多把店面資產帳面價值的這個比例賣掉 */
@@ -25,6 +37,14 @@ export interface ReitState {
   offered: number;
   /** 已從商場扣掉、還沒發給持有人的租金（在途；守恆測試要算） */
   unpaid: number;
+  /** 每遊戲日租金率（發行時定，之後固定；舊資料沒有就用 REIT.dailyYield） */
+  yield?: number;
+  /** 租約到期的商場 tick（第一口賣出時起算） */
+  leaseEnd?: number;
+  /** 欠繳的租金（含違約金），商場有現金時優先補付 */
+  arrears?: number;
+  /** 連續欠租的遊戲日數 */
+  streak?: number;
   /** 累計已付租金 */
   paidTotal?: number;
   /** 付不出全額租金的天數 */
@@ -40,7 +60,21 @@ export function reitMaxOffer(shops: Shop[], equipment: number | undefined, r: Re
   return Math.max(0, Math.floor(room / REIT.unitPrice));
 }
 
-export const reitDailyRent = (r: Pick<ReitState, "units"> | undefined): number => Math.floor(reitSoldValue(r) * REIT.dailyYield);
+export const reitYieldOf = (r: Pick<ReitState, "yield"> | undefined): number => r?.yield ?? REIT.dailyYield;
+
+export const reitDailyRent = (r: Pick<ReitState, "units" | "yield" | "leaseEnd"> | undefined, tick?: number): number => {
+  const base = reitSoldValue(r) * reitYieldOf(r);
+  const over = tick !== undefined && r?.leaseEnd !== undefined && tick >= r.leaseEnd;
+  return Math.floor(base * (over ? REIT.holdoverMult : 1));
+};
+
+/** 定價審查：租金率要在公平區間內 */
+export function reitYieldBlocker(y: number): string | null {
+  if (!(y >= REIT.yieldMin - 1e-12) || !(y <= REIT.yieldMax + 1e-12)) return `租金率要在每遊戲日 ${(REIT.yieldMin * 100).toFixed(2)}%–${(REIT.yieldMax * 100).toFixed(2)}% 的公平區間內（定價審查）`;
+  return null;
+}
+
+export const reitInDefault = (r: Pick<ReitState, "streak"> | undefined): boolean => (r?.streak ?? 0) > REIT.defaultDays;
 
 export const reitHolderCap = (totalUnits: number): number => Math.max(1, Math.floor(totalUnits * REIT.holderCapPct));
 
@@ -72,4 +106,23 @@ export interface ReitView {
   /** 殖利率提示：每口每遊戲日租金（稅前） */
   rentPerUnit: number;
   paidTotal: number;
+  yield: number;
+  arrears: number;
+  /** 租約還剩幾個遊戲日（負＝逾期；沒有人持有就沒有） */
+  leaseDaysLeft?: number;
+  inDefault: boolean;
+  /** 我是不是關聯人（持股 ≥20%，不能認購） */
+  related?: boolean;
+  /** 二級市場掛賣 */
+  asks: ReitAskView[];
+}
+
+export interface ReitAskView {
+  id: number;
+  mallId: number;
+  mallName: string;
+  sellerName: string;
+  units: number;
+  price: number;
+  mine: boolean;
 }

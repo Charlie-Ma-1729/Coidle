@@ -643,6 +643,18 @@ export const MIGRATIONS: string[] = [
     mall_id INTEGER PRIMARY KEY
   );
   `,
+  // REIT 二級市場：持有人掛賣（不鎖口數，成交時再驗）
+  `
+  CREATE TABLE reit_asks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mall_id INTEGER NOT NULL,
+    seller INTEGER NOT NULL,
+    units INTEGER NOT NULL,
+    price INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_reit_asks_mall ON reit_asks (mall_id);
+  `,
 ];
 
 export function openDb(path: string): Db {

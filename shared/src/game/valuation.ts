@@ -60,7 +60,7 @@ export function fixedAssetValue(s: Pick<ValuationInput, "shops" | "equipment">):
 
 /** 淨資產（可為負） */
 export function netAssets(s: ValuationInput): number {
-  return s.funds + groupCashOf(s) + inventoryValue(s) + Math.max(0, fixedAssetValue(s) - (s.reit?.units ?? 0) * REIT_UNIT_PRICE) + Math.max(0, s.holdMark ?? 0) - debtOf(s.finance);
+  return s.funds + groupCashOf(s) + inventoryValue(s) + Math.max(0, fixedAssetValue(s) - (s.reit?.units ?? 0) * REIT_UNIT_PRICE) + Math.max(0, s.holdMark ?? 0) - debtOf(s.finance) - (s.reit?.arrears ?? 0);
 }
 
 /** 近 PROFIT_WINDOW_DAYS 日平均每日利潤 × 倍數（不為負；沒有日報＝0）。日報不足時照滿窗口平均，新商場的獲利溢價是逐日爬升，不會第一天就跳 */

@@ -888,13 +888,31 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const v = service.reit.buy(user.id, Number((req.params as { mid: string }).mid), Number(body(req).units));
     return { reit: v, offers: service.reit.openOffers(user.id), mine: service.reit.mine(user.id) };
   });
+  const reitRes = (userId: number, v: unknown) => ({ reit: v, offers: service.reit.openOffers(userId), mine: service.reit.mine(userId) });
+  app.post("/api/reit/:mid/force", async (req) => {
+    const user = requireUser(req, repo, now());
+    return reitRes(user.id, service.reit.forceRedeem(Number((req.params as { mid: string }).mid), user.id));
+  });
+  app.post("/api/reit/:mid/ask", async (req) => {
+    const user = requireUser(req, repo, now());
+    const b = body(req);
+    return reitRes(user.id, service.reit.ask(user.id, Number((req.params as { mid: string }).mid), Number(b.units), Number(b.price)));
+  });
+  app.post("/api/reit/ask/:aid/cancel", async (req) => {
+    const user = requireUser(req, repo, now());
+    return reitRes(user.id, service.reit.cancelAsk(user.id, Number((req.params as { aid: string }).aid)));
+  });
+  app.post("/api/reit/ask/:aid/buy", async (req) => {
+    const user = requireUser(req, repo, now());
+    return reitRes(user.id, service.reit.buyAsk(user.id, Number((req.params as { aid: string }).aid), Number(body(req).units)));
+  });
   app.get("/api/malls/:id/world/reit", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
     return { reit: service.reit.view(mallId, user.id) };
   });
   app.post("/api/malls/:id/world/reit/offer", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
-    const v = service.reit.offer(mallId, user.id, Number(body(req).units));
+    const v = service.reit.offer(mallId, user.id, Number(body(req).units), body(req).yield === undefined ? undefined : Number(body(req).yield));
     service.logWorld(mallId, user.display_name, `開放 REIT 認購（售後租回）共 ${v.offered.toLocaleString()} 口`);
     return { reit: v };
   });

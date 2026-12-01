@@ -649,6 +649,22 @@ export class Repo {
   ipoOrdersOf(offerId: number): IpoOrderRow[] {
     return this.db.prepare("SELECT * FROM ipo_orders WHERE offer_id = ? ORDER BY user_id").all(offerId) as unknown as IpoOrderRow[];
   }
+  reitAsks(mallId: number): { id: number; mall_id: number; seller: number; units: number; price: number; created_at: number }[] {
+    return this.db.prepare("SELECT * FROM reit_asks WHERE mall_id = ? AND units > 0 ORDER BY price, id").all(mallId) as unknown as { id: number; mall_id: number; seller: number; units: number; price: number; created_at: number }[];
+  }
+  reitAskById(id: number): { id: number; mall_id: number; seller: number; units: number; price: number } | undefined {
+    return this.db.prepare("SELECT * FROM reit_asks WHERE id = ?").get(id) as unknown as { id: number; mall_id: number; seller: number; units: number; price: number } | undefined;
+  }
+  addReitAsk(mallId: number, seller: number, units: number, price: number, at: number): number {
+    return Number(this.db.prepare("INSERT INTO reit_asks (mall_id, seller, units, price, created_at) VALUES (?, ?, ?, ?, ?)").run(mallId, seller, units, price, at).lastInsertRowid);
+  }
+  setReitAsk(id: number, units: number): void {
+    if (units <= 0) this.db.prepare("DELETE FROM reit_asks WHERE id = ?").run(id);
+    else this.db.prepare("UPDATE reit_asks SET units = ? WHERE id = ?").run(units, id);
+  }
+  deleteReitAsksOfMall(mallId: number): void {
+    this.db.prepare("DELETE FROM reit_asks WHERE mall_id = ?").run(mallId);
+  }
   reitOfferingMalls(): number[] {
     return (this.db.prepare("SELECT mall_id FROM reit_offers").all() as unknown as { mall_id: number }[]).map((r) => r.mall_id);
   }

@@ -566,6 +566,9 @@ export class MallService {
       mallName: (id) => this.mallNameOf(id),
       peek: (id) => this.sync(id),
       mutate: (id, fn) => this.mutate(id, fn),
+      outstanding: (id) => this.outstanding(id),
+      sharesOf: (id, uid) => this.repo.sharesOf(id, uid),
+      userName: (uid) => this.repo.userById(uid)?.display_name ?? "投資人",
     });
     this.book = new BookService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
