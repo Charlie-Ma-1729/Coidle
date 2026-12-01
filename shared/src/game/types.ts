@@ -576,6 +576,8 @@ export interface RivalCampaign {
   boost: Partial<Record<PersonaId, number>>;
   /** 玩家反制後的效果倍率（1＝沒反制，0.5＝被削弱一半） */
   factor: number;
+  /** 反制成功：活動期間把被搶的客人搶回一小部分（rivalMult 加成），沒有＝沒搶回 */
+  reclaim?: boolean;
 }
 
 export interface RivalDef {

@@ -51,6 +51,12 @@ export const RIVAL_INTEL_TICKS = 288 * 2;
 export const RIVAL_PACT_COST = 100_000;
 export const RIVAL_PACT_TICKS = 288 * 3;
 export const RIVAL_COUNTER_COST = 60_000;
+/** 反制後對方活動的效果倍率（原 0.5）；先刺探過（情報有效）則更低、費用也折半 */
+export const RIVAL_COUNTER_FACTOR = 0.35;
+export const RIVAL_COUNTER_FACTOR_INTEL = 0.2;
+export const RIVAL_COUNTER_INTEL_DISCOUNT = 0.5;
+/** 反制成功後，活動期間被搶走的客群（該活動加成為正的）每個多回來的客流倍率 */
+export const RIVAL_RECLAIM = 0.04;
 export const RIVAL_AUTO_DEFENSE_COST = 40_000;
 export const RIVAL_AUTO_AGGRESSIVE_COST = 60_000;
 /** 每座對手平均每幾個遊戲日有一次動作 */
@@ -143,7 +149,12 @@ export function rivalMult(s: Pick<MallState, "rivals" | "localRep" | "touristHea
   const mean = sum / list.length;
   // 商戰合作協議與跨商場聯名協議的導客加成合計有上限
   const coop = Math.min(COOP_BONUS_CAP, pacts * 0.03 + allianceCount(s) * ALLIANCE_BONUS);
-  const m = 1 + (playerAppeal(s, persona) - mean) * 0.006 + coop;
+  let reclaim = 0;
+  for (const r of list) {
+    const c = r.campaign;
+    if (c?.reclaim && c.endTick > s.tick && (c.boost[persona] ?? 0) > 0) reclaim += RIVAL_RECLAIM;
+  }
+  const m = 1 + (playerAppeal(s, persona) - mean) * 0.006 + coop + Math.min(0.08, reclaim);
   return Math.min(1.3, Math.max(0.75, m));
 }
 

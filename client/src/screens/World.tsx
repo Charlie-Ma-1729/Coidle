@@ -219,6 +219,8 @@ export function World() {
           <Empty>還沒有聯名。到下面的名錄點一座商場，邀請他們聯名：雙方互相導客（客流 +3%），還能一起辦聯名活動。</Empty>
         ) : (
           <div class="stack">
+            <p class="small dim">
+              好處：每份生效中的協議客流 +3%（和商戰合作協議合計最多 +6%）；「聯名活動」花 {moneyShort(jointPromoCost(s.level))}，半個遊戲日內全客群再 +10%，營收多出來的部分通常高於花費（日營收越高越划算）。</p>
             {alliances.map((a) => {
               const nowMs = view?.now ?? Date.now();
               const nowTick = serverTickNow(s, Date.now()) ?? s.tick;

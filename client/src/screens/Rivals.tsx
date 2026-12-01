@@ -7,8 +7,13 @@ import {
   RIVAL_AUTO_DEFENSE_COST,
   RIVAL_BY_ID,
   RIVAL_COUNTER_COST,
+  RIVAL_COUNTER_FACTOR,
+  RIVAL_COUNTER_FACTOR_INTEL,
+  RIVAL_COUNTER_INTEL_DISCOUNT,
   RIVAL_INTEL_COST,
   RIVAL_PACT_COST,
+  RIVAL_PACT_TICKS,
+  RIVAL_RECLAIM,
   playerAppeal,
   playerScore,
   rivalAppealNow,
@@ -26,7 +31,7 @@ import { mallInfo, run, state } from "../store";
 const STANCE = [
   { id: "defend" as const, label: "防守", hint: `對手出招時自動應對，衝擊減半（花 ${money(RIVAL_AUTO_DEFENSE_COST)}）` },
   { id: "neutral" as const, label: "對等", hint: "不自動出手，自己看著辦" },
-  { id: "aggressive" as const, label: "進攻", hint: `自動反擊，衝擊減半還打響名號（花 ${money(RIVAL_AUTO_AGGRESSIVE_COST)}）` },
+  { id: "aggressive" as const, label: "進攻", hint: `自動反擊，攻勢大減、搶回客人還打響名號（花 ${money(RIVAL_AUTO_AGGRESSIVE_COST)}）` },
 ];
 
 function Ranking({ s }: { s: PublicMallState }) {
@@ -149,16 +154,24 @@ function RivalCard({ s, r }: { s: PublicMallState; r: RivalState }) {
         </div>
       )}
       <div class="row">
-        <Btn small disabled={intel} onClick={() => run({ type: "rivalIntel", rivalId: r.id }, "情報到手")} title="看得到對手的細節與活動衝擊">
+        <Btn small disabled={intel} onClick={() => run({ type: "rivalIntel", rivalId: r.id }, "情報到手")} title="看得到對手的細節與活動衝擊；情報有效期間，反制費用折半、削弱更多">
           🕵️ 刺探（{money(RIVAL_INTEL_COST)}）
         </Btn>
         <Btn small disabled={pact} onClick={() => run({ type: "rivalPact", rivalId: r.id }, "合作協議簽成")} title="協議期間對方不會對你出招，你的客流還多一點點">
           🤝 合作（{money(RIVAL_PACT_COST)}）
         </Btn>
-        <Btn small disabled={!c || c.kind === "scandal" || c.factor < 1} onClick={() => run({ type: "rivalCounter", rivalId: r.id }, "反制上線")} title="讓這場活動對你的衝擊減半">
-          🛡 反制（{money(RIVAL_COUNTER_COST)}）
+        <Btn
+          small
+          disabled={!c || c.kind === "scandal" || c.factor < 1}
+          onClick={() => run({ type: "rivalCounter", rivalId: r.id }, "反制上線")}
+          title={`把這場活動的衝擊削到 ${Math.round((intel ? RIVAL_COUNTER_FACTOR_INTEL : RIVAL_COUNTER_FACTOR) * 100)}%，活動期間還搶回一些客人`}
+        >
+          🛡 反制（{money(Math.round(RIVAL_COUNTER_COST * (intel ? RIVAL_COUNTER_INTEL_DISCOUNT : 1)))}）
         </Btn>
       </div>
+      <p class="small dim">
+        🕵️ 刺探：看清對方底細；情報有效時，反制只要半價、衝擊削到 {Math.round(RIVAL_COUNTER_FACTOR_INTEL * 100)}%（沒刺探是 {Math.round(RIVAL_COUNTER_FACTOR * 100)}%）。 🤝 合作：{Math.round(RIVAL_PACT_TICKS / 288)} 天不被找麻煩、客流 +3%。 🛡 反制：只能在對方辦活動時用，被搶的客群多回來 {Math.round(RIVAL_RECLAIM * 100)}%。
+      </p>
     </div>
   );
 }

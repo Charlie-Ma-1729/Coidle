@@ -588,7 +588,7 @@ describe("rivals", () => {
     expect(defend.c.factor).toBe(0.5);
     expect(defend.spent).toBe(RIVAL_AUTO_DEFENSE_COST);
     const aggressive = run("aggressive");
-    expect(aggressive.c.factor).toBe(0.5);
+    expect(aggressive.c.factor).toBe(0.35);
     expect(aggressive.spent).toBe(RIVAL_AUTO_AGGRESSIVE_COST);
     // 沒錢就沒辦法自動應對
     expect(run("defend", 1000).c.factor).toBe(1);
@@ -620,8 +620,23 @@ describe("rivals", () => {
     const f1 = s.funds;
     s = apply(s, { type: "rivalCounter", rivalId: "harbor" });
     expect(s.funds).toBe(f1 - RIVAL_COUNTER_COST);
-    expect(s.rivals.list.find((r) => r.id === "harbor")!.campaign!.factor).toBe(0.5);
+    expect(s.rivals.list.find((r) => r.id === "harbor")!.campaign!.factor).toBe(0.35);
+    expect(s.rivals.list.find((r) => r.id === "harbor")!.campaign!.reclaim).toBe(true);
     expect(fails(s, { type: "rivalCounter", rivalId: "harbor" })).toBe(true);
+    // 反制讓被搶的客群多回來一點
+    const mAfter = rivalMult(s, "local");
+    const harborNow = s.rivals.list.find((r) => r.id === "harbor")!;
+    harborNow.campaign!.reclaim = false;
+    expect(mAfter).toBeGreaterThan(rivalMult(s, "local"));
+    harborNow.campaign!.reclaim = true;
+    // 先刺探：反制半價、削弱更多
+    const air = s.rivals.list.find((r) => r.id === "skyline")!;
+    air.campaign = { kind: "luxury_event", startTick: s.tick, endTick: s.tick + 100, boost: { couple: 16 }, factor: 1 };
+    expect(air.intelUntil).toBeGreaterThan(s.tick);
+    const f2 = s.funds;
+    s = apply(s, { type: "rivalCounter", rivalId: "skyline" });
+    expect(s.funds).toBe(f2 - RIVAL_COUNTER_COST / 2);
+    expect(s.rivals.list.find((r) => r.id === "skyline")!.campaign!.factor).toBe(0.2);
     // 對方正在辦活動時簽不了協議
     const gourmet = s.rivals.list.find((r) => r.id === "gourmet")!;
     gourmet.campaign = { kind: "food_fest", startTick: s.tick, endTick: s.tick + 100, boost: { local: 8 }, factor: 1 };

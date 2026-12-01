@@ -6,6 +6,9 @@ import {
   RIVAL_AUTO_DEFENSE_COST,
   RIVAL_BY_ID,
   RIVAL_COUNTER_COST,
+  RIVAL_COUNTER_FACTOR,
+  RIVAL_COUNTER_FACTOR_INTEL,
+  RIVAL_COUNTER_INTEL_DISCOUNT,
   RIVAL_INTEL_COST,
   RIVAL_INTEL_TICKS,
   RIVAL_MEAN_DAYS,
@@ -93,10 +96,11 @@ function startCampaign(s: MallState, r: RivalState, kind: RivalCampaignKind, rng
   } else if (stance === "aggressive" && s.funds >= RIVAL_AUTO_AGGRESSIVE_COST) {
     s.funds -= RIVAL_AUTO_AGGRESSIVE_COST;
     s.today.purchases += RIVAL_AUTO_AGGRESSIVE_COST;
-    campaign.factor = 0.5;
+    campaign.factor = RIVAL_COUNTER_FACTOR;
+    campaign.reclaim = true;
     applyIndexDelta(s, "localRep", 0.3);
     applyIndexDelta(s, "touristHeat", 0.3);
-    addLog(s, "info", `⚔️ 依「進攻」姿態自動發動反擊廣告（花 ${money(RIVAL_AUTO_AGGRESSIVE_COST)}），衝擊減半，還順便打響了名號。`);
+    addLog(s, "info", `⚔️ 依「進攻」姿態自動發動反擊廣告（花 ${money(RIVAL_AUTO_AGGRESSIVE_COST)}），攻勢大減、搶回一些客人，還順便打響了名號。`);
   }
 }
 
@@ -147,6 +151,8 @@ export function rivalPact(s: MallState, id: string): GuestResult {
   return { ok: true, note: `和「${def.name}」握手言和。` };
 }
 
+export const rivalCounterCost = (informed: boolean) => Math.round(RIVAL_COUNTER_COST * (informed ? RIVAL_COUNTER_INTEL_DISCOUNT : 1));
+
 export function rivalCounter(s: MallState, id: string): GuestResult {
   const r = findRival(s, id);
   const def = RIVAL_BY_ID[id];
@@ -154,10 +160,14 @@ export function rivalCounter(s: MallState, id: string): GuestResult {
   const c = r.campaign;
   if (!c || c.endTick <= s.tick || c.kind === "scandal") return { ok: false, error: "對方現在沒有需要反制的活動" };
   if (c.factor < 1) return { ok: false, error: "已經反制過了" };
-  if (s.funds < RIVAL_COUNTER_COST) return { ok: false, error: "資金不足" };
-  s.funds -= RIVAL_COUNTER_COST;
-  s.today.purchases += RIVAL_COUNTER_COST;
-  c.factor = 0.5;
-  addLog(s, "info", `🛡 針對「${def.name}」的${CAMPAIGNS[c.kind].name}推出反制，衝擊減半。`);
+  // 先刺探過、情報還有效：對症下藥，費用折半、削弱更多
+  const informed = r.intelUntil > s.tick;
+  const cost = rivalCounterCost(informed);
+  if (s.funds < cost) return { ok: false, error: "資金不足" };
+  s.funds -= cost;
+  s.today.purchases += cost;
+  c.factor = informed ? RIVAL_COUNTER_FACTOR_INTEL : RIVAL_COUNTER_FACTOR;
+  c.reclaim = true;
+  addLog(s, "info", `🛡 針對「${def.name}」的${CAMPAIGNS[c.kind].name}推出反制${informed ? "（先前刺探的情報派上用場）" : ""}，攻勢大減，還搶回一些客人。`);
   return { ok: true, note: "反制方案上線，對方的攻勢被削弱了。" };
 }
