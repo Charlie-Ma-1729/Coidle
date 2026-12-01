@@ -114,6 +114,10 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
   }
 
   // ───── 需要你決定 ─────
+  // 還沒選車站：位置決定客群、天氣與觀光季節（公告期內可免費選一次，逾期自動分配）
+  if (!s.site) {
+    add({ id: "site-pick", severity: "decision", icon: "lease", title: "📍 商場還沒選車站", detail: "位置決定客群、天氣與觀光季節。公告期內可免費選一次，逾期會自動分配。", cta: "選擇車站", target: { kind: "site" } });
+  }
   for (const n of s.inspections.pending) {
     if (s.clock.holds.events.includes(n.uid)) continue; // 已因此暫停的稽查，頂部橫幅有顯示
     const def = INSPECTIONS[n.kind];
@@ -271,6 +275,7 @@ export function hubOfItem(it: AttentionItem): HubId | null {
     case "event":
       return it.icon === "face" ? "guests" : null;
     case "menu":
+    case "site":
       return null;
   }
 }

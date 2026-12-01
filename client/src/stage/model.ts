@@ -85,7 +85,8 @@ export type AttentionTarget =
   | { kind: "hub"; hub: HubId; tab?: string; /** 世界 → 名錄：直接展開這座商場（反擊用），並預選客群 */ focus?: { key: string; persona?: string } }
   | { kind: "menu"; page: "goals" | "achievements" | "help" | "all" }
   | { kind: "event"; uid: string }
-  | { kind: "inspection"; uid: string };
+  | { kind: "inspection"; uid: string }
+  | { kind: "site" };
 
 /** 待辦中心的單一項目（由 ui/attention.ts 從真實狀態產生） */
 export interface AttentionItem {

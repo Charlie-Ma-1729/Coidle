@@ -97,6 +97,8 @@ export function StageScreen(props: { model: StageModel }) {
         return setHub("operate");
       case "menu":
         return say(`（示範）開啟「${t.page === "goals" ? "目標" : t.page === "help" ? "說明與新手任務" : "成就"}」`);
+      case "site":
+        return say("（示範）開啟選車站視窗");
       case "event":
         return say(`（示範）事件「${it.title}」會用既有的事件選項卡處理`);
     }

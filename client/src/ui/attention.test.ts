@@ -20,6 +20,14 @@ function stateAt(days: number, mutate?: (s: Mutable) => void): PublicMallState {
 const ids = (items: { id: string }[]) => items.map((i) => i.id);
 
 describe("buildAttention", () => {
+  it("還沒選車站：待辦中心有「選擇車站」，選好就消失", () => {
+    const none = buildAttention(stateAt(0, (s) => { delete (s as { site?: unknown }).site; }));
+    const it = none.find((i) => i.id === "site-pick");
+    expect(it?.target.kind).toBe("site");
+    const has = buildAttention(stateAt(0, (s) => { (s as { site?: unknown }).site = { stationId: "x", chosenAt: 0 }; }));
+    expect(ids(has)).not.toContain("site-pick");
+  });
+
   it("開幕不久：沒有緊急事項，有新手任務；依嚴重度排序", () => {
     const items = buildAttention(stateAt(0));
     expect(items.some((i) => i.severity === "urgent")).toBe(false);

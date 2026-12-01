@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SPEED_PRESETS, isPaused, presetOfSpeed } from "@coidle/shared";
 import { ClockBanner } from "../components/ClockBanner";
-import { SiteBanner } from "../components/SiteBanner";
+import { SitePickerSheet } from "../components/SiteBanner";
 import { money } from "../format";
 import { AttentionCenter } from "../ui/AttentionCenter";
 import { hubBadges, tabBadges } from "../ui/attention";
@@ -21,7 +21,7 @@ import { facilitySpec } from "./facilityspec";
 import { BuildSheet } from "../screens/BuildSheet";
 import { ShopSheet } from "../screens/ShopSheet";
 import { PersonalHost } from "../screens/Personal";
-import { invites, leaveMall, mallId, openPersonal, personalPage, worldFocus, mallInfo, myMalls, noShares, online, refreshInvites, refreshMallInfo, run, setClock, spectating, state, toast, user } from "../store";
+import { invites, leaveMall, mallId, openPersonal, personalPage, worldFocus, sitePickerOpen, mallInfo, myMalls, noShares, online, refreshInvites, refreshMallInfo, run, setClock, spectating, state, toast, user } from "../store";
 import { shownSpeed, speedLocked, timeFlow, useLiveMinute } from "../serverTime";
 import { locateShop, toStageModel } from "./adapter";
 import type { AttentionItem, HubId } from "./model";
@@ -177,6 +177,9 @@ function StageGameInner() {
         return setPending({ kind: "event", uid: t.uid });
       case "menu":
         return setMenuPage(t.page);
+      case "site":
+        sitePickerOpen.value = true;
+        return;
     }
   };
 
@@ -271,7 +274,6 @@ function StageGameInner() {
           </div>
         )}
         <ClockBanner />
-        <SiteBanner />
       </div>
 
       <FloorSwitcher
@@ -405,6 +407,7 @@ function StageGameInner() {
         />
       )}
 
+      <SitePickerSheet />
       {attnOpen && <AttentionCenter items={model.attention} onClose={() => setAttnOpen(false)} onAct={act} />}
 
       {panelOpen && selected !== null && (
