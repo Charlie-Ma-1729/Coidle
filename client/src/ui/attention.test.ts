@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORY_BY_ID, TICKS_PER_DAY, TICK_MINUTES, registerEvents, type InboxItem, type PublicMallState } from "@coidle/shared";
+import { SITE_FEATURE, CATEGORY_BY_ID, TICKS_PER_DAY, TICK_MINUTES, registerEvents, type InboxItem, type PublicMallState } from "@coidle/shared";
 import { advanceTo, createInitialState } from "../../../server/src/sim";
 import { attentionShopId } from "../stage/model";
 import { buildAttention, hubBadges, hubOfItem, shopFlagsFrom } from "./attention";
@@ -20,12 +20,18 @@ function stateAt(days: number, mutate?: (s: Mutable) => void): PublicMallState {
 const ids = (items: { id: string }[]) => items.map((i) => i.id);
 
 describe("buildAttention", () => {
-  it("還沒選車站：待辦中心有「選擇車站」，選好就消失", () => {
-    const none = buildAttention(stateAt(0, (s) => { delete (s as { site?: unknown }).site; }));
-    const it = none.find((i) => i.id === "site-pick");
-    expect(it?.target.kind).toBe("site");
-    const has = buildAttention(stateAt(0, (s) => { (s as { site?: unknown }).site = { stationId: "x", chosenAt: 0 }; }));
-    expect(ids(has)).not.toContain("site-pick");
+  it("還沒選車站：位置功能開著才有「選擇車站」待辦，關閉（預設）時沒有", () => {
+    const noSite = (s: Mutable) => void delete (s as { site?: unknown }).site;
+    expect(ids(buildAttention(stateAt(0, noSite)))).not.toContain("site-pick");
+    SITE_FEATURE.enabled = true;
+    try {
+      const it = buildAttention(stateAt(0, noSite)).find((i) => i.id === "site-pick");
+      expect(it?.target.kind).toBe("site");
+      const has = buildAttention(stateAt(0, (s) => { (s as { site?: unknown }).site = { stationId: "x", chosenAt: 0 }; }));
+      expect(ids(has)).not.toContain("site-pick");
+    } finally {
+      SITE_FEATURE.enabled = false;
+    }
   });
 
   it("開幕不久：沒有緊急事項，有新手任務；依嚴重度排序", () => {

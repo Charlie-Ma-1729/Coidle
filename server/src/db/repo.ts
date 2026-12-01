@@ -246,8 +246,18 @@ export class Repo {
     });
   }
   /** 還沒有位置的非沙盒商場（依 id） */
+  /** 有位置紀錄的所有商場（含測試商場；功能關閉時清除用） */
+  allSiteMallIds(): number[] {
+    return (this.db.prepare("SELECT mall_id AS id FROM mall_sites").all() as { id: number }[]).map((r) => r.id);
+  }
+  clearSite(mallId: number): void {
+    this.db.prepare("DELETE FROM mall_sites WHERE mall_id = ?").run(mallId);
+  }
   mallsWithoutSite(): number[] {
     return (this.db.prepare("SELECT id FROM malls WHERE sandbox = 0 AND id NOT IN (SELECT mall_id FROM mall_sites) ORDER BY id").all() as { id: number }[]).map((r) => r.id);
+  }
+  allSites(): { mallId: number; station: string }[] {
+    return (this.db.prepare("SELECT s.mall_id AS mallId, s.station AS station FROM mall_sites s JOIN malls m ON m.id = s.mall_id WHERE m.sandbox = 0").all() as { mallId: number; station: string }[]);
   }
   sandboxIds(): number[] {
     return (this.db.prepare("SELECT id FROM malls WHERE sandbox = 1 ORDER BY id").all() as { id: number }[]).map((r) => r.id);

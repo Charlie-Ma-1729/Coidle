@@ -17,6 +17,7 @@ import {
   STARTER_QUESTS,
   SUPPLY_FAMILIES,
   TICKS_PER_DAY,
+  SITE_FEATURE,
   TEAM_EVENT_BY_ID,
   billsDueWithin,
   chosenSupplier,
@@ -115,7 +116,7 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
 
   // ───── 需要你決定 ─────
   // 還沒選車站：位置決定客群、天氣與觀光季節（公告期內可免費選一次，逾期自動分配）
-  if (!s.site) {
+  if (SITE_FEATURE.enabled && !s.site) {
     add({ id: "site-pick", severity: "decision", icon: "lease", title: "📍 商場還沒選車站", detail: "位置決定客群、天氣與觀光季節。公告期內可免費選一次，逾期會自動分配。", cta: "選擇車站", target: { kind: "site" } });
   }
   for (const n of s.inspections.pending) {

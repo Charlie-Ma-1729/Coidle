@@ -3,6 +3,12 @@ import { STATIONS, stationById, type Station } from "./stations";
 import { stationCapacity } from "./site";
 
 /** 公告期：上線後 7 真實日內，舊玩家商場免費選一次；期限到沒選的自動分配 */
+/**
+ * 商場位置功能總開關：階段 7.5（位置影響天氣／客群／地租）做完之前關閉。
+ * 關閉時：不能選站／搬遷、不自動分配、介面不出現；排程會把已選的站清掉（地租帳單一併作廢）。
+ * 資料表與規則都保留，打開後 siteTick 會恢復「沒選站的商場自動分配」。測試要用位置時暫時設成 true。
+ */
+export const SITE_FEATURE = { enabled: false };
 export const SITE_ANNOUNCE_MS = 7 * 86_400_000;
 /** 沙盒商場的試用站（不佔容量） */
 export const SITE_TRIAL_STATION = "tokyo";

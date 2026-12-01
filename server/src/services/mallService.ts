@@ -131,8 +131,15 @@ import {
   type IpoFacts,
   guildScore,
   rankGuild,
+  INDEX_START,
+  billOutstanding,
+  SITE,
+  siteMonthlyRent,
+  siteRentScale,
   SITE_ANNOUNCE_MS,
+  SITE_FEATURE,
   SITE_TRIAL_STATION,
+  siteMoveCost,
   STATIONS,
   SITE_TIER,
   autoPickStation,
@@ -147,6 +154,7 @@ import {
   prefName,
 } from "@coidle/shared";
 import { newInviteCode } from "../auth/password";
+import { addLog } from "../sim/state";
 import { ensureWorldSalt } from "../sim/deep/salt";
 import { ventureLab } from "../sim/ventureLab";
 import { applyMail } from "../sim/mail";
@@ -958,6 +966,7 @@ export class MallService {
   }
   /** 公告期已過：之後新商場必須選站，沒選站的舊商場會被自動分配 */
   siteRequired(): boolean {
+    if (!SITE_FEATURE.enabled) return false;
     return this.now() >= this.siteLaunchMs() + SITE_ANNOUNCE_MS;
   }
   /** 各站使用數（真人商場＋NPC） */
@@ -997,17 +1006,73 @@ export class MallService {
       }),
     };
   }
-  /** 指派位置（容量在資料庫交易內檢查）；已有位置要等搬遷功能（7.5d） */
+  /** 商場的位置、月租與搬遷條件（給「位置」卡片） */
+  siteInfo(mallId: number): Record<string, unknown> | null {
+    const s = this.sync(mallId);
+    const st = stationById(s.site?.station);
+    if (!st || !s.site) return null;
+    const days = (s.tick - s.site.since) / TICKS_PER_DAY;
+    const free = !this.siteRequired() && !s.site.freeMoveUsed && !s.site.moves;
+    return {
+      station: st.id,
+      name: st.name,
+      prefName: prefName(st.pref),
+      tierName: STATION_TIER_NAME[st.tier],
+      typeName: STATION_TYPE_NAME[st.type],
+      zoneName: SITE_ZONES[stationZone(st)!].name,
+      sandbox: this.repo.isSandbox(mallId),
+      owned: !!s.site.owned,
+      monthlyRent: this.repo.isSandbox(mallId) || s.site.owned ? 0 : siteMonthlyRent(siteRentScale(s.level), st, dayOfTick(s.tick), s.site.crowd ?? 0),
+      crowd: s.site.crowd ?? 0,
+      moves: s.site.moves ?? 0,
+      freeMove: free,
+      moveCost: free ? 0 : siteMoveCost(mallBookValue(s)),
+      cooldownLeft: free ? 0 : Math.max(0, Math.ceil(SITE.move.cooldownDays - days)),
+      closedDays: SITE.move.closedDays,
+    };
+  }
+  /** 指派位置（容量在資料庫交易內檢查）；已有位置就是搬遷 */
   chooseSite(mallId: number, userId: number, stationId: string): void {
+    if (!SITE_FEATURE.enabled) throw new ServiceError(403, "選擇車站還沒開放");
     this.assertAuthority(mallId, userId, "選擇商場位置");
     if (this.repo.isSandbox(mallId)) throw new ServiceError(403, "測試商場使用固定的試用站");
     const st = stationById(stationId);
     if (!st) throw new ServiceError(400, "沒有這個車站");
-    if (this.repo.siteOf(mallId)) throw new ServiceError(409, "商場已經有位置了；搬遷還沒開放");
+    const cur = this.repo.siteOf(mallId);
+    if (cur) return this.moveSite(mallId, st);
     this.assignSite(mallId, st.id);
+  }
+  /** 搬遷：公告期內有一次免費；之後花估值 15%、停業 3 遊戲日、口碑減半、觀光熱度歸零，30 遊戲日冷卻 */
+  private moveSite(mallId: number, to: NonNullable<ReturnType<typeof stationById>>): void {
+    const cur = this.sync(mallId);
+    const site = cur.site!;
+    if (site.station === to.id) throw new ServiceError(409, "已經在這一站了");
+    const free = !this.siteRequired() && !site.freeMoveUsed && !site.moves;
+    const cost = free ? 0 : siteMoveCost(mallBookValue(cur));
+    if (!free) {
+      const days = (cur.tick - site.since) / TICKS_PER_DAY;
+      if (days < SITE.move.cooldownDays) throw new ServiceError(409, `剛搬來不久，還要 ${Math.ceil(SITE.move.cooldownDays - days)} 遊戲日才能再搬`);
+      if (cur.tax.bills.some((b) => b.kind === "site_rent" && billOutstanding(b) > 0)) throw new ServiceError(409, "還有未繳的地租，繳清才能搬遷");
+      if (cur.funds < cost) throw new ServiceError(402, `搬遷費用 ¥${cost.toLocaleString()}，商場資金不足`);
+    }
+    if ((this.siteUsed()[to.id] ?? 0) >= stationCapacity(to)) throw new ServiceError(409, `${to.name}站的名額已滿`);
+    if (!this.repo.claimSite(mallId, to.id, cur.tick, stationCapacity(to), npcOccupancy()[to.id] ?? 0)) throw new ServiceError(409, `${to.name}站的名額已滿`);
+    this.mutate(mallId, (s) => {
+      const fromName = stationById(s.site!.station)?.name ?? "";
+      s.funds -= cost;
+      s.site = { station: to.id, since: s.tick, moves: (s.site!.moves ?? 0) + (free ? 0 : 1), freeMoveUsed: free ? true : s.site!.freeMoveUsed };
+      if (!free) {
+        s.localRep *= SITE.move.goodwillKeep;
+        s.touristHeat = INDEX_START;
+        s.modifiers.push({ kind: "traffic", persona: "all", mult: 0.02, endTick: s.tick + SITE.move.closedDays * TICKS_PER_DAY });
+      }
+      addLog(s, "info", `📍 商場從 ${fromName} 站搬到 ${to.name} 站${free ? "（免費重選）" : `，搬遷費用 ¥${cost.toLocaleString()}，停業 ${SITE.move.closedDays} 遊戲日重新開幕`}。`);
+    });
+    this.refreshDirectory(mallId, this.load(mallId), this.now(), true);
   }
   /** 開商場前先檢查：站存在、還有名額（沒給站時，公告期過後一律要選） */
   siteAssertOpen(stationId: string | undefined): void {
+    if (!SITE_FEATURE.enabled) return;
     if (stationId === undefined) {
       if (this.siteRequired()) throw new ServiceError(400, "請先選擇商場所在的車站");
       return;
@@ -1028,8 +1093,31 @@ export class MallService {
   }
   /** 排程：沙盒補試用站；公告期過了就替還沒選的商場自動分配 */
   private siteTick(): void {
+    if (!SITE_FEATURE.enabled) {
+      // 功能關閉：把已有的位置（含測試商場的試用站）全部清掉，沒有位置＝全國均值；沒繳的地租帳單作廢
+      for (const id of this.repo.allSiteMallIds()) {
+        this.repo.clearSite(id);
+        this.mutate(id, (s) => {
+          delete s.site;
+          s.tax.bills = s.tax.bills.filter((b) => b.kind !== "site_rent");
+        });
+        this.refreshDirectory(id, this.load(id), this.now(), true);
+      }
+      for (const id of this.repo.allMallIds()) {
+        const s = this.load(id);
+        if (s.site) this.mutate(id, (m) => void delete m.site);
+      }
+      return;
+    }
     for (const id of this.repo.sandboxIds()) {
       if (!this.load(id).site) this.mutate(id, (s) => void (s.site = { station: SITE_TRIAL_STATION, since: s.tick }));
+    }
+    // 同站擁擠度（地租的擁擠係數）：只在變動時才寫回商場
+    const used = this.siteUsed();
+    for (const row of this.repo.allSites()) {
+      const crowd = Math.max(0, (used[row.station] ?? 1) - 1);
+      const s = this.load(row.mallId);
+      if (s.site && (s.site.crowd ?? 0) !== crowd) this.mutate(row.mallId, (m) => void (m.site && (m.site.crowd = crowd)));
     }
     if (!this.siteRequired()) return;
     for (const id of this.repo.mallsWithoutSite()) {

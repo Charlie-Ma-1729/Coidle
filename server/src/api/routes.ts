@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
+import { SITE_FEATURE, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
 import type { ContentService, ContentKind } from "../ai/service";
 import { hashPassword, hashToken, newInviteCode, newSessionToken, verifyPassword } from "../auth/password";
 import type { Config } from "../config";
@@ -257,7 +257,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     if (user.role !== "overseer") service.siteAssertOpen(station);
     if (user.role !== "overseer") service.chargeFounding(user.id); // 第一座免費，之後要自己出資
     const { mallId, inviteCode } = service.createMall(user.id, name);
-    if (station && user.role !== "overseer") service.chooseSite(mallId, user.id, station);
+    if (station && SITE_FEATURE.enabled && user.role !== "overseer") service.chooseSite(mallId, user.id, station);
     // Overseer 開的商場一律是獨立測試商場：不進名錄／排行／賽季，也不會變成世界裡一座沒人經營的真商場
     if (user.role === "overseer") {
       service.adminMakeSandbox(user.id, mallId);
@@ -548,6 +548,11 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.get("/api/sites", async (req) => {
     requireUser(req, repo, now());
     return service.siteList();
+  });
+  app.get("/api/malls/:id/site", async (req) => {
+    const mallId = mallIdOf(req.params);
+    requireMember(req, mallId);
+    return { site: service.siteInfo(mallId) };
   });
   app.post("/api/malls/:id/site", async (req) => {
     const mallId = mallIdOf(req.params);

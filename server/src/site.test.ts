@@ -1,11 +1,18 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { SITE_ANNOUNCE_MS, SITE_TRIAL_STATION, STATIONS, WORLD_EPOCH_MS, autoPickStation, npcOccupancy, stationCapacity, type MallState } from "@coidle/shared";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { SITE, TICKS_PER_DAY, dayOfTick, billOutstanding, mallBookValue, siteMonthlyRent, siteMoveCost, siteRentScale, stationById } from "@coidle/shared";
+import { createInitialState } from "./sim/state";
+import { settleBills, taxDaily } from "./sim/tax";
+import { timeInfo } from "./sim/time";
+import { SITE_FEATURE, SITE_ANNOUNCE_MS, SITE_TRIAL_STATION, STATIONS, WORLD_EPOCH_MS, autoPickStation, npcOccupancy, stationCapacity, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 
 // 商場位置指派（階段 7.5c）：容量不超賣、自動分配決定性、公告期、沙盒試用站
 
 const DAY = 86_400_000;
 const clock = { t: WORLD_EPOCH_MS + 60 * DAY };
+// 位置功能目前預設關閉；這份測試驗的是「打開之後」的規則（關閉的行為在檔尾）
+beforeAll(() => void (SITE_FEATURE.enabled = true));
+afterAll(() => void (SITE_FEATURE.enabled = false));
 const opened: ReturnType<typeof buildApp>[] = [];
 afterEach(async () => {
   while (opened.length) await opened.pop()!.app.close();
@@ -42,7 +49,9 @@ describe("商場位置指派", () => {
     a.service.chooseSite(m1, u1.id, st.id);
     expect(siteOfMall(a, m1)).toBe(st.id);
     expect(() => a.service.chooseSite(m2, u2.id, st.id)).toThrow(/名額已滿/);
-    expect(() => a.service.chooseSite(m1, u1.id, "tokyo")).toThrow(/已經有位置/);
+    a.service.chooseSite(m1, u1.id, "tokyo"); // 公告期內有一次免費重選
+    expect(siteOfMall(a, m1)).toBe("tokyo");
+    expect(a.repo.siteCounts()[st.id] ?? 0).toBe(0); // 舊站名額釋出
     expect(() => a.service.chooseSite(m2, u2.id, "不存在")).toThrow(/沒有這個車站/);
     expect(siteOfMall(a, m2)).toBeUndefined();
     // 特大站 5 個名額
@@ -116,3 +125,135 @@ import { NPC_STATION } from "@coidle/shared";
 function NPC_CHECK(): Record<string, string> {
   return NPC_STATION;
 }
+
+describe("地租與搬遷（7.5d）", () => {
+  const firstOfMonthTick = (from: number): number => {
+    let t = from;
+    while (!timeInfo(t).date.endsWith("-01") || timeInfo(t).hour !== 0) t++;
+    return t;
+  };
+  it("每月 1 日開立上個月地租；金額依站分級、等級；扣款減少資金且可抵所得；沒位置／自有地不收", () => {
+    const base = createInitialState(7, 0, WORLD_EPOCH_MS);
+    const tick = firstOfMonthTick(10 * TICKS_PER_DAY);
+    const mk = (site: MallState["site"]) => {
+      const s = structuredClone(base);
+      s.tick = tick;
+      s.level = 3;
+      s.funds = 1e10;
+      s.site = site;
+      return s;
+    };
+    const since = tick - 40 * TICKS_PER_DAY;
+    const run = (s: MallState) => {
+      const closed = structuredClone(s.today);
+      const profit0 = s.tax.fy.profit;
+      taxDaily(s, timeInfo(s.tick), closed);
+      const bill = s.tax.bills.find((b) => b.kind === "site_rent");
+      return { bill, dProfit: s.tax.fy.profit - profit0 };
+    };
+    const tokyo = run(mk({ station: "tokyo", since }));
+    const saga = run(mk({ station: "saga", since }));
+    expect(tokyo.bill).toBeTruthy();
+    expect(tokyo.bill!.amount).toBe(siteMonthlyRent(siteRentScale(3), stationById("tokyo"), dayOfTick(tick), 0));
+    expect(tokyo.bill!.amount).toBeGreaterThan(saga.bill!.amount * 2.5);
+    expect(run(mk(undefined)).bill).toBeUndefined();
+    expect(run(mk({ station: "tokyo", since, owned: true })).bill).toBeUndefined();
+    // 在站不滿 1 個月：按比例
+    const half = run(mk({ station: "tokyo", since: tick - 15 * TICKS_PER_DAY }));
+    expect(half.bill!.amount).toBeCloseTo(tokyo.bill!.amount / 2, -2);
+    // 資金守恆：扣款恰好等於帳單；稅前所得扣掉地租；不算進納稅總額
+    const s = mk({ station: "tokyo", since });
+    const { bill } = run.call(null, s);
+    s.tick = bill!.dueTick;
+    const before = s.funds;
+    settleBills(s);
+    expect(before - s.funds).toBe(bill!.amount);
+    expect(billOutstanding(bill!)).toBe(0);
+    expect(s.tax.totalPaid.site_rent).toBe(0);
+    expect(tokyo.dProfit).toBeLessThanOrEqual(-tokyo.bill!.amount);
+  });
+
+  it("搬遷：公告期免費一次；之後花估值 15%（離開遊戲）、停業、口碑減半、熱度歸零、冷卻；名額釋出與佔用", async () => {
+    const a = setup();
+    const u = await reg(a, "alice");
+    const m = a.service.createMall(u.id, "搬家").mallId;
+    a.service.siteRequired(); // 記下上線時間
+    a.service.chooseSite(m, u.id, "kyoto");
+    a.service.chooseSite(m, u.id, "nara"); // 免費
+    expect(siteOfMall(a, m)).toBe("nara");
+    expect(a.repo.siteCounts()["kyoto"] ?? 0).toBe(0);
+    clock.t += SITE_ANNOUNCE_MS + 1000;
+    const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+    const s0 = structuredClone(a.service.sync(m));
+    s0.funds = 500_000_000;
+    s0.localRep = 80;
+    s0.touristHeat = 70;
+    s0.site!.since -= 60 * TICKS_PER_DAY; // 已過冷卻
+    cache.set(m, s0);
+    const book = mallBookValue(s0);
+    const fundsBefore = a.service.sync(m).funds;
+    a.service.chooseSite(m, u.id, "osaka");
+    const s1 = a.service.sync(m);
+    expect(s1.site!.station).toBe("osaka");
+    expect(s1.site!.moves).toBe(1);
+    expect(fundsBefore - s1.funds).toBeLessThanOrEqual(siteMoveCost(book) + 1e8); // 搬遷費＋少量營運
+    expect(s1.funds).toBeLessThan(fundsBefore);
+    expect(s1.localRep).toBeLessThan(80 * SITE.move.goodwillKeep + 1);
+    expect(s1.touristHeat).toBeLessThan(55);
+    expect(s1.modifiers.some((x) => x.kind === "traffic" && x.mult < 0.1)).toBe(true);
+    expect(() => a.service.chooseSite(m, u.id, "kyoto")).toThrow(/還要.*遊戲日才能再搬/);
+    expect(a.repo.siteCounts()["nara"] ?? 0).toBe(0);
+    expect(a.repo.siteCounts()["osaka"]).toBe(1);
+  });
+
+  it("搬遷：資金不足、站滿、有未繳地租都拒絕且不動資料", async () => {
+    const a = setup();
+    const u = await reg(a, "alice");
+    const m = a.service.createMall(u.id, "窮商場").mallId;
+    a.service.siteRequired();
+    a.service.chooseSite(m, u.id, "nara");
+    clock.t += SITE_ANNOUNCE_MS + 1000;
+    const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+    const s = structuredClone(a.service.sync(m));
+    s.site!.since -= 60 * TICKS_PER_DAY;
+    s.funds = 10;
+    cache.set(m, s);
+    expect(() => a.service.chooseSite(m, u.id, "kyoto")).toThrow(/資金不足/);
+    expect(siteOfMall(a, m)).toBe("nara");
+    expect(a.repo.siteCounts()["kyoto"] ?? 0).toBe(0);
+    s.funds = 1e9;
+    s.tax.bills.push({ uid: "x", kind: "site_rent", label: "地租", amount: 5, createdTick: s.tick, dueTick: s.tick + 1, paid: 0, lateFee: 0 });
+    cache.set(m, structuredClone(s));
+    expect(() => a.service.chooseSite(m, u.id, "kyoto")).toThrow(/未繳的地租/);
+  });
+});
+
+describe("位置功能關閉時（階段 7.5 完成前的預設）", () => {
+  it("不能選站；已選的站被清掉、地租帳單作廢；公告期過了也不自動分配", async () => {
+    const a = setup();
+    const u = await reg(a, "alice");
+    const m = a.service.createMall(u.id, "舊商場").mallId;
+    a.service.chooseSite(m, u.id, "nara");
+    expect(siteOfMall(a, m)).toBe("nara");
+    const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+    const s = structuredClone(a.service.sync(m));
+    s.tax.bills.push({ uid: "x", kind: "site_rent", label: "地租", amount: 5, createdTick: s.tick, dueTick: s.tick + 1, paid: 0, lateFee: 0 });
+    cache.set(m, s);
+    SITE_FEATURE.enabled = false;
+    try {
+      expect(() => a.service.chooseSite(m, u.id, "kyoto")).toThrow(/還沒開放/);
+      clock.t += SITE_ANNOUNCE_MS + 1000;
+      a.service.tickAll();
+      expect(a.service.siteRequired()).toBe(false);
+      expect(a.repo.siteOf(m)).toBeNull();
+      const after = a.service.sync(m);
+      expect(after.site).toBeUndefined();
+      expect(after.tax.bills.some((b) => b.kind === "site_rent")).toBe(false);
+      const m2 = a.service.createMall(u.id, "新商場").mallId;
+      a.service.tickAll();
+      expect(a.repo.siteOf(m2)).toBeNull();
+    } finally {
+      SITE_FEATURE.enabled = true;
+    }
+  });
+});
