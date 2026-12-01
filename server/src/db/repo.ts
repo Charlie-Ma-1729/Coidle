@@ -649,6 +649,30 @@ export class Repo {
   ipoOrdersOf(offerId: number): IpoOrderRow[] {
     return this.db.prepare("SELECT * FROM ipo_orders WHERE offer_id = ? ORDER BY user_id").all(offerId) as unknown as IpoOrderRow[];
   }
+  reitOfferingMalls(): number[] {
+    return (this.db.prepare("SELECT mall_id FROM reit_offers").all() as unknown as { mall_id: number }[]).map((r) => r.mall_id);
+  }
+  touchReitOffering(mallId: number, on: boolean): void {
+    if (on) this.db.prepare("INSERT OR IGNORE INTO reit_offers (mall_id) VALUES (?)").run(mallId);
+    else this.db.prepare("DELETE FROM reit_offers WHERE mall_id = ?").run(mallId);
+  }
+  reitUnitsOf(mallId: number, userId: number): number {
+    const r = this.db.prepare("SELECT units FROM reit_units WHERE mall_id = ? AND user_id = ?").get(mallId, userId) as { units: number } | undefined;
+    return r?.units ?? 0;
+  }
+  reitHolders(mallId: number): { userId: number; units: number }[] {
+    return (this.db.prepare("SELECT user_id, units FROM reit_units WHERE mall_id = ? AND units > 0 ORDER BY user_id").all(mallId) as unknown as { user_id: number; units: number }[]).map((r) => ({ userId: r.user_id, units: r.units }));
+  }
+  reitMalls(): number[] {
+    return (this.db.prepare("SELECT DISTINCT mall_id FROM reit_units WHERE units > 0").all() as unknown as { mall_id: number }[]).map((r) => r.mall_id);
+  }
+  setReitUnits(mallId: number, userId: number, units: number): void {
+    if (units <= 0) this.db.prepare("DELETE FROM reit_units WHERE mall_id = ? AND user_id = ?").run(mallId, userId);
+    else this.db.prepare("INSERT INTO reit_units (mall_id, user_id, units) VALUES (?, ?, ?) ON CONFLICT(mall_id, user_id) DO UPDATE SET units = excluded.units").run(mallId, userId, units);
+  }
+  reitUnitsOfUser(userId: number): { mallId: number; units: number }[] {
+    return (this.db.prepare("SELECT mall_id, units FROM reit_units WHERE user_id = ? AND units > 0").all(userId) as unknown as { mall_id: number; units: number }[]).map((r) => ({ mallId: r.mall_id, units: r.units }));
+  }
   ipoOrder(offerId: number, userId: number): IpoOrderRow | undefined {
     return this.db.prepare("SELECT * FROM ipo_orders WHERE offer_id = ? AND user_id = ?").get(offerId, userId) as IpoOrderRow | undefined;
   }

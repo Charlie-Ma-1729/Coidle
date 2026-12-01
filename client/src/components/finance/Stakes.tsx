@@ -4,6 +4,7 @@ import { moneyShort } from "../../format";
 import { OfferRows, RequestRows } from "./rows";
 import { ShareActions } from "./ShareActions";
 import { useAction } from "./useAction";
+import { ReitMarketSection } from "../ReitPanels";
 import { BookMarketSection, IpoMarketSection, TobSection } from "../IpoPanels";
 
 /** 商場股權：我在各座商場的持股，以及跨商場的出價與注資申請；每筆持股可以展開處理（撤資、出價、轉讓） */
@@ -43,6 +44,7 @@ export function Stakes(props: { wealth: WealthView | null; equity: PersonalEquit
       </div>
 
       <IpoMarketSection reload={props.reload} />
+      <ReitMarketSection reload={props.reload} />
       <BookMarketSection reload={props.reload} />
       <TobSection reload={props.reload} />
 

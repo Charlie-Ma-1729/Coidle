@@ -73,6 +73,7 @@ import { inventoryDaily } from "./inventory";
 import { legalDaily, resolveLegalDeadlines } from "./legal";
 import { earnPoints, membersDaily } from "./members";
 import { financeDaily, noteClosure } from "./finance";
+import { reitDaily } from "./reit";
 import { patrolDaily } from "./patrol";
 import { deliveryTerms, pickAlternative, quoteOrder, quoteWith, recordOrder, suppliersTick, warnSupplyTrouble, type Quote } from "./suppliers";
 import { buildReport } from "./report";
@@ -648,6 +649,7 @@ function rollover(s: MallState, time: TimeInfo): void {
   techDaily(s); // 科技帶來的口碑、AI 副手自動更新菜單
   syncWorkshop(s);
   membersDaily(s); // 會員：新入會、兌換點數（成本）、點數失效、升級
+  reitDaily(s); // REIT：售後租回的租金（算進今天的日報）
   financeDaily(s); // 金融：營業中斷險保費與理賠、貸款還款與逾期、重整（利息與理賠要算進今天的日報）
   venturesDaily(s, time); // 事業：營收與成本進今天的日報（要在日報之前）
   regularsDaily(s); // 熟客：久沒上門的漸漸疏遠、老主顧帶來口碑、意見與人生大事

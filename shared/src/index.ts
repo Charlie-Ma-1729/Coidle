@@ -42,6 +42,8 @@ export * from "./game/groupDeals";
 export * from "./game/guild";
 export * from "./game/securities";
 export * from "./game/ipo";
+export * from "./game/reit";
+export * from "./game/reitConst";
 export * from "./game/book";
 export * from "./game/tob";
 export * from "./game/tender";

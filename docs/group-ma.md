@@ -276,3 +276,11 @@ NPC 股東是否應賣：由 `hash(seed, offerId, holderId)` 與溢價決定的*
 - 反壟斷的 35%／50% 與「市占」定義（營收占比）是為了只用公開欄位而選的，之後有「店數」「客群」等更細資料可以換。
 - TOB 的溢價、期間、失敗成本只是建議值，沒有模擬過。
 - 法人股利是否要做「益金不算入」，看上線後法人稅占比再決定。
+
+### 4.8 REIT 售後租回（階段 6.4，2026-12-01 第一版）
+
+- 規則 `shared/src/game/reit.ts`（`REIT`：一口 ¥100,000、每遊戲日租金＝已售資產 × 0.08%、租金稅 20%、最多賣店面帳面價值 30%、單人上限 40%）；商場端狀態 `MallState.reit?`（units／offered／unpaid／paidTotal／missed，可選欄位不遷移）；持有人在資料表 `reit_units`，開放中的商場在 `reit_offers`。
+- 每日租金 `server/src/sim/reit.ts` 在 `financeDaily` 前呼叫：從 `funds` 扣到 `reit.unpaid`（現金不夠只付得出的部分，`missed` +1），算進日報 `repairs` 與 `today.reitRent`。伺服器 `world/reit.ts` 的 `tick()` 把在途租金按口數發給持有人。
+- 估值：`netAssets` 把已售口數 × 面額從店面價值扣掉（賣資產換現金，估值不憑空變大）。
+- 服務／API：`ReitService`（offer／cancelOffer／buy／payout／redeem）、`/api/reit*`、`/api/malls/:id/world/reit*`；畫面 `components/ReitPanels.tsx`（投資人在持股頁、發行方在股權卡）。
+- 尚未做：租金拖欠的處罰與優先清償、REIT 二級市場、租約年限／溢價贖回、關聯交易定價審查、畫面截圖。

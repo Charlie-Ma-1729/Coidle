@@ -878,6 +878,36 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, "取消了公開發行");
     return { offer: v, offers: service.ipo.historyOf(mallId) };
   });
+  // ── 商場 REIT（售後租回）
+  app.get("/api/reit", async (req) => {
+    const user = requireUser(req, repo, now());
+    return { offers: service.reit.openOffers(user.id), mine: service.reit.mine(user.id) };
+  });
+  app.post("/api/reit/:mid/buy", async (req) => {
+    const user = requireUser(req, repo, now());
+    const v = service.reit.buy(user.id, Number((req.params as { mid: string }).mid), Number(body(req).units));
+    return { reit: v, offers: service.reit.openOffers(user.id), mine: service.reit.mine(user.id) };
+  });
+  app.get("/api/malls/:id/world/reit", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    return { reit: service.reit.view(mallId, user.id) };
+  });
+  app.post("/api/malls/:id/world/reit/offer", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const v = service.reit.offer(mallId, user.id, Number(body(req).units));
+    service.logWorld(mallId, user.display_name, `開放 REIT 認購（售後租回）共 ${v.offered.toLocaleString()} 口`);
+    return { reit: v };
+  });
+  app.post("/api/malls/:id/world/reit/cancel", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    return { reit: service.reit.cancelOffer(mallId, user.id) };
+  });
+  app.post("/api/malls/:id/world/reit/redeem", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const v = service.reit.redeem(mallId, user.id);
+    service.logWorld(mallId, user.display_name, "贖回了全部 REIT，租約結束");
+    return { reit: v };
+  });
   // ── 玩家商場二級市場（限價簿）
   app.get("/api/book", async (req) => {
     const user = requireUser(req, repo, now());

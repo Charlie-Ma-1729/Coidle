@@ -11,6 +11,7 @@
 
 import { CATEGORY_BY_ID } from "./data";
 import { debtOf } from "./finance";
+import { REIT_UNIT_PRICE } from "./reitConst";
 import type { MallState } from "./types";
 import { groupCashOf } from "./ventures";
 
@@ -31,7 +32,7 @@ export const PRICE_DAILY_BAND = 0.03;
 export const CONFIDENCE_SENSITIVITY = 1;
 export const CONFIDENCE_MAX = 0.1;
 
-export type ValuationInput = Pick<MallState, "funds" | "shops" | "reports" | "equipment"> & Partial<Pick<MallState, "finance" | "holdMark" | "group" | "ventures">>;
+export type ValuationInput = Pick<MallState, "funds" | "shops" | "reports" | "equipment"> & Partial<Pick<MallState, "finance" | "holdMark" | "group" | "ventures" | "reit">>;
 
 /** 庫存（含在途）按進貨成本計 */
 export function inventoryValue(s: Pick<ValuationInput, "shops">): number {
@@ -59,7 +60,7 @@ export function fixedAssetValue(s: Pick<ValuationInput, "shops" | "equipment">):
 
 /** 淨資產（可為負） */
 export function netAssets(s: ValuationInput): number {
-  return s.funds + groupCashOf(s) + inventoryValue(s) + fixedAssetValue(s) + Math.max(0, s.holdMark ?? 0) - debtOf(s.finance);
+  return s.funds + groupCashOf(s) + inventoryValue(s) + Math.max(0, fixedAssetValue(s) - (s.reit?.units ?? 0) * REIT_UNIT_PRICE) + Math.max(0, s.holdMark ?? 0) - debtOf(s.finance);
 }
 
 /** 近 PROFIT_WINDOW_DAYS 日平均每日利潤 × 倍數（不為負；沒有日報＝0）。日報不足時照滿窗口平均，新商場的獲利溢價是逐日爬升，不會第一天就跳 */

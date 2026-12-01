@@ -3,6 +3,7 @@
 // 區域、業態、事件、解鎖條件全部是「資料」，新增內容不需改引擎。
 
 import type { FinanceState } from "./finance";
+import type { ReitState } from "./reit";
 import type { PlayerRival } from "./tender";
 import type { GroupState, VenturesState } from "./ventures";
 
@@ -290,6 +291,8 @@ export interface DayStats {
   legalCost?: number;
   /** 其中今天付的貸款利息（也算在 repairs 裡；舊存檔沒有） */
   interestCost?: number;
+  /** 其中今天付給 REIT 持有人的租金（也算在 repairs 裡；舊存檔沒有） */
+  reitRent?: number;
   /** 今天領到的營業中斷險理賠（已從 repairs 扣掉；舊存檔沒有） */
   insuranceClaim?: number;
   /** 今天的投資損益（法人投資：賣出的已實現損益＋配息，稅前；併入日報利潤與年度所得。舊存檔沒有） */
@@ -1048,6 +1051,8 @@ export interface MallState {
   members?: MemberState;
   /** 金融：貸款、營業中斷險、重整（舊存檔沒有）。見 finance.ts */
   finance?: FinanceState;
+  /** 售後租回的 REIT（舊存檔沒有）。見 reit.ts */
+  reit?: ReitState;
   /** 股權估值的錨點：前一個遊戲日收盤時的估值（見 valuation.ts）；舊存檔沒有 */
   valuationAnchor?: number;
   /** 法人持股的市價淨值（扣一次賣出手續費；由伺服器在同步與交易時寫入，併入股權估值。沒有持股＝沒有這個欄位） */

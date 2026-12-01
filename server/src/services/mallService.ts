@@ -148,6 +148,7 @@ import { VentureSaleService } from "../world/ventureSale";
 import { TenderRivalService } from "../world/tenderRivals";
 import { GroupDealService } from "../world/groupDeals";
 import { IpoService } from "../world/ipo";
+import { ReitService } from "../world/reit";
 import { BookService } from "../world/book";
 import { TobService } from "../world/tob";
 import { drainRivalNotes } from "../sim/tender";
@@ -420,6 +421,7 @@ export class MallService {
   readonly tenderRivals: TenderRivalService;
   readonly deals: GroupDealService;
   readonly ipo: IpoService;
+  readonly reit: ReitService;
   readonly book: BookService;
   readonly tob: TobService;
   readonly railLines: RailLineService;
@@ -555,6 +557,15 @@ export class MallService {
       mallName: (id) => this.mallNameOf(id),
       equityBlocker: (uid) => this.equityBlockerOf(uid),
       outstanding: (id) => this.outstanding(id),
+    });
+    this.reit = new ReitService(repo, now, {
+      assertEquityMall: (id) => this.assertEquityMall(id),
+      assertAuthority: (id, uid, what) => this.assertAuthority(id, uid, what),
+      assertCanInteract: (id) => this.assertCanInteract(id),
+      equityBlocker: (uid) => this.equityBlockerOf(uid),
+      mallName: (id) => this.mallNameOf(id),
+      peek: (id) => this.sync(id),
+      mutate: (id, fn) => this.mutate(id, fn),
     });
     this.book = new BookService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
@@ -2155,6 +2166,7 @@ export class MallService {
       this.sales.tick();
       this.deals.tick();
       this.ipo.tick();
+      this.reit.tick();
       this.tob.tick();
       this.npcActor.tick();
     } catch (e) {

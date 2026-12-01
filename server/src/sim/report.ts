@@ -59,6 +59,7 @@ export function buildReport(s: MallState): DailyReport {
   if (s.finance?.restructure) notes.push("🏦 重整中：擴建與大額支出凍結，貸款還清後解除。");
   if ((d.invest ?? 0) !== 0) notes.push(`📈 今天的投資損益 ${(d.invest ?? 0) >= 0 ? "+" : "−"}${fmt(Math.abs(d.invest ?? 0))}（賣股損益與配息，年度決算時併入所得課稅）。`);
   if ((d.interestCost ?? 0) > 0) notes.push(`🏦 今天付了貸款利息 ${fmt(d.interestCost ?? 0)}。`);
+  if ((d.reitRent ?? 0) > 0) notes.push(`🏢 今天付了 REIT 租金 ${fmt(d.reitRent ?? 0)}（售後租回的店面）。`);
   for (const n of d.systemNotes.slice(0, 4)) notes.push(n);
   const blurb = pickBlurb(s, profit, d.complaints, d.events.length);
   if (blurb) notes.push(`📰 ${blurb}`);

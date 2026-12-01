@@ -631,6 +631,18 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (offer_id, user_id)
   );
   `,
+  // 商場 REIT（售後租回）：持有人的口數。商場端的口數／在途租金在 mall_state 的 reit 欄位
+  `
+  CREATE TABLE reit_units (
+    mall_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    units INTEGER NOT NULL,
+    PRIMARY KEY (mall_id, user_id)
+  );
+  CREATE TABLE reit_offers (
+    mall_id INTEGER PRIMARY KEY
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {
