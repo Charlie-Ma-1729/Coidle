@@ -25,6 +25,7 @@ import { Staffing } from "./Group";
 import { VenturePanel } from "./VenturePanel";
 import { TenderSummary } from "./TenderCard";
 import { JointTenderCard } from "./JointTenderCard";
+import { IndustryCard } from "./IndustryCard";
 import { RelationCard } from "./RelationCard";
 import { JvCard } from "./JvCard";
 import { GroupMgmtCard } from "./GroupMgmtCard";
@@ -104,6 +105,7 @@ export function GroupHome() {
       </div>
       <TenderSummary s={s} />
       <JointTenderCard s={s} />
+      <IndustryCard s={s} />
       <RelationCard />
       <GroupMgmtCard s={s} />
       <JvCard s={s} />

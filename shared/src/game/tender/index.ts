@@ -162,6 +162,19 @@ export function rivalPool(): string[] {
   return entitiesOfKind("group").map((e) => e.name);
 }
 
+/** 各事業的標案，哪些主業的 NPC 集團是「本行」（出場機率高、品質略好）；D1：NPC 集團有自己的專長 */
+export const KIND_SECTORS: Record<string, string[]> = {
+  logistics: ["物流宅配", "倉儲", "造船海運", "綜合商社", "汽車"],
+  ads: ["廣告媒體", "動漫出版", "電信", "娛樂", "電商支付"],
+  hotel: ["飯店", "旅行", "航空", "百貨零售", "外食連鎖"],
+  energy: ["電力瓦斯", "再生能源", "水務", "建設", "化學"],
+};
+/** 這個主業的集團對該事業的標案是不是本行 */
+export const isSpecialist = (sector: string, kind: string): boolean => (KIND_SECTORS[kind] ?? []).includes(sector);
+/** 本行對手的出場機率（%）與品質加成 */
+export const SPECIALIST = { pickPct: 60, qualityBonus: 6 } as const;
+export const sectorOfGroup = (name: string): string => entitiesOfKind("group").find((e) => e.name === name)?.sector ?? "";
+
 /** 某一天新公告的標案（決定性；每個事業最多 TENDER.maxPerKindPerDay 件） */
 export function announcedOn(day: number): Tender[] {
   const out: Tender[] = [];
@@ -181,16 +194,19 @@ export function announcedOn(day: number): Tender[] {
       const cw = 0.1 + rnd(sd, 5) * 0.1; // 信用 10–20%
       const weights = { price: round2(pw), credit: round2(cw), quality: round2(1 - round2(pw) - round2(cw)) };
       const names = rivalPool();
+      const specialists = entitiesOfKind("group").filter((e) => isSpecialist(e.sector ?? "", kind)).map((e) => e.name);
       const nr = 2 + (h32(sd, 6) % 3); // 2–4 家
       const rivals: Rival[] = [];
       const used = new Set<string>();
       for (let r = 0; r < nr && names.length > 0; r++) {
-        let name = names[h32(sd, 10 + r) % names.length]!;
-        for (let k = 1; used.has(name) && k < 8; k++) name = names[h32(sd, 10 + r + k * 37) % names.length]!;
+        const pool = specialists.length > 0 && h32(sd, 50 + r) % 100 < SPECIALIST.pickPct ? specialists : names; // 六成機率從本行的集團挑
+        let name = pool[h32(sd, 10 + r) % pool.length]!;
+        for (let k = 1; used.has(name) && k < 8; k++) name = pool[h32(sd, 10 + r + k * 37) % pool.length]!;
+        for (let k = 1; used.has(name) && k < 8; k++) name = names[h32(sd, 10 + r + k * 53) % names.length]!;
         used.add(name);
         rivals.push({
           name,
-          quality: Math.round(38 + rnd(sd, 20 + r) * 40),
+          quality: Math.min(100, Math.round(38 + rnd(sd, 20 + r) * 40) + (isSpecialist(sectorOfGroup(name), kind) ? SPECIALIST.qualityBonus : 0)),
           priceRatio: round2(0.8 + rnd(sd, 30 + r) * 0.17),
           credit: Math.round(45 + rnd(sd, 40 + r) * 25),
         });

@@ -40,6 +40,7 @@ export * from "./game/groupReview";
 export * from "./game/tender";
 export * from "./game/tender/hooks";
 export * from "./game/tender/joint";
+export * from "./game/tender/npc";
 export * from "./game/ventures";
 export * from "./game/ventureKit";
 export * from "./game/ventureSpecs";

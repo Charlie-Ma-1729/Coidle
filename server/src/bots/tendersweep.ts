@@ -76,11 +76,11 @@ function setup(seed: number, kind: string): MallState {
   let s = createInitialState(seed, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
-  s.funds = 2_000_000_000;
+  s.funds = 8_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   s = ap(s, { type: "foundGroup", name: "掃描集團" });
   s = ap(s, { type: "foundVenture", kind });
-  s = ap(s, { type: "groupTransfer", from: "mall", to: kind, amount: 500_000_000 });
+  s = ap(s, { type: "groupTransfer", from: "mall", to: kind, amount: 3_000_000_000 }); // 放大後（×12）資產單價高，起手資金要夠
   if (kind === "energy") {
     // 電力要有場址與機組才有營收：用 energysweep 的「solar×8 tier1 firm」起手（直接放進狀態，不扣建置費）
     const c = structuredClone(s);
