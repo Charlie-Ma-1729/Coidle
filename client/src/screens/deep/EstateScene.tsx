@@ -1,5 +1,5 @@
 // 不動產開發（estate）的專屬畫面：街區動態場景＋地塊與工程面板。規則見 shared/src/game/estate.ts；設計見 docs/venture-estate.md。
-import { ESTATE, buildCostOf, calendarDay, dayOfTick, dayWeather, landIndex, lotCostOf, lotsMax, lotsOf, prefName, railStationsByPref, tieUpOf, timeInfo, type EstateBuilding, type EstateDistrict, type EstateLot, type GState, type PrefId } from "@coidle/shared";
+import { ESTATE, buildCostOf, calendarDay, dayOfTick, dayWeather, estateRailBuildingsOf, estateRailLiftOf, holdingsValue, landIndex, lotCostOf, lotsMax, lotsOf, prefName, railStationsByPref, tieUpOf, timeInfo, type EstateBuilding, type EstateDistrict, type EstateLot, type GState, type PrefId } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
@@ -22,6 +22,9 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
   const lots = lotsOf(v);
   const ventures = s.ventures as Record<string, GState | undefined> | undefined;
   const rail = railStationsByPref(ventures);
+  const hv = holdingsValue(lots, today);
+  const railLift = estateRailLiftOf(ventures);
+  const railBuildings = estateRailBuildingsOf(ventures);
   const [pref, setPref] = useState<PrefId>(lots[lots.length - 1]?.pref ?? "osaka");
   const max = lotsMax(s.level);
   const m = v.last?.m ?? {};
@@ -50,6 +53,32 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
       </Card>
       <Card title="🗾 地圖" right={<Chip tone="dim">{prefName(pref)}</Chip>}>
         <EstateMap day={today} minute={clock.hour * 60 + clock.minute} weather={wx.kind} lots={lots} ventures={ventures} rail={rail} pref={pref} onPref={setPref} />
+      </Card>
+      <Card title="💰 持有地市值" right={<Chip tone={hv.gain >= 0 ? "green" : "dim"}>{lots.length ? `以賣地價計 ${hv.gain >= 0 ? "+" : "−"}${money(Math.abs(hv.gain))}` : "尚無持有地"}</Chip>}>
+        <div class="stack">
+          <div class="kv-grid">
+            <div>
+              <small class="dim">土地（賣地可得）</small>
+              <b>{money(hv.land)}</b>
+            </div>
+            <div>
+              <small class="dim">建物（造價扣折舊）</small>
+              <b>{money(hv.building)}</b>
+            </div>
+            <div>
+              <small class="dim">合計市值</small>
+              <b>{money(hv.total)}</b>
+            </div>
+            <div>
+              <small class="dim">取得成本</small>
+              <b>{money(hv.basis)}</b>
+            </div>
+          </div>
+          <p class="small dim">
+            市值＝各縣地價指數換算的賣地價（取得價 ×{ESTATE.landSale}×指數）＋建物造價扣折舊（最多折到 5 成）＋施工中的退款價值；不進現金、只是帳面。分散在不同縣，各縣景氣錯開，帳面波動比較小。
+            {railLift > 0 ? `你的私鐵在這些縣有車站，沿線 ${railBuildings} 棟大樓替私鐵帶來通勤 +${(railLift * 100).toFixed(1)}%。` : "同集團開私鐵並在有車站的縣蓋駅前／住宅街大樓，會替私鐵增加通勤客。"}
+          </p>
+        </div>
       </Card>
       <Card title="📐 地塊與工程" right={<Chip tone="dim">{`${lots.length}／${max} 塊・施工 ${queue}／${ESTATE.maxQueue}`}</Chip>}>
         <div class="stack">

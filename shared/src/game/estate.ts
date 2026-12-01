@@ -79,9 +79,23 @@ export const tieUpOf = (v: GState): 0 | 1 | 2 => estateOf(v).tieUp ?? 0;
 export const lotsMax = (level: number): number => Math.min(12, Math.max(0, 2 * (level - 5)));
 
 /** 各縣地價水準（×1＝基準；東京最貴、郊縣便宜）。租金 ∝ 地價^0.5、造價 ∝ 1+0.3(地價−1)，所以大城市不會一面倒地最賺 */
-const PREF_LAND: Partial<Record<PrefId, number>> = {
-  tokyo: 1.9, osaka: 1.5, kanagawa: 1.45, aichi: 1.3, saitama: 1.2, chiba: 1.2, kyoto: 1.2, hyogo: 1.2, fukuoka: 1.2,
-  miyagi: 1.0, hiroshima: 1.0, shizuoka: 1.0, hokkaido: 0.95, okinawa: 0.9, shiga: 0.9, nara: 0.9,
+export const PREF_LAND: Record<PrefId, number> = {
+  // 三大都市圈
+  tokyo: 1.9, osaka: 1.5, kanagawa: 1.45, aichi: 1.3,
+  // 首都圈・近畿・福岡
+  saitama: 1.2, chiba: 1.2, kyoto: 1.2, hyogo: 1.2, fukuoka: 1.2,
+  // 地方中樞
+  miyagi: 1.0, hiroshima: 1.0, shizuoka: 1.0, hokkaido: 0.95,
+  okinawa: 0.9, shiga: 0.9, nara: 0.9,
+  ishikawa: 0.85, okayama: 0.85, kumamoto: 0.85,
+  // 地方中堅
+  ibaraki: 0.8, tochigi: 0.8, toyama: 0.8, gifu: 0.8, mie: 0.8, kagawa: 0.8, nagano: 0.8,
+  gunma: 0.78, niigata: 0.78,
+  fukushima: 0.72, yamanashi: 0.72, fukui: 0.72, oita: 0.72,
+  ehime: 0.7, wakayama: 0.7, nagasaki: 0.7, saga: 0.7, kagoshima: 0.7,
+  yamagata: 0.68, aomori: 0.68, yamaguchi: 0.68,
+  miyazaki: 0.65, tokushima: 0.65,
+  // 人口少、地價低
   akita: 0.6, iwate: 0.6, shimane: 0.6, tottori: 0.6, kochi: 0.6,
 };
 export const prefLand = (pref?: PrefId): number => (pref ? (PREF_LAND[pref] ?? 0.78) : 1);
@@ -116,6 +130,71 @@ export function railBonus(lot: Pick<EstateLot, "district" | "pref">, by?: RailSt
   if (!lot.pref || !by) return 0;
   const [per, cap] = RAIL_TIE[lot.district];
   return Math.min(cap, per * (by[lot.pref] ?? 0));
+}
+
+/**
+ * 反向連動（不動產→私鐵）：同縣有車站的駅前／住宅街完工大樓，替沿線帶來新住民與上班族，私鐵通勤需求加成。
+ * 每棟 駅前 +1.5%／住宅街 +1%，依「該縣車站數占全部車站」分配（大樓蓋在沒有車站的縣沒有效果），最多 +10%。
+ * 只改需求、不轉錢；與正向連動（車站→租金，最多 +10%）互相加成但各自封頂，乘起來不超過約 +21%。
+ */
+export const ESTATE_RAIL = { front: 0.015, town: 0.01, cap: 0.1 } as const;
+export function estateRailLift(lots: readonly Pick<EstateLot, "district" | "pref" | "building">[], by?: RailStationsByPref): number {
+  if (!by) return 0;
+  let total = 0;
+  for (const n of Object.values(by)) total += n ?? 0;
+  if (total <= 0) return 0;
+  let lift = 0;
+  for (const lot of lots) {
+    if (!lot.building || !lot.pref || lot.district === "suburb") continue;
+    const share = (by[lot.pref] ?? 0) / total;
+    lift += (lot.district === "front" ? ESTATE_RAIL.front : ESTATE_RAIL.town) * share;
+  }
+  return Math.min(ESTATE_RAIL.cap, lift);
+}
+/** 這個集團所有不動產事業（可多開）對私鐵的通勤加成 */
+/** 有加成效果的大樓棟數（駅前／住宅街完工、同縣有車站；畫面用） */
+export function estateRailBuildingsOf(ventures: Record<string, GState | undefined> | undefined): number {
+  const by = railStationsByPref(ventures);
+  let n = 0;
+  for (const [key, v] of Object.entries(ventures ?? {})) {
+    if (!v || key.split("#")[0] !== "estate") continue;
+    for (const l of lotsOf(v)) if (l.building && l.pref && l.district !== "suburb" && (by[l.pref] ?? 0) > 0) n++;
+  }
+  return n;
+}
+export function estateRailLiftOf(ventures: Record<string, GState | undefined> | undefined): number {
+  const lots: EstateLot[] = [];
+  for (const [key, v] of Object.entries(ventures ?? {})) if (v && key.split("#")[0] === "estate") lots.push(...lotsOf(v));
+  return estateRailLift(lots, railStationsByPref(ventures));
+}
+
+/** 持有地市值：土地（賣地可拿回的價錢）＋完工建物（造價扣折舊，最低 5 成）＋施工中（中止可退的工程款） */
+export function lotMarketValue(lot: EstateLot, day: number): { land: number; building: number; basis: number } {
+  const land = Math.round(lotCostOf(lot.district, lot.pref) * ESTATE.landSale * landIndex(day, lot.pref));
+  let building = 0;
+  let basis = lotCostOf(lot.district, lot.pref);
+  if (lot.building) {
+    const bc = buildCostOf(lot.building, lot.pref);
+    building = Math.round(bc * Math.max(0.5, 1 - ESTATE.depreciation * Math.max(0, day - (lot.since ?? day))));
+    basis += bc;
+  } else if (lot.build) {
+    const bc = buildCostOf(lot.build.kind, lot.pref);
+    building = Math.round(bc * ESTATE.cancelRefund);
+    basis += bc;
+  }
+  return { land, building, basis };
+}
+export function holdingsValue(lots: readonly EstateLot[], day: number): { land: number; building: number; total: number; basis: number; gain: number } {
+  let land = 0;
+  let building = 0;
+  let basis = 0;
+  for (const lot of lots) {
+    const m = lotMarketValue(lot, day);
+    land += m.land;
+    building += m.building;
+    basis += m.basis;
+  }
+  return { land, building, total: land + building, basis, gain: land + building - basis };
 }
 
 /** 地價指數（約 0.85–1.15）：長週期的景氣循環加上短週期的小波動；決定性，只看日期 */
@@ -206,6 +285,7 @@ export function estateDay(v: GState, c: GCtx): GDay {
   const dep = value * ESTATE.depreciation;
   const cost = (lots.length > 0 ? ESTATE.fixedCost : 0) + tax + maint + fee + dep + multiLineFee(active, gross);
   const actual = housing + office;
+  const mv = holdingsValue(lots, c.day);
   return {
     day: c.day,
     revenue: r(gross),
@@ -219,6 +299,8 @@ export function estateDay(v: GState, c: GCtx): GDay {
       idx: lots.length ? landSum / lots.length : landIndex(c.day),
       lots: lots.length,
       railBoost: r(railExtra),
+      mv: r(mv.total),
+      mvGain: r(mv.gain),
     },
   };
 }
@@ -247,6 +329,8 @@ export const ESTATE_SPEC: VentureSpec = {
     { id: "tax", label: "固定資產稅（日）", fmt: "yen" },
     { id: "idx", label: "地價指數（持有地平均）", fmt: "x2" },
     { id: "railBoost", label: "私鐵連動租金（日）", fmt: "yen" },
+    { id: "mv", label: "持有地市值", fmt: "yen" },
+    { id: "mvGain", label: "未實現損益", fmt: "yen" },
   ],
   eventPct: 6,
   events: [

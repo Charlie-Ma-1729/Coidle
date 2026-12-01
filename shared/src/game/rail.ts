@@ -86,7 +86,7 @@ export function railDay(v: GState, c: GCtx): GDay {
   const pf = priceFactor(Math.min(priceOf(v, "fare"), RAIL.fareCap));
   const price = Math.min(priceOf(v, "fare"), RAIL.fareCap);
   const scale = scaleOf(c) * railLineDemand(v); // 路線需求倍率：沿線人口與市況（railLines.ts）
-  const commuters = running ? commuterBase(stations, tracks) * (off ? 0.4 : 1) * (rain >= 8 ? 0.95 : 1) * scale * pf : 0;
+  const commuters = running ? commuterBase(stations, tracks) * (off ? 0.4 : 1) * (rain >= 8 ? 0.95 : 1) * scale * pf * (1 + (c.railEstateLift ?? 0)) : 0;
   const leisure = running ? stations * RAIL.leisurePerStation * leisureSeason(c.day) * (off ? 1.6 : 0.6) * (rain >= 8 ? 0.6 : 1) * scale * pf * railPkgLift(c.railPkgHotels ?? 0) : 0;
   const cap = running && !suspended ? capacityOf(trains, tracks, service) : 0;
   const demand = suspended ? 0 : commuters + leisure;
@@ -106,7 +106,7 @@ export function railDay(v: GState, c: GCtx): GDay {
     revenue: r(gross),
     cost: r(cost),
     noncash: r(dep),
-    m: { riders: r(riders), util: cap > 0 ? Math.min(1, riders / cap) : 0, commuters: r(cRiders), leisure: r(lRiders), cap: r(cap), susp: suspended ? 1 : 0 },
+    m: { riders: r(riders), util: cap > 0 ? Math.min(1, riders / cap) : 0, commuters: r(cRiders), leisure: r(lRiders), cap: r(cap), susp: suspended ? 1 : 0, estLift: Math.round((c.railEstateLift ?? 0) * 1000) / 1000 },
   };
 }
 
@@ -134,6 +134,7 @@ export const RAIL_SPEC: VentureSpec = {
     { id: "util", label: "運能利用率", fmt: "pct" },
     { id: "commuters", label: "通勤客（人）", fmt: "int" },
     { id: "leisure", label: "行楽客（人）", fmt: "int" },
+    { id: "estLift", label: "沿線大樓通勤加成", fmt: "pct" },
   ],
   eventPct: 7,
   events: [

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ESTATE, ESTATE_SPEC, buildCostOf, estateDay, isPref, landIndex, leaseRamp, lotCostOf, lotTax, lotsMax, occupancyOf, potentialRent, prefLand, prefName, prefRent, railBonus, railStationsByPref, rentEffect, housingSeason, officeSeason, type EstateLot } from "./estate";
-import type { PrefId } from "./geo/prefectures";
+import { ESTATE, ESTATE_RAIL, ESTATE_SPEC, PREF_LAND, buildCostOf, estateDay, estateRailBuildingsOf, estateRailLift, estateRailLiftOf, holdingsValue, isPref, landIndex, leaseRamp, lotCostOf, lotMarketValue, lotTax, lotsMax, occupancyOf, potentialRent, prefLand, prefName, prefRent, railBonus, railStationsByPref, rentEffect, housingSeason, officeSeason, type EstateLot } from "./estate";
+import { PREF_IDS, type PrefId } from "./geo/prefectures";
+import { railDay } from "./rail";
 import type { GCtx, GState } from "./ventureKit";
 import { SPECS } from "./ventureKit";
 import { vScale } from "./economy";
@@ -187,5 +188,102 @@ describe("不動產：縣別行情與私鐵連動", () => {
     const rev = (pref: PrefId) => estateDay(mk([at(pref)]), ctx(APR)).revenue;
     expect(rev("tokyo")).toBeGreaterThan(rev("miyagi"));
     expect(rev("miyagi")).toBeGreaterThan(rev("akita"));
+  });
+});
+
+const at = (pref: PrefId, district: EstateLot["district"] = "town", building: EstateLot["building"] = "housing"): EstateLot => ({ id: `x-${pref}`, district, building, since: 0, pref });
+
+describe("不動產：47 縣地價表", () => {
+  it("47 縣全部有明確數字（0.6–1.9），不再有隱含預設", () => {
+    expect(Object.keys(PREF_LAND).length).toBe(47);
+    for (const id of PREF_IDS) {
+      expect(PREF_LAND[id]).toBeGreaterThanOrEqual(0.6);
+      expect(PREF_LAND[id]).toBeLessThanOrEqual(1.9);
+    }
+  });
+  it("排序合理：東京最貴、三大都市圈高於地方、人口少的縣最低", () => {
+    const sorted = [...PREF_IDS].sort((a, b) => PREF_LAND[b] - PREF_LAND[a]);
+    expect(sorted[0]).toBe("tokyo");
+    expect(PREF_LAND.osaka).toBeGreaterThan(PREF_LAND.fukuoka);
+    expect(PREF_LAND.fukuoka).toBeGreaterThan(PREF_LAND.kumamoto);
+    expect(PREF_LAND.kumamoto).toBeGreaterThan(PREF_LAND.miyazaki);
+    expect(PREF_LAND.miyazaki).toBeGreaterThan(PREF_LAND.akita);
+  });
+  it("縣別造價與租金行情用同一張表", () => {
+    for (const id of PREF_IDS) {
+      expect(prefLand(id)).toBe(PREF_LAND[id]);
+      expect(prefRent(id)).toBeCloseTo(Math.sqrt(PREF_LAND[id]));
+    }
+  });
+});
+
+describe("不動產：持有地市值", () => {
+  const D = 20_000;
+  it("空地＝賣地價（取得價 ×0.9×地價指數）；沒有建物", () => {
+    const lot: EstateLot = { id: "e", district: "town", pref: "osaka" };
+    const m = lotMarketValue(lot, D);
+    expect(m.land).toBe(Math.round(lotCostOf("town", "osaka") * ESTATE.landSale * landIndex(D, "osaka")));
+    expect(m.building).toBe(0);
+    expect(m.basis).toBe(lotCostOf("town", "osaka"));
+  });
+  it("完工建物按造價扣折舊、最低 5 成；施工中按中止退款價值", () => {
+    const lot = at("osaka", "town", "housing");
+    const bc = buildCostOf("housing", "osaka");
+    expect(lotMarketValue({ ...lot, since: D }, D).building).toBe(bc);
+    expect(lotMarketValue({ ...lot, since: D - 500 }, D).building).toBe(Math.round(bc * 0.8));
+    expect(lotMarketValue({ ...lot, since: D - 99_999 }, D).building).toBe(Math.round(bc * 0.5));
+    const building: EstateLot = { id: "x", district: "town", pref: "osaka", build: { kind: "office", start: D, due: D + 50 } };
+    expect(lotMarketValue(building, D).building).toBe(Math.round(buildCostOf("office", "osaka") * ESTATE.cancelRefund));
+  });
+  it("holdingsValue 合計、未實現損益＝市值−取得成本；每日結算記在 mv／mvGain", () => {
+    const lots = [at("osaka", "front", "office"), at("tokyo", "town"), at("akita", "suburb", "housing")];
+    const h = holdingsValue(lots, D);
+    expect(h.total).toBe(h.land + h.building);
+    expect(h.gain).toBe(h.total - h.basis);
+    const r = estateDay(mk(lots), ctx(D));
+    expect(r.m.mv).toBe(Math.round(h.total));
+    expect(r.m.mvGain).toBe(Math.round(h.gain));
+    expect(holdingsValue([], D).total).toBe(0);
+  });
+});
+
+describe("不動產：反向連動（大樓→私鐵載客）", () => {
+  const fl = (pref: PrefId, district: EstateLot["district"], building: EstateLot["building"] = "housing"): Pick<EstateLot, "district" | "pref" | "building"> => ({ district, pref, building });
+  it("駅前每棟 +1.5%、住宅街 +1%，按該縣車站占比分配；郊外、空地、沒有車站的縣不算", () => {
+    expect(estateRailLift([fl("osaka", "front")], { osaka: 4 })).toBeCloseTo(0.015);
+    expect(estateRailLift([fl("osaka", "town")], { osaka: 4 })).toBeCloseTo(0.01);
+    expect(estateRailLift([fl("osaka", "front")], { osaka: 2, kyoto: 2 })).toBeCloseTo(0.0075);
+    expect(estateRailLift([fl("osaka", "suburb")], { osaka: 4 })).toBe(0);
+    expect(estateRailLift([{ district: "front", pref: "osaka" }], { osaka: 4 })).toBe(0);
+    expect(estateRailLift([fl("tokyo", "front")], { osaka: 4 })).toBe(0);
+    expect(estateRailLift([fl("osaka", "front")], undefined)).toBe(0);
+    expect(estateRailLift([fl("osaka", "front")], {})).toBe(0);
+  });
+  it("最多 +10%", () => {
+    const many = Array.from({ length: 12 }, () => fl("osaka", "front", "office"));
+    expect(estateRailLift(many, { osaka: 6 })).toBe(ESTATE_RAIL.cap);
+  });
+  it("estateRailLiftOf／estateRailBuildingsOf：跨多個不動產事業、只算同縣有車站的完工樓", () => {
+    const rail = (nodes: string[]): GState => ({ since: 0, assets: { tracks: nodes.length - 1, stations: nodes.length }, prices: {}, xp: {}, hist: [], profit: 0, deep: { rail: { line: "ikoma", segs: nodes.length - 1, nodes } } }) as unknown as GState;
+    const r = rail(["ikoma.0", "ikoma.1"]);
+    const by = railStationsByPref({ rail: r });
+    const pref = Object.keys(by)[0] as PrefId;
+    const e1 = mk([{ id: "a", district: "front", pref, building: "office", since: 0 }, { id: "b", district: "suburb", pref, building: "housing", since: 0 }]);
+    const e2 = mk([{ id: "c", district: "town", pref, building: "housing", since: 0 }, { id: "d", district: "town", pref: pref === "tokyo" ? "akita" : "tokyo", building: "housing", since: 0 }]);
+    const vs = { rail: r, estate: e1, "estate#2": e2 };
+    expect(estateRailBuildingsOf(vs)).toBe(2);
+    expect(estateRailLiftOf(vs)).toBeCloseTo(0.015 + 0.01);
+    expect(estateRailLiftOf({ estate: e1 })).toBe(0);
+    expect(estateRailLiftOf(undefined)).toBe(0);
+  });
+  it("railDay：有加成通勤客變多、休閒客不變；沒給＝跟舊版一樣", () => {
+    const v = { since: 0, assets: { tracks: 3, stations: 4, trains: 4 }, prices: {}, xp: {}, hist: [], profit: 0, deep: { rail: { line: "umikaze", segs: 3, nodes: ["umikaze.0", "umikaze.1", "umikaze.2", "umikaze.3"], service: 2, contract: 0, queue: [] } } } as unknown as GState;
+    const c = { day: 20_002, shops: 40, level: 9, groups: 5000 } as GCtx;
+    const a = railDay(v, c);
+    const b = railDay(v, { ...c, railEstateLift: 0.1 });
+    expect(railDay(v, { ...c, railEstateLift: 0 }).m.commuters).toBe(a.m.commuters);
+    expect(b.m.commuters).toBeGreaterThanOrEqual(a.m.commuters!);
+    expect(b.m.leisure).toBeLessThanOrEqual(a.m.leisure!); // 運能有限時，通勤客多了會擠掉一點休閒客的座位
+    expect(b.m.estLift).toBe(0.1);
   });
 });

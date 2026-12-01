@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, SYN, STARTER_QUESTS, hotelPref, pkgBoost, railDay, railPkgLift, railSummary, summarizeWeatherDay, type GState, type MallState } from "@coidle/shared";
+import { GROUP_MIN_REVENUE, SYN, STARTER_QUESTS, estateRailBuildingsOf, estateRailLiftOf, holdingsValue, hotelPref, railStationsByPref, lotsOf, type EstateLot, type PrefId, pkgBoost, railDay, railPkgLift, railSummary, summarizeWeatherDay, type GState, type MallState } from "@coidle/shared";
 import { applyCommand, createInitialState, type Command } from "./sim";
 import { payRail } from "./sim/synergy";
 import { genericVenturesDaily } from "./sim/ventureKit";
@@ -173,6 +173,7 @@ describe("協同：飯店 × 私鐵（旅客套票）", () => {
   });
   it("資金守恆：集團內搬錢不改總量（只有對外收支變動）", () => {
     const s = setPkg(world(), true);
+    // （下方另有「不動產 × 私鐵」整合測試）
     const before = cashSum(s) + s.funds;
     runDays(s, DAY0, 30);
     const after = cashSum(s) + s.funds;
@@ -181,5 +182,61 @@ describe("協同：飯店 × 私鐵（旅客套票）", () => {
     const rail = V(s, "rail").deep!.rail as { earned?: { pkg?: number }; inbox?: { pkg?: number } };
     expect((rail.earned?.pkg ?? 0) + (rail.inbox?.pkg ?? 0)).toBe(hotel.pkgPaid ?? 0);
     expect(Number.isFinite(after - before)).toBe(true);
+  });
+});
+
+describe("協同：不動產 × 私鐵（反向連動）", () => {
+  /** 世界＋一個不動產事業，lots 直接寫進去（完工） */
+  function withEstate(lots: EstateLot[]): MallState {
+    let s = world();
+    s = apply(s, { type: "foundVenture", kind: "estate" });
+    s = apply(s, { type: "groupTransfer", from: "mall", to: "estate", amount: 5_000_000_000 });
+    (V(s, "estate").deep as Record<string, unknown>) = { estate: { lots, tieUp: 0, seq: lots.length + 1 } };
+    return s;
+  }
+  const lot = (id: string, pref: PrefId, district: EstateLot["district"], building?: EstateLot["building"]): EstateLot => ({ id, pref, district, building, since: 0 });
+  const lift = (s: MallState): number => V(s, "rail").last?.m.estLift ?? 0;
+  const com = (s: MallState): number => V(s, "rail").last?.m.commuters ?? 0;
+
+  it("同縣的駅前／住宅街完工大樓使私鐵通勤變多；郊外、空地、別縣不算", () => {
+    const base = world();
+    const hy = withEstate([lot("a", "hyogo", "front", "office"), lot("b", "hyogo", "town", "housing"), lot("c", "hyogo", "suburb", "housing"), lot("d", "hyogo", "front"), lot("e", "akita", "front", "office")]);
+    runDays(base, DAY0, 8);
+    runDays(hy, DAY0, 8);
+    expect(lift(base)).toBe(0);
+    expect(estateRailBuildingsOf(hy.ventures as Record<string, GState>)).toBe(2);
+    const by = railStationsByPref(hy.ventures as Record<string, GState>);
+    const total = Object.values(by).reduce((t, n) => t + (n ?? 0), 0);
+    expect(lift(hy)).toBeCloseTo((0.025 * (by.hyogo ?? 0)) / total, 3); // 依兵庫縣車站占全線的比例分配
+    expect(lift(hy)).toBeGreaterThan(0);
+    expect(com(hy)).toBeGreaterThanOrEqual(com(base));
+    expect(V(hy, "rail").last!.revenue).toBeGreaterThanOrEqual(V(base, "rail").last!.revenue);
+  });
+  it("大樓蓋在沒有車站的縣＝沒有加成；沒有私鐵＝估值不受影響", () => {
+    const far = withEstate([lot("a", "akita", "front", "office"), lot("b", "tokyo", "town", "housing")]);
+    runDays(far, DAY0, 5);
+    expect(lift(far)).toBe(0);
+    expect(estateRailLiftOf(undefined)).toBe(0);
+    expect(estateRailLiftOf({ estate: V(far, "estate") })).toBe(0); // 沒有私鐵
+  });
+  it("加成封頂 +10%；兩個資金帳不被這條連動動到（只改需求、不轉錢）", () => {
+    const lots = Array.from({ length: 12 }, (_, i) => lot(`l${i}`, "hyogo", "front", "office"));
+    const s = withEstate(lots);
+    const before = V(s, "estate").cash ?? 0;
+    runDays(s, DAY0, 3);
+    expect(lift(s)).toBeCloseTo(0.1, 5);
+    // 不動產自己的現金只因它自己的租金／稅／維修變動，沒有任何一筆來自私鐵
+    const rail = V(s, "rail").deep!.rail as { inbox?: Record<string, number>; earned?: Record<string, number> };
+    expect(Object.keys(rail.inbox ?? {}).filter((k) => !["ads", "pkg"].includes(k))).toEqual([]);
+    expect(Object.keys(rail.earned ?? {}).filter((k) => !["ads", "pkg"].includes(k))).toEqual([]);
+    expect(Number.isFinite((V(s, "estate").cash ?? 0) - before)).toBe(true);
+  });
+  it("持有地市值與每日結算一致", () => {
+    const s = withEstate([lot("a", "hyogo", "front", "office"), lot("b", "osaka", "town")]);
+    runDays(s, DAY0, 2);
+    const m = V(s, "estate").last!.m;
+    const h = holdingsValue(lotsOf(V(s, "estate")), DAY0 + 1);
+    expect(m.mv).toBe(Math.round(h.total));
+    expect(m.mvGain).toBe(Math.round(h.gain));
   });
 });

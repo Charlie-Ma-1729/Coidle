@@ -9,6 +9,7 @@ import {
   summarizeWeatherDay,
   taxPortion,
   type GCtx,
+  estateRailLiftOf,
   railStationsByPref,
   railSummary,
   type GState,
@@ -157,6 +158,7 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
       const rs = railSummary(s.ventures as Record<string, GState | undefined>); // 協同：廣告看私鐵載客（車廂看板）、私鐵看有套票的飯店
       c.railRiders = rs.riders;
       c.railPkgHotels = rs.pkgHotels;
+      if (spec.kind === "rail") c.railEstateLift = estateRailLiftOf(s.ventures as Record<string, GState | undefined>); // 反向連動：不動產大樓帶來的通勤客
     }
     const raw = spec.day(v, c);
     const base = DEEP_SIM[spec.kind]?.daily?.(s, v, key, c, raw) ?? raw;

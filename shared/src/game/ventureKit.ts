@@ -71,6 +71,8 @@ export interface GCtx {
   railRiders?: number;
   /** 有開旅客套票、同縣有車站的飯店數（私鐵的休閒載客加成用） */
   railPkgHotels?: number;
+  /** 同集團不動產（駅前／住宅街完工大樓）帶給私鐵的通勤加成（0–0.1；私鐵用） */
+  railEstateLift?: number;
 }
 
 export interface GMetric {

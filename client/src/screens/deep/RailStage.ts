@@ -255,6 +255,23 @@ export class RailStage {
       g.rect(sx + 13, LINE_Y - 20, 6, 1).fill(0xffffff, 0.85);
       g.rect(sx + 21, LINE_Y - 20, 2, 2).fill(0xffe9a3);
     }
+    // 沿線大樓（不動產反向連動）：車站之間蓋起的住宅（暖色）／商辦（青綠），夜裡亮窗、屋頂有航空障礙燈
+    const est = Math.min(8, inp.estBuildings ?? 0);
+    if (est > 0 && bounds.length >= 2) {
+      const lo = Math.min(...bounds);
+      const hi = Math.max(...bounds);
+      for (let k = 0; k < est; k++) {
+        const bx = boundaryX(lo + ((hi - lo) * (k + 0.5)) / est) - 6;
+        const h = 18 + ((k * 7) % 3) * 7;
+        const office = k % 2 === 1;
+        const top = LINE_Y - 27 - h;
+        g.rect(bx - 1, top - 1, 14, h + 1).fill(0xffffff, 0.8);
+        g.rect(bx, top, 12, h).fill(office ? 0x2fa3b8 : 0xe0954f);
+        g.rect(bx + 9, top, 3, h).fill(0x000000, 0.18);
+        for (let wy = 0; wy < Math.floor((h - 4) / 4); wy++) for (let wx = 0; wx < 2; wx++) g.rect(bx + 2 + wx * 5, top + 3 + wy * 4, 3, 2).fill(nightLit || (wy + wx + k) % 3 !== 0 ? 0xfff2b8 : 0xdbe8f7);
+        if (Math.floor(this.t * 1.5 + k) % 2 === 0) g.circle(bx + 6, top - 3, 1.5).fill(0xff4d4d);
+      }
+    }
     // 運行密度燈：班次 1–3 顆
     for (let k = 0; k < 3; k++) g.rect(8 + k * 5, 8, 3, 3).fill(k < inp.service ? 0x4fd1c5 : 0x2a3a4a);
     void X0;

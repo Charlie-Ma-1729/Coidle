@@ -31,6 +31,8 @@ export interface StageInput {
   /** 協同（階段 5 ③）：同集團廣告掛在電車上的車廂看板面數、有開旅客套票的同縣飯店數 */
   adCars?: number;
   pkgHotels?: number;
+  /** 反向連動：沿線（同縣車站）有加成的不動產大樓棟數 */
+  estBuildings?: number;
 }
 
 export function snapshotOf(v: GState, ctx: { day: number; minute: number; weather: WeatherKind }, eventPending: boolean): StageInput {
