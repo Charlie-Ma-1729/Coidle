@@ -4,9 +4,9 @@
 
 export const IPO = {
   /** 商場等級下限 */
-  minLevel: 3,
+  minLevel: 5,
   /** 累計營業額下限（和集團設立同一把尺） */
-  minRevenue: 30_000_000,
+  minRevenue: 2_000_000_000,
   /** 最近 7 個營業日要有幾天是賺錢的 */
   minProfitDays: 5,
   /** 一次最多釋出流通股的幾 % */

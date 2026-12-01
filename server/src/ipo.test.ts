@@ -163,7 +163,7 @@ describe("玩家商場 IPO（一級市場）", () => {
     const s = structuredClone(t2.a.service.sync(t2.target));
     s.level = 2;
     cacheOf(t2.a).set(t2.target, s);
-    expect(() => t2.a.service.ipo.open(t2.target, t2.issuer.id, 100)).toThrow(/Lv3/);
+    expect(() => t2.a.service.ipo.open(t2.target, t2.issuer.id, 100)).toThrow(/Lv5/);
     s.level = 5;
     expect(() => t2.a.service.ipo.open(t2.target, t2.issuer.id, 4_000)).toThrow(/最多釋出/);
     expect(() => t2.a.service.ipo.open(t2.target, t2.issuer.id, 10)).toThrow(/至少釋出/);
