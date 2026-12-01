@@ -59,7 +59,8 @@ describe("位置係數", () => {
     expect(siteDistanceCoef("compete", st("tokyo"), st("hakata"))).toBeLessThan(siteDistanceCoef("compete", st("tokyo"), st("shinjuku")));
   });
   it("月租：大站＞小站、擁擠加成、搬遷費", () => {
-    expect(siteMonthlyRent(1e6, st("tokyo"), 100)).toBeGreaterThan(siteMonthlyRent(1e6, st("saga"), 100) * 3);
+    expect(siteMonthlyRent(1e6, st("tokyo"), 100)).toBeGreaterThan(siteMonthlyRent(1e6, st("saga"), 100) * 2.5);
+    expect(siteMonthlyRent(1e6, st("tokyo"), 100)).toBeLessThan(siteMonthlyRent(1e6, st("saga"), 100) * 5);
     expect(siteMonthlyRent(1e6, st("tokyo"), 100, 2)).toBeGreaterThan(siteMonthlyRent(1e6, st("tokyo"), 100, 0));
     expect(siteMoveCost(1e9)).toBe(1e9 * SITE.move.valuePct);
   });

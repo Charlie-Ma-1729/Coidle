@@ -12,16 +12,20 @@ export interface MallSite {
   since: number;
   /** 已搬遷次數 */
   moves?: number;
+  /** 同站其他商場數（含 NPC；伺服器排程更新，用於地租的擁擠係數） */
+  crowd?: number;
+  /** 自有地：地租免收（7.5d 的自有地功能；欄位先預留） */
+  owned?: boolean;
   /** 上線後的免費重選是否已用 */
   freeMoveUsed?: boolean;
 }
 
 /** 分級：容量（名額）、客流基數、地租係數、地價基準倍率。起始值，7.5k 用 sitesweep 調 */
 export const SITE_TIER: Record<StationTier, { capacity: number; traffic: number; rent: number }> = {
-  xl: { capacity: 5, traffic: 1.25, rent: 2.2 },
-  l: { capacity: 4, traffic: 1.05, rent: 1.5 },
+  xl: { capacity: 5, traffic: 1.25, rent: 1.6 },
+  l: { capacity: 4, traffic: 1.05, rent: 1.3 },
   m: { capacity: 2, traffic: 0.9, rent: 1.0 },
-  s: { capacity: 1, traffic: 0.7, rent: 0.6 },
+  s: { capacity: 1, traffic: 0.7, rent: 0.75 },
 };
 
 /** 站型 × 客群的需求權重（尚未正規化）；順序見 PERSONA 鍵 */
@@ -52,7 +56,13 @@ export const SITE = {
   move: { valuePct: 0.15, closedDays: 3, goodwillKeep: 0.5, cooldownDays: 30 },
   /** 自有地買價＝24 個月租金 */
   landBuyMonths: 24,
+  /** 月租規模基數：商場等級 L 的基數 ＝ rentBase × L^rentExp（目標：中型站約占月利潤 10%、大站 15–25%、小站 5–10%；7.5k 用 sitesweep 調） */
+  rentBase: 3_000_000,
+  rentExp: 1.35,
 } as const;
+
+/** 月租規模基數（依商場等級） */
+export const siteRentScale = (level: number): number => Math.round(SITE.rentBase * Math.max(1, level) ** SITE.rentExp);
 
 export const stationZone = (st?: Station): SiteZoneId | undefined => (st ? ZONE_OF_PREF[st.pref] : undefined);
 export const siteOf = (site?: Pick<MallSite, "station">): Station | undefined => stationById(site?.station);
@@ -90,8 +100,8 @@ export function siteDistance(a?: Station, b?: Station): SiteDistance {
 }
 export const siteDistanceCoef = (kind: keyof typeof SITE_DIST, a?: Station, b?: Station): number => SITE_DIST[kind][siteDistance(a, b)];
 
-/** 站的地價基準（縣地價 × 分級地租係數）；無位置＝1 */
-export const stationLand = (st?: Station): number => (st ? prefLand(st.pref) * SITE_TIER[st.tier].rent : 1);
+/** 站的地價基準＝縣地價的平方根（同 estate 的租金行情）× 分級地租係數；無位置＝1 */
+export const stationLand = (st?: Station): number => (st ? Math.sqrt(prefLand(st.pref)) * SITE_TIER[st.tier].rent : 1);
 
 /**
  * 月租＝規模基數 × 縣地價水準 × 站分級係數 × 地價指數 × 同站擁擠。

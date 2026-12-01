@@ -60,6 +60,23 @@ export interface SiteStation {
   used: number;
   traffic: number;
 }
+export interface SiteInfo {
+  station: string;
+  name: string;
+  prefName: string;
+  tierName: string;
+  typeName: string;
+  zoneName: string;
+  sandbox: boolean;
+  owned: boolean;
+  monthlyRent: number;
+  crowd: number;
+  moves: number;
+  freeMove: boolean;
+  moveCost: number;
+  cooldownLeft: number;
+  closedDays: number;
+}
 export interface SiteList {
   launchMs: number;
   deadlineMs: number;
@@ -144,6 +161,7 @@ export const api = {
   overseerLogin: (key: string) => request<{ ok: true }>("POST", "/api/auth/overseer", { key }),
   logout: () => request<{ ok: true }>("POST", "/api/auth/logout", {}),
   createMall: (name: string, station?: string) => request<{ id: number; inviteCode: string }>("POST", "/api/malls", { name, station }),
+  siteInfo: (id: number) => request<{ site: SiteInfo | null }>("GET", `/api/malls/${id}/site`),
   sites: () => request<SiteList>("GET", "/api/sites"),
   chooseSite: (id: number, station: string) => request<SiteList>("POST", `/api/malls/${id}/site`, { station }),
   joinMall: (code: string, role?: RoleId) => request<{ id: number }>("POST", "/api/malls/join", { code, role }),

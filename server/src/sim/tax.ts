@@ -16,6 +16,10 @@ import {
   dailyWages,
   taxPortion,
   TICKS_PER_DAY,
+  dayOfTick,
+  siteMonthlyRent,
+  siteOf,
+  siteRentScale,
   type DayStats,
   type MallState,
   type Obligation,
@@ -39,7 +43,7 @@ export function newTaxState(): TaxState {
     monthRoyaltyBase: 0,
     bills: [],
     history: [],
-    totalPaid: { consumption: 0, corporate: 0, corporate_interim: 0, property: 0, social: 0, bonus: 0, royalty: 0 },
+    totalPaid: { consumption: 0, corporate: 0, corporate_interim: 0, property: 0, social: 0, bonus: 0, royalty: 0, site_rent: 0 },
   };
 }
 
@@ -48,6 +52,15 @@ export { dailyOverhead, dailyWages };
 
 function note(s: MallState, text: string): void {
   if (s.today.systemNotes.length < 8) s.today.systemNotes.push(text);
+}
+
+/** 上個月的地租（依在站天數按比例；沒有位置、自有地、沙盒試用站為 0） */
+function siteRentBill(s: MallState): number {
+  const st = siteOf(s.site);
+  if (!st || s.site?.owned) return 0;
+  const days = (s.tick - s.site!.since) / TICKS_PER_DAY;
+  if (days < 1) return 0;
+  return Math.round(siteMonthlyRent(siteRentScale(s.level), st, dayOfTick(s.tick), s.site?.crowd ?? 0) * Math.min(1, days / 30));
 }
 
 function addBill(s: MallState, kind: ObligationKind, label: string, amount: number, dueInTicks: number): Obligation | null {
@@ -71,6 +84,15 @@ export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
   const first = time.date.endsWith("-01");
   if (first) {
     const m = time.month;
+    // 商場地租（階段 7.5d）：開立上個月的地租；視為費用，可抵所得
+    const rent = siteRentBill(s);
+    if (rent > 0) {
+      const b = addBill(s, "site_rent", `${prevMonthLabel(m)}商場地租`, rent, 10 * TICKS_PER_DAY);
+      if (b) {
+        t.fy.profit -= b.amount;
+        note(s, `📍 ${b.label} ${money(b.amount)} 已開立`);
+      }
+    }
     // 社會保險：上個月薪資的雇主負擔，月底前繳
     t.lastMonthPayroll = t.monthPayroll;
     const social = addBill(s, "social", `${prevMonthLabel(m)}社會保險`, t.monthPayroll * EMPLOYER_SOCIAL_RATE, 25 * TICKS_PER_DAY);
@@ -142,7 +164,7 @@ function prevQuarterLabel(m: number): string {
 function record(s: MallState, kind: ObligationKind, label: string, amount: number, late: boolean): void {
   s.tax.history.unshift({ tick: s.tick, kind, label, amount: Math.round(amount), late });
   if (s.tax.history.length > MAX_HISTORY) s.tax.history.length = MAX_HISTORY;
-  if (amount > 0) s.tax.totalPaid[kind] += amount;
+  if (amount > 0 && kind !== "site_rent") s.tax.totalPaid[kind] = (s.tax.totalPaid[kind] ?? 0) + amount; // 地租不是稅，不算進納稅成就
 }
 
 /** 到期的帳單自動扣款；錢不夠就先繳一部分，餘額每天加收延滯稅，並拉低合規分數 */
