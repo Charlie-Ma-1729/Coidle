@@ -56,7 +56,7 @@ export interface GEvent {
   options: GEventOption[];
   defaultOption: string;
   /** 沒寫＝任何時候都可能；寫了就只在條件成立的日子出現（例如颱風要真的有風暴） */
-  when?: (c: GCtx) => boolean;
+  when?: (c: GCtx, v?: GState) => boolean;
 }
 
 export interface GCtx {

@@ -5,9 +5,20 @@ import { calendarDay } from "../calendar";
 import { vScale } from "../economy";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
 
-export const SPECIALTIES = ["singer", "voice", "idol", "band"] as const;
+export const SPECIALTIES = ["singer", "voice", "idol", "band", "comedian", "model", "stage", "host"] as const;
 export type Specialty = (typeof SPECIALTIES)[number];
-export const SPECIALTY_NAME: Record<Specialty, string> = { singer: "歌手", voice: "聲優", idol: "偶像", band: "樂團" };
+export const SPECIALTY_NAME: Record<Specialty, string> = { singer: "歌手", voice: "聲優", idol: "偶像", band: "樂團", comedian: "搞笑藝人", model: "模特兒", stage: "舞台劇演員", host: "主持人" };
+/** 各領域上歌唱課／演技課的效果倍率 */
+export const LESSON_FIT: Record<Specialty, { vocal: number; acting: number }> = {
+  singer: { vocal: 1.2, acting: 0.8 },
+  voice: { vocal: 0.8, acting: 1.2 },
+  idol: { vocal: 1.1, acting: 1.0 },
+  band: { vocal: 1.2, acting: 0.7 },
+  comedian: { vocal: 0.7, acting: 1.2 },
+  model: { vocal: 0.6, acting: 1.0 },
+  stage: { vocal: 0.9, acting: 1.3 },
+  host: { vocal: 0.8, acting: 1.1 },
+};
 /** 能組團體的領域（階段 7.1 第 3 步） */
 export const GROUP_SPECIALTIES = ["idol", "band"] as const;
 export const isGroupArea = (a: Specialty): boolean => (GROUP_SPECIALTIES as readonly string[]).includes(a);
@@ -252,6 +263,30 @@ export const JOBS: TalentJob[] = [
   J({ id: "livehouse", area: "band", name: "Live House 演出", icon: "🎸", days: 2, perDay: 52_000, minPop: 0, minSkill: 0, drain: 12, pop: 0.6, group: true, hint: "團體案子：小型場地的現場，入門款" }),
   J({ id: "bandfest", area: "band", name: "搖滾音樂祭", icon: "🎪", days: 3, perDay: 88_000, minPop: 34, minSkill: 40, drain: 15, months: [7, 8, 12], pop: 3, group: true, hint: "團體案子；7–8 月與 12 月限定，高報酬" }),
   J({ id: "bandtour", area: "band", name: "全國巡迴", icon: "🚌", days: 8, perDay: 64_000, minPop: 28, minSkill: 34, drain: 9, pop: 3.5, group: true, hint: "團體案子；八天長案，人氣漲幅最大" }),
+  // 搞笑藝人：綜藝與固定節目為主，體力負擔輕、人氣漲得快；年底有漫才大賽
+  J({ id: "cbtheater", area: "comedian", name: "小劇場單元", icon: "🎤", days: 1, perDay: 43_000, minPop: 0, minSkill: 0, drain: 5, pop: 0.4, hint: "站上小劇場說段子，入門款" }),
+  J({ id: "cbvariety", area: "comedian", name: "綜藝來賓", icon: "📺", days: 1, perDay: 63_000, minPop: 14, minSkill: 0, drain: 4, pop: 0.9, hint: "上電視綜藝節目，人氣漲得快" }),
+  J({ id: "cbtour", area: "comedian", name: "全國巡演", icon: "🚌", days: 6, perDay: 78_000, minPop: 24, minSkill: 30, drain: 8, pop: 2, hint: "六天巡迴各地劇場" }),
+  J({ id: "cbregular", area: "comedian", name: "固定談話節目", icon: "🎙️", days: 14, perDay: 54_000, minPop: 32, minSkill: 36, drain: 3, pop: 2.2, hint: "十四天的長案，體力負擔很輕" }),
+  J({ id: "cbmanzai", area: "comedian", name: "年度漫才大賽", icon: "🏆", days: 3, perDay: 140_000, minPop: 28, minSkill: 42, drain: 12, months: [12], pop: 4, hint: "12 月限定，高報酬，奪冠人氣大漲" }),
+  // 模特兒：攝影棚拍攝與廣告，換季與時裝週最忙，體力負擔輕但對外型與人氣敏感
+  J({ id: "mdphoto", area: "model", name: "攝影棚拍攝", icon: "📷", days: 1, perDay: 43_000, minPop: 0, minSkill: 0, drain: 4, pop: 0.3, hint: "電商與型錄的棚拍，入門款" }),
+  J({ id: "mdmagazine", area: "model", name: "雜誌專題", icon: "📖", days: 2, perDay: 61_000, minPop: 16, minSkill: 20, drain: 5, pop: 0.9, hint: "時尚雜誌內頁與專題" }),
+  J({ id: "mdcommercial", area: "model", name: "商品廣告", icon: "🧴", days: 3, perDay: 76_000, minPop: 28, minSkill: 26, drain: 6, pop: 1.2, hint: "化妝品與飲料的廣告拍攝" }),
+  J({ id: "mdphotobook", area: "model", name: "寫真集", icon: "🏝️", days: 8, perDay: 67_000, minPop: 22, minSkill: 30, drain: 5, pop: 2.4, hint: "八天海外取景的長案" }),
+  J({ id: "mdweek", area: "model", name: "時裝週走秀", icon: "👗", days: 4, perDay: 116_000, minPop: 38, minSkill: 44, drain: 11, months: [3, 9], pop: 3.2, hint: "3 月與 9 月限定的高報酬" }),
+  // 舞台劇演員：案子長、吃實力；演技課效果最好；春秋是公演季
+  J({ id: "stworkshop", area: "stage", name: "劇團工作坊", icon: "🛠️", days: 2, perDay: 35_000, minPop: 0, minSkill: 0, drain: 5, pop: 0.3, hint: "劇團的排練工作坊，入門款" }),
+  J({ id: "stsmall", area: "stage", name: "小劇場公演", icon: "🎭", days: 5, perDay: 48_000, minPop: 8, minSkill: 20, drain: 7, pop: 1, hint: "小劇場的短期公演" }),
+  J({ id: "stdrama", area: "stage", name: "連續劇客串", icon: "📺", days: 4, perDay: 71_000, minPop: 22, minSkill: 34, drain: 5, pop: 1.8, hint: "電視劇客串，讓更多人認識" }),
+  J({ id: "stmusical", area: "stage", name: "音樂劇巡演", icon: "🎶", days: 12, perDay: 60_000, minPop: 26, minSkill: 42, drain: 6, pop: 2.8, hint: "十二天的長案" }),
+  J({ id: "stlead", area: "stage", name: "大舞台主演", icon: "🌟", days: 10, perDay: 98_000, minPop: 42, minSkill: 54, drain: 8, months: [4, 5, 9, 10, 11], pop: 4.2, hint: "春秋公演季才開案，實力要夠" }),
+  // 主持人：長期節目與活動，體力最輕、報酬穩；運動季有轉播
+  J({ id: "hsradio", area: "host", name: "廣播節目", icon: "📻", days: 1, perDay: 40_000, minPop: 0, minSkill: 0, drain: 3, pop: 0.3, hint: "電台的帶狀節目，入門款" }),
+  J({ id: "hsevent", area: "host", name: "活動主持", icon: "🎪", days: 1, perDay: 65_000, minPop: 12, minSkill: 0, drain: 4, pop: 0.6, hint: "商場、發表會與婚宴主持" }),
+  J({ id: "hsquiz", area: "host", name: "益智節目主持", icon: "❓", days: 10, perDay: 59_000, minPop: 32, minSkill: 38, drain: 3, pop: 2.2, hint: "十天的錄影週期" }),
+  J({ id: "hsnews", area: "host", name: "新聞播報", icon: "🗞️", days: 20, perDay: 48_000, minPop: 24, minSkill: 46, drain: 2, pop: 1.8, hint: "二十天的長案，體力負擔最小" }),
+  J({ id: "hssports", area: "host", name: "賽事轉播", icon: "🏟️", days: 3, perDay: 101_000, minPop: 30, minSkill: 40, drain: 7, months: [2, 7, 8, 11], pop: 2, hint: "冬季賽事、夏季賽事與秋季賽事的轉播" }),
 ];
 export const JOB_BY_ID: Record<string, TalentJob> = Object.fromEntries(JOBS.map((j) => [j.id, j]));
 export const jobsOf = (area: Specialty): TalentJob[] => JOBS.filter((j) => j.area === area);
@@ -360,7 +395,7 @@ export const jobValue = (a: TalentArtist, job: TalentJob): number => (job.perDay
 
 function lessonGain(a: TalentArtist, kind: LessonKind): number {
   if (kind === "media") return 0;
-  const fit = kind === "vocal" ? (a.area === "voice" ? 0.8 : a.area === "idol" ? 1.1 : 1.2) : a.area === "voice" ? 1.2 : a.area === "idol" ? 1.0 : 0.8;
+  const fit = LESSON_FIT[a.area][kind];
   const room = Math.max(0, a.pot - a.skill);
   return Math.min(room, (3 + 5 * (1 - a.skill / 100)) * fit * Math.min(1, room / 10 + 0.2));
 }

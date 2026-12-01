@@ -148,6 +148,33 @@ export class TalentStage {
     g.rect(118, 78, 132, 2).fill({ color: 0xff4f8b, alpha: 0.8 });
     g.rect(118, 92, 132, 2).fill(0x1a1238);
 
+    // 領域特色佈景：舞台劇紅布幕、模特兒伸展台與閃光燈、主持人新聞桌、搞笑藝人的笑聲泡泡
+    const has = (area: string): boolean => onStage.some((a) => a.area === area);
+    if (has("stage")) {
+      for (const [cx, dir] of [[118, 1], [250, -1]] as const) {
+        for (let k = 0; k < 6; k++) g.rect(cx + dir * k * 2 - (dir < 0 ? 2 : 0), 14, 2, 64 - k * 3).fill(k % 2 ? 0x8a1f35 : 0xb12a47);
+      }
+      g.rect(118, 12, 132, 3).fill(0xb12a47);
+    }
+    if (has("model")) {
+      g.rect(172, 78, 28, 14).fill(0xf2eef8); // 伸展台
+      g.rect(172, 78, 28, 1).fill(0xff4f8b);
+      const fl = Math.floor(t * 9) % 7;
+      for (let k = 0; k < 3; k++) if ((fl + k) % 7 === 0) g.rect(130 + ((k * 37 + fl * 13) % 112), 104 + (k % 2) * 8, 3, 3).fill(0xffffff);
+    }
+    if (has("host")) {
+      g.rect(168, 76, 36, 9).fill(0x2c4a7a); // 新聞桌
+      g.rect(168, 76, 36, 1).fill(0x9fd0ff);
+      g.rect(180, 79, 12, 3).fill({ color: 0xffffff, alpha: 0.8 + 0.2 * Math.sin(t * 4) });
+    }
+    if (has("comedian")) {
+      const ph = (t * 1.3) % 3;
+      if (ph < 1.6) {
+        g.rect(196, 36 - ph * 2, 18, 8).fill(0xfff4c8);
+        for (let k = 0; k < 3; k++) g.rect(199 + k * 5, 39 - ph * 2 + (Math.floor(t * 8 + k) % 2), 3, 2).fill(0xe0577b);
+      }
+    }
+
     // 人潮
     const n = crowdSize(inp.fans, onStage.length > 0);
     for (let i = 0; i < n; i++) {
@@ -278,7 +305,11 @@ export class TalentStage {
       else if (a.area === "band") {
         g.rect(x - 4, y - 5, 6, 2).fill(0x8a5a2a); // 吉他琴身
         g.rect(x + 1, y - 7, 5, 1).fill(0xcfd3ee); // 琴頸
-      } else if (a.area === "idol") g.rect(x + 3, y - 12, 1, 4).fill(TROUPE_COL[(a.troupe + 4) % TROUPE_COL.length]!); // 螢光棒
+      } else if (a.area === "comedian") g.rect(x + 3, y - 9, 1, 2).fill(0xe0b44a);
+      else if (a.area === "model") g.rect(x - 4, y - 5, 2, 1).fill(0xf0d5b5);
+      else if (a.area === "stage") g.rect(x - 3, y - 6, 1, 6).fill(0x8a1f35);
+      else if (a.area === "host") g.rect(x + 3, y - 9, 2, 3).fill(0xcfd3ee);
+      else if (a.area === "idol") g.rect(x + 3, y - 12, 1, 4).fill(TROUPE_COL[(a.troupe + 4) % TROUPE_COL.length]!); // 螢光棒
     } else if (a.pose === "lesson") {
       const s = Math.sin(t * 6) > 0;
       g.rect(x - 4, y - 6 + (s ? -2 : 1), 1, 3).fill(0xf0d5b5);

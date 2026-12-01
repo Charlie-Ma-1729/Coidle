@@ -1,6 +1,6 @@
 // 藝人經紀（talent）平衡掃描：不同規模（人數、練習室、錄音室）× 玩法（懶人自動排檔／勤勞自動排檔＋上課）× 報酬倍率 × 專攻，跑 2 年看日利潤與回本。
 // 純規則（talentDay），不跑整個商場。用法：npx tsx --tsconfig tsconfig.json server/src/bots/talentsweep.ts [singer|voice]
-import { SPECS, TALENT, artistsOf, isGroupArea, talentDay, troupesOf, ventureRevMult, canLesson, type GState, type Specialty, type TalentArtist, type TalentDeep } from "@coidle/shared";
+import { LESSON_FIT, SPECS, TALENT, artistsOf, isGroupArea, talentDay, troupesOf, ventureRevMult, canLesson, type GState, type Specialty, type TalentArtist, type TalentDeep } from "@coidle/shared";
 import { askOf, balanceOf, candOf, nextGroupId, poolOf } from "../../../shared/src/game/talent/pool";
 
 const START = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
@@ -65,7 +65,7 @@ function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: numbe
     if (p.diligent) {
       for (const a of artistsOf(v)) {
         if (canLesson(v, a, day) === null && a.skill < a.pot - 6 && a.stamina > 55) {
-          const kind = a.area === "voice" ? "acting" : "vocal";
+          const kind = LESSON_FIT[a.area].acting > LESSON_FIT[a.area].vocal ? "acting" : "vocal";
           a.lesson = { kind, until: day + TALENT.lessonDays };
           spend += TALENT.lessonFee[kind];
         }
@@ -82,7 +82,7 @@ function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: numbe
   return { upfront, y1: years[0]!, y2: years[1]!, payback, pop: popSum / (DAYS - 360), busy: busySum / (DAYS - 360), day720: last };
 }
 
-const areas: Specialty[] = process.argv[2] ? [process.argv[2] as Specialty] : ["singer", "voice", "idol", "band"];
+const areas: Specialty[] = process.argv[2] ? [process.argv[2] as Specialty] : ["singer", "voice", "idol", "band", "comedian", "model", "stage", "host"];
 const plans: Plan[] = [];
 for (const diligent of [false, true]) {
   plans.push({ name: "極小 3人/1室/1錄(新人)", n: 3, rooms: 1, studios: 1, tier: 1, fee: 1.0, diligent });

@@ -186,7 +186,7 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     if (!v.event && active.length > 0) {
       const h = hash32(s.seed ^ (0x3c71 + key.length * 7919 + key.charCodeAt(0) + (key.charCodeAt(key.length - 1) << 4)), day);
       if (h % 100 < spec.eventPct) {
-        const eligible = spec.events.filter((e) => !e.when || e.when(c));
+        const eligible = spec.events.filter((e) => !e.when || e.when(c, v));
         if (eligible.length > 0) {
           const ev = eligible[hash32(h, 17) % eligible.length]!;
           v.event = { id: ev.id, deadline: day + EVENT_DAYS };
