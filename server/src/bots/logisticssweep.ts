@@ -151,6 +151,16 @@ if (mode === "grid") {
   for (const x of rows.slice(-4)) console.log(row(x.p, x.r));
 }
 
+if (mode === "scale") {
+  // 滿配實測：車隊加大到 Lv8 的上限（vCap 後 60 輛）看日利潤與利用率；店數與等級用命令列參數
+  console.log(`== 物流滿配（店數 ${shops}、Lv.${level}）`);
+  for (const [t, r, v, c] of [[14, 2, 4, 1], [30, 6, 10, 2], [60, 12, 20, 3], [60, 20, 30, 3]] as const) {
+    const p: Plan = { label: `貨車${t} 冷藏${r} 軽バン${v} 冷庫${c} 含幹線`, fleet: { trucks: t, reefer: r, van: v }, wh: { cold: c }, routes: WITH_TRUNK, price: 1.2, focus: "freight" };
+    const res = runYear(p);
+    console.log(`${p.label.padEnd(34)} 日利潤 ${M(res.year / 365)}M/日（一年 ${M(res.year)}M）利用率 ${(res.util * 100).toFixed(0)}% 成交/需求 ${(res.share * 100).toFixed(0)}% 回收 ${res.payback < 0 ? "未回收" : res.payback + " 天"}`);
+  }
+}
+
 if (mode === "price") {
   console.log("== 報價倍率（8 輛貨車＋2 冷藏＋4 軽バン、1 冷庫、近畿 6 線）");
   for (const price of [0.9, 1.0, 1.1, 1.2, 1.3, 1.5]) {
