@@ -11,6 +11,8 @@ const RETRY_DELAY_MS = 1500;
 
 export interface UseStageOptions {
   floor: StageFloor;
+  /** 全部樓層：其他樓層的人潮在背景一直跑，切過去人本來就在 */
+  floors?: StageFloor[];
   /** 設施樓層（停車場、影城…）的畫面規格；非 null 時場景換成設施地圖（同一個 Pixi Application，不疊第二個） */
   facility?: FacilitySpec | null;
   selected: number | null;
@@ -123,6 +125,10 @@ export function useStage(host: { current: HTMLElement | null }, o: UseStageOptio
       sc.setFloor(o.floor);
     } else sc.updateFloor(o.floor);
   }, [ready, o.floor]);
+
+  useEffect(() => {
+    if (ready) sceneRef.current?.setBackgroundFloors(o.floors ?? []);
+  }, [ready, o.floors, o.floor.id]);
 
   useEffect(() => {
     sceneRef.current?.setFacility(o.facility ?? null);

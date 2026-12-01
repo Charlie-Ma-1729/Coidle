@@ -128,6 +128,7 @@ function StageGameInner() {
 
   const { sceneRef, failed: sceneFailed, retry: retryScene } = useStage(host, {
     floor: sceneFloor,
+    floors: model.floors,
     facility: facSpec,
     selected,
     panelOpen,

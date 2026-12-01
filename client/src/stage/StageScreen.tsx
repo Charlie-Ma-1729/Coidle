@@ -37,6 +37,7 @@ export function StageScreen(props: { model: StageModel }) {
 
   const { sceneRef } = useStage(host, {
     floor,
+    floors: model.floors,
     selected,
     panelOpen: hasLot,
     minuteOfDay: minute,

@@ -70,6 +70,10 @@ interface FloorCrowd {
   plan: FloorPlan;
   key: string;
   leftAt: number;
+  /** 沒在看的時候這層也一直在跑（setBackgroundFloors），切過去不用補跑 */
+  live?: boolean;
+  /** 這層各店面格的店（背景模擬用；正在看的那層用 this.shops） */
+  shops?: Map<number, StageShop | null>;
 }
 
 export class StageScene {
@@ -115,6 +119,10 @@ export class StageScene {
   private shops = new Map<number, StageShop | null>();
   private crowd: CrowdSim | null = null;
   private crowds = new Map<string, FloorCrowd>();
+  /** 還沒建人潮的其他樓層（一幀建一層，避免一次卡住） */
+  private bgPending: StageFloor[] = [];
+  private bgFloors: StageFloor[] = [];
+  private bgAcc = 0;
   private agentSprites = new Map<number, Sprite>();
   private staffSprites: { s: Sprite; baseY: number; phase: number }[] = [];
   private markerSprites: { s: Sprite; baseY: number; phase: number }[] = [];
@@ -245,7 +253,9 @@ export class StageScene {
     if (cached && cached.key === key) {
       this.plan = cached.plan;
       this.crowd = cached.crowd;
-      away = Math.min(WARMUP_SECONDS, Math.max(0, this.time - cached.leftAt));
+      // 背景一直在跑的樓層人本來就在，不用補跑；沒跑的才補離開的那段
+      away = cached.live ? 0 : Math.min(WARMUP_SECONDS, Math.max(0, this.time - cached.leftAt));
+      cached.live = false;
     } else {
       // 第一次看這層，或店面格增減（擴建）：重排平面圖、重新生成人潮並熱身到穩態
       this.plan = layoutFloor(
@@ -261,6 +271,73 @@ export class StageScene {
     this.crowd.warmUp(away, this.shops, minute, open, close, weekend);
     this.rebuild();
     this.fit();
+    this.setBackgroundFloors(this.bgFloors);
+  }
+
+  /**
+   * 其他樓層的資料（不含正在看的那層）：這些樓層的人潮在背景一直跑，
+   * 切過去時人本來就在，不用等點開才生成。每幀最多建一層（熱身到穩態），之後以 0.2 秒步長跟著時間走。
+   */
+  setBackgroundFloors(floors: StageFloor[]): void {
+    if (!this.app) return;
+    this.bgFloors = floors;
+    const pending: StageFloor[] = [];
+    for (const f of floors) {
+      if (f.id === this.floor?.id || f.facility || f.lockedLevel != null || f.lots.length === 0) continue;
+      const shops = new Map<number, StageShop | null>();
+      for (const l of f.lots) shops.set(l.slot, l.shop);
+      const c = this.crowds.get(f.id);
+      if (c && c.key === planKey(f)) {
+        c.shops = shops; // 資料更新：店的狀態變了人潮跟著變
+        if (!c.live && this.floor?.id !== f.id) c.live = true;
+        continue;
+      }
+      pending.push(f);
+    }
+    this.bgPending = pending;
+  }
+
+  /** 建一層背景樓層的人潮並熱身到穩態 */
+  private buildBackground(f: StageFloor): void {
+    const key = planKey(f);
+    const plan = layoutFloor(
+      f.lots.map((l) => l.slot),
+      { ground: f.ground, links: f.links, into: Object.fromEntries(f.lots.filter((l) => l.into !== undefined).map((l) => [l.slot, l.into!])) },
+    );
+    const crowd = new CrowdSim({ plan, rng: makeRng(this.seed + f.id.length * 7919), maxAgents: this.bgCap() });
+    crowd.setWeather(this.weather);
+    const shops = new Map<number, StageShop | null>();
+    for (const l of f.lots) shops.set(l.slot, l.shop);
+    const { minute, open, close, weekend } = this.clock;
+    crowd.warmUp(WARMUP_SECONDS, shops, minute, open, close, weekend);
+    this.crowds.set(f.id, { crowd, plan, key, leftAt: this.time, live: true, shops });
+  }
+
+  private bgCap(): number {
+    return Math.max(12, Math.round(CROWD_CAP[this.perf.level] * 0.6));
+  }
+
+  /** 背景樓層的人潮前進（正在看的那層由 tick 本身處理） */
+  private tickBackground(dt: number): void {
+    const next = this.bgPending.shift();
+    if (next && !this.crowds.has(next.id)) this.buildBackground(next);
+    else if (next) {
+      // 平面圖變了（擴建）：捨棄舊的重建
+      this.crowds.delete(next.id);
+      this.buildBackground(next);
+    }
+    this.bgAcc = Math.min(this.bgAcc + dt * this.flow, 1);
+    if (this.bgAcc < 0.2) return;
+    const { minute, open, close, weekend } = this.clock;
+    let steps = 0;
+    while (this.bgAcc >= 0.2 && steps < 3) {
+      this.bgAcc -= 0.2;
+      steps++;
+      for (const [id, c] of this.crowds) {
+        if (!c.live || !c.shops || id === this.floor?.id) continue;
+        c.crowd.update(0.2, c.shops, minute, open, close, weekend);
+      }
+    }
   }
 
   /**
@@ -349,6 +426,7 @@ export class StageScene {
     if (w.kind === this.weather.kind && w.temp === this.weather.temp) return;
     this.weather = w;
     this.crowd?.setWeather(w);
+    for (const c of this.crowds.values()) c.crowd.setWeather(w);
     this.fx.setWeather(w.kind);
     this.updateNight();
   }
@@ -677,6 +755,7 @@ export class StageScene {
     const level = this.perf.sample(fps);
     if (level === before) return;
     this.crowd?.setMax(CROWD_CAP[level]);
+    for (const [id, c] of this.crowds) if (id !== this.floor?.id) c.crowd.setMax(this.bgCap());
     this.fx.setPerf(level);
     this.app.ticker.maxFPS = FPS_CAP[level];
   }
@@ -722,6 +801,7 @@ export class StageScene {
     this.animTime += dt * Math.min(this.flow, 2);
     this.crowd.ensureCleaners(cleanCrewSize(this.cleaningLevel, this.weather, this.floorHasProblems()));
     this.crowd.update(Math.min(dt, 0.1) * this.flow, this.shops, minute, open, close, weekend);
+    this.tickBackground(Math.min(dt, 0.1));
     this.syncAgents(this.crowd.agents);
 
     for (const s of this.staffSprites) s.s.y = s.baseY + (Math.sin(this.animTime * 2 + s.phase) > 0.6 ? -1 : 0);
