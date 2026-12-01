@@ -20,6 +20,7 @@ import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 import { applyIndexDelta } from "../sim/events";
 import { hash32 } from "../sim/rng";
+import { freightCoef } from "./siteDist";
 
 // 貿易：商場之間互相調貨與送錢支援。
 // 轉移是伺服器層的同步交易：先從轉出方扣、寫下紀錄，再用信箱把「收到」交給對方，
@@ -115,7 +116,7 @@ export class TradeService {
     const back = this.repo.tradeSince(to, fromMall, "funds", t - TRADE_NET_WINDOW_MS).total;
     if (out - back + amount > lim.fundsNet) throw new ServiceError(400, `這 7 天對同一座商場的淨支援最多 ¥${lim.fundsNet.toLocaleString("en-US")}`);
 
-    const received = afterFee(amount);
+    const received = afterFee(amount, freightCoef(this.repo, `m:${fromMall}`, targetKey));
     this.host.mutate(fromMall, (s) => {
       if (s.funds - amount < TRADE_KEEP_FUNDS) throw new ServiceError(400, "資金不足");
       s.funds -= amount;
@@ -153,7 +154,7 @@ export class TradeService {
 
     // 救援只看對方「公開名錄」的缺貨業態（和世界頁看到的一致、以伺服器時間更新），不讀對方落後中的內部庫存
     const rescue = to < 0 ? npcStockouts(targetKey.slice(2), t) > 0 : (this.repo.directoryRows().find((r) => r.mall_id === to)?.stockout_cats ?? "").split(",").includes(cat.name);
-    const received = afterFee(qty);
+    const received = afterFee(qty, freightCoef(this.repo, `m:${fromMall}`, targetKey));
     this.host.mutate(fromMall, (s) => {
       const sh = s.shops.find((x) => x.id === shopId);
       if (!sh || qty > sh.stock * 0.5) throw new ServiceError(400, "庫存不足");

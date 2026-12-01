@@ -922,7 +922,7 @@ export interface WorldState {
   /** 已經收下的信件數 */
   mailCount: number;
   /** 生效中的聯名協議（以這座商場自己的遊戲時間計算期限） */
-  alliances: { id: number; partner: string; endTick: number }[];
+  alliances: { id: number; partner: string; endTick: number; /** 距離加成倍率（7.5e；沒有＝1） */ boost?: number }[];
   /** 其他玩家集團對同一份標案的投標通知（D3 互搶；開標時一起比分）。key＝標案編號 */
   tenderRivals?: Record<string, PlayerRival[]>;
 }

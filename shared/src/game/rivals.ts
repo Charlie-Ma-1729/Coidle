@@ -1,5 +1,5 @@
 import { PERSONA_BY_ID, PERSONA_IDS } from "./data";
-import { ALLIANCE_BONUS, COOP_BONUS_CAP, allianceCount } from "./coop";
+import { ALLIANCE_BONUS, COOP_BONUS_CAP, allianceStrength } from "./coop";
 import type { MallState, PersonaId, RivalCampaignKind, RivalDef, RivalState } from "./types";
 
 // 商戰：附近有幾座 NPC 對手商場，各有風格。他們會自己辦活動、價格戰、出醜聞，
@@ -151,7 +151,7 @@ export function rivalMult(s: Pick<MallState, "rivals" | "localRep" | "touristHea
   }
   const mean = sum / list.length;
   // 商戰合作協議與跨商場聯名協議的導客加成合計有上限
-  const coop = Math.min(COOP_BONUS_CAP, pacts * 0.03 + allianceCount(s) * ALLIANCE_BONUS);
+  const coop = Math.min(COOP_BONUS_CAP, pacts * 0.03 + allianceStrength(s) * ALLIANCE_BONUS);
   let reclaim = 0;
   for (const r of list) {
     const c = r.campaign;

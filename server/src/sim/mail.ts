@@ -159,7 +159,8 @@ export function applyMail(s: MallState, mail: Mail): void {
       const days = Math.round(num(p.days, 1, 90)) || 28;
       s.world.alliances = s.world.alliances.filter((a) => a.endTick > s.tick && a.id !== id);
       if (s.world.alliances.length >= ALLIANCE_MAX_ACTIVE) break; // 名額滿了（伺服器已先擋過，這裡是保險）
-      s.world.alliances.push({ id, partner, endTick: s.tick + days * TICKS_PER_DAY });
+      const boost = Math.min(1.2, Math.max(1, num(p.boost, 0, 2) || 1));
+      s.world.alliances.push({ id, partner, endTick: s.tick + days * TICKS_PER_DAY, ...(boost > 1 ? { boost } : {}) });
       notice(s, `和「${partner}」的聯名協議開始了：雙方互相導客，客流小幅增加。`);
       break;
     }

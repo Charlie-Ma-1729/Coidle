@@ -45,7 +45,8 @@ export type SiteDistance = "same" | "metro" | "zone" | "far";
 export const SITE_DIST = {
   compete: { same: 1, metro: 0.5, zone: 0.25, far: 0.1 } as Record<SiteDistance, number>,
   allianceBonus: { same: 0, metro: 0.1, zone: 0.05, far: 0 } as Record<SiteDistance, number>,
-  tradeFreight: { same: 0, metro: 1, zone: 1.3, far: 1.8 } as Record<SiteDistance, number>,
+  /** 乘在貿易手續費（TRADE_FEE）上；同站取 0.5 而非 0，避免同站互轉變成免費通道（7.5e 調整） */
+  tradeFreight: { same: 0.5, metro: 1, zone: 1.3, far: 1.8 } as Record<SiteDistance, number>,
 };
 
 /** 搬遷與地租起始值 */

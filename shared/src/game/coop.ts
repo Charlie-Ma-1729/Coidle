@@ -56,6 +56,11 @@ export function allianceCount(s: { world?: Pick<WorldState, "alliances">; tick: 
   return (s.world?.alliances ?? []).filter((a) => a.endTick > s.tick).length;
 }
 
+/** 聯名加成的加權數：每份協議以 `boost`（同都市圈 1.1、同區 1.05，沒有就 1）加權（階段 7.5e） */
+export function allianceStrength(s: { world?: Pick<WorldState, "alliances">; tick: number }): number {
+  return (s.world?.alliances ?? []).filter((a) => a.endTick > s.tick).reduce((n, a) => n + (a.boost ?? 1), 0);
+}
+
 /**
  * NPC 商場願不願意和你聯名：你的綜合分數不能比他們低太多（落差 8 分以內）。
  * 純函式，不用擲骰——被拒絕時玩家可以明確知道該努力什麼。
@@ -93,8 +98,8 @@ export function tradeLimits(level: number): TradeLimits {
 }
 
 /** 對方實際收到的量 */
-export function afterFee(n: number): number {
-  return Math.floor(n * (1 - TRADE_FEE));
+export function afterFee(n: number, freight = 1): number {
+  return Math.floor(n * (1 - TRADE_FEE * freight));
 }
 
 // ───────── 競爭：商戰搶客 ─────────

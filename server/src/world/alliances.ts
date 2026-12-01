@@ -13,6 +13,7 @@ import {
 } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
+import { allianceBoost } from "./siteDist";
 import type { WorldService } from "./world";
 
 // 聯名協議（跨商場合作）。協議本身存在伺服器層的資料庫；
@@ -95,7 +96,7 @@ export class AllianceService {
 
   private startMail(row: Row): void {
     for (const [mine, theirs] of [[row.a_key, row.b_key], [row.b_key, row.a_key]] as const) {
-      this.mailTo(mine, "alliance_start", { id: row.id, partner: this.nameOf(theirs), days: ALLIANCE_GAME_DAYS });
+      this.mailTo(mine, "alliance_start", { id: row.id, partner: this.nameOf(theirs), days: ALLIANCE_GAME_DAYS, boost: allianceBoost(this.repo, mine, theirs) });
     }
   }
 
