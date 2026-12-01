@@ -3,6 +3,7 @@ import { ESTATE, ESTATE_SPEC, buildCostOf, estateDay, isPref, landIndex, leaseRa
 import type { PrefId } from "./geo/prefectures";
 import type { GCtx, GState } from "./ventureKit";
 import { SPECS } from "./ventureKit";
+import { vScale } from "./economy";
 import "./ventureSpecs";
 
 const day = (y: number, m: number, d: number): number => Math.floor(Date.UTC(y, m - 1, d) / 86_400_000);
@@ -53,8 +54,8 @@ describe("不動產：規則", () => {
   });
   it("固定資產稅：地價＋建物造價（含施工中）× 年率 ÷ 360", () => {
     const vac: EstateLot = { id: "a", district: "town" };
-    expect(lotTax(vac)).toBeCloseTo((10_000_000 * ESTATE.taxYear) / 360);
-    expect(lotTax({ ...vac, build: { kind: "office", start: 0, due: 9 } })).toBeCloseTo(((10_000_000 + 35_000_000) * ESTATE.taxYear) / 360);
+    expect(lotTax(vac)).toBeCloseTo((vScale(10_000_000) * ESTATE.taxYear) / 360);
+    expect(lotTax({ ...vac, build: { kind: "office", start: 0, due: 9 } })).toBeCloseTo(((vScale(10_000_000) + vScale(35_000_000)) * ESTATE.taxYear) / 360);
   });
 });
 
@@ -72,9 +73,9 @@ describe("不動產：每日結算", () => {
   it("住宅街的住宅：營收＝租金×入居率，成本含稅、維修、折舊（折舊不動現金）", () => {
     const lot = built("town", "housing");
     const r = estateDay(mk([lot]), ctx(APR));
-    expect(r.revenue).toBeGreaterThan(70_000);
-    expect(r.revenue).toBeLessThan(100_000);
-    expect(r.noncash).toBe(Math.round(25_000_000 * ESTATE.depreciation));
+    expect(r.revenue).toBeGreaterThan(vScale(70_000));
+    expect(r.revenue).toBeLessThan(vScale(100_000));
+    expect(r.noncash).toBe(Math.round(vScale(25_000_000) * ESTATE.depreciation));
     expect(r.cost).toBeGreaterThan(ESTATE.fixedCost);
     expect(r.m.occHouse).toBeGreaterThan(0.9);
     expect(r.m.occOffice).toBe(0);
@@ -111,7 +112,7 @@ describe("不動產：每日結算", () => {
       rev += r.revenue;
       cash += r.cost - (r.noncash ?? 0);
     }
-    const invest = 4 * 0 + 10e6 * 2 + 16e6 * 2 + 25e6 * 3 + 35e6;
+    const invest = 4 * 0 + vScale(10e6 * 2 + 16e6 * 2 + 25e6 * 3 + 35e6);
     const roi = (rev - cash) / invest;
     expect(roi).toBeGreaterThan(0.45);
     expect(roi).toBeLessThan(0.75);
@@ -143,10 +144,10 @@ describe("不動產：縣別行情與私鐵連動", () => {
     expect(prefLand("tokyo")).toBeGreaterThan(prefLand("osaka"));
     expect(prefLand("akita")).toBeLessThan(prefLand("miyagi"));
     expect(prefLand(undefined)).toBe(1);
-    expect(lotCostOf("front", "tokyo")).toBe(Math.round(16_000_000 * 1.9));
+    expect(lotCostOf("front", "tokyo")).toBe(Math.round(vScale(16_000_000) * 1.9));
     expect(prefRent("tokyo")).toBeCloseTo(Math.sqrt(1.9));
-    expect(buildCostOf("housing", "tokyo")).toBeLessThan(25_000_000 * 1.35);
-    expect(buildCostOf("housing", "akita")).toBeLessThan(25_000_000);
+    expect(buildCostOf("housing", "tokyo")).toBeLessThan(vScale(25_000_000) * 1.35);
+    expect(buildCostOf("housing", "akita")).toBeLessThan(vScale(25_000_000));
     expect(prefName("osaka")).toBe("大阪府");
     expect(isPref("tokyo")).toBe(true);
     expect(isPref("atlantis")).toBe(false);

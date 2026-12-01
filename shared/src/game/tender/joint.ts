@@ -4,6 +4,7 @@
 //  - 案子要求不同種類的事業各出一份力（例如站前再開發＝物流＋廣告＋飯店）；
 //  - 投標主體是集團（帳在 GroupState.tj），得標後各成員簽一份自己的合約（沿用 TenderContract，履約、出狀況、違約都各自算）。
 import { GRADE_ORDER, ISSUERS, TENDER, WORLD_SEED, creditOf, depositFor, gradeAtLeast, gradeFor, h32, hs, qualityOf, rivalPool, rnd, round2, roundTo, scoreOf, type Rival, type Tender, type TenderBook, type TenderGrade } from "./index";
+import { vScale } from "../economy";
 
 export const JOINT = {
   /** 成員數範圍 */
@@ -31,10 +32,10 @@ export interface JointType {
 }
 
 export const JOINT_TYPES: JointType[] = [
-  { id: "station-redev", title: "站前再開發・複合設施營運", kinds: ["logistics", "ads", "hotel"], daily: [240_000, 520_000], period: [30, 50], minGrade: "C", issuers: ["iss:osaka-urban", "iss:osaka-city-econ", "iss:kyoto-city", "iss:hyogo-kobe"] },
-  { id: "disaster-bcp", title: "廣域防災整備（物資・電力・宣導）", kinds: ["logistics", "energy", "ads"], daily: [260_000, 560_000], period: [30, 60], minGrade: "C", issuers: ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau"] },
-  { id: "tourism-year", title: "觀光年度企劃（住宿・宣傳・運輸）", kinds: ["hotel", "ads", "logistics"], daily: [220_000, 480_000], period: [30, 45], minGrade: "C", issuers: ["iss:kyoto-pref", "iss:nara-pref", "iss:wakayama-pref", "iss:kyoto-city"] },
-  { id: "green-island", title: "離島與山間綜合供給（電力・住宿・物流）", kinds: ["energy", "hotel", "logistics"], daily: [280_000, 600_000], period: [35, 60], minGrade: "B", issuers: ["iss:wakayama-pref", "iss:hyogo-pref"] },
+  { id: "station-redev", title: "站前再開發・複合設施營運", kinds: ["logistics", "ads", "hotel"], daily: [vScale(240_000), vScale(520_000)], period: [30, 50], minGrade: "C", issuers: ["iss:osaka-urban", "iss:osaka-city-econ", "iss:kyoto-city", "iss:hyogo-kobe"] },
+  { id: "disaster-bcp", title: "廣域防災整備（物資・電力・宣導）", kinds: ["logistics", "energy", "ads"], daily: [vScale(260_000), vScale(560_000)], period: [30, 60], minGrade: "C", issuers: ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau"] },
+  { id: "tourism-year", title: "觀光年度企劃（住宿・宣傳・運輸）", kinds: ["hotel", "ads", "logistics"], daily: [vScale(220_000), vScale(480_000)], period: [30, 45], minGrade: "C", issuers: ["iss:kyoto-pref", "iss:nara-pref", "iss:wakayama-pref", "iss:kyoto-city"] },
+  { id: "green-island", title: "離島與山間綜合供給（電力・住宿・物流）", kinds: ["energy", "hotel", "logistics"], daily: [vScale(280_000), vScale(600_000)], period: [35, 60], minGrade: "B", issuers: ["iss:wakayama-pref", "iss:hyogo-pref"] },
 ];
 export const JOINT_BY_ID: Record<string, JointType> = Object.fromEntries(JOINT_TYPES.map((x) => [x.id, x]));
 

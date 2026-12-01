@@ -26,6 +26,7 @@ import {
 import { CONTRACT_PENALTY, CONTRACT_SLOTS, hasTech } from "./logisticsTech";
 import type { LogisticsExt } from "./logisticsTypes";
 import { GRADE_SHARE, REVIEW_DAYS, fleetAt, homePenalty, qualOf, reviewGrade, settleFleet } from "./logisticsQual";
+import { vScale } from "../economy";
 
 const r0 = (n: number): number => Math.round(n);
 const r1 = (n: number): number => Math.round(n * 10) / 10;
@@ -295,7 +296,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   const insure = st.policy.insure;
   const damage = damageValue * LG.damageRate * (st.tech?.includes("coldchain") ? 0.5 : 1);
   const damagePaid = damage * (insure === 2 ? 0.1 : insure === 1 ? 0.5 : 1);
-  st.claims = (st.claims ?? 0) * 0.97 + damage / 5000;
+  st.claims = (st.claims ?? 0) * 0.97 + damage / vScale(5000);
 
   // ── 倉儲（出租）
   let storageRev = 0;
@@ -342,7 +343,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   const expAcc = slotsUsed * LG.accidentPerSlot * (1 + ((c.weather?.hours.storm ?? 0) >= 6 ? 1 : 0) + ((c.weather?.temp ?? 15) <= 2 ? 1.5 : 0) + crew.fatigue / 100) * (st.policy.maint === "prevent" ? 0.65 : 1) * (st.tech?.includes("recorder") ? 0.85 : 1);
   const accCost = expAcc * LG.accidentCost * (insure === 2 ? 0.2 : insure === 1 ? 0.5 : 1);
   const extraBases = st.bases.filter((b) => b !== "kinki").length;
-  const baseCost = labor + fixed + fuelCost + whCost + extraBases * 6000;
+  const baseCost = labor + fixed + fuelCost + whCost + extraBases * vScale(6000);
   let major = false;
   let majorCost = 0;
   const pMajor = LG.majorP * (1 + crew.fatigue / 100 + ((c.weather?.hours.storm ?? 0) >= 6 ? 1 : 0)) * (st.policy.maint === "prevent" ? 0.65 : 1) * Math.min(3, slotsUsed / 10);

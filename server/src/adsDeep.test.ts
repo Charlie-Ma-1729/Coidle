@@ -12,7 +12,7 @@ const mk = (): MallState => {
   const s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
-  s.funds = 2_000_000_000;
+  s.funds = 100_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   return s;
 };
@@ -32,7 +32,7 @@ const act = (s: MallState, action: string, args: Record<string, unknown> = {}): 
 /** 開辦、撥款、買 10 面天吊屏＋1 間製作室，跑幾天讓候選案出現 */
 const opened = (days = 6): MallState => {
   const g = apply(mk(), { type: "foundGroup", name: "測試集團" });
-  let s = apply(apply(g, { type: "foundVenture", kind: "ads" }), { type: "groupTransfer", from: "mall", to: "ads", amount: 400_000_000 });
+  let s = apply(apply(g, { type: "foundVenture", kind: "ads" }), { type: "groupTransfer", from: "mall", to: "ads", amount: 4_800_000_000 });
   s = apply(s, { type: "ventureOps", kind: "ads", assets: { screens: 10, studio: 1 } });
   return advanceTo(s, START + days * DAY);
 };

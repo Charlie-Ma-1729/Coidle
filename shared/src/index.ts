@@ -1,5 +1,6 @@
 export * from "./game/types";
 export * from "./game/data";
+export * from "./game/economy";
 export * from "./game/roles";
 export * from "./game/commands";
 export * from "./game/time";

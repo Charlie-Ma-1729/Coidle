@@ -2,6 +2,7 @@
 // 純資料與純函式（server 每日模擬與 client 共用）。所有數字暫定，用 hotelsweep.ts 調整。
 import { calendarDay } from "../calendar";
 import type { SegId, SiteId } from "./hotelData";
+import { vScale } from "../economy";
 
 export type SpringKind = "simple" | "bicarb" | "salt" | "sulfur" | "acid" | "iron" | "carbonic" | "radium" | "sulfate" | "alum";
 export type SpringMode = "flow" | "mix" | "circ";
@@ -63,8 +64,8 @@ export interface SpringState {
 }
 export const FLOW_UNIT = 25;
 export const MAX_SPRINGS = 3;
-export const LEASE_COST = 5_000_000;
-export const DRILL_COST = 9_000_000;
+export const LEASE_COST = vScale(5_000_000);
+export const DRILL_COST = vScale(9_000_000);
 export const DRILL_SUCCESS = 0.65;
 
 export interface BathDef {
@@ -83,14 +84,14 @@ export interface BathDef {
   noSpring?: boolean;
 }
 export const BATHS: Record<BathId, BathDef> = {
-  main_bath: { id: "main_bath", name: "大浴場（男女各一）", cost: 6_500_000, units: 2, cap: 30, appeal: 18, run: 9_000 },
-  open_bath: { id: "open_bath", name: "露天風呂", cost: 5_000_000, units: 1.5, cap: 16, appeal: 14, run: 7_000 },
-  private_bath: { id: "private_bath", name: "貸切風呂", cost: 1_800_000, units: 0.5, cap: 4, appeal: 6, run: 2_500 },
-  foot_bath: { id: "foot_bath", name: "足湯", cost: 800_000, units: 0.3, cap: 10, appeal: 2, run: 800 },
-  sauna: { id: "sauna", name: "サウナ", cost: 2_500_000, units: 0, cap: 8, appeal: 6, run: 9_000, noSpring: true },
-  rock_bath: { id: "rock_bath", name: "岩盤浴", cost: 3_000_000, units: 0, cap: 10, appeal: 6, run: 9_000, noSpring: true },
-  shower_jet: { id: "shower_jet", name: "打たせ湯", cost: 1_200_000, units: 0.8, cap: 4, appeal: 4, run: 3_000 },
-  lounge: { id: "lounge", name: "湯上がり処", cost: 1_500_000, units: 0, cap: 0, appeal: 4, run: 1_200, noSpring: true },
+  main_bath: { id: "main_bath", name: "大浴場（男女各一）", cost: vScale(6_500_000), units: 2, cap: 30, appeal: 18, run: vScale(9_000) },
+  open_bath: { id: "open_bath", name: "露天風呂", cost: vScale(5_000_000), units: 1.5, cap: 16, appeal: 14, run: vScale(7_000) },
+  private_bath: { id: "private_bath", name: "貸切風呂", cost: vScale(1_800_000), units: 0.5, cap: 4, appeal: 6, run: vScale(2_500) },
+  foot_bath: { id: "foot_bath", name: "足湯", cost: vScale(800_000), units: 0.3, cap: 10, appeal: 2, run: vScale(800) },
+  sauna: { id: "sauna", name: "サウナ", cost: vScale(2_500_000), units: 0, cap: 8, appeal: 6, run: vScale(9_000), noSpring: true },
+  rock_bath: { id: "rock_bath", name: "岩盤浴", cost: vScale(3_000_000), units: 0, cap: 10, appeal: 6, run: vScale(9_000), noSpring: true },
+  shower_jet: { id: "shower_jet", name: "打たせ湯", cost: vScale(1_200_000), units: 0.8, cap: 4, appeal: 4, run: vScale(3_000) },
+  lounge: { id: "lounge", name: "湯上がり処", cost: vScale(1_500_000), units: 0, cap: 0, appeal: 4, run: vScale(1_200), noSpring: true },
 };
 export const BATH_IDS = Object.keys(BATHS) as BathId[];
 
@@ -101,7 +102,7 @@ export interface BathOps {
   /** 貸切風呂單價（50 分） */
   privatePrice: number;
 }
-export const DEFAULT_BATH_OPS: BathOps = { dayVisit: false, dayPrice: 1_200, privatePrice: 3_000 };
+export const DEFAULT_BATH_OPS: BathOps = { dayVisit: false, dayPrice: vScale(1_200), privatePrice: vScale(3_000) };
 
 export interface StyleDef {
   id: StyleId;
@@ -170,13 +171,13 @@ export interface RoleDef {
   wage: number;
 }
 export const ROLES: Record<RoleId, RoleDef> = {
-  front: { id: "front", name: "前台", wage: 10_500 },
-  house: { id: "house", name: "客室係", wage: 9_000 },
-  nakai: { id: "nakai", name: "仲居", wage: 11_500 },
-  cook: { id: "cook", name: "調理", wage: 16_000 },
-  yumori: { id: "yumori", name: "湯守", wage: 12_500 },
-  repair: { id: "repair", name: "営繕", wage: 11_000 },
-  sales: { id: "sales", name: "営業・預約", wage: 13_000 },
+  front: { id: "front", name: "前台", wage: vScale(10_500) },
+  house: { id: "house", name: "客室係", wage: vScale(9_000) },
+  nakai: { id: "nakai", name: "仲居", wage: vScale(11_500) },
+  cook: { id: "cook", name: "調理", wage: vScale(16_000) },
+  yumori: { id: "yumori", name: "湯守", wage: vScale(12_500) },
+  repair: { id: "repair", name: "営繕", wage: vScale(11_000) },
+  sales: { id: "sales", name: "営業・預約", wage: vScale(13_000) },
 };
 export const ROLE_IDS = Object.keys(ROLES) as RoleId[];
 export const LV_WAGE = 0.09;
@@ -192,14 +193,14 @@ export interface CourseDef {
   hint: string;
 }
 export const COURSES: CourseDef[] = [
-  { id: "manner_front", name: "接客マナー（前台）", role: "front", days: 3, cost: 150_000, hint: "服務分 +" },
-  { id: "multilang", name: "多言語", role: "front", days: 5, cost: 200_000, hint: "訪日客滿意度 +" },
-  { id: "manner_nakai", name: "着付け・おもてなし", role: "nakai", days: 4, cost: 180_000, hint: "和風服務 +" },
-  { id: "sommelier", name: "利き酒／ソムリエ", role: "nakai", days: 5, cost: 250_000, hint: "餐飲分 +" },
-  { id: "chef", name: "調理師・料理長修業", role: "cook", days: 14, cost: 600_000, hint: "料理技藝 +（也更容易被挖角）" },
-  { id: "yumori", name: "湯守（溫泉利用指導）", role: "yumori", days: 7, cost: 300_000, hint: "水質維持 +" },
-  { id: "fire", name: "防火管理者", role: "repair", days: 2, cost: 100_000, hint: "合規 +" },
-  { id: "revenue", name: "收益管理", role: "sales", days: 7, cost: 350_000, hint: "需求調價更準" },
+  { id: "manner_front", name: "接客マナー（前台）", role: "front", days: 3, cost: vScale(150_000), hint: "服務分 +" },
+  { id: "multilang", name: "多言語", role: "front", days: 5, cost: vScale(200_000), hint: "訪日客滿意度 +" },
+  { id: "manner_nakai", name: "着付け・おもてなし", role: "nakai", days: 4, cost: vScale(180_000), hint: "和風服務 +" },
+  { id: "sommelier", name: "利き酒／ソムリエ", role: "nakai", days: 5, cost: vScale(250_000), hint: "餐飲分 +" },
+  { id: "chef", name: "調理師・料理長修業", role: "cook", days: 14, cost: vScale(600_000), hint: "料理技藝 +（也更容易被挖角）" },
+  { id: "yumori", name: "湯守（溫泉利用指導）", role: "yumori", days: 7, cost: vScale(300_000), hint: "水質維持 +" },
+  { id: "fire", name: "防火管理者", role: "repair", days: 2, cost: vScale(100_000), hint: "合規 +" },
+  { id: "revenue", name: "收益管理", role: "sales", days: 7, cost: vScale(350_000), hint: "需求調價更準" },
 ];
 
 export interface StaffState {
@@ -259,8 +260,8 @@ export interface Lic {
   compliance: number;
 }
 export const ANALYSIS_YEARS = 10;
-export const ANALYSIS_COST = 600_000;
-export const FIRE_COST = 150_000;
+export const ANALYSIS_COST = vScale(600_000);
+export const FIRE_COST = vScale(150_000);
 export const FIRE_EVERY = 183;
 
 // ───────── 事件（第二期：7 件） ─────────

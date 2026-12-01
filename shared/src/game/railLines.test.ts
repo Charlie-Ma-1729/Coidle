@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { vScale } from "./economy";
 import type { GState } from "./ventureKit";
 import {
   RAIL_LINES,
@@ -36,7 +37,7 @@ describe("私鐵路線目錄", () => {
     expect(RAIL_LINES.filter((l) => l.listed).map((l) => l.listed!.stock).sort()).toEqual(["hokurei_rail", "hokurei_rail", "minato_rail", "minato_rail"]);
     expect(RAIL_OPEN_LINES).toHaveLength(RAIL_LINES.length - 4);
     for (const l of RAIL_LINES) expect(l.license % (l.nodes.length - 1)).toBe(0);
-    expect(RAIL_LINE_BY_ID.kotou!.license).toBe(8_000_000);
+    expect(RAIL_LINE_BY_ID.kotou!.license).toBe(vScale(8_000_000));
   });
   it("節點座標都在日本範圍內，而且離自己區域的商場不會太遠", () => {
     for (const l of RAIL_LINES) {

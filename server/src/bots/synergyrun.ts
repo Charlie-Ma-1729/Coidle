@@ -6,7 +6,7 @@
 // 比的是「總資產」＝商場現金＋集團庫＋各事業現金（不含建物殘值，保守）；另列事業累計損益（已扣工程款）。
 // 用法：npx tsx --tsconfig tsconfig.json server/src/bots/synergyrun.ts [天數=480] [種子數=2] [商場策略=lazy,diligent]
 import { applyCommand, type Command } from "../sim";
-import { RAIL_LINE_BY_ID, buildCostOf, lotCostOf, GROUP_FEE, GROUP_MIN_LEVEL, GROUP_MIN_REVENUE, assetOf, lotsOf, railOf, type GState, type MallState } from "@coidle/shared";
+import { RAIL_LINE_BY_ID, buildCostOf, lotCostOf, GROUP_FEE, VENTURE, GROUP_MIN_LEVEL, GROUP_MIN_REVENUE, assetOf, lotsOf, railOf, type GState, type MallState } from "@coidle/shared";
 import { runBot, type BotKind } from "./bots";
 
 const days = Number(process.argv[2] ?? 480);
@@ -60,8 +60,8 @@ function hookOf(arm: Arm, log: Log) {
       return s;
     }
     if (arm.rail) {
-      if (!venture(s, "rail") && s.funds > 250e6) s = try1(s, { type: "foundVenture", kind: "rail" });
-      s = fund(s, "rail", 130e6);
+      if (!venture(s, "rail") && s.funds > 250e6 * VENTURE.scale) s = try1(s, { type: "foundVenture", kind: "rail" });
+      s = fund(s, "rail", 130e6 * VENTURE.scale);
       const v = venture(s, "rail");
       if (v && !railOf(v).line) {
         // 營業許可在伺服器登記（RailLineService）；機器人直接取得湖東線（許可費 ¥8M，從事業現金付）
@@ -82,8 +82,8 @@ function hookOf(arm: Arm, log: Log) {
       }
     }
     if (arm.estate) {
-      if (!venture(s, "estate") && s.level >= 7 && s.funds > 320e6) s = try1(s, { type: "foundVenture", kind: "estate" });
-      s = fund(s, "estate", 230e6);
+      if (!venture(s, "estate") && s.level >= 7 && s.funds > 320e6 * VENTURE.scale) s = try1(s, { type: "foundVenture", kind: "estate" });
+      s = fund(s, "estate", 230e6 * VENTURE.scale);
       const v = venture(s, "estate");
       if (v) {
         const plan: { district: string; kind: string }[] = [{ district: "front", kind: "office" }, { district: "front", kind: "office" }, { district: "town", kind: "housing" }, { district: "town", kind: "housing" }];
@@ -109,7 +109,7 @@ function hookOf(arm: Arm, log: Log) {
 function book(s: MallState): number {
   let b = 0;
   const r = venture(s, "rail");
-  if (r) b += (assetOf(r, "tracks") * 6e6 + assetOf(r, "stations") * 3e6 + assetOf(r, "trains") * 5e6) * 0.8;
+  if (r) b += (assetOf(r, "tracks") * 6e6 + assetOf(r, "stations") * 3e6 + assetOf(r, "trains") * 5e6) * VENTURE.scale * 0.8;
   const e = venture(s, "estate");
   if (e) for (const l of lotsOf(e)) b += (lotCostOf(l.district, l.pref) + (l.building ? buildCostOf(l.building, l.pref) : 0)) * 0.8;
   return b;

@@ -2,6 +2,7 @@
 // 固定資產稅（持有就要繳）、新築的招租期與空置損失、地價指數的起伏。規格是純函式（給 spec.day 用）；買地、施工、拆除、賣地的動作在 server/src/sim/deep/estate.ts。
 // 設計見 docs/venture-estate.md。
 import { calendarDay } from "./calendar";
+import { vScale } from "./economy";
 import { GEO_PREFECTURES, PREF_IDS, type PrefId } from "./geo/prefectures";
 import { RAIL_NODE_BY_ID, railNetOf } from "./railLines";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState, type VentureSpec } from "./ventureKit";
@@ -17,14 +18,14 @@ export const ESTATE = {
   maxQueue: 3,
   /** 地區：地價、住宅與商辦的租金倍率與入居率係數 */
   districts: {
-    front: { name: "駅前", lotCost: 16_000_000, rentHousing: 1.25, rentOffice: 1.3, occHousing: 0.97, occOffice: 1.0 },
-    town: { name: "住宅街", lotCost: 10_000_000, rentHousing: 1.0, rentOffice: 1.0, occHousing: 1.0, occOffice: 0.88 },
-    suburb: { name: "郊外", lotCost: 6_000_000, rentHousing: 0.8, rentOffice: 0.75, occHousing: 0.96, occOffice: 0.7 },
+    front: { name: "駅前", lotCost: vScale(16_000_000), rentHousing: 1.25, rentOffice: 1.3, occHousing: 0.97, occOffice: 1.0 },
+    town: { name: "住宅街", lotCost: vScale(10_000_000), rentHousing: 1.0, rentOffice: 1.0, occHousing: 1.0, occOffice: 0.88 },
+    suburb: { name: "郊外", lotCost: vScale(6_000_000), rentHousing: 0.8, rentOffice: 0.75, occHousing: 0.96, occOffice: 0.7 },
   } as Record<EstateDistrict, { name: string; lotCost: number; rentHousing: number; rentOffice: number; occHousing: number; occOffice: number }>,
   /** 建物：造價、工期（遊戲日）、戶數（商辦＝樓層）、每戶每日租金、基礎入居率 */
   buildings: {
-    housing: { name: "住宅大樓", cost: 25_000_000, days: 40, units: 40, unitRent: 2_000, baseOcc: 0.9 },
-    office: { name: "商辦大樓", cost: 35_000_000, days: 55, units: 14, unitRent: 7_200, baseOcc: 0.86 },
+    housing: { name: "住宅大樓", cost: vScale(25_000_000), days: 40, units: 40, unitRent: vScale(2_000), baseOcc: 0.9 },
+    office: { name: "商辦大樓", cost: vScale(35_000_000), days: 55, units: 14, unitRent: vScale(7_200), baseOcc: 0.86 },
   } as Record<EstateBuilding, { name: string; cost: number; days: number; units: number; unitRent: number; baseOcc: number }>,
   /** 租金倍率的上限（超過客人直接嫌貴）；漲到 1 以上入居率快速下滑 */
   rentCap: 1.2,
@@ -39,11 +40,11 @@ export const ESTATE = {
   /** 維修（占建物造價，每日） */
   maintDay: 0.0003,
   /** 管理公司（有任何地時的固定管理費，每日） */
-  fixedCost: 20_000,
+  fixedCost: vScale(20_000),
   /** 折舊（占建物造價，每日；不動現金） */
   depreciation: 0.0004,
   /** 商場連動契約（住民優待）：每日協力費與對商場在地客的最大加成，依住宅棟數打折，合計最多 +3% */
-  tieUpFee: [0, 6_000, 15_000],
+  tieUpFee: [0, vScale(6_000), vScale(15_000)],
   tieUpBoost: [0, 0.01, 0.02],
   fxCap: 0.03,
   /** 賣地拿回：地價（取得成本）×這個比例×地價指數；拆除退造價的比例；中止施工退工程款的比例 */
@@ -230,7 +231,7 @@ export const ESTATE_SPEC: VentureSpec = {
   cost: ESTATE.openCost,
   minLevel: ESTATE.minLevel,
   assets: [
-    { id: "lots", name: "土地", icon: "🟫", unit: "塊", cost: 10_000_000, refund: 0.9, max: lotsMax, hint: "駅前 ¥16M／住宅街 ¥10M／郊外 ¥6M（基準價，依縣調整：東京約 ×1.9、郊縣 ×0.6）；賣地依該縣地價指數，持有要繳稅" },
+    { id: "lots", name: "土地", icon: "🟫", unit: "塊", cost: 10_000_000, refund: 0.9, max: lotsMax, hint: `駅前 ¥${vScale(16)}M／住宅街 ¥${vScale(10)}M／郊外 ¥${vScale(6)}M（基準價，依縣調整：東京約 ×1.9、郊縣 ×0.6）；賣地依該縣地價指數，持有要繳稅` },
     { id: "housing", name: "住宅大樓", icon: "🏢", unit: "棟", cost: ESTATE.buildings.housing.cost, refund: 0.6, max: lotsMax, hint: "工期 40 遊戲日；40 戶，春天最搶手" },
     { id: "offices", name: "商辦大樓", icon: "🏬", unit: "棟", cost: ESTATE.buildings.office.cost, refund: 0.6, max: lotsMax, hint: "工期 55 遊戲日；14 層，駅前需求最強、郊外很難租" },
   ],

@@ -20,7 +20,7 @@ function base(): MallState {
   let s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
-  s.funds = 2_000_000_000;
+  s.funds = 100_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   s = apply(s, { type: "foundGroup", name: "測試集團" });
   s = apply(s, { type: "foundVenture", kind: "logistics" });
@@ -53,7 +53,7 @@ describe("業績考核", () => {
   });
 
   it("連續未達標 → 改善計畫；選改善要付顧問費、重新計一期；逾期自動改善並多扣品牌", () => {
-    const s = apply(base(), { type: "groupTransfer", from: "mall", to: "logistics", amount: 10_000_000 });
+    const s = apply(base(), { type: "groupTransfer", from: "mall", to: "logistics", amount: 1_000_000_000 });
     const v = vOf(s);
     reviewDaily(s, v, "logistics", 0);
     reviewDaily(s, v, "logistics", 90);
@@ -80,7 +80,7 @@ describe("撤退", () => {
   it("事業現金＋資產回收併回集團庫，守恆；品牌 −2；事業消失", () => {
     let s = base();
     const t0 = s.group!.treasury ?? 0;
-    s = apply(s, { type: "groupTransfer", from: "mall", to: "logistics", amount: 100_000_000 });
+    s = apply(s, { type: "groupTransfer", from: "mall", to: "logistics", amount: 1_200_000_000 });
     s = apply(s, { type: "ventureOps", kind: "logistics", assets: { trucks: 2 } });
     const v = vOf(s);
     const cash = v.cash ?? 0;

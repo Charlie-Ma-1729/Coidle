@@ -22,12 +22,12 @@ function world(withRail = true): MallState {
   let s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 9;
-  s.funds = 2_000_000_000;
+  s.funds = 100_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   s = apply(s, { type: "foundGroup", name: "測試集團" });
   for (const k of ["rail", "ads", "hotel"]) {
     s = apply(s, { type: "foundVenture", kind: k });
-    s = apply(s, { type: "groupTransfer", from: "mall", to: k, amount: 300_000_000 });
+    s = apply(s, { type: "groupTransfer", from: "mall", to: k, amount: 15_000_000_000 });
   }
   if (withRail) {
     const r = V(s, "rail");

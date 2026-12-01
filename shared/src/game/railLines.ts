@@ -2,6 +2,7 @@
 // 有些路線已經被股市上市的私鐵占用（唯讀，玩家不能取得）。玩家的鐵道事業取得一條空路線的營業許可後，只能在這條線上蓋區間與車站。
 // 站名全部虛構（只有府縣名是真的）；座標只決定畫在地圖的哪裡。
 // 狀態是可選欄位：舊存檔（沒有 line）視為「還沒取得路線」，既有資產照常營運，但要蓋新東西得先取得許可。
+import { vScale } from "./economy";
 import type { GState } from "./ventureKit";
 import { assetOf } from "./ventureKit";
 import { GEN_LINES } from "./railLinesGen";
@@ -60,7 +61,7 @@ const line = (id: RailLineId, name: string, blurb: string, demand: number, perSe
   name,
   blurb,
   demand,
-  license: perSeg * (raws.length - 1),
+  license: vScale(perSeg) * (raws.length - 1),
   ...(listed ? { listed } : {}),
   nodes: raws.map(([n, lon, lat, pref], i) => ({ id: `${id}.${i}`, name: n, lon, lat, pref })),
 });

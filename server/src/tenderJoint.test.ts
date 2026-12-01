@@ -22,12 +22,12 @@ function ready(): MallState {
   let s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
-  s.funds = 2_000_000_000;
+  s.funds = 100_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   s = apply(s, { type: "foundGroup", name: "測試集團" });
   for (const [kind, assets] of [["logistics", { trucks: 8, cold: 1 }], ["hotel", { rooms: 32, onsen: 1 }]] as const) {
     s = apply(s, { type: "foundVenture", kind });
-    s = apply(s, { type: "groupTransfer", from: "mall", to: kind, amount: 300_000_000 });
+    s = apply(s, { type: "groupTransfer", from: "mall", to: kind, amount: 3_600_000_000 });
     s = apply(s, { type: "ventureOps", kind, assets: { ...assets } });
   }
   return advanceTo(structuredClone(s), s.tick + 10 * DAY);
@@ -38,7 +38,7 @@ function boost(s: MallState): MallState {
     const v = vOf(c, key);
     v.tn ??= { bids: {}, contracts: [], done: {}, breach: 0, recent: [] };
     for (const p of ["osaka", "hyogo", "kyoto", "nara", "wakayama"]) v.tn.done[p] = 20;
-    for (const h of v.hist.slice(-7)) h.revenue = 3_000_000;
+    for (const h of v.hist.slice(-7)) h.revenue = 36_000_000;
     const lg = v.deep?.logistics as { qual?: Record<string, unknown> } | undefined;
     if (lg) lg.qual = { ...(lg.qual ?? {}), kinki: { grade: "A", pts: 99, since: 0 } };
   }

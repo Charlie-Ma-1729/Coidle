@@ -1,4 +1,5 @@
 import { EMPLOYER_SOCIAL_RATE } from "./tax";
+import { VENTURE, vCap, vScale } from "./economy";
 import { priceFactor } from "./facilityOps";
 import { calendarDay } from "./calendar";
 import type { GState } from "./ventureKit";
@@ -12,9 +13,9 @@ import type { JvStake } from "./jv";
 
 export const GROUP_MIN_LEVEL = 5;
 /** 累計營收達這個數字才能設立集團（勤勞玩家約第 80–100 天；2026-11-29 從 2 億調高到 5 億） */
-export const GROUP_MIN_REVENUE = 500_000_000;
+export const GROUP_MIN_REVENUE = 2_000_000_000;
 /** 設立集團（控股公司）的登記與專家費用 */
-export const GROUP_FEE = 10_000_000;
+export const GROUP_FEE = 600_000_000;
 export const GROUP_NAME_MAX = 16;
 
 export type VentureKind = "staffing" | "logistics" | "ads" | "hotel" | "energy" | "rail" | "estate";
@@ -34,7 +35,7 @@ export const VENTURE_DEFS: VentureDef[] = [
     kind: "staffing",
     name: "人力派遣・教育",
     icon: "🧑‍🏫",
-    cost: 15_000_000,
+    cost: Math.round(15_000_000 * VENTURE.scale * VENTURE.openMult),
     minLevel: 4,
     blurb: "派遣業在四月新年度與年末補人最忙；補習班在新學期最旺。手上人力與班級要跟著季節調，閒置的人與教室照樣付錢。",
   },
@@ -91,19 +92,19 @@ export function specMult(xp: number, focused: boolean): number {
 // ───────── 人力派遣・教育 ─────────
 export type StaffingLine = "dispatch" | "training";
 
-export const STAFF_WAGE = 9_500; // 一位派遣人員一天的薪資
-export const STAFF_RATE = 13_800; // 派遣報價（每人每日）
-export const STAFF_HIRE_COST = 180_000; // 招募與訓練
+export const STAFF_WAGE = vScale(9_500); // 一位派遣人員一天的薪資
+export const STAFF_RATE = vScale(13_800); // 派遣報價（每人每日）
+export const STAFF_HIRE_COST = vScale(180_000); // 招募與訓練
 export const STAFF_RELEASE_DAYS = 5; // 資遣：5 天薪水
-export const STAFF_BASE_DEMAND = 30; // 一天的派遣需求（人日）
-export const CLASS_OPEN_COST = 1_200_000;
+export const STAFF_BASE_DEMAND = vCap(30); // 一天的派遣需求（人日）
+export const CLASS_OPEN_COST = vScale(1_200_000);
 export const CLASS_SEATS = 30;
-export const CLASS_UPKEEP = 40_000; // 一班一天的講師與教室
-export const TUITION = 1_750; // 一位學生一天
-export const TRAIN_BASE_POOL = 72; // 一天想上課的人數
+export const CLASS_UPKEEP = vScale(40_000); // 一班一天的講師與教室
+export const TUITION = vScale(1_750); // 一位學生一天
+export const TRAIN_BASE_POOL = vCap(72); // 一天想上課的人數
 
-export const maxWorkers = (level: number): number => Math.min(80, 20 + 10 * Math.max(0, level - 4));
-export const maxClasses = (level: number): number => Math.min(6, 2 + Math.max(0, level - 4));
+export const maxWorkers = (level: number): number => vCap(Math.min(80, 20 + 10 * Math.max(0, level - 4)));
+export const maxClasses = (level: number): number => vCap(Math.min(6, 2 + Math.max(0, level - 4)));
 
 export interface StaffingDay {
   day: number;

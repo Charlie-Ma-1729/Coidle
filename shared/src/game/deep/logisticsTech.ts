@@ -1,6 +1,7 @@
 // 物流的技術樹（12 項）與長約（A5）。純資料與純函式。設計見 docs/venture-logistics.md §C、§A。
 import { ROUTE_BY_ID, SHIPPERS, type ShipperDef } from "./logisticsData";
 import type { LogisticsExt } from "./logisticsTypes";
+import { vScale } from "../economy";
 
 export interface TechDef {
   id: string;
@@ -14,18 +15,18 @@ export interface TechDef {
 }
 /** 每次只能研發一項（`techUntil`）。效果寫在 logisticsSim.ts；沒有立即數字效果的在說明裡寫清楚。 */
 export const TECHS: TechDef[] = [
-  { id: "recorder", branch: "fleet", name: "行車記錄器", cost: 1_500_000, days: 2, desc: "事故機率 −15%" },
-  { id: "eco", branch: "fleet", name: "エコドライブ教育", cost: 2_000_000, days: 3, desc: "全車隊油耗 −10%" },
-  { id: "ev", branch: "fleet", name: "電動化（EV）", cost: 4_000_000, days: 5, desc: "輕バン與 2t 的油耗 −45%（改吃電）" },
-  { id: "backhaul", branch: "fleet", name: "回程貨媒合", cost: 3_000_000, days: 6, desc: "長途（L／XL）幹線耗運力 −8%（只跑近距離線的玩家用不到）" },
-  { id: "wms", branch: "wh", name: "倉庫管理系統（WMS）", cost: 2_500_000, days: 4, desc: "儲位使用率上限 +8 點" },
-  { id: "coldchain", branch: "wh", name: "冷鏈強化", cost: 3_000_000, days: 5, desc: "冷鏈貨損 −50%、冷鏈貨主市占 +3%" },
-  { id: "autowh", branch: "wh", name: "自動倉庫", cost: 12_000_000, days: 8, permit: 7, desc: "儲位 ×1.4、倉庫人事與維運成本 −15%" },
-  { id: "app", branch: "digital", name: "配車アプリ", cost: 2_500_000, days: 3, desc: "貨單與路線板顯示每條路線的利潤預估；派車微調 +1% 運價" },
-  { id: "gps", branch: "digital", name: "動態管理（GPS）", cost: 4_000_000, days: 4, desc: "準點率 +2 點" },
-  { id: "forecast", branch: "digital", name: "需要予測", cost: 4_000_000, days: 5, desc: "更準的備貨：全路線市占 +6%" },
-  { id: "portal", branch: "digital", name: "荷主ポータル", cost: 3_000_000, days: 4, desc: "貨主更放心：全路線市占 +5%，信用上升速度 ×1.25" },
-  { id: "aidispatch", branch: "digital", name: "AI 配車", cost: 18_000_000, days: 7, permit: 7, desc: "派車效率 +7%（耗運力 ×0.93）" },
+  { id: "recorder", branch: "fleet", name: "行車記錄器", cost: vScale(1_500_000), days: 2, desc: "事故機率 −15%" },
+  { id: "eco", branch: "fleet", name: "エコドライブ教育", cost: vScale(2_000_000), days: 3, desc: "全車隊油耗 −10%" },
+  { id: "ev", branch: "fleet", name: "電動化（EV）", cost: vScale(4_000_000), days: 5, desc: "輕バン與 2t 的油耗 −45%（改吃電）" },
+  { id: "backhaul", branch: "fleet", name: "回程貨媒合", cost: vScale(3_000_000), days: 6, desc: "長途（L／XL）幹線耗運力 −8%（只跑近距離線的玩家用不到）" },
+  { id: "wms", branch: "wh", name: "倉庫管理系統（WMS）", cost: vScale(2_500_000), days: 4, desc: "儲位使用率上限 +8 點" },
+  { id: "coldchain", branch: "wh", name: "冷鏈強化", cost: vScale(3_000_000), days: 5, desc: "冷鏈貨損 −50%、冷鏈貨主市占 +3%" },
+  { id: "autowh", branch: "wh", name: "自動倉庫", cost: vScale(12_000_000), days: 8, permit: 7, desc: "儲位 ×1.4、倉庫人事與維運成本 −15%" },
+  { id: "app", branch: "digital", name: "配車アプリ", cost: vScale(2_500_000), days: 3, desc: "貨單與路線板顯示每條路線的利潤預估；派車微調 +1% 運價" },
+  { id: "gps", branch: "digital", name: "動態管理（GPS）", cost: vScale(4_000_000), days: 4, desc: "準點率 +2 點" },
+  { id: "forecast", branch: "digital", name: "需要予測", cost: vScale(4_000_000), days: 5, desc: "更準的備貨：全路線市占 +6%" },
+  { id: "portal", branch: "digital", name: "荷主ポータル", cost: vScale(3_000_000), days: 4, desc: "貨主更放心：全路線市占 +5%，信用上升速度 ×1.25" },
+  { id: "aidispatch", branch: "digital", name: "AI 配車", cost: vScale(18_000_000), days: 7, permit: 7, desc: "派車效率 +7%（耗運力 ×0.93）" },
 ];
 export const TECH_BY_ID: Record<string, TechDef> = Object.fromEntries(TECHS.map((t) => [t.id, t]));
 export const hasTech = (st: Pick<LogisticsExt, "tech">, id: string): boolean => !!st.tech?.includes(id);

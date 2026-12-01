@@ -1,6 +1,7 @@
 // 飯店溫泉・選址與源泉開發（地圖玩法）的資料與規則（純函式）。規則說明在 docs/venture-hotel.md「選址與源泉開發」。
 import { SITES, SITE_IDS, TUNE, type SiteId } from "./hotelData";
 import { SITE_SPRINGS, type SpringKind } from "./hotelSpa";
+import { vScale } from "../economy";
 
 /** 溫泉地的地圖座標與縣代碼（GeoMap 的 PrefId） */
 export const SITE_GEO: Record<SiteId, { lon: number; lat: number; pref: string }> = {
@@ -39,14 +40,14 @@ export interface Well {
 
 export const PROSPECTS_PER_SITE = 3;
 export const MAX_WELLS = 3;
-export const SURVEY_COST = 1_500_000;
+export const SURVEY_COST = vScale(1_500_000);
 export const SURVEY_DAYS = 7;
-export const PERMIT_COST = 2_000_000;
+export const PERMIT_COST = vScale(2_000_000);
 export const PERMIT_DAYS = 14;
 export const PERMIT_RETRY_DAYS = 30;
 export const DRILL_DAYS = 21;
-export const DRILL_BASE = 6_000_000;
-export const DRILL_PER_M = 6_000;
+export const DRILL_BASE = vScale(6_000_000);
+export const DRILL_PER_M = vScale(6_000);
 export const WELL_RATE = 60;
 
 export const prospectKey = (site: SiteId, i: number): string => `${site}:${i}`;

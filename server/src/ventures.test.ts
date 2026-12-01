@@ -23,7 +23,7 @@ import { advanceTo, applyCommand, createInitialState, migrateState, type Command
 
 const START = (Date.UTC(2027, 3, 1) - 9 * 3_600_000) / 300_000; // 2027-04-01 JST 0 點附近
 const DAY = 288;
-const mk = (level = 5, funds = 500_000_000): MallState => {
+const mk = (level = 5, funds = 20_000_000_000): MallState => {
   const s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = level;
@@ -43,7 +43,7 @@ const fails = (s: MallState, c: Command): string | null => {
 const withGroup = (s = mk()): MallState => apply(s, { type: "foundGroup", name: "測試集團" });
 const cash = (s: MallState): number => s.ventures!.staffing!.cash!;
 /** 開辦後由集團撥 3 億到事業自己的現金（分配制：事業的收支只動自己的現金） */
-const withVenture = (s = withGroup()): MallState => apply(apply(s, { type: "foundVenture", kind: "staffing" }), { type: "groupTransfer", from: "mall", to: "staffing", amount: 300_000_000 });
+const withVenture = (s = withGroup()): MallState => apply(apply(s, { type: "foundVenture", kind: "staffing" }), { type: "groupTransfer", from: "mall", to: "staffing", amount: 6_000_000_000 });
 
 describe("group founding", () => {
   it("needs level, cumulative revenue, cash and a valid name; only once", () => {
@@ -116,7 +116,7 @@ describe("daily settlement", () => {
     expect(v.hist.length).toBeGreaterThanOrEqual(2);
     // 事業的累計損益 = 每日（營收 − 成本）的總和 − 當初開辦與調整的花費
     const ops = apply(withGroup(), { type: "foundVenture", kind: "staffing" });
-    const spent = 300_000_000 - cash(base); // 招募與開班（從撥來的 3 億扣）
+    const spent = 6_000_000_000 - cash(base); // 招募與開班（從撥來的 3 億扣）
     expect(cash(ops)).toBe(0);
     const sum = v.hist.reduce((a, r) => a + r.revenue - r.cost, 0);
     expect(Math.round(v.profit)).toBe(Math.round(-VENTURE_BY_KIND.staffing!.cost - spent + sum));

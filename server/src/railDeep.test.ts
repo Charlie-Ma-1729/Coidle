@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, RAIL, RAIL_LINE_BY_ID, STARTER_QUESTS, summarizeWeatherDay, type GState, type MallState } from "@coidle/shared";
+import { GROUP_MIN_REVENUE, RAIL, RAIL_LINE_BY_ID, STARTER_QUESTS, summarizeWeatherDay, vScale, type GState, type MallState } from "@coidle/shared";
 import { applyCommand, createInitialState, type Command } from "./sim";
 import { grantLicense, licenseBlocker, railSim } from "./sim/deep/rail";
 
@@ -17,11 +17,11 @@ function fresh(): MallState {
   let s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 9;
-  s.funds = 2_000_000_000;
+  s.funds = 100_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   s = apply(s, { type: "foundGroup", name: "測試集團" });
   s = apply(s, { type: "foundVenture", kind: "rail" });
-  return apply(s, { type: "groupTransfer", from: "mall", to: "rail", amount: 300_000_000 });
+  return apply(s, { type: "groupTransfer", from: "mall", to: "rail", amount: 3_600_000_000 });
 }
 /** 已經取得湖東線許可的鐵道事業 */
 function base(): MallState {
@@ -99,7 +99,7 @@ describe("私鐵：施工", () => {
     let s = base();
     const cash0 = v(s).cash!;
     s = act(s, "build", { asset: "tracks" });
-    expect(v(s).cash).toBe(cash0 - 6_000_000);
+    expect(v(s).cash).toBe(cash0 - vScale(6_000_000));
     expect(v(s).assets.tracks ?? 0).toBe(0);
     const q = queue(s)[0]!;
     expect(q.due - q.start).toBe(RAIL.buildDays.tracks);
@@ -138,7 +138,7 @@ describe("私鐵：施工", () => {
     s = act(s, "build", { asset: "tracks" });
     const cash = v(s).cash!;
     s = act(s, "cancelBuild", { id: queue(s)[0]!.id });
-    expect(v(s).cash).toBe(cash + 3_000_000);
+    expect(v(s).cash).toBe(cash + vScale(3_000_000));
     expect(fails(s, { type: "ventureOps", kind: "rail", assets: { tracks: 1 } })).toMatch(/專屬畫面/);
     s = act(s, "setService", { level: 3 });
     s = act(s, "setContract", { tier: 2 });

@@ -27,6 +27,7 @@ import {
 import { BATHS, BATH_IDS, ROLES, ROLE_IDS, SPRINGS, wageOf } from "./hotelSpa";
 import { spaDemand } from "./hotelSpaRules";
 import { campMult, gradeCap, gradeDemand, modCancel, modDemand, regsMult } from "./hotelGrowth";
+import { vScale } from "../economy";
 
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
 const r0 = Math.round;
@@ -204,7 +205,7 @@ export function staffCostDay(h: HotelDeep, rooms = totalRooms(h)): number {
 export function facilityCostDay(h: HotelDeep): number {
   let sum = 0;
   for (const b of BATH_IDS) sum += (h.baths?.[b] ?? 0) * BATHS[b].run;
-  for (const s of h.springs ?? []) sum += 3_000 * SPRINGS[s.kind].wear * (1 + s.wear / 100) * (SPRINGS[s.kind].heat > 1 ? 1.2 : 1) * (s.temp === undefined ? 1 : 1 + Math.max(0, 42 - s.temp) / 40);
+  for (const s of h.springs ?? []) sum += vScale(3_000) * SPRINGS[s.kind].wear * (1 + s.wear / 100) * (SPRINGS[s.kind].heat > 1 ? 1.2 : 1) * (s.temp === undefined ? 1 : 1 + Math.max(0, 42 - s.temp) / 40);
   return sum;
 }
 

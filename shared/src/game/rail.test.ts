@@ -27,8 +27,8 @@ describe("私鐵每日結算", () => {
 
   it("運能不足時載客被運能卡住；運能過剩時多買編成只增加成本", () => {
     const few = railDay(mk(4, 5, 1), ctx());
-    const enough = railDay(mk(4, 5, 6), ctx());
-    const many = railDay(mk(4, 5, 10), ctx());
+    const enough = railDay(mk(4, 5, 12), ctx());
+    const many = railDay(mk(4, 5, 24), ctx());
     expect(few.m.riders).toBe(capacityOf(1, 4, 2));
     expect(enough.revenue).toBeGreaterThan(few.revenue);
     expect(many.revenue).toBe(enough.revenue);

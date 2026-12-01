@@ -1,6 +1,7 @@
 // 私鐵與沿線（階段 5 ①）：蓋區間、設車站、買編成，通車後載通勤客與行楽客；站前導流契約讓商場多一點客流（有上限）。
 // 設計見 docs/venture-rail.md。規格是純函式（給 spec.day 用）；施工佇列與動作在 server/src/sim/deep/rail.ts。
 import { calendarDay } from "./calendar";
+import { VENTURE, vScale } from "./economy";
 import { railLineDemand, type RailNetState, type RailQueueItem } from "./railLines";
 import { priceFactor } from "./facilityOps";
 import { railPkgLift } from "./synergy";
@@ -23,17 +24,17 @@ export const RAIL = {
   /** 每趟的平均載客（人） */
   loadPerTrip: 30,
   /** 基本運賃（日圓／人）；票價倍率有認可上限 */
-  fare: 220,
+  fare: vScale(220),
   fareCap: 1.2,
   /** 每日成本 */
-  trackCost: 9_000,
-  stationCost: 7_000,
-  trainCost: 6_000,
-  fixedCost: 25_000,
+  trackCost: vScale(9_000),
+  stationCost: vScale(7_000),
+  trainCost: vScale(6_000),
+  fixedCost: vScale(25_000),
   /** 班次密度的成本倍率 */
   serviceCost: [0, 1, 1.25, 1.6],
   /** 站前導流契約：每日協力費與對商場客流的最大加成（依車站數與營運狀況打折，合計最多 +4%） */
-  contractFee: [0, 6_000, 15_000],
+  contractFee: [0, vScale(6_000), vScale(15_000)],
   contractBoost: [0, 0.015, 0.03],
   fxCap: 0.04,
   /** 折舊（占資產購入價，每日；不動現金） */
@@ -97,7 +98,7 @@ export function railDay(v: GState, c: GCtx): GDay {
   const gross = (cRiders * lineMult(v, "commuter", active) + lRiders * lineMult(v, "leisure", active) * 1.15) * RAIL.fare * price; // 行楽客的平均乘距較長
   const base = tracks * RAIL.trackCost + stations * RAIL.stationCost + trains * RAIL.trainCost * RAIL.serviceCost[service]! * (suspended ? 0.4 : 1);
   const fee = RAIL.contractFee[contractOf(v)]!;
-  const assetsValue = tracks * 6_000_000 + stations * 3_000_000 + trains * 5_000_000;
+  const assetsValue = (tracks * 6_000_000 + stations * 3_000_000 + trains * 5_000_000) * VENTURE.scale;
   const dep = assetsValue * RAIL.depreciation;
   const cost = (running || tracks + stations + trains > 0 ? base + RAIL.fixedCost : 0) + (running ? fee : 0) + dep + multiLineFee(active, gross);
   return {

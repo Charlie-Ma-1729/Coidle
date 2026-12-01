@@ -32,6 +32,22 @@ export const ECON = {
   initialFunds: 4_000_000,
 } as const;
 
+/**
+ * 事業（集團）的規模旋鈕。事業的格局放大到「相當甚至勝過商場」，成本高、獲利高：
+ * - scale：單位價值——資產單價、每日收入與營運成本、薪資、租金／票價同乘（每單位資產的回收期不變）
+ * - capMult：資產數量上限與需求池同乘（私鐵、電力、物流可以擴展到全國，要長期投入才到得了）
+ * - openMult：開辦費額外加成（在 scale 之外）；GROUP_FEE 另外直接寫在 ventures.ts
+ * 起步規模（開辦後第一批資產）的日利潤約為同級商場的 10–20%，滿規模約 120–200%。
+ */
+export const VENTURE = {
+  scale: 12,
+  capMult: 3,
+  openMult: 2.5,
+} as const;
+
+export const vScale = (n: number): number => Math.round(n * VENTURE.scale);
+export const vCap = (n: number): number => Math.max(1, Math.round(n * VENTURE.capMult));
+
 export function marginOf(refPrice: number, baseCapacity: number, costRatio: number): number {
   return refPrice * baseCapacity * (1 - costRatio);
 }

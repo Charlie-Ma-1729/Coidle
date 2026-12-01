@@ -18,11 +18,11 @@ function base(): MallState {
   let s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 9;
-  s.funds = 2_000_000_000;
+  s.funds = 100_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   s = apply(s, { type: "foundGroup", name: "測試集團" });
   s = apply(s, { type: "foundVenture", kind: "estate" });
-  return apply(s, { type: "groupTransfer", from: "mall", to: "estate", amount: 400_000_000 });
+  return apply(s, { type: "groupTransfer", from: "mall", to: "estate", amount: 20_000_000_000 });
 }
 const v = (s: MallState): GState => (s.ventures as Record<string, GState>).estate!;
 const actCmd = (action: string, args: Record<string, unknown> = {}): Command => ({ type: "ventureAct", kind: "estate", action, args });
@@ -106,14 +106,14 @@ describe("不動產：施工", () => {
     s = act(s, "build", { lot: id, kind: "housing" });
     let cash = v(s).cash!;
     s = act(s, "cancelBuild", { lot: id });
-    expect(v(s).cash).toBe(cash + Math.round(25_000_000 * ESTATE.cancelRefund));
+    expect(v(s).cash).toBe(cash + Math.round(ESTATE.buildings.housing.cost * ESTATE.cancelRefund));
     expect(lots(s)[0]!.build).toBeUndefined();
     expect(fails(s, actCmd("cancelBuild", { lot: id }))).toMatch(/沒有施工中/);
     s = act(s, "build", { lot: id, kind: "housing" });
     estateSim.daily!(s, v(s), "estate", dayCtx(lots(s)[0]!.build!.due), zero);
     cash = v(s).cash!;
     s = act(s, "demolish", { lot: id });
-    expect(v(s).cash).toBe(cash + Math.round(25_000_000 * ESTATE.demolishRefund));
+    expect(v(s).cash).toBe(cash + Math.round(ESTATE.buildings.housing.cost * ESTATE.demolishRefund));
     expect(v(s).assets.housing).toBe(0);
     expect(lots(s)[0]!.building).toBeUndefined();
     expect(fails(s, actCmd("demolish", { lot: id }))).toMatch(/沒有完工的建物/);

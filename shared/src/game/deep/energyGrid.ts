@@ -1,6 +1,7 @@
 // 電力深度事業：全日本電網（電力管內十區的供需、連系線與 50／60Hz 周波數變換、距離分級與進入成本）。
 // 純函式、決定性、**不需要世界鹽**（各管內的供需是公開資訊，client 與 server 算出同一個結果）。設計見 docs/venture-energy.md §J。
 // 注意：和 energyPrice／energyCore 一樣，這個檔案依賴 ventureSpecs（間接），不能被 deep/index.ts 的靜態 import 鏈碰到。
+import { vScale } from "../economy";
 import { calendarDay } from "../calendar";
 import { GEO_PREF_BY_ID, GEO_POWER_BY_ID, POWER_AREA_IDS, type PowerAreaId, type PrefId } from "../geo/prefectures";
 import { dayWeather } from "../weather";
@@ -48,7 +49,7 @@ export const TIER_RULES: TierRule[] = [
   { cost: 1.8, days: 20, opex: 0.12, rank: 4 },
 ];
 /** 第一次在某個縣（近畿五府縣以外）開場址要付的進入費 */
-export const ENTRY_FEE = 1_500_000;
+export const ENTRY_FEE = vScale(1_500_000);
 export const entryFeeOf = (p: PrefId): number => {
   const t = distTier(p);
   return t === 0 ? 0 : Math.round(TIER_RULES[t]!.cost * ENTRY_FEE);

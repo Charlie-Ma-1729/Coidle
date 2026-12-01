@@ -1,6 +1,7 @@
 // 電力深度事業（第一期：逐小時模擬核心）的型別與暫定數值。設計見 docs/venture-energy.md。
 // 全部是純資料與型別；所有「暫定」的旋鈕集中在 BALANCE，由 server/src/bots/energysweep.ts 掃描調整。
 
+import { vScale } from "../economy";
 export type GenType = "solar" | "wind" | "hydro" | "geo" | "bio";
 export type UnitType = GenType | "battery";
 export const GEN_TYPES: GenType[] = ["solar", "wind", "hydro", "geo", "bio"];
@@ -262,28 +263,28 @@ export interface UnitSpec {
 
 export const BALANCE = {
   unit: {
-    solar: { capex: 4_000_000, kwhDay: 1500, opex: 6_000, deprDays: 480, build: 4 },
-    wind: { capex: 11_000_000, kwhDay: 2000, opex: 10_000, deprDays: 480, build: 8 },
-    hydro: { capex: 12_000_000, kwhDay: 2400, opex: 7_000, deprDays: 600, build: 10 },
-    geo: { capex: 14_000_000, kwhDay: 3600, opex: 14_000, deprDays: 420, build: 14 },
-    bio: { capex: 8_000_000, kwhDay: 2880, opex: 9_000, deprDays: 360, build: 6 },
-    battery: { capex: 6_000_000, kwhDay: 0, opex: 1_500, deprDays: 240, build: 3 },
+    solar: { capex: vScale(4_000_000), kwhDay: vScale(1500), opex: vScale(6_000), deprDays: 480, build: 4 },
+    wind: { capex: vScale(11_000_000), kwhDay: vScale(2000), opex: vScale(10_000), deprDays: 480, build: 8 },
+    hydro: { capex: vScale(12_000_000), kwhDay: vScale(2400), opex: vScale(7_000), deprDays: 600, build: 10 },
+    geo: { capex: vScale(14_000_000), kwhDay: vScale(3600), opex: vScale(14_000), deprDays: 420, build: 14 },
+    bio: { capex: vScale(8_000_000), kwhDay: vScale(2880), opex: vScale(9_000), deprDays: 360, build: 6 },
+    battery: { capex: vScale(6_000_000), kwhDay: vScale(0), opex: vScale(1_500), deprDays: 240, build: 3 },
   } as Record<UnitType, UnitSpec>,
   /** 生質每組每小時最大發電、開機啟動費 */
-  bioMaxH: 120,
-  bioStart: 400,
+  bioMaxH: vScale(120),
+  bioStart: vScale(400),
   /** 蓄電：每組容量、最大功率（度／小時）、磨損（¥／度吞吐）、每循環劣化 */
-  batCap: 1000,
-  batPower: 250,
+  batCap: vScale(1000),
+  batPower: vScale(250),
   batWear: 2,
   batSohPerCycle: 0.0003,
   /** 併網上限（度／小時／場址）、工事費、排隊天數；非 firm 便宜 40% */
-  gridCap: [500, 1200, 3000, 8000] as number[],
-  gridCost: [0, 1_500_000, 6_000_000, 20_000_000] as number[],
+  gridCap: [500, 1200, 3000, 8000].map((n) => vScale(n)) as number[],
+  gridCost: [0, 1_500_000, 6_000_000, 20_000_000].map((n) => vScale(n)) as number[],
   gridDays: [0, 8, 20, 45] as number[],
   gridNonFirmDiscount: 0.4,
   /** 每場址每日人事、資產年保險率、開辦場址的開辦保證 */
-  laborDay: 3_000,
+  laborDay: vScale(3_000),
   insuranceYear: 0.008,
   /** 規模上限：rank 對應的場址數、rank 0 單場址機組上限 */
   sitesByRank: [1, 2, 4, 6, 6, 8, 8] as number[],

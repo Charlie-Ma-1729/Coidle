@@ -1,5 +1,6 @@
 import { specMult, DISTRACTION_MULT, MULTI_LINE_FEE } from "./ventures";
 import type { MallState } from "./types";
+import { VENTURE, vCap, vScale } from "./economy";
 import { deepOf } from "./deep";
 import type { WeatherSummary } from "./types";
 import type { TenderBook } from "./tender";
@@ -156,7 +157,7 @@ export interface VentureSpec {
 }
 
 export const EVENT_DAYS = 2;
-export const MIN_EVENT_COST = 50_000;
+export const MIN_EVENT_COST = vScale(50_000);
 export const GKIND_MAX_HIST = 30;
 
 export const priceOf = (v: GState, id: string): number => Math.min(1.5, Math.max(0.7, v.prices[id] ?? 1));
@@ -198,7 +199,27 @@ export const NO_FX: Required<MallFx> = { purchaseMult: 1, spoilMult: 1, utilityM
 
 /** 規格登錄（由 ventureSpecs.ts 填入；放在這裡讓 fx 查詢不用 import 具體規格，避免循環） */
 export const SPECS: Record<string, VentureSpec> = {};
+const scaledSpecs = new WeakSet<VentureSpec>();
+const LEGACY_DAY_SCALED = new Set(["logistics", "ads", "hotel", "energy"]);
 export function registerSpec(spec: VentureSpec): void {
+  // 事業放大（見 economy.ts 的 VENTURE）：開辦費、資產單價 × scale（開辦費再 × openMult），資產上限 × capMult
+  if (!scaledSpecs.has(spec)) {
+    scaledSpecs.add(spec);
+    spec.cost = Math.round(spec.cost * VENTURE.scale * VENTURE.openMult);
+    for (const a of spec.assets) {
+      a.cost = vScale(a.cost);
+      const base = a.max;
+      a.max = (level: number) => vCap(base(level));
+    }
+    // 舊算法（沒有深度狀態時才用）的收支寫死在 spec.day 裡：在這裡統一 × scale。rail／estate 的資料表本身已放大，不必再乘
+    if (LEGACY_DAY_SCALED.has(spec.kind)) {
+      const day = spec.day;
+      spec.day = (v, c) => {
+        const d = day(v, c);
+        return { ...d, revenue: vScale(d.revenue), cost: vScale(d.cost), ...(d.noncash === undefined ? {} : { noncash: vScale(d.noncash) }) };
+      };
+    }
+  }
   SPECS[spec.kind] = spec;
 }
 

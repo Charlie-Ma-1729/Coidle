@@ -3,6 +3,7 @@ import {
   NPC_MALLS,
   SEASON_MS,
   SEASON_REWARDS,
+  SEASON_PARTICIPATION,
   STARTER_QUESTS,
   WORLD_EPOCH_MS,
   canCompete,
@@ -208,7 +209,9 @@ describe("season settlement and the mailbox", () => {
     const done = a.service.world.settleSeasons();
     expect(done).toHaveLength(1);
     expect(done[0]!.season).toBe(0);
-    expect(done[0]!.ranking[0]!.key).toBe(`m:${m1}`);
+    // NPC 商場刻意比玩家強（長期壓著領先者），所以玩家不一定第一；冠軍商場要排在其他玩家之前
+    const keys = done[0]!.ranking.map((r) => r.key);
+    expect(keys.indexOf(`m:${m1}`)).toBeLessThan(keys.indexOf(`m:${m2}`));
     expect(done[0]!.ranking.some((r) => r.kind === "npc")).toBe(true);
 
     expect(a.repo.pendingMailCount(m1)).toBe(1);
@@ -222,8 +225,10 @@ describe("season settlement and the mailbox", () => {
     const before = createInitialState(1, 0, 0).funds;
     const s1 = a.service.sync(m1);
     expect(s1.world.seasons).toHaveLength(1);
-    expect(s1.world.seasons[0]).toMatchObject({ season: 0, rank: 1, title: SEASON_REWARDS[0]!.title });
-    expect(s1.world.seasons[0]!.reward).toBe(seasonRewardFunds(SEASON_REWARDS[0]!.base, 4));
+    const rank1 = keys.indexOf(`m:${m1}`);
+    const tier = SEASON_REWARDS[rank1] ?? SEASON_PARTICIPATION;
+    expect(s1.world.seasons[0]).toMatchObject({ season: 0, rank: rank1 + 1, title: tier.title });
+    expect(s1.world.seasons[0]!.reward).toBe(seasonRewardFunds(tier.base, 4));
     expect(s1.funds).toBeGreaterThan(before); // 賺到的營業額還沒大過獎金的量級，至少不會少
     expect(s1.world.notices[0]!.text).toContain("第 1 季結算");
     expect(a.repo.pendingMailCount(m1)).toBe(0);

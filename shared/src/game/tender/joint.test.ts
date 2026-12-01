@@ -8,7 +8,7 @@ const firstTender = (): JointTender => {
   }
   throw new Error("none");
 };
-const mem = (key: string, kind: string, over: Partial<JointMember> = {}): JointMember => ({ key, kind, book: emptyBook(), histDays: 30, avgRevenue: 1_500_000, cash: 5e8, gradeOf: () => "A", ...over });
+const mem = (key: string, kind: string, over: Partial<JointMember> = {}): JointMember => ({ key, kind, book: emptyBook(), histDays: 30, avgRevenue: 18_000_000, cash: 6e9, gradeOf: () => "A", ...over });
 
 describe("共同企業體標案", () => {
   it("公告是決定性的、每天最多 1 件、發案方與種類合理", () => {
@@ -53,7 +53,7 @@ describe("共同企業體標案", () => {
     expect(checkJointBid(undefined, t, price, shares, [mem("m1", k1), mem("m2", k1)], day)).toMatch(/兩種以上/);
     expect(checkJointBid(undefined, t, price, shares, [mem("m1", k1), mem("m2", "staffing")], day)).toMatch(/只收/);
     expect(checkJointBid(undefined, t, price, shares, [mem("m1", k1, { gradeOf: () => "D" }), mem("m2", k2)], day)).toMatch(/入札資格不足/);
-    expect(checkJointBid(undefined, t, price, shares, [mem("m1", k1, { avgRevenue: 100_000 }), mem("m2", k2)], day)).toMatch(/30%/);
+    expect(checkJointBid(undefined, t, price, shares, [mem("m1", k1, { avgRevenue: 1_200_000 }), mem("m2", k2)], day)).toMatch(/30%/);
     expect(checkJointBid(undefined, t, price, shares, [mem("m1", k1, { cash: 10 }), mem("m2", k2)], day)).toMatch(/保證金/);
     expect(checkJointBid(undefined, t, Math.round(t.budget * 0.5), shares, members, day)).toMatch(/低價調查/);
     expect(checkJointBid({ bids: { [t.id]: {} as never } }, t, price, shares, members, day)).toMatch(/已經投過/);

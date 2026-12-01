@@ -38,19 +38,19 @@ async function setup(opts: { friendly?: boolean } = {}) {
     let s = structuredClone(a.service.sync(id));
     for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
     s.level = 8;
-    s.funds = 1_000_000_000;
+    s.funds = 50_000_000_000;
     s.totalRevenue = GROUP_MIN_REVENUE + 1;
     const r = applyCommand(s, { type: "foundGroup", name });
     if (!r.ok) throw new Error(r.error);
     s = r.state;
-    s.group!.treasury = 2_000_000_000;
+    s.group!.treasury = 50_000_000_000;
     cacheOf(a).set(id, s);
   }
   // 賣方開一個物流事業、買資產、注入現金，並把開辦日往前推
   let s = structuredClone(a.service.sync(m1));
   const steps = [
     { type: "foundVenture", kind: "logistics" },
-    { type: "groupTransfer", from: "treasury", to: "logistics", amount: 50_000_000 },
+    { type: "groupTransfer", from: "treasury", to: "logistics", amount: 1_000_000_000 },
     { type: "ventureOps", kind: "logistics", assets: { trucks: 4 } },
   ] as const;
   for (const c of steps) {
@@ -92,7 +92,7 @@ describe("事業出售", () => {
     expect(moved.tn).toBeUndefined();
     // 守恆：兩個集團庫的總和（＋賣方取回的事業現金）不變
     expect(tre(t.a, t.m1) + tre(t.a, t.m2)).toBe(sumBefore);
-    expect(tre(t.a, t.m2)).toBe(2_000_000_000 - price);
+    expect(tre(t.a, t.m2)).toBe(50_000_000_000 - price);
   });
 
   it("價格要在估值 60%–140%；婉拒與撤回不動任何東西；逾時失效", async () => {

@@ -2,6 +2,7 @@
 // 決定性：同樣的表永遠產生同樣的結果（只用雜湊，不用亂數）。站名與線名全虛構，只用府縣名；座標只決定畫在地圖的哪裡。
 // 手寫的路線（含上市私鐵占用的 4 條）在 railLines.ts；這裡只產生「開放給玩家」的路線。
 import type { RailRegionId } from "./railLines";
+import { vScale } from "./economy";
 
 export interface GenNode {
   id: string;
@@ -127,7 +128,7 @@ function build(h: Hub, idx: number, nLines: number): GenLine {
     name: `${tag}${place}${theme[0]}線`,
     blurb: `${pref}${place ? `（${place}一帶）` : ""}的${theme[1]}`,
     demand,
-    license: perSeg * (count - 1),
+    license: vScale(perSeg) * (count - 1),
     region,
     nodes,
   };

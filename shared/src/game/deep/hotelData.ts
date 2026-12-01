@@ -3,6 +3,7 @@
 
 import type { Prospect, Well } from "./hotelGeo";
 import type { BathId, BathOps, KitchenState, Lic, SpringState, StaffMap } from "./hotelSpa";
+import { vScale } from "../economy";
 
 export type SiteId = "arima" | "kinosaki" | "shirahama" | "hakone" | "kusatsu" | "beppu" | "gero" | "kinugawa" | "yufuin" | "noboribetsu";
 export type RoomId = "single" | "twin" | "tatami" | "wayo" | "bathview" | "open_air" | "hanare" | "suite";
@@ -64,14 +65,14 @@ export interface RoomDef {
   hint: string;
 }
 export const ROOM_TYPES: Record<RoomId, RoomDef> = {
-  single: { id: "single", name: "シングル（單人房）", base: 9_500, cost: 1_200_000, q: 2, phase: 1, hint: "商務客的主力" },
-  twin: { id: "twin", name: "ツイン（雙床房）", base: 13_500, cost: 1_600_000, q: 2.5, phase: 1, hint: "什麼客人都收，最保險" },
-  tatami: { id: "tatami", name: "和室 10 疊", base: 17_000, cost: 2_200_000, q: 3, phase: 1, hint: "家族、銀髮、團體偏愛" },
-  wayo: { id: "wayo", name: "和洋室", base: 21_000, cost: 2_800_000, q: 3.5, phase: 1, hint: "情侶與女子旅的首選" },
-  bathview: { id: "bathview", name: "展望檜風呂付客室", base: 28_000, cost: 4_000_000, q: 4, phase: 2, hint: "需要源泉（之後的版本）" },
-  open_air: { id: "open_air", name: "露天風呂付客室", base: 42_000, cost: 6_000_000, q: 4.5, phase: 2, hint: "需要源泉（之後的版本）" },
-  hanare: { id: "hanare", name: "離れ（獨棟）", base: 68_000, cost: 11_000_000, q: 5, phase: 3, hint: "需要旅館格（之後的版本）" },
-  suite: { id: "suite", name: "貴賓室", base: 110_000, cost: 18_000_000, q: 5, phase: 3, hint: "需要旅館格（之後的版本）" },
+  single: { id: "single", name: "シングル（單人房）", base: vScale(9_500), cost: vScale(1_200_000), q: 2, phase: 1, hint: "商務客的主力" },
+  twin: { id: "twin", name: "ツイン（雙床房）", base: vScale(13_500), cost: vScale(1_600_000), q: 2.5, phase: 1, hint: "什麼客人都收，最保險" },
+  tatami: { id: "tatami", name: "和室 10 疊", base: vScale(17_000), cost: vScale(2_200_000), q: 3, phase: 1, hint: "家族、銀髮、團體偏愛" },
+  wayo: { id: "wayo", name: "和洋室", base: vScale(21_000), cost: vScale(2_800_000), q: 3.5, phase: 1, hint: "情侶與女子旅的首選" },
+  bathview: { id: "bathview", name: "展望檜風呂付客室", base: vScale(28_000), cost: vScale(4_000_000), q: 4, phase: 2, hint: "需要源泉（之後的版本）" },
+  open_air: { id: "open_air", name: "露天風呂付客室", base: vScale(42_000), cost: vScale(6_000_000), q: 4.5, phase: 2, hint: "需要源泉（之後的版本）" },
+  hanare: { id: "hanare", name: "離れ（獨棟）", base: vScale(68_000), cost: vScale(11_000_000), q: 5, phase: 3, hint: "需要旅館格（之後的版本）" },
+  suite: { id: "suite", name: "貴賓室", base: vScale(110_000), cost: vScale(18_000_000), q: 5, phase: 3, hint: "需要旅館格（之後的版本）" },
 };
 export const ROOM_IDS = Object.keys(ROOM_TYPES) as RoomId[];
 /** 這一期開放的房型 */
@@ -153,11 +154,11 @@ export interface MealDef {
   score: number;
 }
 export const MEALS: Record<MealId, MealDef> = {
-  none: { id: "none", name: "素泊まり（不含餐）", tier: 0, price: 0, foodRate: 0, labor: 0, score: 40 },
-  bkfst: { id: "bkfst", name: "附早餐", tier: 1, price: 1_800, foodRate: 0.38, labor: 250, score: 58 },
-  dinner: { id: "dinner", name: "一泊二食（標準）", tier: 2, price: 8_500, foodRate: 0.42, labor: 1_600, score: 70 },
-  kaiseki: { id: "kaiseki", name: "一泊二食（會席）", tier: 3, price: 14_500, foodRate: 0.44, labor: 3_800, score: 82 },
-  grand: { id: "grand", name: "特選會席", tier: 4, price: 24_000, foodRate: 0.46, labor: 6_000, score: 92 },
+  none: { id: "none", name: "素泊まり（不含餐）", tier: 0, price: vScale(0), foodRate: 0, labor: vScale(0), score: 40 },
+  bkfst: { id: "bkfst", name: "附早餐", tier: 1, price: vScale(1_800), foodRate: 0.38, labor: vScale(250), score: 58 },
+  dinner: { id: "dinner", name: "一泊二食（標準）", tier: 2, price: vScale(8_500), foodRate: 0.42, labor: vScale(1_600), score: 70 },
+  kaiseki: { id: "kaiseki", name: "一泊二食（會席）", tier: 3, price: vScale(14_500), foodRate: 0.44, labor: vScale(3_800), score: 82 },
+  grand: { id: "grand", name: "特選會席", tier: 4, price: vScale(24_000), foodRate: 0.46, labor: vScale(6_000), score: 92 },
 };
 export const MEAL_IDS = Object.keys(MEALS) as MealId[];
 
@@ -180,30 +181,30 @@ export const TUNE = {
   CANCEL_POLICY: { flex: 1.25, std: 1, strict: 0.8 } as Record<CancelPolicy, number>,
   CONV_POLICY: { flex: 1.06, std: 1, strict: 0.9 } as Record<CancelPolicy, number>,
   /** 每間房每日固定人事（標準班表） */
-  STAFF_ROOM: 2_800,
+  STAFF_ROOM: vScale(2_800),
   /** 每個住客間夜的變動成本（清掃、備品、洗滌） */
-  VAR_NIGHT: 2_300,
+  VAR_NIGHT: vScale(2_300),
   /** 有員工名冊時的變動成本（清掃人力已在人事裡） */
-  VAR_NIGHT2: 1_300,
+  VAR_NIGHT2: vScale(1_300),
   /** 每間房每日水電與雜支（固定／變動） */
-  UTIL_ROOM: 380,
-  UTIL_NIGHT: 420,
-  INSURE_BASE: 800,
-  INSURE_ROOM: 350,
-  MARKET_BASE: 1_200,
-  MARKET_ROOM: 250,
+  UTIL_ROOM: vScale(380),
+  UTIL_NIGHT: vScale(420),
+  INSURE_BASE: vScale(800),
+  INSURE_ROOM: vScale(350),
+  MARKET_BASE: vScale(1_200),
+  MARKET_ROOM: vScale(250),
   /** 固定資產稅：建設費 ×0.8 ×1.4%/365 */
   TAX_RATE: 0.8 * 0.014,
   /** 預防維護每房日費；事後維修一次的每房費用 */
-  PREVENT_ROOM: 150,
-  EMERGENCY_ROOM: 7_000,
+  PREVENT_ROOM: vScale(150),
+  EMERGENCY_ROOM: vScale(7_000),
   COND_DECAY: 0.8,
   COND_PREVENT: 1.4,
   /** 委任支配人：報酬占營收比、需求與服務打折 */
   MANAGER_FEE: 0.06,
   MANAGER_EFF: 0.97,
   /** 需求模式的系統使用費（每日） */
-  RMS_DAY: 5_000,
+  RMS_DAY: vScale(5_000),
   /** 翻房退房轉介：付給他館的倍數 */
   WALK_COST: 1.2,
   REMOVE_REFUND: 0.3,
@@ -215,7 +216,7 @@ export const TUNE = {
   /** 距離成本：日固定成本 ×(1+0.04×距離)；換溫泉地的進入成本＝開辦費×0.15×距離 */
   DIST_COST: 0.04,
   ENTRY_COST: 0.15,
-  VENTURE_COST: 18_000_000,
+  VENTURE_COST: vScale(18_000_000),
   /** 管線上限（筆） */
   PIPE_MAX: 300,
   LEAD_MAX: 21,

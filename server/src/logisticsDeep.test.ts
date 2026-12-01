@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, STARTER_QUESTS, type GState, type MallState } from "@coidle/shared";
+import { GROUP_MIN_REVENUE, STARTER_QUESTS, type GState, type MallState, vScale } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
 import { lgOf } from "./sim/deep/logistics";
 
@@ -9,7 +9,7 @@ const mk = (): MallState => {
   const s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
-  s.funds = 2_000_000_000;
+  s.funds = 100_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   return s;
 };
@@ -26,7 +26,7 @@ const vOf = (s: MallState, key = "logistics"): GState => (s.ventures as Record<s
 const act = (s: MallState, action: string, args: Record<string, unknown> = {}): MallState => apply(s, { type: "ventureAct", kind: "logistics", action, args });
 const opened = (): MallState => {
   const g = apply(mk(), { type: "foundGroup", name: "測試集團" });
-  return apply(apply(g, { type: "foundVenture", kind: "logistics" }), { type: "groupTransfer", from: "mall", to: "logistics", amount: 300_000_000 });
+  return apply(apply(g, { type: "foundVenture", kind: "logistics" }), { type: "groupTransfer", from: "mall", to: "logistics", amount: 3_600_000_000 });
 };
 
 describe("logistics deep venture (phase 1)", () => {
@@ -39,11 +39,11 @@ describe("logistics deep venture (phase 1)", () => {
     s = act(s, "fleet", { id: "reefer", n: 2 });
     expect(vOf(s).assets.trucks).toBe(4);
     expect(lgOf(vOf(s))!.fleet.reefer).toBe(2);
-    expect(vOf(s).cash).toBe(cash0 - 4 * 2_400_000 - 2 * 3_600_000);
+    expect(vOf(s).cash).toBe(cash0 - 4 * vScale(2_400_000) - 2 * vScale(3_600_000));
     expect(s.funds).toBe(funds0);
     const sold = act(s, "fleet", { id: "reefer", n: 1 });
     expect(vOf(sold).cash!).toBeGreaterThan(vOf(s).cash!);
-    expect(vOf(sold).cash!).toBeLessThan(vOf(s).cash! + 3_600_000 * 0.5);
+    expect(vOf(sold).cash!).toBeLessThan(vOf(s).cash! + vScale(3_600_000) * 0.5);
   });
 
   it("refuses bad input, locked things and overspending", () => {
@@ -63,7 +63,7 @@ describe("logistics deep venture (phase 1)", () => {
     const s = opened();
     const c0 = vOf(s).cash!;
     const t = act(s, "route", { id: "rk_hanshin", open: true });
-    expect(vOf(t).cash).toBe(c0 - 150_000);
+    expect(vOf(t).cash).toBe(c0 - vScale(150_000));
     expect(lgOf(vOf(t))!.routes.rk_hanshin!.open).toBe(true);
     const u = act(t, "route", { id: "rk_hanshin", open: true });
     expect(vOf(u).cash).toBe(vOf(t).cash);
@@ -134,7 +134,7 @@ describe("logistics deep venture (phase 1)", () => {
     expect(failsAct(s, "base", { region: "kanto" })).toMatch(/許可 P4/);
     expect(failsAct(s, "base", { region: "chugoku" })).toMatch(/沒有可跑/);
     s = act(s, "base", { region: "chubu" });
-    expect(vOf(s).cash).toBe(c0 - 3_000_000);
+    expect(vOf(s).cash).toBe(c0 - vScale(3_000_000));
     expect(lgOf(vOf(s))!.bases).toEqual(["kinki", "chubu"]);
     expect(lgOf(vOf(s))!.qual!.chubu!.grade).toBe("D");
     expect(failsAct(s, "base", { region: "chubu" })).toMatch(/已經/);
@@ -151,7 +151,7 @@ describe("logistics deep venture (phase 1)", () => {
     const c1 = vOf(s).cash!;
     vOf(s).xp = { ...vOf(s).xp, freight: 100, storage: 100 };
     s = act(s, "permit", { to: 4 });
-    expect(vOf(s).cash).toBe(c1 - 12_000_000);
+    expect(vOf(s).cash).toBe(c1 - vScale(12_000_000));
     expect(failsAct(s, "permit", { to: 5 })).toMatch(/一階|申請中/);
     const done = advanceTo(structuredClone(s), START + 7 * DAY);
     expect(lgOf(vOf(done))!.permit).toBe(4);
@@ -249,7 +249,7 @@ describe("logistics growth line (phase 4): tech, permits, contracts, outsourcing
     expect(failsAct(s, "tech", { id: "nope" })).toMatch(/沒有/);
     expect(failsAct(s, "tech", { id: "autowh" })).toMatch(/P7/);
     s = act(s, "tech", { id: "gps" });
-    expect(vOf(s).cash!).toBe(c0 - 4_000_000);
+    expect(vOf(s).cash!).toBe(c0 - vScale(4_000_000));
     expect(failsAct(s, "tech", { id: "wms" })).toMatch(/研發中/);
     const done = advanceTo(s, START + 6 * DAY);
     expect(lgOf(vOf(done))!.tech).toContain("gps");

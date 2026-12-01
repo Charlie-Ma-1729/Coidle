@@ -115,7 +115,7 @@ describe("核心動作與每日結算", () => {
     expect(upfront).toBeGreaterThan(0);
   });
   it("現金不足就停工（不取消、不透支）：里程碑付不出來，工期順延", () => {
-    const { env, e } = setup(100_000_000);
+    const { env, e } = setup(1_200_000_000);
     e.rank = 3;
     siteApply(e, env, { pool: "s_koga" }, START);
     expect(unitBuild(e, env, { site: "s_koga", type: "solar", n: 8 }, START)).toBeNull();

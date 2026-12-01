@@ -2,6 +2,7 @@
 import { calendarDay } from "../calendar";
 import type { HotelDeep, SegId } from "./hotelData";
 import { circFraction, labelHonest } from "./hotelSpaRules";
+import { vScale } from "../economy";
 
 // ───────── 旅館格 ─────────
 export interface GradeDef {
@@ -26,13 +27,13 @@ export interface GradeDef {
   unlock: string;
 }
 export const GRADES: GradeDef[] = [
-  { n: 1, id: "S1", name: "民宿", star: 1, cap: 12, cost: 0, level: 5, nights: 0, rating: 0, unlock: "單人／雙床房、素泊まり／早餐、直客與 OTA" },
-  { n: 2, id: "S2", name: "ビジネスホテル", star: 2, cap: 24, cost: 3_000_000, level: 5, nights: 100, rating: 3.3, unlock: "客房上限 24、企劃槽 1" },
-  { n: 3, id: "S3", name: "温泉付ホテル", star: 3, cap: 40, cost: 10_000_000, level: 5, nights: 600, rating: 3.6, spring: true, unlock: "客房上限 40、大浴場與日歸り入浴、展望檜風呂客室" },
-  { n: 4, id: "S4", name: "温泉旅館", star: 3.5, cap: 56, cost: 18_000_000, level: 6, nights: 2500, rating: 3.9, analysis: true, compliance: 70, unlock: "客房上限 56、露天風呂付客室、企劃槽 2" },
-  { n: 5, id: "S5", name: "老舗旅館", star: 4, cap: 72, cost: 30_000_000, level: 7, nights: 8000, rating: 4.2, compliance: 80, cookLv: 3, unlock: "客房上限 72、企劃槽 3、常客上限 24" },
-  { n: 6, id: "S6", name: "名湯の宿", star: 4.5, cap: 90, cost: 50_000_000, level: 8, nights: 20000, rating: 4.5, safeDays: 180, flowCert: true, unlock: "客房上限 90、雜誌報導與高端訪日團" },
-  { n: 7, id: "S7", name: "名旅館", star: 5, cap: 110, cost: 80_000_000, level: 9, nights: 45000, rating: 4.7, rgi: 110, camps: 4, unlock: "客房上限 110、國際評鑑與品牌光環" },
+  { n: 1, id: "S1", name: "民宿", star: 1, cap: 12, cost: vScale(0), level: 5, nights: 0, rating: 0, unlock: "單人／雙床房、素泊まり／早餐、直客與 OTA" },
+  { n: 2, id: "S2", name: "ビジネスホテル", star: 2, cap: 24, cost: vScale(3_000_000), level: 5, nights: 100, rating: 3.3, unlock: "客房上限 24、企劃槽 1" },
+  { n: 3, id: "S3", name: "温泉付ホテル", star: 3, cap: 40, cost: vScale(10_000_000), level: 5, nights: 600, rating: 3.6, spring: true, unlock: "客房上限 40、大浴場與日歸り入浴、展望檜風呂客室" },
+  { n: 4, id: "S4", name: "温泉旅館", star: 3.5, cap: 56, cost: vScale(18_000_000), level: 6, nights: 2500, rating: 3.9, analysis: true, compliance: 70, unlock: "客房上限 56、露天風呂付客室、企劃槽 2" },
+  { n: 5, id: "S5", name: "老舗旅館", star: 4, cap: 72, cost: vScale(30_000_000), level: 7, nights: 8000, rating: 4.2, compliance: 80, cookLv: 3, unlock: "客房上限 72、企劃槽 3、常客上限 24" },
+  { n: 6, id: "S6", name: "名湯の宿", star: 4.5, cap: 90, cost: vScale(50_000_000), level: 8, nights: 20000, rating: 4.5, safeDays: 180, flowCert: true, unlock: "客房上限 90、雜誌報導與高端訪日團" },
+  { n: 7, id: "S7", name: "名旅館", star: 5, cap: 110, cost: vScale(80_000_000), level: 9, nights: 45000, rating: 4.7, rgi: 110, camps: 4, unlock: "客房上限 110、國際評鑑與品牌光環" },
 ];
 export const REVIEW_DAYS = 7;
 export const gradeOf = (h: Pick<HotelDeep, "grade">): number => Math.min(7, Math.max(1, h.grade ?? 1));
@@ -100,14 +101,14 @@ export interface CampaignDef {
   boost: Partial<Record<SegId, number>>;
 }
 export const CAMPAIGNS: CampaignDef[] = [
-  { id: "sakura", name: "春の桜と湯", icon: "🌸", blurb: "賞櫻住宿套餐。", months: [3, 4], season: "spring", days: 14, perRoom: 6_000, boost: { couple: 1.48, women: 1.48, senior: 1.32, family: 1.16 } },
-  { id: "hanabi", name: "夏の夜風呂・花火", icon: "🎆", blurb: "夏季夜間露天風呂與花火觀賞。", months: [7, 8], season: "summer", days: 14, perRoom: 6_000, boost: { family: 1.48, couple: 1.4, inbound: 1.24 } },
-  { id: "koyo", name: "紅葉めぐり", icon: "🍁", blurb: "賞楓與會席料理。", months: [10, 11], season: "autumn", days: 14, perRoom: 6_000, boost: { couple: 1.4, senior: 1.48, group: 1.32, inbound: 1.24 } },
-  { id: "yukimi", name: "雪見風呂", icon: "⛄", blurb: "雪景露天風呂與暖鍋。", months: [12, 1, 2], season: "winter", days: 14, perRoom: 6_000, boost: { couple: 1.48, women: 1.4, inbound: 1.48 } },
-  { id: "meguri", name: "外湯めぐり周遊", icon: "🎫", blurb: "與周邊溫泉設施的周遊券。", days: 14, perRoom: 6_000, boost: { group: 1.4, senior: 1.32, inbound: 1.24 } },
-  { id: "joshi", name: "女子旅プラン", icon: "💐", blurb: "甜點、美肌湯與浴衣選擇。", days: 14, perRoom: 6_000, boost: { women: 1.64, couple: 1.16 } },
-  { id: "workation", name: "ワーケーション長期住宿", icon: "💻", blurb: "平日長住＋會議室使用。", days: 14, perRoom: 6_000, boost: { biz: 1.72 } },
-  { id: "bridal", name: "記念日・結婚紀念", icon: "💍", blurb: "紀念日蛋糕與貸切風呂。", days: 14, perRoom: 6_000, boost: { couple: 1.48, senior: 1.16 } },
+  { id: "sakura", name: "春の桜と湯", icon: "🌸", blurb: "賞櫻住宿套餐。", months: [3, 4], season: "spring", days: 14, perRoom: vScale(6_000), boost: { couple: 1.48, women: 1.48, senior: 1.32, family: 1.16 } },
+  { id: "hanabi", name: "夏の夜風呂・花火", icon: "🎆", blurb: "夏季夜間露天風呂與花火觀賞。", months: [7, 8], season: "summer", days: 14, perRoom: vScale(6_000), boost: { family: 1.48, couple: 1.4, inbound: 1.24 } },
+  { id: "koyo", name: "紅葉めぐり", icon: "🍁", blurb: "賞楓與會席料理。", months: [10, 11], season: "autumn", days: 14, perRoom: vScale(6_000), boost: { couple: 1.4, senior: 1.48, group: 1.32, inbound: 1.24 } },
+  { id: "yukimi", name: "雪見風呂", icon: "⛄", blurb: "雪景露天風呂與暖鍋。", months: [12, 1, 2], season: "winter", days: 14, perRoom: vScale(6_000), boost: { couple: 1.48, women: 1.4, inbound: 1.48 } },
+  { id: "meguri", name: "外湯めぐり周遊", icon: "🎫", blurb: "與周邊溫泉設施的周遊券。", days: 14, perRoom: vScale(6_000), boost: { group: 1.4, senior: 1.32, inbound: 1.24 } },
+  { id: "joshi", name: "女子旅プラン", icon: "💐", blurb: "甜點、美肌湯與浴衣選擇。", days: 14, perRoom: vScale(6_000), boost: { women: 1.64, couple: 1.16 } },
+  { id: "workation", name: "ワーケーション長期住宿", icon: "💻", blurb: "平日長住＋會議室使用。", days: 14, perRoom: vScale(6_000), boost: { biz: 1.72 } },
+  { id: "bridal", name: "記念日・結婚紀念", icon: "💍", blurb: "紀念日蛋糕與貸切風呂。", days: 14, perRoom: vScale(6_000), boost: { couple: 1.48, senior: 1.16 } },
 ];
 export const CAMP_BY_ID: Record<string, CampaignDef> = Object.fromEntries(CAMPAIGNS.map((c) => [c.id, c]));
 export const CAMP_COOLDOWN = 30;

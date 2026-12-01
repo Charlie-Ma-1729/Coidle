@@ -1,10 +1,11 @@
 // 廣告事業第三期：成長線（升階費、媒體技術樹）、每日／每週目標、成就、報表資料。純資料與純函式。
 // 設計見 docs/venture-ads.md 的 C、F 節。這個檔案歸「ads」那個子對話所有。
 import type { AdsDeep } from "./adsData";
+import { vScale } from "../economy";
 
 // ───────── 升階（花錢；媒體分與商場等級是門檻） ─────────
 /** 升到第 n 階的費用（第 1 階是開辦，不收） */
-export const STAGE_FEE: Record<number, number> = { 2: 1_200_000, 3: 3_200_000, 4: 7_200_000, 5: 16_000_000 };
+export const STAGE_FEE: Record<number, number> = { 2: vScale(1_200_000), 3: vScale(3_200_000), 4: vScale(7_200_000), 5: vScale(16_000_000) };
 export const MAX_STAGE = 5;
 
 // ───────── 媒體技術樹（12 項；成本從事業現金出，一次研發一項） ─────────
@@ -19,18 +20,18 @@ export interface AdTech {
   fx: string;
 }
 export const TECHS: AdTech[] = [
-  { id: "led_hi", name: "高亮度面板", icon: "☀️", cost: 500_000, days: 3, need: [], fx: "雨天、日照時戶外看板曝光多 6%（不超過原本）" },
-  { id: "cms", name: "內容管理系統", icon: "🗂️", cost: 800_000, days: 4, need: [], fx: "素材換版費 −20%" },
-  { id: "sensor", name: "觀眾計數感測器", icon: "📡", cost: 1_000_000, days: 5, need: ["cms"], fx: "曝光量測更準，曝光保證合約的 CPM 收入 +5%" },
-  { id: "privacy", name: "匿名人流分析", icon: "🔒", cost: 1_200_000, days: 6, need: ["sensor"], fx: "廣告主滿意度 +3" },
-  { id: "qr", name: "QR／NFC 互動", icon: "📲", cost: 900_000, days: 4, need: ["cms"], fx: "互動導覽機曝光 ×1.4" },
-  { id: "lowpower", name: "低功耗面板", icon: "🔋", cost: 1_000_000, days: 5, need: ["led_hi"], fx: "每面運轉成本 −20%" },
-  { id: "autodim", name: "自動調光與防眩光", icon: "🌗", cost: 800_000, days: 4, need: ["led_hi"], fx: "嫌吵點數 −15%" },
-  { id: "programmatic", name: "程序化廣告平台", icon: "🤖", cost: 2_000_000, days: 7, need: ["cms", "sensor"], fx: "剩餘聯播的單價從 35% 提到 50%" },
-  { id: "dco", name: "動態創意優化", icon: "🧪", cost: 1_800_000, days: 7, need: ["sensor"], fx: "素材品質 +0.08、疲勞累積 −15%" },
-  { id: "attrib", name: "轉換歸因分析", icon: "📈", cost: 1_500_000, days: 6, need: ["qr"], fx: "廣告主滿意度 +6" },
-  { id: "ar", name: "AR 體感看板", icon: "🕶️", cost: 2_500_000, days: 8, need: ["dco", "qr"], fx: "形象廣告收入 +12%" },
-  { id: "network", name: "聯播傳輸與計費協定", icon: "🛰️", cost: 3_000_000, days: 10, need: ["programmatic", "attrib"], fx: "解鎖看板聯播網（第六期）" },
+  { id: "led_hi", name: "高亮度面板", icon: "☀️", cost: vScale(500_000), days: 3, need: [], fx: "雨天、日照時戶外看板曝光多 6%（不超過原本）" },
+  { id: "cms", name: "內容管理系統", icon: "🗂️", cost: vScale(800_000), days: 4, need: [], fx: "素材換版費 −20%" },
+  { id: "sensor", name: "觀眾計數感測器", icon: "📡", cost: vScale(1_000_000), days: 5, need: ["cms"], fx: "曝光量測更準，曝光保證合約的 CPM 收入 +5%" },
+  { id: "privacy", name: "匿名人流分析", icon: "🔒", cost: vScale(1_200_000), days: 6, need: ["sensor"], fx: "廣告主滿意度 +3" },
+  { id: "qr", name: "QR／NFC 互動", icon: "📲", cost: vScale(900_000), days: 4, need: ["cms"], fx: "互動導覽機曝光 ×1.4" },
+  { id: "lowpower", name: "低功耗面板", icon: "🔋", cost: vScale(1_000_000), days: 5, need: ["led_hi"], fx: "每面運轉成本 −20%" },
+  { id: "autodim", name: "自動調光與防眩光", icon: "🌗", cost: vScale(800_000), days: 4, need: ["led_hi"], fx: "嫌吵點數 −15%" },
+  { id: "programmatic", name: "程序化廣告平台", icon: "🤖", cost: vScale(2_000_000), days: 7, need: ["cms", "sensor"], fx: "剩餘聯播的單價從 35% 提到 50%" },
+  { id: "dco", name: "動態創意優化", icon: "🧪", cost: vScale(1_800_000), days: 7, need: ["sensor"], fx: "素材品質 +0.08、疲勞累積 −15%" },
+  { id: "attrib", name: "轉換歸因分析", icon: "📈", cost: vScale(1_500_000), days: 6, need: ["qr"], fx: "廣告主滿意度 +6" },
+  { id: "ar", name: "AR 體感看板", icon: "🕶️", cost: vScale(2_500_000), days: 8, need: ["dco", "qr"], fx: "形象廣告收入 +12%" },
+  { id: "network", name: "聯播傳輸與計費協定", icon: "🛰️", cost: vScale(3_000_000), days: 10, need: ["programmatic", "attrib"], fx: "解鎖看板聯播網（第六期）" },
 ];
 export const TECH_BY_ID: Record<string, AdTech> = Object.fromEntries(TECHS.map((t) => [t.id, t]));
 export const hasTech = (a: AdsDeep | undefined, id: string): boolean => !!a?.tech?.includes(id);

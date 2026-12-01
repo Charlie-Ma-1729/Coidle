@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { vScale } from "../economy";
 import { capBid, energyDaily, eventPick, gridApply, hedgeClose, hedgeOpen, initEnergyDeep, localDeal, maintDo, researchStart, setDispatch, siteApply, unitBuild, type EnergyEnv } from "./energyCore";
 import { ACHIEVEMENTS, DAILY_GOALS, EVENTS, TECHS, capClear, dispatchableKw, localOf, wearOf } from "./energyExt";
 import type { EnergyDeep } from "./energyTypes";
@@ -36,7 +37,7 @@ describe("電力：研發", () => {
     x.e.tech!.rp = 10.5;
     const c0 = x.cashNow();
     expect(researchStart(x.e, x.env, { id: "r_scada" }, end)).toBeNull();
-    expect(c0 - x.cashNow()).toBeLessThan(7_000_000);
+    expect(c0 - x.cashNow()).toBeLessThan(vScale(7_000_000));
     expect(x.e.tech!.rp).toBeLessThan(10);
   });
   it("研發加成有上限（太陽能 ≤ +18%）", () => {
@@ -194,7 +195,7 @@ describe("電力：事件與補助", () => {
     x.e.sub = { pct: 0.2, left: 12_000_000, until: START + 100 };
     const c0 = x.cashNow();
     expect(unitBuild(x.e, x.env, { site: "s_koga", type: "solar", n: 2 }, START + 21)).toBeNull();
-    expect(c0 - x.cashNow()).toBeLessThan(2 * 4_000_000 * 0.3);
+    expect(c0 - x.cashNow()).toBeLessThan(vScale(2 * 4_000_000 * 0.3));
     expect(x.e.sub!.left).toBeLessThan(12_000_000);
   });
 });

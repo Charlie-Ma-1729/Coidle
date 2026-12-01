@@ -5,6 +5,7 @@ import { powerPrice } from "../ventureSpecs";
 import { SITE_BY_ID, brandOf } from "./energyPool";
 import { avgPublic30, extremeOf, sunIndex, u01 } from "./energyPrice";
 import { BALANCE, GEN_TYPES, type EnergyDay, type EnergyDeep, type EnergySite, type Fx, type GenType, type Hedge, type MonthAcc } from "./energyTypes";
+import { vScale } from "../economy";
 
 type Err = string | null;
 export interface ExtEnv {
@@ -28,12 +29,12 @@ export const EXT = {
   /** 磨耗：每日基準（×廠牌故障率）、對出力的影響、小修／大修／無人機的費用（每組）與停機天數 */
   wearDay: 0.003,
   wearOut: 0.15,
-  maint: { small: { cost: 15_000, down: 1, wear: 0.5, rank: 0 }, major: { cost: 60_000, down: 3, wear: 1, rank: 2 }, drone: { cost: 8_000, down: 0, wear: 0.25, rank: 0 } },
+  maint: { small: { cost: vScale(15_000), down: 1, wear: 0.5, rank: 0 }, major: { cost: vScale(60_000), down: 3, wear: 1, rank: 2 }, drone: { cost: vScale(8_000), down: 0, wear: 0.25, rank: 0 } },
   /** 地方關係 */
-  fundCost: 2_000_000,
-  fundDaily: 2_000,
-  hearingCost: 600_000,
-  plantCost: 400_000,
+  fundCost: vScale(2_000_000),
+  fundDaily: vScale(2_000),
+  hearingCost: vScale(600_000),
+  plantCost: vScale(400_000),
   localCool: 30,
   /** 避險 */
   hedgeSpread: 0.03,
@@ -47,7 +48,7 @@ export const EXT = {
   capPenalty: 3,
   /** 補助 */
   subPct: 0.2,
-  subCap: 12_000_000,
+  subCap: vScale(12_000_000),
   subWin: 0.35,
   subDays: 60,
 } as const;
@@ -63,18 +64,18 @@ export interface TechDef {
   pre?: string;
 }
 export const TECHS: TechDef[] = [
-  { id: "r_forecast", name: "日照風況預測系統", desc: "日前競標的不平衡費 −30%", cost: 6_000_000, days: 10, rank: 3 },
-  { id: "r_pv_eff", name: "高效率面板包", desc: "太陽能出力 +5%", cost: 8_000_000, days: 14, rank: 0 },
-  { id: "r_bifacial", name: "雙面板與追日架", desc: "太陽能出力 +6%", cost: 12_000_000, days: 20, rank: 0, pre: "r_pv_eff" },
-  { id: "r_bigblade", name: "大型葉片", desc: "風力出力 +8%", cost: 14_000_000, days: 20, rank: 2 },
-  { id: "r_scada", name: "遠端監視（SCADA）", desc: "運維費 −8%、磨耗速度 −25%", cost: 7_000_000, days: 12, rank: 0 },
-  { id: "r_drone", name: "無人機巡檢", desc: "運維費 −6%、解鎖無人機巡檢（不停機的維護）、冰雹損害機率 ×0.7", cost: 5_000_000, days: 8, rank: 0, pre: "r_scada" },
-  { id: "r_cell", name: "電池化學升級", desc: "蓄電循環劣化 −25%、往返效率 +3 點", cost: 15_000_000, days: 24, rank: 3 },
-  { id: "r_turbine", name: "小水力水車效率", desc: "小水力出力 +6%", cost: 9_000_000, days: 14, rank: 1 },
-  { id: "r_reinject", name: "地熱還原井", desc: "地熱出力 +4%、結垢事件機率 ×0.4", cost: 18_000_000, days: 28, rank: 5 },
+  { id: "r_forecast", name: "日照風況預測系統", desc: "日前競標的不平衡費 −30%", cost: vScale(6_000_000), days: 10, rank: 3 },
+  { id: "r_pv_eff", name: "高效率面板包", desc: "太陽能出力 +5%", cost: vScale(8_000_000), days: 14, rank: 0 },
+  { id: "r_bifacial", name: "雙面板與追日架", desc: "太陽能出力 +6%", cost: vScale(12_000_000), days: 20, rank: 0, pre: "r_pv_eff" },
+  { id: "r_bigblade", name: "大型葉片", desc: "風力出力 +8%", cost: vScale(14_000_000), days: 20, rank: 2 },
+  { id: "r_scada", name: "遠端監視（SCADA）", desc: "運維費 −8%、磨耗速度 −25%", cost: vScale(7_000_000), days: 12, rank: 0 },
+  { id: "r_drone", name: "無人機巡檢", desc: "運維費 −6%、解鎖無人機巡檢（不停機的維護）、冰雹損害機率 ×0.7", cost: vScale(5_000_000), days: 8, rank: 0, pre: "r_scada" },
+  { id: "r_cell", name: "電池化學升級", desc: "蓄電循環劣化 −25%、往返效率 +3 點", cost: vScale(15_000_000), days: 24, rank: 3 },
+  { id: "r_turbine", name: "小水力水車效率", desc: "小水力出力 +6%", cost: vScale(9_000_000), days: 14, rank: 1 },
+  { id: "r_reinject", name: "地熱還原井", desc: "地熱出力 +4%、結垢事件機率 ×0.4", cost: vScale(18_000_000), days: 28, rank: 5 },
 ];
 export const TECH_BY_ID: Record<string, TechDef> = Object.fromEntries(TECHS.map((t) => [t.id, t]));
-export const RP_VALUE = 200_000; // 1 點研發點折抵的研發費
+export const RP_VALUE = vScale(200_000); // 1 點研發點折抵的研發費
 
 const has = (e: EnergyDeep, id: string): boolean => e.tech?.done.includes(id) ?? false;
 /** 科技對各電源出力的倍率（總加成 ≤ +18%） */
@@ -473,7 +474,7 @@ export const EVENT_BY_ID: Record<string, EvDef> = Object.fromEntries(EVENTS.map(
 export const EVENT_DAYS = 2;
 
 function evCtx(e: EnergyDeep, env: ExtEnv, day: number, site?: EnergySite): EvCtx {
-  const D = Math.max(50_000, e.rev7 && e.rev7.length > 0 ? sum(e.rev7) / e.rev7.length : 0);
+  const D = Math.max(vScale(50_000), e.rev7 && e.rev7.length > 0 ? sum(e.rev7) / e.rev7.length : 0);
   return {
     e, env, day, D, site,
     roll: (tag) => u01(env.seed, day * 31 + hs(e.ev?.id ?? "x"), 0xe500 + tag),
@@ -541,8 +542,8 @@ const rated = (d: EnergyDay): boolean => d.cf > 0;
 export const DAILY_GOALS: GoalDef[] = [
   { id: 0, name: "今日容量因數 ≥ 22%", ok: (_e, d) => d.cf >= 0.22 },
   { id: 1, name: "今天零棄電", ok: (_e, d) => rated(d) && d.curtailed < 1 },
-  { id: 2, name: "蓄電淨利 ≥ ¥20,000", ok: (_e, d) => d.batteryNet >= 20_000, applies: (e) => hasBat(e) },
-  { id: 3, name: "日前競標不平衡費 < ¥3,000", ok: (_e, d) => Math.abs(d.rev?.imbalance ?? 0) < 3_000, applies: (e) => (e.bid?.share ?? 0) > 0 },
+  { id: 2, name: "蓄電淨利 ≥ ¥20,000", ok: (_e, d) => d.batteryNet >= vScale(20_000), applies: (e) => hasBat(e) },
+  { id: 3, name: "日前競標不平衡費 < ¥3,000", ok: (_e, d) => Math.abs(d.rev?.imbalance ?? 0) < vScale(3_000), applies: (e) => (e.bid?.share ?? 0) > 0 },
   { id: 4, name: "今日捕獲價 ≥ 當日均價", ok: (_e, d) => d.captureAvg >= d.spotAvg, applies: (e) => e.sites.some((s) => s.units.length > 0) },
   { id: 5, name: "所有場址磨耗低於 30%", ok: (e) => e.sites.length > 0 && e.sites.every((s) => wearOf(s) < 0.3) },
   { id: 6, name: "今天沒有場址停機", ok: (e, _d, day) => e.sites.length > 0 && e.sites.every((s) => !isDown(e, s, day)) },
@@ -625,7 +626,7 @@ function goalsDaily(e: EnergyDeep, env: ExtEnv, day: number, d: EnergyDay): void
     }
     const pool = WEEKLY_GOALS.filter((g) => !g.applies || g.applies(e)).map((g) => g.id);
     const ids = pickN(env.seed, wk + 1000, pool, 2);
-    e.weekly = { week: wk, ids, done: ids.map(() => false), acc: { gen: 0, rated: 0, rev: 0, cost: 0, hedgeAbs: 0, maint: 0, fault: 0, ppa: 0 } };
+    e.weekly = { week: wk, ids, done: ids.map(() => false), acc: { gen: 0, rated: 0, rev: 0, cost: vScale(0), hedgeAbs: 0, maint: 0, fault: 0, ppa: 0 } };
     if (e.cnt) {
       e.cnt.maintWeek = 0;
       e.cnt.faultWeek = 0;
@@ -657,7 +658,7 @@ function achDaily(e: EnergyDeep, env: ExtEnv, day: number, d: EnergyDay): void {
   cnt.hydroDays = hydroSites.length > 0 && hydroSites.every((s) => !isDown(e, s, day)) ? (cnt.hydroDays ?? 0) + 1 : 0;
   if (cnt.hydroDays >= 360) give("hydro360");
   if ((d.gen.geo ?? 0) > 0) give("geo");
-  if (d.batteryNet >= 50_000) give("peak");
+  if (d.batteryNet >= vScale(50_000)) give("peak");
   if ((e.contracts ?? []).filter((c) => c.start <= day && c.end > day).length >= 3) give("ppa3");
   // 避險：有避險運轉的日子累計，累計損益 ±5% 營收內
   if ((e.hedges ?? []).length > 0) {

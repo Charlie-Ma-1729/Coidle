@@ -26,7 +26,7 @@ export function ventureLab(input: MallState, days: number): LabResult {
   s.tick = end - n * DAY;
   if (s.meta) s.meta.startTick = Math.min(s.meta.startTick, s.tick);
   s.level = Math.max(s.level, 9);
-  s.funds = Math.max(s.funds, 3_000_000_000);
+  s.funds = Math.max(s.funds, 60_000_000_000);
   s.totalRevenue = Math.max(s.totalRevenue, GROUP_MIN_REVENUE + 1);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] ??= 0;
 
@@ -42,19 +42,19 @@ export function ventureLab(input: MallState, days: number): LabResult {
 
   if (!s.group) step({ type: "foundGroup", name: "實驗集團" });
   if (!s.group) return { state: input, notes: [...notes, "沒辦法設立集團，維持原狀"] };
-  if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "mall", to: "treasury", amount: 1_200_000_000 });
+  if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "mall", to: "treasury", amount: 24_000_000_000 });
   for (const kind of KINDS) {
     if (!(s.ventures as Record<string, GState> | undefined)?.[kind]) step({ type: "foundVenture", kind });
     if (!(s.ventures as Record<string, GState> | undefined)?.[kind]) continue;
-    if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "treasury", to: kind, amount: 250_000_000 });
+    if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "treasury", to: kind, amount: 5_000_000_000 });
     const assets = STARTER_ASSETS[kind];
     if (assets) step({ type: "ventureOps", kind, assets });
   }
   // 電力：直接給 rank 5 的資格（實驗室專用），布置多種電源的場址（太陽能、風力、小水力、生質、蓄電池、遠地的靜岡太陽能），讓各種畫面都有真實資料
   const energy = (s.ventures as Record<string, GState> | undefined)?.energy;
   if (energy) {
-    if (s.group?.treasury !== undefined) step({ type: "groupTransfer", from: "mall", to: "treasury", amount: 600_000_000 });
-    if (s.group?.treasury !== undefined) step({ type: "groupTransfer", from: "treasury", to: "energy", amount: 600_000_000 });
+    if (s.group?.treasury !== undefined) step({ type: "groupTransfer", from: "mall", to: "treasury", amount: 12_000_000_000 });
+    if (s.group?.treasury !== undefined) step({ type: "groupTransfer", from: "treasury", to: "energy", amount: 12_000_000_000 });
     const deepE = (s.ventures as Record<string, GState>).energy!.deep?.energy as { rank: number; rep: number } | undefined;
     if (deepE) {
       deepE.rank = 5;

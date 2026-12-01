@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, STARTER_QUESTS, type GState, type MallState } from "@coidle/shared";
+import { GROUP_MIN_REVENUE, STARTER_QUESTS, vScale, ALL_VENTURE_BY_KIND, type GState, type MallState } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
 import type { HotelDeep } from "../../shared/src/game/deep/hotelData";
 import { totalRooms } from "../../shared/src/game/deep/hotelRules";
@@ -8,12 +8,12 @@ import { totalRooms } from "../../shared/src/game/deep/hotelRules";
 
 const START = (Date.UTC(2027, 3, 1) - 9 * 3_600_000) / 300_000;
 const DAY = 288;
-const TRANSFER = 300_000_000;
+const TRANSFER = 3_600_000_000;
 const mk = (): MallState => {
   const s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
-  s.funds = 2_000_000_000;
+  s.funds = 100_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   return s;
 };
@@ -78,7 +78,7 @@ describe("hotel deep, phase 1", () => {
       const v = vOf(s);
       const h = hx(s);
       expect(h.escrow).toBeGreaterThanOrEqual(-0.5);
-      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + 18_000_000))).toBeLessThan(2);
+      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
     }
   });
 
@@ -112,7 +112,7 @@ describe("hotel deep, phase 1", () => {
     const s = opened();
     const before = vOf(s).cash!;
     const t = act(s, "build", { room: "tatami", n: 2 });
-    expect(before - vOf(t).cash!).toBe(Math.round(2_200_000 * 1.15 * 2));
+    expect(before - vOf(t).cash!).toBe(Math.round(vScale(2_200_000) * 1.15 * 2));
     expect(totalRooms(hx(t))).toBe(8);
     expect(vOf(t).assets.rooms).toBe(8);
     const broke = structuredClone(s);
@@ -124,7 +124,7 @@ describe("hotel deep, phase 1", () => {
     const s = opened();
     const t = act(s, "chooseSite", { site: "hakone" });
     expect(hx(t).site).toBe("hakone");
-    expect(vOf(s).cash! - vOf(t).cash!).toBe(Math.round(18_000_000 * 0.15 * 1.5));
+    expect(vOf(s).cash! - vOf(t).cash!).toBe(Math.round(vScale(18_000_000) * 0.15 * 1.5));
     const u = advanceTo(s, START + 20 * DAY);
     expect(fails(u, { type: "ventureAct", kind: "hotel", action: "chooseSite", args: { site: "gero" } })).toMatch(/不能換/);
   });
@@ -169,7 +169,7 @@ describe("hotel deep, phase 1", () => {
       s = advanceTo(s, START + i * DAY);
       const v = vOf(s);
       const h = hx(s);
-      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + 18_000_000))).toBeLessThan(2);
+      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
       if (h.ev) s = act(s, "resolveEvent", { option: "b" });
     }
     const h = hx(s);
@@ -243,7 +243,7 @@ describe("hotel deep, phase 1", () => {
         expect(h.prospects!["arima:0"]!.result!.flow).toBeGreaterThan(0);
       }
       const v = vOf(s);
-      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + 18_000_000))).toBeLessThan(2);
+      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
     }
     expect([...outcomes].some((x) => x === "done")).toBe(true); // 12 顆種子裡至少有一次成功
     // 外售：任何溫泉地都行，進 wells 並每日有收入
@@ -274,7 +274,7 @@ describe("hotel deep, phase 3", () => {
     const cash0 = vOf(s).cash ?? 0;
     s = act(s, "stageUp", {});
     expect(hx(s).up!.to).toBe(2);
-    expect(cash0 - (vOf(s).cash ?? 0)).toBe(3_000_000);
+    expect(cash0 - (vOf(s).cash ?? 0)).toBe(vScale(3_000_000));
     expect(hx(s).grade ?? 1).toBe(1);
     s = advanceTo(s, s.tick + 9 * DAY);
     expect(hx(s).grade).toBe(2);
@@ -300,7 +300,7 @@ describe("hotel deep, phase 3", () => {
     expect(fails(s, { type: "ventureAct", kind: "hotel", action: "startCampaign", args: { id: "hanabi" } })).toMatch(/月開始/);
     const cash0 = vOf(s).cash ?? 0;
     s = act(s, "startCampaign", { id: "sakura" });
-    expect(cash0 - (vOf(s).cash ?? 0)).toBe(6 * 6_000);
+    expect(cash0 - (vOf(s).cash ?? 0)).toBe(6 * vScale(6_000));
     expect(fails(s, { type: "ventureAct", kind: "hotel", action: "startCampaign", args: { id: "workation" } })).toMatch(/企劃槽已滿/);
     expect(hx(s).camp!.length).toBe(1);
   });
@@ -314,7 +314,7 @@ describe("hotel deep, phase 3", () => {
     expect(h.points!).toBeGreaterThanOrEqual(0);
     // 資金守恆不受目標點數影響
     const v = vOf(s);
-    expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + 18_000_000))).toBeLessThan(2);
+    expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
   });
 
   it("new events apply temporary demand or cancel modifiers and count toward achievements", () => {

@@ -2,6 +2,7 @@
 // 純資料與純函式，client 與 server 共用；廣告主一律引用世界登記簿的 entity id（名稱與介紹從登記簿讀）。
 // 所有數字是暫定值，用 server/src/bots/adssweep.ts 掃描調整（結論在 docs/venture-ads.md「平衡紀錄」）。
 
+import { vCap, vScale } from "../economy";
 export type AdsPlacementId =
   | "screens"
   | "elevator"
@@ -44,25 +45,28 @@ export interface AdsPlacement {
 }
 
 export const PLACEMENTS: AdsPlacement[] = [
-  { id: "screens", name: "天吊雙面屏", icon: "📺", cost: 1_800_000, viewRate: 0.38, cpm: 2900, noise: 0.5, opMult: 1, stage: 1, hint: "標準款（在上方的資產列買賣）" },
-  { id: "elevator", name: "電梯內屏", icon: "🛗", cost: 900_000, viewRate: 0.18, cpm: 4500, noise: 0.2, opMult: 0.6, stage: 1, hint: "受困式高注意、量少" },
-  { id: "foodcourt", name: "美食街桌面屏", icon: "🍜", cost: 1_400_000, viewRate: 0.3, cpm: 3200, noise: 0.4, opMult: 0.8, stage: 1, hint: "餐飲導客轉換高" },
-  { id: "escalator", name: "電扶梯側板屏", icon: "🪜", cost: 2_200_000, viewRate: 0.45, cpm: 2800, noise: 0.6, opMult: 1.1, stage: 2, hint: "通勤與家庭" },
-  { id: "parking", name: "停車場入口屏", icon: "🅿️", cost: 1_600_000, viewRate: 0.22, cpm: 2600, noise: 0.3, opMult: 0.8, stage: 2, outdoor: true, hint: "開車的家庭與在地客" },
-  { id: "directory", name: "樓層導覽牌", icon: "🧭", cost: 1_000_000, viewRate: 0.35, cpm: 3000, noise: 0.3, opMult: 0.7, stage: 2, hint: "租戶友善" },
-  { id: "restroom", name: "洗手間鏡面屏", icon: "🪞", cost: 700_000, viewRate: 0.2, cpm: 4000, noise: 0.1, opMult: 0.6, stage: 3, hint: "高注意；酒類與金融不想上" },
-  { id: "kiosk", name: "互動導覽機", icon: "🕹️", cost: 2_400_000, viewRate: 0.12, cpm: 5500, noise: 0.2, opMult: 0.9, stage: 3, hint: "要靠 QR／NFC 互動技術才划算（第三期）" },
-  { id: "entrance", name: "入口大型 LED 牆", icon: "🏙️", cost: 4_500_000, viewRate: 0.7, cpm: 3400, noise: 1.5, opMult: 1.6, stage: 4, outdoor: true, hint: "形象向；落雨曝光較低" },
-  { id: "atrium", name: "中庭巨幕", icon: "🎞️", cost: 6_000_000, viewRate: 0.55, cpm: 3800, noise: 2, opMult: 1.6, stage: 4, hint: "活動直播檔；陳情風險高" },
-  { id: "arcade", name: "老街拱廊看板", icon: "🏮", cost: 2_800_000, viewRate: 0.4, cpm: 3000, noise: 0.8, opMult: 1.1, stage: 5, outdoor: true, hint: "昭和復古風，需要屋外廣告物許可" },
-  { id: "railcar", name: "車廂看板", icon: "🚃", cost: 1_200_000, viewRate: 0.35, cpm: 2600, noise: 0, opMult: 0.8, stage: 3, hint: "跟同集團的私鐵租車廂吊環與車門上方版位：曝光吃私鐵載客量，每面每天付鐵路租金；沒有私鐵（或沒通車）就沒有曝光" },
-  { id: "street", name: "街頭屋外巨幕", icon: "🌆", cost: 8_000_000, viewRate: 0.5, cpm: 2200, noise: 3, opMult: 1.6, stage: 5, outdoor: true, hint: "吃路人流量，不吃商場客組；風險最高" },
+  { id: "screens", name: "天吊雙面屏", icon: "📺", cost: vScale(1_800_000), viewRate: 0.38, cpm: vScale(2900), noise: 0.5, opMult: 1, stage: 1, hint: "標準款（在上方的資產列買賣）" },
+  { id: "elevator", name: "電梯內屏", icon: "🛗", cost: vScale(900_000), viewRate: 0.18, cpm: vScale(4500), noise: 0.2, opMult: 0.6, stage: 1, hint: "受困式高注意、量少" },
+  { id: "foodcourt", name: "美食街桌面屏", icon: "🍜", cost: vScale(1_400_000), viewRate: 0.3, cpm: vScale(3200), noise: 0.4, opMult: 0.8, stage: 1, hint: "餐飲導客轉換高" },
+  { id: "escalator", name: "電扶梯側板屏", icon: "🪜", cost: vScale(2_200_000), viewRate: 0.45, cpm: vScale(2800), noise: 0.6, opMult: 1.1, stage: 2, hint: "通勤與家庭" },
+  { id: "parking", name: "停車場入口屏", icon: "🅿️", cost: vScale(1_600_000), viewRate: 0.22, cpm: vScale(2600), noise: 0.3, opMult: 0.8, stage: 2, outdoor: true, hint: "開車的家庭與在地客" },
+  { id: "directory", name: "樓層導覽牌", icon: "🧭", cost: vScale(1_000_000), viewRate: 0.35, cpm: vScale(3000), noise: 0.3, opMult: 0.7, stage: 2, hint: "租戶友善" },
+  { id: "restroom", name: "洗手間鏡面屏", icon: "🪞", cost: vScale(700_000), viewRate: 0.2, cpm: vScale(4000), noise: 0.1, opMult: 0.6, stage: 3, hint: "高注意；酒類與金融不想上" },
+  { id: "kiosk", name: "互動導覽機", icon: "🕹️", cost: vScale(2_400_000), viewRate: 0.12, cpm: vScale(5500), noise: 0.2, opMult: 0.9, stage: 3, hint: "要靠 QR／NFC 互動技術才划算（第三期）" },
+  { id: "entrance", name: "入口大型 LED 牆", icon: "🏙️", cost: vScale(4_500_000), viewRate: 0.7, cpm: vScale(3400), noise: 1.5, opMult: 1.6, stage: 4, outdoor: true, hint: "形象向；落雨曝光較低" },
+  { id: "atrium", name: "中庭巨幕", icon: "🎞️", cost: vScale(6_000_000), viewRate: 0.55, cpm: vScale(3800), noise: 2, opMult: 1.6, stage: 4, hint: "活動直播檔；陳情風險高" },
+  { id: "arcade", name: "老街拱廊看板", icon: "🏮", cost: vScale(2_800_000), viewRate: 0.4, cpm: vScale(3000), noise: 0.8, opMult: 1.1, stage: 5, outdoor: true, hint: "昭和復古風，需要屋外廣告物許可" },
+  { id: "railcar", name: "車廂看板", icon: "🚃", cost: vScale(1_200_000), viewRate: 0.35, cpm: vScale(2600), noise: 0, opMult: 0.8, stage: 3, hint: "跟同集團的私鐵租車廂吊環與車門上方版位：曝光吃私鐵載客量，每面每天付鐵路租金；沒有私鐵（或沒通車）就沒有曝光" },
+  { id: "street", name: "街頭屋外巨幕", icon: "🌆", cost: vScale(8_000_000), viewRate: 0.5, cpm: vScale(2200), noise: 3, opMult: 1.6, stage: 5, outdoor: true, hint: "吃路人流量，不吃商場客組；風險最高" },
 ];
 export const PLACEMENT_BY_ID: Record<string, AdsPlacement> = Object.fromEntries(PLACEMENTS.map((p) => [p.id, p]));
 export const isPlacementId = (id: string): id is AdsPlacementId => Object.hasOwn(PLACEMENT_BY_ID, id);
 
 /** 商場等級 → 各種版位最多幾面（screens 用 ventureSpecs 的公式，這裡不管） */
 export function placementMax(id: AdsPlacementId, level: number): number {
+  return vCap(placementMaxBase(id, level));
+}
+function placementMaxBase(id: AdsPlacementId, level: number): number {
   const L = Math.max(0, level - 4);
   switch (id) {
     case "screens":
@@ -152,35 +156,35 @@ const A = (entity: string, industry: string, tier: AdTier, budget: [number, numb
 });
 
 export const ADVERTISERS: AdvertiserRole[] = [
-  A("g:asagiri_foods", "food", "regional", [40_000, 90_000], 0.3, ["traffic", "promo"], ["family", "local"], { months: { 12: 1.2 }, likes: ["foodcourt", "screens"] }),
-  A("g:seiryu_beverage", "food", "regional", [50_000, 110_000], 0.4, ["promo", "awareness"], ["student", "commuter", "tourist"], { months: { 7: 1.25, 8: 1.2 } }),
-  A("co:kohaku_beer", "alcohol", "national", [70_000, 160_000], 0.6, ["awareness", "promo"], ["couple", "commuter"], { reg: ["alcohol"], scandalRisk: 3, months: { 12: 1.25 } }),
-  A("co:komachi_izakaya", "alcohol", "regional", [20_000, 45_000], 0.4, ["traffic", "promo"], ["couple", "commuter"], { reg: ["alcohol"] }),
-  A("g:shokutakutei", "food", "regional", [40_000, 90_000], 0.35, ["traffic", "promo"], ["family", "local"], { likes: ["foodcourt", "escalator"] }),
-  A("g:hinata_retail", "retail", "regional", [50_000, 110_000], 0.4, ["promo", "traffic"], ["local", "family"], { months: { 12: 1.2, 1: 1.1 } }),
-  A("g:hakuen_dept", "retail", "regional", [60_000, 140_000], 0.6, ["event", "awareness"], ["couple", "tourist", "local"], { months: { 12: 1.3, 3: 1.1 }, likes: ["entrance", "atrium"] }),
-  A("g:midori_drug", "health", "national", [70_000, 150_000], 0.3, ["promo", "traffic"], ["local", "family", "student"], { reg: ["yakki", "keihyo"], scandalRisk: 3, months: { 3: 1.2, 4: 1.2 } }),
-  A("g:shirasagi_pharma", "health", "national", [70_000, 150_000], 0.3, ["awareness"], ["local", "commuter"], { reg: ["yakki"], scandalRisk: 3 }),
-  A("g:kasumi_life", "finance", "national", [90_000, 200_000], 0.6, ["awareness"], ["local", "commuter"], { reg: ["finance"], months: { 4: 1.15 } }),
-  A("g:tokiwa_fin", "finance", "national", [80_000, 180_000], 0.7, ["awareness", "launch"], ["commuter", "local"], { reg: ["finance"], months: { 12: 1.2, 4: 1.2 } }),
-  A("g:kodama_securities", "finance", "regional", [30_000, 80_000], 0.9, ["awareness", "launch"], ["commuter", "student"], { reg: ["finance"] }),
-  A("g:kagaribi_pay", "tech", "national", [70_000, 160_000], 0.5, ["promo", "launch"], ["student", "commuter", "tourist"], { reg: ["keihyo"], likes: ["kiosk", "screens"] }),
-  A("g:tsubame_tel", "tech", "national", [100_000, 230_000], 0.5, ["launch", "promo"], ["student", "commuter"], { reg: ["keihyo"], months: { 3: 1.3, 9: 1.25 } }),
-  A("g:shinano_motors", "auto", "national", [150_000, 320_000], 0.85, ["awareness", "launch"], ["family", "couple"], { likes: ["entrance", "atrium"], months: { 3: 1.2 } }),
-  A("g:aoba_estate", "estate", "regional", [40_000, 100_000], 0.6, ["awareness", "launch"], ["family", "local"], { reg: ["realestate"], months: { 3: 1.25, 4: 1.15 } }),
-  A("g:hayate_logi", "logistics", "regional", [40_000, 90_000], 0.4, ["awareness"], ["commuter", "local"]),
-  A("g:mizuho_energy", "energy", "national", [60_000, 140_000], 0.3, ["awareness", "event"], ["local", "family"], { months: { 1: 1.2, 7: 1.2, 8: 1.2 } }),
-  A("g:hikari_renewable", "energy", "regional", [40_000, 100_000], 0.4, ["awareness", "launch"], ["local", "student"]),
-  A("g:momiji_hotels", "travel", "regional", [50_000, 120_000], 0.5, ["promo", "awareness"], ["tourist", "couple"], { months: { 4: 1.15, 7: 1.25, 12: 1.2 } }),
-  A("g:yamato_travel", "travel", "regional", [50_000, 120_000], 0.5, ["promo"], ["tourist", "family", "couple"], { months: { 4: 1.2, 7: 1.3, 12: 1.2 } }),
-  A("g:hokurei_rail", "travel", "regional", [60_000, 140_000], 0.4, ["awareness", "event"], ["commuter", "tourist"]),
-  A("g:hoshikuzu_games", "entertainment", "national", [60_000, 150_000], 0.5, ["launch", "event"], ["student", "couple"], { reg: ["keihyo"], likes: ["kiosk", "atrium"] }),
-  A("g:hoshino_ent", "entertainment", "national", [60_000, 150_000], 0.5, ["launch", "event"], ["couple", "student", "tourist"], { months: { 5: 1.2, 8: 1.2, 12: 1.2 } }),
-  A("g:akebono_comics", "entertainment", "regional", [30_000, 70_000], 0.4, ["launch", "promo"], ["student", "couple"]),
-  A("g:manabiya_edu", "edu", "regional", [30_000, 70_000], 0.3, ["awareness", "traffic"], ["student", "family"], { months: { 1: 1.25, 4: 1.3 } }),
-  A("g:kyowa_staff", "edu", "regional", [25_000, 60_000], 0.5, ["traffic"], ["commuter", "student"], { months: { 4: 1.3 } }),
-  A("co:ginrei_pets", "local", "local", [10_000, 30_000], 0.3, ["traffic", "promo"], ["family", "local"], { likes: ["foodcourt", "directory"] }),
-  A("co:manyo_tea", "local", "local", [5_000, 15_000], 0.2, ["traffic", "promo"], ["tourist", "local"], { likes: ["arcade", "directory"] }),
+  A("g:asagiri_foods", "food", "regional", [vScale(40_000), vScale(90_000)], 0.3, ["traffic", "promo"], ["family", "local"], { months: { 12: 1.2 }, likes: ["foodcourt", "screens"] }),
+  A("g:seiryu_beverage", "food", "regional", [vScale(50_000), vScale(110_000)], 0.4, ["promo", "awareness"], ["student", "commuter", "tourist"], { months: { 7: 1.25, 8: 1.2 } }),
+  A("co:kohaku_beer", "alcohol", "national", [vScale(70_000), vScale(160_000)], 0.6, ["awareness", "promo"], ["couple", "commuter"], { reg: ["alcohol"], scandalRisk: 3, months: { 12: 1.25 } }),
+  A("co:komachi_izakaya", "alcohol", "regional", [vScale(20_000), vScale(45_000)], 0.4, ["traffic", "promo"], ["couple", "commuter"], { reg: ["alcohol"] }),
+  A("g:shokutakutei", "food", "regional", [vScale(40_000), vScale(90_000)], 0.35, ["traffic", "promo"], ["family", "local"], { likes: ["foodcourt", "escalator"] }),
+  A("g:hinata_retail", "retail", "regional", [vScale(50_000), vScale(110_000)], 0.4, ["promo", "traffic"], ["local", "family"], { months: { 12: 1.2, 1: 1.1 } }),
+  A("g:hakuen_dept", "retail", "regional", [vScale(60_000), vScale(140_000)], 0.6, ["event", "awareness"], ["couple", "tourist", "local"], { months: { 12: 1.3, 3: 1.1 }, likes: ["entrance", "atrium"] }),
+  A("g:midori_drug", "health", "national", [vScale(70_000), vScale(150_000)], 0.3, ["promo", "traffic"], ["local", "family", "student"], { reg: ["yakki", "keihyo"], scandalRisk: 3, months: { 3: 1.2, 4: 1.2 } }),
+  A("g:shirasagi_pharma", "health", "national", [vScale(70_000), vScale(150_000)], 0.3, ["awareness"], ["local", "commuter"], { reg: ["yakki"], scandalRisk: 3 }),
+  A("g:kasumi_life", "finance", "national", [vScale(90_000), vScale(200_000)], 0.6, ["awareness"], ["local", "commuter"], { reg: ["finance"], months: { 4: 1.15 } }),
+  A("g:tokiwa_fin", "finance", "national", [vScale(80_000), vScale(180_000)], 0.7, ["awareness", "launch"], ["commuter", "local"], { reg: ["finance"], months: { 12: 1.2, 4: 1.2 } }),
+  A("g:kodama_securities", "finance", "regional", [vScale(30_000), vScale(80_000)], 0.9, ["awareness", "launch"], ["commuter", "student"], { reg: ["finance"] }),
+  A("g:kagaribi_pay", "tech", "national", [vScale(70_000), vScale(160_000)], 0.5, ["promo", "launch"], ["student", "commuter", "tourist"], { reg: ["keihyo"], likes: ["kiosk", "screens"] }),
+  A("g:tsubame_tel", "tech", "national", [vScale(100_000), vScale(230_000)], 0.5, ["launch", "promo"], ["student", "commuter"], { reg: ["keihyo"], months: { 3: 1.3, 9: 1.25 } }),
+  A("g:shinano_motors", "auto", "national", [vScale(150_000), vScale(320_000)], 0.85, ["awareness", "launch"], ["family", "couple"], { likes: ["entrance", "atrium"], months: { 3: 1.2 } }),
+  A("g:aoba_estate", "estate", "regional", [vScale(40_000), vScale(100_000)], 0.6, ["awareness", "launch"], ["family", "local"], { reg: ["realestate"], months: { 3: 1.25, 4: 1.15 } }),
+  A("g:hayate_logi", "logistics", "regional", [vScale(40_000), vScale(90_000)], 0.4, ["awareness"], ["commuter", "local"]),
+  A("g:mizuho_energy", "energy", "national", [vScale(60_000), vScale(140_000)], 0.3, ["awareness", "event"], ["local", "family"], { months: { 1: 1.2, 7: 1.2, 8: 1.2 } }),
+  A("g:hikari_renewable", "energy", "regional", [vScale(40_000), vScale(100_000)], 0.4, ["awareness", "launch"], ["local", "student"]),
+  A("g:momiji_hotels", "travel", "regional", [vScale(50_000), vScale(120_000)], 0.5, ["promo", "awareness"], ["tourist", "couple"], { months: { 4: 1.15, 7: 1.25, 12: 1.2 } }),
+  A("g:yamato_travel", "travel", "regional", [vScale(50_000), vScale(120_000)], 0.5, ["promo"], ["tourist", "family", "couple"], { months: { 4: 1.2, 7: 1.3, 12: 1.2 } }),
+  A("g:hokurei_rail", "travel", "regional", [vScale(60_000), vScale(140_000)], 0.4, ["awareness", "event"], ["commuter", "tourist"]),
+  A("g:hoshikuzu_games", "entertainment", "national", [vScale(60_000), vScale(150_000)], 0.5, ["launch", "event"], ["student", "couple"], { reg: ["keihyo"], likes: ["kiosk", "atrium"] }),
+  A("g:hoshino_ent", "entertainment", "national", [vScale(60_000), vScale(150_000)], 0.5, ["launch", "event"], ["couple", "student", "tourist"], { months: { 5: 1.2, 8: 1.2, 12: 1.2 } }),
+  A("g:akebono_comics", "entertainment", "regional", [vScale(30_000), vScale(70_000)], 0.4, ["launch", "promo"], ["student", "couple"]),
+  A("g:manabiya_edu", "edu", "regional", [vScale(30_000), vScale(70_000)], 0.3, ["awareness", "traffic"], ["student", "family"], { months: { 1: 1.25, 4: 1.3 } }),
+  A("g:kyowa_staff", "edu", "regional", [vScale(25_000), vScale(60_000)], 0.5, ["traffic"], ["commuter", "student"], { months: { 4: 1.3 } }),
+  A("co:ginrei_pets", "local", "local", [vScale(10_000), vScale(30_000)], 0.3, ["traffic", "promo"], ["family", "local"], { likes: ["foodcourt", "directory"] }),
+  A("co:manyo_tea", "local", "local", [vScale(5_000), vScale(15_000)], 0.2, ["traffic", "promo"], ["tourist", "local"], { likes: ["arcade", "directory"] }),
 ];
 export const ADVERTISER_BY_ENTITY: Record<string, AdvertiserRole> = Object.fromEntries(ADVERTISERS.map((a) => [a.entity, a]));
 
@@ -200,17 +204,17 @@ export const OBJECTIVE_PLACEMENTS: Record<AdObjective, Partial<Record<AdsPlaceme
 // ───────── 暫定參數（掃描旋鈕） ─────────
 export const ADS_TUNE = {
   /** 每面運轉成本 ¥/天（× 版位 opMult） */
-  opCost: 5000,
+  opCost: vScale(5000),
   /** 全部版位基準 CPM 的倍率（掃描旋鈕） */
   cpmScale: 1.5,
-  studioCost: 30_000,
+  studioCost: vScale(30_000),
   /** 每個來客組平均幾個人 */
   peoplePerGroup: 2.3,
   /** 麻痺：每位來客看到的廣告數超過 F0 開始遞減 */
   f0: 7,
   /** 街頭巨幕的路人流量 */
-  passerBase: 2500,
-  passerPerShop: 120,
+  passerBase: vCap(2500),
+  passerPerShop: vCap(120),
   /** 候選案上限與過期天數 */
   leadMax: 5,
   leadDays: 6,
@@ -405,25 +409,25 @@ export interface CreativeKind {
   hint: string;
 }
 export const CREATIVES: CreativeKind[] = [
-  { id: "poster", name: "靜態海報", cost: 60_000, studioDays: 1, q: [0.8, 1.0], fatigue: 1.5, reg: 1, stage: 1, hint: "便宜，但很快看膩" },
-  { id: "anim15", name: "15 秒動畫", cost: 180_000, studioDays: 2, q: [0.9, 1.1], fatigue: 1, reg: 1, stage: 1, hint: "標準款" },
-  { id: "video30", name: "30 秒影片", cost: 420_000, studioDays: 4, q: [1.0, 1.2], fatigue: 0.8, reg: 1.1, stage: 2, hint: "品質高、耐看，製作久" },
-  { id: "seasonal", name: "季節限定動畫", cost: 260_000, studioDays: 3, q: [0.95, 1.15], fatigue: 0.9, reg: 1, stage: 1, hint: "應景、不易疲勞" },
-  { id: "qr", name: "QR 優惠券", cost: 150_000, studioDays: 2, q: [0.9, 1.1], fatigue: 1.1, reg: 1.2, stage: 2, hint: "導客型廣告主喜歡" },
-  { id: "flash", name: "快閃限定檔", cost: 120_000, studioDays: 1, q: [0.85, 1.05], fatigue: 1.3, reg: 1, stage: 1, hint: "做得快" },
-  { id: "retro", name: "老街復古風圖像", cost: 200_000, studioDays: 3, q: [0.95, 1.15], fatigue: 0.8, reg: 0.9, stage: 2, hint: "和昭和老街很搭，不易疲勞" },
-  { id: "interactive", name: "互動遊戲", cost: 520_000, studioDays: 5, q: [1.0, 1.25], fatigue: 0.6, reg: 1.3, stage: 3, hint: "最耐看，但製作貴又久" },
-  { id: "ar", name: "AR 體感", cost: 900_000, studioDays: 7, q: [1.1, 1.3], fatigue: 0.5, reg: 1.2, stage: 4, hint: "形象旗艦" },
-  { id: "product", name: "商品實拍", cost: 220_000, studioDays: 3, q: [0.95, 1.15], fatigue: 1, reg: 1.1, stage: 1, hint: "食品、餐飲最有感" },
-  { id: "talent", name: "藝人代言", cost: 700_000, studioDays: 6, q: [1.05, 1.3], fatigue: 0.7, reg: 1.4, stage: 3, hint: "貴、風險高、效果好" },
-  { id: "psa", name: "公益訊息", cost: 40_000, studioDays: 1, q: [0.9, 1.0], fatigue: 0.8, reg: 0.3, stage: 1, hint: "幾乎不會違規" },
+  { id: "poster", name: "靜態海報", cost: vScale(60_000), studioDays: 1, q: [0.8, 1.0], fatigue: 1.5, reg: 1, stage: 1, hint: "便宜，但很快看膩" },
+  { id: "anim15", name: "15 秒動畫", cost: vScale(180_000), studioDays: 2, q: [0.9, 1.1], fatigue: 1, reg: 1, stage: 1, hint: "標準款" },
+  { id: "video30", name: "30 秒影片", cost: vScale(420_000), studioDays: 4, q: [1.0, 1.2], fatigue: 0.8, reg: 1.1, stage: 2, hint: "品質高、耐看，製作久" },
+  { id: "seasonal", name: "季節限定動畫", cost: vScale(260_000), studioDays: 3, q: [0.95, 1.15], fatigue: 0.9, reg: 1, stage: 1, hint: "應景、不易疲勞" },
+  { id: "qr", name: "QR 優惠券", cost: vScale(150_000), studioDays: 2, q: [0.9, 1.1], fatigue: 1.1, reg: 1.2, stage: 2, hint: "導客型廣告主喜歡" },
+  { id: "flash", name: "快閃限定檔", cost: vScale(120_000), studioDays: 1, q: [0.85, 1.05], fatigue: 1.3, reg: 1, stage: 1, hint: "做得快" },
+  { id: "retro", name: "老街復古風圖像", cost: vScale(200_000), studioDays: 3, q: [0.95, 1.15], fatigue: 0.8, reg: 0.9, stage: 2, hint: "和昭和老街很搭，不易疲勞" },
+  { id: "interactive", name: "互動遊戲", cost: vScale(520_000), studioDays: 5, q: [1.0, 1.25], fatigue: 0.6, reg: 1.3, stage: 3, hint: "最耐看，但製作貴又久" },
+  { id: "ar", name: "AR 體感", cost: vScale(900_000), studioDays: 7, q: [1.1, 1.3], fatigue: 0.5, reg: 1.2, stage: 4, hint: "形象旗艦" },
+  { id: "product", name: "商品實拍", cost: vScale(220_000), studioDays: 3, q: [0.95, 1.15], fatigue: 1, reg: 1.1, stage: 1, hint: "食品、餐飲最有感" },
+  { id: "talent", name: "藝人代言", cost: vScale(700_000), studioDays: 6, q: [1.05, 1.3], fatigue: 0.7, reg: 1.4, stage: 3, hint: "貴、風險高、效果好" },
+  { id: "psa", name: "公益訊息", cost: vScale(40_000), studioDays: 1, q: [0.9, 1.0], fatigue: 0.8, reg: 0.3, stage: 1, hint: "幾乎不會違規" },
 ];
 export const CREATIVE_BY_ID: Record<string, CreativeKind> = Object.fromEntries(CREATIVES.map((c) => [c.id, c]));
 
 export const REVIEWS: Record<ReviewLevel, { name: string; cost: number; days: number; catch: number }> = {
-  none: { name: "不審稿", cost: 0, days: 0, catch: 0 },
-  basic: { name: "法務掃描", cost: 25_000, days: 1, catch: 0.7 },
-  strict: { name: "外部律師", cost: 120_000, days: 2, catch: 0.95 },
+  none: { name: "不審稿", cost: vScale(0), days: 0, catch: 0 },
+  basic: { name: "法務掃描", cost: vScale(25_000), days: 1, catch: 0.7 },
+  strict: { name: "外部律師", cost: vScale(120_000), days: 2, catch: 0.95 },
 };
 /** 違規相關標籤 → 事件 id */
 export const REG_EVENT: Record<RegTag, string> = { keihyo: "keihyo", yakki: "yakki", alcohol: "alcohol", finance: "finance", realestate: "keihyo" };

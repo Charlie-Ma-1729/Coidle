@@ -126,7 +126,7 @@ for (let seed = 1; seed <= seeds; seed++) {
   for (const st of STRATS.filter((x) => !process.env.ONLY || process.env.ONLY.split(",").includes(x.name))) {
     let s = structuredClone(base);
     s.level = Math.max(s.level, 8);
-    s.funds = Math.max(s.funds, 3_000_000_000);
+    s.funds = Math.max(s.funds, 36_000_000_000);
     s.totalRevenue = Math.max(s.totalRevenue, GROUP_MIN_REVENUE + 1);
     s = tryApply(s, { type: "foundGroup", name: "掃描集團" });
     s = tryApply(s, { type: "foundVenture", kind: "ads" });
@@ -134,13 +134,13 @@ for (let seed = 1; seed <= seeds; seed++) {
       console.log(`${st.name}: 開辦失敗`);
       continue;
     }
-    s = tryApply(s, { type: "groupTransfer", from: "mall", to: "ads", amount: 800_000_000 });
+    s = tryApply(s, { type: "groupTransfer", from: "mall", to: "ads", amount: 9_600_000_000 });
     if (st.rail) {
       s = tryApply(s, { type: "foundVenture", kind: "rail" });
       const rv = (s.ventures as Record<string, GState>).rail!;
       rv.assets = { tracks: 4, stations: 5, trains: 6 };
       rv.deep = { rail: { line: "umikaze", segs: 4, nodes: ["umikaze.0", "umikaze.1", "umikaze.2", "umikaze.3", "umikaze.4"], service: 2, contract: 0, queue: [] } };
-      rv.cash = 100_000_000;
+      rv.cash = 1_200_000_000;
     }
     for (let d = 0; d < days; d++) {
       s = policy(s, st);

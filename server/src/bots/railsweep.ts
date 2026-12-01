@@ -3,7 +3,7 @@
 // 看的是：(1) 各種規模／班次／票價的一年淨利與回收天數——要「各組合報酬接近、沒有必選」，線拉太長邊際遞減；
 //         (2) 站前導流契約：協力費 vs 商場多賺的（客流 +x% × 日營收 × 淨利率），不能是必簽；
 //         (3) 班次密度太高／太低都不佔便宜。
-import { RAIL, RAIL_LINES, SPECS, summarizeWeatherDay, weatherAt, type GCtx, type GState, type WeatherKind } from "@coidle/shared";
+import { RAIL, RAIL_LINES, VENTURE, SPECS, summarizeWeatherDay, weatherAt, type GCtx, type GState, type WeatherKind } from "@coidle/shared";
 
 const shops = Number(process.argv[2] ?? 20);
 const level = Number(process.argv[3] ?? 9);
@@ -33,7 +33,7 @@ interface Row {
 
 function run(tracks: number, stations: number, trains: number, service: 1 | 2 | 3, contract: 0 | 1 | 2, fare: number, focus: string): Row {
   const v: GState = { since: 0, assets: { tracks, stations, trains }, prices: { fare }, xp: {}, hist: [], profit: 0, deep: { rail: { service, contract } }, ...(focus === "none" ? {} : { focus }) };
-  const upfront = spec.cost + tracks * 6e6 + stations * 3e6 + trains * 5e6;
+  const upfront = spec.cost + (tracks * 6e6 + stations * 3e6 + trains * 5e6) * VENTURE.scale;
   let year = 0;
   let cum = -upfront;
   let payback = -1;
@@ -83,7 +83,7 @@ for (const l of RAIL_LINES) {
   const segs = Math.min(4, l.nodes.length - 1);
   const trains = Math.max(1, Math.round(segs * 1.5));
   const v: GState = { since: 0, assets: { tracks: segs, stations: segs + 1, trains }, prices: { fare: 1 }, xp: {}, hist: [], profit: 0, deep: { rail: { line: l.id, segs, nodes: Array.from({ length: segs + 1 }, (_, i) => `${l.id}.${i}`), service: 2, contract: 0 } } };
-  const upfront = spec.cost + l.license + segs * 6e6 + (segs + 1) * 3e6 + trains * 5e6;
+  const upfront = spec.cost + l.license + (segs * 6e6 + (segs + 1) * 3e6 + trains * 5e6) * VENTURE.scale;
   let year = 0;
   let cum = -upfront;
   let payback = -1;

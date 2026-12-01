@@ -3,6 +3,7 @@
 // 第一版：發案方是政府（虛構部局）；對手是 NPC 集團（不標示是 NPC）；玩家集團之間不互搶（之後再做）。
 // 事業出面投標、集團背書（保證金從事業自己的現金出）；標案收入是系統發放的獲利，有上限。
 import { entitiesOfKind } from "../world/entities";
+import { vScale } from "../economy";
 
 export type TenderGrade = "A" | "B" | "C" | "D";
 export type TenderSize = "S" | "M" | "L";
@@ -80,7 +81,7 @@ export interface TenderType {
   issuers?: string[];
 }
 
-const SIZE_DAILY: Record<TenderSize, [number, number]> = { S: [20_000, 60_000], M: [60_000, 180_000], L: [180_000, 500_000] };
+const SIZE_DAILY: Record<TenderSize, [number, number]> = { S: [vScale(20_000), vScale(60_000)], M: [vScale(60_000), vScale(180_000)], L: [vScale(180_000), vScale(500_000)] };
 const t = (kind: string, id: string, title: string, size: TenderSize, period: [number, number], minGrade: TenderGrade, issuers?: string[]): TenderType => ({
   id: `${kind}:${id}`,
   kind,

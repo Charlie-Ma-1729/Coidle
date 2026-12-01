@@ -33,7 +33,7 @@ const mk = (): MallState => {
   const s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
-  s.funds = 2_000_000_000;
+  s.funds = 200_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   return s;
 };
@@ -51,7 +51,7 @@ const KINDS = ["logistics", "ads", "hotel", "energy"] as const;
 const vOf = (s: MallState, key: string): GState => (s.ventures as Record<string, GState>)[key]!;
 const cashOf = (s: MallState, key: string): number => (s.ventures as Record<string, GState>)[key]!.cash!;
 /** 開辦後由集團撥 5 億到事業自己的現金（分配制） */
-const fund = (s: MallState, key: string, amount = 500_000_000): MallState => apply(s, { type: "groupTransfer", from: "mall", to: key, amount });
+const fund = (s: MallState, key: string, amount = 25_000_000_000): MallState => apply(s, { type: "groupTransfer", from: "mall", to: key, amount });
 const open = (kind: string, assets: Record<string, number>, extra: Partial<Extract<Command, { type: "ventureOps" }>> = {}): MallState => {
   const s = fund(apply(withGroup(), { type: "foundVenture", kind }), kind);
   if (kind === "energy") {
@@ -310,27 +310,27 @@ describe("group funds: each venture has its own cash and P&L, the group moves mo
     expect(g.group?.treasury).toBe(0);
     const v = apply(g, { type: "foundVenture", kind: "hotel" });
     expect(cashOf(v, "hotel")).toBe(0);
-    const funded = fund(v, "hotel", 100_000_000);
-    expect(funded.funds).toBe(v.funds - 100_000_000);
-    expect(cashOf(funded, "hotel")).toBe(100_000_000);
+    const funded = fund(v, "hotel", 1_200_000_000);
+    expect(funded.funds).toBe(v.funds - 1_200_000_000);
+    expect(cashOf(funded, "hotel")).toBe(1_200_000_000);
     const r0 = vOf(v, "hotel").assets.rooms ?? 0; // 開辦就有起始客房
     const withAssets = apply(funded, { type: "ventureOps", kind: "hotel", assets: { rooms: r0 + 10 } });
     expect(withAssets.funds).toBe(funded.funds); // 商場現金不受影響
-    expect(cashOf(withAssets, "hotel")).toBe(100_000_000 - 10 * SPECS.hotel!.assets[0]!.cost);
+    expect(cashOf(withAssets, "hotel")).toBe(1_200_000_000 - 10 * SPECS.hotel!.assets[0]!.cost);
     // 沒有撥錢的事業買不起資產
     expect(fails(v, { type: "ventureOps", kind: "hotel", assets: { rooms: r0 + 1 } })).toMatch(/資金不足/);
   });
 
   it("transfers are zero-sum, validated, and a negative venture balance cannot send money out", () => {
-    const s = fund(apply(withGroup(), { type: "foundVenture", kind: "ads" }), "ads", 50_000_000);
+    const s = fund(apply(withGroup(), { type: "foundVenture", kind: "ads" }), "ads", 600_000_000);
     const t0 = total(s);
-    const toTreasury = apply(s, { type: "groupTransfer", from: "ads", to: "treasury", amount: 20_000_000 });
+    const toTreasury = apply(s, { type: "groupTransfer", from: "ads", to: "treasury", amount: 240_000_000 });
     expect(total(toTreasury)).toBe(t0);
-    expect(toTreasury.group!.treasury).toBe(20_000_000);
+    expect(toTreasury.group!.treasury).toBe(240_000_000);
     expect(fails(s, { type: "groupTransfer", from: "ads", to: "ads", amount: 1 })).toMatch(/不能相同/);
     expect(fails(s, { type: "groupTransfer", from: "ads", to: "mall", amount: 0 })).toMatch(/正整數/);
     expect(fails(s, { type: "groupTransfer", from: "ads", to: "mall", amount: 1.5 })).toMatch(/正整數/);
-    expect(fails(s, { type: "groupTransfer", from: "ads", to: "mall", amount: 60_000_000 })).toMatch(/不夠/);
+    expect(fails(s, { type: "groupTransfer", from: "ads", to: "mall", amount: 720_000_000 })).toMatch(/不夠/);
     expect(fails(s, { type: "groupTransfer", from: "nope", to: "mall", amount: 1 })).toMatch(/不存在/);
     expect(fails(s, { type: "groupTransfer", from: "mall", to: "hotel", amount: 1 })).toMatch(/不存在/);
     const debt = structuredClone(s);
@@ -354,7 +354,7 @@ describe("group funds: each venture has its own cash and P&L, the group moves mo
   it("moving money between pockets does not change the mall valuation", () => {
     const s = apply(withGroup(), { type: "foundVenture", kind: "energy" });
     const before = mallBookValue(s);
-    const moved = apply(apply(s, { type: "groupTransfer", from: "mall", to: "treasury", amount: 300_000_000 }), { type: "groupTransfer", from: "treasury", to: "energy", amount: 200_000_000 });
+    const moved = apply(apply(s, { type: "groupTransfer", from: "mall", to: "treasury", amount: 3_600_000_000 }), { type: "groupTransfer", from: "treasury", to: "energy", amount: 2_400_000_000 });
     expect(mallBookValue(moved)).toBe(before);
   });
 

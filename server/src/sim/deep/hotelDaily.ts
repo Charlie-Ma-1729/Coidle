@@ -1,7 +1,7 @@
 // 飯店的每日模擬（第一期：預約管線與收益管理）。設計見 docs/venture-hotel.md §2-D。
 // 決定性：亂數只用 (seed, 實例, 日) 的雜湊，依階段分流（取消、滿意度、需求各自一條，改一段不影響別段）。
 // 錢：預約金進事業現金並記 escrow 負債；入住或取消時轉成營收（營收由框架統一入帳，所以這裡要把已收的預約金沖回去）。
-import { SYN, hotelPref, pkgBoost, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
+import { SYN, vScale, hotelPref, pkgBoost, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
 import { payRail } from "../synergy";
 import { CHANNELS, MEALS, ROOM_IDS, ROOM_TYPES, SEGMENTS, SEG_IDS, SHIFTS, TUNE, type HotelDeep, type PipeEntry, type RoomId, type SegId } from "../../../../shared/src/game/deep/hotelData";
 import {
@@ -210,7 +210,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   if (bathsOpen && (h.baths?.main_bath || h.baths?.open_bath) && ops.dayVisit) {
     const spare = Math.max(0, capHr * 3 - guestsTotal * 0.6);
     const season = 1 + 0.3 * (leisureSeason(h.site, day) - 1);
-    const fitP = priceFit(ops.dayPrice / 1200, 1);
+    const fitP = priceFit(ops.dayPrice / vScale(1200), 1);
     dayVisitors = Math.min(spare, 18 * season * fitP * (0.6 + (h.spaScore ?? 40) / 100) * (ctxToday.off ? 1.4 : 0.8) * (ctxToday.storm ? 0.3 : 1));
     dayVisitRev = dayVisitors * ops.dayPrice;
   }

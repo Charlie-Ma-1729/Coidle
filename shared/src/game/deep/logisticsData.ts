@@ -1,6 +1,7 @@
 // 物流深度事業的內容池（純資料）。設計見 docs/venture-logistics.md §2 B；數字是暫定值，用 logisticssweep.ts 調。
 // 貨主與同業一律引用世界企業登記簿（entity id），名稱與介紹由登記簿提供，這裡不另存。
 
+import { vCap, vScale } from "../economy";
 export type RouteClass = "S" | "M" | "L" | "XL";
 export type CargoTag = "cold" | "frozen" | "fragile" | "hazmat" | "heavy" | "timed" | "parcel";
 export type RouteGroup = "kinki" | "kanto" | "chubu" | "tohoku" | "kyushu" | "hokkaido" | "trunk";
@@ -66,30 +67,30 @@ export interface RouteDef {
 }
 export const ROUTES: RouteDef[] = [
   // 近畿起步線
-  { id: "rk_osaka", name: "大阪市內共同配送", group: "kinki", cls: "S", fare: 6500, slots: 0.5, risks: ["jam", "rain"], permit: 1, openFee: 0, dist: 1 },
-  { id: "rk_bay", name: "大阪港↔神戶港 灣岸線", group: "kinki", cls: "S", fare: 7500, slots: 0.5, risks: ["storm_coast"], permit: 1, openFee: 0, dist: 1 },
-  { id: "rk_hanshin", name: "阪神間・北大阪線", group: "kinki", cls: "M", fare: 10500, slots: 1, risks: ["rain"], permit: 2, openFee: 150_000, dist: 1 },
-  { id: "rk_kyoto", name: "京都南・京都市內線", group: "kinki", cls: "M", fare: 13500, slots: 1, risks: ["koyo", "jam"], permit: 2, openFee: 200_000, dist: 1 },
-  { id: "rk_nara", name: "奈良線（南阪奈道路）", group: "kinki", cls: "M", fare: 11500, slots: 1, risks: ["rain", "mountain"], permit: 2, openFee: 200_000, dist: 1 },
-  { id: "rk_wakayama", name: "和歌山線（阪和道）", group: "kinki", cls: "M", fare: 13000, slots: 1, risks: ["storm_coast"], permit: 2, openFee: 250_000, dist: 1 },
+  { id: "rk_osaka", name: "大阪市內共同配送", group: "kinki", cls: "S", fare: vScale(6500), slots: 0.5, risks: ["jam", "rain"], permit: 1, openFee: vScale(0), dist: 1 },
+  { id: "rk_bay", name: "大阪港↔神戶港 灣岸線", group: "kinki", cls: "S", fare: vScale(7500), slots: 0.5, risks: ["storm_coast"], permit: 1, openFee: vScale(0), dist: 1 },
+  { id: "rk_hanshin", name: "阪神間・北大阪線", group: "kinki", cls: "M", fare: vScale(10500), slots: 1, risks: ["rain"], permit: 2, openFee: vScale(150_000), dist: 1 },
+  { id: "rk_kyoto", name: "京都南・京都市內線", group: "kinki", cls: "M", fare: vScale(13500), slots: 1, risks: ["koyo", "jam"], permit: 2, openFee: vScale(200_000), dist: 1 },
+  { id: "rk_nara", name: "奈良線（南阪奈道路）", group: "kinki", cls: "M", fare: vScale(11500), slots: 1, risks: ["rain", "mountain"], permit: 2, openFee: vScale(200_000), dist: 1 },
+  { id: "rk_wakayama", name: "和歌山線（阪和道）", group: "kinki", cls: "M", fare: vScale(13000), slots: 1, risks: ["storm_coast"], permit: 2, openFee: vScale(250_000), dist: 1 },
   // 幹線（跨區，總部在近畿也能跑）
-  { id: "r_nagoya", name: "名古屋（東名）線", group: "trunk", cls: "L", fare: 26_000, slots: 3, risks: ["jam", "snow"], permit: 2, openFee: 600_000, dist: 1.15 },
-  { id: "r_osaka", name: "大阪↔關東（新東名・名神）幹線", group: "trunk", cls: "L", fare: 34_000, slots: 3, risks: ["jam"], permit: 2, openFee: 800_000, dist: 1.3 },
-  { id: "r_night", name: "夜間幹線便（深夜出發）", group: "trunk", cls: "L", fare: 31_000, slots: 3, risks: [], permit: 3, openFee: 800_000, dist: 1.3 },
+  { id: "r_nagoya", name: "名古屋（東名）線", group: "trunk", cls: "L", fare: vScale(26_000), slots: 3, risks: ["jam", "snow"], permit: 2, openFee: vScale(600_000), dist: 1.15 },
+  { id: "r_osaka", name: "大阪↔關東（新東名・名神）幹線", group: "trunk", cls: "L", fare: vScale(34_000), slots: 3, risks: ["jam"], permit: 2, openFee: vScale(800_000), dist: 1.3 },
+  { id: "r_night", name: "夜間幹線便（深夜出發）", group: "trunk", cls: "L", fare: vScale(31_000), slots: 3, risks: [], permit: 3, openFee: vScale(800_000), dist: 1.3 },
   // 其他區域（要在當地開營業所，第 5 期）
-  { id: "r_city", name: "都內共同配送（23 區）", group: "kanto", cls: "S", fare: 6500, slots: 0.5, risks: ["jam", "rain"], permit: 1, openFee: 300_000, dist: 1.6 },
-  { id: "r_bay", name: "湾岸線（豊洲↔横浜）", group: "kanto", cls: "S", fare: 7500, slots: 0.5, risks: ["storm_coast"], permit: 1, openFee: 300_000, dist: 1.6 },
-  { id: "r_tama", name: "多摩ニュータウン線", group: "kanto", cls: "M", fare: 10_500, slots: 1, risks: ["rain"], permit: 2, openFee: 300_000, dist: 1.6 },
-  { id: "r_saitama", name: "大宮・埼玉線", group: "kanto", cls: "M", fare: 10_000, slots: 1, risks: [], permit: 2, openFee: 300_000, dist: 1.6 },
-  { id: "r_chiba", name: "成田・千葉線", group: "kanto", cls: "M", fare: 12_500, slots: 1, risks: ["storm_coast"], permit: 2, openFee: 300_000, dist: 1.6 },
-  { id: "r_hakone", name: "箱根・小田原線", group: "kanto", cls: "M", fare: 13_500, slots: 1, risks: ["mountain", "rain"], permit: 2, openFee: 350_000, dist: 1.6 },
-  { id: "r_nikko", name: "日光・宇都宮線", group: "kanto", cls: "M", fare: 14_000, slots: 1, risks: ["snow", "koyo"], permit: 2, openFee: 350_000, dist: 1.6 },
-  { id: "r_karuizawa", name: "軽井沢・長野線", group: "chubu", cls: "L", fare: 24_000, slots: 3, risks: ["mountain", "snow"], permit: 2, openFee: 700_000, dist: 1.3 },
-  { id: "r_niigata", name: "新潟（関越）線", group: "chubu", cls: "L", fare: 27_000, slots: 3, risks: ["snow"], permit: 2, openFee: 700_000, dist: 1.3 },
-  { id: "r_sendai", name: "仙台（東北道）線", group: "tohoku", cls: "L", fare: 29_000, slots: 3, risks: ["snow"], permit: 2, openFee: 900_000, dist: 1.9 },
-  { id: "r_hiroshima", name: "広島・福岡（超長途）", group: "kyushu", cls: "XL", fare: 62_000, slots: 6, risks: [], permit: 6, openFee: 1_500_000, dist: 1.9 },
-  { id: "r_hokkaido", name: "北海道フェリー線", group: "hokkaido", cls: "XL", fare: 70_000, slots: 6, risks: ["storm_coast"], permit: 6, openFee: 2_000_000, dist: 2.2 },
-  { id: "r_oshima", name: "伊豆大島・離島補給", group: "kanto", cls: "M", fare: 38_000, slots: 2, risks: ["storm_coast"], permit: 8, openFee: 1_500_000, dist: 1.6 },
+  { id: "r_city", name: "都內共同配送（23 區）", group: "kanto", cls: "S", fare: vScale(6500), slots: 0.5, risks: ["jam", "rain"], permit: 1, openFee: vScale(300_000), dist: 1.6 },
+  { id: "r_bay", name: "湾岸線（豊洲↔横浜）", group: "kanto", cls: "S", fare: vScale(7500), slots: 0.5, risks: ["storm_coast"], permit: 1, openFee: vScale(300_000), dist: 1.6 },
+  { id: "r_tama", name: "多摩ニュータウン線", group: "kanto", cls: "M", fare: vScale(10_500), slots: 1, risks: ["rain"], permit: 2, openFee: vScale(300_000), dist: 1.6 },
+  { id: "r_saitama", name: "大宮・埼玉線", group: "kanto", cls: "M", fare: vScale(10_000), slots: 1, risks: [], permit: 2, openFee: vScale(300_000), dist: 1.6 },
+  { id: "r_chiba", name: "成田・千葉線", group: "kanto", cls: "M", fare: vScale(12_500), slots: 1, risks: ["storm_coast"], permit: 2, openFee: vScale(300_000), dist: 1.6 },
+  { id: "r_hakone", name: "箱根・小田原線", group: "kanto", cls: "M", fare: vScale(13_500), slots: 1, risks: ["mountain", "rain"], permit: 2, openFee: vScale(350_000), dist: 1.6 },
+  { id: "r_nikko", name: "日光・宇都宮線", group: "kanto", cls: "M", fare: vScale(14_000), slots: 1, risks: ["snow", "koyo"], permit: 2, openFee: vScale(350_000), dist: 1.6 },
+  { id: "r_karuizawa", name: "軽井沢・長野線", group: "chubu", cls: "L", fare: vScale(24_000), slots: 3, risks: ["mountain", "snow"], permit: 2, openFee: vScale(700_000), dist: 1.3 },
+  { id: "r_niigata", name: "新潟（関越）線", group: "chubu", cls: "L", fare: vScale(27_000), slots: 3, risks: ["snow"], permit: 2, openFee: vScale(700_000), dist: 1.3 },
+  { id: "r_sendai", name: "仙台（東北道）線", group: "tohoku", cls: "L", fare: vScale(29_000), slots: 3, risks: ["snow"], permit: 2, openFee: vScale(900_000), dist: 1.9 },
+  { id: "r_hiroshima", name: "広島・福岡（超長途）", group: "kyushu", cls: "XL", fare: vScale(62_000), slots: 6, risks: [], permit: 6, openFee: vScale(1_500_000), dist: 1.9 },
+  { id: "r_hokkaido", name: "北海道フェリー線", group: "hokkaido", cls: "XL", fare: vScale(70_000), slots: 6, risks: ["storm_coast"], permit: 6, openFee: vScale(2_000_000), dist: 2.2 },
+  { id: "r_oshima", name: "伊豆大島・離島補給", group: "kanto", cls: "M", fare: vScale(38_000), slots: 2, risks: ["storm_coast"], permit: 8, openFee: vScale(1_500_000), dist: 1.6 },
 ];
 export const ROUTE_BY_ID: Record<string, RouteDef> = Object.fromEntries(ROUTES.map((r) => [r.id, r]));
 export const routeSlots = (r: RouteDef): number => r.slots * r.dist;
@@ -117,13 +118,13 @@ export interface VehicleDef {
   hint: string;
 }
 export const VEHICLES: VehicleDef[] = [
-  { id: "van", name: "軽バン（黒ナンバー）", icon: "🚐", price: 1_200_000, slots: 4, classes: ["S", "M"], cargo: ["parcel", "fragile", "timed"], labor: 9000, fixed: 2500, fuel: 900, permit: 1, bulk: 2.0, hint: "小件宅配主力；便宜但只跑短中程" },
-  { id: "ebike", name: "電動三輪宅配車", icon: "🛺", price: 350_000, slots: 6, classes: ["S"], cargo: ["parcel"], labor: 7000, fixed: 500, fuel: 150, permit: 1, bulk: 3.0, hint: "市區宅配；幾乎不燒油，只能跑市內短線" },
-  { id: "t2", name: "2t 箱型車", icon: "🚛", price: 1_800_000, slots: 3.5, classes: ["S", "M"], cargo: ["parcel", "fragile", "timed"], labor: 11_000, fixed: 3500, fuel: 1300, permit: 2, bulk: 1.3, hint: "中型車，短中程百搭" },
-  { id: "trucks", name: "4t 貨車", icon: "🚚", price: 2_400_000, slots: 3, classes: ["S", "M", "L"], cargo: ["fragile", "timed", "heavy"], labor: 12_000, fixed: 5000, fuel: 1700, permit: 2, bulk: 1, hint: "（舊版的「貨車」）什麼都能跑一點的主力" },
-  { id: "reefer", name: "冷凍冷藏車", icon: "🧊", price: 3_600_000, slots: 3, classes: ["S", "M", "L"], cargo: ["cold", "frozen", "fragile", "timed", "heavy"], labor: 12_500, fixed: 7500, fuel: 2000, permit: 3, bulk: 1, hint: "生鮮、冷凍、藥品的必備車；閒置時燒錢" },
-  { id: "t10", name: "10t 大型車", icon: "🚜", price: 4_800_000, slots: 3, classes: ["L"], cargo: ["heavy", "fragile"], labor: 15_000, fixed: 8000, fuel: 3200, permit: 2, bulk: 1, hint: "只跑長程與重貨" },
-  { id: "trailer", name: "聯結車", icon: "🚛", price: 7_500_000, slots: 3, classes: ["L", "XL"], cargo: ["heavy"], labor: 17_000, fixed: 11_000, fuel: 4200, permit: 6, bulk: 1, hint: "超長途與大宗重貨（許可 P6）" },
+  { id: "van", name: "軽バン（黒ナンバー）", icon: "🚐", price: vScale(1_200_000), slots: 4, classes: ["S", "M"], cargo: ["parcel", "fragile", "timed"], labor: vScale(9000), fixed: vScale(2500), fuel: vScale(900), permit: 1, bulk: 2.0, hint: "小件宅配主力；便宜但只跑短中程" },
+  { id: "ebike", name: "電動三輪宅配車", icon: "🛺", price: vScale(350_000), slots: 6, classes: ["S"], cargo: ["parcel"], labor: vScale(7000), fixed: vScale(500), fuel: vScale(150), permit: 1, bulk: 3.0, hint: "市區宅配；幾乎不燒油，只能跑市內短線" },
+  { id: "t2", name: "2t 箱型車", icon: "🚛", price: vScale(1_800_000), slots: 3.5, classes: ["S", "M"], cargo: ["parcel", "fragile", "timed"], labor: vScale(11_000), fixed: vScale(3500), fuel: vScale(1300), permit: 2, bulk: 1.3, hint: "中型車，短中程百搭" },
+  { id: "trucks", name: "4t 貨車", icon: "🚚", price: vScale(2_400_000), slots: 3, classes: ["S", "M", "L"], cargo: ["fragile", "timed", "heavy"], labor: vScale(12_000), fixed: vScale(5000), fuel: vScale(1700), permit: 2, bulk: 1, hint: "（舊版的「貨車」）什麼都能跑一點的主力" },
+  { id: "reefer", name: "冷凍冷藏車", icon: "🧊", price: vScale(3_600_000), slots: 3, classes: ["S", "M", "L"], cargo: ["cold", "frozen", "fragile", "timed", "heavy"], labor: vScale(12_500), fixed: vScale(7500), fuel: vScale(2000), permit: 3, bulk: 1, hint: "生鮮、冷凍、藥品的必備車；閒置時燒錢" },
+  { id: "t10", name: "10t 大型車", icon: "🚜", price: vScale(4_800_000), slots: 3, classes: ["L"], cargo: ["heavy", "fragile"], labor: vScale(15_000), fixed: vScale(8000), fuel: vScale(3200), permit: 2, bulk: 1, hint: "只跑長程與重貨" },
+  { id: "trailer", name: "聯結車", icon: "🚛", price: vScale(7_500_000), slots: 3, classes: ["L", "XL"], cargo: ["heavy"], labor: vScale(17_000), fixed: vScale(11_000), fuel: vScale(4200), permit: 6, bulk: 1, hint: "超長途與大宗重貨（許可 P6）" },
 ];
 export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
 export const VEHICLE_REFUND = 0.33;
@@ -161,12 +162,12 @@ export interface WarehouseDef {
   special?: "xdock" | "sort";
 }
 export const WAREHOUSES: WarehouseDef[] = [
-  { id: "wh_dry", name: "常溫倉庫", icon: "🏬", price: 4_000_000, pallets: 200, rent: 320, daily: 26_000, permit: 1, demand: 300, hint: "最便宜，競爭也最激烈" },
-  { id: "cold", name: "冷藏倉庫", icon: "🧊", price: 7_000_000, pallets: 120, rent: 520, daily: 38_000, permit: 3, demand: 150, hint: "降商場囤貨損耗（舊規則）；冷藏需求穩定" },
-  { id: "wh_frozen", name: "冷凍倉庫", icon: "❄️", price: 11_000_000, pallets: 100, rent: 780, daily: 62_000, permit: 3, demand: 90, hint: "電費重；租金高但需求少" },
-  { id: "wh_hazmat", name: "危險品倉庫", icon: "☢️", price: 6_000_000, pallets: 60, rent: 900, daily: 30_000, permit: 3, demand: 40, hint: "租金高；消防稽查事件率加倍" },
-  { id: "wh_xdock", name: "越庫中心", icon: "🔀", price: 8_000_000, pallets: 0, rent: 0, daily: 22_000, permit: 2, demand: 0, special: "xdock", hint: "不出租；車隊成交上限 +6%（回程空車減少）" },
-  { id: "wh_sort", name: "宅配分揀中心", icon: "📦", price: 14_000_000, pallets: 0, rent: 0, daily: 40_000, permit: 4, demand: 0, special: "sort", hint: "不出租；宅配線產能 ×1.15、準點 +2 點（許可 P4）" },
+  { id: "wh_dry", name: "常溫倉庫", icon: "🏬", price: vScale(4_000_000), pallets: 200, rent: vScale(320), daily: vScale(26_000), permit: 1, demand: 300, hint: "最便宜，競爭也最激烈" },
+  { id: "cold", name: "冷藏倉庫", icon: "🧊", price: vScale(7_000_000), pallets: 120, rent: vScale(520), daily: vScale(38_000), permit: 3, demand: 150, hint: "降商場囤貨損耗（舊規則）；冷藏需求穩定" },
+  { id: "wh_frozen", name: "冷凍倉庫", icon: "❄️", price: vScale(11_000_000), pallets: 100, rent: vScale(780), daily: vScale(62_000), permit: 3, demand: 90, hint: "電費重；租金高但需求少" },
+  { id: "wh_hazmat", name: "危險品倉庫", icon: "☢️", price: vScale(6_000_000), pallets: 60, rent: vScale(900), daily: vScale(30_000), permit: 3, demand: 40, hint: "租金高；消防稽查事件率加倍" },
+  { id: "wh_xdock", name: "越庫中心", icon: "🔀", price: vScale(8_000_000), pallets: 0, rent: vScale(0), daily: vScale(22_000), permit: 2, demand: 0, special: "xdock", hint: "不出租；車隊成交上限 +6%（回程空車減少）" },
+  { id: "wh_sort", name: "宅配分揀中心", icon: "📦", price: vScale(14_000_000), pallets: 0, rent: vScale(0), daily: vScale(40_000), permit: 4, demand: 0, special: "sort", hint: "不出租；宅配線產能 ×1.15、準點 +2 點（許可 P4）" },
 ];
 export const WAREHOUSE_BY_ID: Record<string, WarehouseDef> = Object.fromEntries(WAREHOUSES.map((w) => [w.id, w]));
 export const WAREHOUSE_REFUND = 0.3;
@@ -260,7 +261,7 @@ export const LG = {
   /** 嫌貴時的權重倍率 */
   expensiveMult: 0.15,
   /** 一個事故的成本（¥） */
-  accidentCost: 600_000,
+  accidentCost: vScale(600_000),
   accidentPerSlot: 0.0015,
   /** 重大事故：每日機率基準與賠償天數 */
   majorP: 0.006,
@@ -270,7 +271,7 @@ export const LG = {
   /** 倉庫使用率上限 */
   utilCap: 0.92,
   /** 全部車輛上限（隨商場等級） */
-  fleetMax: (level: number): number => Math.min(40, 4 + 4 * Math.max(0, level - 4)),
+  fleetMax: (level: number): number => vCap(Math.min(40, 4 + 4 * Math.max(0, level - 4))),
   /** 事件機率（%/日） */
   eventPct: 8,
   eventDays: 2,
@@ -324,14 +325,14 @@ export interface ZoneDef {
   hub: { name: string; lon: number; lat: number };
 }
 export const ZONES: ZoneDef[] = [
-  { id: "kinki", name: "近畿", permit: 1, fee: 0, daily: 0, dist: 1, hub: { name: "大阪總部", lon: 135.5, lat: 34.7 } },
-  { id: "chubu", name: "中部", permit: 2, fee: 3_000_000, daily: 6000, dist: 1.3, hub: { name: "名古屋營業所", lon: 136.9, lat: 35.18 } },
-  { id: "kanto", name: "關東", permit: 4, fee: 4_000_000, daily: 6000, dist: 1.6, hub: { name: "東京營業所", lon: 139.7, lat: 35.7 } },
-  { id: "tohoku", name: "東北", permit: 5, fee: 4_000_000, daily: 6000, dist: 1.9, hub: { name: "仙台營業所", lon: 140.87, lat: 38.27 } },
-  { id: "kyushu", name: "九州沖繩", permit: 5, fee: 4_000_000, daily: 6000, dist: 1.9, hub: { name: "福岡營業所", lon: 130.4, lat: 33.6 } },
-  { id: "hokkaido", name: "北海道", permit: 5, fee: 5_000_000, daily: 6000, dist: 2.2, hub: { name: "札幌營業所", lon: 141.35, lat: 43.06 } },
-  { id: "chugoku", name: "中國", permit: 0, fee: 0, daily: 0, dist: 1.5, hub: { name: "廣島", lon: 132.46, lat: 34.4 } },
-  { id: "shikoku", name: "四國", permit: 0, fee: 0, daily: 0, dist: 1.5, hub: { name: "高松", lon: 134.05, lat: 34.34 } },
+  { id: "kinki", name: "近畿", permit: 1, fee: vScale(0), daily: vScale(0), dist: 1, hub: { name: "大阪總部", lon: 135.5, lat: 34.7 } },
+  { id: "chubu", name: "中部", permit: 2, fee: vScale(3_000_000), daily: vScale(6000), dist: 1.3, hub: { name: "名古屋營業所", lon: 136.9, lat: 35.18 } },
+  { id: "kanto", name: "關東", permit: 4, fee: vScale(4_000_000), daily: vScale(6000), dist: 1.6, hub: { name: "東京營業所", lon: 139.7, lat: 35.7 } },
+  { id: "tohoku", name: "東北", permit: 5, fee: vScale(4_000_000), daily: vScale(6000), dist: 1.9, hub: { name: "仙台營業所", lon: 140.87, lat: 38.27 } },
+  { id: "kyushu", name: "九州沖繩", permit: 5, fee: vScale(4_000_000), daily: vScale(6000), dist: 1.9, hub: { name: "福岡營業所", lon: 130.4, lat: 33.6 } },
+  { id: "hokkaido", name: "北海道", permit: 5, fee: vScale(5_000_000), daily: vScale(6000), dist: 2.2, hub: { name: "札幌營業所", lon: 141.35, lat: 43.06 } },
+  { id: "chugoku", name: "中國", permit: 0, fee: vScale(0), daily: vScale(0), dist: 1.5, hub: { name: "廣島", lon: 132.46, lat: 34.4 } },
+  { id: "shikoku", name: "四國", permit: 0, fee: vScale(0), daily: vScale(0), dist: 1.5, hub: { name: "高松", lon: 134.05, lat: 34.34 } },
 ];
 export const ZONE_BY_ID: Record<string, ZoneDef> = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 /** 路線群（RouteGroup）對應的地方：幹線不屬於任何地方 */
@@ -356,10 +357,10 @@ export interface PermitDef {
 }
 /** 許可階梯 P4–P8（P1–P3 開辦即有；第 1 期的簡化條件，之後再補專精與事故條件） */
 export const PERMITS: PermitDef[] = [
-  { to: 4, name: "宅配網（拠点間輸送）", fee: 12_000_000, days: 5, minLevel: 6, minRep: 0, minTrips: 0, minXp: { line: "freight", n: 30 } },
-  { to: 5, name: "3PL・倉儲代行", fee: 25_000_000, days: 6, minLevel: 7, minRep: 70, minTrips: 0, minXp: { line: "storage", n: 60 } },
-  { to: 6, name: "利用運送（フォワーダー）", fee: 40_000_000, days: 7, minLevel: 7, minRep: 80, minTrips: 20_000 },
-  { to: 7, name: "自動化物流", fee: 80_000_000, days: 9, minLevel: 9, minRep: 80, minTrips: 20_000, minTechs: 6 },
-  { to: 8, name: "無人配送・離島網路", fee: 150_000_000, days: 12, minLevel: 10, minRep: 80, minTrips: 20_000, holdDays: 60, noMajor: true },
+  { to: 4, name: "宅配網（拠点間輸送）", fee: vScale(12_000_000), days: 5, minLevel: 6, minRep: 0, minTrips: 0, minXp: { line: "freight", n: 30 } },
+  { to: 5, name: "3PL・倉儲代行", fee: vScale(25_000_000), days: 6, minLevel: 7, minRep: 70, minTrips: 0, minXp: { line: "storage", n: 60 } },
+  { to: 6, name: "利用運送（フォワーダー）", fee: vScale(40_000_000), days: 7, minLevel: 7, minRep: 80, minTrips: 20_000 },
+  { to: 7, name: "自動化物流", fee: vScale(80_000_000), days: 9, minLevel: 9, minRep: 80, minTrips: 20_000, minTechs: 6 },
+  { to: 8, name: "無人配送・離島網路", fee: vScale(150_000_000), days: 12, minLevel: 10, minRep: 80, minTrips: 20_000, holdDays: 60, noMajor: true },
 ];
 export const MAX_BASES_FEE_CAP = 0.04;
