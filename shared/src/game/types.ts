@@ -4,6 +4,7 @@
 
 import type { FinanceState } from "./finance";
 import type { ReitState } from "./reit";
+import type { MallSite } from "./site/site";
 import type { PlayerRival } from "./tender";
 import type { GroupState, VenturesState } from "./ventures";
 
@@ -1055,6 +1056,8 @@ export interface MallState {
   finance?: FinanceState;
   /** 售後租回的 REIT（舊存檔沒有）。見 reit.ts */
   reit?: ReitState;
+  /** 商場位置（階段 7.5）；沒有＝位置係數全為中性 */
+  site?: MallSite;
   /** 股權估值的錨點：前一個遊戲日收盤時的估值（見 valuation.ts）；舊存檔沒有 */
   valuationAnchor?: number;
   /** 法人持股的市價淨值（扣一次賣出手續費；由伺服器在同步與交易時寫入，併入股權估值。沒有持股＝沒有這個欄位） */
