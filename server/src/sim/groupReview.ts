@@ -91,6 +91,7 @@ export function withdrawVenture(s: MallState, key: string): Err {
   const tn = v.tn;
   if (tn && (tn.contracts.length > 0 || Object.keys(tn.bids).length > 0)) return "還有履約中的標案合約或投標中的案子，不能撤退";
   if (Object.values(s.group.tj?.bids ?? {}).some((b) => key in b.shares)) return "這個事業還在共同企業體的投標裡，不能撤退";
+  if (v.cmIn?.deals.length) return "這個事業還有承包中的委託，不能撤退（先在「集團間往來」卡結束委託）";
   const refund = jvAssetValue(spec.assets, v.assets);
   const cash = v.cash ?? 0;
   const total = Math.round(refund + cash);

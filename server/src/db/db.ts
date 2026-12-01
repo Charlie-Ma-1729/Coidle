@@ -530,6 +530,22 @@ export const MIGRATIONS: string[] = [
   INSERT INTO notify_prefs_mall (user_id, mall_id, prefs, updated_at)
     SELECT n.user_id, m.mall_id, n.prefs, n.updated_at FROM notify_prefs n JOIN memberships m ON m.user_id = n.user_id;
   `,
+  // 集團之間的往來（D3）：事業間委託、集團間聯合投標。握手與時間在這裡，錢與事業狀態在兩邊商場的狀態裡
+  `
+  CREATE TABLE group_deals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL,
+    from_mall INTEGER NOT NULL,
+    to_mall INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    done_at INTEGER,
+    data TEXT NOT NULL
+  );
+  CREATE INDEX idx_gdeal_from ON group_deals (from_mall, status);
+  CREATE INDEX idx_gdeal_to ON group_deals (to_mall, status);
+  `,
 ];
 
 export function openDb(path: string): Db {

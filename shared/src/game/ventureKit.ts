@@ -6,6 +6,8 @@ import type { WeatherSummary } from "./types";
 import type { TenderBook } from "./tender";
 import type { ReviewState } from "./groupReview";
 import type { JvInfo } from "./jv";
+import { commissionFx, type CmIn } from "./groupDeals";
+import { dayOfTick } from "./time";
 
 // ───────── 通用事業框架（階段 4：物流、廣告、飯店溫泉、電力） ─────────
 // 每個事業是一份「規格」（VentureSpec）：資產（車、看板、客房、發電設備…）、報價、專攻線、事件、每日結算公式與對商場的影響。
@@ -109,6 +111,8 @@ export interface GState {
   deep?: Record<string, unknown>;
   /** 政府標案的帳（投標、合約、實績；沒有就是空的，舊存檔不用遷移）。見 tender/index.ts */
   tn?: TenderBook;
+  /** 承包別的集團的委託（收款與履約成本；沒有就是空的）。見 groupDeals.ts */
+  cmIn?: CmIn;
   /** 合資資料（這個事業是和別的集團合資的；沒有＝一般事業）。見 jv.ts */
   jv?: JvInfo;
   /** 業績考核狀態（沒有就從現在開始算第一期）。見 groupReview.ts */
@@ -256,13 +260,15 @@ export const instanceCost = (baseCost: number, existing: number): number => base
 
 export const instanceName = (spec: VentureSpec, key: string, v?: { name?: string }): string => v?.name ?? (key.includes("#") ? `${spec.name} ${key.split("#")[1]}` : spec.name);
 
-type WithVentures = Partial<Pick<MallState, "ventures">> & { level?: number };
+type WithVentures = Partial<Pick<MallState, "ventures" | "group" | "tick">> & { level?: number };
 
 /** 這座商場所有事業合起來的影響（每次呼叫都重算，量很小；沒有事業＝全部 1） */
 export function ventureFx(s: WithVentures): Required<MallFx> {
   const vs = s.ventures as Record<string, unknown> | undefined;
-  if (!vs) return NO_FX;
-  const list: MallFx[] = [];
+  const cm = s.group?.cmOut;
+  if (!vs && !cm?.length) return NO_FX;
+  const list: MallFx[] = cm?.length ? commissionFx(cm, dayOfTick(s.tick ?? 0)) : []; // 發包出去的事業間委託：商場的好處
+  if (!vs) return list.length === 0 ? NO_FX : mergeFx(list);
   for (const [key, raw] of Object.entries(vs)) {
     const spec = specOfKey(key);
     if (spec?.fx && raw) list.push(spec.fx(raw as GState, s.level ?? 1));

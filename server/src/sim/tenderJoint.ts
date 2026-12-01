@@ -31,11 +31,12 @@ const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
 const ventures = (s: MallState): Record<string, GState> => (s.ventures ?? {}) as Record<string, GState>;
 const nameOf = (key: string): string => specOfKey(key)?.name ?? key;
 
-function memberOf(s: MallState, key: string): JointMember | null {
+/** 共同投標成員的快照（label：跨集團時用「商場:事業」當識別，免得兩邊的事業 key 撞名） */
+export function jointMemberOf(s: MallState, key: string, label = key): JointMember | null {
   const spec = specOfKey(key);
   const v = ventures(s)[key];
   if (!spec || !v || v.hist === undefined) return null;
-  return { key, kind: spec.kind, book: v.tn, histDays: v.hist.length, avgRevenue: baseRevenue(v), cash: walletOf(s, v), gradeOf: ventureGradeHook(key, v) };
+  return { key: label, kind: spec.kind, book: v.tn, histDays: v.hist.length, avgRevenue: baseRevenue(v), cash: walletOf(s, v), gradeOf: ventureGradeHook(key, v) };
 }
 
 export function jointBid(s: MallState, cmd: { tenderId: string; price: number; shares?: Record<string, number> }, day: number): Err {
@@ -46,7 +47,7 @@ export function jointBid(s: MallState, cmd: { tenderId: string; price: number; s
   if ("error" in parsed) return parsed.error;
   const members: JointMember[] = [];
   for (const key of Object.keys(parsed.shares)) {
-    const m = memberOf(s, key);
+    const m = jointMemberOf(s, key);
     if (!m) return "有成員還沒有開辦這個事業";
     members.push(m);
   }
@@ -71,6 +72,7 @@ export function jointBid(s: MallState, cmd: { tenderId: string; price: number; s
 export function jointWithdraw(s: MallState, cmd: { tenderId: string }, day: number): Err {
   const bid = s.group?.tj?.bids[String(cmd.tenderId)];
   if (!bid) return "沒有這份共同投標";
+  if (bid.ext) return "這是和其他集團一起投的共同投標，要在「集團間往來」卡由雙方協議撤回";
   const tender = jointById(bid.tenderId);
   if (tender && day >= tender.closes) return "開標當天不能撤標";
   let fees = 0;

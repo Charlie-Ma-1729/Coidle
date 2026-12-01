@@ -811,6 +811,40 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, "撤回了一份事業出售邀請");
     return { deal: d, deals: service.sales.list(mallId) };
   });
+  // ── 集團之間的往來（D3）：事業間委託、集團間聯合投標
+  const didOf = (params: unknown): number => Number((params as { did: string }).did);
+  app.get("/api/malls/:id/world/deals", async (req) => {
+    const { mallId } = memberOf(req, req.params);
+    return { deals: service.deals.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/deals/commission", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const d = service.deals.proposeCommission(mallId, service.world.resolve(str(b.target, "target", 3, 40)), str(b.kind, "kind", 2, 20), Number(b.rate), Number(b.days));
+    service.logWorld(mallId, user.display_name, `向「${d.otherName}」提出事業委託（${d.commission?.kindName}）`);
+    return { deal: d, deals: service.deals.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/deals/joint", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const d = service.deals.proposeJoint(mallId, service.world.resolve(str(b.target, "target", 3, 40)), str(b.tenderId, "tenderId", 3, 40), Number(b.price), str(b.ownKey, "ownKey", 2, 30), Number(b.ownPct));
+    service.logWorld(mallId, user.display_name, `邀請「${d.otherName}」聯合投標「${d.joint?.title}」`);
+    return { deal: d, deals: service.deals.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/deals/:did/respond", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    if (typeof b.accept !== "boolean") throw new ServiceError(400, "請選擇接受或婉拒");
+    const d = service.deals.respond(mallId, didOf(req.params), b.accept, typeof b.vkey === "string" ? b.vkey : undefined);
+    service.logWorld(mallId, user.display_name, b.accept ? `接受了「${d.otherName}」的${d.type === "joint" ? "聯合投標" : "事業委託"}邀請` : `婉拒了「${d.otherName}」的${d.type === "joint" ? "聯合投標" : "事業委託"}邀請`);
+    return { deal: d, deals: service.deals.list(mallId) };
+  });
+  app.post("/api/malls/:id/world/deals/:did/cancel", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const d = service.deals.cancel(mallId, didOf(req.params));
+    service.logWorld(mallId, user.display_name, `結束／撤回了與「${d.otherName}」的${d.type === "joint" ? "聯合投標" : "事業委託"}`);
+    return { deal: d, deals: service.deals.list(mallId) };
+  });
   app.post("/api/malls/:id/world/alliance/:aid/joint", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
     const out = service.alliances.joint(mallId, aidOf(req.params));

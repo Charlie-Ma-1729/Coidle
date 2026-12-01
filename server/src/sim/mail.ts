@@ -2,6 +2,7 @@ import { ALLIANCE_MAX_ACTIVE, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOI
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
+import { applyCmPay } from "./commission";
 
 // 跨商場的信件：伺服器層把「寄給這座商場、已到期」的信交給商場，由這裡轉成這座商場自己的變化。
 // 信件的內容全部經過伺服器驗證與夾限；模擬本身不知道對方是誰、也讀不到對方的狀態。
@@ -125,6 +126,10 @@ export function applyMail(s: MallState, mail: Mail): void {
       else delete book[id];
       break;
     }
+    // 事業間委託：發包方的付款通知（款進承包事業；ended＝委託終止）
+    case "cm_pay":
+      applyCmPay(s, Math.round(num(p.dealId, 0, 1e9)), Math.round(num(p.amount, 0, 1e12)), p.ended === true);
+      break;
     case "funds_gift": {
       const amount = Math.round(num(p.amount, 0, 20_000_000));
       s.funds += amount;

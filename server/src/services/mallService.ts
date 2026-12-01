@@ -141,6 +141,7 @@ import { RelationService } from "../world/relations";
 import { JvService } from "../world/jv";
 import { VentureSaleService } from "../world/ventureSale";
 import { TenderRivalService } from "../world/tenderRivals";
+import { GroupDealService } from "../world/groupDeals";
 import { drainRivalNotes } from "../sim/tender";
 import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
@@ -409,6 +410,7 @@ export class MallService {
   /** 事業出售 */
   readonly sales: VentureSaleService;
   readonly tenderRivals: TenderRivalService;
+  readonly deals: GroupDealService;
   readonly railLines: RailLineService;
   /** 股票市場：玩家用個人錢包買賣虛構集團的股票（和商場無關） */
   readonly market: MarketService;
@@ -514,6 +516,24 @@ export class MallService {
       now,
       { related: (a, b) => this.related(a, b), assertInWorld: (id) => this.assertInWorld(id) },
       (id) => this.repo.mallById(id)?.name ?? "其他集團",
+    );
+    this.deals = new GroupDealService(
+      repo,
+      now,
+      {
+        peek: (id) => this.sync(id),
+        mutate: (id, fn) => this.mutate(id, fn),
+        deliver: (id) => {
+          this.sync(id);
+        },
+        assertCanInteract: (id) => this.assertCanInteract(id),
+        related: (a, b) => this.related(a, b),
+        assertInWorld: (id) => this.assertInWorld(id),
+      },
+      this.relations,
+      (id) => this.repo.mallById(id)?.name ?? "其他集團",
+      this.tenderRivals,
+      () => dayOfTick(this.serverTick()),
     );
     this.railLines = new RailLineService(
       repo,
@@ -2017,6 +2037,7 @@ export class MallService {
       this.alliances.tick();
       this.jv.tick();
       this.sales.tick();
+      this.deals.tick();
       this.npcActor.tick();
     } catch (e) {
       console.error("world tick failed", e);

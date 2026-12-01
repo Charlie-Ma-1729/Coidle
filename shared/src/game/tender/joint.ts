@@ -95,6 +95,8 @@ export interface JointBid {
   at: number;
   /** 玩家集團互搶（D3）：識別碼 */
   nonce?: number;
+  /** 跨集團共同投標（D3）：另一個集團的出資比例與協議編號；這份帳只記我方的成員，開標時結果兩邊一致 */
+  ext?: { with: string; pct: number; dealId: number };
 }
 export interface JointBook {
   bids: Record<string, JointBid>;

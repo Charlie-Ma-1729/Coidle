@@ -31,17 +31,17 @@ export class TenderRivalService {
   }
 
   /** 寄出通知（沒有人可寄就算了）；回傳寄給幾座商場 */
-  publish(mallId: number, notes: RivalNote[]): number {
+  publish(mallId: number, notes: RivalNote[], opts: { exclude?: number[]; label?: string } = {}): number {
     if (notes.length === 0) return 0;
     try {
       this.host.assertInWorld(mallId);
     } catch {
       return 0;
     }
-    const name = this.nameOf(mallId);
+    const name = opts.label ?? this.nameOf(mallId);
     const t = this.now();
     const at = this.repo.serverTick(t);
-    const to = this.others(mallId);
+    const to = this.others(mallId).filter((id) => !opts.exclude?.includes(id)); // 共同投標的夥伴不算對手
     for (const id of to) for (const n of notes) this.repo.addMail(id, "tender_rival", { ...n, name }, t, t, at);
     return to.length;
   }

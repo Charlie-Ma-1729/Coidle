@@ -47,6 +47,7 @@ export function saleBlocker(s: MallState, key: string): string | null {
   if (v.tn && (v.tn.contracts.length > 0 || Object.keys(v.tn.bids).length > 0)) return "還有履約中的標案合約或投標中的案子，不能出售";
   if (Object.values(s.group.tj?.bids ?? {}).some((b) => key in b.shares)) return "這個事業還在共同企業體的投標裡，不能出售";
   if (v.rv?.plan) return "這個事業有待決定的改善計畫，先決定再說";
+  if (v.cmIn?.deals.length) return "這個事業還有承包中的委託，不能出售（先在「集團間往來」卡結束委託）";
   if (dayOf(s) - v.since < SALE.minAgeDays) return `開辦要滿 ${SALE.minAgeDays} 天才能出售`;
   return null;
 }

@@ -16,6 +16,18 @@ export interface SaleRow {
   done_at: number | null;
 }
 
+export interface GroupDealRow {
+  id: number;
+  type: "commission" | "joint";
+  from_mall: number;
+  to_mall: number;
+  status: "pending" | "active" | "declined" | "cancelled" | "expired" | "done";
+  created_at: number;
+  expires_at: number;
+  done_at: number | null;
+  data: string;
+}
+
 export interface RailLineRow {
   line_id: string;
   mall_id: number;
@@ -1100,6 +1112,26 @@ export class Repo {
   }
   setSale(id: number, status: SaleRow["status"], doneAt: number | null): void {
     this.db.prepare("UPDATE venture_sales SET status = ?, done_at = ? WHERE id = ?").run(status, doneAt, id);
+  }
+
+  // ── 集團之間的往來（group_deals）
+  addGroupDeal(type: GroupDealRow["type"], from: number, to: number, data: unknown, now: number, expiresAt: number): number {
+    const r = this.db.prepare("INSERT INTO group_deals (type, from_mall, to_mall, status, created_at, expires_at, data) VALUES (?, ?, ?, 'pending', ?, ?, ?)").run(type, from, to, now, expiresAt, JSON.stringify(data));
+    return Number(r.lastInsertRowid);
+  }
+  groupDealById(id: number): GroupDealRow | undefined {
+    return this.db.prepare("SELECT * FROM group_deals WHERE id = ?").get(id) as GroupDealRow | undefined;
+  }
+  groupDealsOf(mallId: number, limit = 30): GroupDealRow[] {
+    return this.db.prepare("SELECT * FROM group_deals WHERE from_mall = ? OR to_mall = ? ORDER BY id DESC LIMIT ?").all(mallId, mallId, limit) as unknown as GroupDealRow[];
+  }
+  groupDealsByStatus(...status: GroupDealRow["status"][]): GroupDealRow[] {
+    const q = status.map(() => "?").join(",");
+    return this.db.prepare(`SELECT * FROM group_deals WHERE status IN (${q}) ORDER BY id`).all(...status) as unknown as GroupDealRow[];
+  }
+  setGroupDeal(id: number, status: GroupDealRow["status"], doneAt: number | null, data?: unknown): void {
+    if (data === undefined) this.db.prepare("UPDATE group_deals SET status = ?, done_at = ? WHERE id = ?").run(status, doneAt, id);
+    else this.db.prepare("UPDATE group_deals SET status = ?, done_at = ?, data = ? WHERE id = ?").run(status, doneAt, JSON.stringify(data), id);
   }
 
   // ── 私鐵路線登記（rail_lines）：每條路線全服只有一個經營的事業

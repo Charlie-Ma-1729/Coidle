@@ -6,6 +6,7 @@ import type { GState } from "./ventureKit";
 import type { JointBook } from "./tender/joint";
 import type { BrandState } from "./groupReview";
 import type { JvStake } from "./jv";
+import type { CmNote, CmOut } from "./groupDeals";
 
 // ───────── 集團與事業（階段 3） ─────────
 // 商場長成「集團」之後，可以開辦事業（子公司）。事業是 `MallState.ventures` 的選填欄位，收支進同一套每日帳／稅／報表。
@@ -64,6 +65,9 @@ export interface GroupState {
   jvStakes?: Record<string, JvStake>;
   /** 集團品牌（沒有就是起始值 50）。見 groupReview.ts */
   brand?: BrandState;
+  /** 發包出去的事業間委託（每天從集團庫付款）與待寄出的付款通知。見 groupDeals.ts */
+  cmOut?: CmOut[];
+  cmOutbox?: CmNote[];
 }
 
 /** 分配制：集團庫存在 */

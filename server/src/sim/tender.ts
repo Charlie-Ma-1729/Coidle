@@ -35,6 +35,7 @@ import { addLog } from "./state";
 import { addBrand } from "./groupReview";
 import { credit, pay, walletOf } from "./wallet";
 import { jointBid, jointWithdraw } from "./tenderJoint";
+import { commissionRate } from "./commission";
 
 type Err = string | null;
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
@@ -48,7 +49,8 @@ export function baseRevenue(v: GState): number {
   if (last.length === 0) return 0;
   const avg = last.reduce((a, r) => a + r.revenue, 0) / last.length;
   const contracts = (v.tn?.contracts ?? []).reduce((a, c) => a + c.price, 0);
-  return Math.max(0, avg - contracts);
+  const lastDay = v.hist[v.hist.length - 1]?.day ?? 0;
+  return Math.max(0, avg - contracts - commissionRate(v, lastDay)); // 委託收款也不算（不然合約越多上限越高）
 }
 
 export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; price: number; shares?: Record<string, number>; collude?: boolean }, day: number): Err {
