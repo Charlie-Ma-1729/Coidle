@@ -27,6 +27,7 @@ describe("事業自己的入札等級掛鉤", () => {
     expect(ventureGradeHook("ads", withQual("A"))).toBeUndefined();
     expect(ventureGradeHook("logistics", { deep: undefined })).toBeUndefined();
     expect(ventureGradeHook("logistics#2", withQual("A"))?.("osaka")).toBe("A");
-    expect(ventureGradeHook("logistics", withQual("A"))?.("tokyo")).toBeUndefined();
+    // 2026-12 起全國各縣都對應物流的區域：關東沒有據點＝D
+    expect(ventureGradeHook("logistics", withQual("A"))?.("tokyo")).toBe("D");
   });
 });

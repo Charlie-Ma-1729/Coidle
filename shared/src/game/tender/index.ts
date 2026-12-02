@@ -69,6 +69,57 @@ export const ISSUERS: Issuer[] = [
   { id: "iss:kinki-bureau", name: "近畿産業振興局", pref: "osaka" },
 ];
 
+/**
+ * 地方發案方（2026-12-02）：近畿以外各地方的虛構部局（府縣市名稱是真的）。
+ * 不放進 ISSUERS——ISSUERS 的長度決定既有標案的發案方抽選，動它會讓已公告的標案換發案方；
+ * 地方案是另外加碼的公告（編號 T日-事業-r0），舊標案一件都不變。
+ */
+export const REGIONAL_ISSUERS: Record<string, Issuer[]> = {
+  hokkaido: [
+    { id: "iss:hokkaido-pref", name: "北海道 経済部", pref: "hokkaido" },
+    { id: "iss:sapporo-city", name: "札幌市 観光文化局", pref: "hokkaido" },
+    { id: "iss:hokkaido-bosai", name: "北海道 危機対策局", pref: "hokkaido" },
+  ],
+  tohoku: [
+    { id: "iss:miyagi-pref", name: "宮城県 産業経済部", pref: "miyagi" },
+    { id: "iss:sendai-city", name: "仙台市 まちづくり政策局", pref: "miyagi" },
+    { id: "iss:fukushima-pref", name: "福島県 復興・産業部", pref: "fukushima" },
+    { id: "iss:aomori-pref", name: "青森県 商工労働部", pref: "aomori" },
+  ],
+  kanto: [
+    { id: "iss:tokyo-metro", name: "東京都 産業労働局", pref: "tokyo" },
+    { id: "iss:tokyo-bosai", name: "東京都 防災管理室", pref: "tokyo" },
+    { id: "iss:yokohama-city", name: "横浜市 都市整備局", pref: "kanagawa" },
+    { id: "iss:saitama-pref", name: "埼玉県 企業局", pref: "saitama" },
+    { id: "iss:chiba-pref", name: "千葉県 商工労働部", pref: "chiba" },
+  ],
+  chubu: [
+    { id: "iss:aichi-pref", name: "愛知県 経済産業局", pref: "aichi" },
+    { id: "iss:nagoya-city", name: "名古屋市 観光文化部", pref: "aichi" },
+    { id: "iss:shizuoka-pref", name: "静岡県 交通基盤部", pref: "shizuoka" },
+    { id: "iss:niigata-pref", name: "新潟県 産業労働部", pref: "niigata" },
+    { id: "iss:nagano-pref", name: "長野県 観光部", pref: "nagano" },
+  ],
+  chugoku: [
+    { id: "iss:hiroshima-pref", name: "広島県 商工労働局", pref: "hiroshima" },
+    { id: "iss:okayama-pref", name: "岡山県 産業労働部", pref: "okayama" },
+  ],
+  shikoku: [
+    { id: "iss:kagawa-pref", name: "香川県 交流推進部", pref: "kagawa" },
+    { id: "iss:ehime-pref", name: "愛媛県 経済労働部", pref: "ehime" },
+  ],
+  kyushu: [
+    { id: "iss:fukuoka-pref", name: "福岡県 商工部", pref: "fukuoka" },
+    { id: "iss:fukuoka-city", name: "福岡市 経済観光文化局", pref: "fukuoka" },
+    { id: "iss:kumamoto-pref", name: "熊本県 商工観光労働部", pref: "kumamoto" },
+    { id: "iss:kagoshima-pref", name: "鹿児島県 観光・文化スポーツ部", pref: "kagoshima" },
+    { id: "iss:oita-pref", name: "大分県 商工観光労働部", pref: "oita" },
+  ],
+};
+export const REGIONAL_KEYS = Object.keys(REGIONAL_ISSUERS);
+/** 每個事業每天另外出一件地方案的機率（%）；地方（不含近畿）平均分配，所以每個地方每個事業約每 16 天一件 */
+export const REGIONAL_TENDER_PCT = 60;
+
 export interface TenderType {
   id: string;
   /** 事業種類（baseKind） */
@@ -273,7 +324,30 @@ export function electionTenders(day: number, e: Election): Tender[] {
   return out;
 }
 
-/** 某一天新公告的標案（決定性；每個事業最多 TENDER.maxPerKindPerDay 件，另加當天公示的選舉案） */
+function makeTender(day: number, kind: string, label: string, sd: number, type: TenderType, issuer: Issuer): Tender {
+  const budget = roundTo(type.daily[0] + rnd(sd, 2) * (type.daily[1] - type.daily[0]), 1000);
+  const period = type.period[0] + (h32(sd, 3) % (type.period[1] - type.period[0] + 1));
+  const pw = 0.45 + rnd(sd, 4) * 0.2; // 價格 45–65%
+  const cw = 0.1 + rnd(sd, 5) * 0.1; // 信用 10–20%
+  const weights = { price: round2(pw), credit: round2(cw), quality: round2(1 - round2(pw) - round2(cw)) };
+  return {
+    id: `T${day}-${kind}-${label}`,
+    kind,
+    typeId: type.id,
+    title: type.title,
+    issuer,
+    size: type.size,
+    announced: day,
+    closes: day + TENDER.window,
+    period,
+    budget,
+    minGrade: type.minGrade,
+    weights,
+    rivals: pickRivals(sd, kind),
+  };
+}
+
+/** 某一天新公告的標案（決定性；每個事業最多 TENDER.maxPerKindPerDay 件近畿案，另加地方案與當天公示的選舉案） */
 export function announcedOn(day: number): Tender[] {
   const out: Tender[] = [];
   for (const kind of TENDER_KINDS) {
@@ -286,27 +360,15 @@ export function announcedOn(day: number): Tender[] {
       const type = types[sd % types.length]!;
       const pool = type.issuers ? ISSUERS.filter((x) => type.issuers!.includes(x.id)) : ISSUERS;
       const issuer = pool[h32(sd, 1) % pool.length]!;
-      const budget = roundTo(type.daily[0] + rnd(sd, 2) * (type.daily[1] - type.daily[0]), 1000);
-      const period = type.period[0] + (h32(sd, 3) % (type.period[1] - type.period[0] + 1));
-      const pw = 0.45 + rnd(sd, 4) * 0.2; // 價格 45–65%
-      const cw = 0.1 + rnd(sd, 5) * 0.1; // 信用 10–20%
-      const weights = { price: round2(pw), credit: round2(cw), quality: round2(1 - round2(pw) - round2(cw)) };
-      const rivals = pickRivals(sd, kind);
-      out.push({
-        id: `T${day}-${kind}-${i}`,
-        kind,
-        typeId: type.id,
-        title: type.title,
-        issuer,
-        size: type.size,
-        announced: day,
-        closes: day + TENDER.window,
-        period,
-        budget,
-        minGrade: type.minGrade,
-        weights,
-        rivals,
-      });
+      out.push(makeTender(day, kind, String(i), sd, type, issuer));
+    }
+    // 地方案：另外一道骰子，不影響上面近畿案的任何抽選
+    const rb = h32(base, 0x7e61);
+    if (rb % 100 < REGIONAL_TENDER_PCT) {
+      const region = REGIONAL_KEYS[h32(rb, 1) % REGIONAL_KEYS.length]!;
+      const pool = REGIONAL_ISSUERS[region]!;
+      const type = types[h32(rb, 2) % types.length]!;
+      out.push(makeTender(day, kind, "r0", h32(rb, 3), type, pool[h32(rb, 4) % pool.length]!));
     }
   }
   for (const e of noticedOn(day)) out.push(...electionTenders(day, e));
@@ -323,7 +385,7 @@ export function openOn(day: number, kind?: string): Tender[] {
 
 /** 依編號找標案（編號是 `T<公告日>-<種類>-<序>`，直接重算公告日） */
 export function tenderById(id: string): Tender | undefined {
-  const m = /^T(\d+)-([a-z]+)-(\d+)$/.exec(id);
+  const m = /^T(\d+)-([a-z]+)-(r?\d+)$/.exec(id);
   if (!m) return undefined;
   return announcedOn(Number(m[1])).find((x) => x.id === id);
 }

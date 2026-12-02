@@ -35,15 +35,16 @@ function boost(s: MallState, cartel: number): MallState {
   const v = vOf(c);
   v.tn ??= { bids: {}, contracts: [], done: {}, breach: 0, recent: [] };
   for (const p of ["osaka", "hyogo", "kyoto", "nara", "wakayama"]) v.tn.done[p] = 30;
+  const everyZone = Object.fromEntries(["kinki", "chubu", "kanto", "tohoku", "kyushu", "hokkaido", "chugoku", "shikoku"].map((z) => [z, { grade: "A", pts: 99, since: 0 }]));
   v.tn.cartel = cartel;
   for (const h of v.hist.slice(-7)) h.revenue = 60_000_000;
   const lg = v.deep?.logistics as { qual?: Record<string, unknown> } | undefined;
-  if (lg) lg.qual = { ...(lg.qual ?? {}), kinki: { grade: "A", pts: 99, since: 0 } };
+  if (lg) lg.qual = { ...(lg.qual ?? {}), ...everyZone };
   return c;
 }
 const nextTender = (s: MallState): { s: MallState; t: Tender } => {
   for (let i = 0; i < 60; i++) {
-    const t = openOn(dayOfTick(s.tick), "logistics").find((x) => !vOf(s).tn?.bids[x.id]);
+    const t = openOn(dayOfTick(s.tick), "logistics").find((x) => !x.id.endsWith("-r0") && !vOf(s).tn?.bids[x.id]); // 地方案（-r0）另測，這裡只用原本的近畿案
     if (t) return { s: boost(s, vOf(s).tn?.cartel ?? 0), t };
     s = advanceTo(structuredClone(s), s.tick + DAY);
   }

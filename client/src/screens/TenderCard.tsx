@@ -1,5 +1,8 @@
 import { useState } from "preact/hooks";
 import {
+  homePrefOf,
+  prefKm,
+  tenderLocalBonus,
   ELECTION_TENDER,
   PREFECTURE_NAME,
   TENDER,
@@ -153,6 +156,11 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
         </b>
         <span class="row" style={{ gap: 4 }}>
           {t.election && <Chip tone="green">選舉案・得標品牌 +{ELECTION_TENDER.brandBonus}</Chip>}
+          {s.site && (() => {
+            const lb = tenderLocalBonus(s.site, t.issuer.pref);
+            const km = Math.round(prefKm(homePrefOf(s.site), t.issuer.pref as never));
+            return <Chip tone={lb >= 8 ? "green" : lb > 0 ? "cyan" : "dim"}>{lb >= 8 ? "在地案 信用 +8" : lb > 0 ? "同地區 信用 +4" : `離你約 ${km} km`}</Chip>;
+          })()}
           <Chip tone="dim">{SIZE_LABEL[t.size]}</Chip>
           <Chip tone={err?.startsWith("入札資格") ? "red" : "dim"}>要 {t.minGrade} 級</Chip>
         </span>

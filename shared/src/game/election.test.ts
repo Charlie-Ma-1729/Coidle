@@ -60,7 +60,7 @@ describe("選舉案標案", () => {
   });
   it("沒有選舉的日子完全沒有選舉案，也不影響一般標案", () => {
     for (let d = e.notice - 40; d < e.notice - 20; d++) expect(announcedOn(d).some((t) => t.election)).toBe(false);
-    expect(announcedOn(e.notice).filter((t) => !t.election).every((t) => /-[01]$/.test(t.id))).toBe(true);
+    expect(announcedOn(e.notice).filter((t) => !t.election).every((t) => /-([01]|r0)$/.test(t.id))).toBe(true);
   });
   it("補選比統一地方選預算小", () => {
     const by = electionsInYear(2027).find((x) => x.kind === "by")!;

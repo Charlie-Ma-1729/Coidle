@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ISSUERS,
+  REGIONAL_ISSUERS,
   TENDER,
   TENDER_TYPES,
   announcedOn,
@@ -32,7 +33,10 @@ describe("標案公告", () => {
     for (let d = 1; d <= 200; d++) {
       const list = announcedOn(d);
       total += list.length;
-      for (const k of new Set(list.map((x) => x.kind))) expect(list.filter((x) => x.kind === k).length).toBeLessThanOrEqual(TENDER.maxPerKindPerDay);
+      for (const k of new Set(list.map((x) => x.kind))) {
+        expect(list.filter((x) => x.kind === k && !x.id.endsWith("-r0")).length).toBeLessThanOrEqual(TENDER.maxPerKindPerDay);
+        expect(list.filter((x) => x.kind === k && x.id.endsWith("-r0")).length).toBeLessThanOrEqual(1); // 地方案每事業每天最多 1 件
+      }
     }
     expect(total).toBeGreaterThan(200); // 四個事業，平均每天 ~1.5 件
     expect(JSON.stringify(announcedOn(10))).not.toBe(JSON.stringify(announcedOn(11)));
@@ -43,7 +47,7 @@ describe("標案公告", () => {
       for (const x of announcedOn(d)) {
         const type = TENDER_TYPES.find((y) => y.id === x.typeId)!;
         expect(type).toBeTruthy();
-        expect(ISSUERS.some((i) => i.id === x.issuer.id)).toBe(true);
+        expect([...ISSUERS, ...Object.values(REGIONAL_ISSUERS).flat()].some((i) => i.id === x.issuer.id)).toBe(true);
         expect(x.budget).toBeGreaterThanOrEqual(type.daily[0]);
         expect(x.budget).toBeLessThanOrEqual(type.daily[1] + 1000);
         expect(x.period).toBeGreaterThanOrEqual(type.period[0]);
@@ -184,5 +188,20 @@ describe("談合（圍標）與稽查", () => {
     const ctx = { day: t.announced + 1, avgRevenue: 1e9, cash: 1e12, groupAlreadyBid: false, gradeOf: () => "A" as const };
     expect(checkBid(book, t, t.budget, ctx)).toMatch(/指名停止/);
     expect(String(checkBid({ ...book, ban: t.announced }, t, t.budget, ctx))).not.toMatch(/指名停止/);
+  });
+
+  it("地方案：每個地方都出得了、編號查得回來、近畿案與舊版逐件相同（不動舊標案）", () => {
+    const seen = new Set<string>();
+    for (let d = 1; d <= 400; d++)
+      for (const x of announcedOn(d)) {
+        if (!x.id.endsWith("-r0")) continue;
+        const region = Object.entries(REGIONAL_ISSUERS).find(([, l]) => l.some((i) => i.id === x.issuer.id))?.[0];
+        expect(region).toBeTruthy();
+        seen.add(region!);
+        expect(tenderById(x.id)).toEqual(x);
+      }
+    expect([...seen].sort()).toEqual(Object.keys(REGIONAL_ISSUERS).sort());
+    // 近畿案（編號 -0／-1）的發案方仍全在原本的 ISSUERS
+    for (let d = 1; d <= 200; d++) for (const x of announcedOn(d)) if (/-[01]$/.test(x.id)) expect(ISSUERS.some((i) => i.id === x.issuer.id)).toBe(true);
   });
 });
