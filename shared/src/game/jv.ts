@@ -21,7 +21,7 @@ export const JV = {
   /** 發起冷卻（真實毫秒）：約 30 個遊戲日 */
   cooldownMs: 5 * 86_400_000,
   /** 可以合資的事業種類：深度事業（人力派遣不行）；rail 的合資事業要先領路線許可 */
-  kinds: ["logistics", "ads", "hotel", "energy", "rail", "pharma", "tech", "food", "estate"] as readonly string[],
+  kinds: ["logistics", "ads", "hotel", "energy", "rail", "pharma", "tech", "food", "estate", "talent"] as readonly string[],
   /** 合資投標的信用小加成上限（關係值給的，只加在合資事業的標案信用） */
   tenderCreditBonus: 0.03,
 };

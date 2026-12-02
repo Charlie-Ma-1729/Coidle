@@ -9,6 +9,7 @@ import {
   groupMode,
   instanceKeys,
   jvAssetValue,
+  jvDeepValue,
   jvCapitalSplit,
   jvLiquidation,
   jvMinCapital,
@@ -218,7 +219,7 @@ export class JvService {
       if (!v?.jv || v.jv.dealId !== d.id) return; // 事業已經不在了：只結案
       const spec = SPECS[d.kind];
       const cash = v.cash ?? 0;
-      const due = jvLiquidation(cash, spec ? jvAssetValue(spec.assets, v.assets) : 0, v.jv.share, v.jv.paidOut);
+      const due = jvLiquidation(cash, (spec ? jvAssetValue(spec.assets, v.assets) : 0) + jvDeepValue(d.kind, v), v.jv.share, v.jv.paidOut);
       const fromVenture = Math.min(Math.max(0, cash), due);
       const fromTreasury = Math.min(Math.max(0, due - fromVenture), Math.max(0, s.group?.treasury ?? 0));
       v.cash = cash - fromVenture;

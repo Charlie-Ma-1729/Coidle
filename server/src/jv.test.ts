@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { ALL_VENTURE_BY_KIND, GROUP_MIN_REVENUE, JV, STARTER_QUESTS, WORLD_EPOCH_MS, jvNet, type GState, type MallState } from "@coidle/shared";
+import { ALL_VENTURE_BY_KIND, GROUP_MIN_REVENUE, JV, SPECS, jvAssetValue, jvDeepValue, STARTER_QUESTS, WORLD_EPOCH_MS, jvNet, type GState, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { applyCommand } from "./sim";
 import { jvDaily } from "./sim/jv";
@@ -16,6 +16,7 @@ afterEach(async () => {
 type App = ReturnType<typeof buildApp>;
 const COST = ALL_VENTURE_BY_KIND.logistics!.cost;
 const TOTAL = COST * 4;
+const assetValueOf = (kind: string, v: GState): number => jvAssetValue(SPECS[kind]!.assets, v.assets);
 
 async function reg(a: App, username: string) {
   const res = await a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username, password: "password123", displayName: username } });
@@ -70,7 +71,7 @@ async function started(opts: Parameters<typeof pair>[0] = {}) {
 }
 
 describe("合資：後來的事業種類（藥妝、科技、外食、不動產）", () => {
-  for (const kind of ["pharma", "tech", "food", "estate"]) {
+  for (const kind of ["pharma", "tech", "food", "estate", "talent"]) {
     it(`${kind}：出資守恆、現金鎖、清算夥伴只拿自己的比例`, async () => {
       const t = await pair({ treasuryA: 80_000_000_000, treasuryB: 80_000_000_000 });
       const cost = ALL_VENTURE_BY_KIND[kind]!.cost;
@@ -215,6 +216,31 @@ describe("合資：分配與清算", () => {
     n.a.service.jv.agreeEnd(n.m1, n.d.id);
     expect(tre(n.a, n.m2) - q0).toBeLessThanOrEqual(jvNet(Math.round(0.3 * (ALL_VENTURE_BY_KIND.logistics!.cost * 0.6)) * 10)); // 資產折價有限，不倒扣
     expect(tre(n.a, n.m2)).toBeGreaterThanOrEqual(q0);
+  });
+
+  it("清算：經營者把現金換成食品品牌或藝人再解散，夥伴照樣按（現金＋設施＋深度價值）拿到比例", async () => {
+    for (const kind of ["food", "talent"]) {
+      const t = await pair({ treasuryA: 80_000_000_000, treasuryB: 80_000_000_000 });
+      const total = ALL_VENTURE_BY_KIND[kind]!.cost * 4;
+      const d = t.a.service.jv.propose(t.m1, `m:${t.m2}`, kind, 30, total);
+      const key = t.a.service.jv.respond(t.m2, d.id, true).ventureKey!;
+      const s = structuredClone(t.a.service.sync(t.m1));
+      const v = (s.ventures as Record<string, GState>)[key]!;
+      v.cash = 0; // 現金全花光
+      v.deep ??= {};
+      if (kind === "food") (v.deep as Record<string, unknown>).food = { brands: [{ dish: "a", name: "品牌", icon: "🍱", q: 80, sig: true, ver: 0, rarity: 90, made: 0 }] };
+      else (v.deep as Record<string, unknown>).talent = { artists: Array.from({ length: 5 }, (_, i) => ({ id: `a${i}`, pop: 60, pot: 90 })) };
+      const deepV = jvDeepValue(kind, v);
+      expect(deepV).toBeGreaterThan(0);
+      cacheOf(t.a).set(t.m1, s);
+      const p0 = tre(t.a, t.m2);
+      const o0 = tre(t.a, t.m1);
+      t.a.service.jv.requestEnd(t.m2, d.id);
+      t.a.service.jv.agreeEnd(t.m1, d.id);
+      const gross = Math.max(0, Math.round((deepV + assetValueOf(kind, v)) * 0.3));
+      expect(tre(t.a, t.m2) - p0).toBe(jvNet(gross));
+      expect(o0 - tre(t.a, t.m1)).toBe(gross); // 事業沒現金：全由經營者集團庫補
+    }
   });
 
   it("對方沒回應解散：逾期視為同意", async () => {

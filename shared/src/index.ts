@@ -36,6 +36,7 @@ export * from "./game/world/entities";
 export * from "./game/deep";
 export * from "./game/relation";
 export * from "./game/jv";
+export * from "./game/jvValue";
 export * from "./game/groupReview";
 export * from "./game/election";
 export * from "./game/groupDeals";
