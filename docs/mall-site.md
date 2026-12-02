@@ -379,3 +379,5 @@ DB（MIGRATIONS 尾端追加）：mall_sites(mall_id PK, station TEXT, since INT
 - 物流的入札資格（`tender/hooks.ts`）：發案方所在縣依地理區域對應物流區域（沖繩算九州）；沒有該區據點＝D 級，要先設營業所並通過區域審查。通用的 `gradeFor`（各府縣履約實績）對其他事業不變。
 - 標案卡片（`TenderCard.tsx`）加一個距離／在地加成標籤：同縣「在地案 信用 +8」、同氣候區「同地區 信用 +4」、其餘顯示離你約幾 km（沿用 7.5h 的 `tenderLocalBonus`）。
 - 沒做：選舉案（`ELECTION_ISSUERS` 仍只有近畿五府縣）、共同企業體標案（`joint.ts` 仍用 `ISSUERS`）。標案卡片的新標籤沒有用瀏覽器截圖驗證（要先有集團與物流事業）。
+
+> **2026-12-02**：§17／§18 的「連鎖對手」已移除（`rivalMult`、`RIVAL_DIST`、`rivalsDist.test.ts`），商戰分頁只剩「各客群吸引力」與「附近的商場」。

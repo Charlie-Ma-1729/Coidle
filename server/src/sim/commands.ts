@@ -59,7 +59,6 @@ import { setMembership } from "./members";
 import { chatShop, deepenIssue, endPatrol, fixIssue, inspectSpot, startPatrol } from "./patrol";
 import { resolveVoice } from "./voices";
 import { regularAction } from "./regulars";
-import { rivalCounter, rivalIntel, rivalPact } from "./rivals";
 import { cancelContract, chooseSupplier, signContract } from "./suppliers";
 import { isForcedLease, repayLoan, restructureBlock, setBizInsurance, takeLoan } from "./finance";
 import { payBillNow } from "./tax";
@@ -570,30 +569,6 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
           s.supply.backup = { ...(s.supply.backup ?? {}), [fam]: def.id };
         }
       }
-      break;
-    }
-
-    case "rivalIntel": {
-      const r = rivalIntel(s, cmd.rivalId);
-      if (!r.ok) return err(r.error);
-      break;
-    }
-
-    case "rivalPact": {
-      const r = rivalPact(s, cmd.rivalId);
-      if (!r.ok) return err(r.error);
-      break;
-    }
-
-    case "rivalCounter": {
-      const r = rivalCounter(s, cmd.rivalId);
-      if (!r.ok) return err(r.error);
-      break;
-    }
-
-    case "setRivalStance": {
-      if (!["defend", "neutral", "aggressive"].includes(cmd.stance)) return err("姿態無效");
-      s.rivals.stance = cmd.stance;
       break;
     }
 

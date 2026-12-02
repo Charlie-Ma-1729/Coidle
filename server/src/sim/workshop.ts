@@ -104,8 +104,6 @@ function unlocked(s: MallState, u: Unlock): boolean {
       const r = s.regulars.find((x) => x.id === u.id);
       return !!r && r.storyStage >= u.stage;
     }
-    case "rival":
-      return s.rivals.list.some((x) => x.id === u.id && x.intelUntil > 0);
     case "discoveries":
       return s.workshop.discovered.length >= u.n;
   }
@@ -121,8 +119,6 @@ function clueMet(s: MallState, c: ClueCond): boolean {
       const st = s.supply.suppliers.find((x) => x.id === c.id);
       return !!st && st.discovered && st.relationship >= c.rel;
     }
-    case "rival":
-      return s.rivals.list.some((x) => x.id === c.id && x.intelUntil > 0);
     case "level":
       return s.level >= c.level;
   }
@@ -131,7 +127,6 @@ function clueMet(s: MallState, c: ClueCond): boolean {
 function clueSource(c: ClueCond): string {
   if (c.t === "regular") return REGULAR_BY_ID[c.id]?.name ?? "常客";
   if (c.t === "supplier") return "供應商";
-  if (c.t === "rival") return "商戰情報";
   return "市井傳聞";
 }
 

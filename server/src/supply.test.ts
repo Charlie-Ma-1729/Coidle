@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   CATEGORIES,
   CATEGORY_BY_ID,
-  CAMPAIGNS,
   CONTRACT_CANCEL_FEE,
   CONTRACT_MIN_REL,
   EVENTS,
@@ -10,12 +9,6 @@ import {
   FAMILY_OF,
   FAMILY_ORDER,
   PRIORITY_REL,
-  RIVALS,
-  RIVAL_AUTO_AGGRESSIVE_COST,
-  RIVAL_AUTO_DEFENSE_COST,
-  RIVAL_COUNTER_COST,
-  RIVAL_INTEL_COST,
-  RIVAL_PACT_COST,
   SHORTAGE_FILL,
   SPOT_PREMIUM,
   SUPPLIERS,
@@ -33,11 +26,7 @@ import {
   shockFill,
   shocksStartingOnDay,
   type WorldShock,
-  playerAppeal,
   relDiscount,
-  rivalAppealNow,
-  rivalMult,
-  rivalScore,
   supplierCostMult,
   supplierPriceNow,
   supplierQualityFactor,
@@ -48,7 +37,6 @@ import {
 import { advanceTo, applyCommand, createInitialState, migrateState, stepTick, type Command } from "./sim";
 import { applyEffects, spawnEvent } from "./sim/events";
 import { createRng } from "./sim/rng";
-import { rivalsTick } from "./sim/rivals";
 import { inventoryDaily } from "./sim/inventory";
 import { deliveryTerms, pickAlternative, pickSupplier, quoteOrder, suppliersTick } from "./sim/suppliers";
 import { placeOrder } from "./sim/step";
@@ -68,7 +56,6 @@ const sup = (s: MallState, id: string) => supplierState(s, id)!;
 /** 排除干擾：把稽查、對手的下一次動作都排很遠 */
 function quiet(s: MallState): MallState {
   s.inspections.nextAt = { hygiene: s.tick + 10_000_000, fire: s.tick + 10_000_000 };
-  for (const id of Object.keys(s.rivals.nextAt)) s.rivals.nextAt[id] = s.tick + 10_000_000;
   return s;
 }
 
@@ -499,214 +486,13 @@ describe("world supply shocks", () => {
   });
 });
 
-describe("rivals", () => {
-  const sumRival = (s: MallState, p: PersonaId) => s.rivals.list.reduce((a, r) => a + rivalAppealNow(r, p, s.tick), 0);
-
-  it("has four distinct rivals with a profile for every persona", () => {
-    expect(RIVALS).toHaveLength(4);
-    for (const r of RIVALS) {
-      for (const p of PERSONA_IDS) expect(r.profile[p]).toBeGreaterThan(0.5);
-      for (const k of r.campaigns) expect(CAMPAIGNS[k]).toBeDefined();
-    }
-  });
-
-  it("a new mall starts competitive but not dominant", () => {
-    const s = createInitialState(1, START);
-    expect(s.rivals.list).toHaveLength(4);
-    for (const p of PERSONA_IDS) {
-      const m = rivalMult(s, p);
-      expect(m).toBeGreaterThan(0.8);
-      expect(m).toBeLessThan(1.25);
-    }
-    expect(Object.keys(s.rivals.nextAt)).toHaveLength(4);
-    for (const t of Object.values(s.rivals.nextAt)) expect(t).toBeGreaterThan(START + 2 * DAY);
-  });
-
-  it("a stronger mall draws more of each persona; a rival campaign pulls them away", () => {
-    const s = createInitialState(1, START);
-    const base = rivalMult(s, "local");
-    s.localRep = 90;
-    expect(rivalMult(s, "local")).toBeGreaterThan(base);
-    s.localRep = 50;
-    const harbor = s.rivals.list.find((r) => r.id === "harbor")!;
-    harbor.campaign = { kind: "price_war", startTick: s.tick, endTick: s.tick + 100, boost: { ...CAMPAIGNS.price_war.boost }, factor: 1 };
-    expect(rivalMult(s, "local")).toBeLessThan(base);
-    harbor.campaign.factor = 0.5; // 反制後衝擊減半
-    expect(base - rivalMult(s, "local")).toBeLessThan(base - rivalMult(Object.assign(structuredClone(s), { rivals: { ...s.rivals, list: s.rivals.list.map((r) => (r.id === "harbor" ? { ...r, campaign: { ...harbor.campaign!, factor: 1 } } : r)) } }), "local"));
-    // 夾限
-    s.localRep = 0;
-    s.touristHeat = 0;
-    expect(rivalMult(s, "tourist")).toBeGreaterThanOrEqual(0.75);
-    s.localRep = 100;
-    s.touristHeat = 100;
-    expect(rivalMult(s, "tourist")).toBeLessThanOrEqual(1.3);
-    expect(playerAppeal(s, "local")).toBeLessThanOrEqual(100);
-    expect(rivalScore(s.rivals.list[0]!, s.tick)).toBeGreaterThan(0);
-  });
-
-  it("rivals launch campaigns on schedule, announce them, end them and reschedule", () => {
-    let s = createInitialState(3, START);
-    for (const id of Object.keys(s.rivals.nextAt)) s.rivals.nextAt[id] = s.tick + 5;
-    s.inspections.nextAt = { hygiene: s.tick + 10_000_000, fire: s.tick + 10_000_000 };
-    s = advanceTo(s, s.tick + 30);
-    const active = s.rivals.list.filter((r) => r.campaign);
-    expect(active.length).toBeGreaterThanOrEqual(1);
-    expect(s.rivals.news.length).toBeGreaterThanOrEqual(1);
-    expect(s.log.some((l) => l.text.startsWith("📰"))).toBe(true);
-    const longest = Math.max(...active.map((r) => r.campaign!.endTick)) - s.tick;
-    s = advanceTo(s, s.tick + longest + 5);
-    expect(s.rivals.list.some((r) => r.campaign && r.campaign.endTick > s.tick - 5 && r.campaign.startTick < s.tick - 360)).toBe(false);
-    for (const t of Object.values(s.rivals.nextAt)) expect(t).toBeGreaterThan(s.tick - 400);
-  });
-
-  it("the stance decides how the mall reacts to a rival's campaign automatically", () => {
-    const run = (stance: "defend" | "neutral" | "aggressive", funds = 5_000_000) => {
-      let s = createInitialState(3, START);
-      s = apply(s, { type: "setRivalStance", stance });
-      s.funds = funds;
-      s.inspections.nextAt = { hygiene: s.tick + 10_000_000, fire: s.tick + 10_000_000 };
-      for (const id of Object.keys(s.rivals.nextAt)) s.rivals.nextAt[id] = s.tick + 10_000_000;
-      s.rivals.nextAt.harbor = s.tick;
-      const f0 = s.funds;
-      const rng = createRng(2);
-      s.rivals.list.find((r) => r.id === "harbor")!.pactUntil = 0;
-      // 逼它出招：價格戰（把醜聞機率排除，用不同種子直到非醜聞）
-      for (let i = 0; i < 40; i++) {
-        s.rivals.nextAt.harbor = s.tick;
-        s.rivals.list.find((r) => r.id === "harbor")!.campaign = null;
-        rivalsTick(s, createRng(i + 10));
-        const c = s.rivals.list.find((r) => r.id === "harbor")!.campaign;
-        if (c && c.kind !== "scandal") return { c, spent: f0 - s.funds, log: s.log };
-      }
-      void rng;
-      throw new Error("no non-scandal campaign");
-    };
-    const neutral = run("neutral");
-    expect(neutral.c.factor).toBe(1);
-    expect(neutral.spent).toBe(0);
-    const defend = run("defend");
-    expect(defend.c.factor).toBe(0.5);
-    expect(defend.spent).toBe(RIVAL_AUTO_DEFENSE_COST);
-    const aggressive = run("aggressive");
-    expect(aggressive.c.factor).toBe(0.35);
-    expect(aggressive.spent).toBe(RIVAL_AUTO_AGGRESSIVE_COST);
-    // 沒錢就沒辦法自動應對
-    expect(run("defend", 1000).c.factor).toBe(1);
-  });
-
-  it("with fresh intel a neutral stance still counters automatically at half price", () => {
-    let s = createInitialState(3, START);
-    s = apply(s, { type: "setRivalStance", stance: "neutral" });
-    s.funds = 5_000_000;
-    for (const id of Object.keys(s.rivals.nextAt)) s.rivals.nextAt[id] = s.tick + 10_000_000;
-    const h = s.rivals.list.find((r) => r.id === "harbor")!;
-    h.pactUntil = 0;
-    h.intelUntil = s.tick + 500;
-    const f0 = s.funds;
-    for (let i = 0; i < 40 && !(h.campaign && h.campaign.kind !== "scandal"); i++) {
-      s.rivals.nextAt.harbor = s.tick;
-      h.campaign = null;
-      s.funds = f0;
-      rivalsTick(s, createRng(i + 10));
-    }
-    expect(h.campaign?.factor).toBe(0.2);
-    expect(f0 - s.funds).toBe(RIVAL_COUNTER_COST / 2);
-  });
-
-  it("intel, pact and counter cost money and have sensible rules", () => {
-    let s = createInitialState(4, START);
-    quiet(s);
-    const funds = s.funds;
-    s = apply(s, { type: "rivalIntel", rivalId: "skyline" });
-    expect(s.funds).toBe(funds - RIVAL_INTEL_COST);
-    expect(s.rivals.list.find((r) => r.id === "skyline")!.intelUntil).toBeGreaterThan(s.tick);
-    expect(fails(s, { type: "rivalIntel", rivalId: "skyline" })).toBe(true);
-    expect(fails(s, { type: "rivalIntel", rivalId: "nobody" })).toBe(true);
-
-    s = apply(s, { type: "rivalPact", rivalId: "airport" });
-    expect(s.funds).toBe(funds - RIVAL_INTEL_COST - RIVAL_PACT_COST);
-    expect(fails(s, { type: "rivalPact", rivalId: "airport" })).toBe(true);
-    expect(s.rivals.nextAt.airport).toBeGreaterThanOrEqual(s.rivals.list.find((r) => r.id === "airport")!.pactUntil);
-    expect(s.rivals.news[0]!.text).toContain("合作協議");
-    // 協議讓你的客流多一點點
-    const before = rivalMult(createInitialState(4, START), "tourist");
-    expect(rivalMult(s, "tourist")).toBeGreaterThan(before - 0.0001);
-
-    // 反制：對方沒活動時不能反制，有活動時削弱一半且只能一次
-    expect(fails(s, { type: "rivalCounter", rivalId: "harbor" })).toBe(true);
-    const harbor = s.rivals.list.find((r) => r.id === "harbor")!;
-    harbor.campaign = { kind: "price_war", startTick: s.tick, endTick: s.tick + 100, boost: { local: 14 }, factor: 1 };
-    const f1 = s.funds;
-    s = apply(s, { type: "rivalCounter", rivalId: "harbor" });
-    expect(s.funds).toBe(f1 - RIVAL_COUNTER_COST);
-    expect(s.rivals.list.find((r) => r.id === "harbor")!.campaign!.factor).toBe(0.35);
-    expect(s.rivals.list.find((r) => r.id === "harbor")!.campaign!.reclaim).toBe(true);
-    expect(fails(s, { type: "rivalCounter", rivalId: "harbor" })).toBe(true);
-    // 反制讓被搶的客群多回來一點
-    const mAfter = rivalMult(s, "local");
-    const harborNow = s.rivals.list.find((r) => r.id === "harbor")!;
-    harborNow.campaign!.reclaim = false;
-    expect(mAfter).toBeGreaterThan(rivalMult(s, "local"));
-    harborNow.campaign!.reclaim = true;
-    // 先刺探：反制半價、削弱更多
-    const air = s.rivals.list.find((r) => r.id === "skyline")!;
-    air.campaign = { kind: "luxury_event", startTick: s.tick, endTick: s.tick + 100, boost: { couple: 16 }, factor: 1 };
-    expect(air.intelUntil).toBeGreaterThan(s.tick);
-    const f2 = s.funds;
-    s = apply(s, { type: "rivalCounter", rivalId: "skyline" });
-    expect(s.funds).toBe(f2 - RIVAL_COUNTER_COST / 2);
-    expect(s.rivals.list.find((r) => r.id === "skyline")!.campaign!.factor).toBe(0.2);
-    // 知己知彼：情報有效時客流倍率略高
-    const noIntel = structuredClone(s);
-    noIntel.rivals.list.find((r) => r.id === "skyline")!.intelUntil = 0;
-    expect(rivalMult(s, "couple")).toBeGreaterThan(rivalMult(noIntel, "couple"));
-    // 對方正在辦活動時簽不了協議
-    const gourmet = s.rivals.list.find((r) => r.id === "gourmet")!;
-    gourmet.campaign = { kind: "food_fest", startTick: s.tick, endTick: s.tick + 100, boost: { local: 8 }, factor: 1 };
-    expect(fails(s, { type: "rivalPact", rivalId: "gourmet" })).toBe(true);
-    // 資金不足
-    const poor = structuredClone(s);
-    poor.funds = 10;
-    expect(fails(poor, { type: "rivalIntel", rivalId: "gourmet" })).toBe(true);
-    expect(fails(s, { type: "setRivalStance", stance: "yolo" as never })).toBe(true);
-  });
-
-  it("rivals grow with your mall level over time", () => {
-    let low = createInitialState(5, START);
-    quiet(low);
-    let high = structuredClone(low);
-    high.level = 7;
-    low = advanceTo(low, START + 25 * DAY);
-    high = advanceTo(high, START + 25 * DAY);
-    expect(sumRival(high, "local")).toBeGreaterThan(sumRival(low, "local"));
-  });
-
-  it("a long run keeps the economy bounded and the rivals active; catch-up equals tick-by-tick", () => {
-    let s = createInitialState(6, START);
-    s = advanceTo(s, START + 40 * DAY);
-    expect(Number.isFinite(s.funds)).toBe(true);
-    expect(s.rivals.news.length).toBeGreaterThanOrEqual(3);
-    for (const r of s.rivals.list) for (const p of PERSONA_IDS) expect(r.appeal[p]).toBeGreaterThanOrEqual(10);
-
-    const a = createInitialState(8, START);
-    for (const id of Object.keys(a.rivals.nextAt)) a.rivals.nextAt[id] = START + 60;
-    const big = advanceTo(a, START + 3 * DAY);
-    const b = structuredClone(a);
-    for (let i = 0; i < 3 * DAY; i++) stepTick(b);
-    expect(b).toEqual(big);
-  });
-});
-
 describe("migration", () => {
-  it("migrates v5 to v6 with suppliers and rivals", () => {
+  it("migrates v5 to v6 with suppliers", () => {
     const v5 = { ...createInitialState(1, 700), version: 5 } as unknown as Record<string, unknown>;
     delete v5.supply;
-    delete v5.rivals;
     const m = migrateState(v5, 0);
     expect(m.version).toBe(13);
     expect(m.supply.suppliers).toHaveLength(SUPPLIERS.length);
-    expect(m.rivals.list).toHaveLength(4);
-    expect(Object.values(m.rivals.nextAt).every((t) => t > 700)).toBe(true);
   });
 });
 

@@ -24,7 +24,6 @@ export interface DaySample {
   complaints: number;
   dishes: number;
   signatures: number;
-  rivalRank: number;
 }
 
 export interface BotRun {
@@ -223,8 +222,6 @@ export function sample(s: MallState): DaySample {
   const lost = shops.reduce((a, x) => a + x.lost, 0);
   const groups = last?.groups ?? 0;
   const met = s.regulars.filter((r) => r.met);
-  const me = s.localRep + s.touristHeat;
-  const rivals = s.rivals.list.filter((r) => Object.values(r.appeal).reduce((a, b) => a + b, 0) / 6 > me / 2).length;
   return {
     day: Math.floor(s.tick / TICKS_PER_DAY),
     funds: s.funds,
@@ -242,7 +239,6 @@ export function sample(s: MallState): DaySample {
     complaints: s.inbox.filter((i) => i.kind === "complaint").length,
     dishes: s.workshop.dishes.length,
     signatures: s.workshop.discovered.length,
-    rivalRank: rivals + 1,
   };
 }
 

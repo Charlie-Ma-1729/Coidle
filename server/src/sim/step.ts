@@ -39,7 +39,7 @@ import {
   facilityScale,
   familyOf,
   menuAppeal,
-  rivalMult,
+  coopMult,
   consumableCostMult,
   supplierQualityFactor,
   GAP_PREMIUM,
@@ -68,7 +68,6 @@ import { inspectionAtRisk, maybeSpawnInspection, runDueInspections } from "./ins
 import { effectivePrice, endPromos, noteSale, promoFatigueDaily, promoSatBonus, promoTraffic, startDuePromos } from "./promos";
 import { regularsDaily, runRegulars } from "./regulars";
 import { venturesDaily } from "./ventures";
-import { rivalsDaily, rivalsTick } from "./rivals";
 import { inventoryDaily } from "./inventory";
 import { legalDaily, resolveLegalDeadlines } from "./legal";
 import { earnPoints, membersDaily } from "./members";
@@ -137,7 +136,6 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
   endPromos(s);
   startDuePromos(s);
   suppliersTick(s);
-  rivalsTick(s, rng);
   resolveDeadlines(s, rng);
   resolveInboxDeadlines(s);
   resolveLegalDeadlines(s); // 法律糾紛逾期沒處理：依處理偏好自動應對
@@ -381,7 +379,7 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
     const daily = p.dailyBase * (time.offDay ? p.weekendMult : 1);
     const lambda =
       TRAFFIC_COMPENSATION *
-      ((daily * share) / TICKS_PER_HOUR) * indexFactor(s, p) * divMult * trafficMult(s, p.id, s.tick) * personaNoise(s, p.id, s.tick) * promoTraffic(s, p.id) * rivalMult(s, p.id) * techTrafficMult(s.tech.done, p.id) * parkingTrafficMult(s, p.id) * pull;
+      ((daily * share) / TICKS_PER_HOUR) * indexFactor(s, p) * divMult * trafficMult(s, p.id, s.tick) * personaNoise(s, p.id, s.tick) * promoTraffic(s, p.id) * coopMult(s) * techTrafficMult(s.tech.done, p.id) * parkingTrafficMult(s, p.id) * pull;
     const n = rng.poisson(lambda);
     for (let i = 0; i < n; i++) {
       units += serveGroup(s, rng, p, open);
@@ -666,7 +664,6 @@ function rollover(s: MallState, time: TimeInfo): void {
     }
   }
 
-  rivalsDaily(s); // 對手的實力慢慢向相稱的水準靠攏
   expansionStrainDaily(s); // 店開得比等級撐得起的多：口碑慢慢鬆動
   promoFatigueDaily(s); // 促銷疲勞慢慢消退
   workshopDaily(s); // 菜單新鮮度退流行、招牌帶來口碑

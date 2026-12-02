@@ -564,56 +564,9 @@ export interface SupplyState {
   backup?: Record<string, string>;
 }
 
-// ───────── NPC 對手商場（商戰） ─────────
-
-export type RivalStance = "defend" | "neutral" | "aggressive";
-export type RivalCampaignKind = "price_war" | "grand_opening" | "tourist_blitz" | "luxury_event" | "food_fest" | "scandal";
-
-export interface RivalCampaign {
-  kind: RivalCampaignKind;
-  startTick: number;
-  endTick: number;
-  /** 對各類客人吸引力的加減（scandal 是負的） */
-  boost: Partial<Record<PersonaId, number>>;
-  /** 玩家反制後的效果倍率（1＝沒反制，0.5＝被削弱一半） */
-  factor: number;
-  /** 反制成功：活動期間把被搶的客人搶回一小部分（rivalMult 加成），沒有＝沒搶回 */
-  reclaim?: boolean;
-}
-
-export interface RivalDef {
-  id: string;
-  name: string;
-  tagline: string;
-  bio: string;
-  /** 實力偏移：正的比一般強 */
-  bias: number;
-  /** 各類客人的強項倍率（大於 1 是強項） */
-  profile: Record<PersonaId, number>;
-  campaigns: RivalCampaignKind[];
-}
-
-export interface RivalState {
-  id: string;
-  appeal: Record<PersonaId, number>;
-  campaign: RivalCampaign | null;
-  /** 情報：到這個 tick 之前看得到他們的細節 */
-  intelUntil: number;
-  /** 合作協議：到這個 tick 之前他們不會對你出招 */
-  pactUntil: number;
-}
-
 export interface NewsItem {
   tick: number;
   text: string;
-}
-
-export interface RivalsState {
-  list: RivalState[];
-  stance: RivalStance;
-  news: NewsItem[];
-  /** 下一次有對手動作的 tick（每座對手各自排程在 nextAt 裡） */
-  nextAt: Record<string, number>;
 }
 
 // ───────── 優惠活動（行銷） ─────────
@@ -1037,7 +990,8 @@ export interface MallState {
   promos: PromoState;
   inspections: InspectionState;
   supply: SupplyState;
-  rivals: RivalsState;
+  /** 舊存檔殘留（2026-12 已移除固定連鎖對手），不再讀寫 */
+  rivals?: unknown;
   workshop: WorkshopState;
   tax: TaxState;
   tech: TechState;

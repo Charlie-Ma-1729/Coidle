@@ -1,5 +1,5 @@
 import { CATEGORY_BY_ID, LEVELS } from "./data";
-import { playerScore, rivalScore } from "./rivals";
+import { playerScore } from "./rivals";
 import { REGULARS } from "./regulars";
 import { TECHS } from "./tech";
 import type { MallState } from "./types";
@@ -157,7 +157,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: "a_sig5", icon: "📖", name: "配方收藏家", desc: "發現 5 道隱藏配方", reward: 1_000_000, title: "匠人", check: (s) => s.workshop.discovered.length >= 5 },
   { id: "a_sig15", icon: "🧑‍🍳", name: "傳說的配方", desc: "發現 15 道隱藏配方", reward: 5_000_000, title: "傳說的味道", check: (s) => s.workshop.discovered.length >= 15 },
   { id: "a_oldfriend", icon: "📦", name: "老交情", desc: "和一家供應商的關係達到 80", reward: 300_000, check: (s) => s.supply.suppliers.some((x) => x.relationship >= 80) },
-  { id: "a_top", icon: "🏆", name: "評鑑榜首", desc: "在商場評鑑榜上排名第一", reward: 500_000, check: (s) => playerScore(s) >= Math.max(...s.rivals.list.map((r) => rivalScore(r, s.tick))) },
+  { id: "a_top", icon: "🏆", name: "評鑑榜首", desc: "商場綜合吸引力達到 70 分", reward: 500_000, check: (s) => playerScore(s) >= 70 },
   { id: "a_tenant1", icon: "🏪", name: "第一位房客", desc: "與第一個品牌簽下租約", reward: 100_000, check: (s) => tally(s, "tenants") >= 1 },
   { id: "a_tenant5", icon: "🏢", name: "品牌聚集地", desc: "同時有 5 個簽約租戶", reward: 1_000_000, title: "房東", check: (s) => tenants(s) >= 5 },
   { id: "a_tech1", icon: "🔬", name: "科技的起點", desc: "完成第一項科技研發", reward: 100_000, check: (s) => s.tech.done.length >= 1 },

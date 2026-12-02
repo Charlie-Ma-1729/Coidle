@@ -922,40 +922,14 @@ describe("screens render with real simulated state", () => {
     expect(switchBtns.length).toBeGreaterThan(0);
   });
 
-  it("Rivals shows the ranking with you in it, the market table, stance, rivals and news", async () => {
+  it("Rivals shows your appeal per persona and the nearby malls card (no fixed chains)", async () => {
     store.mallInfo.value = { id: 1, name: "新街商場", members: [] };
-    store.state.value = publicState(0, (s) => {
-      s.rivals.news.push({ tick: s.tick, text: "「港灣大賣場」打出價格戰。" });
-      const h = s.rivals.list.find((r) => r.id === "harbor")!;
-      h.campaign = { kind: "price_war", startTick: s.tick, endTick: s.tick + 100, boost: { local: 14, student: 12 }, factor: 1 };
-    });
+    store.state.value = publicState(0);
     const { Rivals } = await import("./screens/Rivals");
     await mount(<Rivals />);
-    expect(container.textContent).toContain("商場評鑑榜");
-    expect(container.textContent).toContain("新街商場（你）");
-    for (const name of ["港灣大賣場", "機場前旅客廣場", "雲端天際城", "美食橫丁"]) expect(container.textContent).toContain(name);
-    expect(container.textContent).toContain("各客群的競爭力");
-    expect(container.textContent).toContain("客流 ×");
-    expect(container.textContent).toContain("商戰姿態");
-    expect(container.textContent).toContain("價格戰");
-    expect(container.textContent).toContain("刺探情報可以知道衝擊有多大"); // 沒情報看不到細節
-    expect(container.textContent).toContain("商戰快訊");
-    expect(container.querySelectorAll(".rank").length).toBe(5);
-    expect(container.querySelectorAll(".rank.mine").length).toBe(1);
-  });
-
-  it("Rivals reveals appeal numbers only with intel, and offers counter during a campaign", async () => {
-    store.state.value = publicState(0, (s) => {
-      const h = s.rivals.list.find((r) => r.id === "harbor")!;
-      h.intelUntil = s.tick + 300;
-      h.campaign = { kind: "price_war", startTick: s.tick, endTick: s.tick + 100, boost: { local: 14 }, factor: 0.5 };
-    });
-    const { Rivals } = await import("./screens/Rivals");
-    await mount(<Rivals />);
-    expect(container.textContent).toContain("情報有效至");
-    expect(container.textContent).toContain("已被反制削弱");
-    const counter = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("反制")) as HTMLButtonElement;
-    expect(counter.disabled).toBe(true); // 已經反制過
+    expect(container.textContent).toContain("各客群的吸引力");
+    expect(container.textContent).not.toContain("市場上的連鎖對手");
+    expect(container.textContent).not.toContain("商戰姿態");
   });
 
   it("Marketing lists the catalog, active and scheduled promos, fatigue and history", async () => {

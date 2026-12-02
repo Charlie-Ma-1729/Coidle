@@ -10,8 +10,6 @@ export type Unlock =
   | { t: "supplier"; id: string; rel?: number }
   /** 這位常客的故事解鎖到第幾段 */
   | { t: "regular"; id: string; stage: number }
-  /** 對這家對手刺探過情報 */
-  | { t: "rival"; id: string }
   /** 已經發現的配方達到幾道 */
   | { t: "discoveries"; n: number };
 
@@ -47,7 +45,6 @@ export const S: Unlock = { t: "start" };
 export const L = (level: number): Unlock => ({ t: "level", level });
 export const SUP = (id: string, rel?: number): Unlock => ({ t: "supplier", id, rel });
 export const REG = (id: string, stage: number): Unlock => ({ t: "regular", id, stage });
-export const RIV = (id: string): Unlock => ({ t: "rival", id });
 export const DISC = (n: number): Unlock => ({ t: "discoveries", n });
 
 /** 某個業態家族專用的素材建構器：`const noodle = forFam("food", "noodle"); noodle("base", id, name, …)` */

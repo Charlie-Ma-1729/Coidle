@@ -4,7 +4,7 @@ import { newLeasingState } from "./leasing";
 import { initGoals, newMetaState } from "./meta";
 import { newTaxState } from "./tax";
 import { newTechState } from "./tech";
-import { newInspectionState, newPromoState, newRivalsState, newWorkshopState } from "./state";
+import { newInspectionState, newPromoState, newWorkshopState } from "./state";
 import { syncWorkshop } from "./workshop";
 
 /**
@@ -53,7 +53,6 @@ export function migrateState(raw: unknown, nowMs: number): MallState {
   }
   if (s.version === 5) {
     s.supply = initialSupply();
-    s.rivals = newRivalsState((s.level as number | undefined) ?? 1, s.tick);
     s.version = 6;
   }
   if (s.version === 6) {

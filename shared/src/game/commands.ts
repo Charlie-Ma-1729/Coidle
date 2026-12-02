@@ -75,10 +75,6 @@ export type Command =
   | { type: "setInsurance"; level: number }
   | { type: "setSupplyPrefs"; autoFallback?: boolean; /** 指定某類貨品的首選備用供應商；supplierId 為 null＝取消指定 */ backup?: { family: string; supplierId: string | null } }
   /** 商戰：刺探情報、簽合作協議、反制活動、商戰姿態 */
-  | { type: "rivalIntel"; rivalId: string }
-  | { type: "rivalPact"; rivalId: string }
-  | { type: "rivalCounter"; rivalId: string }
-  | { type: "setRivalStance"; stance: "defend" | "neutral" | "aggressive" }
   /** 和常客互動：招呼、記住喜好、送小禮、保留／取消專屬座位 */
   | { type: "regularAction"; regularId: string; action: "greet" | "remember" | "gift" }
   | { type: "regularVoice"; uid: string; optionId: string }

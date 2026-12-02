@@ -11,7 +11,7 @@ import {
   jointPromoCost,
   npcAcceptsAlliance,
   publicKey,
-  rivalMult,
+  coopMult,
   type MallState,
 } from "@coidle/shared";
 import { buildApp } from "./app";
@@ -78,7 +78,7 @@ describe("alliances between two player malls", () => {
     expect(sa.world.alliances[0]!.partner).toBe("鮑伯商場");
     expect(sa.world.alliances[0]!.endTick - sa.tick).toBe(28 * TICKS_PER_DAY);
     // 導客加成有效，且不超過上限
-    expect(rivalMult(sa, "local")).toBeGreaterThan(rivalMult({ ...sa, world: { ...sa.world, alliances: [] } }, "local"));
+    expect(coopMult(sa)).toBeGreaterThan(coopMult({ ...sa, world: { ...sa.world, alliances: [] } }));
 
     // 任何一方都能結束，雙方都收到通知
     const end = await post(a, u1.cookie, `/api/malls/${m1}/world/alliance/${inbox[0].id}/end`);
@@ -290,16 +290,15 @@ describe("alliances with NPC malls", () => {
     expect(() => a.service.npcActor.manual("harbor", { action: "joint", allianceId })).toThrow();
   });
 
-  it("the combined co-op bonus (pacts + alliances) never exceeds +6%", () => {
+  it("the co-op bonus from alliances never exceeds +6%", () => {
     const s: MallState = createInitialState(1, 0, 0);
-    const base = rivalMult(s, "local");
+    const base = coopMult(s);
     s.world.alliances = [
       { id: 1, partner: "甲", endTick: 1e9 },
       { id: 2, partner: "乙", endTick: 1e9 },
       { id: 3, partner: "丙", endTick: 1e9 },
     ];
-    for (const r of s.rivals.list) r.pactUntil = 1e9;
-    expect(rivalMult(s, "local") - base).toBeLessThanOrEqual(0.0601);
+    expect(coopMult(s) - base).toBeLessThanOrEqual(0.0601);
   });
 });
 

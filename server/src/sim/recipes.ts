@@ -1,5 +1,5 @@
 import type { CategoryGroup, PersonaId } from "@coidle/shared";
-import { DISC, L, REG, RIV, S, SUP, ing, type IngredientData, type Unlock } from "./ingredientKit";
+import { DISC, L, REG, S, SUP, ing, type IngredientData, type Unlock } from "./ingredientKit";
 import { EXTRA_INGREDIENTS } from "./ingredientsExtra";
 import { EXISTING_FOR, expandFam } from "./ingredientPools";
 
@@ -35,7 +35,7 @@ const BASE_INGREDIENTS: IngredientData[] = [
   ing("food", "season", "f_miso", "合わせ味噌", "🥣", 1800, 2, { salty: 1, umami: 2, rich: 1 }, L(2), "兩種味噌調出來的，湯頭靠它撐場。", "味噌"),
   ing("food", "season", "f_dashi", "柴魚高湯", "🍵", 2500, 2, { umami: 3, light: 1, warm: 1 }, REG("obaa", 1), "歐巴桑傳授的火候，湯清得見底。", "出汁"),
   ing("food", "season", "f_sesame", "芝麻醬", "🥜", 2200, 2, { rich: 2, aroma: 2 }, SUP("grain_roho", 40), "石臼研磨的香氣，老舖子才有的。"),
-  ing("food", "season", "f_sauce", "濃厚醬汁", "🥫", 1800, 2, { sweet: 1, sour: 1, salty: 1, rich: 1 }, RIV("gourmet"), "對手招牌上的那種黑亮醬汁，你終於摸清了配方的方向。", "濃醬"),
+  ing("food", "season", "f_sauce", "濃厚醬汁", "🥫", 1800, 2, { sweet: 1, sour: 1, salty: 1, rich: 1 }, L(3), "同業招牌上的那種黑亮醬汁，你終於摸清了配方的方向。", "濃醬"),
   ing("food", "season", "f_mayo", "美乃滋", "🥚", 1200, 1, { rich: 2, sour: 1 }, L(3), "擠一圈就能蓋住所有缺點——但也可能蓋住優點。"),
   // ── 手法
   ing("food", "method", "f_fry", "酥炸", "🍤", 1000, 1, { crisp: 3, rich: 1 }, S, "油溫要抓準，起鍋的聲音最誠實。"),
@@ -70,7 +70,7 @@ const BASE_INGREDIENTS: IngredientData[] = [
   ing("retail", "season", "r_hand", "手作質樸風", "🪡", 2500, 1, { eco: 1, local: 1, premium: 1 }, S, "不求完美，看得出是人做的。", "手作"),
   ing("retail", "season", "r_minimal", "極簡風", "⬜", 2500, 2, { premium: 2, practical: 1 }, L(2), "留白很多，貴氣就是靠少。", "極簡"),
   ing("retail", "season", "r_street", "街頭風", "🛹", 2500, 1, { trendy: 3 }, L(2), "塗鴉、拼貼、大 Logo。", "街頭"),
-  ing("retail", "season", "r_neon", "霓虹風", "💡", 3000, 2, { trendy: 2, playful: 1, tech: 1 }, RIV("skyline"), "天際城展場上那種閃爍的味道。", "霓虹"),
+  ing("retail", "season", "r_neon", "霓虹風", "💡", 3000, 2, { trendy: 2, playful: 1, tech: 1 }, L(3), "高樓展場上那種閃爍的味道。", "霓虹"),
   ing("retail", "method", "r_embroid", "刺繡", "🧵", 3000, 1, { premium: 2, classic: 1 }, S, "一針一線，師傅的手藝。"),
   ing("retail", "method", "r_print", "絹印", "🖨️", 2500, 1, { trendy: 2, playful: 1 }, S, "圖案鮮明，量產也不失個性。"),
   ing("retail", "method", "r_dye", "藍染", "🔵", 3500, 2, { local: 2, classic: 1, eco: 1 }, L(2), "每一件的顏色都有一點不同。"),
@@ -122,7 +122,7 @@ const BASE_INGREDIENTS: IngredientData[] = [
   ing("service", "season", "v_chat", "閒聊", "💬", 1000, 1, { personal: 2, warm: 1, social: 1 }, S, "最簡單、也最難的服務。"),
   ing("service", "season", "v_light", "暖光燈", "🏮", 2500, 2, { warm: 1, calm: 1, luxury: 1 }, L(2), "燈光調到剛剛好的橘黃。"),
   ing("service", "season", "v_app", "預約 App", "📱", 3500, 2, { tech: 2, quick: 1 }, L(3), "客人省時間，你也省人力。"),
-  ing("service", "season", "v_robot", "機器人助手", "🤖", 5000, 2, { tech: 3 }, RIV("skyline"), "天際城展場上看到的小機器人，你悄悄記下了廠商。", "機器人"),
+  ing("service", "season", "v_robot", "機器人助手", "🤖", 5000, 2, { tech: 3 }, L(4), "高樓展場上看到的小機器人，你悄悄記下了廠商。", "機器人"),
   ing("service", "method", "v_hand", "純手技", "🙌", 2000, 1, { personal: 2, warm: 1, effective: 1 }, S, "不靠機器，靠經驗。"),
   ing("service", "method", "v_group", "團體班", "👯", 1500, 1, { social: 2, quick: 1 }, S, "一起做，比較有動力。"),
   ing("service", "method", "v_hot", "熱敷", "🌡️", 2000, 1, { warm: 2, wellness: 1 }, S, "熱毛巾蓋上去的那一刻。"),
@@ -202,7 +202,6 @@ export const INGREDIENT_BY_ID: Record<string, IngredientData> = Object.fromEntri
 export type ClueCond =
   | { t: "regular"; id: string; affinity: number }
   | { t: "supplier"; id: string; rel: number }
-  | { t: "rival"; id: string }
   | { t: "level"; level: number };
 
 export interface RecipeClue {
@@ -234,7 +233,6 @@ const R = (id: string, name: string, icon: string, group: CategoryGroup, categor
 });
 const reg = (id: string, affinity: number, text: string): RecipeClue => ({ cond: { t: "regular", id, affinity }, text });
 const sup = (id: string, rel: number, text: string): RecipeClue => ({ cond: { t: "supplier", id, rel }, text });
-const riv = (id: string, text: string): RecipeClue => ({ cond: { t: "rival", id }, text });
 const lvl = (level: number, text: string): RecipeClue => ({ cond: { t: "level", level }, text });
 
 export const RECIPES: RecipeData[] = [
@@ -284,13 +282,13 @@ export const RECIPES: RecipeData[] = [
   R("rc_r_indigo", "藍染手作包", "👜", "retail", ["fashion", "select_shop"], { local: 3, eco: 2, classic: 1 }, 82, { tourist: 0.8, couple: 0.6, local: 0.4 }, "每一只的紋路都不同，用久了顏色更好看。",
     [lvl(2, "旅客在櫃台問：「有沒有那種，一看就知道是這裡才有的手工包？」")]),
   R("rc_r_limited", "聯名限量款", "🎫", "retail", ["fashion", "popup", "select_shop"], { limited: 4, trendy: 3 }, 84, { student: 0.9, couple: 0.7, tourist: 0.6 }, "發售當天一早就排隊，社群上被瘋狂轉發。",
-    [riv("skyline", "天際城的快閃店前排了一整條人龍：「限量」兩個字就是有魔力。")]),
+    [lvl(3, "高樓商場的快閃店前排了一整條人龍：「限量」兩個字就是有魔力。")]),
   R("rc_r_cute", "萌系文具組", "✏️", "retail", ["stationery", "select_shop"], { cute: 3, playful: 2, practical: 1 }, 76, { student: 0.8, family: 0.7, couple: 0.5 }, "每一件都小小的、圓圓的，小朋友與大人都忍不住想收藏。",
     [lvl(3, "小朋友趴在櫥窗前：「這個可以用嗎？還是只能看？」")]),
   R("rc_r_eco", "再生環保袋", "♻️", "retail", ["select_shop", "drugstore", "popup"], { eco: 4, practical: 2 }, 78, { couple: 0.6, family: 0.6, tourist: 0.5 }, "把回收材料做成實用的袋子，購物時有了新理由。",
     [sup("goods_indie", 30, "獨立設計師們說：「我們想做那種，環保卻又不會像在說教的日常用品。」")]),
   R("rc_r_neon", "霓虹科技小物", "🔆", "retail", ["electronics", "popup"], { tech: 3, trendy: 2, playful: 1 }, 82, { student: 0.8, tourist: 0.7, commuter: 0.5 }, "桌上放一個就像擺了件藝術品，一打開整個空間都亮了。",
-    [riv("skyline", "天際城的展示廳裡，有種閃著霓虹光的小東西，年輕人都在拍。")]),
+    [lvl(3, "高樓商場的展示廳裡，有種閃著霓虹光的小東西，年輕人都在拍。")]),
   R("rc_r_local_zine", "在地小誌", "📖", "retail", ["bookstore"], { local: 3, classic: 1, premium: 1 }, 77, { tourist: 0.7, local: 0.6, couple: 0.5 }, "把街角的故事印成一本小冊子，連老居民都說「這是我們的」。",
     [lvl(3, "老街的居民說：「這裡有那麼多故事，應該要有人好好記下來。」")]),
 

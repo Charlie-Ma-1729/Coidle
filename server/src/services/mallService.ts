@@ -40,7 +40,6 @@ import {
   PRESENCE_WINDOW_MS,
   PROMO_BY_ID,
   REGULAR_BY_ID,
-  RIVAL_BY_ID,
   SUPPLIER_BY_ID,
   LEVELS,
   STARTER_QUESTS,
@@ -326,14 +325,6 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 提前繳了一筆稅金／帳單`;
     case "setSupplyPrefs":
       return `${actor} 調整了供應商的自動備援${cmd.backup ? "與首選備用供應商" : ""}設定`;
-    case "rivalIntel":
-      return `${actor} 派人打探了「${RIVAL_BY_ID[cmd.rivalId]?.name ?? "對手"}」`;
-    case "rivalPact":
-      return `${actor} 和「${RIVAL_BY_ID[cmd.rivalId]?.name ?? "對手"}」簽了合作協議`;
-    case "rivalCounter":
-      return `${actor} 針對「${RIVAL_BY_ID[cmd.rivalId]?.name ?? "對手"}」的活動發動了反制`;
-    case "setRivalStance":
-      return `${actor} 把商戰姿態改為「${{ defend: "防守", neutral: "對等", aggressive: "進攻" }[cmd.stance]}」`;
     case "schedulePromo": {
       const name = PROMO_BY_ID[cmd.defId]?.name ?? "活動";
       return cmd.startTick === undefined || cmd.startTick <= s.tick ? `${actor} 開辦了「${name}」` : `${actor} 排程了「${name}」`;

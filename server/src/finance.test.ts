@@ -40,7 +40,6 @@ function mall(days = 10, seed = 7): MallState {
   let s = createInitialState(seed, START);
   s.flags.noWorldShocks = true;
   s.inspections.nextAt = { hygiene: s.tick + 10_000_000, fire: s.tick + 10_000_000 };
-  for (const id of Object.keys(s.rivals.nextAt)) s.rivals.nextAt[id] = s.tick + 10_000_000;
   s.funds = 20_000_000;
   s = advanceFully(s, s.tick + days * DAY);
   return s;
