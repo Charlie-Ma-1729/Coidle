@@ -4,7 +4,7 @@ import { useMemo, useState } from "preact/hooks";
 import { GEO_PREF_BY_ID, GEO_POWER_BY_ID, type PrefId } from "@coidle/shared";
 import { GeoMapView } from "../../ui/geomap/GeoMapView";
 import type { GeoHit, GeoLink, GeoPin } from "../../ui/geomap/types";
-import { LINKS, TIER_RULES, areaOfSite, distTier, entryFeeOf, gridDay, pathBetween, prefOfSite, wheelingFee, DEST_COOLDOWN, type PowerAreaId } from "../../../../shared/src/game/deep/energyGrid";
+import { LINKS, TIER_RULES, areaOfSite, distTier, entryFeeOf, gridDay, pathBetween, prefOfSite, siteGeoOf, wheelingFee, DEST_COOLDOWN, type PowerAreaId } from "../../../../shared/src/game/deep/energyGrid";
 import { SITES, SITE_BY_ID, type SiteDef } from "../../../../shared/src/game/deep/energyPool";
 import { UNIT_NAME, type EnergyDeep, type EnergySite } from "../../../../shared/src/game/deep/energyTypes";
 import { dayWeather } from "../../../../shared/src/game/weather";
@@ -51,13 +51,6 @@ export function EnergyGridMap(props: { st: EnergyDeep; day: number; minute: numb
 
   const { pins, links, choro } = useMemo(() => {
     const pins: GeoPin[] = [];
-    const bump = new Map<string, number>();
-    const at = (pref: PrefId): { lon: number; lat: number } => {
-      const p = GEO_PREF_BY_ID[pref];
-      const n = bump.get(pref) ?? 0;
-      bump.set(pref, n + 1);
-      return { lon: p.lon + (n % 2 ? 0.35 : -0.25) * (1 + Math.floor(n / 2)), lat: p.lat - 0.3 * n };
-    };
     for (const id of areaIds) {
       const a = g.areas[id];
       const alert = g.alerts.find((x) => x.area === id);
@@ -70,8 +63,7 @@ export function EnergyGridMap(props: { st: EnergyDeep; day: number; minute: numb
     }
     for (const def of SITES) {
       const mine = owned.get(def.id);
-      const pref = prefOfSite(def);
-      const pos = at(pref);
+      const pos = siteGeoOf(def);
       pins.push({
         id: mine ? `own:${def.id}` : `cand:${def.id}`, ...pos, icon: mine ? iconOf(mine.units.length ? mine : def) : "drill",
         color: mine ? "#ffc857" : "#9ca3af", dim: !mine, label: mine ? def.name : undefined, sub: mine ? `${mine.units.reduce((p, u) => p + u.n, 0)} 組` : def.name,

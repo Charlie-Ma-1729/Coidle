@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STATIONS } from "./stations";
-import { STATION_COORD, mixOverlap, nearestMalls, stationKm } from "./coords";
+import { STATION_COORD, mixOverlap, nearestMalls, stationKm, stationLonLat } from "./coords";
+import { prefectureAt } from "../geo/shapes";
 import { siteMix } from "./site";
 
 describe("車站座標與最近的商場", () => {
@@ -40,5 +41,22 @@ describe("車站座標與最近的商場", () => {
     const campus = siteMix(STATIONS.find((s) => s.type === "campus"));
     expect(mixOverlap(tour, tour)).toBeCloseTo(1, 5);
     expect(mixOverlap(tour, campus)).toBeLessThan(0.9);
+  });
+});
+
+describe("地圖圖釘位置", () => {
+  it("圖釘就在車站座標上；同站第 2 座起繞站錯開但不超過 5 公里", () => {
+    expect(stationLonLat("tokyo")).toEqual({ lon: STATION_COORD.tokyo![1], lat: STATION_COORD.tokyo![0] });
+    expect(stationLonLat("不存在")).toBeUndefined();
+    for (let k = 1; k <= 6; k++) {
+      const p = stationLonLat("shinjuku", k)!;
+      const a = STATION_COORD.shinjuku!;
+      expect(Math.hypot((p.lon - a[1]) * 0.82, p.lat - a[0]) * 111).toBeLessThan(5);
+      expect(p).not.toEqual(stationLonLat("shinjuku", k - 1));
+    }
+  });
+  it("車站座標落在所屬縣內（臨海填海地、縣界簡化造成的少數站除外）", () => {
+    const off = new Set(["kansai-airport", "miyajimaguchi", "karuizawa", "shingu"]);
+    for (const s of STATIONS) if (!off.has(s.id)) expect(prefectureAt(STATION_COORD[s.id]![1], STATION_COORD[s.id]![0]), s.id).toBe(s.pref);
   });
 });

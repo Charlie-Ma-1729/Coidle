@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { GEO_PREF_BY_ID, groupName } from "@coidle/shared";
 import type { GeoMapScene } from "./geomapScene";
 import { SCALES, choroplethDomain, colorScale, cssHex } from "./geomapModel";
-import type { GeoHit, GeoMapProps, GeoView } from "./types";
+import type { GeoHit, GeoMapProps, GeoView, GeoViewSpec } from "./types";
 import "./geomap.css";
 
 function defaultTip(hit: GeoHit, p: GeoMapProps): string | null {
@@ -23,6 +23,17 @@ function defaultTip(hit: GeoHit, p: GeoMapProps): string | null {
   }
   return null;
 }
+
+/** 快速視角：全國、各大區與兩個最擠的都會（東京、大阪）；順序＝按鈕由上往下 */
+const PRESETS: { label: string; flag: "japan" | "kinki" | "more"; spec: GeoViewSpec }[] = [
+  { label: "全日本", flag: "japan", spec: "japan" },
+  { label: "關東", flag: "more", spec: { prefs: ["tokyo", "kanagawa", "saitama", "chiba", "ibaraki", "tochigi", "gunma"] } },
+  { label: "東京", flag: "more", spec: { lon: 139.73, lat: 35.68, zoom: 45 } },
+  { label: "中部", flag: "more", spec: { prefs: ["aichi", "gifu", "shizuoka", "nagano", "yamanashi"] } },
+  { label: "近畿", flag: "kinki", spec: "kinki" },
+  { label: "大阪", flag: "more", spec: { lon: 135.5, lat: 34.69, zoom: 45 } },
+  { label: "九州", flag: "more", spec: { prefs: ["fukuoka", "saga", "nagasaki", "kumamoto", "oita", "miyazaki", "kagoshima"] } },
+];
 
 /**
  * 共用日本互動地圖（Pixi）。進到有地圖的頁面才載入 Pixi，離開就銷毀。
@@ -103,12 +114,9 @@ export function GeoMapView(props: GeoMapProps) {
         <div class="gm-ctl">
           <button type="button" aria-label="放大" onClick={() => scene.current?.zoomBy(1.6)}>＋</button>
           <button type="button" aria-label="縮小" onClick={() => scene.current?.zoomBy(1 / 1.6)}>－</button>
-          {typeof props.controls === "object" && props.controls.japan === false ? null : (
-            <button type="button" class="wide" onClick={() => scene.current?.moveTo("japan")}>全日本</button>
-          )}
-          {typeof props.controls === "object" && props.controls.kinki === false ? null : (
-            <button type="button" class="wide" onClick={() => scene.current?.moveTo("kinki")}>近畿</button>
-          )}
+          {PRESETS.filter((p) => !(typeof props.controls === "object" && (p.flag === "japan" ? props.controls.japan === false : p.flag === "kinki" ? props.controls.kinki === false : props.controls.more === false))).map((p) => (
+            <button key={p.label} type="button" class="wide" onClick={() => scene.current?.moveTo(p.spec)}>{p.label}</button>
+          ))}
         </div>
       ) : null}
     </div>

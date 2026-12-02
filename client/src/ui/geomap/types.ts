@@ -174,7 +174,7 @@ export interface GeoMapProps {
   /** 手機單指拖曳：auto（預設，未放大時讓頁面捲動、放大後平移）、always（永遠由地圖接管） */
   touchPan?: "auto" | "always";
   /** 預設 true：顯示縮放按鈕與視角切換 */
-  controls?: boolean | { japan?: boolean; kinki?: boolean };
+  controls?: boolean | { japan?: boolean; kinki?: boolean; /** 關東／中部／九州與東京／大阪的快速視角（預設 true） */ more?: boolean };
   /** 時間流速倍率（動畫用），預設 1；0＝凍結 */
   flow?: number;
   /** 地圖高度（CSS），預設 100%（由外層決定） */

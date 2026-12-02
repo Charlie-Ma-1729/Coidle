@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
@@ -224,11 +224,12 @@ export function World() {
   const seenPref: Record<string, number> = {};
   const mapPins: GeoPin[] = ranked.flatMap((e) => {
     const st = siteOf(e);
-    const base = st && GEO_PREF_BY_ID[st.pref];
-    if (!st || !base) return [];
-    const k = (seenPref[st.pref] = (seenPref[st.pref] ?? 0) + 1) - 1;
-    const r = k === 0 ? 0 : 0.12 + 0.07 * Math.sqrt(k);
-    return [{ id: e.key, lon: base.lon + Math.cos(k * 2.4) * r * 1.2, lat: base.lat + Math.sin(k * 2.4) * r, icon: "station" as const, color: e.key === mine ? 0xff5fa2 : 0x4ad0e0, label: e.name, sub: `${st.name}站`, size: e.key === mine ? 1.4 : 1, priority: e.key === mine ? 5 : 0 }];
+    if (!st) return [];
+    const k = (seenPref[st.id] = (seenPref[st.id] ?? 0) + 1) - 1;
+    const base = GEO_PREF_BY_ID[st.pref];
+    const at = stationLonLat(st.id, k) ?? (base && { lon: base.lon, lat: base.lat });
+    if (!at) return [];
+    return [{ id: e.key, lon: at.lon, lat: at.lat, icon: "station" as const, color: e.key === mine ? 0xff5fa2 : 0x4ad0e0, label: e.name, sub: `${st.name}站`, size: e.key === mine ? 1.4 : 1, priority: e.key === mine ? 5 : 0 }];
   });
   const daysLeft = view ? Math.max(0, Math.ceil((view.season.end - view.now) / DAY)) : 0;
   const last: SeasonResult | undefined = view?.history[0];

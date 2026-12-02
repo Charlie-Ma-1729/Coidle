@@ -1,6 +1,6 @@
 // 商場位置（階段 7.5c／7.5i）：選車站。日本地圖（圖釘＝站，環＝名額使用率）＋列表與篩選。
 import { useEffect, useMemo, useState } from "preact/hooks";
-import { dayOfTick, GEO_PREF_BY_ID, siteProfile, SITE_PICK_NOTES, type PrefId, type SiteProfile } from "@coidle/shared";
+import { dayOfTick, GEO_PREF_BY_ID, siteProfile, stationLonLat, SITE_PICK_NOTES, type PrefId, type SiteProfile } from "@coidle/shared";
 import { api, type SiteStation } from "../api";
 import { moneyShort } from "../format";
 import { state } from "../store";
@@ -13,18 +13,15 @@ const TIER_TONE = { xl: "pink", l: "amber", m: "cyan", s: "dim" } as const;
 const TIER_COLOR = { xl: 0xff6fa5, l: 0xffc24a, m: 0x4ad0e0, s: 0x8fa3c0 } as const;
 const TIER_SIZE = { xl: 1.5, l: 1.2, m: 1, s: 0.8 } as const;
 
-/** 站沒有座標，圖釘放在縣廳座標附近；同縣多站依序繞圈錯開，點得到 */
+/** 圖釘放在車站的真實座標（`STATION_COORD`）；沒登錄的站才退回縣廳附近 */
 function pinsOf(rows: SiteStation[], focus: string | undefined): GeoPin[] {
-  const seen: Record<string, number> = {};
   return rows.map((s) => {
     const base = GEO_PREF_BY_ID[s.pref as PrefId];
-    const k = (seen[s.pref] = (seen[s.pref] ?? 0) + 1) - 1;
-    const ang = k * 2.4;
-    const r = k === 0 ? 0 : 0.12 + 0.07 * Math.sqrt(k);
+    const at = stationLonLat(s.id) ?? { lon: base?.lon ?? 135, lat: base?.lat ?? 35 };
     return {
       id: s.id,
-      lon: (base?.lon ?? 135) + Math.cos(ang) * r * 1.2,
-      lat: (base?.lat ?? 35) + Math.sin(ang) * r,
+      lon: at.lon,
+      lat: at.lat,
       icon: "station" as const,
       color: TIER_COLOR[s.tier as keyof typeof TIER_COLOR] ?? 0x8fa3c0,
       size: (TIER_SIZE[s.tier as keyof typeof TIER_SIZE] ?? 1) * (focus === s.id ? 1.4 : 1),
@@ -113,6 +110,7 @@ export function SitePicker(props: { onPick: (st: SiteStation) => void; pickLabel
   const rows = list.filter((s) => (!q || s.name.includes(q) || s.prefName.includes(q)) && (!zone || s.zoneName === zone) && (!tier || s.tier === tier) && (!type || s.typeName === type));
   const pins = pinsOf(rows, focus);
   const cur = rows.find((s) => s.id === focus);
+  const focusAt = stationLonLat(focus);
   return (
     <div class="stack site-picker">
       <div class="row" style={{ gap: "6px", flexWrap: "wrap" }}>
@@ -154,7 +152,7 @@ export function SitePicker(props: { onPick: (st: SiteStation) => void; pickLabel
             <GeoMapView
               groupBy="prefecture"
               pins={pins}
-              view="japan"
+              view={focusAt ? { ...focusAt, zoom: 30 } : "japan"}
               layers={{ prefLabels: false }}
               controls={{ japan: true, kinki: true }}
               onPick={(hit) => hit.kind === "pin" && setFocus(hit.id)}

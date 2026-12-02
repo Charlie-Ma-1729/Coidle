@@ -32,6 +32,20 @@ export const STATION_COORD: Record<string, [number, number]> = Object.fromEntrie
     .map(([id, lat, lon]) => [id!, [Number(lat), Number(lon)] as [number, number]]),
 );
 
+/**
+ * 地圖圖釘位置（經度、緯度）。沒登錄的站退回 undefined。
+ * `k`＝同一站上的第幾座商場（0 起算）：第 0 座就在站上，之後繞站點一圈錯開（約 1.5–4 公里），
+ * 讓同站多座商場在地圖上點得到、又不會離車站太遠。
+ */
+export function stationLonLat(id: string | undefined, k = 0): { lon: number; lat: number } | undefined {
+  const c = id ? STATION_COORD[id] : undefined;
+  if (!c) return undefined;
+  if (k <= 0) return { lon: c[1], lat: c[0] };
+  const r = 0.012 + 0.006 * Math.sqrt(k);
+  const ang = k * 2.4;
+  return { lon: c[1] + Math.cos(ang) * r * 1.2, lat: c[0] + Math.sin(ang) * r };
+}
+
 /** 兩站的直線距離（km，大圓）；同站 0；任一邊沒登錄回 undefined */
 export function stationKm(a: string | undefined, b: string | undefined): number | undefined {
   if (!a || !b) return undefined;

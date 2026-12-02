@@ -19,6 +19,25 @@ const SITE_PREF: Record<string, PrefId> = {
   s_aomizu: "nara", s_sugi: "nara",
   s_jigoku: "miyagi",
 };
+/** 場址的地圖位置（經度、緯度）：場址名稱虛構，但位置落在符合地形的真實地區（海岸、山地、河谷、港灣、地熱帶…）。沒登錄的場址退回縣廳附近 */
+const SITE_GEO: Record<string, [lon: number, lat: number]> = {
+  s_koga: [135.2, 34.18], s_himawari: [135.36, 34.27], s_shiomi: [135.08, 33.89], s_offshore: [134.95, 33.72],
+  s_kitashio: [135.43, 34.65], s_konan: [135.45, 34.57], s_asahi: [135.5, 34.7],
+  s_aonami: [134.92, 34.88], s_kirigamine: [134.78, 35.32],
+  s_satoyama: [135.55, 35.05], s_yunohana: [135.4, 35.3], s_kazami: [135.78, 35.3], s_yukidoke: [135.6, 35.2],
+  s_aomizu: [135.85, 34.45], s_sugi: [135.85, 34.35],
+  s_jigoku: [140.73, 38.8],
+  s_tomakomai: [141.7, 42.65], s_aomori: [140.44, 40.81], s_niigata: [138.88, 37.08], s_shizuoka: [137.78, 34.7],
+  s_oita: [131.2, 33.12], s_miyazaki: [131.62, 32.42],
+  s_chiba_roof: [140.15, 35.62], s_chiba_field: [140.2, 35.3], s_ibaraki: [140.65, 35.95], s_aichi_roof: [136.93, 35.05],
+  s_fukuoka_field: [130.52, 33.48], s_hiroshima_field: [132.7, 34.3],
+};
+export const siteGeoOf = (def: SiteDef): { lon: number; lat: number } => {
+  const g = SITE_GEO[def.id];
+  if (g) return { lon: g[0], lat: g[1] };
+  const p = GEO_PREF_BY_ID[prefOfSite(def)];
+  return { lon: p.lon, lat: p.lat };
+};
 export const prefOfSite = (def: SiteDef): PrefId => ((def.pref as PrefId | undefined) ?? SITE_PREF[def.id] ?? "osaka");
 export const areaOfPref = (p: PrefId): PowerAreaId => GEO_PREF_BY_ID[p].power;
 export const areaOfSite = (def: SiteDef): PowerAreaId => areaOfPref(prefOfSite(def));

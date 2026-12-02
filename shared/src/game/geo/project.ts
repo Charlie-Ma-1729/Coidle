@@ -36,7 +36,7 @@ export interface GeoView {
 }
 
 export const MIN_ZOOM = 0.85;
-export const MAX_ZOOM = 60;
+export const MAX_ZOOM = 120;
 export const clampZoom = (z: number): number => Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, z));
 
 /** 讓 bounds 剛好放進 w×h 的每度像素數 */
