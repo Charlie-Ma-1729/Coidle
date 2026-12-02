@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIN, type GState } from "@coidle/shared";
-import { BRANCH_W, MAX_BRANCH, cardsInSky, layoutOf, snapshotOf, trafficOf, vaultLevel } from "./FinanceStage.sim";
+import { BRANCH_W, MAX_BRANCH, cardsInSky, layoutOf, umbrellasOf, snapshotOf, trafficOf, vaultLevel } from "./FinanceStage.sim";
 
 const gs = (branch: number, reserve = FIN.reserveBase): GState => ({
   since: 0,
@@ -49,6 +49,15 @@ describe("金融業場景的純邏輯", () => {
     expect(cardsInSky(100)).toBe(1);
     expect(cardsInSky(9000)).toBe(7);
     expect(cardsInSky(999_999)).toBe(14);
+  });
+  it("保險輸入：沒有 ins 狀態不當掉；保護傘最多 8 把", () => {
+    const i = snapshotOf(gs(1), ctx, false);
+    expect(i.policies).toBe(0);
+    expect(i.advance).toBe(0);
+    expect(i.insOpen).toBe(false);
+    expect(umbrellasOf(0)).toBe(0);
+    expect(umbrellasOf(3)).toBe(3);
+    expect(umbrellasOf(30)).toBe(8);
   });
   it("vaultLevel 夾在 0–1", () => {
     expect(vaultLevel(-1)).toBe(0);

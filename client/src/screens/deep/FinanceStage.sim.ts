@@ -1,6 +1,6 @@
 // 金融業動態場景的純邏輯（可測）：把事業狀態轉成場景輸入、排分行位置、算客人與金流數量。
 // 場景本體（Pixi）在 FinanceStage.ts；這裡不碰 Pixi。
-import { FIN, assetOf, cardView, liabRatio, reserveOf, type GState } from "@coidle/shared";
+import { FIN, assetOf, cardView, insView, liabRatio, reserveOf, type GState } from "@coidle/shared";
 
 export const W = 360;
 export const H = 170;
@@ -34,7 +34,14 @@ export interface StageInput {
   tier: number;
   liabRatio: number;
   capped: boolean;
+  /** 8.1b 保險：有效保單數、系統墊付未還（>0＝重整中）、是否開放承保 */
+  policies: number;
+  advance: number;
+  insOpen: boolean;
 }
+
+/** 畫在分行上空的保護傘數量（每張保單一把，最多 8 把） */
+export const umbrellasOf = (policies: number): number => Math.min(8, Math.max(0, policies));
 
 /** 飄在街上空的信用卡數量（每 1,500 位卡友一張，最多 14 張） */
 export const cardsInSky = (holders: number): number => Math.min(14, Math.floor(holders / 1500) + (holders > 0 ? 1 : 0));
@@ -62,6 +69,9 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
     tier: cardView(v).tier,
     liabRatio: liabRatio(cardView(v).liab, reserve),
     capped: !!cardView(v).capped,
+    policies: Object.keys(insView(v).policies).length,
+    advance: insView(v).advance,
+    insOpen: insView(v).open,
   };
 }
 

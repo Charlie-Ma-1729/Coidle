@@ -56,9 +56,32 @@
 ### 畫面
 `FinanceStage`：總行屋頂的發卡中心機房（每座一個）、天上飄的信用卡（卡友越多越多張，停發變灰）、金庫旁的負債水位條。`FinanceScene` 新增「💳 集團點數卡」卡片（卡友、刷卡額、負債／上限、累計發行兌換失效、四個方案按鈕）。已用瀏覽器驗收：桌面、手機寬度、切方案、集團首頁來回 4 次只留 1 個畫布、無新增 Pixi 錯誤。
 
+## 8.1b 保險（2026-12-02 完成）
+
+### 玩法
+金融業開「保險業務」：玩家只決定**開不開放承保**與**承保上限**（`ventureAct finance setIns {open, maxExposure}`；需要準備金 ≥ 開辦水準）。被保商場在「融資與保險」頁的營業中斷險卡片選擇**承保方**：霞生命保険（系統）或玩家保險公司（`POST /api/malls/:id/world/insurance {level, insurer}`，只有管事的人；`GET /world/insurers` 是名錄）。保費率、保額、負擔額、7 天上限都是系統公式（`BIZ_INSURANCE`），不能議價。
+
+### 安全閥（全部有測試，`server/src/insurance.test.ts`）
+1. **鎖定準備金才能承保**：承保額度（各保單「單次理賠上限」加總）≤ min(玩家上限, (準備金 − 點數負債)×1)。
+2. **賠不起＝系統再保險墊付＋重整**：付款先用可動用現金，不夠的由系統墊（`ins.advance`），重整中不收新單；每天還 `可動用現金×25%＋準備金×5%`（先現金後準備金），還清自動恢復。
+3. **不承保關係企業、負責人與同集團**（`MallService.related`）。
+4. **理賠只採已發生的停業事件**（`noteClosure`：災害、設備故障、事件），理賠＝店面日營收×比例×停業時間，不會賠超過損失；被保人 7 天內領的總額 ≤ 2×單次上限。
+5. 保單與被保人的 `insurerMall` 雙向對帳（`tick`）：被保人改方案或離開、保險公司撤退，保單自動失效，在途保費退回。
+6. 管理室稽核：`GET /api/admin/insurance`（目前只有 API，還沒有管理室畫面）。
+
+### 資料與檔案
+- 規則／型別：`shared/src/game/deep/financeIns.ts`（`INS`、`InsDeep`、`underwriteBlock`、`splitClaim`、`repayPlan`、`weekRoom`）；被保人側：`FinanceState.insurerMall／insOut／insHist`（`shared/src/game/finance.ts`）、`server/src/sim/finance.ts` 的 `insuranceDaily`。
+- 保險公司側：`server/src/sim/deep/financeIns.ts`（`receivePremium／payClaim／insuranceDay`）、`server/src/world/insurance.ts`（`InsuranceService`：名錄存在 meta `ins_registry`／`ins_insured`、投保、結清、tick 對帳）。
+- 畫面：`FinanceScene` 的「🛡️ 保險公司」卡；`Finance.tsx` 的承保方選擇；場景在分行上空畫保護傘（每張保單一把；下雨更開；沒開放＝灰；重整＝紅閃）。已用瀏覽器看過三種狀態與 4 次切換。
+
+### 平衡
+- 保費率是商場端既有數字（每間直營店每日 700／1,900，**沒有乘 vScale**），所以保險公司的收入規模很小（40 張保單上限、日保費約百萬級以下），主要是風險工具而不是賺錢事業；`VENTURE_REV.finance` 不用為它調。
+- 以前系統保險的保費是「離開遊戲」的水槽；改向玩家保險公司後保費在玩家之間流動，會讓全服總資金比以前多一點點（量級小）。賠不起時系統才發錢，且要還。
+- 還沒做：NPC 當被保人（NPC 目前仍只用系統保險）；稽核看板畫面；點數負債納入估值。
+
 ### 實作紀錄／交接
 - 型別／註冊：`ventures.ts`（`VentureKind += "finance"`）、`ventureSpecs.ts`（`FINANCE_SPEC`）、`deep/index.ts`、伺服器 `sim/deep/finance.ts`、客戶端 `screens/deep/index.ts`。
 - 測試：`server/src/financeBiz.test.ts`（門檻、開辦守恆、鎖定、追加、撤退守恆、每日模擬）、`client/src/screens/deep/FinanceStage.sim.test.ts`。
 - 還沒做：保費／理賠、點數、放款的守恆測試（各期實作時補，先改 `equity.md` 再寫）；`financesweep.ts`；Overseer 稽核看板。
-- 8.1a 已完成（見上）。**下一步 8.1b 保險**：先在 `equity.md` 第十一條補「保費／理賠／再保險墊付」的守恆規則與測試，再做定價公式、承保、理賠（只讀已發生的全服訊號）、7 天淨流量上限、Overseer 看板。保險承保額也要由 `reserveOf` 撐腰（與點數負債共用準備金：點數負債＋承保額度不得超過準備金上限）。
-- 未解：點數負債目前不計入事業估值（`mallBookValue`）；待 8.1b 一起決定要不要把負債扣掉。
+- 8.1a、8.1b 已完成（見上）。**下一步 8.1c 證券手續費**，再來 8.2 玩家放款（`equity.md` 第十二條要先寫）。
+- 未解：點數負債目前不計入事業估值（`mallBookValue`）。

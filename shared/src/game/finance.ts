@@ -183,6 +183,19 @@ export interface FinanceState {
   nextId: number;
   /** 最近一次逾期或進入重整的 tick（金融業開業門檻用；舊存檔沒有） */
   troubleTick?: number;
+  /** 營業中斷險由哪座商場的玩家保險公司承保（沒有＝霞生命保険；階段 8.1b） */
+  insurerMall?: number;
+  /** 要寄給玩家保險公司的保費／理賠通知（模擬端寫入、伺服器取走並清空） */
+  insOut?: InsOut[];
+  /** 向玩家保險公司領過的理賠（7 天上限用） */
+  insHist?: { tick: number; amount: number }[];
+}
+
+export interface InsOut {
+  to: number;
+  k: "prem" | "claim";
+  amount: number;
+  day: number;
 }
 
 export const SCORE_DEFAULT = 60;

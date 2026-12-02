@@ -5,17 +5,20 @@ import {
   BIZ_INSURANCE,
   CLIMATES,
   HISTORY_MAX,
+  INS,
   LOAN_MIN,
   PRODUCTS,
   RESTRUCTURE_MISSED_DAYS,
   TICKS_PER_DAY,
   bizClaimAmount,
+  dayOfTick,
   debtOf,
   loanDue,
   newFinanceState,
   shopDailyRevenue,
   underwrite,
   underwriteInput,
+  weekRoom,
   type Climate,
   type FinanceState,
   type Loan,
@@ -170,6 +173,7 @@ export function setBizInsurance(s: MallState, level: number): FinanceResult {
   const f = financeOf(s);
   if (f.insurance === level) return { ok: false, error: "已經是這個方案了" };
   f.insurance = level;
+  delete f.insurerMall; // 改方案＝回到霞生命保険；要找玩家保險公司，重新選一次（保單等級要一致）
   if (level === 0) f.claims = {};
   addLog(s, "info", `🛡️ 營業中斷險改為「${BIZ_INSURANCE[level]!.name}」。`);
   return { ok: true, note: `已改為「${BIZ_INSURANCE[level]!.name}」` };
@@ -202,6 +206,8 @@ function insuranceDaily(s: MallState, f: FinanceState): void {
     if (prem > 0) {
       s.funds -= prem;
       s.today.fixed += prem;
+      // 玩家保險公司承保：保費不是消失，而是寄給保險公司（伺服器取走 outbox 後入它的事業帳）
+      if (f.insurerMall !== undefined && f.insurance > 0) (f.insOut ??= []).push({ to: f.insurerMall, k: "prem", amount: prem, day: dayOfTick(s.tick) });
     }
   }
   const ids = Object.keys(f.claims);
@@ -219,6 +225,15 @@ function insuranceDaily(s: MallState, f: FinanceState): void {
   }
   f.claims = {};
   total = Math.min(total, def.cap);
+  if (f.insurerMall !== undefined && f.insurance > 0) {
+    // 玩家保險公司：被保人 7 天內領的理賠有上限（不會因為一直出事就一直拿）；領到的記進窗口並通知保險公司照付
+    f.insHist = (f.insHist ?? []).filter((h) => s.tick - h.tick < INS.weekTicks);
+    total = Math.min(total, weekRoom(f.insurance, f.insHist, s.tick));
+    if (total > 0) {
+      f.insHist.push({ tick: s.tick, amount: total });
+      (f.insOut ??= []).push({ to: f.insurerMall, k: "claim", amount: total, day: dayOfTick(s.tick) });
+    }
+  }
   if (total <= 0) return;
   s.funds += total;
   s.today.repairs -= total;

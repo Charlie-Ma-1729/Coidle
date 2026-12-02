@@ -6,7 +6,7 @@ import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { daylight } from "./PharmaStage.sim";
-import { BRANCH_W, GROUND_Y, cardsInSky, H, W, layoutOf, trafficOf, vaultLevel, type Slot, type StageInput } from "./FinanceStage.sim";
+import { BRANCH_W, GROUND_Y, cardsInSky, umbrellasOf, H, W, layoutOf, trafficOf, vaultLevel, type Slot, type StageInput } from "./FinanceStage.sim";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -152,6 +152,7 @@ export class FinanceStage {
     }
     this.drawFlow(g, lay.slots, inp, dt);
     this.drawCards(g, inp, dt);
+    this.drawUmbrellas(g, inp, stormy || rainy);
     this.drawPeople(g, lay.slots, inp, night, dt);
     if (rainy) {
       const n = stormy ? this.rain.length : Math.floor(this.rain.length * 0.5);
@@ -257,6 +258,21 @@ export class FinanceStage {
         y = GROUND_Y + 14 - ((c.t - 0.7) / 0.3) * 40;
       }
       g.circle(Math.round(x), Math.round(y), 1.6).fill(GOLD).stroke({ width: 0.5, color: 0x7a5a10 });
+    }
+  }
+
+  /** 保護傘：每張有效保單一把，撐在分行屋頂上方；下雨／暴風雨時撐得更開；重整中（系統墊付未還）變紅閃爍；沒開放承保時收攏成灰色 */
+  private drawUmbrellas(g: Graphics, inp: StageInput, wet: boolean): void {
+    const n = umbrellasOf(inp.policies);
+    for (let i = 0; i < n; i++) {
+      const x = 130 + i * 28;
+      const y = GROUND_Y - 52 + (i % 2) * 3;
+      const r = wet ? 11 : 9;
+      const col = inp.advance > 0 ? (Math.sin(this.t * 5 + i) > 0 ? 0xff4b4b : 0xb23a3a) : inp.insOpen ? 0x4fa3e8 : 0x7d8794;
+      g.rect(x - r, y, r * 2, 2).fill(col);
+      g.rect(x - r + 2, y - 2, r * 2 - 4, 2).fill(col);
+      g.rect(x - r + 5, y - 4, r * 2 - 10, 2).fill(col);
+      g.rect(x, y + 2, 1, 9).fill(0xcfd6e2);
     }
   }
 

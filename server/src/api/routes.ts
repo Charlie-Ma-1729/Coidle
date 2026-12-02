@@ -776,6 +776,20 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, `取得了私鐵路線「${str(b.line, "line", 2, 30)}」的營業許可`);
     return { lines };
   });
+  // ── 玩家保險（8.1b）：被保人看得到的保險公司名錄、投保／改回；保險公司自己的保單清單
+  app.get("/api/malls/:id/world/insurers", async (req) => {
+    const { mallId } = memberOf(req, req.params, false);
+    return { insurers: service.insurance.insurers(mallId), mine: service.insurance.policiesOf(mallId) };
+  });
+  app.post("/api/malls/:id/world/insurance", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const insurer = b.insurer === null || b.insurer === undefined ? null : Number(b.insurer);
+    service.chooseInsurer(mallId, user.id, Number(b.level), insurer);
+    audit.record({ id: user.id, name: user.username }, "finance.chooseInsurer", `mall#${mallId}`, { insurer, level: b.level }, req.ip);
+    service.logWorld(mallId, user.display_name, insurer === null ? "營業中斷險改回霞生命保険" : "營業中斷險改向玩家保險公司投保");
+    return { insurers: service.insurance.insurers(mallId) };
+  });
   // ── 合資事業
   const jidOf = (params: unknown): number => Number((params as { jid: string }).jid);
   app.get("/api/malls/:id/world/jv", async (req) => {
@@ -1497,6 +1511,11 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const toDay = Number(q.to) || Infinity;
     return all.filter((r) => r.day >= fromDay && r.day <= toDay);
   };
+  // 玩家保險稽核（8.1b）：承保額度、損失率、7 天淨流量與系統墊付
+  app.get("/api/admin/insurance", async (req) => {
+    note(req, "insurance.view", "all", {});
+    return { insurers: service.insurance.adminView() };
+  });
   app.get("/api/admin/balance", async (req) => {
     const rows = balanceRange(req.query as never).slice(-8000);
     const names = new Map(repo.allMalls().map((m) => [m.id, m]));

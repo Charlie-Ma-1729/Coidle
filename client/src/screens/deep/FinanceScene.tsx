@@ -1,10 +1,11 @@
 // 金融業（finance）的專屬畫面：銀行街景動態場景＋營運報表＋鎖定準備金（追加）＋之後各期要接的子事業預告。
 // 規則見 shared/src/game/deep/financeRules.ts；設計見 docs/venture-finance.md。分行與手續費倍率在下方的共用面板調整。
-import { useState } from "preact/hooks";
-import { CARD, CARD_TIER_NAMES, FIN, cardCapacity, cardView, dayOfTick, dayWeather, finSeason, liabLimit, reserveOf, timeInfo } from "@coidle/shared";
+import { useEffect, useState } from "preact/hooks";
+import { CARD, CARD_TIER_NAMES, FIN, cardCapacity, cardView, dayOfTick, dayWeather, exposureLimit, exposureOf, finSeason, insView, liabLimit, lossRatio, reserveOf, timeInfo, type PolicyView } from "@coidle/shared";
+import { api } from "../../api";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
-import { run } from "../../store";
+import { mallId, run } from "../../store";
 import type { DeepSceneProps } from "./index";
 import { FinanceStageView } from "./FinanceStageView";
 import { snapshotOf } from "./FinanceStage.sim";
@@ -21,6 +22,22 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
   const free = Math.max(0, (v.cash ?? 0) - reserve);
   const m = v.last?.m ?? {};
   const card = cardView(v);
+  const ins = insView(v);
+  const [insMax, setInsMax] = useState("");
+  const [policies, setPolicies] = useState<PolicyView[]>([]);
+  const mid = mallId.value;
+  const polKey = `${Object.keys(ins.policies).length}|${Math.floor(s.tick / 288)}`;
+  useEffect(() => {
+    if (mid === null) return;
+    let alive = true;
+    api
+      .insurers(mid)
+      .then((r) => alive && setPolicies(r.mine))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [mid, polKey]);
   const centers = v.assets.center ?? 0;
   const n = Math.floor(Number(amt));
   const ok = Number.isInteger(n) && n >= 1 && n <= free;
@@ -91,6 +108,52 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      <Card title="🛡️ 保險公司" right={<Chip tone={ins.advance > 0 ? "red" : ins.open ? "green" : "dim"}>{ins.advance > 0 ? "重整中（暫停承保）" : ins.open ? "承保中" : "未開放"}</Chip>}>
+        <div class="stack">
+          <div class="kv-grid">
+            <div>
+              <small class="dim">保單</small>
+              <b>{Object.keys(ins.policies).length} 張</b>
+            </div>
+            <div>
+              <small class="dim">承保額度</small>
+              <b>{money(exposureOf(ins))}</b>
+              <small class="dim"> ／上限 {money(Math.min(ins.maxExposure, exposureLimit(reserve, card.liab)))}</small>
+            </div>
+            <div>
+              <small class="dim">歷來保費／理賠</small>
+              <b>{money(ins.premiums)}</b>
+              <small class="dim"> ／{money(ins.claims)}（損失率 {pct(lossRatio(ins))}）</small>
+            </div>
+            <div>
+              <small class="dim">系統墊付未還</small>
+              <b>{money(ins.advance)}</b>
+            </div>
+          </div>
+          <p class="small dim">
+            承保其他玩家商場的「營業中斷險」。保費率、保額、負擔額全由系統公式決定（跟霞生命保険一樣），你只決定要不要承保、承保上限（各保單單次理賠上限加總）。承保額度不能超過「準備金 − 點數負債」；理賠只來自商場真的發生的意外停業，且被保人 7 天內領的有上限。賠不起的部分由系統再保險先墊付，你的保險公司進入重整、暫停新單，之後每天從現金與準備金扣回來還。不承保關係企業與同集團。
+          </p>
+          <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            <input type="number" min={0} step={1} placeholder="承保上限（金額）" value={insMax} style={{ width: 170 }} onInput={(e) => setInsMax((e.target as HTMLInputElement).value)} />
+            <Btn small kind="primary" disabled={insMax === "" || !Number.isFinite(Number(insMax)) || Number(insMax) < 0} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setIns", args: { maxExposure: Math.floor(Number(insMax)) } }, "承保上限已更新").then(() => setInsMax(""))}>
+              設定承保上限
+            </Btn>
+            <Btn small kind={ins.open ? "ghost" : "primary"} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setIns", args: { open: !ins.open } }, ins.open ? "已停止接新單" : "已開放承保")}>
+              {ins.open ? "停止接新單" : "開放承保"}
+            </Btn>
+          </div>
+          {policies.length > 0 && (
+            <div class="stack small">
+              {policies.map((p) => (
+                <div key={p.insured} class="row between">
+                  <span>{p.insuredName}（{p.levelName}）</span>
+                  <span class="dim">保費 {money(p.premiums)}／理賠 {money(p.claims)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Card>
       <Card title="🔒 鎖定準備金" right={<Chip tone="amber">{money(reserve)}</Chip>}>
         <div class="stack">
           <p class="small dim">
@@ -110,7 +173,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
       <Card title="🗺️ 接下來會長出來的業務">
         <ul class="small dim" style={{ margin: 0, paddingLeft: 18 }}>
           <li>✅ 8.1a 集團點數／信用卡（已開放，見上方集團點數卡）。</li>
-          <li>8.1b 保險：承保其他玩家商場，賠不起時系統再保險先墊付、保險公司進重整。</li>
+          <li>✅ 8.1b 保險（已開放，見上方保險公司）。</li>
           <li>8.1c 證券手續費：行情熱絡時有手續費收入。</li>
           <li>8.2 玩家放款：最後做，8 條約束全部實作後才上線。</li>
         </ul>

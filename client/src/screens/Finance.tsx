@@ -8,6 +8,7 @@ import {
   RESTRUCTURE_MISSED_DAYS,
   loanDue,
   type FinanceView,
+  type InsurerView,
   type Loan,
   type LoanProduct,
   type PublicMallState,
@@ -17,7 +18,7 @@ import { api } from "../api";
 import { confirmThen } from "../components/ConfirmHost";
 import { Btn, Card, Chip, Empty, Field } from "../components/ui";
 import { gameDeadline, money, num } from "../format";
-import { mallId, run, state } from "../store";
+import { mallId, run, state, toast } from "../store";
 
 const GRADE_TONE = { A: "green", B: "green", C: "cyan", D: "amber", E: "red" } as const;
 const CLIMATE_TONE = { loose: "green", normal: "dim", tight: "amber" } as const;
@@ -46,6 +47,67 @@ function useFinanceView(): FinanceView | null {
     };
   }, [id, key]);
   return view;
+}
+
+/** 承保方：霞生命保険（系統）或其他玩家開的保險公司。保費率與保額都由系統公式決定，只能選要不要、向誰投保 */
+function InsurerPicker({ level, current, authority }: { level: number; current: number | undefined; authority: boolean }) {
+  const id = mallId.value;
+  const [list, setList] = useState<InsurerView[]>([]);
+  const [busy, setBusy] = useState(false);
+  const tickKey = Math.floor((state.value?.tick ?? 0) / 288);
+  useEffect(() => {
+    if (id === null) return;
+    let alive = true;
+    api
+      .insurers(id)
+      .then((r) => alive && setList(r.insurers))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [id, tickKey, current, level]);
+  if (list.length === 0 && current === undefined) return null;
+  const choose = async (insurer: number | null) => {
+    if (id === null) return;
+    setBusy(true);
+    try {
+      const r = await api.chooseInsurer(id, level, insurer);
+      setList(r.insurers);
+      toast(insurer === null ? "已改回霞生命保険" : "已改向玩家保險公司投保", "ok");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="stack" style={{ borderTop: "1px solid var(--line, #3333)", paddingTop: "8px" }}>
+      <b class="small">承保方</b>
+      <label class="row between">
+        <span class="row" style={{ gap: "6px" }}>
+          <input type="radio" name="insurer" checked={current === undefined} disabled={!authority || busy || current === undefined} onChange={() => void choose(null)} />
+          <span>霞生命保険（系統）</span>
+        </span>
+        <span class="small dim">賠得起、不會倒；保費離開遊戲</span>
+      </label>
+      {list.map((x) => {
+        const why = x.block[level] ?? null;
+        const mine = current === x.mallId;
+        return (
+          <label key={x.mallId} class="row between">
+            <span class="row" style={{ gap: "6px" }}>
+              <input type="radio" name="insurer" checked={mine} disabled={!authority || busy || mine || why !== null} onChange={() => void choose(x.mallId)} />
+              <span>
+                {x.ventureName}（{x.mallName}）
+              </span>
+            </span>
+            <span class="small dim">{mine ? "目前投保中" : why ?? `承保額度 ${money(x.exposure)}／${money(x.limit)}`}</span>
+          </label>
+        );
+      })}
+      <p class="small dim">玩家保險公司的保費會進對方的事業帳；理賠由對方付，付不起時系統先墊付、對方進入重整。保費率與保額跟霞生命保険一樣由系統公式決定。</p>
+    </div>
+  );
 }
 
 function LoanRow({ s, loan }: { s: PublicMallState; loan: Loan }) {
@@ -222,6 +284,7 @@ export function Finance() {
           ))}
           {f && f.totalClaimed > 0 && <p class="small dim">歷來領到理賠 {money(f.totalClaimed)}。</p>}
           {view && !view.isAuthority && <p class="small dim">只有管事的人可以投保。</p>}
+          {level > 0 && <InsurerPicker level={level} current={f?.insurerMall} authority={!!view?.isAuthority} />}
         </div>
       </Card>
 

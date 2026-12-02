@@ -198,6 +198,7 @@ import { ResolutionService } from "../world/resolutions";
 import { renameGroup } from "../sim/ventures";
 import { withdrawVenture } from "../sim/groupReview";
 import { TobService } from "../world/tob";
+import { InsuranceService } from "../world/insurance";
 import { drainRivalNotes } from "../sim/tender";
 import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
@@ -456,6 +457,7 @@ export class MallService {
   readonly relations: RelationService;
   /** 合資事業 */
   readonly jv: JvService;
+  readonly insurance: InsuranceService;
   /** 事業出售 */
   readonly sales: VentureSaleService;
   readonly tenderRivals: TenderRivalService;
@@ -559,6 +561,18 @@ export class MallService {
       },
       this.relations,
       (id) => this.repo.mallById(id)?.name ?? "合資夥伴",
+    );
+    this.insurance = new InsuranceService(
+      repo,
+      now,
+      {
+        peek: (id) => this.sync(id),
+        mutate: (id, fn) => this.mutate(id, fn),
+        related: (a, b) => this.related(a, b),
+        assertInWorld: (id) => this.assertInWorld(id),
+        assertCanInteract: (id) => this.assertCanInteract(id),
+      },
+      (id) => this.repo.mallById(id)?.name ?? "保險公司",
     );
     this.sales = new VentureSaleService(
       repo,
@@ -994,6 +1008,12 @@ export class MallService {
   }
 
   /** 要有權限才能做：有實際控制人就是他，沒有就是股東會選任的管事者，再沒有就是創辦人 */
+  /** 營業中斷險改向玩家保險公司投保（insurer＝null 改回霞生命保険）：花公司的錢，只有管事的人 */
+  chooseInsurer(mallId: number, userId: number, level: number, insurer: number | null): void {
+    this.assertAuthority(mallId, userId, "投保營業中斷險");
+    this.insurance.choose(mallId, level, insurer);
+  }
+
   private assertAuthority(mallId: number, userId: number, what: string): void {
     if (this.authorityOf(mallId) === userId) return;
     const members = this.repo.members(mallId);
@@ -2400,6 +2420,8 @@ export class MallService {
     this.cache.set(mallId, after);
     this.persist(mallId, after);
     this.emit(mallId, { type: "state", mallId, state: this.pub(mallId, after) });
+    // 開放保險業務：登記進保險公司名錄（被保人才選得到）
+    if (cmd.type === "ventureAct" && cmd.kind.startsWith("finance") && cmd.action === "setIns") this.insurance.register(mallId);
     // 開了促銷：附近的商場會感覺到客人被吸走一些（同一座商場一段時間只觸發一次）
     if (cmd.type === "schedulePromo" && (cmd.startTick === undefined || cmd.startTick <= current.tick)) {
       try {
@@ -2736,6 +2758,7 @@ export class MallService {
       if (this.world.settleSeasons().length > 0) run();
       this.alliances.tick();
       this.jv.tick();
+      this.insurance.tick();
       this.sales.tick();
       this.deals.tick();
       this.ipo.tick();
