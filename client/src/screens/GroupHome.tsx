@@ -153,7 +153,7 @@ export function MeetingCard() {
   if (id === null || !info) return null;
   return (
     <Card title="🗳️ 股東會">
-      <ShareholderMeeting mallId={id} members={info.members.map((m) => ({ userId: m.userId, name: m.displayName }))} />
+      <ShareholderMeeting bare mallId={id} members={info.members.map((m) => ({ userId: m.userId, name: m.displayName }))} />
     </Card>
   );
 }

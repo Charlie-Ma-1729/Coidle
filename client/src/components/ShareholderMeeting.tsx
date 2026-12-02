@@ -56,7 +56,7 @@ function Row(props: { r: ResolutionView; busy: boolean; run: ReturnType<typeof u
   );
 }
 
-export function ShareholderMeeting(props: { mallId: number; /** 現任成員（選任管事者要用；股市頁看不到成員就不給） */ members?: { userId: number; name: string }[]; onChanged?: () => unknown }) {
+export function ShareholderMeeting(props: { mallId: number; /** 外面的卡片已經有標題 */ bare?: boolean; /** 現任成員（選任管事者要用；股市頁看不到成員就不給） */ members?: { userId: number; name: string }[]; onChanged?: () => unknown }) {
   const [v, setV] = useState<ResolutionsView | null>(null);
   const [kind, setKind] = useState<ResolutionKind>("rename");
   const [text, setText] = useState("");
@@ -84,7 +84,7 @@ export function ShareholderMeeting(props: { mallId: number; /** 現任成員（�
   };
   return (
     <div class="st-sec" data-testid="shareholder-meeting">
-      <h4>股東會</h4>
+      {!props.bare && <h4>股東會</h4>}
       <p class="st-hint">
         持股 ≥ {RESOLUTION.proposePct}% 的股東可以提議案，所有個人股東照持股比例投票（1 真實日內）；掌權者持股過半時，普通決議（改名、股利、選任）會立刻通過，所以少數股東的保障是<b>資訊、提案權與特別決議的 2/3 門檻</b>。
         選任管事者只在「沒有人持股過半」時有用。公司（商場）持有的股份不投票。
