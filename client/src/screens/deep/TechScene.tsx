@@ -1,6 +1,6 @@
 // 科技・電商支付（tech）的專屬畫面：街景動態場景＋電商與支付報表＋設施＋方案（點數、配送費、促銷、資安、開拓團隊）＋與商場的連動。
 // 規則見 shared/src/game/deep/techRules.ts；設計見 docs/venture-tech.md。
-import { SPECS, TECH, buysOf, dayOfTick, dayWeather, ecSeason, fcOf, hubCapOf, hubsOf, lockerTrafficOf, lockersOf, procureDiscount, rdCostMult, rdDiscount, techOf, timeInfo, towersOf, userCapOf, wifiCoverOf, wifiOf, wifiTrafficOf, ventureFx, type TechAssetId } from "@coidle/shared";
+import { SPECS, TECH, buysOf, chipCycle, dayOfTick, dayWeather, ecSeason, fcOf, hubCapOf, hubsOf, lockerTrafficOf, lockersOf, procureDiscount, rdCostMult, rdDiscount, techOf, timeInfo, towersOf, userCapOf, wifiCoverOf, wifiOf, wifiTrafficOf, ventureFx, type TechAssetId } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -180,10 +180,14 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           {(() => {
             const saving = 1 - ventureFx(s).purchaseMult;
             const eff = rdDiscount(buys, saving);
+            const cyc = chipCycle(today);
             return (
+              <>
+              <p class="small dim">半導體景氣：{cyc > 0.5 ? "過熱" : cyc > 0.15 ? "景氣好" : cyc > -0.15 ? "持平" : cyc > -0.5 ? "偏冷" : "寒冬"}（{cyc >= 0 ? "+" : ""}{Math.round(cyc * 100)}）——和股市東海セミコン、黒潮ロボティクス的景氣訊號是同一條；元件貿易收入 ×{(1 + TECH.chipSwing * cyc).toFixed(2)}，景氣熱時也容易缺貨。</p>
               <p class="small dim">
                 商場「工坊」的科技研發費現在打 {((1 - rdCostMult(s)) * 100).toFixed(1)}% 折（採購中心帳面 {(procureDiscount(buys) * 100).toFixed(1)}%、實際 {(eff * 100).toFixed(1)}%）。折扣遞減、上限 {Math.round(TECH.buyCap * 100)}%，並和物流採購折扣（目前 {(saving * 100).toFixed(1)}%）共用這個上限，只給自己集團的商場。研發費是一次性的支出，不要為了折扣而多蓋。
               </p>
+              </>
             );
           })()}
         </div>

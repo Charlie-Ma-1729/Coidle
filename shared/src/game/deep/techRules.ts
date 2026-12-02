@@ -5,6 +5,7 @@
 // 金額一律 vScale；上限 registerSpec 會乘 capMult。設計見 docs/venture-tech.md。
 import { calendarDay } from "../calendar";
 import { vScale } from "../economy";
+import { chipCycle } from "../market/signals";
 import { lineMult, multiLineFee, priceOf, ventureFx, type GCtx, type GDay, type GState } from "../ventureKit";
 
 export type TechAssetId = "fc" | "locker" | "hub" | "tower" | "wifi" | "buy";
@@ -92,6 +93,8 @@ export const TECH = {
   /** 7.3c 採購中心：每座每日元件貿易收入（真實円）、貿易成本率、每日固定費 */
   buyRev: 50_000,
   buyVarShare: 0.35,
+  /** 元件貿易隨半導體景氣上下（±30%，景氣好賺多、不好賺少；和東海セミコン／黒潮ロボティクス股價的訊號同一條） */
+  chipSwing: 0.3,
   buyDay: vScale(20_000),
   /** 採購中心累計折扣（索引＝座數；每座遞減）與總上限（和物流採購折扣共用） */
   buyCum: [0, 0.05, 0.1, 0.15, 0.175, 0.19, 0.2] as number[],
@@ -276,7 +279,7 @@ export function techDay(v: GState, c: GCtx): TechDayOut {
   const netVar = subRev * TECH.carrierShare;
 
   // ───── 採購中心：元件貿易（批量議價的另一面；折扣本身在商場研發費上） ─────
-  const supRev = buys * TECH.buyRev;
+  const supRev = buys * TECH.buyRev * (1 + TECH.chipSwing * chipCycle(c.day));
   const supVar = supRev * TECH.buyVarShare;
 
   // 大數據客流分析：只量測已經發生的商場客流（有誤差），留最近 7 天

@@ -1,6 +1,7 @@
 // tech（科技・電商支付）的事業規格：開辦費、資產（物流中心、取貨櫃站、支付營運中心）、電商價格倍率、事件。每日收支在 techRules.ts 的 techDay（深度模擬呼叫）。
 // 註冊時 registerSpec 會把開辦費與資產單價放大（×scale），資產上限 ×capMult；規則表自己的金額已經 vScale。
 import { calendarDay } from "../calendar";
+import { chipCycle } from "../market/signals";
 import type { GCtx, GState, VentureSpec } from "../ventureKit";
 import { TECH, buysOf, fcOf, hubsOf, lockerTrafficOf, lockersOf, techOf, towersOf, wifiOf, wifiTrafficOf } from "./techRules";
 
@@ -109,7 +110,7 @@ export const TECH_SPEC: VentureSpec = {
     },
     {
       id: "chip_shortage", icon: "🧩", title: "半導體缺貨，交期延後", text: "晶圓廠產能吃緊，機器人與感測器的元件價格飆升。", defaultOption: "spot",
-      when: (_c: GCtx, v?: GState) => !!v && buysOf(v) > 0,
+      when: (c: GCtx, v?: GState) => !!v && buysOf(v) > 0 && chipCycle(c.day) > 0.25,
       options: [
         { id: "contract", label: "簽長約鎖定供貨", hint: "花 0.6 天成本，價格穩定", costDays: 0.6 },
         { id: "spot", label: "走現貨市場", hint: "不花錢，但 40% 機率買貴、接下來 4 天營收 9 折", costDays: 0, risk: { p: 0.4, effect: "slump", value: 0.9, days: 4 } },
@@ -156,6 +157,7 @@ export const TECH_SPEC: VentureSpec = {
     "資安 1 級讓被盜刷降到六成、2 級降到三成半，也不會再發生個資外洩事件；但每天要付固定的費用。",
     "基地台是穩定的訂閱收入，但要花時間把訂閱戶養起來（每天往上限靠 3%）；館內網路向商場的店收服務費，涵蓋的店數看商場有幾間店。",
     "大數據客流分析只量測「已經發生」的商場客流，不會預測明天；基本版誤差約 ±12%、進階版 ±5%，每天要付分析費，換來向店家收報告費和更好的動線（站前客流加成 ×1.15／×1.4）。",
+    "半導體景氣有循環（和股市裡東海セミコン、黒潮ロボティクス的景氣訊號是同一條）：景氣熱時元件貿易多賺、但也容易缺貨；景氣冷時貿易變薄。",
     "採購中心讓自己集團商場的科技研發費打折：第 1–3 座每座 5%，之後遞減，最多 20%，並和物流事業的採購折扣共用這個上限。研發費是一次性的，不要為了折扣而多蓋。",
   ],
 };

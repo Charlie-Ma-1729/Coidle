@@ -177,3 +177,24 @@ describe("科技 7.3c：採購折扣", () => {
     expect(buysOf(mk({ buy: 2 }))).toBe(2);
   });
 });
+
+describe("科技：半導體景氣連動", () => {
+  it("景氣是日期函式（−1～1）；元件貿易收入隨景氣上下", async () => {
+    const { chipCycle } = await import("../market/signals");
+    let lo = 1;
+    let hi = -1;
+    for (let d = 20000; d < 21200; d++) {
+      const c = chipCycle(d);
+      lo = Math.min(lo, c);
+      hi = Math.max(hi, c);
+      expect(chipCycle(d)).toBe(c);
+    }
+    expect(lo).toBeLessThan(-0.5);
+    expect(hi).toBeGreaterThan(0.5);
+    const days = Array.from({ length: 1200 }, (_, i) => 20000 + i);
+    const hot = days.reduce((a, b) => (chipCycle(b) > chipCycle(a) ? b : a));
+    const cold = days.reduce((a, b) => (chipCycle(b) < chipCycle(a) ? b : a));
+    const rev = (day: number) => techDay(mk({ buy: 2 }), { day, shops: 10, level: 8, groups: 1000 }).revenue;
+    expect(rev(hot)).toBeGreaterThan(rev(cold));
+  });
+});

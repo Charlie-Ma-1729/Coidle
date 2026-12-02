@@ -13,11 +13,12 @@ const apply = (s: MallState, c: Command): MallState => {
 const vOf = (s: MallState, key: string): GState => (s.ventures as Record<string, GState>)[key]!;
 
 describe("新事業的政府標案", () => {
-  it("每個新事業都有 3 種標案類型、每種大小都有、近畿與地方都會公告", () => {
+  it("每個新事業都有標案類型（科技 5 種、其餘 3 種）、每種大小都有、近畿與地方都會公告", () => {
     for (const kind of ["rail", "estate", "talent", "pharma", "tech"]) {
       expect(TENDER_KINDS).toContain(kind);
       const types = TENDER_TYPES.filter((x) => x.kind === kind);
-      expect(types.map((x) => x.size).sort()).toEqual(["L", "M", "S"]);
+      expect([...new Set(types.map((x) => x.size))].sort()).toEqual(["L", "M", "S"]);
+      expect(types.length).toBe(kind === "tech" ? 5 : 3);
       let near = 0;
       let regional = 0;
       for (let d = 20000; d < 20200; d++) for (const t of openOn(d, kind)) (/-r\d+$/.test(t.id) ? regional++ : near++);

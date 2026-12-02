@@ -177,6 +177,9 @@ export const TENDER_TYPES: TenderType[] = [
   t("tech", "public-ec", "地方特產電商平台營運", "S", [14, 30], "D"),
   t("tech", "cashless-voucher", "自治體數位商品券與支付整備", "M", [10, 25], "C", ["iss:osaka-city-econ", "iss:kyoto-city", "iss:nara-pref", "iss:wakayama-pref"]),
   t("tech", "resident-portal", "住民服務入口與繳費平台", "L", [20, 45], "B", ["iss:osaka-urban", "iss:hyogo-kobe", "iss:kyoto-city"]),
+  // 7.3b 通信：公共 Wi-Fi 與防災通信（後加，接在最後）
+  t("tech", "public-wifi", "公共場所免費 Wi-Fi 整備營運", "S", [10, 25], "D"),
+  t("tech", "bosai-comms", "防災行政無線與避難所通信整備", "M", [15, 35], "C", ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau", "iss:wakayama-pref"]),
 ];
 const TYPES_BY_KIND = (kind: string): TenderType[] => TENDER_TYPES.filter((x) => x.kind === kind);
 export const TENDER_KINDS = [...new Set(TENDER_TYPES.map((x) => x.kind))];
