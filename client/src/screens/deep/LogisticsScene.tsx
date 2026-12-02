@@ -2,7 +2,7 @@
 // 送動作：run({ type: "ventureAct", kind: vkey, action: "…", args: {…} }, "已…")。
 import { LG_EVENT_BY_ID } from "../../../../shared/src/game/deep/logisticsEvents";
 import { ROUTES, VEHICLES, WAREHOUSES, ROUTE_BY_ID } from "../../../../shared/src/game/deep/logisticsData";
-import { fleetCount, fleetTotal, whCount, routeUnlocked } from "../../../../shared/src/game/deep/logisticsSim";
+import { fleetCount, fleetTotal, whCount, routeUnlocked, logiLocalGroup } from "../../../../shared/src/game/deep/logisticsSim";
 import type { LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
 import { useState } from "preact/hooks";
 import { calendarDay, dayOfTick, dayWeather, timeInfo } from "@coidle/shared";
@@ -102,7 +102,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
       {tab === "growth" && <LogisticsGrowth v={v} st={st} level={s.level} day={today} act={act} />}
       {tab === "routes" && <Card title="路線與報價（約 ×1.2 內貨主接受）">
         <div class="stack">
-          {ROUTES.filter((r) => r.group === "kinki" || r.group === "trunk").map((r) => {
+          {ROUTES.filter((r) => r.group === logiLocalGroup(st.hq) || r.group === "trunk").map((r) => {
             const cfg = st.routes[r.id];
             const locked = !routeUnlocked(st, r);
             return (

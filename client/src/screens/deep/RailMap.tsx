@@ -2,12 +2,13 @@
 // 還沒取得路線 → 「選線」：12 條預設路線全部畫出來（空線／別家集團／合資／上市私鐵），點一條看誰在經營，空線可以付許可費取得。
 // 取得之後 → 「單線」：只放大自己這條線，點節點直接蓋（延伸軌道、設站），別條線淡淡當背景。
 // 規則見 shared/src/game/railLines.ts；設計見 docs/venture-rail.md。
-import { RAIL, RAIL_LINES, RAIL_LINE_BY_ID, RAIL_REGIONS, type RailLineId, type RailRegionId } from "@coidle/shared";
+import { RAIL, RAIL_LINES, RAIL_LINE_BY_ID, RAIL_REGIONS, homeRailRegion, type RailLineId, type RailRegionId } from "@coidle/shared";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { GeoMapView } from "../../ui/geomap/GeoMapView";
 import type { GeoHit } from "../../ui/geomap/types";
 import { Btn } from "../../components/ui";
 import { money } from "../../format";
+import { state } from "../../store";
 import { actionOf, allView, type PickRegion, backgroundLinks, lineView, mapLinks, mapPins, nodesOf, ownerText, pickLinks, pickPins, stationShares, type MapInput } from "./RailMap.model";
 
 const NODE_COST_TRACKS = 6_000_000;
@@ -29,7 +30,7 @@ export interface RailMapProps {
 export function RailMap({ input: m, eventSeq, build, lock, claim, claiming }: RailMapProps) {
   const [sel, setSel] = useState<string | null>(null);
   const [pickedLine, setPickedLine] = useState<RailLineId | null>(null);
-  const [region, setRegion] = useState<PickRegion>("kinki");
+  const [region, setRegion] = useState<PickRegion>(homeRailRegion(state.value?.site));
   const [size, setSize] = useState({ w: 730, h: 460 });
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {

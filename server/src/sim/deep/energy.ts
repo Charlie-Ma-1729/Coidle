@@ -1,7 +1,7 @@
 // energy 的深度模擬（server 端）。設計見 docs/venture-energy.md；框架見 docs/venture-deep-framework.md。
 // 這個檔案歸「energy」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 有深度狀態（v.deep.energy）的實例走逐小時模擬，沒有的（舊事業）維持原本的 spec.day 結果。
-import type { GCtx, GDay, GState, MallState } from "@coidle/shared";
+import { homePrefOf, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
 import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setRoute, setDispatch, unitSell, ppaSign, bidSet, certSell, rankUp, setDest, researchStart, maintDo, localDeal, hedgeOpen, hedgeClose, capBid, eventPick, type EnergyEnv } from "../../../../shared/src/game/deep/energyCore";
 import type { EnergyDeep } from "../../../../shared/src/game/deep/energyTypes";
 import type { DeepSim } from "./index";
@@ -33,10 +33,12 @@ export const energySim: DeepSim = {
   init(_s, v) {
     v.deep ??= {};
     v.deep.energy = initEnergyDeep();
+    (v.deep.energy as EnergyDeep).home = homePrefOf(_s.site);
   },
   daily(s, v, _key, c: GCtx, base: GDay): GDay {
     const e = energyOf(v);
     if (!e) return base; // 舊事業：沒有深度狀態，維持原本的規格結算
+    e.home = homePrefOf(s.site);
     const env = envOf(s, v);
     const d = energyDaily(e, env, c.day);
     return {
@@ -50,6 +52,7 @@ export const energySim: DeepSim = {
   act(s, v, _key, action, args, day) {
     const e = energyOf(v);
     if (!e) return "這個事業還沒有電力深度（舊事業不支援）";
+    e.home = homePrefOf(s.site);
     const env = envOf(s, v);
     let err: string | null;
     switch (action) {

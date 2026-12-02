@@ -23,6 +23,7 @@ import {
   type RoomId,
   type SegId,
   type SiteId,
+  siteDist,
 } from "./hotelData";
 import { BATHS, BATH_IDS, ROLES, ROLE_IDS, SPRINGS, wageOf } from "./hotelSpa";
 import { spaDemand } from "./hotelSpaRules";
@@ -184,7 +185,7 @@ export function fixedCostDay(h: HotelDeep): number {
   for (const b of BATH_IDS) build += (h.baths?.[b] ?? 0) * BATHS[b].cost;
   const raw =
     stf + facilityCostDay(h) + rooms * TUNE.UTIL_ROOM + TUNE.INSURE_BASE + TUNE.INSURE_ROOM * rooms + TUNE.MARKET_BASE + TUNE.MARKET_ROOM * rooms + build * TUNE.TAX_RATE / 365;
-  return raw * (1 + TUNE.DIST_COST * SITES[h.site].dist);
+  return raw * (1 + TUNE.DIST_COST * siteDist(h.site, h.home));
 }
 
 export const mealTier = (m: MealId): number => MEALS[m].tier;

@@ -149,6 +149,8 @@ export interface EnergyDeep {
   certs?: { held: number; sold: number };
   /** 已付過進入費的縣 */
   prefs?: string[];
+  /** 起步縣（商場所在站的縣；沒有＝近畿，沿用舊分級）。伺服器每次結算與操作前更新 */
+  home?: string;
   /** 每個 rank 的升級日（紀錄） */
   rankAt?: number[];
   // ───────── 第三期 ─────────

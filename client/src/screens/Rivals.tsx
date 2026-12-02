@@ -15,7 +15,11 @@ import {
   RIVAL_PACT_COST,
   RIVAL_PACT_TICKS,
   RIVAL_RECLAIM,
+  NPC_STATION,
   playerAppeal,
+  rivalDistCoef,
+  rivalKm,
+  stationById,
   playerScore,
   rivalAppealNow,
   rivalMult,
@@ -122,6 +126,18 @@ function RivalCard({ s, r }: { s: PublicMallState; r: RivalState }) {
         </div>
       </div>
       <p class="small dim">{def.bio}</p>
+      {(() => {
+        const km = rivalKm(s.site, r.id);
+        const st = stationById(NPC_STATION[r.id]);
+        if (km === undefined || !st) return null;
+        const k = rivalDistCoef(s.site, r.id);
+        return (
+          <p class="small" data-testid="rival-where">
+            📍 {st.name} 站一帶・{km === 0 ? "跟你同一站" : km < 10 ? `約 ${km.toFixed(1)} km` : `約 ${Math.round(km)} km`}・<span class={k >= 1.05 ? "" : "dim"}>對你的影響 ×{k.toFixed(2)}</span>
+            <span class="dim">（越近越有感、越遠越小）</span>
+          </p>
+        );
+      })()}
       <div class="row small">
         <span class="dim">強項客群：</span>
         {strong.map((p) => (

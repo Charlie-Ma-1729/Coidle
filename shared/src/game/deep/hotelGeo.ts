@@ -1,5 +1,5 @@
 // 飯店溫泉・選址與源泉開發（地圖玩法）的資料與規則（純函式）。規則說明在 docs/venture-hotel.md「選址與源泉開發」。
-import { SITES, SITE_IDS, TUNE, type SiteId } from "./hotelData";
+import { SITES, SITE_IDS, TUNE, siteDist, type SiteId } from "./hotelData";
 import { SITE_SPRINGS, type SpringKind } from "./hotelSpa";
 import { vScale } from "../economy";
 
@@ -96,7 +96,7 @@ export function geologyOf(site: SiteId, i: number): Geology {
   };
 }
 
-export const surveyCost = (site: SiteId): number => Math.round(SURVEY_COST * (1 + 0.15 * SITES[site].dist));
+export const surveyCost = (site: SiteId, home?: string): number => Math.round(SURVEY_COST * (1 + 0.15 * siteDist(site, home)));
 export const drillCost = (site: SiteId, i: number): number => Math.round((DRILL_BASE + geologyOf(site, i).depth * DRILL_PER_M) * SITES[site].buildK);
 
 /** 探勘後看得到的近似值（溫度 ±8、湧出量 ±30%，用固定雜湊，重看同一個結果） */
@@ -126,7 +126,7 @@ export function drillResult(site: SiteId, i: number, surveyed: boolean, roll: nu
 /** 外售的源泉每日收入 */
 export const wellIncome = (w: Well): number => Math.round(w.flow * WELL_RATE * Math.min(1.2, Math.max(0.6, 0.6 + (w.temp - 35) / 50)));
 
-export const SITE_ENTRY_COST = (site: SiteId): number => Math.round(TUNE.VENTURE_COST * TUNE.ENTRY_COST * SITES[site].dist);
+export const SITE_ENTRY_COST = (site: SiteId, home?: string): number => Math.round(TUNE.VENTURE_COST * TUNE.ENTRY_COST * siteDist(site, home));
 
 /** 各溫泉地的同地區競爭旅館（登記簿 id；公開行情與選址卡片用） */
 export const SITE_RIVALS: Record<SiteId, string[]> = {

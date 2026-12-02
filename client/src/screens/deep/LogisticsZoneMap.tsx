@@ -28,7 +28,7 @@ export function zoneStats(st: LogisticsExt): Record<string, ZoneStat> {
   for (const [id, r] of Object.entries(st.today?.routes ?? {})) {
     const def = ROUTE_BY_ID[id];
     if (!def) continue;
-    const zid = zoneOfRoute(def) ?? "kinki";
+    const zid = zoneOfRoute(def) ?? (st.hq ?? "kinki");
     const z = out[zid]!;
     z.demand += r.d;
     z.placed += r.p;
@@ -88,7 +88,7 @@ export function LogisticsZoneMap(props: {
 
   const eventKey = st.ev ? `${st.ev.id}${st.ev.deadline}` : props.frameworkEvent ? `${props.frameworkEvent}${props.day}` : undefined;
   const bad = st.ev?.id === "snow_closure" || props.frameworkEvent === "typhoon";
-  const pins: GeoPin[] = ZONES.filter((z) => z.permit > 0 || z.id === "kinki").map((z) => {
+  const pins: GeoPin[] = ZONES.filter((z) => z.permit > 0 || z.id === (st.hq ?? "kinki")).map((z) => {
     const x = stats[z.id]!;
     const isBase = hasBase(z.id);
     return {
@@ -99,13 +99,13 @@ export function LogisticsZoneMap(props: {
       color: st.region === z.id ? 0xffc857 : isBase ? 0x59d6a0 : 0x8a93a8,
       label: z.hub.name,
       sub: isBase ? `${Math.round(x.placed)} 趟／日` : undefined,
-      size: z.id === "kinki" ? 1.4 : 1.1,
+      size: z.id === (st.hq ?? "kinki") ? 1.4 : 1.1,
       ring: isBase ? Math.min(1, x.demand > 0 ? x.placed / x.demand : 0) : undefined,
       dim: !isBase,
       priority: st.region === z.id ? 60 : 30,
-      alert: bad && z.id === "kinki" ? ("danger" as const) : undefined,
-      pulse: z.id === "kinki" ? eventKey : undefined,
-      labelAlways: z.id === "kinki" || st.region === z.id,
+      alert: bad && z.id === (st.hq ?? "kinki") ? ("danger" as const) : undefined,
+      pulse: z.id === (st.hq ?? "kinki") ? eventKey : undefined,
+      labelAlways: z.id === (st.hq ?? "kinki") || st.region === z.id,
     };
   });
   // 倉庫（有倉庫才畫）、港口、機場貨站（裝飾與據點）
@@ -214,7 +214,7 @@ function ZonePanel(props: { zone: ZoneDef; v: GState; st: LogisticsExt; stat: Zo
         <div class="stack">
           <div class="row" style="flex-wrap:wrap;gap:4px">
             {st.region !== z.id && <Btn small onClick={() => act("hub", { region: z.id }, "已設為營運重心")}>設為營運重心（該區 +5% 市占）</Btn>}
-            {z.id !== "kinki" && st.region !== z.id && <Btn small kind="danger" onClick={() => act("base", { region: z.id, close: true }, "已關閉營業所")}>關閉營業所</Btn>}
+            {z.id !== (st.hq ?? "kinki") && st.region !== z.id && <Btn small kind="danger" onClick={() => act("base", { region: z.id, close: true }, "已關閉營業所")}>關閉營業所</Btn>}
             <span class="small dim">派車優先度</span>
             {[0.8, 1, 1.2, 1.5].map((p) => <Btn key={p} small kind={pri === p ? "primary" : "ghost"} onClick={() => act("zone", { region: z.id, priority: p }, "已設定")}>×{p}</Btn>)}
           </div>

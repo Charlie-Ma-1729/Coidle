@@ -7,7 +7,7 @@ import { GeoMapView } from "../../ui/geomap/GeoMapView";
 import type { GeoHit, GeoPin } from "../../ui/geomap/types";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
-import { SEGMENTS, SITES, SITE_IDS, TUNE, type HotelDeep, type SiteId } from "../../../../shared/src/game/deep/hotelData";
+import { SEGMENTS, SITES, SITE_IDS, TUNE, siteDist, siteIsHome, type HotelDeep, type SiteId } from "../../../../shared/src/game/deep/hotelData";
 import {
   DRILL_DAYS,
   PERMIT_COST,
@@ -81,7 +81,7 @@ export function HotelMap({ h, act, day }: { h: HotelDeep; act: Act; day: number;
   for (const id of SITE_IDS) {
     const d = SITES[id];
     const g = SITE_GEO[id];
-    pins.push({ id: `onsen:${id}`, lon: g.lon, lat: g.lat, icon: "onsen", color: d.home ? 0xffc857 : 0x6fa8dc, label: d.name, sub: d.home ? "起步區" : `距離 ${d.dist}`, size: id === sel ? 1.5 : 1.1, priority: d.home ? 40 : 20, labelAlways: id === sel || d.home });
+    pins.push({ id: `onsen:${id}`, lon: g.lon, lat: g.lat, icon: "onsen", color: siteIsHome(id, h.home) ? 0xffc857 : 0x6fa8dc, label: d.name, sub: siteIsHome(id, h.home) ? "起步區" : `距離 ${siteDist(id, h.home)}`, size: id === sel ? 1.5 : 1.1, priority: siteIsHome(id, h.home) ? 40 : 20, labelAlways: id === sel || siteIsHome(id, h.home) });
   }
   const own = SITE_GEO[h.site];
   pins.push({ id: "hotel", lon: own.lon + 0.12, lat: own.lat - 0.1, icon: "hotel", color: 0xff7aa8, label: "自家旅館", sub: h.today ? `住房率 ${Math.round(h.today.occ * 100)}%` : undefined, size: 1.4, ring: h.today?.occ ?? 0, priority: 60, labelAlways: true });
@@ -118,7 +118,7 @@ export function HotelMap({ h, act, day }: { h: HotelDeep; act: Act; day: number;
   const months = Object.entries(site.bias).filter(([, v]) => (v ?? 1) >= 1.1).map(([m]) => MONTH_NAMES[Number(m)]).join("、");
   const lowMonths = Object.entries(site.bias).filter(([, v]) => (v ?? 1) <= 0.85).map(([m]) => MONTH_NAMES[Number(m)]).join("、");
   const rivals = SITE_RIVALS[sel].map((id) => worldEntity(id)?.name ?? id);
-  const fixedMult = 1 + TUNE.DIST_COST * site.dist;
+  const fixedMult = 1 + TUNE.DIST_COST * siteDist(sel, h.home);
 
   return (
     <>
@@ -147,7 +147,7 @@ export function HotelMap({ h, act, day }: { h: HotelDeep; act: Act; day: number;
         </div>
       </Card>
 
-      <Card title={`♨️ ${site.name}（${site.pref}）`} right={<Chip tone={site.home ? "amber" : "cyan"}>{site.home ? "起步區" : `距離 ${site.dist}`}</Chip>}>
+      <Card title={`♨️ ${site.name}（${site.pref}）`} right={<Chip tone={siteIsHome(sel, h.home) ? "amber" : "cyan"}>{siteIsHome(sel, h.home) ? "起步區" : `距離 ${siteDist(sel, h.home)}`}</Chip>}>
         <div class="stack">
           <p class="small dim">{site.blurb}</p>
           <div class="kv-grid">
@@ -157,13 +157,13 @@ export function HotelMap({ h, act, day }: { h: HotelDeep; act: Act; day: number;
             <div><small class="dim">淡季</small><b>{lowMonths || "—"}</b></div>
             <div><small class="dim">客房上限</small><b>{site.roomMax} 間</b></div>
             <div><small class="dim">日固定成本加成</small><b>×{fixedMult.toFixed(2)}</b></div>
-            <div><small class="dim">開辦／換地進入成本</small><b>{money(SITE_ENTRY_COST(sel))}</b></div>
+            <div><small class="dim">開辦／換地進入成本</small><b>{money(SITE_ENTRY_COST(sel, h.home))}</b></div>
             <div><small class="dim">入札資格（該府縣）</small><b>D 級起算</b></div>
           </div>
           <p class="small dim">同地區競爭旅館：{rivals.join("、")}。</p>
           {sel !== h.site && !opened && (
             <Btn small kind="primary" onClick={() => act("chooseSite", { site: sel }, "已換溫泉地")}>
-              把這間旅館設在{site.name}（進入成本 {money(SITE_ENTRY_COST(sel))}）
+              把這間旅館設在{site.name}（進入成本 {money(SITE_ENTRY_COST(sel, h.home))}）
             </Btn>
           )}
           {sel !== h.site && opened && <p class="small dim">這間旅館已經在{SITES[h.site].name}營業。要在{site.name}開新旅館，請到集團首頁開辦第 2 間，並在開張前用這張地圖選址。</p>}
@@ -193,7 +193,7 @@ export function HotelMap({ h, act, day }: { h: HotelDeep; act: Act; day: number;
                   {st === "done" && p?.result ? `　→ 實際 ${p.result.flow} L/分、${p.result.temp}°C（${p.use === "sell" ? "外售" : "自家"}）` : ""}
                 </p>
                 <div class="row">
-                  {(st === "none" || st === "failed") && <Btn small onClick={() => act("survey", { key }, "開始探勘")}>探勘 {money(surveyCost(sel))}</Btn>}
+                  {(st === "none" || st === "failed") && <Btn small onClick={() => act("survey", { key }, "開始探勘")}>探勘 {money(surveyCost(sel, h.home))}</Btn>}
                   {(st === "none" || st === "surveyed" || st === "failed" || (st === "denied" && (p?.retryAt ?? 0) <= day)) && <Btn small onClick={() => act("applyPermit", { key }, "已送出許可申請")}>申請許可 {money(PERMIT_COST)}</Btn>}
                   {st === "denied" && (p?.retryAt ?? 0) > day && <span class="small dim">第 {p!.retryAt} 天後可再申請</span>}
                   {st === "permitted" && (

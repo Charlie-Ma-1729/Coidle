@@ -63,10 +63,13 @@ export const fleetCount = (v: Pick<GState, "assets">, st: LogisticsExt, id: stri
 export const whCount = (v: Pick<GState, "assets">, st: LogisticsExt, id: string): number => (id === "cold" ? v.assets.cold ?? 0 : st.wh[id] ?? 0);
 export const fleetTotal = (v: Pick<GState, "assets">, st: LogisticsExt): number => VEHICLES.reduce((n, x) => n + fleetCount(v, st, x.id), 0);
 
+/** 總部地方 → 起步的路線群（中國・四國沒有自己的路線群，借近畿線） */
+export const logiLocalGroup = (hq: string | undefined): string => (!hq || hq === "chugoku" || hq === "shikoku" ? "kinki" : hq);
+
 /** 路線可不可以開（許可與區域據點）；第 1 期只有近畿線與幹線 */
 export function routeUnlocked(st: LogisticsExt, r: RouteDef): boolean {
   if (r.permit > st.permit) return false;
-  return r.group === "kinki" || r.group === "trunk" || st.bases.includes(r.group);
+  return r.group === logiLocalGroup(st.hq) || r.group === "trunk" || st.bases.includes(r.group);
 }
 
 export function shipperUnlocked(st: LogisticsExt, sh: ShipperDef): boolean {
@@ -342,7 +345,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   const premium = gross * (insure === 2 ? 0.022 : insure === 1 ? 0.008 : 0);
   const expAcc = slotsUsed * LG.accidentPerSlot * (1 + ((c.weather?.hours.storm ?? 0) >= 6 ? 1 : 0) + ((c.weather?.temp ?? 15) <= 2 ? 1.5 : 0) + crew.fatigue / 100) * (st.policy.maint === "prevent" ? 0.65 : 1) * (st.tech?.includes("recorder") ? 0.85 : 1);
   const accCost = expAcc * LG.accidentCost * (insure === 2 ? 0.2 : insure === 1 ? 0.5 : 1);
-  const extraBases = st.bases.filter((b) => b !== "kinki").length;
+  const extraBases = st.bases.filter((b) => b !== (st.hq ?? "kinki")).length;
   const baseCost = labor + fixed + fuelCost + whCost + extraBases * vScale(6000);
   let major = false;
   let majorCost = 0;

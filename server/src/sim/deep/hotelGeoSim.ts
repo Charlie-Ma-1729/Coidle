@@ -48,7 +48,7 @@ export function geoAct(s: MallState, v: GState, h: HotelDeep, action: string, ar
   const stage = cur?.stage;
   if (action === "survey") {
     if (stage && stage !== "failed") return "這個候補點已經探勘過或正在進行中";
-    const e = spend(s, v, surveyCost(pk.site));
+    const e = spend(s, v, surveyCost(pk.site, h.home));
     if (e) return e;
     h.prospects![key] = { stage: "surveying", until: day + SURVEY_DAYS };
     return null;

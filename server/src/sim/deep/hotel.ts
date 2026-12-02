@@ -2,11 +2,13 @@
 // 這個檔案歸「hotel」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 狀態全在 v.deep.hotel（可選欄位、不遷移）：沒有這份狀態的舊飯店 daily 原樣放行，act 只接受 chooseSite（升級為新版）。
 import type { GState, MallState } from "@coidle/shared";
-import { baseKind, hotelPref, railSummary } from "@coidle/shared";
+import { baseKind, homePrefOf, hotelPref, railSummary } from "@coidle/shared";
 import {
   BUILDABLE,
   CHANNEL_IDS,
   HOME_SITES,
+  homeSiteList,
+  siteDist,
   MEAL_IDS,
   ROOM_IDS,
   ROOM_TYPES,
@@ -72,7 +74,7 @@ function usedSites(s: MallState, selfKey: string): Set<SiteId> {
 
 function pickSite(s: MallState, key: string): SiteId {
   const used = usedSites(s, key);
-  return HOME_SITES.find((x) => !used.has(x)) ?? SITE_IDS.find((x) => !used.has(x)) ?? "arima";
+  return homeSiteList(homePrefOf(s.site)).find((x) => !used.has(x)) ?? HOME_SITES.find((x) => !used.has(x)) ?? SITE_IDS.find((x) => !used.has(x)) ?? "arima";
 }
 
 /** 花錢：從事業自己的口袋出，記到當天費用與事業損益 */
@@ -93,15 +95,19 @@ export const hotelSim: DeepSim = {
   init(s, v, key) {
     v.deep ??= {};
     v.deep.hotel = newHotelDeep(pickSite(s, key));
+    (v.deep.hotel as HotelDeep).home = homePrefOf(s.site);
     setRooms(v, v.deep.hotel as HotelDeep); // 讓通用的事件（食安、颱風…）照常觸發
   },
 
   daily(s, v, key, c, base) {
+    const hd = hotelOf(v);
+    if (hd) hd.home = homePrefOf(s.site);
     return hotelDay(s, v, key, c, base);
   },
 
   act(s, v, key, action, args, day) {
     let h = hotelOf(v);
+    if (h) h.home = homePrefOf(s.site);
     if (action === "chooseSite") {
       const site = String(args.site ?? "") as SiteId;
       if (!SITES[site]) return "沒有這個溫泉地";
@@ -110,6 +116,7 @@ export const hotelSim: DeepSim = {
         // 舊飯店升級為新版：原有客房全部算雙床房
         v.deep ??= {};
         h = newHotelDeep(site);
+        h.home = homePrefOf(s.site);
         h.rooms = { twin: Math.max(1, v.assets.rooms ?? 6) };
         v.deep.hotel = h;
         setRooms(v, h);
@@ -118,7 +125,7 @@ export const hotelSim: DeepSim = {
       if (h.stat.nights > 0) return "已經開始營業了，不能換溫泉地";
       if (h.site === site) return null;
       if (totalRooms(h) > SITES[site].roomMax) return "客房數超過那個溫泉地的上限";
-      const fee = Math.round(TUNE.VENTURE_COST * TUNE.ENTRY_COST * SITES[site].dist);
+      const fee = Math.round(TUNE.VENTURE_COST * TUNE.ENTRY_COST * siteDist(site, h.home));
       const e = spend(s, v, fee);
       if (e) return e;
       // 開張前的預約全部退款

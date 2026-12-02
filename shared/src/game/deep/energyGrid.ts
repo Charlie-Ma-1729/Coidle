@@ -5,6 +5,7 @@ import { vScale } from "../economy";
 import { calendarDay } from "../calendar";
 import { GEO_PREF_BY_ID, GEO_POWER_BY_ID, POWER_AREA_IDS, type PowerAreaId, type PrefId } from "../geo/prefectures";
 import { dayWeather } from "../weather";
+import { homeTier, isLegacyHome } from "../site/home";
 import { SITE_BY_ID, type SiteDef } from "./energyPool";
 import { extremeOf, u01 } from "./energyPrice";
 
@@ -24,7 +25,9 @@ export const areaOfSite = (def: SiteDef): PowerAreaId => areaOfPref(prefOfSite(d
 
 export const KANSAI_FIVE: readonly PrefId[] = ["osaka", "hyogo", "kyoto", "nara", "wakayama"];
 /** 距離分級（以大阪府總部為原點）：0 近畿五府縣、1 中部中國四國北陸與近畿其他、2 關東九州東北南部、3 東北北部北海道沖繩 */
-export function distTier(p: PrefId): 0 | 1 | 2 | 3 {
+export function distTier(p: PrefId, home?: string): 0 | 1 | 2 | 3 {
+  // 起步區在近畿以外（商場位置，2026-12）：用縣中心的實際距離分級
+  if (home && !isLegacyHome(home as PrefId)) return homeTier(home as PrefId, p);
   if ((KANSAI_FIVE as readonly string[]).includes(p)) return 0;
   const a = areaOfPref(p);
   if (["shizuoka", "nagano", "yamanashi", "niigata"].includes(p)) return 1; // 中部（縣的地理位置，不是電力管內）
@@ -50,8 +53,8 @@ export const TIER_RULES: TierRule[] = [
 ];
 /** 第一次在某個縣（近畿五府縣以外）開場址要付的進入費 */
 export const ENTRY_FEE = vScale(1_500_000);
-export const entryFeeOf = (p: PrefId): number => {
-  const t = distTier(p);
+export const entryFeeOf = (p: PrefId, home?: string): number => {
+  const t = distTier(p, home);
   return t === 0 ? 0 : Math.round(TIER_RULES[t]!.cost * ENTRY_FEE);
 };
 

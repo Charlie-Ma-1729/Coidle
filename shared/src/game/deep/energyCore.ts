@@ -81,12 +81,12 @@ export function siteApply(e: EnergyDeep, env: EnergyEnv, args: Record<string, un
   if (e.sites.some((s) => s.pool === def.id)) return "這個場址已經在你手上了";
   if (def.rank > e.rank) return `需要電氣事業資格 rank ${def.rank}`;
   const pref = prefOfSite(def);
-  const tier = distTier(pref);
+  const tier = distTier(pref, e.home);
   const rule = TIER_RULES[tier]!;
   if (e.rank < rule.rank) return `在這麼遠的地方開場址需要 rank ${rule.rank}`;
   if (e.sites.length >= (BALANCE.sitesByRank[e.rank] ?? 1)) return `目前資格最多 ${BALANCE.sitesByRank[e.rank] ?? 1} 個場址`;
   const land = Math.round(def.land * rule.cost);
-  const entry = (e.prefs ?? []).includes(pref) ? 0 : entryFeeOf(pref);
+  const entry = (e.prefs ?? []).includes(pref) ? 0 : entryFeeOf(pref, e.home);
   if (env.cash() < land + entry) return `現金不足：土地費 ${yen(land)}${entry ? `＋進入費 ${yen(entry)}` : ""}`;
   env.pay(land + entry);
   if (entry > 0) (e.prefs ??= []).push(pref);
@@ -625,7 +625,7 @@ export function energyDaily(e: EnergyDeep, env: EnergyEnv, day: number): EnergyD
     }
     cashCost += def.lease + BALANCE.laborDay + (assets * BALANCE.insuranceYear) / 360;
     // 遠地的運維加成（巡檢出差、備品運送）
-    cashCost += (cashCost - before) * TIER_RULES[distTier(prefOfSite(def))]!.opex;
+    cashCost += (cashCost - before) * TIER_RULES[distTier(prefOfSite(def), e.home)]!.opex;
   }
   cashCost += fuel;
   const spotAvg = sum(pc.spot) / 24;

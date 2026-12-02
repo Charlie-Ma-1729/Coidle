@@ -363,3 +363,12 @@ DB（MIGRATIONS 尾端追加）：mall_sites(mall_id PK, station TEXT, since INT
 - 畫面 `client/src/screens/NearbyMalls.tsx`：距離、站型、集團、等級、分數、近 30 日營收、客群重疊（搶同一批客人／部分重疊／不太重疊）、搶客效力（沿用 7.5e 距離係數）；「商戰・聯名」按鈕透過 `worldFocus`＋`worldTabRequest` 切到名錄並展開該商場。沒選站時提示先選車站。資料取自既有的 `/api/world`（`DirectoryEntry.station`），不用新 API。
 - 原本的 4 家虛構連鎖對手（活動、刺探、合作、反制、姿態）完全保留，改名「🏪 市場上的連鎖對手」放在下面，數值與模擬沒動。真實商場本身沒有被動分流客人（只有搶客／聯名）——若要加「同商圈被動分流」是新機制，需另外調平衡。
 - 截圖：`docs/mall-site-shots/d1-nearby-rivals.jpg`。
+
+## 18. 連鎖對手依位置、事業起步區改成商場附近（2026-12-02）
+- **連鎖對手**（4 家虛構品牌）的所在站沿用同 id 世界商場的站（`NPC_STATION`）。對你客流的壓力 ＝ (你的吸引力 − 對手吸引力) × 距離係數，係數 `RIVAL_DIST`：同站約 ×1.3，依 `exp(−km/150)` 平滑下降，遠到另一端約 ×0.7；沒有位置＝×1（舊公式）。連鎖對手卡片顯示「📍 站一帶・距離・對你的影響 ×N」。測試 `rivalsDist.test.ts`。
+- **事業起步區**：以前所有事業都以大阪（近畿）為起步、往外擴張才付距離與進入成本；現在起步區＝商場所在站的縣（`site/home.ts`：`homePrefOf`、`homeTier`、`homeDistIndex`）。**近畿五府縣或沒有位置＝完全沿用舊表**，其他地方用縣中心的實際距離（約 110／330／750 km 分四級）。
+  - **能源**：`distTier(p, home)`、`entryFeeOf(p, home)`，`EnergyDeep.home`（伺服器每次結算與操作前更新）；新增 6 處起步場址（千葉屋頂與遊休地、茨城風力、愛知屋頂、福岡、廣島）讓各地都有免進入費的近場址。
+  - **旅館**：`siteDist(id, home)`／`siteIsHome`／`homeSiteList`，`HotelDeep.home`；起步預設選離商場最近的溫泉地，探勘、進入成本、固定成本距離加成都用它。
+  - **物流**：`LogisticsExt.hq`（總部地方，沒寫＝近畿）；起步線＝該地方路線群開線費最低的兩條，該群路線不用設營業所、近畿線改成要另設；中國・四國借近畿線。
+  - **私鐵**：選線地圖預設看商場附近區域。
+- **尚未做**：標案（發案方目前只有近畿府縣，`tender/index.ts`、`hooks.ts` 的 `PREF_ZONE`；改發案方池會動到決定性抽選，要另外設計）、廣告（程式沒有近畿耦合）、不動產／藝人（本來就看縣）。截圖：`docs/mall-site-shots/e1-rival-distance.jpg`。

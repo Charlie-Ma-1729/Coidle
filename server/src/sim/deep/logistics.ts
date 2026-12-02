@@ -1,10 +1,10 @@
 // logistics 的深度模擬（server 端）。設計見 docs/venture-logistics.md；框架見 docs/venture-deep-framework.md。
 // 這個檔案歸「logistics」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 狀態在 v.deep.logistics（可選欄位；沒有就是舊事業，走舊的 spec.day 公式，要玩家按「升級調度系統」才切換）。
-import { activeSupplyShocks, shockIsLive, worldEntity, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
-import { LG, PERMITS, SHIPPER_BY_ENTITY, VEHICLES, canCarry, ZONE_BY_ID, ROUTE_BY_ID, VEHICLE_BY_ID, VEHICLE_REFUND, WAREHOUSE_BY_ID, WAREHOUSE_MAX, WAREHOUSE_REFUND, fuelIndex, strHash, u01 } from "../../../../shared/src/game/deep/logistics";
+import { LOGI_ZONE_OF_SITE, SITE_FEATURE, activeSupplyShocks, shockIsLive, worldEntity, zoneOfSite, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
+import { LG, PERMITS, ROUTES, SHIPPER_BY_ENTITY, VEHICLES, canCarry, ZONE_BY_ID, ROUTE_BY_ID, VEHICLE_BY_ID, VEHICLE_REFUND, WAREHOUSE_BY_ID, WAREHOUSE_MAX, WAREHOUSE_REFUND, fuelIndex, strHash, u01 } from "../../../../shared/src/game/deep/logistics";
 import { LG_EVENTS, LG_EVENT_BY_ID, type LgEventOption } from "../../../../shared/src/game/deep/logisticsEvents";
-import { fleetCount, fleetTotal, routeUnlocked, runLogisticsDay, shipperUnlocked, whCount, type ShockMap } from "../../../../shared/src/game/deep/logisticsSim";
+import { fleetCount, fleetTotal, logiLocalGroup, routeUnlocked, runLogisticsDay, shipperUnlocked, whCount, type ShockMap } from "../../../../shared/src/game/deep/logisticsSim";
 import { DEFAULT_CREW, type LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
 import { CONTRACT_DAYS, CONTRACT_PRICE, TECH_BY_ID, contractCap, contractOffers } from "../../../../shared/src/game/deep/logisticsTech";
 import { fleetAt, materializeHome, settleFleet, transferQuote, zoneHops } from "../../../../shared/src/game/deep/logisticsQual";
@@ -18,13 +18,23 @@ const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.m
 
 export const lgOf = (v: GState): LogisticsExt | undefined => v.deep?.logistics as LogisticsExt | undefined;
 
-export function newLogistics(): LogisticsExt {
+/** 商場位置 → 物流總部地方（沒有位置＝近畿） */
+export const logiHqOf = (s: MallState): string => {
+  const z = zoneOfSite(s.site);
+  return SITE_FEATURE.enabled && z ? (LOGI_ZONE_OF_SITE[z] ?? "kinki") : "kinki";
+};
+
+export function newLogistics(hq = "kinki"): LogisticsExt {
+  // 起步線：近畿＝大阪市內與灣岸線；其他地方＝該地方路線群裡開線費最低的兩條
+  const local = logiLocalGroup(hq);
+  const starters = hq === "kinki" ? ["rk_osaka", "rk_bay"] : ROUTES.filter((r) => r.group === local).sort((a, b) => a.openFee - b.openFee || (a.id < b.id ? -1 : 1)).slice(0, 2).map((r) => r.id);
   return {
     v: 1,
-    region: "kinki",
-    bases: ["kinki"],
+    region: hq,
+    bases: [hq],
+    ...(hq === "kinki" ? {} : { hq }),
     permit: 3,
-    routes: { rk_osaka: { open: true, price: LG.defaultPrice }, rk_bay: { open: true, price: LG.defaultPrice } },
+    routes: Object.fromEntries(starters.map((id) => [id, { open: true, price: LG.defaultPrice }])),
     fleet: {},
     wh: {},
     rent: {},
@@ -97,9 +107,9 @@ function applyOption(s: MallState, v: GState, st: LogisticsExt, opt: LgEventOpti
 }
 
 export const logisticsSim: DeepSim = {
-  init(_s, v) {
+  init(s, v) {
     v.deep ??= {};
-    v.deep.logistics ??= newLogistics();
+    v.deep.logistics ??= newLogistics(logiHqOf(s));
   },
 
   daily(s: MallState, v: GState, key: string, c: GCtx, base: GDay): GDay {
@@ -133,7 +143,7 @@ export const logisticsSim: DeepSim = {
     if (action === "upgrade") {
       if (st) return "已經是新版調度系統";
       v.deep ??= {};
-      v.deep.logistics = newLogistics();
+      v.deep.logistics = newLogistics(logiHqOf(s));
       addLog(s, "info", "🚚 物流：升級調度系統，改用貨單撮合。");
       return null;
     }
@@ -260,7 +270,7 @@ export const logisticsSim: DeepSim = {
         const has = st.bases.includes(z.id);
         if (args.close) {
           if (!has) return "這裡沒有營業所";
-          if (z.id === "kinki") return "總部所在的近畿不能關";
+          if (z.id === (st.hq ?? "kinki")) return `總部所在的${z.name}不能關`;
           if (st.region === z.id) return "營運重心不能關，先改重心";
           if (Object.entries(st.routes).some(([id, r]) => r.open && ROUTE_BY_ID[id]?.group === z.id)) return "這個地方還有開通的路線，先關線";
           if (st.home && (Object.values(st.home[z.id] ?? {}).some((n) => n > 0) || (st.moving ?? []).some((m) => m.to === z.id))) return "這個營業所還有常駐的車，先調走";

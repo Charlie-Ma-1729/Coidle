@@ -4,6 +4,8 @@
 import type { Prospect, Well } from "./hotelGeo";
 import type { BathId, BathOps, KitchenState, Lic, SpringState, StaffMap } from "./hotelSpa";
 import { vScale } from "../economy";
+import { GEO_PREFECTURES, type PrefId } from "../geo/prefectures";
+import { homeDistIndex, isLegacyHome } from "../site/home";
 
 export type SiteId = "arima" | "kinosaki" | "shirahama" | "hakone" | "kusatsu" | "beppu" | "gero" | "kinugawa" | "yufuin" | "noboribetsu";
 export type RoomId = "single" | "twin" | "tatami" | "wayo" | "bathview" | "open_air" | "hanare" | "suite";
@@ -51,6 +53,18 @@ export const SITES: Record<SiteId, SiteDef> = {
 };
 export const SITE_IDS = Object.keys(SITES) as SiteId[];
 export const HOME_SITES: SiteId[] = ["arima", "kinosaki", "shirahama"];
+
+const PREF_ID_OF_ZH = new Map<string, PrefId>(GEO_PREFECTURES.map((p) => [p.zh, p.id as PrefId]));
+/** 溫泉地與起步縣的距離指數（0–3）：近畿起步或沒有位置＝舊表（`SITES[id].dist`）；其他地方用縣中心的實際距離 */
+export function siteDist(id: SiteId, home?: string): number {
+  const d = SITES[id];
+  const pid = PREF_ID_OF_ZH.get(d.pref);
+  return isLegacyHome(home as PrefId | undefined) || !pid ? d.dist : homeDistIndex(home as PrefId, pid);
+}
+/** 是不是起步區的溫泉地（近、便宜、熟） */
+export const siteIsHome = (id: SiteId, home?: string): boolean => (isLegacyHome(home as PrefId | undefined) ? SITES[id].home : siteDist(id, home) <= 0.5);
+/** 起步時預設的溫泉地：離起步縣最近的（近畿＝舊的有馬／城崎／白濱） */
+export const homeSiteList = (home?: string): SiteId[] => (isLegacyHome(home as PrefId | undefined) ? HOME_SITES : [...SITE_IDS].sort((a, b) => siteDist(a, home) - siteDist(b, home) || (a < b ? -1 : 1)));
 
 export interface RoomDef {
   id: RoomId;
@@ -291,6 +305,8 @@ export interface MonthRep {
 export interface HotelDeep {
   v: 1;
   site: SiteId;
+  /** 起步縣（商場所在站的縣；沒有＝近畿，沿用舊距離表）。伺服器每次結算與操作前更新 */
+  home?: string;
   rooms: Partial<Record<RoomId, number>>;
   rate: { mode: RateMode; mult: Partial<Record<RoomId, number>> };
   plans: Partial<Record<RoomId, MealId>>;

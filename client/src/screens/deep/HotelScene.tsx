@@ -15,6 +15,7 @@ import {
   SHIFTS,
   SITES,
   SITE_IDS,
+  siteDist,
   type ChannelId,
   type HotelDeep,
   type MealId,
@@ -114,7 +115,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
               <Field label="還沒開張，可以換溫泉地" hint="換到遠的地方要付進入成本（開辦費×15%×距離）；開張後不能換">
                 <select value={h.site} onChange={(e) => act("chooseSite", { site: (e.target as HTMLSelectElement).value }, "已換溫泉地")}>
                   {SITE_IDS.map((id) => (
-                    <option key={id} value={id}>{SITES[id].name}（距離 {SITES[id].dist}）</option>
+                    <option key={id} value={id}>{SITES[id].name}（距離 {siteDist(id, h.home)}）</option>
                   ))}
                 </select>
               </Field>

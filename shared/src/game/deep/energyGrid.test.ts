@@ -87,7 +87,7 @@ describe("全日本電網", () => {
     expect(distTier("hokkaido")).toBe(3);
     expect(entryFeeOf("osaka")).toBe(0);
     expect(entryFeeOf("hokkaido")).toBeGreaterThan(entryFeeOf("aichi"));
-    for (const s of SITES) if (s.id !== "s_jigoku" && !["s_tomakomai", "s_aomori", "s_niigata", "s_shizuoka", "s_oita", "s_miyazaki"].includes(s.id)) expect(distTier(prefOfSite(s)), s.id).toBe(0);
+    for (const s of SITES) if (s.id !== "s_jigoku" && !["s_tomakomai", "s_aomori", "s_niigata", "s_shizuoka", "s_oita", "s_miyazaki", "s_chiba_roof", "s_chiba_field", "s_ibaraki", "s_aichi_roof", "s_fukuoka_field", "s_hiroshima_field"].includes(s.id)) expect(distTier(prefOfSite(s)), s.id).toBe(0);
     expect(areaOfSite(SITE_BY_ID.s_koga!)).toBe("kansai");
     expect(areaOfSite(SITE_BY_ID.s_oita!)).toBe("kyushu");
   });
@@ -142,5 +142,16 @@ describe("全日本電網", () => {
       expect(r, to).toBeLessThan(0.06);
       expect(r, to).toBeGreaterThan(-0.3);
     }
+  });
+
+  it("起步區在商場附近（非近畿）：近的免進入費、遠的才貴；近畿與沒有位置沿用舊分級", () => {
+    expect(distTier("chiba", "tokyo")).toBe(0);
+    expect(entryFeeOf("chiba", "tokyo")).toBe(0);
+    expect(distTier("osaka", "tokyo")).toBe(2);
+    expect(entryFeeOf("osaka", "tokyo")).toBeGreaterThan(0);
+    expect(distTier("hokkaido", "fukuoka")).toBe(3);
+    // 近畿起步＝舊表（與沒給 home 相同）
+    expect(distTier("tokyo", "osaka")).toBe(distTier("tokyo"));
+    expect(distTier("wakayama", undefined)).toBe(0);
   });
 });

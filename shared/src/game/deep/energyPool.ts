@@ -64,6 +64,13 @@ export const SITES: SiteDef[] = [
   { id: "s_shizuoka", pref: "shizuoka", name: "遠州灘のメガソーラー", area: "平地", node: "hinoto", allow: ["solar"], mult: { solar: 1.1 }, slots: 10, land: vScale(3_000_000), lease: vScale(2_500), permitDays: 10, oppose0: 15, rank: 2, gridTier: 1, desc: "日照多、併網容量大的大型太陽能用地。" },
   { id: "s_oita", pref: "oita", name: "九重の地熱帯", area: "溫泉地", node: "nanrei", allow: ["geo"], mult: {}, slots: 3, land: vScale(7_000_000), lease: vScale(4_500), permitDays: 34, oppose0: 60, rank: 5, geology: 0.9, desc: "地質評分高的地熱帶，居民反對聲浪不小。" },
   { id: "s_miyazaki", pref: "miyazaki", name: "日向灘の沿岸太陽光", area: "海岸", node: "hinoto", allow: ["solar"], mult: { solar: 1.12 }, slots: 10, land: vScale(2_800_000), lease: vScale(2_400), permitDays: 12, oppose0: 20, rank: 3, desc: "日照最好的海岸用地，颱風季要小心。" },
+  // 起步區在近畿以外的商場用（2026-12，商場位置）：每個區域至少有一處免費門檻的近場址
+  { id: "s_chiba_roof", pref: "chiba", name: "京葉港倉庫屋頂", area: "屋頂", node: "hinoto", allow: ["solar"], mult: { solar: 0.97 }, slots: 4, land: vScale(0), lease: vScale(2_000), permitDays: 3, oppose0: 5, rank: 0, desc: "東京灣岸倉庫的屋頂，不用買土地，許可最快。" },
+  { id: "s_chiba_field", pref: "chiba", name: "房総の遊休地", area: "平地", node: "hinoto", allow: ["solar"], mult: {}, slots: 8, land: vScale(1_300_000), lease: vScale(1_600), permitDays: 6, oppose0: 10, rank: 0, desc: "平坦的遊休地，離大消費地近。" },
+  { id: "s_ibaraki", pref: "ibaraki", name: "鹿島灘の海風", area: "海岸", node: "hokushin", allow: ["wind"], mult: { wind: 1.1 }, slots: 5, land: vScale(2_000_000), lease: vScale(2_000), permitDays: 16, oppose0: 25, rank: 1, desc: "海岸線的穩定海風。" },
+  { id: "s_aichi_roof", pref: "aichi", name: "名港物流倉庫屋頂", area: "屋頂", node: "hinoto", allow: ["solar"], mult: { solar: 0.98 }, slots: 4, land: vScale(0), lease: vScale(2_000), permitDays: 3, oppose0: 5, rank: 0, desc: "港邊物流倉庫的屋頂，許可最快。" },
+  { id: "s_fukuoka_field", pref: "fukuoka", name: "筑紫野の遊休地", area: "平地", node: "hinoto", allow: ["solar"], mult: { solar: 1.04 }, slots: 8, land: vScale(1_100_000), lease: vScale(1_400), permitDays: 6, oppose0: 10, rank: 0, desc: "日照充足的平坦遊休地。" },
+  { id: "s_hiroshima_field", pref: "hiroshima", name: "芸予の段々畑跡", area: "農地", node: "hinoto", allow: ["solar"], mult: { solar: 1.05 }, slots: 8, land: vScale(1_000_000), lease: vScale(1_300), permitDays: 10, oppose0: 15, rank: 0, desc: "瀬戶內少雨日照多的廢棄梯田。" },
 ]
 export const SITE_BY_ID: Record<string, SiteDef> = Object.fromEntries(SITES.map((s) => [s.id, s]));
 

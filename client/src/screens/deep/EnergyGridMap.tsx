@@ -34,9 +34,9 @@ export function siteConditions(def: SiteDef): string[] {
 }
 export function siteCost(def: SiteDef, e: EnergyDeep): { land: number; days: number; entry: number; tier: number; rank: number } {
   const pref = prefOfSite(def);
-  const tier = distTier(pref);
+  const tier = distTier(pref, e.home);
   const rule = TIER_RULES[tier]!;
-  return { land: Math.round(def.land * rule.cost), days: def.permitDays + rule.days, entry: (e.prefs ?? []).includes(pref) ? 0 : entryFeeOf(pref), tier, rank: Math.max(def.rank, rule.rank) };
+  return { land: Math.round(def.land * rule.cost), days: def.permitDays + rule.days, entry: (e.prefs ?? []).includes(pref) ? 0 : entryFeeOf(pref, e.home), tier, rank: Math.max(def.rank, rule.rank) };
 }
 
 type Pick = { kind: "area"; id: PowerAreaId } | { kind: "site"; id: string } | null;

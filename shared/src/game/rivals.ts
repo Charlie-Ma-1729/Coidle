@@ -1,6 +1,8 @@
 import { PERSONA_BY_ID, PERSONA_IDS } from "./data";
 import { ALLIANCE_BONUS, COOP_BONUS_CAP, allianceStrength } from "./coop";
 import type { MallState, PersonaId, RivalCampaignKind, RivalDef, RivalState } from "./types";
+import { SITE_FEATURE, NPC_STATION } from "./site/assign";
+import { stationKm } from "./site/coords";
 
 // 商戰：附近有幾座 NPC 對手商場，各有風格。他們會自己辦活動、價格戰、出醜聞，
 // 左右各類客人要去哪一家。名字全部虛構。
@@ -110,6 +112,21 @@ export const CAMPAIGNS: Record<RivalCampaignKind, { name: string; icon: string; 
   },
 };
 
+/**
+ * 連鎖對手的位置與距離影響（2026-12-02）：對手的所在站沿用同 id 的世界商場站（NPC_STATION）；
+ * 離你越近，對你客流的影響越大（同站約 ×1.3，隨距離平滑下降，遠到全國另一端約 ×0.7）。
+ * 沒有位置（功能關閉、舊商場、沙盒前）＝×1，與舊公式逐位元相同。
+ */
+export const RIVAL_DIST = { near: 1.3, far: 0.7, scaleKm: 150 };
+export function rivalKm(site: { station: string } | undefined, rivalId: string): number | undefined {
+  if (!SITE_FEATURE.enabled || !site) return undefined;
+  return stationKm(site.station, NPC_STATION[rivalId]);
+}
+export function rivalDistCoef(site: { station: string } | undefined, rivalId: string): number {
+  const km = rivalKm(site, rivalId);
+  return km === undefined ? 1 : RIVAL_DIST.far + (RIVAL_DIST.near - RIVAL_DIST.far) * Math.exp(-km / RIVAL_DIST.scaleKm);
+}
+
 /** 一座對手此刻對某類客人的吸引力（含活動加減、合作期間的好感） */
 export function rivalAppealNow(r: RivalState, persona: PersonaId, tick: number): number {
   let v = r.appeal[persona] ?? 40;
@@ -139,17 +156,19 @@ export function rivalScore(r: RivalState, tick: number): number {
  * 對手對你各類客人客流的影響：你比對手平均強就大於 1，弱就小於 1。
  * 簽了合作協議的對手，會讓你多一點點好處。
  */
-export function rivalMult(s: Pick<MallState, "rivals" | "localRep" | "touristHeat" | "shops" | "level" | "tick"> & Partial<Pick<MallState, "world">>, persona: PersonaId): number {
+export function rivalMult(s: Pick<MallState, "rivals" | "localRep" | "touristHeat" | "shops" | "level" | "tick"> & Partial<Pick<MallState, "world" | "site">>, persona: PersonaId): number {
   const list = s.rivals.list;
   if (list.length === 0) return 1;
-  let sum = 0;
   let pacts = 0;
+  const me = playerAppeal(s, persona);
+  // 各對手的壓力＝(你的吸引力 − 對手的吸引力) × 距離係數；沒有位置時係數全 1，等同「你 − 平均」
+  let gap = 0;
   for (const r of list) {
     // 知己知彼：情報有效期間，對手在你眼中的吸引力少算一點
-    sum += rivalAppealNow(r, persona, s.tick) - (r.intelUntil > s.tick ? RIVAL_INTEL_EDGE : 0);
+    const a = rivalAppealNow(r, persona, s.tick) - (r.intelUntil > s.tick ? RIVAL_INTEL_EDGE : 0);
+    gap += (me - a) * rivalDistCoef(s.site, r.id);
     if (r.pactUntil > s.tick) pacts++;
   }
-  const mean = sum / list.length;
   // 商戰合作協議與跨商場聯名協議的導客加成合計有上限
   const coop = Math.min(COOP_BONUS_CAP, pacts * 0.03 + allianceStrength(s) * ALLIANCE_BONUS);
   let reclaim = 0;
@@ -157,7 +176,7 @@ export function rivalMult(s: Pick<MallState, "rivals" | "localRep" | "touristHea
     const c = r.campaign;
     if (c?.reclaim && c.endTick > s.tick && (c.boost[persona] ?? 0) > 0) reclaim += RIVAL_RECLAIM;
   }
-  const m = 1 + (playerAppeal(s, persona) - mean) * 0.006 + coop + Math.min(0.08, reclaim);
+  const m = 1 + (gap / list.length) * 0.006 + coop + Math.min(0.08, reclaim);
   return Math.min(1.3, Math.max(0.75, m));
 }
 

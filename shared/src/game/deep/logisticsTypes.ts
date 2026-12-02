@@ -43,6 +43,8 @@ export interface LogisticsExt {
   /** 營運重心與營業所（第 5 期才會有第二個區域；沒寫＝近畿） */
   region: string;
   bases: string[];
+  /** 總部（起步）地方：商場所在站的地方；沒寫＝近畿。這裡的路線不用另外設營業所，近畿以外的起步線也由它決定 */
+  hq?: string;
   /** 各地方的營運優先度（派車時的權重 0.5–1.5；沒寫＝1） */
   zonePri?: Record<string, number>;
   /** 各地方的入札資格（第 5 期的政府標案用；開營業所時從 D 起算） */
