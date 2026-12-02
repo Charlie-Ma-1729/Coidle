@@ -109,6 +109,8 @@ const AVG_COMMISSION = 0.11;
  * 高毛利業態會被租戶負擔上限（LEASE_BURDEN_OK）卡住，現金比例更低，差距由帶客紅利補。
  */
 export const LEASE_CASH_TARGET = 1.3;
+/** 行情租金水準（平衡值；招商要讓直營稍微比較賺） */
+export const LEASE_RENT_LEVEL = 0.6;
 
 /** 品牌帶客：營運中的招商品牌依知名度替「整座商場」拉客——全部客群的到客量一起上升（自營店、租戶店都受惠）。合計上限 cap */
 export const TENANT_PULL = { per: 0.07, cap: 0.35 } as const;
@@ -142,7 +144,7 @@ export function marketRent(category: string): number {
   const byBurden = LEASE_BURDEN_OK * rev * ratio - commissionPart;
   // 不設營收比例下限：低毛利業態硬抬租金會讓招商現金超過自營，違反「自營略多」
   const rent = Math.max(1000, Math.min(byTarget, byBurden));
-  return Math.round(rent / 100) * 100;
+  return Math.max(1000, Math.round((rent * LEASE_RENT_LEVEL) / 100) * 100);
 }
 
 /** 自己經營這個業態一間店一天大約賺多少（毛利 − 店員薪資，一級店；不含建置費與進貨週轉金、水電） */
