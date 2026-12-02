@@ -9,7 +9,7 @@ describe("NPC 集團專長（D1）", () => {
   it("每個標案事業都有本行主業，且主業真的存在於登記簿的 40 家集團", () => {
     for (const k of TENDER_KINDS) {
       expect(KIND_SECTORS[k]?.length, k).toBeGreaterThan(0);
-      expect(KIND_SECTORS[k]!.some((sec) => sectorOfGroup("北嶺鉄道グループ") === sec || sectorOfGroup("紅葉ホテルズ") === sec || sectorOfGroup("瑞穂エナジー") === sec || sectorOfGroup("輝広告社") === sec || sectorOfGroup("疾風ロジスティクス") === sec), k).toBe(true);
+      expect(KIND_SECTORS[k]!.some((sec) => entitiesOfKind("group").some((g) => g.sector === sec)), k).toBe(true);
     }
     expect(isSpecialist("飯店", "hotel")).toBe(true);
     expect(isSpecialist("飯店", "energy")).toBe(false);

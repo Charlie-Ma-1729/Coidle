@@ -3,7 +3,7 @@
 //  - 預算大（每日 ¥22–60 萬），單一事業的「合約合計 ≤ 日營收 30%」吃不下，要由 2–3 個事業分攤；
 //  - 案子要求不同種類的事業各出一份力（例如站前再開發＝物流＋廣告＋飯店）；
 //  - 投標主體是集團（帳在 GroupState.tj），得標後各成員簽一份自己的合約（沿用 TenderContract，履約、出狀況、違約都各自算）。
-import { GRADE_ORDER, ISSUERS, type RivalNote, TENDER, WORLD_SEED, creditOf, depositFor, gradeAtLeast, gradeFor, h32, hs, qualityOf, rivalPool, rnd, round2, roundTo, scoreOf, type Rival, type Tender, type TenderBook, type TenderGrade } from "./index";
+import { GRADE_ORDER, ISSUERS, REGIONAL_ISSUERS, REGIONAL_KEYS, type Issuer, type RivalNote, TENDER, WORLD_SEED, creditOf, depositFor, gradeAtLeast, gradeFor, h32, hs, qualityOf, rivalPool, rnd, round2, roundTo, scoreOf, type Rival, type Tender, type TenderBook, type TenderGrade } from "./index";
 import { vScale } from "../economy";
 
 export const JOINT = {
@@ -32,12 +32,21 @@ export interface JointType {
 }
 
 export const JOINT_TYPES: JointType[] = [
-  { id: "station-redev", title: "站前再開發・複合設施營運", kinds: ["logistics", "ads", "hotel"], daily: [vScale(240_000), vScale(520_000)], period: [30, 50], minGrade: "C", issuers: ["iss:osaka-urban", "iss:osaka-city-econ", "iss:kyoto-city", "iss:hyogo-kobe"] },
-  { id: "disaster-bcp", title: "廣域防災整備（物資・電力・宣導）", kinds: ["logistics", "energy", "ads"], daily: [vScale(260_000), vScale(560_000)], period: [30, 60], minGrade: "C", issuers: ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau"] },
-  { id: "tourism-year", title: "觀光年度企劃（住宿・宣傳・運輸）", kinds: ["hotel", "ads", "logistics"], daily: [vScale(220_000), vScale(480_000)], period: [30, 45], minGrade: "C", issuers: ["iss:kyoto-pref", "iss:nara-pref", "iss:wakayama-pref", "iss:kyoto-city"] },
+  { id: "station-redev", title: "站前再開發・複合設施營運", kinds: ["logistics", "ads", "hotel", "rail", "estate"], daily: [vScale(240_000), vScale(520_000)], period: [30, 50], minGrade: "C", issuers: ["iss:osaka-urban", "iss:osaka-city-econ", "iss:kyoto-city", "iss:hyogo-kobe"] },
+  { id: "disaster-bcp", title: "廣域防災整備（物資・電力・宣導）", kinds: ["logistics", "energy", "ads", "pharma", "tech"], daily: [vScale(260_000), vScale(560_000)], period: [30, 60], minGrade: "C", issuers: ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau"] },
+  { id: "tourism-year", title: "觀光年度企劃（住宿・宣傳・運輸）", kinds: ["hotel", "ads", "logistics", "talent", "rail"], daily: [vScale(220_000), vScale(480_000)], period: [30, 45], minGrade: "C", issuers: ["iss:kyoto-pref", "iss:nara-pref", "iss:wakayama-pref", "iss:kyoto-city"] },
   { id: "green-island", title: "離島與山間綜合供給（電力・住宿・物流）", kinds: ["energy", "hotel", "logistics"], daily: [vScale(280_000), vScale(600_000)], period: [35, 60], minGrade: "B", issuers: ["iss:wakayama-pref", "iss:hyogo-pref"] },
 ];
-export const JOINT_BY_ID: Record<string, JointType> = Object.fromEntries(JOINT_TYPES.map((x) => [x.id, x]));
+/** 地方共同企業體案（2026-12-02）：發案方是近畿以外各地方的府縣（REGIONAL_ISSUERS），成員要跨種類。另一道骰子，不動近畿案的任何抽選 */
+export const REGIONAL_JOINT_TYPES: JointType[] = [
+  { id: "regional-revital", title: "地方創生・觀光交流事業", kinds: ["hotel", "ads", "estate", "talent"], daily: [vScale(230_000), vScale(500_000)], period: [30, 50], minGrade: "C" },
+  { id: "regional-lifeline", title: "地域交通與生活基盤整備", kinds: ["rail", "logistics", "energy", "estate"], daily: [vScale(260_000), vScale(580_000)], period: [35, 60], minGrade: "B" },
+  { id: "smart-city", title: "智慧城市實證（支付・通信・能源）", kinds: ["tech", "ads", "energy", "logistics"], daily: [vScale(250_000), vScale(560_000)], period: [30, 55], minGrade: "C" },
+  { id: "community-health", title: "地域醫療與健康社區", kinds: ["pharma", "tech", "hotel", "logistics"], daily: [vScale(240_000), vScale(520_000)], period: [30, 50], minGrade: "C" },
+];
+export const JOINT_BY_ID: Record<string, JointType> = Object.fromEntries([...JOINT_TYPES, ...REGIONAL_JOINT_TYPES].map((x) => [x.id, x]));
+/** 地方共同企業體案每天出現的機率（%） */
+export const REGIONAL_JOINT_PCT = 14;
 
 export interface JointTender extends Tender {
   /** 共同企業體標案（kind 固定 "joint"） */
@@ -45,13 +54,7 @@ export interface JointTender extends Tender {
   kinds: string[];
 }
 
-/** 某一天新公告的共同企業體標案（決定性；每天最多 1 件） */
-export function jointAnnouncedOn(day: number): JointTender[] {
-  const base = h32(h32(WORLD_SEED, day), hs("joint"));
-  if (base % 100 >= JOINT.dailyPct) return [];
-  const type = JOINT_TYPES[h32(base, 1) % JOINT_TYPES.length]!;
-  const pool = type.issuers ? ISSUERS.filter((x) => type.issuers!.includes(x.id)) : ISSUERS;
-  const issuer = pool[h32(base, 2) % pool.length]!;
+function makeJoint(day: number, base: number, type: JointType, issuer: Issuer, label: string): JointTender {
   const budget = roundTo(type.daily[0] + rnd(base, 3) * (type.daily[1] - type.daily[0]), 1000);
   const period = type.period[0] + (h32(base, 4) % (type.period[1] - type.period[0] + 1));
   const pw = 0.4 + rnd(base, 5) * 0.2; // 價格 40–60%：大案更看重品質
@@ -67,7 +70,27 @@ export function jointAnnouncedOn(day: number): JointTender[] {
     used.add(name);
     rivals.push({ name, quality: Math.round(42 + rnd(base, 20 + r) * 40), priceRatio: round2(0.8 + rnd(base, 30 + r) * 0.17), credit: Math.round(48 + rnd(base, 40 + r) * 25) });
   }
-  return [{ id: `J${day}-0`, kind: "joint", typeId: type.id, title: type.title, issuer, size: "L", announced: day, closes: day + TENDER.window, period, budget, minGrade: type.minGrade, weights, rivals, joint: true, kinds: type.kinds }];
+  return { id: `J${day}-${label}`, kind: "joint", typeId: type.id, title: type.title, issuer, size: "L", announced: day, closes: day + TENDER.window, period, budget, minGrade: type.minGrade, weights, rivals, joint: true, kinds: type.kinds };
+}
+
+/** 某一天新公告的共同企業體標案（決定性；近畿案每天最多 1 件，另外有機率多一件地方案） */
+export function jointAnnouncedOn(day: number): JointTender[] {
+  const out: JointTender[] = [];
+  const base = h32(h32(WORLD_SEED, day), hs("joint"));
+  if (base % 100 < JOINT.dailyPct) {
+    const type = JOINT_TYPES[h32(base, 1) % JOINT_TYPES.length]!;
+    const pool = type.issuers ? ISSUERS.filter((x) => type.issuers!.includes(x.id)) : ISSUERS;
+    out.push(makeJoint(day, base, type, pool[h32(base, 2) % pool.length]!, "0"));
+  }
+  // 地方案：另一道骰子，不影響上面近畿案的任何抽選
+  const rb = h32(base, 0x7e71);
+  if (rb % 100 < REGIONAL_JOINT_PCT) {
+    const type = REGIONAL_JOINT_TYPES[h32(rb, 1) % REGIONAL_JOINT_TYPES.length]!;
+    const region = REGIONAL_KEYS[h32(rb, 2) % REGIONAL_KEYS.length]!;
+    const pool = REGIONAL_ISSUERS[region]!;
+    out.push(makeJoint(day, h32(rb, 3), type, pool[h32(rb, 4) % pool.length]!, "r0"));
+  }
+  return out;
 }
 
 export function jointOpenOn(day: number): JointTender[] {
@@ -76,7 +99,7 @@ export function jointOpenOn(day: number): JointTender[] {
   return out;
 }
 export function jointById(id: string): JointTender | undefined {
-  const m = /^J(\d+)-0$/.exec(id);
+  const m = /^J(\d+)-r?0$/.exec(id);
   return m ? jointAnnouncedOn(Number(m[1])).find((x) => x.id === id) : undefined;
 }
 

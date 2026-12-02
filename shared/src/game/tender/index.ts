@@ -161,6 +161,22 @@ export const TENDER_TYPES: TenderType[] = [
   t("energy", "public-ppa", "市營設施電力採購（PPA）", "M", [20, 40], "C", ["iss:osaka-urban", "iss:hyogo-kobe", "iss:kyoto-city"]),
   t("energy", "shelter-backup", "避難所備援電力", "S", [14, 30], "D", ["iss:osaka-bosai", "iss:nara-pref", "iss:wakayama-pref"]),
   t("energy", "island-supply", "離島與山間供電", "L", [25, 45], "B", ["iss:wakayama-pref", "iss:hyogo-pref"]),
+  // 2026-12-02：後來加的事業也要有政府標案（私鐵、不動產、藝人、藥妝・醫療、科技）；放在陣列尾端，既有種類的抽選不受影響
+  t("rail", "commuter-line", "通勤輸送補助路線營運", "M", [20, 40], "C", ["iss:osaka-urban", "iss:hyogo-kobe", "iss:kyoto-city"]),
+  t("rail", "event-shuttle", "活動與觀光接駁列車", "S", [7, 14], "D"),
+  t("rail", "barrier-free", "車站無障礙整備與營運", "L", [25, 45], "B", ["iss:osaka-urban", "iss:kinki-bureau", "iss:kyoto-pref"]),
+  t("estate", "public-housing", "公營住宅管理委託", "M", [20, 40], "C", ["iss:osaka-urban", "iss:hyogo-pref", "iss:nara-pref"]),
+  t("estate", "plaza-ops", "站前廣場營運委託", "S", [14, 30], "D"),
+  t("estate", "urban-renewal", "公用地再開發", "L", [25, 45], "B", ["iss:osaka-urban", "iss:hyogo-kobe", "iss:kyoto-city"]),
+  t("talent", "city-concert", "市民音樂會與節慶演出", "S", [7, 14], "D"),
+  t("talent", "tourism-pr", "觀光大使與宣傳活動", "M", [10, 25], "C", ["iss:kyoto-city", "iss:nara-pref", "iss:wakayama-pref", "iss:osaka-city-econ"]),
+  t("talent", "expo-stage", "博覽會舞台製作", "L", [20, 40], "B", ["iss:osaka-city-econ", "iss:kinki-bureau"]),
+  t("pharma", "health-check", "特定健診事業", "S", [14, 30], "D"),
+  t("pharma", "vaccine-drive", "地方防疫與疫苗接種輔助", "M", [10, 25], "C", ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau"]),
+  t("pharma", "public-clinic", "公立診所營運受託", "L", [25, 45], "B", ["iss:osaka-city-econ", "iss:hyogo-kobe", "iss:kyoto-city"]),
+  t("tech", "public-ec", "地方特產電商平台營運", "S", [14, 30], "D"),
+  t("tech", "cashless-voucher", "自治體數位商品券與支付整備", "M", [10, 25], "C", ["iss:osaka-city-econ", "iss:kyoto-city", "iss:nara-pref", "iss:wakayama-pref"]),
+  t("tech", "resident-portal", "住民服務入口與繳費平台", "L", [20, 45], "B", ["iss:osaka-urban", "iss:hyogo-kobe", "iss:kyoto-city"]),
 ];
 const TYPES_BY_KIND = (kind: string): TenderType[] => TENDER_TYPES.filter((x) => x.kind === kind);
 export const TENDER_KINDS = [...new Set(TENDER_TYPES.map((x) => x.kind))];
@@ -224,6 +240,11 @@ export const KIND_SECTORS: Record<string, string[]> = {
   ads: ["廣告媒體", "動漫出版", "電信", "娛樂", "電商支付"],
   hotel: ["飯店", "旅行", "航空", "百貨零售", "外食連鎖"],
   energy: ["電力瓦斯", "再生能源", "水務", "建設", "化學"],
+  rail: ["私鐵", "建設", "不動產"],
+  estate: ["不動產", "建設", "REIT", "百貨零售"],
+  talent: ["娛樂", "動漫出版", "遊戲", "廣告媒體", "旅行"],
+  pharma: ["製藥", "藥妝", "醫療器材", "保險"],
+  tech: ["資訊科技", "電信", "電商支付", "半導體", "機械機器人"],
 };
 /** 這個主業的集團對該事業的標案是不是本行 */
 export const isSpecialist = (sector: string, kind: string): boolean => (KIND_SECTORS[kind] ?? []).includes(sector);
@@ -284,13 +305,28 @@ export const ELECTION_ISSUERS: Issuer[] = [
   { id: "iss:ec-nara", name: "奈良県選挙管理委員会", pref: "nara" },
   { id: "iss:ec-wakayama", name: "和歌山県選挙管理委員会", pref: "wakayama" },
 ];
-/** 選舉案：每場選舉公示當天，四個事業各出一件（預算小、毛利薄，但得標的集團品牌 +1） */
+/** 地方的選舉管理委員會（2026-12-02）：選舉案除了近畿的一件，每個事業另有一件落在隨機一個地方（府縣名稱是真的） */
+export const REGIONAL_ELECTION_ISSUERS: Record<string, Issuer> = {
+  hokkaido: { id: "iss:ec-hokkaido", name: "北海道選挙管理委員会", pref: "hokkaido" },
+  tohoku: { id: "iss:ec-miyagi", name: "宮城県選挙管理委員会", pref: "miyagi" },
+  kanto: { id: "iss:ec-tokyo", name: "東京都選挙管理委員会", pref: "tokyo" },
+  chubu: { id: "iss:ec-aichi", name: "愛知県選挙管理委員会", pref: "aichi" },
+  chugoku: { id: "iss:ec-hiroshima", name: "広島県選挙管理委員会", pref: "hiroshima" },
+  shikoku: { id: "iss:ec-kagawa", name: "香川県選挙管理委員会", pref: "kagawa" },
+  kyushu: { id: "iss:ec-fukuoka", name: "福岡県選挙管理委員会", pref: "fukuoka" },
+};
+/** 選舉案：每場選舉公示當天，每個事業各出一件（預算小、毛利薄，但得標的集團品牌 +1） */
 export const ELECTION_TENDER = { brandBonus: 1 } as const;
 const ELECTION_TYPES: { kind: string; id: string; title: string; size: TenderSize; minGrade: TenderGrade }[] = [
   { kind: "ads", id: "vote-campaign", title: "投票宣導（請去投票）", size: "M", minGrade: "C" },
   { kind: "logistics", id: "ballot-transport", title: "投開票所器材與票匭輸送", size: "M", minGrade: "C" },
   { kind: "hotel", id: "election-lodging", title: "選舉事務人員與開票待機住宿", size: "S", minGrade: "D" },
   { kind: "energy", id: "polling-backup", title: "投開票所備援電力", size: "S", minGrade: "D" },
+  { kind: "rail", id: "polling-shuttle", title: "投開票日增班與接駁", size: "S", minGrade: "D" },
+  { kind: "pharma", id: "polling-hygiene", title: "投開票所衛生與防疫用品", size: "S", minGrade: "D" },
+  { kind: "tech", id: "count-system", title: "開票與選舉人名簿系統營運", size: "M", minGrade: "C" },
+  { kind: "estate", id: "polling-venue", title: "投開票所會場與用地調度", size: "S", minGrade: "D" },
+  { kind: "talent", id: "vote-stage", title: "投票宣導演出與活動", size: "S", minGrade: "D" },
 ];
 export function electionTenders(day: number, e: Election): Tender[] {
   const out: Tender[] = [];
@@ -320,6 +356,27 @@ export function electionTenders(day: number, e: Election): Tender[] {
       election: e.id,
     });
     void i;
+    // 地方案：另一道骰子，不影響上面近畿案的任何抽選
+    const region = REGIONAL_KEYS[h32(sd, 0x7e62) % REGIONAL_KEYS.length]!;
+    const rsd = h32(sd, 0x7e63);
+    const rIssuer = REGIONAL_ELECTION_ISSUERS[region]!;
+    const rBudget = roundTo((range[0] + rnd(rsd, 2) * (range[1] - range[0])) * e.scale, 1000);
+    out.push({
+      id: `T${day}-${ty.kind}-r9`,
+      kind: ty.kind,
+      typeId: `${ty.kind}:${ty.id}`,
+      title: `${e.short}・${ty.title}`,
+      issuer: rIssuer,
+      size: ty.size,
+      announced: day,
+      closes,
+      period,
+      budget: rBudget,
+      minGrade: ty.minGrade,
+      weights: { price: pw, credit: cw, quality: round2(1 - pw - cw) },
+      rivals: pickRivals(rsd, ty.kind).slice(0, 3),
+      election: e.id,
+    });
   }
   return out;
 }

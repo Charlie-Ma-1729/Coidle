@@ -11,12 +11,13 @@ const firstTender = (): JointTender => {
 const mem = (key: string, kind: string, over: Partial<JointMember> = {}): JointMember => ({ key, kind, book: emptyBook(), histDays: 30, avgRevenue: 18_000_000, cash: 6e9, gradeOf: () => "A", ...over });
 
 describe("共同企業體標案", () => {
-  it("公告是決定性的、每天最多 1 件、發案方與種類合理", () => {
+  it("公告是決定性的、每天最多 1 件近畿案＋1 件地方案、發案方與種類合理", () => {
     expect(jointAnnouncedOn(100)).toEqual(jointAnnouncedOn(100));
     let n = 0;
     for (let d = 0; d < 300; d++) {
       const xs = jointAnnouncedOn(d);
-      expect(xs.length).toBeLessThanOrEqual(1);
+      expect(xs.length).toBeLessThanOrEqual(2);
+      expect(xs.filter((t) => !t.id.endsWith("-r0")).length).toBeLessThanOrEqual(1);
       for (const t of xs) {
         n++;
         expect(t.kind).toBe("joint");
@@ -27,7 +28,8 @@ describe("共同企業體標案", () => {
       }
     }
     expect(n).toBeGreaterThan(30);
-    expect(n).toBeLessThan(120);
+    expect(n).toBeLessThan(160);
+    expect([...Array(300).keys()].some((d) => jointAnnouncedOn(d).some((t) => t.id.endsWith("-r0")))).toBe(true);
     expect(JOINT_TYPES.every((x) => x.kinds.length >= 3)).toBe(true);
     expect(jointOpenOn(50).every((t) => t.closes >= 50)).toBe(true);
   });

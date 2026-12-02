@@ -46,9 +46,11 @@ describe("選舉日程（純函式）", () => {
 
 describe("選舉案標案", () => {
   const e = electionsInYear(2027).find((x) => x.kind === "local_a")!;
-  it("公示當天四個事業各出一件，截止在投票日前、履約涵蓋投票日", () => {
+  it("公示當天每個事業各出一件近畿案＋一件地方案，截止在投票日前、履約涵蓋投票日", () => {
     const ts = announcedOn(e.notice).filter((t) => t.election === e.id);
-    expect(ts.map((t) => t.kind).sort()).toEqual([...TENDER_KINDS].sort());
+    expect(ts.map((t) => t.kind).sort()).toEqual([...TENDER_KINDS, ...TENDER_KINDS].sort());
+    expect(ts.filter((t) => t.id.endsWith("-r9"))).toHaveLength(TENDER_KINDS.length);
+    expect(new Set(ts.filter((t) => t.id.endsWith("-r9")).map((t) => t.issuer.pref)).size).toBeGreaterThan(1);
     for (const t of ts) {
       expect(t.closes).toBeLessThan(e.vote);
       expect(t.closes + t.period).toBeGreaterThanOrEqual(e.vote);
@@ -56,7 +58,7 @@ describe("選舉案標案", () => {
       expect(tenderById(t.id)?.title).toBe(t.title);
       expect(t.rivals.length).toBeGreaterThanOrEqual(2);
     }
-    expect(openOn(e.notice + 1).filter((t) => t.election === e.id)).toHaveLength(4);
+    expect(openOn(e.notice + 1).filter((t) => t.election === e.id)).toHaveLength(TENDER_KINDS.length * 2);
   });
   it("沒有選舉的日子完全沒有選舉案，也不影響一般標案", () => {
     for (let d = e.notice - 40; d < e.notice - 20; d++) expect(announcedOn(d).some((t) => t.election)).toBe(false);
