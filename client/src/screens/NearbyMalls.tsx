@@ -63,7 +63,7 @@ export function NearbyMalls() {
                     <b>{e.name}</b> <Chip tone={km === 0 ? "red" : km < 30 ? "amber" : "dim"}>{kmText(km)}</Chip> {shielded && <Chip tone="dim">🛡 保護中</Chip>}{" "}
                     {evDef && (
                       <Chip tone="red">
-                        {evDef.icon} 辦{evDef.name}・還有 {evHours} 小時
+                        🎉 促銷活動進行中・還有 {evHours} 小時
                       </Chip>
                     )}
                     <div class="small dim">
