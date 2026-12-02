@@ -383,7 +383,7 @@ export function maintainFacility(s: MallState, kind: string): Err {
 }
 
 export function acceptFacilityOffer(s: MallState, kind: string, offerId: string): Err {
-  if (!leaseEnabled(s)) return "招商功能尚未開放（商場 Lv.3）";
+  if (!leaseEnabled(s)) return "招商功能尚未開放";
   const r = builtFacility(s, kind);
   if (typeof r === "string") return r;
   const { f, def } = r;

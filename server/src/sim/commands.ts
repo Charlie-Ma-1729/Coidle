@@ -12,7 +12,7 @@ import {
   ZONE_BY_ID,
   expandInfo,
   isCategoryAvailable,
-  REFRESH_COST,
+  refreshCostOf,
   REFRESH_GAIN,
   SUPPLY_LOT,
   RUSH_PREMIUM,
@@ -405,10 +405,11 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       const shop = findShop(cmd.shopId);
       if (!shop) return err("找不到這間店");
       if (shop.mode === "lease") return err("出租的店由租戶自行更新");
-      const cost = REFRESH_COST * shop.level;
-      if (s.funds < cost) return err("資金不足");
       if (shop.freshness >= 90) return err("才剛更新過，客人還很新鮮");
+      const cost = refreshCostOf(shop.level, shop.freshness);
+      if (s.funds < cost) return err("資金不足");
       s.funds -= cost;
+      s.today.purchases += cost; // 算進當日損益（和 AI 副手辦活動一致），自營要一直拉新鮮度的成本才看得到
       shop.freshness = Math.min(100, shop.freshness + REFRESH_GAIN);
       addLog(s, "info", `「${shop.name}」辦了一場新鮮活動，新鮮感回升了。`);
       break;
@@ -840,7 +841,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
 
     case "setLease": {
       // 改回直營一律可以（重整時銀行會把店強制轉成出租，商場還沒到出租功能的等級也要能改回來）
-      if (cmd.enabled && !leaseEnabled(s)) return err("出租功能尚未開放（商場 Lv.3）");
+      if (cmd.enabled && !leaseEnabled(s)) return err("出租功能尚未開放");
       const shop = findShop(cmd.shopId);
       if (!shop) return err("找不到這間店");
       if (!cmd.enabled && shop.tenant && !shop.tenant.own) return err("這是簽約的租戶，要解約請到「開發 → 招商」（有違約金）");

@@ -373,11 +373,11 @@ describe("screens render with real simulated state", () => {
     expect(container.textContent).toContain("需要商場 Lv.3"); // AR 導覽
   });
 
-  it("Leasing screen is locked before Lv.3 and shows negotiating brands afterwards", async () => {
+  it("Leasing screen is open from Lv.1 and shows negotiating brands", async () => {
     store.state.value = publicState(1);
     const { Leasing } = await import("./screens/Leasing");
     await mount(<Leasing />);
-    expect(container.textContent).toContain("Lv.3");
+    expect(container.textContent).toContain("洽談中的品牌");
     store.state.value = publicState(1, (s) => {
       s.level = 3;
       s.leasing.candidates.push({ id: "tc1", brand: "七福食堂", category: "udon", quality: 0.8, fame: 60, rent: 20_000, commission: 0.1, termDays: 30, eagerness: 0.8, createdTick: s.tick, expireTick: s.tick + 1000, countered: false });
@@ -1712,7 +1712,7 @@ describe("stage UI panels with real state", () => {
     const { GameHub } = await import("./ui/hubs/GameHubs");
     store.state.value = publicState(0);
     await mount(<GameHub key="d1" hub="develop" badges={{}} onClose={() => {}} />);
-    expect(container.querySelector(".st-tabs")).toBeNull(); // 只有研發工坊
+    expect(Array.from(container.querySelectorAll(".st-tabs button")).map((b) => b.textContent)).toEqual(["研發工坊", "招商"]); // Lv.1 起就有招商
     expect(container.textContent).toContain("素材的特性分數看得到"); // 工坊的內容
 
     store.state.value = publicState(0, (s) => (s.level = 3));

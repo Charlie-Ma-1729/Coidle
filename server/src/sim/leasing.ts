@@ -7,6 +7,9 @@ import {
   FITOUT_TICKS,
   INVITE_DELAY,
   INVITE_FAME_MULT,
+  EARLY_INVITE_FAME_MULT,
+  PASSIVE_LEASE_LEVEL,
+  passiveLeaseEnabled,
   INVITE_MAX,
   LEASE_BURDEN_OK,
   inviteFee,
@@ -93,7 +96,7 @@ function makeCandidate(s: MallState, rng: Rng, forCategory?: string, wantSpan: S
   const catalog = brandsOfCategory(cat.id).filter((x) => !taken.has(x.name));
   const fromCatalog = catalog.length > 0 && rng.chance(0.7) ? catalog[rng.int(0, catalog.length - 1)]! : null;
   const rawFame = fromCatalog ? fromCatalog.fame : clamp(Math.round(20 + rng.next() * 70), 0, 100);
-  const fame = invited ? Math.round(rawFame * INVITE_FAME_MULT) : rawFame;
+  const fame = invited ? Math.round(rawFame * (s.level < PASSIVE_LEASE_LEVEL ? EARLY_INVITE_FAME_MULT : INVITE_FAME_MULT)) : rawFame;
   const quality = fromCatalog
     ? Math.round(clamp(fromCatalog.quality + fx.candidateQuality, 0.5, 0.95) * 100) / 100
     : Math.round(clamp(0.5 + rng.next() * 0.35 + fx.candidateQuality + s.level * 0.01, 0.5, 0.95) * 100) / 100;
@@ -136,7 +139,7 @@ function makeCandidate(s: MallState, rng: Rng, forCategory?: string, wantSpan: S
 
 /** 主動招商：付洽談費邀請某業態的品牌，約 1.5 遊戲日後才有回覆（變成候選品牌） */
 export function inviteTenant(s: MallState, category: string, spanIn?: number): GuestResult {
-  if (!leaseEnabled(s)) return { ok: false, error: "招商功能尚未開放（商場 Lv.3）" };
+  if (!leaseEnabled(s)) return { ok: false, error: "招商功能尚未開放" };
   const cat = CATEGORY_BY_ID[category];
   const invites = (s.leasing.invites ??= []);
   if (invites.length >= INVITE_MAX) return { ok: false, error: `同時最多 ${INVITE_MAX} 個邀約在等回覆` };
@@ -151,7 +154,7 @@ export function inviteTenant(s: MallState, category: string, spanIn?: number): G
   if (invites.length + s.leasing.candidates.length >= CANDIDATE_MAX + INVITE_MAX) return { ok: false, error: "洽談名單已滿，先處理現有的品牌" };
   if (invites.some((i) => i.category === cat.id)) return { ok: false, error: "這個業態已經發出邀約了" };
   if (s.leasing.candidates.some((c) => c.category === cat.id)) return { ok: false, error: "已經有這個業態的品牌在洽談了" };
-  const fee = inviteFee(cat.id, span);
+  const fee = inviteFee(cat.id, span, s.level);
   if (s.funds < fee) return { ok: false, error: `資金不足（洽談費 ${money(fee)}）` };
   s.funds -= fee;
   s.today.repairs += fee;
@@ -162,7 +165,7 @@ export function inviteTenant(s: MallState, category: string, spanIn?: number): G
 
 // ───────── 玩家操作 ─────────
 export function signTenant(s: MallState, candidateId: string, slotId?: number): GuestResult {
-  if (!leaseEnabled(s)) return { ok: false, error: "招商功能尚未開放（商場 Lv.3）" };
+  if (!leaseEnabled(s)) return { ok: false, error: "招商功能尚未開放" };
   const c = s.leasing.candidates.find((x) => x.id === candidateId);
   const cat = c && CATEGORY_BY_ID[c.category];
   if (!c || !cat) return { ok: false, error: "這個品牌已經不在洽談名單了" };
@@ -193,7 +196,7 @@ export function signTenant(s: MallState, candidateId: string, slotId?: number): 
 
 /** 還價：把租金加 10–30%。越想進駐的品牌越可能答應；不答應就轉身離開。只能還一次。 */
 export function counterTenant(s: MallState, candidateId: string, mult: number): GuestResult {
-  if (!leaseEnabled(s)) return { ok: false, error: "招商功能尚未開放（商場 Lv.3）" };
+  if (!leaseEnabled(s)) return { ok: false, error: "招商功能尚未開放" };
   const c = s.leasing.candidates.find((x) => x.id === candidateId);
   if (!c) return { ok: false, error: "這個品牌已經不在洽談名單了" };
   if (c.countered) return { ok: false, error: "已經還過價了，只能還一次" };
@@ -330,7 +333,7 @@ export function leasingDaily(s: MallState): void {
     }
   }
 
-  if (s.tick >= L.nextAt) {
+  if (s.tick >= L.nextAt && passiveLeaseEnabled(s)) {
     L.nextAt = s.tick + Math.round(TICKS_PER_DAY * (0.8 + rng.next() * 1.6));
     if (L.candidates.length < CANDIDATE_MAX) {
       const c = makeCandidate(s, rng);

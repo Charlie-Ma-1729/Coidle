@@ -2,7 +2,7 @@ import { useEffect, useState } from "preact/hooks";
 import {
   CATEGORY_BY_ID,
   MAX_SHOP_LEVEL,
-  REFRESH_COST,
+  refreshCostOf,
   RUSH_PREMIUM,
   SHOCK_KINDS,
   SMART_COVER_DAYS,
@@ -135,7 +135,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
   const incoming = shop.incoming.reduce((a, b) => a + b.qty, 0);
   const upgrading = s.builds.some((b) => b.kind === "upgrade" && b.shopId === shop.id);
   const upgradeCost = upgradeCostOf(shop);
-  const refreshCost = REFRESH_COST * shop.level;
+  const refreshCost = refreshCostOf(shop.level, shop.freshness);
   const ruleChanged =
     rule.enabled !== shop.restock.enabled ||
     rule.min !== shop.restock.min ||

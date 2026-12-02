@@ -168,21 +168,7 @@ export function Leasing() {
         </div>
       ))}
 
-      <details class="small dim" data-testid="lease-why" open={tenants.length === 0}>
-        <summary>🏪 招商跟自營差在哪？</summary>
-        <ul style={{ margin: "4px 0 0", paddingLeft: "1.2em" }}>
-          <li>
-            <b>零資本、零人手、零庫存</b>：租戶自己出錢裝修、進貨、請人，你不用付建置費、薪資和進貨週轉金，簽約就開始收租金和營業額抽成。
-          </li>
-          <li>
-            <b>低毛利業態招商比較划算</b>（便利商店、文具、花店這類成本占比高的）；高毛利的店（劇場、鞋、酒吧等）自營賺得更多，但要付建置、薪資、進貨並自己顧。
-          </li>
-          <li>
-            <b>不算「擴張過快」</b>：招商出去的店不計入店數上限，不會因為店太多拖累口碑；知名品牌還會每天替商場帶一點觀光熱度。
-          </li>
-          <li>租金別開太高：租金加抽成超過租戶營收的 {Math.round(LEASE_BURDEN_OK * 100)}% 開始扣滿意度，連續 4 天低於 30 就撤櫃。</li>
-        </ul>
-      </details>
+      <p class="small dim">租金加抽成超過租戶營收的 {Math.round(LEASE_BURDEN_OK * 100)}% 開始扣滿意度，連續 4 天低於 30 就撤櫃。</p>
 
       <Card title="🤝 洽談中的品牌" right={<span class="small dim">{s.leasing.candidates.length} 個</span>}>
         {s.leasing.candidates.length === 0 ? (

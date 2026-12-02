@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { CATEGORY_BY_ID, MAX_SHOP_LEVEL, PRICE_TOLERANCE, REFRESH_COST, PRICE_MIN, PRICE_HARD_MAX, upgradeCostOf, UPGRADE_TICKS, categoryHasStock, currentUnitCost, leaseEnabled, leaseRemainingRent, TERMINATE_PENALTY, BIG_UNLOCK, DEMOLISH_FEE_RATE, PERSONA_BY_ID, openPlanEnabled, spanCostFactor } from "@coidle/shared";
+import { CATEGORY_BY_ID, MAX_SHOP_LEVEL, PRICE_TOLERANCE, refreshCostOf, PRICE_MIN, PRICE_HARD_MAX, upgradeCostOf, UPGRADE_TICKS, categoryHasStock, currentUnitCost, leaseEnabled, leaseRemainingRent, TERMINATE_PENALTY, BIG_UNLOCK, DEMOLISH_FEE_RATE, PERSONA_BY_ID, openPlanEnabled, spanCostFactor } from "@coidle/shared";
 import { gameDeadline, gameDuration, money, num } from "../format";
 import { workshopFocus } from "../screens/Workshop";
 import type { HubId, StageFloor } from "../stage/model";
@@ -100,7 +100,7 @@ export function RealShopPanel(props: {
   const complaints = s.inbox.filter((i) => i.shopId === shop.id).length;
   const upgrading = s.builds.some((b) => b.kind === "upgrade" && b.shopId === shop.id);
   const upgradeCost = upgradeCostOf(shop);
-  const refreshCost = REFRESH_COST * shop.level;
+  const refreshCost = refreshCostOf(shop.level, shop.freshness);
   const gap = price - shop.price;
   /** 某個售價下的毛利率（有進貨成本的業態用進貨價算；其餘用業態成本率） */
   const marginAt = (p: number) => (stocked ? (p - uc) / Math.max(1, p) : 1 - cat.costRatio);

@@ -212,7 +212,6 @@ describe("commands", () => {
     // 尚未解鎖的區域（1F）不能蓋店
     const f1Slot = s.slots.find((x) => x.zone === "f1")!;
     expect(applyCommand(s, { type: "buildShop", slot: f1Slot.id, category: "fashion" }).ok).toBe(false);
-    expect(applyCommand(s, { type: "setLease", shopId: s.shops[0]!.id, enabled: true }).ok).toBe(false);
   });
 
   it("overnight hours (05:00–03:00) accept the command and serve guests after midnight", () => {

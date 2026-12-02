@@ -60,7 +60,7 @@ import {
   type PersonaDef,
   type Shop,
 } from "@coidle/shared";
-import { logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
+import { TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
 import { expireModifiers, maybeSpawnEvent, resolveDeadlines } from "./events";
 import { generateDailyReviews, noteGrievance, resolveInboxDeadlines } from "./guests";
@@ -373,15 +373,22 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
   const fx = techFx(s.tech.done);
   const divMult = clamp(0.6 + 0.08 * diversity + fx.diversityBonus, 0.6, 2.2);
   let units = 0;
+  // 品牌帶客：招商品牌的知名度替整座商場拉客
+  const pull = tenantTrafficMult(s.shops.flatMap((x) => (x.mode === "lease" && x.tenant && !x.tenant.own && x.tenant.startTick <= s.tick ? [{ fame: x.tenant.fame, satisfaction: x.tenant.satisfaction, span: x.span }] : [])));
 
   for (const p of PERSONAS) {
     const share = (time.offDay ? p.weekendHourShare : p.hourShare)[time.hour] ?? 0;
     const daily = p.dailyBase * (time.offDay ? p.weekendMult : 1);
     const lambda =
       TRAFFIC_COMPENSATION *
-      ((daily * share) / TICKS_PER_HOUR) * indexFactor(s, p) * divMult * trafficMult(s, p.id, s.tick) * personaNoise(s, p.id, s.tick) * promoTraffic(s, p.id) * rivalMult(s, p.id) * techTrafficMult(s.tech.done, p.id) * parkingTrafficMult(s, p.id);
+      ((daily * share) / TICKS_PER_HOUR) * indexFactor(s, p) * divMult * trafficMult(s, p.id, s.tick) * personaNoise(s, p.id, s.tick) * promoTraffic(s, p.id) * rivalMult(s, p.id) * techTrafficMult(s.tech.done, p.id) * parkingTrafficMult(s, p.id) * pull;
     const n = rng.poisson(lambda);
-    for (let i = 0; i < n; i++) units += serveGroup(s, rng, p, open);
+    for (let i = 0; i < n; i++) {
+      units += serveGroup(s, rng, p, open);
+      // 簽約租戶自己的吸客力：額外多來一組客人（不從其他店分流，所以不會壓縮自營店的客流）
+      const hit = lastServed as Shop | null;
+      if (hit && hit.mode === "lease" && hit.tenant && !hit.tenant.own && rng.chance(TENANT_BOOST.draw - 1)) units += serveGroup(s, rng, p, open, hit);
+    }
   }
   units += runRegulars(s, rng, time, open, recordSale);
   return units;
@@ -424,12 +431,17 @@ function pickShop(s: MallState, rng: Rng, p: PersonaDef, shops: Shop[], withOuts
   return shops[idx] ?? null;
 }
 
+/** 最近一組客人最後去的店（讓簽約租戶的「額外客流」不必從別家搶：品牌自己多帶來的客人） */
+let lastServed: Shop | null = null;
+
 /** 回傳這組客人買走的份數 */
-function serveGroup(s: MallState, rng: Rng, p: PersonaDef, open: Shop[]): number {
+function serveGroup(s: MallState, rng: Rng, p: PersonaDef, open: Shop[], forced?: Shop): number {
+  lastServed = null;
   const size = rng.int(p.party[0], p.party[1]);
   const wallet = Math.exp(WALLET_SD * rng.gauss() - (WALLET_SD * WALLET_SD) / 2); // 這組客人今天手頭鬆緊
-  let shop = pickShop(s, rng, p, open, true, wallet);
+  let shop = forced ?? pickShop(s, rng, p, open, true, wallet);
   if (!shop) return 0;
+  lastServed = shop;
   let cat = CATEGORY_BY_ID[shop.category];
   if (!cat) return 0;
   const stocked = categoryHasStock(cat) && shop.mode === "direct";
@@ -444,6 +456,7 @@ function serveGroup(s: MallState, rng: Rng, p: PersonaDef, open: Shop[]): number
     const alt = rng.chance(0.5) ? pickShop(s, rng, p, open.filter((x) => x !== shop && (x.mode === "lease" || !categoryHasStock(CATEGORY_BY_ID[x.category]!) || x.stock > 0)), false, wallet) : null;
     if (!alt) return 0;
     shop = alt;
+    lastServed = alt;
     cat = CATEGORY_BY_ID[shop.category];
     if (!cat) return 0;
   }

@@ -17,6 +17,7 @@ import {
   leaseEnabled,
   marketRent,
   inviteFee,
+  passiveLeaseEnabled,
   OPEN_PLAN_FLAG,
   techBlocker,
   techFx,
@@ -184,7 +185,9 @@ describe("researching technology", () => {
 
 describe("leasing: finding tenants", () => {
   it("opens at level 3 (or by flag), and not before", () => {
-    expect(leaseEnabled({ flags: {}, level: 2 })).toBe(false);
+    expect(leaseEnabled({ flags: {}, level: 1 })).toBe(true);
+    expect(passiveLeaseEnabled({ flags: {}, level: 2 })).toBe(false);
+    expect(passiveLeaseEnabled({ flags: {}, level: 3 })).toBe(true);
     expect(leaseEnabled({ flags: {}, level: 3 })).toBe(true);
     expect(leaseEnabled({ flags: { "feature:lease": true }, level: 1 })).toBe(true);
     const s = advanceTo(mk(7, 2), START + 20 * TICKS_PER_DAY);
@@ -448,7 +451,11 @@ describe("leasing: signing and living with tenants", () => {
     expect(t.leasing.invites ?? []).toHaveLength(0);
     const got = t.leasing.candidates.filter((c) => c.invited);
     expect(got.map((c) => c.category).sort()).toEqual(["ramen", "udon"]);
-    expect(fails(mk(7, 2), { type: "inviteTenant", category: "udon" })).toContain("Lv.3");
+    // Lv.1–2 也能邀約，但洽談費 ×1.5、品牌不會主動上門
+    const early = mk(7, 2);
+    const e = apply(early, { type: "inviteTenant", category: "udon" });
+    expect(early.funds - e.funds).toBe(inviteFee("udon", 1, 2));
+    expect(inviteFee("udon", 1, 2)).toBeGreaterThan(inviteFee("udon"));
   });
 
   it("direct shops can be renamed and closed; leased ones cannot", () => {
@@ -520,8 +527,7 @@ describe("leasing: signing and living with tenants", () => {
   it("converting your own shop to a tenant still works at level 3 and can be reverted", () => {
     const s = mk(7, 3);
     const shop = s.shops[0]!;
-    expect(fails(mk(7, 1), { type: "setLease", shopId: shop.id, enabled: true })).toContain("Lv.3");
-    const r = apply(s, { type: "setLease", shopId: shop.id, enabled: true, rent: 10_000 });
+        const r = apply(s, { type: "setLease", shopId: shop.id, enabled: true, rent: 10_000 });
     const l = r.shops[0]!;
     expect(l.mode).toBe("lease");
     expect(l.tenant?.brand).toBe(shop.name);

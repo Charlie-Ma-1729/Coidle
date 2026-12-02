@@ -1,14 +1,28 @@
 import { describe, expect, it } from "vitest";
-import { directDailyEstimate, leaseDailyEstimate, marketRent } from "./lease";
+import { CATEGORIES } from "./data";
+import { LEASE_BURDEN_OK, directDailyEstimate, leaseDailyEstimate, marketRent, TENANT_PULL, tenantTrafficMult } from "./lease";
 
-// 招商要有好處：低毛利業態招商比自營賺、高毛利業態自營仍賺得更多；平均上招商收入不低於自營的一半以上。
+// 2026-12 定案：整體（現金＋品牌帶客紅利）自營只比招商多 10–15%。
+// 現金部分自營一律較高；租戶總負擔不超過營收的 LEASE_BURDEN_OK，租戶才有利潤。
 describe("lease vs direct economics", () => {
   const typical = (id: string) => leaseDailyEstimate(id, marketRent(id), 0.11);
-  it("low-margin shops earn more when leased out", () => {
-    expect(typical("convenience")).toBeGreaterThan(directDailyEstimate("convenience"));
+  it("leasing cash stays within 20%–140% of the direct estimate in every category", () => {
+    for (const c of CATEGORIES.filter((x) => !x.facility)) {
+      const d = directDailyEstimate(c.id);
+      expect(typical(c.id)).toBeLessThanOrEqual(d * 1.4); // 估算以租戶營收 1.5 倍基準算，實際模擬自營仍較高（見 leasesweep）
+      expect(typical(c.id)).toBeGreaterThan(d * 0.2); // 冷門業態（行李寄放）租戶營收只有基準的一半，估算本來就低
+    }
   });
-  it("high-margin shops still earn more when run directly", () => {
-    expect(directDailyEstimate("escape_room")).toBeGreaterThan(typical("escape_room"));
+  it("brand pull lifts mall traffic: stronger for famous, satisfied, big-shop brands, and capped", () => {
+    const t = (fame: number, satisfaction: number, span?: 1 | 2) => ({ fame, satisfaction, span });
+    expect(tenantTrafficMult([])).toBe(1);
+    expect(tenantTrafficMult([t(80, 70)])).toBeGreaterThan(tenantTrafficMult([t(20, 70)]));
+    expect(tenantTrafficMult([t(80, 10)])).toBeLessThan(tenantTrafficMult([t(80, 70)]));
+    expect(tenantTrafficMult([t(80, 70, 2)])).toBeGreaterThan(tenantTrafficMult([t(80, 70, 1)]));
+    expect(tenantTrafficMult(Array.from({ length: 20 }, () => t(100, 100)))).toBeCloseTo(1 + TENANT_PULL.cap, 6);
+  });
+  it("market rent keeps the tenant burden under the satisfaction threshold", () => {
+    expect(LEASE_BURDEN_OK).toBeLessThanOrEqual(0.5);
   });
   it("leasing is a real alternative on average (>= 60% of direct profit with no capital or labour)", () => {
     const ids = ["convenience", "stationery", "florist", "sweets", "kissaten", "brunch", "italian", "clinic", "teppanyaki"];

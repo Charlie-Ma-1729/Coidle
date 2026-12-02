@@ -1,4 +1,4 @@
-import { CATEGORY_BY_ID, TICKS_PER_DAY } from "./data";
+import { CATEGORY_BY_ID, TICKS_PER_DAY, freshnessUpkeepPerDay } from "./data";
 import { spanDraw, spanFactor, type Span } from "./floor";
 import type { CategoryGroup, MallState } from "./types";
 
@@ -10,7 +10,16 @@ export function leaseEnabled(s: Pick<MallState, "flags" | "level">): boolean {
   return s.flags["feature:lease"] === true || s.level >= LEASE_MIN_LEVEL;
 }
 
-export const LEASE_MIN_LEVEL = 3;
+/** 招商開放等級：Lv.1 就能主動邀約，但 Lv.1–2 品牌不會主動上門、邀約又貴又弱（見 PASSIVE_LEASE_LEVEL） */
+export const LEASE_MIN_LEVEL = 1;
+/** 商場到這個等級，才有品牌主動上門洽談（之前只能自己付洽談費邀約） */
+export const PASSIVE_LEASE_LEVEL = 3;
+/** 還沒到被動洽談等級時的劣勢：洽談費 ×1.5、邀來的品牌知名度 ×0.75（原 0.9） */
+export const EARLY_INVITE_FEE_MULT = 1.5;
+export const EARLY_INVITE_FAME_MULT = 0.75;
+export function passiveLeaseEnabled(s: Pick<MallState, "flags" | "level">): boolean {
+  return s.flags["feature:lease"] === true || s.level >= PASSIVE_LEASE_LEVEL;
+}
 export const CANDIDATE_MAX = 4;
 export const CANDIDATE_TTL = 6 * TICKS_PER_DAY;
 /** 租戶自己裝修的時間（約 4 遊戲小時） */
@@ -34,8 +43,9 @@ export const INVITE_FAME_MULT = 0.9;
 export function leaseSpanMult(span: Span | undefined, category: string): number {
   return !span || span === 1 ? 1 : spanFactor(span) * spanDraw(span, category);
 }
-export function inviteFee(category: string, span?: Span): number {
-  return Math.round((marketRent(category) * leaseSpanMult(span, category) * INVITE_FEE_DAYS) / 100) * 100;
+export function inviteFee(category: string, span?: Span, level = PASSIVE_LEASE_LEVEL): number {
+  const early = level < PASSIVE_LEASE_LEVEL ? EARLY_INVITE_FEE_MULT : 1;
+  return Math.round((marketRent(category) * leaseSpanMult(span, category) * INVITE_FEE_DAYS * early) / 100) * 100;
 }
 
 /** 自營店店名長度上限 */
@@ -68,26 +78,83 @@ export function baselineRevenue(category: string): number {
  * 招商是零資本、零人手、零庫存的收入，行情要讓「低毛利業態招商比自營賺、高毛利業態自營賺更多」。
  */
 export const LEASE_RENT_RATIO = 0.26;
-/** 租戶覺得租金＋抽成「不重」的上限（占它營收的比例），超過才開始扣滿意度 */
-export const LEASE_BURDEN_OK = 0.36;
-/** 租戶平均營收約為基準的幾成（估算用） */
-const TENANT_REV_FACTOR = 0.9;
+/** 租戶覺得租金＋抽成「不重」的上限（占它營收的比例），超過才開始扣滿意度（2026-12：0.36 → 0.45） */
+export const LEASE_BURDEN_OK = 0.45;
+/** 租戶平均營收約為基準的幾成（估算用；有 TENANT_BOOST 後實測約 1.3–2.2） */
+const TENANT_REV_FACTOR = 1.5;
+/**
+ * 各業態租戶實測營收 ÷ 基準營收（`server/src/bots/tenantrevsweep.ts`：Lv.3、知名度 55、滿意度 90，取 24 天後 10 天均值）。
+ * 差很大（行李寄放 0.5、美甲 3.8），租金與負擔估算要照業態走，不然冷門業態的租戶會被租金壓垮撤櫃。沒量過的業態用 TENANT_REV_FACTOR。
+ */
+export const TENANT_REV_RATIO: Record<string, number> = {
+  ramen: 2.59, takoyaki: 2.45, kushikatsu: 1.81, kissaten: 2.08, grocery: 1.17, udon: 2.18, bubble_tea: 1.25,
+  sweets: 2.43, curry: 2.05, gyoza: 1.85, onigiri: 1.51, taiyaki: 1.98, oden: 1.97, soba: 1.70, bakery: 1.85,
+  karaage: 2.42, juice_bar: 1.88, fashion: 2.54, drugstore: 2.11, select_shop: 2.21, brunch: 2.31,
+  italian: 1.91, fastfood: 1.56, convenience: 1.63, cosmetics: 2.60, shoes: 2.58, accessory: 2.61,
+  toy_store: 2.22, florist: 2.72, kids_play: 1.32, arcade_vr: 1.64, karaoke: 1.65, claw: 1.51,
+  escape_room: 2.00, live_house: 1.12, craft_studio: 1.71, electronics: 2.11, bookstore: 3.43, stationery: 2.47,
+  popup: 3.20, camera: 1.01, anime_goods: 1.63, gamestore: 2.32, vinyl: 2.90, art_gallery: 2.43, gym: 2.03,
+  spa: 2.62, clinic: 3.31, salon: 3.77, daycare: 2.26, laundry: 2.97, nail: 3.91, yoga: 1.76, dental: 2.74,
+  cram_school: 1.98, photo_studio: 2.74, repair: 2.37, yakiniku: 2.72, sushi: 2.78, izakaya: 2.15, bar: 1.86,
+  fine_dining: 1.15, hotpot: 3.40, tonkatsu: 3.07, craft_beer: 1.46, unagi: 2.21, wine_bar: 1.63,
+  teppanyaki: 1.90, kaiseki: 1.33, observatory: 1.40, food_truck: 2.69, flea_market: 2.49, beer_garden: 1.81,
+  coworking: 1.55, travel_agency: 3.37, luggage: 0.61, print_shop: 1.72,
+};
+export const tenantRevRatio = (category: string): number => TENANT_REV_RATIO[category] ?? TENANT_REV_FACTOR;
+/** 平均抽成（8–14% 隨機的中間值，估算用） */
+const AVG_COMMISSION = 0.11;
+/**
+ * 招商現金收入（租金＋抽成）的目標：自營日利潤估算的幾成。
+ * 整體目標＝自營比招商多 10–15%（含下面的品牌帶客紅利），所以現金部分允許落後得比 15% 多。
+ * 高毛利業態會被租戶負擔上限（LEASE_BURDEN_OK）卡住，現金比例更低，差距由帶客紅利補。
+ */
+export const LEASE_CASH_TARGET = 1.3;
 
-/** 行情租金：基準營收的 26% */
+/** 品牌帶客：營運中的招商品牌依知名度替「整座商場」拉客——全部客群的到客量一起上升（自營店、租戶店都受惠）。合計上限 cap */
+export const TENANT_PULL = { per: 0.07, cap: 0.35 } as const;
+/** 單一租戶的拉客力：知名度越高越強；大店略強；滿意度低（< 50）時打折 */
+export function tenantPullOf(fame: number, satisfaction: number, span: Span | undefined = 1): number {
+  const sat = Math.max(0, Math.min(1, satisfaction / 50));
+  return TENANT_PULL.per * (fame / 100) * sat * (span && span > 1 ? 1.5 : 1);
+}
+/** 全商場到客量倍率（1～1+cap） */
+export function tenantTrafficMult(tenants: { fame: number; satisfaction: number; span?: Span }[]): number {
+  let m = 0;
+  for (const t of tenants) m += tenantPullOf(t.fame, t.satisfaction, t.span);
+  return 1 + Math.min(TENANT_PULL.cap, m);
+}
+
+/** 招商店家本身的營收加成：品牌自帶客流（吸客力）與較大的接待量（容量）。只對簽約租戶，不含自己轉出租的店 */
+export const TENANT_BOOST = { draw: 1.3, capacity: 1.6 } as const;
+
+/**
+ * 行情租金：讓「租金＋平均抽成」約等於自營日利潤估算的 LEASE_CASH_TARGET 倍，
+ * 但租戶的總負擔不超過營收的 LEASE_BURDEN_OK（不然租戶沒利潤、會撤櫃）。
+ */
 export function marketRent(category: string): number {
-  return Math.round((baselineRevenue(category) * LEASE_RENT_RATIO) / 100) * 100;
+  const rev = baselineRevenue(category);
+  const c = CATEGORY_BY_ID[category];
+  if (!c || rev <= 0) return 0;
+  const ratio = tenantRevRatio(category);
+  const commissionPart = AVG_COMMISSION * rev * ratio;
+  const direct = rev * (1 - c.costRatio) - c.wage - freshnessUpkeepPerDay(1);
+  const byTarget = LEASE_CASH_TARGET * direct - commissionPart;
+  const byBurden = LEASE_BURDEN_OK * rev * ratio - commissionPart;
+  // 不設營收比例下限：低毛利業態硬抬租金會讓招商現金超過自營，違反「自營略多」
+  const rent = Math.max(1000, Math.min(byTarget, byBurden));
+  return Math.round(rent / 100) * 100;
 }
 
 /** 自己經營這個業態一間店一天大約賺多少（毛利 − 店員薪資，一級店；不含建置費與進貨週轉金、水電） */
 export function directDailyEstimate(category: string, span?: Span): number {
   const c = CATEGORY_BY_ID[category];
   if (!c) return 0;
-  return Math.round(baselineRevenue(category) * leaseSpanMult(span, category) * (1 - c.costRatio) - c.wage);
+  return Math.round(baselineRevenue(category) * leaseSpanMult(span, category) * (1 - c.costRatio) - c.wage - freshnessUpkeepPerDay(1));
 }
 
 /** 招商這個業態一天大約收多少（租金＋抽成；不用建置、不用人手、不用進貨） */
 export function leaseDailyEstimate(category: string, rent: number, commission: number, span?: Span): number {
-  return Math.round(rent + commission * baselineRevenue(category) * leaseSpanMult(span, category) * TENANT_REV_FACTOR);
+  return Math.round(rent + commission * baselineRevenue(category) * leaseSpanMult(span, category) * tenantRevRatio(category));
 }
 
 const PREFIX = [

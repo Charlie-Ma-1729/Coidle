@@ -70,6 +70,18 @@ export const FRESHNESS_DECAY_PER_DAY = 4;
 export const FRESHNESS_FLOOR = 20;
 export const REFRESH_COST = ECON.refreshCost;
 export const REFRESH_GAIN = 50;
+/** 自營店為了維持新鮮感，平均每天要花多少（新鮮度每天退 4，每回升 50 要付一次活動費；一直維持的話約每 12.5 天辦一場） */
+export function freshnessUpkeepPerDay(level = 1): number {
+  return (REFRESH_COST * level * FRESHNESS_DECAY_PER_DAY) / REFRESH_GAIN;
+}
+/** 實際回升量：最多 REFRESH_GAIN，不會超過 100 */
+export function refreshGainOf(freshness: number): number {
+  return Math.max(0, Math.min(REFRESH_GAIN, 100 - freshness));
+}
+/** 新鮮活動費用：依實際回升量計費（回升 50 收全額，只補 10 點就只收 1/5） */
+export function refreshCostOf(level: number, freshness: number): number {
+  return Math.round((REFRESH_COST * level * refreshGainOf(freshness)) / REFRESH_GAIN / 100) * 100;
+}
 export const MAX_REPORTS = 30;
 export const MAX_LOG = 300;
 
