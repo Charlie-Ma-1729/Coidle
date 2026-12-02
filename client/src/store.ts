@@ -36,6 +36,8 @@ export const busy = signal(false);
 /** 選車站視窗（待辦中心的「選擇車站」開啟） */
 export const sitePickerOpen = signal(false);
 export const worldFocus = signal<{ key: string; persona?: string } | null>(null);
+/** 世界樞紐要切到哪個分頁（「附近的對手」按鈕用）；樞紐收到後清掉 */
+export const worldTabRequest = signal<string | null>(null);
 /** 待回覆的聯名邀請（待辦中心用） */
 export const invites = signal<PendingInvite[]>([]);
 

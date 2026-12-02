@@ -28,6 +28,7 @@ import { Btn, Card, Chip, Empty, Meter } from "../components/ui";
 import { clockText, dateText, gameDeadline, money } from "../format";
 import { PERSONA_ICONS } from "../icons";
 import { mallInfo, run, state } from "../store";
+import { NearbyMalls } from "./NearbyMalls";
 
 const STANCE = [
   { id: "defend" as const, label: "防守", hint: `對手出招時自動應對，衝擊減半（花 ${money(RIVAL_AUTO_DEFENSE_COST)}）` },
@@ -194,7 +195,8 @@ export function Rivals() {
           ))}
         </div>
       </Card>
-      <Card title="🏙 附近的對手">
+      <NearbyMalls />
+      <Card title="🏪 市場上的連鎖對手" right={<span class="small dim">不限地點的品牌，會辦活動搶客</span>}>
         <div class="stack">
           {RIVALS.map((d) => {
             const r = s.rivals.list.find((x) => x.id === d.id);

@@ -356,3 +356,10 @@ DB（MIGRATIONS 尾端追加）：mall_sites(mall_id PK, station TEXT, since INT
 - 畫面：`SitePicker` 地圖點圖釘或列表「看影響」展開 `SiteEffects`；首次選站（待辦中心、建立商場）與搬遷都有確認視窗，搬遷費用與後果寫明。
 - **不對玩家明寫災害頻率與停業天數**（使用者 2026-12-02 指示）：只顯示風險高／中／低與「可能停業與修繕費」。
 - Help 加「商場位置（車站）」章節；管理室商場頁加「車站與位置」總覽（`GET /api/admin/sites`）。截圖 `docs/mall-site-shots/c1-picker-effects.png`、`c2-pick-confirm.jpg`。
+
+## 17. 附近的對手重新設計（2026-12-02）
+- 商戰頁「附近的對手」改成：依**實際距離**取最近 5 座真實商場（真人與世界商場一視同仁、不標類型），不看縣界，所以沒有同站同縣也找得到。
+- 座標：`shared/src/game/site/coords.ts`（160 站約 1 km 精度，`stationKm` 大圓距離、`nearestMalls`、`mixOverlap` 客群重疊度）；測試 `coords.test.ts`。
+- 畫面 `client/src/screens/NearbyMalls.tsx`：距離、站型、集團、等級、分數、近 30 日營收、客群重疊（搶同一批客人／部分重疊／不太重疊）、搶客效力（沿用 7.5e 距離係數）；「商戰・聯名」按鈕透過 `worldFocus`＋`worldTabRequest` 切到名錄並展開該商場。沒選站時提示先選車站。資料取自既有的 `/api/world`（`DirectoryEntry.station`），不用新 API。
+- 原本的 4 家虛構連鎖對手（活動、刺探、合作、反制、姿態）完全保留，改名「🏪 市場上的連鎖對手」放在下面，數值與模擬沒動。真實商場本身沒有被動分流客人（只有搶客／聯名）——若要加「同商圈被動分流」是新機制，需另外調平衡。
+- 截圖：`docs/mall-site-shots/d1-nearby-rivals.jpg`。

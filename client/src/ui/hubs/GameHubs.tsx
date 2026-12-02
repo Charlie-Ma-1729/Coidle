@@ -2,7 +2,7 @@
  * 真實資料版的 5 個樞紐視窗。內容依 docs/stage-ui-feature-map.md 重新組合：
  * 每個樞紐 ≤ 4 個分頁、頂部有摘要、分頁帶待辦徽章，沒用到的分頁依 reveal.ts 先隱藏。
  */
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { PublicMallState } from "@coidle/shared";
 import { AccountCard } from "../../components/AccountCard";
@@ -35,7 +35,7 @@ import { Workshop } from "../../screens/Workshop";
 import { World } from "../../screens/World";
 import type { GlyphKey } from "../../stage/glyphs";
 import type { HubId } from "../../stage/model";
-import { state } from "../../store";
+import { state, worldTabRequest } from "../../store";
 import { HUBS } from "../Dock";
 import { Icon } from "../Icon";
 import { featureIndex, resolveTab, visibleTabs } from "../reveal";
@@ -155,6 +155,13 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
 export function GameHub(props: { hub: HubId; tab?: string; badges: Record<string, number>; onClose: () => void }) {
   const s = state.value;
   const [picked, setPicked] = useState<string | undefined>(props.tab);
+  const req = worldTabRequest.value;
+  useEffect(() => {
+    if (props.hub === "world" && req) {
+      setPicked(req);
+      worldTabRequest.value = null;
+    }
+  }, [req]);
   if (!s) return null;
   const def = HUB_TABS[props.hub];
   const meta = HUBS.find((h) => h.id === props.hub)!;

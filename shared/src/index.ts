@@ -65,6 +65,7 @@ export * from "./game/site/disaster";
 export * from "./game/site/ventureLink";
 export * from "./game/site/regionCalendar";
 export * from "./game/site/profile";
+export * from "./game/site/coords";
 export * from "./game/deep/logisticsCover";
 export * from "./game/deep/talentRules";
 export * from "./game/deep/talentSpec";

@@ -1,0 +1,88 @@
+// 附近的對手（2026-12 重新設計）：依「實際距離」取最近的幾座真實商場（真人與世界商場一視同仁，不標類型），
+// 不看縣界，所以沒有同站、同縣也找得到。每座標出距離、站型、客群重疊與搶客效力，按鈕直接去名錄出手。
+import { useEffect, useState } from "preact/hooks";
+import { GEO_PREF_BY_ID, PERSONA_BY_ID, SITE_DIST, STATION_TIER_NAME, STATION_TYPE_NAME, mixOverlap, nearestMalls, siteDistance, siteMix, stationById, type DirectoryEntry, type PersonaId } from "@coidle/shared";
+import { api, type WorldView } from "../api";
+import { Btn, Card, Chip, Empty } from "../components/ui";
+import { mallId, sitePickerOpen, state, worldFocus, worldTabRequest } from "../store";
+import { money } from "../format";
+
+export const NEARBY_COUNT = 5;
+
+const kmText = (km: number): string => (km === 0 ? "同一站" : km < 10 ? `約 ${km.toFixed(1)} km` : `約 ${Math.round(km)} km`);
+const overlapText = (o: number): { text: string; tone: "red" | "amber" | "dim" } => (o >= 0.93 ? { text: "搶同一批客人", tone: "red" } : o >= 0.8 ? { text: "客群部分重疊", tone: "amber" } : { text: "客群不太重疊", tone: "dim" });
+
+export function NearbyMalls() {
+  const s = state.value;
+  const id = mallId.value;
+  const [view, setView] = useState<WorldView | null>(null);
+  useEffect(() => {
+    api.world().then(setView, () => setView(null));
+  }, [id]);
+  const myStation = s?.site?.station;
+  const mine = stationById(myStation);
+  const hits = view && mine ? nearestMalls(id !== null ? `m:${id}` : undefined, myStation, view.entries, NEARBY_COUNT) : [];
+  const go = (e: DirectoryEntry) => {
+    worldFocus.value = { key: e.key };
+    worldTabRequest.value = "dir";
+  };
+  return (
+    <Card title="🏙 附近的對手" right={<span class="small dim">依實際距離取最近 {NEARBY_COUNT} 間</span>}>
+      {!mine ? (
+        <div class="stack">
+          <p class="small dim">要先選好商場所在的車站，才知道誰離你最近。</p>
+          <div>
+            <Btn small kind="primary" onClick={() => (sitePickerOpen.value = true)}>
+              選擇車站
+            </Btn>
+          </div>
+        </div>
+      ) : !view ? (
+        <Empty>讀取中…</Empty>
+      ) : hits.length === 0 ? (
+        <Empty>附近還沒有其他商場。</Empty>
+      ) : (
+        <div class="stack" data-testid="nearby-malls">
+          <p class="small dim">
+            你在 {mine.name} 站（{STATION_TYPE_NAME[mine.type]}站）。越近的商場，搶客與聯名的效果越強（同站 ×{SITE_DIST.compete.same}、同都市圈 ×{SITE_DIST.compete.metro}、同地區 ×{SITE_DIST.compete.zone}、更遠 ×{SITE_DIST.compete.far}）。
+          </p>
+          {hits.map(({ entry: e, km }) => {
+            const st = stationById(e.station);
+            const near = st ? siteDistance(mine, st) : "far";
+            const ov = st ? overlapText(mixOverlap(siteMix(mine), siteMix(st))) : null;
+            const shielded = (view.shields[e.key] ?? 0) > Date.now();
+            const mix = st ? siteMix(st) : null;
+            const strong = mix ? (Object.keys(mix) as PersonaId[]).sort((a, b) => mix[b] - mix[a]).slice(0, 2) : [];
+            return (
+              <div class="rival" key={e.key} data-testid="nearby-row">
+                <div class="row between" style={{ gap: "8px" }}>
+                  <div>
+                    <b>{e.name}</b> <Chip tone={km === 0 ? "red" : km < 30 ? "amber" : "dim"}>{kmText(km)}</Chip> {shielded && <Chip tone="dim">🛡 保護中</Chip>}
+                    <div class="small dim">
+                      {st ? `${st.name}站・${GEO_PREF_BY_ID[st.pref].short}・${STATION_TIER_NAME[st.tier]}站／${STATION_TYPE_NAME[st.type]}` : ""}
+                      {e.group ? `・${e.group}` : ""}
+                    </div>
+                  </div>
+                  <Btn small onClick={() => go(e)}>
+                    商戰・聯名
+                  </Btn>
+                </div>
+                <div class="row small" style={{ gap: "6px", flexWrap: "wrap" }}>
+                  <span>
+                    Lv.{e.level}・分數 {e.score.toFixed(0)}・主打 {e.topCategory}・近 30 日營收 {money(e.revenue30)}
+                  </span>
+                </div>
+                <div class="row small" style={{ gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
+                  {ov && <Chip tone={ov.tone}>{ov.text}</Chip>}
+                  <span class="dim">客人偏 {strong.map((p) => PERSONA_BY_ID[p].name).join("、")}</span>
+                  <span class="dim">搶客效力 ×{SITE_DIST.compete[near]}</span>
+                </div>
+              </div>
+            );
+          })}
+          <p class="small dim">想看全部商場、或對某一間出手，點「商戰・聯名」會帶你到名錄並展開它。</p>
+        </div>
+      )}
+    </Card>
+  );
+}
