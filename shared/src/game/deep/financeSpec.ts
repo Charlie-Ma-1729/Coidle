@@ -14,6 +14,7 @@ export const FINANCE_SPEC: VentureSpec = {
   minLevel: FIN.minLevel,
   assets: [
     { id: "center", name: "發卡中心", icon: "💳", unit: "座", cost: 5_000_000, refund: 0.3, max: (lv: number) => Math.max(0, lv - 6), hint: "每座撐 8,000 位卡友；要有發卡中心才收得到新卡友" },
+    { id: "broker", name: "證券營業所", icon: "📈", unit: "間", cost: 3_000_000, refund: 0.3, max: finBranchMax, hint: "每間一天最多處理 150 筆委託；行情越熱委託越多、手續費越多，休市日只付固定費" },
     { id: "branch", name: "分行", icon: "🏦", unit: "間", cost: 3_000_000, refund: 0.3, max: finBranchMax, hint: "每間一天最多辦理 5 件業務；沒業務也要付行員與保全" }],
   prices: [{ id: "fee", label: "手續費倍率", hint: "約 ×1.2 內客人接受，再高就改去別家銀行" }],
   lines: [{ id: "retail", name: "零售金融" }],
@@ -23,6 +24,8 @@ export const FINANCE_SPEC: VentureSpec = {
     { id: "util", label: "分行利用率", fmt: "pct" },
     { id: "reserve", label: "鎖定準備金", fmt: "yen" },
     { id: "seasonX", label: "季節", fmt: "x2" },
+    { id: "heat", label: "行情熱度", fmt: "x2" },
+    { id: "orders", label: "證券委託（筆）", fmt: "dec1" },
     { id: "holders", label: "卡友（人）", fmt: "int" },
     { id: "spend", label: "刷卡額", fmt: "yen" },
     { id: "liab", label: "未兌換點數（負債）", fmt: "yen" },
@@ -54,7 +57,7 @@ export const FINANCE_SPEC: VentureSpec = {
       ],
     },
   ],
-  activeLines: (v: GState) => (assetOf(v, "branch") > 0 ? ["retail"] : []),
+  activeLines: (v: GState) => (assetOf(v, "branch") + assetOf(v, "broker") > 0 ? ["retail"] : []),
   day: (v: GState, c: GCtx): GDay => financeDay(v, c), // 集團卡（cardDay）在伺服器 daily 接上，因為要先讀商場當天的來客與會員
   fx: (v: GState) => cardFx(v),
   season: (day: number) => (finSeason(day) >= 1.15 ? "決算期／獎金季：手續費旺" : finSeason(day) < 1 ? "淡季：客戶縮手" : "平常月份"),

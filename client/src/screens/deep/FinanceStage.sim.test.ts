@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIN, type GState } from "@coidle/shared";
-import { BRANCH_W, MAX_BRANCH, cardsInSky, layoutOf, umbrellasOf, snapshotOf, trafficOf, vaultLevel } from "./FinanceStage.sim";
+import { BRANCH_W, MAX_BRANCH, cardsInSky, layoutOf, umbrellasOf, snapshotOf, trafficOf, vaultLevel, barsOf, boardsOf } from "./FinanceStage.sim";
 
 const gs = (branch: number, reserve = FIN.reserveBase): GState => ({
   since: 0,
@@ -63,5 +63,15 @@ describe("金融業場景的純邏輯", () => {
     expect(vaultLevel(-1)).toBe(0);
     expect(vaultLevel(0.75)).toBeCloseTo(0.5, 6);
     expect(vaultLevel(9)).toBe(1);
+  });
+});
+
+describe("行情看板（8.1c）", () => {
+  it("看板數＝營業所數（最多 6）；休市沒有 K 棒、熱度越高越多根", () => {
+    expect(boardsOf(0)).toBe(0);
+    expect(boardsOf(9)).toBe(6);
+    expect(barsOf(0)).toBe(0);
+    expect(barsOf(2)).toBeGreaterThan(barsOf(0.5));
+    expect(barsOf(9)).toBeLessThanOrEqual(6);
   });
 });

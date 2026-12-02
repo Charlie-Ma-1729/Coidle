@@ -49,7 +49,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
         <div class="stack">
           <FinanceStageView input={input} />
           <p class="small dim">
-            左邊是總行與金庫：金庫裡的金條堆＝鎖定的準備金（低於開辦時的水準會閃紅燈）；右邊沿街是分行，窗口亮燈＝辦理中、門口排隊的人＝需求超過窗口；硬幣從分行滾到總行、再升進金庫。總行屋頂的藍色小機房＝發卡中心，天上飄的信用卡＝卡友（越多越多張，停發點數時變灰），金庫旁的細長水位條＝未兌換點數占準備金上限（變紅閃爍＝停發）。右上是最近 14 天的辦理件數（藍）與營收（橘）。
+            左邊是總行與金庫：金庫裡的金條堆＝鎖定的準備金（低於開辦時的水準會閃紅燈）；右邊沿街是分行，窗口亮燈＝辦理中、門口排隊的人＝需求超過窗口；硬幣從分行滾到總行、再升進金庫。總行屋頂的藍色小機房＝發卡中心，天上飄的信用卡＝卡友（越多越多張，停發點數時變灰），金庫旁的細長水位條＝未兌換點數占準備金上限（變紅閃爍＝停發）；左上一排行情看板＝證券營業所（每間一塊，紅綠 K 棒越多越高＝行情越熱，休市日整塊變暗）。右上是最近 14 天的辦理件數（藍）與營收（橘）。
           </p>
         </div>
       </Card>
@@ -154,6 +154,28 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           )}
         </div>
       </Card>
+      <Card title="📈 證券營業所" right={<Chip tone={input.brokers === 0 ? "dim" : input.heat <= 0 ? "dim" : input.heat >= 1.3 ? "green" : "amber"}>{input.brokers === 0 ? "還沒設營業所" : input.heat <= 0 ? "休市" : `行情熱度 ${input.heat.toFixed(2)}×`}</Chip>}>
+        <div class="stack">
+          <div class="kv-grid">
+            <div>
+              <small class="dim">營業所</small>
+              <b>{input.brokers} 間</b>
+              <small class="dim"> ／每間每日最多 {FIN.brokerCap} 筆</small>
+            </div>
+            <div>
+              <small class="dim">昨日委託</small>
+              <b>{Number(m.orders ?? 0).toLocaleString()} 筆</b>
+            </div>
+            <div>
+              <small class="dim">每筆手續費</small>
+              <b>{money(FIN.brokerFee * (v.prices?.fee ?? 1))}</b>
+            </div>
+          </div>
+          <p class="small dim">
+            證券營業所替股市投資人處理委託，每筆收手續費。委託量跟著股市行情走：全市場 40 檔股票當天漲跌越大（熱度越高）委託越多，休市日（週末、假日）完全沒有委託，只付營業所的固定費。收費倍率跟分行共用，上面的「手續費倍率」調太高客人會跑掉。營業所在下方的資產面板新增。
+          </p>
+        </div>
+      </Card>
       <Card title="🔒 鎖定準備金" right={<Chip tone="amber">{money(reserve)}</Chip>}>
         <div class="stack">
           <p class="small dim">
@@ -174,7 +196,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
         <ul class="small dim" style={{ margin: 0, paddingLeft: 18 }}>
           <li>✅ 8.1a 集團點數／信用卡（已開放，見上方集團點數卡）。</li>
           <li>✅ 8.1b 保險（已開放，見上方保險公司）。</li>
-          <li>8.1c 證券手續費：行情熱絡時有手續費收入。</li>
+          <li>✅ 8.1c 證券手續費（已開放，見上方證券營業所）。</li>
           <li>8.2 玩家放款：最後做，8 條約束全部實作後才上線。</li>
         </ul>
       </Card>

@@ -5,6 +5,7 @@ import { calendarDay } from "../calendar";
 import { TICKS_PER_DAY } from "../data";
 import { priceFactor } from "../facilityOps";
 import { vCap, vScale } from "../economy";
+import { marketHeat } from "../market/heat";
 import type { MallState } from "../types";
 import { assetOf, lineMult, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
 
@@ -22,6 +23,11 @@ export const FIN = {
   branchUpkeep: vScale(8_000),
   /** 基本需求（件／日，已含 capMult） */
   baseDemand: 14 * 3,
+  /** 8.1c 證券營業所：每間一天的委託基本量、處理上限、每筆手續費、每日固定費（熱度 ×1、休市日只付固定費） */
+  brokerDemand: 70,
+  brokerCap: 150,
+  brokerFee: vScale(200),
+  brokerUpkeep: vScale(9_000),
 };
 
 export interface FinanceDeep {
@@ -86,10 +92,21 @@ export function financeDay(v: GState, c: GCtx): GDay {
   const demand = FIN.baseDemand * scaleOf(c) * finSeason(c.day) * priceFactor(priceOf(v, "fee"));
   const cap = branches * FIN.branchCap;
   const cases = Math.min(cap, demand);
-  const active = branches > 0 ? ["retail"] : [];
-  const gross = cases * FIN.feePerCase * priceOf(v, "fee") * lineMult(v, "retail", active);
-  const cost = branches * FIN.branchUpkeep;
-  return { day: c.day, revenue: r(gross), cost: r(cost), m: { demand: r1(demand), cases: r1(cases), util: cap > 0 ? Math.min(1, cases / cap) : 0, reserve: reserveOf(v), seasonX: Math.round(finSeason(c.day) * 100) / 100 } };
+  // 8.1c 證券營業所：委託量隨行情熱度（休市日 0），每筆收手續費；營業所休市日也要付固定費
+  const brokers = assetOf(v, "broker");
+  const heat = marketHeat(c.day);
+  const orderDemand = brokers * FIN.brokerDemand * scaleOf(c) * heat * priceFactor(priceOf(v, "fee"));
+  const orders = Math.min(brokers * FIN.brokerCap, orderDemand);
+  const active = branches > 0 || brokers > 0 ? ["retail"] : [];
+  const lm = lineMult(v, "retail", active);
+  const gross = cases * FIN.feePerCase * priceOf(v, "fee") * lm + orders * FIN.brokerFee * priceOf(v, "fee") * lm;
+  const cost = branches * FIN.branchUpkeep + brokers * FIN.brokerUpkeep;
+  return {
+    day: c.day,
+    revenue: r(gross),
+    cost: r(cost),
+    m: { demand: r1(demand), cases: r1(cases), util: cap > 0 ? Math.min(1, cases / cap) : 0, reserve: reserveOf(v), seasonX: Math.round(finSeason(c.day) * 100) / 100, heat: Math.round(heat * 100) / 100, orders: r1(orders) },
+  };
 }
 
 export const finBranchMax = (level: number): number => Math.max(0, Math.min(6, level - 5));

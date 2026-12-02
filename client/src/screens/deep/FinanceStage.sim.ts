@@ -38,7 +38,16 @@ export interface StageInput {
   policies: number;
   advance: number;
   insOpen: boolean;
+  /** 8.1c 證券營業所：間數、行情熱度（0＝休市）、當日委託筆數 */
+  brokers: number;
+  heat: number;
+  orders: number;
 }
+
+/** 天空的行情看板：每間營業所一塊（最多 6 塊） */
+export const boardsOf = (brokers: number): number => Math.min(6, Math.max(0, brokers));
+/** 看板上跳動的 K 棒數（熱度越高越多根、越高；休市 0） */
+export const barsOf = (heat: number): number => (heat <= 0 ? 0 : Math.min(6, 2 + Math.round(heat * 2)));
 
 /** 畫在分行上空的保護傘數量（每張保單一把，最多 8 把） */
 export const umbrellasOf = (policies: number): number => Math.min(8, Math.max(0, policies));
@@ -72,6 +81,9 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
     policies: Object.keys(insView(v).policies).length,
     advance: insView(v).advance,
     insOpen: insView(v).open,
+    brokers: assetOf(v, "broker"),
+    heat: Number(m.heat ?? 0),
+    orders: Number(m.orders ?? 0),
   };
 }
 

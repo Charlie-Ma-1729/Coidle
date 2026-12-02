@@ -16,13 +16,15 @@ interface Plan {
   tier: 0 | 1 | 2 | 3;
   reserve?: number;
   groups?: number;
+  brokers?: number;
 }
 
 function run(p: Plan) {
   const cost = (id: string) => spec.assets.find((a) => a.id === id)!.cost;
   const reserve = p.reserve ?? FIN.reserveBase;
-  const invest = spec.cost + p.branches * cost("branch") + p.centers * cost("center");
-  const v = { since: 0, assets: { branch: p.branches, center: p.centers }, prices: { fee: 1 }, xp: {}, hist: [], profit: 0, deep: { finance: { reserve } } } as unknown as GState;
+  const brokers = p.brokers ?? 0;
+  const invest = spec.cost + p.branches * cost("branch") + p.centers * cost("center") + brokers * cost("broker");
+  const v = { since: 0, assets: { branch: p.branches, center: p.centers, broker: brokers }, prices: { fee: 1 }, xp: {}, hist: [], profit: 0, deep: { finance: { reserve } } } as unknown as GState;
   v.focus = "retail";
   const c = cardOf(v);
   c.tier = p.tier;
@@ -60,4 +62,7 @@ run({ name: "6 分行＋3 中心 方案1（滿配）", branches: 6, centers: 3, 
 run({ name: "滿配 方案2", branches: 6, centers: 3, tier: 2 });
 run({ name: "滿配 方案1 準備金 1×", branches: 6, centers: 3, tier: 1, reserve: FIN.reserveBase });
 run({ name: "滿配 方案2 準備金 0.5×（停發）", branches: 6, centers: 3, tier: 2, reserve: FIN.reserveBase * 0.5 });
+for (const b of [1, 2, 3, 4, 6]) run({ name: `只有 ${b} 營業所`, branches: 0, centers: 0, tier: 0, brokers: b });
+run({ name: "6 分行＋3 中心＋3 營業所", branches: 6, centers: 3, tier: 2, brokers: 3 });
+run({ name: "6 分行＋3 中心＋6 營業所", branches: 6, centers: 3, tier: 2, brokers: 6 });
 run({ name: "滿配 方案2 準備金 3×", branches: 6, centers: 3, tier: 2, reserve: FIN.reserveBase * 3 });

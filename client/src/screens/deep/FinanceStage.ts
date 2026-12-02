@@ -6,7 +6,7 @@ import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { daylight } from "./PharmaStage.sim";
-import { BRANCH_W, GROUND_Y, cardsInSky, umbrellasOf, H, W, layoutOf, trafficOf, vaultLevel, type Slot, type StageInput } from "./FinanceStage.sim";
+import { BRANCH_W, GROUND_Y, barsOf, boardsOf, cardsInSky, umbrellasOf, H, W, layoutOf, trafficOf, vaultLevel, type Slot, type StageInput } from "./FinanceStage.sim";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -150,6 +150,7 @@ export class FinanceStage {
       g.rect(84, GROUND_Y - 18, 36, 8).fill(0x2b2f38);
       g.rect(86, GROUND_Y - 16, 32, 4).fill(0xff4b4b, 0.6 + 0.3 * Math.sin(this.t * 3));
     }
+    this.drawBoards(g, inp);
     this.drawFlow(g, lay.slots, inp, dt);
     this.drawCards(g, inp, dt);
     this.drawUmbrellas(g, inp, stormy || rainy);
@@ -258,6 +259,27 @@ export class FinanceStage {
         y = GROUND_Y + 14 - ((c.t - 0.7) / 0.3) * 40;
       }
       g.circle(Math.round(x), Math.round(y), 1.6).fill(GOLD).stroke({ width: 0.5, color: 0x7a5a10 });
+    }
+  }
+
+  /** 行情看板（證券營業所）：天空左上一排電子看板，每間營業所一塊；K 棒跳動、紅綠隨機走勢，熱度越高越多根越高；休市日整塊暗掉、只亮一條橫線 */
+  private drawBoards(g: Graphics, inp: StageInput): void {
+    const n = boardsOf(inp.brokers);
+    const bars = barsOf(inp.heat);
+    for (let i = 0; i < n; i++) {
+      const x = 6 + i * 34;
+      const y = 8;
+      g.rect(x, y, 31, 22).fill(0x0b1020, 0.85).stroke({ width: 1, color: bars > 0 ? 0x4fa3e8 : 0x3a4258 });
+      if (bars === 0) {
+        g.rect(x + 4, y + 11, 23, 1).fill(0x7d8794, 0.8);
+        continue;
+      }
+      for (let k = 0; k < bars; k++) {
+        const ph = this.t * (1.2 + inp.heat * 0.6) + i * 1.7 + k * 0.9;
+        const up = Math.sin(ph * 0.7 + k) > 0;
+        const h = 3 + Math.round((0.5 + 0.5 * Math.abs(Math.sin(ph))) * Math.min(12, 5 + inp.heat * 3));
+        g.rect(x + 4 + k * 4, y + 19 - h, 3, h).fill(up ? 0x4ade80 : 0xff6b6b);
+      }
     }
   }
 

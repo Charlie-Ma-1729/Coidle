@@ -15,6 +15,8 @@ import {
   PriceEngineV2,
   SIGNALS,
   STOCK_GROUPS,
+  heatFromMove,
+  setMarketHeatProvider,
   buyQuote,
   dayOfGstep,
   dividendExemptRatio,
@@ -97,7 +99,30 @@ export class MarketService {
     private readonly now: () => number,
     private readonly clock: () => ServerClock,
     private readonly news: NewsEngine = POOL_NEWS,
-  ) {}
+  ) {
+    setMarketHeatProvider((day) => this.heatOfDay(day));
+  }
+
+  /** 8.1c：某個遊戲日全部標的「收盤對前收」的平均絕對漲跌幅 → 行情熱度；引擎起點之前或休市日回傳 null（由 shared 的備援接手） */
+  heatOfDay(day: number): number | null {
+    try {
+      const e = this.v2();
+      const i = e.dayIdx(day);
+      if (i < 0) return null;
+      let sum = 0;
+      let n = 0;
+      for (const g of STOCK_GROUPS) {
+        const c = e.candle(g.key, i);
+        const p = e.prevClose(g.key, i);
+        if (!c || !p || p <= 0) continue;
+        sum += Math.abs(c.close / p - 1);
+        n++;
+      }
+      return n === 0 ? null : heatFromMove(sum / n);
+    } catch {
+      return null;
+    }
+  }
 
   /** 設定商場收配息的出口（商場用公司資金持有股票時，配息入商場資金） */
   setGroupNamer(fn: (key: string) => string | null): void {
