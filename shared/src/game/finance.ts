@@ -181,6 +181,8 @@ export interface FinanceState {
   totalInterest: number;
   totalClaimed: number;
   nextId: number;
+  /** 最近一次逾期或進入重整的 tick（金融業開業門檻用；舊存檔沒有） */
+  troubleTick?: number;
 }
 
 export const SCORE_DEFAULT = 60;

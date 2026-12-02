@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import { FIN, type GState } from "@coidle/shared";
+import { BRANCH_W, MAX_BRANCH, layoutOf, snapshotOf, trafficOf, vaultLevel } from "./FinanceStage.sim";
+
+const gs = (branch: number, reserve = FIN.reserveBase): GState => ({
+  since: 0,
+  assets: { branch },
+  prices: { fee: 1 },
+  xp: {},
+  hist: [
+    { day: 1, revenue: 100, cost: 10, m: { cases: 10 } },
+    { day: 2, revenue: 200, cost: 10, m: { cases: 20 } },
+  ],
+  profit: 0,
+  deep: { finance: { reserve } },
+  last: { day: 2, revenue: 200, cost: 10, m: { cases: 20, demand: 30, util: 0.8 } },
+});
+const ctx = { day: 20_000, minute: 600, weather: "clear" as const };
+
+describe("金融業場景的純邏輯", () => {
+  it("snapshotOf 取出分行數、利用率、準備金水位與正規化走勢", () => {
+    const i = snapshotOf(gs(3, FIN.reserveBase * 2), ctx, false);
+    expect(i.branches).toBe(3);
+    expect(i.util).toBe(0.8);
+    expect(i.reserveRatio).toBeCloseTo(2, 6);
+    expect(i.trend).toEqual([{ cases: 0.5, rev: 0.5 }, { cases: 1, rev: 1 }]);
+    expect(snapshotOf({ ...gs(0), deep: undefined }, ctx, true).reserve).toBe(0); // 熱更新：沒有深度狀態不當掉
+  });
+  it("layoutOf 最多畫 6 間，超過的算在 extra；位置不重疊也不超出畫面", () => {
+    const { slots, extra } = layoutOf({ branches: 9 });
+    expect(slots).toHaveLength(MAX_BRANCH);
+    expect(extra).toBe(3);
+    for (let i = 1; i < slots.length; i++) expect(slots[i]!.x).toBeGreaterThanOrEqual(slots[i - 1]!.x + BRANCH_W);
+    expect(slots[slots.length - 1]!.x + BRANCH_W).toBeLessThanOrEqual(360);
+  });
+  it("trafficOf：沒分行沒排隊；需求超過辦理時排隊變長，有上限", () => {
+    expect(trafficOf({ branches: 0, demand: 50, cases: 0, util: 0 }).queue).toBe(0);
+    const a = trafficOf({ branches: 2, demand: 10, cases: 10, util: 1 });
+    const b = trafficOf({ branches: 2, demand: 60, cases: 10, util: 1 });
+    expect(b.queue).toBeGreaterThan(a.queue);
+    expect(trafficOf({ branches: 2, demand: 9999, cases: 0, util: 1 }).queue).toBeLessThanOrEqual(12);
+  });
+  it("vaultLevel 夾在 0–1", () => {
+    expect(vaultLevel(-1)).toBe(0);
+    expect(vaultLevel(0.75)).toBeCloseTo(0.5, 6);
+    expect(vaultLevel(9)).toBe(1);
+  });
+});

@@ -3,6 +3,8 @@ import {
   ALL_VENTURE_DEFS,
   EXTRA_MIN_LEVEL,
   EXTRA_PROFIT_MULT,
+  FIN,
+  finBizGateOf,
   MAX_INSTANCES,
   SPECS,
   baseKind,
@@ -236,6 +238,12 @@ function OpenNew({ s }: { s: PublicMallState }) {
           else if (n > 0) {
             const last = (s.ventures as Record<string, GState>)[have[have.length - 1]!];
             if (last && last.profit < def.cost * EXTRA_PROFIT_MULT) why = `上一間累計淨利要達 ${money(def.cost * EXTRA_PROFIT_MULT)}（現在 ${money(last.profit)}）`;
+          }
+          if (!why && def.kind === "finance") {
+            const gate = finBizGateOf(s);
+            if (gate.length > 0) why = gate.join("；");
+            else if (!groupMode(s)) why = "要資金分配制的集團（準備金鎖在事業帳上）";
+            else if ((s.group?.treasury ?? 0) + s.funds < cost + FIN.reserveBase) why = `資金不足（開辦費＋鎖定準備金 ${money(cost + FIN.reserveBase)}）`;
           }
           if (!why && s.funds < cost) why = "資金不足";
           return (

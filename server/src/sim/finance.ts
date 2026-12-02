@@ -83,6 +83,7 @@ function forceLeaseRound(s: MallState): number {
 function enterRestructure(s: MallState, reason: "overdue" | "emergency"): void {
   const f = financeOf(s);
   if (f.restructure) return;
+  f.troubleTick = s.tick;
   f.restructure = { since: s.tick, reason, forcedShops: [], nextRoundTick: s.tick + RESTRUCTURE_ROUND_DAYS * TICKS_PER_DAY };
   const text = reason === "emergency" ? "🏦 接受緊急授信，進入重整：擴建、升級與大額研發暫時凍結。" : "🏦 貸款連續逾期，進入重整：擴建、升級與大額研發暫時凍結。";
   addLog(s, "warn", text);
@@ -252,6 +253,7 @@ function loansDaily(s: MallState, f: FinanceState): void {
     if (paid < due.total) {
       loan.missedDays++;
       anyMissed = true;
+      f.troubleTick = s.tick;
       f.score = clamp(f.score - 4, 0, 100);
       if (loan.missedDays === 1 || loan.missedDays >= RESTRUCTURE_MISSED_DAYS) {
         const text = `🏦 「${PRODUCTS[loan.product].name}」本期沒繳足，還差 ${money(due.total - paid)}（連續 ${loan.missedDays} 期）。`;

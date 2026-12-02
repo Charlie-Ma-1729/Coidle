@@ -16,6 +16,8 @@ import {
   EXTRA_PROFIT_MULT,
   MAX_INSTANCES,
   groupMode,
+  FIN,
+  finBizGateOf,
   instanceCost,
   instanceKeys,
   instanceName,
@@ -87,6 +89,14 @@ export function foundVenture(s: MallState, kind: string, time: { day: number }, 
   const have = instanceKeys(s.ventures, def.kind);
   if (have.length > 0 && !spec) return `已經開辦「${def.name}」了`;
   const cost = instanceCost(def.cost, have.length);
+  // 金融業：門檻特別高，且要同時鎖定一筆準備金（不是開辦費、鎖在事業帳上）
+  const isFin = def.kind === "finance";
+  const reserve = isFin ? FIN.reserveBase : 0;
+  if (isFin) {
+    const why = finBizGateOf(s);
+    if (why.length > 0) return `金融業門檻還沒到：${why.join("；")}`;
+    if (!groupMode(s)) return "金融業要資金分配制的集團（準備金要鎖在事業帳上）";
+  }
   if (have.length > 0) {
     // 多開的門檻極高：商場 Lv.8、同類最近一間累計淨利達開辦費的 5 倍、開辦費 ×3／×9、最多 3 間
     if (have.length >= MAX_INSTANCES) return `「${def.name}」最多開 ${MAX_INSTANCES} 間`;
@@ -108,15 +118,16 @@ export function foundVenture(s: MallState, kind: string, time: { day: number }, 
   const mode = groupMode(s);
   const from = !mode ? "mall" : (opts.from ?? ((s.group.treasury ?? 0) >= cost ? "treasury" : "mall"));
   if (from !== "mall" && from !== "treasury") return "開辦費的出資方無效";
-  if ((balanceOf(s, from) ?? 0) < cost) return `${from === "treasury" ? "集團庫" : "商場"}資金不足（開辦費 ${money(cost)}）`;
-  if (mode) addTo(s, from, -cost);
+  if ((balanceOf(s, from) ?? 0) < cost + reserve) return `${from === "treasury" ? "集團庫" : "商場"}資金不足（開辦費 ${money(cost)}${reserve > 0 ? `＋鎖定準備金 ${money(reserve)}` : ""}）`;
+  if (mode) addTo(s, from, -(cost + reserve));
   else s.funds -= cost;
-  s.today.fixed += cost;
+  s.today.fixed += cost; // 準備金不是花掉：它原封不動進事業帳、鎖定，不算費用
   if (spec) {
     initGeneric(s, spec, key, time.day, cost);
-    const gv = (s.ventures as Record<string, { name?: string; cash?: number }>)[key]!;
+    const gv = (s.ventures as Record<string, { name?: string; cash?: number; deep?: Record<string, unknown> }>)[key]!;
     if (name) gv.name = name;
-    if (mode) gv.cash = 0;
+    if (mode) gv.cash = reserve;
+    if (isFin) gv.deep = { ...(gv.deep ?? {}), finance: { reserve, opened: time.day } };
     addLog(s, "build", `${def.icon} 集團開辦${have.length > 0 ? `第 ${have.length + 1} 間` : "新事業"}「${name ?? def.name}」！`);
     return null;
   }

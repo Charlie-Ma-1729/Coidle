@@ -1,0 +1,9 @@
+// finance（金融業）的深度模組：動作清單。規則在 deep/financeRules.ts；動作處理在 server/src/sim/deep/finance.ts。
+import type { DeepModule } from "./index";
+
+export const FINANCE_DEEP: DeepModule = {
+  kind: "finance",
+  actions: {
+    topUpReserve: { label: "追加準備金（從事業現金鎖進準備金）", scope: "fin" },
+  },
+};
