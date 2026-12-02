@@ -20,7 +20,8 @@ import {
 } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
-import { competeCoef } from "./siteDist";
+import { siteCompeteExposure } from "@coidle/shared";
+import { competeCoef, stationOfKey } from "./siteDist";
 import type { WorldService } from "./world";
 
 // 商戰搶客：對任何商場（含 NPC）辦一場針對某類客人的促銷。
@@ -122,7 +123,7 @@ export class CompeteService {
     // 距離係數（7.5e）：只縮放效果幅度（同站 1、遠距離 0.1），沒有位置時 c＝1、與以前相同
     const c = competeCoef(this.repo, `m:${mallId}`, targetKey);
     const selfMult = 1 + (COMPETE_SELF_MULT - 1) * c;
-    const hitMult = 1 - (1 - COMPETE_TARGET_MULT) * c;
+    const hitMult = 1 - (1 - COMPETE_TARGET_MULT) * c * siteCompeteExposure(stationOfKey(this.repo, targetKey));
     this.repo.addMail(mallId, "poach_gain", { persona, mult: selfMult, ticks: COMPETE_TICKS, who: target.name }, t, t, atTick);
     // 真人商場被搶的一方受到有界的損失
     const targetId = keyToId(targetKey);
@@ -165,7 +166,7 @@ export class CompeteService {
     const t = this.now();
     this.repo.addAttack(t, npcNumericId(npc.key.slice(2)), target.key, persona);
     const at = Math.max(t, opts.deliverAt ?? t);
-    const hitMult = 1 - (1 - COMPETE_TARGET_MULT) * competeCoef(this.repo, npc.key, target.key);
+    const hitMult = 1 - (1 - COMPETE_TARGET_MULT) * competeCoef(this.repo, npc.key, target.key) * siteCompeteExposure(stationOfKey(this.repo, target.key));
     this.repo.addMail(targetId, "poach_hit", { persona, mult: hitMult, ticks: COMPETE_TICKS, who: npc.name, key: publicKey(npc.key) }, t, at, this.repo.serverTick(at));
     if (at <= t) this.host.deliver(targetId);
   }

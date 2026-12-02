@@ -24,7 +24,7 @@ export interface MallSite {
 
 /** 分級：容量（名額）、客流基數、地租係數、地價基準倍率。起始值，7.5k 用 sitesweep 調 */
 export const SITE_TIER: Record<StationTier, { capacity: number; traffic: number; rent: number }> = {
-  xl: { capacity: 5, traffic: 1.25, rent: 1.6 },
+  xl: { capacity: 5, traffic: 1.25, rent: 1.9 },
   l: { capacity: 4, traffic: 1.05, rent: 1.3 },
   m: { capacity: 2, traffic: 0.9, rent: 1.0 },
   s: { capacity: 1, traffic: 0.7, rent: 0.75 },
@@ -41,6 +41,11 @@ export const SITE_MIX: Record<StationType, Record<PersonaId, number>> = {
   campus: { tourist: 0.5, local: 1.0, commuter: 0.9, family: 0.5, student: 2.2, couple: 1.2 },
 };
 
+/** 被搶客時的曝險倍率（乘在 poach_hit 的損失幅度上）：大站人多嘴雜、對手環伺，被針對時損失更大；小站相對安全 */
+export const SITE_COMPETE_EXPOSURE: Record<StationTier, number> = { xl: 1.5, l: 1.25, m: 1, s: 0.85 };
+/** 無位置＝1 */
+export const siteCompeteExposure = (st?: Station): number => (st ? SITE_COMPETE_EXPOSURE[st.tier] : 1);
+
 /** 站間距離四級 */
 export type SiteDistance = "same" | "metro" | "zone" | "far";
 /** 搶客／聯名加成／貿易運費 的距離係數（見 docs/mall-site.md §8） */
@@ -54,7 +59,7 @@ export const SITE_DIST = {
 /** 搬遷與地租起始值 */
 export const SITE = {
   /** 同站擁擠：每多一座同站商場，地租 +8% */
-  crowdRent: 0.08,
+  crowdRent: 0.12,
   /** 搬遷：估值 15% 與近期 100 日利潤取大者（7.5k：避免搬到最佳站的回收期 < 100 日；最差搬最好的回收期約 110–170 日）＋停業 3 遊戲日＋口碑 ×0.5＋冷卻 30 遊戲日 */
   move: { valuePct: 0.15, profitDays: 100, closedDays: 3, goodwillKeep: 0.5, cooldownDays: 30 },
   /** 自有地買價＝24 個月租金（以 Lv5 規模計，避免低等級時買到便宜貨）；賣回退 70%，其餘離開遊戲 */
