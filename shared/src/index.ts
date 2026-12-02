@@ -29,6 +29,7 @@ export * from "./game/promotions";
 export * from "./game/supply";
 export * from "./game/supplyShock";
 export * from "./game/rivals";
+export * from "./game/nearbyEvent";
 export * from "./game/workshop";
 export * from "./game/workshopPlay";
 export * from "./game/workshopMid";

@@ -1,7 +1,7 @@
 // 附近的對手（2026-12 重新設計）：依「實際距離」取最近的幾座真實商場（真人與世界商場一視同仁，不標類型），
 // 不看縣界，所以沒有同站、同縣也找得到。每座標出距離、站型、客群重疊與搶客效力，按鈕直接去名錄出手。
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, PERSONA_BY_ID, SITE_DIST, STATION_TIER_NAME, STATION_TYPE_NAME, mixOverlap, nearestMalls, siteDistance, siteMix, stationById, type DirectoryEntry, type PersonaId } from "@coidle/shared";
+import { GEO_PREF_BY_ID, NEARBY_EVENT, NEARBY_EVENTS, type NearbyEventKind, PERSONA_BY_ID, SITE_DIST, STATION_TIER_NAME, STATION_TYPE_NAME, mixOverlap, nearestMalls, siteDistance, siteMix, stationById, type DirectoryEntry, type PersonaId } from "@coidle/shared";
 import { api, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { mallId, sitePickerOpen, state, worldFocus, worldTabRequest } from "../store";
@@ -50,6 +50,9 @@ export function NearbyMalls() {
             const st = stationById(e.station);
             const near = st ? siteDistance(mine, st) : "far";
             const ov = st ? overlapText(mixOverlap(siteMix(mine), siteMix(st))) : null;
+            const ev = view.events?.[e.key];
+            const evDef = ev && ev.until > Date.now() ? NEARBY_EVENTS[ev.kind as NearbyEventKind] : undefined;
+            const evHours = ev ? Math.max(1, Math.ceil((ev.until - Date.now()) / 3_600_000)) : 0;
             const shielded = (view.shields[e.key] ?? 0) > Date.now();
             const mix = st ? siteMix(st) : null;
             const strong = mix ? (Object.keys(mix) as PersonaId[]).sort((a, b) => mix[b] - mix[a]).slice(0, 2) : [];
@@ -57,7 +60,12 @@ export function NearbyMalls() {
               <div class="rival" key={e.key} data-testid="nearby-row">
                 <div class="row between" style={{ gap: "8px" }}>
                   <div>
-                    <b>{e.name}</b> <Chip tone={km === 0 ? "red" : km < 30 ? "amber" : "dim"}>{kmText(km)}</Chip> {shielded && <Chip tone="dim">🛡 保護中</Chip>}
+                    <b>{e.name}</b> <Chip tone={km === 0 ? "red" : km < 30 ? "amber" : "dim"}>{kmText(km)}</Chip> {shielded && <Chip tone="dim">🛡 保護中</Chip>}{" "}
+                    {evDef && (
+                      <Chip tone="red">
+                        {evDef.icon} 辦{evDef.name}・還有 {evHours} 小時
+                      </Chip>
+                    )}
                     <div class="small dim">
                       {st ? `${st.name}站・${GEO_PREF_BY_ID[st.pref].short}・${STATION_TIER_NAME[st.tier]}站／${STATION_TYPE_NAME[st.type]}` : ""}
                       {e.group ? `・${e.group}` : ""}
@@ -80,6 +88,7 @@ export function NearbyMalls() {
               </div>
             );
           })}
+          <p class="small dim">附近的商場辦活動時（標示在名稱旁），會吸走你一小部分客人，最多約 {Math.round(NEARBY_EVENT.maxCut * 100)}%、暫時的；越近影響越大，太遠不受影響。</p>
           <p class="small dim">想看全部商場、或對某一間出手，點「商戰・聯名」會帶你到名錄並展開它。</p>
         </div>
       )}

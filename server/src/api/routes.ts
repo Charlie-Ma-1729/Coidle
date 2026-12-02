@@ -681,7 +681,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   // ── 跨商場世界：全服公開的商場名錄（真人商場＋NPC 商場）、排行榜與賽季。只有公開欄位。
   app.get("/api/world", async (req) => {
     requireUser(req, repo, now());
-    return service.world.view();
+    return { ...service.world.view(), events: service.nearby.publicActive() };
   });
 
   // ── 聯名協議（跨商場合作）：只有該商場的成員能操作

@@ -1,4 +1,4 @@
-import { ALLIANCE_MAX_ACTIVE, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, type MallState, type ShockKind } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, NEARBY_EVENTS, nearbyEventMult, type NearbyEventKind, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, type MallState, type ShockKind } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
@@ -104,6 +104,21 @@ export function applyMail(s: MallState, mail: Mail): void {
       const who = str(p.who, 30) || "對面的商場";
       const from = hit && /^m:\d{1,9}$/.test(str(p.key, 12)) ? str(p.key, 12) : undefined; // 對方的名錄 key：只收真人商場的格式
       notice(s, hit ? `「${who}」辦了針對特定客群的促銷，把我們一部分客人搶走了（暫時的）。` : `針對「${who}」的搶客促銷上線，這一類客人往我們這邊靠過來了。`, hit && from ? { from, persona } : undefined);
+      break;
+    }
+    // 附近的商場辦活動：依距離係數吸走一小部分客人（暫時的）；影響期間不疊加
+    case "nearby_event": {
+      const kind = str(p.kind, 20) as NearbyEventKind;
+      const def = NEARBY_EVENTS[kind];
+      if (!def) break;
+      if ((s.world.nearbyUntil ?? 0) > s.tick) break;
+      const c = num(p.c, 0, 1);
+      if (c <= 0) break;
+      const effects = (Object.keys(def.weight) as (keyof typeof def.weight)[]).map((persona) => ({ t: "traffic" as const, persona: persona as never, mult: nearbyEventMult(kind, persona as never, c), ticks: def.ticks }));
+      const rng = createRng(hash32(s.seed ^ 0x6e3a, s.tick));
+      applyEffects(s, effects, rng);
+      s.world.nearbyUntil = s.tick + def.ticks;
+      notice(s, `附近的「${str(p.who, 30) || "商場"}」辦起了${def.icon}${def.name}，一部分客人被吸過去了（暫時的）。`);
       break;
     }
     // 其他玩家集團對同一份標案投了標（D3 互搶）：記下它的評分，開標時一起比；撤標就移除

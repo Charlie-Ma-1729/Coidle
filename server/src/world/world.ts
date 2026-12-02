@@ -33,6 +33,8 @@ export interface WorldView {
   history: SeasonResult[];
   /** 暫時受保護、不能被搶客的商場 → 保護到什麼時候 */
   shields: Record<string, number>;
+  /** 正在辦活動的商場（對外代號）→ 活動種類與結束時間（真實毫秒）；由附近商場活動服務填入 */
+  events?: Record<string, { kind: string; until: number }>;
 }
 
 export class WorldService {

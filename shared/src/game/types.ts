@@ -878,6 +878,8 @@ export interface WorldState {
   alliances: { id: number; partner: string; endTick: number; /** 距離加成倍率（7.5e；沒有＝1） */ boost?: number }[];
   /** 其他玩家集團對同一份標案的投標通知（D3 互搶；開標時一起比分）。key＝標案編號 */
   tenderRivals?: Record<string, PlayerRival[]>;
+  /** 附近商場活動的影響到這個 tick 為止（期間不疊加新的；舊存檔沒有） */
+  nearbyUntil?: number;
 }
 
 /** 大型設施：units＝已蓋好的單位（層、廳…）；building＝正在蓋的下一個單位 */

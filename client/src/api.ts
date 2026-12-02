@@ -135,6 +135,7 @@ export interface WorldView {
   entries: DirectoryEntry[];
   history: SeasonResult[];
   shields: Record<string, number>;
+  events?: Record<string, { kind: string; until: number }>;
 }
 
 export interface AllianceView {

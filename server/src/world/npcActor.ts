@@ -1,10 +1,11 @@
-import { NPC_BY_ID, PERSONAS, relationAcceptMod, afterFee, categoryHasStock, CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, internalKey, npcAcceptsAlliance, npcIdFromNumeric, npcNumericId, publicKey, type DirectoryEntry, type MallState } from "@coidle/shared";
+import { NEARBY_EVENT, NEARBY_EVENTS, type NearbyEventKind, NPC_BY_ID, PERSONAS, relationAcceptMod, afterFee, categoryHasStock, CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, internalKey, npcAcceptsAlliance, npcIdFromNumeric, npcNumericId, publicKey, type DirectoryEntry, type MallState } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 import { createRng, hash32, type Rng } from "../sim/rng";
 import type { AllianceService } from "./alliances";
 import type { CompeteService } from "./compete";
 import type { WorldService } from "./world";
+import type { NearbyEventService } from "./nearbyEvents";
 
 // NPC 商場的自動出手。NPC 是名錄裡的商場，所以做的事和玩家一樣、守一樣的規則：
 // 搶客（對方可以反擊）、邀請聯名、辦聯名活動、對缺貨的商場送貨救援、結束舊協議，
@@ -20,7 +21,7 @@ export const NPC_RETALIATE_P = 0.15;
 /** 玩家邀請 NPC 聯名時，NPC 在條件符合的情況下答應的機率 */
 export const NPC_ACCEPT_P = 0.85;
 
-export type NpcActionKind = "poach" | "propose" | "joint" | "rescue" | "end" | "respond" | "retaliate";
+export type NpcActionKind = "poach" | "propose" | "joint" | "rescue" | "end" | "respond" | "retaliate" | "event";
 
 export interface NpcActorHost {
   /** 把商場推進到現在並回傳狀態（唯讀） */
@@ -58,6 +59,8 @@ export class NpcActor {
   onAction: ((e: NpcActionLog) => void) | null = null;
   /** 兩個對象（內部 key）之間的關係值；沒接就當 50 */
   relationOf: ((a: string, b: string) => number) | null = null;
+  /** 附近商場活動服務（沒接就不辦活動） */
+  nearby: NearbyEventService | null = null;
 
   constructor(
     private readonly repo: Repo,
@@ -158,6 +161,21 @@ export class NpcActor {
       const p = NPC_BASE_P * pressure * this.world.npc.activity() * (this.world.npc.overrides()[id]?.activity ?? 1);
       if (p <= 0) continue;
       const rng = createRng(hash32(strHash(id), bucket));
+      // 辦活動：附近的商場會被吸走一些客人（和一般出手分開擲骰）
+      if (this.nearby) {
+        const evRng = createRng(hash32(strHash(id) ^ 0xe7e7, bucket));
+        const pe = NEARBY_EVENT.npcP * this.world.npc.activity() * (this.world.npc.overrides()[id]?.activity ?? 1);
+        if (evRng.chance(Math.min(1, pe))) {
+          const kinds = Object.keys(NEARBY_EVENTS) as NearbyEventKind[];
+          const kind = kinds[evRng.int(0, kinds.length - 1)]!;
+          try {
+            const n = this.nearby.hold(npc.key, npc.name, kind);
+            if (n > 0) this.log(id, "event", npc.key, `辦${NEARBY_EVENTS[kind].name}，波及 ${n} 座商場`, false);
+          } catch (e) {
+            console.error("npc nearby event failed", e);
+          }
+        }
+      }
       if (!rng.chance(Math.min(1, p))) continue;
       this.autoAct(npc, rng);
     }
