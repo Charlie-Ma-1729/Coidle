@@ -173,6 +173,7 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
 
   // 法律糾紛：每一件都是要你決定的大事（逾期會依處理偏好自動應對）
   for (const c of s.legal?.cases ?? []) {
+    if (c.pending) continue; // 手續進行中：等結果就好，沒有要決定的事
     const def = LEGAL_KINDS[c.kind];
     add({
       id: `legal:${c.uid}`,

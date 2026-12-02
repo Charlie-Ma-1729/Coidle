@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { RELATED_BLOCK_TEXT, RELATED_TAIL_MS, SEASON_MS, STARTER_QUESTS, WORLD_EPOCH_MS, type MallState } from "@coidle/shared";
+import { RELATED_BLOCK_TEXT, RELATED_TAIL_MS, coopMult, SEASON_MS, STARTER_QUESTS, WORLD_EPOCH_MS, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -84,6 +84,16 @@ describe("related malls cannot deal with each other", () => {
     expect(mine.json().related).toEqual([`m:${w.A2}`]);
     const theirs = await a.app.inject({ method: "GET", url: `/api/malls/${w.C}/world/alliances`, headers: { cookie: w.carol.cookie } });
     expect(theirs.json().related).toEqual([]);
+  });
+
+  it("related malls cooperate by default: each gets a traffic bonus recorded in its state", async () => {
+    const a = make();
+    const w = await world(a);
+    a.service.tickAll();
+    expect(a.service.sync(w.A).world.affiliates ?? 0).toBe(1); // 甲一號與甲二號同一位經營者
+    expect(a.service.sync(w.A2).world.affiliates ?? 0).toBe(1);
+    expect(a.service.sync(w.C).world.affiliates ?? 0).toBe(0);
+    expect(coopMult(a.service.sync(w.A))).toBeGreaterThan(coopMult(a.service.sync(w.C)));
   });
 
   it("ends existing alliances the moment two allied malls gain a common operator", async () => {

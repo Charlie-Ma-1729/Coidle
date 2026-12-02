@@ -77,7 +77,7 @@ import { reitDaily } from "./reit";
 import { patrolDaily } from "./patrol";
 import { deliveryTerms, pickAlternative, quoteOrder, quoteWith, recordOrder, suppliersTick, warnSupplyTrouble, type Quote } from "./suppliers";
 import { buildReport } from "./report";
-import { applyTenantToShop, leasingDaily } from "./leasing";
+import { applyTenantToShop, leasingDaily, leasingTick } from "./leasing";
 import { metaDaily } from "./meta";
 import { dailyOverhead, dailyWages, taxDaily } from "./tax";
 import { techAutoInspection, techDaily, techTick } from "./tech";
@@ -139,6 +139,7 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
   resolveDeadlines(s, rng);
   resolveInboxDeadlines(s);
   resolveLegalDeadlines(s); // 法律糾紛逾期沒處理：依處理偏好自動應對
+  leasingTick(s); // 招商：邀約回音與新品牌隨時可能上門
   workshopTick(s, rng);
   techTick(s);
   runDueInspections(s);

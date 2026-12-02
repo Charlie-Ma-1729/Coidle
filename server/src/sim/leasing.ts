@@ -308,6 +308,54 @@ function tenantSelfUpgrade(s: MallState, shop: Shop, t: Tenant): void {
   logLease(s, `「${t.brand}」客人多到忙不過來，自己出錢翻新擴編（Lv.${shop.level}→Lv.${shop.level + 1}），每日租金 ${money(before)}→${money(t.rent)}。`);
 }
 
+/** 邀約最快多久後可能有回音（遊戲 tick）；之後每個 tick 有固定機率回覆，最晚 INVITE_DELAY 一定回覆 */
+export const INVITE_MIN_DELAY = Math.round(0.2 * TICKS_PER_DAY);
+export const INVITE_TICK_CHANCE = 0.012;
+
+/** 處理回音：到期（或 early 抽中）的邀約變成候選品牌；沒有空店面或找不到品牌就退洽談費 */
+function resolveInvites(s: MallState, early: boolean): void {
+  const L = s.leasing;
+  if (!L.invites || L.invites.length === 0) return;
+  for (const iv of L.invites.slice()) {
+    if (iv.readyTick > s.tick) {
+      if (!early || s.tick < iv.createdTick + INVITE_MIN_DELAY) continue;
+      if (createRng(hash32(s.seed ^ 0x3c11, s.tick + iv.id.length * 977)).next() >= INVITE_TICK_CHANCE) continue;
+    }
+    L.invites = L.invites.filter((x) => x.id !== iv.id);
+    const c = makeCandidate(s, createRng(hash32(s.seed ^ 0x7a31, s.tick + iv.id.length * 131)), iv.category, iv.span ?? 1);
+    const name = CATEGORY_BY_ID[iv.category]?.name ?? "";
+    if (c) {
+      L.candidates.push(c);
+      logLease(s, `收到邀約的回音：「${c.brand}」（${name}）想進駐，來洽談了。`);
+    } else {
+      s.funds += iv.fee;
+      s.today.repairs -= iv.fee;
+      logLease(s, `${name}的邀約沒有品牌回覆（店面已滿或品牌用完），洽談費 ${money(iv.fee)} 已退回。`);
+    }
+  }
+}
+
+/** 被動上門的新品牌：到了 nextAt 就來，不必等日結算 */
+function passiveArrival(s: MallState, rng: ReturnType<typeof createRng>): void {
+  const L = s.leasing;
+  if (s.tick < L.nextAt || !passiveLeaseEnabled(s)) return;
+  L.nextAt = s.tick + Math.round(TICKS_PER_DAY * (0.8 + rng.next() * 1.6));
+  if (L.candidates.length < CANDIDATE_MAX) {
+    const c = makeCandidate(s, rng);
+    if (c) {
+      L.candidates.push(c);
+      logLease(s, `新品牌「${c.brand}」（${CATEGORY_BY_ID[c.category]?.name}）想進駐，來洽談了。`);
+    }
+  }
+}
+
+/** 每個 tick 呼叫：邀約的回音與新品牌隨時可能出現，不必等到日結算或期限最後一刻 */
+export function leasingTick(s: MallState): void {
+  if (!leaseEnabled(s)) return;
+  resolveInvites(s, true);
+  if (s.tick >= s.leasing.nextAt) passiveArrival(s, createRng(hash32(s.seed ^ 0x51d8, s.tick)));
+}
+
 /** 日結算（要在各店的當日統計重置之前呼叫） */
 export function leasingDaily(s: MallState): void {
   if (!leaseEnabled(s)) return;
@@ -315,34 +363,9 @@ export function leasingDaily(s: MallState): void {
   const L = s.leasing;
   L.candidates = L.candidates.filter((c) => c.expireTick > s.tick);
 
-  // 主動邀約：到時間品牌回覆；沒有空店面或找不到品牌就退洽談費
-  if (L.invites && L.invites.length > 0) {
-    for (const iv of L.invites.slice()) {
-      if (iv.readyTick > s.tick) continue;
-      L.invites = L.invites.filter((x) => x.id !== iv.id);
-      const c = makeCandidate(s, createRng(hash32(s.seed ^ 0x7a31, s.tick + iv.id.length * 131)), iv.category, iv.span ?? 1);
-      const name = CATEGORY_BY_ID[iv.category]?.name ?? "";
-      if (c) {
-        L.candidates.push(c);
-        logLease(s, `收到邀約的回音：「${c.brand}」（${name}）想進駐，來洽談了。`);
-      } else {
-        s.funds += iv.fee;
-        s.today.repairs -= iv.fee;
-        logLease(s, `${name}的邀約沒有品牌回覆（店面已滿或品牌用完），洽談費 ${money(iv.fee)} 已退回。`);
-      }
-    }
-  }
-
-  if (s.tick >= L.nextAt && passiveLeaseEnabled(s)) {
-    L.nextAt = s.tick + Math.round(TICKS_PER_DAY * (0.8 + rng.next() * 1.6));
-    if (L.candidates.length < CANDIDATE_MAX) {
-      const c = makeCandidate(s, rng);
-      if (c) {
-        L.candidates.push(c);
-        logLease(s, `新品牌「${c.brand}」（${CATEGORY_BY_ID[c.category]?.name}）想進駐，來洽談了。`);
-      }
-    }
-  }
+  // 主動邀約：最晚到期限一定回覆（平常每個 tick 就有機率提早回覆，見 leasingTick）
+  resolveInvites(s, false);
+  passiveArrival(s, rng);
 
   let fameIdx = 0;
   for (const shop of s.shops.slice()) {

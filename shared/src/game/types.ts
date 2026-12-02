@@ -420,6 +420,8 @@ export interface LawsuitCase {
   tone: ComplaintTone | null;
   /** 經過（給玩家看的時間軸） */
   history: { tick: number; text: string }[];
+  /** 已選好處理方式、手續進行中：到 dueTick 才有結果，期間不能再操作（沒有＝等玩家決定；舊存檔沒有） */
+  pending?: { optionId: string | null; dueTick: number };
 }
 
 export interface ClosedCase {
@@ -885,6 +887,8 @@ export interface WorldState {
   tenderRivals?: Record<string, PlayerRival[]>;
   /** 附近商場活動的影響到這個 tick 為止（期間不疊加新的；舊存檔沒有） */
   nearbyUntil?: number;
+  /** 關係企業（共同經營者）的座數：預設互相導流（見 coop.ts AFFILIATE_BONUS）；由伺服器寄信更新，沒有＝0 */
+  affiliates?: number;
 }
 
 /** 大型設施：units＝已蓋好的單位（層、廳…）；building＝正在蓋的下一個單位 */

@@ -186,6 +186,15 @@ export function applyMail(s: MallState, mail: Mail): void {
       if (had) notice(s, str(p.text, 80) || `和「${had.partner}」的聯名協議結束了。`);
       break;
     }
+    // 關係企業座數（預設合作導流）：只是狀態旗標，沒有期限；數量變動才由伺服器寄來
+    case "affiliate_set": {
+      const n = Math.round(num(p.count, 0, 50));
+      const was = s.world.affiliates ?? 0;
+      if (n === was) break;
+      s.world.affiliates = n;
+      if (n > was) notice(s, "你和另一座商場有共同的經營者，成為關係企業：預設互相導流、不會搶客，客流小幅增加。");
+      break;
+    }
     case "joint_promo": {
       const partner = str(p.partner, 30) || "友好商場";
       const rng = createRng(hash32(s.seed ^ 0x701a, s.tick));

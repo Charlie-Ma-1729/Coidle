@@ -187,19 +187,50 @@ describe("opening cases", () => {
   });
 });
 
+/** 送出處理方式，再讓時間走到手續跑完（法律程序需要時間，見 resolveLegal） */
+function act(s: ReturnType<typeof mall>, uid: string, opt: string | null) {
+  const r = resolveLegal(s, uid, opt);
+  const c = legalOf(s).cases.find((x) => x.uid === uid);
+  if (r.ok && c?.pending) {
+    s.tick = Math.max(s.tick, c.pending.dueTick);
+    resolveLegalDeadlines(s);
+  }
+  return r;
+}
+
 describe("resolving cases", () => {
   it("settling at the demand stage pays 80% quietly and closes the case without a reputation hit", () => {
     const s = mall();
     const c = open(s);
     const funds = s.funds;
     const local = s.localRep;
-    const r = resolveLegal(s, c.uid, "settle");
+    const r = act(s, c.uid, "settle");
     expect(r.ok).toBe(true);
     expect(funds - s.funds).toBe(Math.round(c.claim * 0.8));
     expect(s.localRep).toBe(local);
     expect(legalOf(s).cases.length).toBe(0);
     expect(legalOf(s).closed[0]).toMatchObject({ outcome: "settled", paid: Math.round(c.claim * 0.8) });
     expect(s.today.legalCost).toBe(Math.round(c.claim * 0.8));
+  });
+
+  it("legal procedures take time: the chosen option is pending, blocks further action, and only resolves when the days pass", () => {
+    const s = mall();
+    const c = open(s);
+    const funds = s.funds;
+    const r = resolveLegal(s, c.uid, "settle");
+    expect(r.ok).toBe(true);
+    expect(c.pending?.dueTick).toBeGreaterThan(s.tick);
+    expect(funds - s.funds).toBe(0); // 結果出來才付錢
+    expect(legalOf(s).cases.length).toBe(1);
+    const again = resolveLegal(s, c.uid, "refuse");
+    expect(again.ok).toBe(false);
+    s.tick = c.pending!.dueTick - 1;
+    resolveLegalDeadlines(s);
+    expect(legalOf(s).cases.length).toBe(1); // 還沒到
+    s.tick = c.pending!.dueTick;
+    resolveLegalDeadlines(s);
+    expect(legalOf(s).cases.length).toBe(0);
+    expect(funds - s.funds).toBe(Math.round(c.claim * 0.8));
   });
 
   it("insurance covers part of the settlement but never the lawyer's fee", () => {
@@ -211,7 +242,7 @@ describe("resolving cases", () => {
     expect(c.insured).toBe(2);
     const gross = Math.round(c.claim * 0.8);
     const funds = s.funds;
-    resolveLegal(s, c.uid, "settle");
+    act(s, c.uid, "settle");
     expect(funds - s.funds).toBe(gross - Math.round(insurancePayout(2, gross)));
     expect(legalOf(s).totalInsured).toBeGreaterThan(0);
   });
@@ -223,12 +254,12 @@ describe("resolving cases", () => {
       const c = open(s, "food_poison", seed);
       c.evidence = 10; // 證據很弱，協商幾乎不會成功
       const f0 = s.funds;
-      resolveLegal(s, c.uid, "lawyer");
+      act(s, c.uid, "lawyer");
       if ((c.stage as string) !== "mediation") continue;
       expect(c.lawyer).toBe(true);
       expect(f0 - s.funds).toBe(lawyerFee(c.claim));
       const f1 = s.funds;
-      resolveLegal(s, c.uid, "lawyer");
+      act(s, c.uid, "lawyer");
       if ((c.stage as string) !== "trial") continue;
       expect(f1 - s.funds).toBe(0); // 已委任，不再收律師費
       return;
@@ -240,10 +271,10 @@ describe("resolving cases", () => {
     const s = mall();
     const c = open(s);
     c.claim = 400_000;
-    resolveLegal(s, c.uid, "refuse");
+    act(s, c.uid, "refuse");
     expect(c.stage).toBe("mediation");
     const funds = s.funds;
-    resolveLegal(s, c.uid, "skip");
+    act(s, c.uid, "skip");
     expect(c.stage).toBe("trial");
     expect(funds - s.funds).toBe(MEDIATION_NOSHOW_FINE);
     expect(c.deadlineTick - c.stageTick).toBe(3 * TICKS_PER_DAY); // 少額訴訟
@@ -259,7 +290,7 @@ describe("resolving cases", () => {
       c.evidence = 40;
       const local = s.localRep;
       const before = s.inspections.nextAt.hygiene!;
-      const r = resolveLegal(s, c.uid, "contest");
+      const r = act(s, c.uid, "contest");
       expect(r.ok).toBe(true);
       const out = legalOf(s).closed[0]!;
       seen.add(out.outcome);
@@ -284,7 +315,7 @@ describe("resolving cases", () => {
         c.stage = "trial";
         c.evidence = evidence;
         c.lawyer = lawyer;
-        resolveLegal(s, c.uid, "contest");
+        act(s, c.uid, "contest");
         if (legalOf(s).closed[0]!.outcome === "dismissed") n++;
       }
       return n;
@@ -299,8 +330,8 @@ describe("resolving cases", () => {
     const cb = open(b, "food_poison", 7);
     b.tick += 100;
     expect(cb.claim).toBe(ca.claim);
-    resolveLegal(a, ca.uid, "negotiate");
-    resolveLegal(b, cb.uid, "negotiate");
+    act(a, ca.uid, "negotiate");
+    act(b, cb.uid, "negotiate");
     expect(legalOf(a).closed.length).toBe(legalOf(b).closed.length);
     expect(a.legal!.cases.map((x) => x.stage)).toEqual(b.legal!.cases.map((x) => x.stage));
   });
@@ -311,6 +342,9 @@ describe("resolving cases", () => {
     const c = open(s);
     s.tick = c.deadlineTick;
     resolveLegalDeadlines(s);
+    expect(legalOf(s).cases.length).toBe(1); // 逾期只是自動送出，手續還要跑
+    s.tick = c.pending!.dueTick;
+    resolveLegalDeadlines(s);
     expect(legalOf(s).cases.length).toBe(0); // soft＝直接示談
     expect(legalOf(s).closed[0]!.outcome).toBe("settled");
 
@@ -320,6 +354,8 @@ describe("resolving cases", () => {
     t.funds = 0;
     t.tick = d.deadlineTick;
     resolveLegalDeadlines(t);
+    t.tick = d.pending!.dueTick;
+    resolveLegalDeadlines(t);
     expect(t.legal!.cases.length + t.legal!.closed.length).toBe(1); // 沒錢示談，改走不花錢的路
     expect(t.legal!.cases[0]?.stage ?? "closed").not.toBe("demand");
 
@@ -327,6 +363,8 @@ describe("resolving cases", () => {
     u.guestPrefs.complaintStance = "firm";
     const e = open(u, "food_poison", 3);
     u.tick = e.deadlineTick;
+    resolveLegalDeadlines(u);
+    u.tick = e.pending!.dueTick;
     resolveLegalDeadlines(u);
     expect(u.legal!.cases[0]!.stage).toBe("mediation"); // firm＝拒絕，直接進調停
   });

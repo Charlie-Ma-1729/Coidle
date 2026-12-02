@@ -737,6 +737,19 @@ export class MallService {
     return this.repo.relatedMalls(mallId, this.now() - RELATED_TAIL_MS);
   }
 
+  /** 關係企業預設合作導流：座數（不含 sandbox）和商場狀態裡記的不同，就寄一封信更新（離開滿 28 天自然會減少） */
+  private syncAffiliates(ids: number[]): void {
+    const t = this.now();
+    for (const id of ids) {
+      if (this.repo.isSandbox(id)) continue;
+      const n = this.relatedMalls(id).filter((o) => !this.repo.isSandbox(o)).length;
+      const have = this.sync(id).world.affiliates ?? 0;
+      if (n === have) continue;
+      this.repo.addMail(id, "affiliate_set", { count: n }, t, t);
+      this.sync(id);
+    }
+  }
+
   /** 商場多了一位經營者之後：和它變成關係企業的商場，既有的聯名協議一律結束 */
   private afterMemberAdded(mallId: number): void {
     this.alliances.endRelated(mallId);
@@ -2713,6 +2726,11 @@ export class MallService {
       }
     };
     run();
+    try {
+      this.syncAffiliates(ids);
+    } catch (e) {
+      console.error("affiliate sync failed", e);
+    }
     try {
       // 賽季結算要用剛更新過的名錄；有發出獎勵就立刻讓各商場收下
       if (this.world.settleSeasons().length > 0) run();

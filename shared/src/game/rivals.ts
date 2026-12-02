@@ -1,5 +1,5 @@
 import { PERSONA_BY_ID, PERSONA_IDS } from "./data";
-import { ALLIANCE_BONUS, COOP_BONUS_CAP, allianceStrength } from "./coop";
+import { ALLIANCE_BONUS, COOP_BONUS_CAP, affiliateBonus, allianceStrength } from "./coop";
 import type { MallState, PersonaId } from "./types";
 
 // 商場的綜合吸引力與聯名協議導客加成。
@@ -20,6 +20,6 @@ export function playerScore(s: PlayerView): number {
 }
 
 /** 跨商場聯名協議帶來的客流倍率（有上限）；沒有協議＝1 */
-export function coopMult(s: Parameters<typeof allianceStrength>[0]): number {
-  return 1 + Math.min(COOP_BONUS_CAP, allianceStrength(s) * ALLIANCE_BONUS);
+export function coopMult(s: Parameters<typeof allianceStrength>[0] & Parameters<typeof affiliateBonus>[0]): number {
+  return 1 + Math.min(COOP_BONUS_CAP, allianceStrength(s) * ALLIANCE_BONUS) + affiliateBonus(s);
 }

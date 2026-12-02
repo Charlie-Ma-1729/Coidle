@@ -42,13 +42,14 @@ function CaseCard({ s, c }: { s: PublicMallState; c: LawsuitCase }) {
   const def = LEGAL_KINDS[c.kind];
   const opts = legalOptions(c);
   const fallback = opts.find((o) => o.id === defaultLegalOption(c.stage, s.guestPrefs.complaintStance));
+  const waiting = c.pending ? opts.find((o) => o.id === (c.pending!.optionId ?? fallback?.id)) : undefined;
   return (
     <div class="alert red">
       <div class="row between">
         <h4>
           {def.icon} {c.shopName}・{def.label}
         </h4>
-        <span class="small dim">{gameDeadline(c.deadlineTick, s.tick)} 前回應</span>
+        <span class="small dim">{c.pending ? `${gameDeadline(c.pending.dueTick, s.tick)} 有結果` : `${gameDeadline(c.deadlineTick, s.tick)} 前回應`}</span>
       </div>
       <div class="row small" style={{ gap: "6px", flexWrap: "wrap" }}>
         <span class="dim">原告：{c.plaintiff}</span>
@@ -71,8 +72,13 @@ function CaseCard({ s, c }: { s: PublicMallState; c: LawsuitCase }) {
         <span class="dim">（{LEGAL_STAGES[c.stage].law}）</span>
       </p>
       <Meter label="🧾 我方證據力（清潔、設備、合規紀錄；律師會再加成）" value={Math.min(100, c.evidence + (c.lawyer ? 15 : 0))} hint={`${Math.min(100, c.evidence + (c.lawyer ? 15 : 0))}`} tone={c.evidence >= 65 ? "green" : c.evidence >= 45 ? "cyan" : "red"} />
+      {c.pending && (
+        <p class="small">
+          ⏳ <b>手續進行中</b>：{waiting?.label ?? "處理中"}。法律程序需要時間，{gameDeadline(c.pending.dueTick, s.tick)} 才會有結果，之前不能進行下一步。
+        </p>
+      )}
       <div class="stack">
-        {opts.map((o) => (
+        {!c.pending && opts.map((o) => (
           <div class="row between" key={o.id} style={{ alignItems: "flex-start", gap: "8px" }}>
             <span class="small dim" style={{ flex: 1 }}>
               {o.desc}
@@ -84,7 +90,7 @@ function CaseCard({ s, c }: { s: PublicMallState; c: LawsuitCase }) {
           </div>
         ))}
       </div>
-      <p class="small dim">逾時將依「客訴處理偏好」自動：{fallback?.label}</p>
+      {!c.pending && <p class="small dim">逾時將依「客訴處理偏好」自動：{fallback?.label}</p>}
       <details>
         <summary class="small">經過（{c.history.length}）</summary>
         <ul class="small dim">

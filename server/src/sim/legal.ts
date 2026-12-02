@@ -17,6 +17,7 @@ import {
   judgmentOdds,
   lawyerFee,
   legalKindsFor,
+  legalProcessTicks,
   legalOptions,
   plaintiffStrength,
   settleChance,
@@ -207,7 +208,12 @@ export function legalDaily(s: MallState): void {
 export function resolveLegalDeadlines(s: MallState): void {
   if (!s.legal || s.legal.cases.length === 0) return;
   for (const c of s.legal.cases.slice()) {
-    if (c.deadlineTick <= s.tick) resolveLegal(s, c.uid, null);
+    if (c.pending) {
+      // 手續進行中：時間到了才有結果（錢不夠時自動改走不花錢的路）
+      if (c.pending.dueTick <= s.tick) execLegal(s, c.uid, c.pending.optionId, true);
+    } else if (c.deadlineTick <= s.tick) {
+      resolveLegal(s, c.uid, null); // 逾期沒處理：依偏好自動送出，同樣要等手續跑完
+    }
   }
 }
 
@@ -279,18 +285,40 @@ function forceInspection(s: MallState, c: LawsuitCase): void {
 }
 
 /**
- * 處理一件糾紛。optionId 為 null＝逾期，依「客訴處理偏好」自動選；
- * 自動處理時錢不夠，退回不用花錢的選項。亂數由 (seed, 案件, 階段) 決定，所以和處理的時間點無關。
+ * 送出處理方式（optionId 為 null＝逾期，依「客訴處理偏好」自動選）。
+ * 法律程序需要時間：這裡只是登記「手續進行中」，要等 legalProcessTicks 之後才真正有結果（execLegal），
+ * 期間不能再操作這件案子。
  */
 export function resolveLegal(s: MallState, uid: string, optionId: string | null): LegalResult {
   const c = legalOf(s).cases.find((x) => x.uid === uid);
   if (!c) return { ok: false, error: "這件案子已經結束了" };
+  if (c.pending) return { ok: false, error: "手續進行中，要等結果出來才能進行下一步" };
+  const id = optionId ?? defaultLegalOption(c.stage, s.guestPrefs.complaintStance);
+  const opt = legalOptions(c).find((o) => o.id === id);
+  if (!opt) return { ok: false, error: "處理方式無效" };
+  if (optionId !== null && opt.cost > s.funds) return { ok: false, error: "資金不足" };
+  const ticks = legalProcessTicks(c.stage, id, c.claim);
+  c.pending = { optionId, dueTick: s.tick + ticks };
+  const days = Math.round(ticks / TICKS_PER_DAY);
+  const tag = optionId === null ? "（逾期，依處理偏好自動送出）" : "";
+  history(s, c, `${tag ? "逾期未回應，" : ""}送出「${opt.label}」，手續進行中，約 ${days} 天後有結果。`);
+  return { ok: true, note: `已送出「${opt.label}」，手續進行中，約 ${days} 個遊戲日後有結果。${tag}` };
+}
+
+/**
+ * 手續跑完，真正處理一件糾紛。optionId 為 null＝逾期自動處理；
+ * 自動處理（或手續跑完時錢不夠）退回不用花錢的選項。亂數由 (seed, 案件, 階段) 決定，所以和處理的時間點無關。
+ */
+function execLegal(s: MallState, uid: string, optionId: string | null, lenient = false): LegalResult {
+  const c = legalOf(s).cases.find((x) => x.uid === uid);
+  if (!c) return { ok: false, error: "這件案子已經結束了" };
+  delete c.pending;
   const byDefault = optionId === null;
   const options = legalOptions(c);
   let opt = options.find((o) => o.id === (optionId ?? defaultLegalOption(c.stage, s.guestPrefs.complaintStance)));
   if (!opt) return { ok: false, error: "處理方式無效" };
   if (opt.cost > s.funds) {
-    if (!byDefault) return { ok: false, error: "資金不足" };
+    if (!byDefault && !lenient) return { ok: false, error: "資金不足" };
     opt = options.find((o) => o.cost === 0) ?? opt; // 逾期又沒錢：退回不花錢的選項
     if (opt.cost > s.funds) opt = options[options.length - 1]!;
   }

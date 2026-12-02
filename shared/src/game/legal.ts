@@ -165,6 +165,22 @@ export const LEGAL_COOLDOWN_DAYS = 14;
 export const MAX_OPEN_CASES = 2;
 export const MAX_CLOSED_KEPT = 12;
 
+/**
+ * 選了處理方式之後，要等多少遊戲日才有結果（寫信、交涉、等調停期日、開庭都要時間），
+ * 結果出來之前這件案子「處理中」，不能再做下一步。
+ */
+export const LEGAL_PROCESS_DAYS: Record<LegalStage, Record<string, number>> = {
+  demand: { settle: 1, negotiate: 2, lawyer: 3, refuse: 1 },
+  mediation: { settle: 1, attend: 3, lawyer: 3, skip: 1 },
+  trial: { settle: 2, contest: 4, lawyer: 5 },
+};
+export function legalProcessTicks(stage: LegalStage, optionId: string, claim: number): number {
+  const days = LEGAL_PROCESS_DAYS[stage][optionId] ?? 2;
+  // 少額訴訟一次開庭就結案，比一般訴訟快
+  const shortened = stage === "trial" && claim <= SMALL_CLAIM_LIMIT && optionId !== "settle" ? Math.max(2, days - 2) : days;
+  return shortened * TICKS_PER_DAY;
+}
+
 export function lawyerFee(claim: number): number {
   return Math.round((150_000 + claim * 0.05) / 1000) * 1000;
 }

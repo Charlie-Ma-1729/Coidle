@@ -458,6 +458,30 @@ describe("leasing: signing and living with tenants", () => {
     expect(inviteFee("udon", 1, 2)).toBeGreaterThan(inviteFee("udon"));
   });
 
+  it("an invite's reply can arrive at any moment (not only at the deadline), but never later than the deadline", () => {
+    const arrivals: number[] = [];
+    for (let seed = 1; seed <= 12; seed++) {
+      const s = mk(seed, 3);
+      s.leasing.candidates = [];
+      s.leasing.nextAt = Number.MAX_SAFE_INTEGER; // 只看邀約，不看被動上門
+      const t = apply(s, { type: "inviteTenant", category: "udon" });
+      const start = t.tick;
+      let at = -1;
+      for (let i = 1; i <= 1.5 * TICKS_PER_DAY + 2; i++) {
+        stepTick(t);
+        if ((t.leasing.invites ?? []).length === 0) {
+          at = t.tick - start;
+          break;
+        }
+      }
+      expect(at).toBeGreaterThan(0);
+      expect(at).toBeLessThanOrEqual(Math.round(1.5 * TICKS_PER_DAY));
+      arrivals.push(at);
+    }
+    expect(arrivals.some((a) => a < 1.4 * TICKS_PER_DAY)).toBe(true); // 有提早招到的
+    expect(new Set(arrivals).size).toBeGreaterThan(3); // 不是全擠在同一刻
+  });
+
   it("direct shops can be renamed and closed; leased ones cannot", () => {
     const s = mk(7, 1);
     const shop = s.shops[0]!;

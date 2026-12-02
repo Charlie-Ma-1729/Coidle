@@ -24,9 +24,15 @@ export function interactBlocker(lag: number): string | null {
  */
 export const RELATED_TAIL_MS = 28 * DAY_MS;
 /** 關係企業之間不能做的事（前後端共用同一段說明） */
-export const RELATED_BLOCK_TEXT = "你們有共同的經營者（或最近才離開的成員），屬於關係企業，不能互相聯名、貿易或搶客";
+export const RELATED_BLOCK_TEXT = "你們有共同的經營者（或最近才離開的成員），屬於關係企業：不能互相聯名、貿易或商戰搶客，但預設互相導流、合作（客流小幅增加）";
 /** 關係企業之間的聯名協議被強制結束時，寄給雙方的通知 */
 export const RELATED_ENDED_TEXT = "兩座商場出現了共同的經營者，成為關係企業，聯名協議已自動結束";
+/** 關係企業預設就是合作：每座導客 +2%（最多算 2 座，+4%），不用簽協議也不會互相搶客；與聯名加成分開計算 */
+export const AFFILIATE_BONUS = 0.02;
+export const AFFILIATE_MAX_COUNTED = 2;
+export function affiliateBonus(s: { world?: Pick<WorldState, "affiliates"> }): number {
+  return Math.min(AFFILIATE_MAX_COUNTED, Math.max(0, Math.floor(s.world?.affiliates ?? 0))) * AFFILIATE_BONUS;
+}
 /** 一季同一位玩家只領一份獎金，名次較低的另一座商場不再領獎（仍然列在榜上） */
 export const SEASON_ONE_REWARD_PER_PLAYER = true;
 
