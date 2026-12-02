@@ -31,6 +31,8 @@ export interface FinanceDeep {
   fees?: number;
   /** 開辦時的遊戲日 */
   opened?: number;
+  /** 8.1a 集團點數／信用卡（沒有＝還沒發卡；熱更新、可選欄位） */
+  card?: import("./financeCard").CardState;
 }
 
 export const financeOf = (v: { deep?: Record<string, unknown> }): FinanceDeep => ((v.deep ??= {}).finance ??= { reserve: 0 }) as FinanceDeep;

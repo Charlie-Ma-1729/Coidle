@@ -552,3 +552,7 @@ B1 的 17 個業態各 3 個目錄品牌；招商候選七成從目錄抽（知�
 - 觸發：NPC 每個真實小時 1/60 機率辦（`NpcActor.roll`，記在 NPC 行動紀錄 `event`）；真人商場開促銷（`schedulePromo` 立即開始）也會對外觸發，同一座商場 1 真實小時冷卻、關係企業互不影響。效果走 `nearby_event` 信件，商場用自己的時鐘套用，符合決定性。
 - 進行中的活動存在 meta `nearby_events`，`GET /api/world` 的 `events` 欄位給「附近的商場」卡片標示「辦○○・還有 N 小時」。對外看不出誰是 NPC。
 - 平衡：單店機器人模擬沒有位置，結果與移除前相同（L2 d26–27、L3 d49–50、L4 d78–79、L5 d127–129）；估算有位置時平均客流影響約 −0.5%（每座 NPC 約 15 遊戲日一次、持續約 1 日、≤5%），不調。測試 `server/src/nearbyEvent.test.ts`。
+
+## 金融業 8.1a 集團點數／信用卡（2026-12-02）
+
+`VENTURE_REV.finance` 1.0 → 2.3；滿配日利潤約 9M、回收 216–240 天；還元方案 3 不是最優；準備金（負債上限＝準備金×0.3）是限制發點數的旋鈕。數字表與結論見 `docs/venture-finance.md` 8.1a，腳本 `server/src/bots/financesweep.ts`。

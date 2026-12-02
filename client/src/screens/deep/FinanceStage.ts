@@ -6,7 +6,7 @@ import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { daylight } from "./PharmaStage.sim";
-import { BRANCH_W, GROUND_Y, H, W, layoutOf, trafficOf, vaultLevel, type Slot, type StageInput } from "./FinanceStage.sim";
+import { BRANCH_W, GROUND_Y, cardsInSky, H, W, layoutOf, trafficOf, vaultLevel, type Slot, type StageInput } from "./FinanceStage.sim";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -45,6 +45,8 @@ export class FinanceStage {
   private walkers: Walker[] = [];
   private coins: Coin[] = [];
   private coinClock = 0;
+  /** 街上空飄的信用卡（數量＝卡友數） */
+  private cards: { x: number; y: number; v: number; ph: number; col: number }[] = [];
 
   private constructor(private host: HTMLElement) {
     const r = makeRng(6411);
@@ -54,6 +56,7 @@ export class FinanceStage {
       x += w + 1;
     }
     for (let i = 0; i < 70; i++) this.rain.push({ x: r() * W, y: r() * H, v: 90 + r() * 70 });
+    for (let i = 0; i < 14; i++) this.cards.push({ x: r() * W, y: 74 + r() * 26, v: 10 + r() * 12, ph: r() * 6, col: [0x4fa3e8, 0xe0b36a, 0x78b887, 0xd9778a][i % 4]! });
     for (let i = 0; i < 10; i++) this.walkers.push({ x: r() * W, v: (8 + r() * 14) * (r() < 0.5 ? -1 : 1), col: Math.floor(r() * CLOTH.length), phase: r() * 6 });
   }
 
@@ -148,6 +151,7 @@ export class FinanceStage {
       g.rect(86, GROUND_Y - 16, 32, 4).fill(0xff4b4b, 0.6 + 0.3 * Math.sin(this.t * 3));
     }
     this.drawFlow(g, lay.slots, inp, dt);
+    this.drawCards(g, inp, dt);
     this.drawPeople(g, lay.slots, inp, night, dt);
     if (rainy) {
       const n = stormy ? this.rain.length : Math.floor(this.rain.length * 0.5);
@@ -196,6 +200,16 @@ export class FinanceStage {
     }
     g.circle(vx + vw - 7, vy + vh / 2, 6).fill(mix(0x3a4258, 0xaab4c6, day)).stroke({ width: 1, color: 0x0b0f1c });
     g.circle(vx + vw - 7, vy + vh / 2, 2).fill(0xd8dee9);
+    // 發卡中心：總行屋頂上的藍色小機房（每座一個、最多 6 個），亮橫條＝有發點數
+    for (let k = 0; k < Math.min(6, inp.centers); k++) {
+      g.rect(x + 6 + k * 11, top - 17, 9, 7).fill(0x2f6fb3);
+      g.rect(x + 6 + k * 11, top - 15, 9, 1).fill(inp.tier > 0 ? 0xffe9a3 : 0x8aa0b8);
+    }
+    // 負債水位條：未兌換點數／準備金上限（滿了＝停發，轉紅閃爍）
+    const gx = vx + vw + 2;
+    g.rect(gx, vy, 3, vh).fill(0x14192a);
+    const gh = Math.round(Math.min(1, inp.liabRatio) * vh);
+    if (gh > 0) g.rect(gx, vy + vh - gh, 3, gh).fill(inp.capped || inp.liabRatio >= 1 ? 0xff4b4b : inp.liabRatio > 0.7 ? 0xf29a3c : 0x4fa3e8, inp.capped ? 0.5 + 0.5 * Math.abs(Math.sin(this.t * 4)) : 1);
     const low = inp.reserveRatio < 0.99;
     g.circle(vx + 5, vy - 3, 2).fill(low ? 0xff4b4b : 0x4ade80, low ? 0.5 + 0.5 * Math.abs(Math.sin(this.t * 4)) : 0.9);
   }
@@ -243,6 +257,22 @@ export class FinanceStage {
         y = GROUND_Y + 14 - ((c.t - 0.7) / 0.3) * 40;
       }
       g.circle(Math.round(x), Math.round(y), 1.6).fill(GOLD).stroke({ width: 0.5, color: 0x7a5a10 });
+    }
+  }
+
+  /** 飄過街道上空的信用卡：越多卡友越多張；停發點數時變灰 */
+  private drawCards(g: Graphics, inp: StageInput, dt: number): void {
+    const n = cardsInSky(inp.holders);
+    for (let i = 0; i < n; i++) {
+      const c = this.cards[i]!;
+      c.x += c.v * dt;
+      if (c.x > W + 8) c.x = -8;
+      c.ph += dt * 2;
+      const y = Math.round(c.y + Math.sin(c.ph) * 3);
+      const x = Math.round(c.x);
+      g.rect(x, y, 8, 5).fill(inp.capped ? 0x7d8794 : c.col);
+      g.rect(x, y + 1, 8, 1).fill(0x1b2236, 0.7);
+      g.rect(x + 1, y + 3, 3, 1).fill(0xffffff, 0.8);
     }
   }
 

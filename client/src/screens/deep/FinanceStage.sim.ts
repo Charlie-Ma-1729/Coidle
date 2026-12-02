@@ -1,6 +1,6 @@
 // 金融業動態場景的純邏輯（可測）：把事業狀態轉成場景輸入、排分行位置、算客人與金流數量。
 // 場景本體（Pixi）在 FinanceStage.ts；這裡不碰 Pixi。
-import { FIN, assetOf, reserveOf, type GState } from "@coidle/shared";
+import { FIN, assetOf, cardView, liabRatio, reserveOf, type GState } from "@coidle/shared";
 
 export const W = 360;
 export const H = 170;
@@ -28,7 +28,16 @@ export interface StageInput {
   /** 最近 14 天的辦理件數與營收（正規化到 0–1，最舊在前） */
   trend: { cases: number; rev: number }[];
   event: boolean;
+  /** 8.1a 集團卡：發卡中心數、卡友數、還元方案、未兌換點數占上限的比例（≥1 或 capped＝停發）、是否停發 */
+  centers: number;
+  holders: number;
+  tier: number;
+  liabRatio: number;
+  capped: boolean;
 }
+
+/** 飄在街上空的信用卡數量（每 1,500 位卡友一張，最多 14 張） */
+export const cardsInSky = (holders: number): number => Math.min(14, Math.floor(holders / 1500) + (holders > 0 ? 1 : 0));
 
 export function snapshotOf(v: GState, ctx: { day: number; minute: number; weather: WeatherKind }, eventPending: boolean): StageInput {
   const hist = v.hist ?? [];
@@ -48,6 +57,11 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
     reserve,
     trend: hist.slice(-14).map((x) => ({ cases: Number(x.m.cases ?? 0) / maxC, rev: x.revenue / maxR })),
     event: eventPending,
+    centers: assetOf(v, "center"),
+    holders: cardView(v).holders,
+    tier: cardView(v).tier,
+    liabRatio: liabRatio(cardView(v).liab, reserve),
+    capped: !!cardView(v).capped,
   };
 }
 

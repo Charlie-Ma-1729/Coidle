@@ -1,7 +1,7 @@
 // finance（金融業）的深度模擬（階段 8.0）：鎖定準備金的追加；每日收支沿用 spec.day（financeDay）。
 // 準備金包含在事業現金裡、只是被「鎖」住（wallet.ts 的 lockedOf）：追加＝把可動用的現金改成鎖定，總量不變。
 // 8.1a 以後的點數負債、保險承保額都會要求準備金不低於某個比例（見 docs/venture-finance.md）。
-import { financeOf, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
+import { FIN, cardDay, cardOf, financeOf, reserveOf, type CardTier, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
 import { walletOf } from "../wallet";
 import type { DeepSim } from "./index";
 
@@ -22,15 +22,33 @@ export const financeSim: DeepSim = {
     v.deep ??= {};
     v.deep.finance ??= { reserve: 0, opened: day };
   },
-  daily(_s, v, _key, _c: GCtx, base: GDay): GDay {
+  daily(s, v, _key, c: GCtx, base: GDay): GDay {
     const d = financeOf(v);
-    d.fees = (d.fees ?? 0) + base.revenue;
-    return base;
+    const card = cardOf(v);
+    card.mallGroups = s.today.groups;
+    card.mallMembers = s.members?.count ?? 0;
+    const k = cardDay(v, c.day);
+    const out: GDay = {
+      day: base.day,
+      revenue: base.revenue + Math.round(k.revenue),
+      cost: base.cost + Math.round(k.cost),
+      m: { ...(base.m ?? {}), holders: Math.round(k.m.holders), spend: Math.round(k.m.spend), liab: Math.round(k.m.liab), issued: Math.round(k.m.issued) },
+    };
+    d.fees = (d.fees ?? 0) + out.revenue;
+    return out;
   },
   act(s, v, _key, action, args) {
     switch (action) {
       case "topUpReserve":
         return topUpReserve(s, v, args.amount);
+      case "setCard": {
+        const n = Number(args.tier);
+        if (!Number.isInteger(n) || n < 0 || n > 3) return "還元方案要是 0–3";
+        if (n > 0 && (v.assets.center ?? 0) <= 0) return "要先蓋發卡中心才能發卡";
+        if (n > 0 && reserveOf(v) < FIN.reserveBase) return `準備金低於開辦水準（${money(FIN.reserveBase)}）時不能發點數，先追加準備金`;
+        cardOf(v).tier = n as CardTier;
+        return null;
+      }
       default:
         return "沒有這個動作";
     }

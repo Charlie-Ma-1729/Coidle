@@ -1,7 +1,7 @@
 // 金融業（finance）的專屬畫面：銀行街景動態場景＋營運報表＋鎖定準備金（追加）＋之後各期要接的子事業預告。
 // 規則見 shared/src/game/deep/financeRules.ts；設計見 docs/venture-finance.md。分行與手續費倍率在下方的共用面板調整。
 import { useState } from "preact/hooks";
-import { FIN, dayOfTick, dayWeather, finSeason, reserveOf, timeInfo } from "@coidle/shared";
+import { CARD, CARD_TIER_NAMES, FIN, cardCapacity, cardView, dayOfTick, dayWeather, finSeason, liabLimit, reserveOf, timeInfo } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -20,6 +20,8 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
   const reserve = reserveOf(v);
   const free = Math.max(0, (v.cash ?? 0) - reserve);
   const m = v.last?.m ?? {};
+  const card = cardView(v);
+  const centers = v.assets.center ?? 0;
   const n = Math.floor(Number(amt));
   const ok = Number.isInteger(n) && n >= 1 && n <= free;
   const topUp = () => run({ type: "ventureAct", kind: vkey, action: "topUpReserve", args: { amount: n } }, "準備金已追加").then(() => setAmt(""));
@@ -30,7 +32,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
         <div class="stack">
           <FinanceStageView input={input} />
           <p class="small dim">
-            左邊是總行與金庫：金庫裡的金條堆＝鎖定的準備金（低於開辦時的水準會閃紅燈）；右邊沿街是分行，窗口亮燈＝辦理中、門口排隊的人＝需求超過窗口；硬幣從分行滾到總行、再升進金庫。右上是最近 14 天的辦理件數（藍）與營收（橘）。
+            左邊是總行與金庫：金庫裡的金條堆＝鎖定的準備金（低於開辦時的水準會閃紅燈）；右邊沿街是分行，窗口亮燈＝辦理中、門口排隊的人＝需求超過窗口；硬幣從分行滾到總行、再升進金庫。總行屋頂的藍色小機房＝發卡中心，天上飄的信用卡＝卡友（越多越多張，停發點數時變灰），金庫旁的細長水位條＝未兌換點數占準備金上限（變紅閃爍＝停發）。右上是最近 14 天的辦理件數（藍）與營收（橘）。
           </p>
         </div>
       </Card>
@@ -54,10 +56,45 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      <Card title="💳 集團點數卡" right={<Chip tone={card.capped ? "red" : card.tier > 0 ? "green" : "dim"}>{card.capped ? "停發中（準備金不足）" : CARD_TIER_NAMES[card.tier]}</Chip>}>
+        <div class="stack">
+          <div class="kv-grid">
+            <div>
+              <small class="dim">卡友</small>
+              <b>{Math.round(card.holders).toLocaleString()} 人</b>
+              <small class="dim"> ／上限 {cardCapacity(centers).toLocaleString()}</small>
+            </div>
+            <div>
+              <small class="dim">昨日刷卡額</small>
+              <b>{money(Number(m.spend ?? 0))}</b>
+            </div>
+            <div>
+              <small class="dim">未兌換點數（負債）</small>
+              <b>{money(card.liab)}</b>
+              <small class="dim"> ／準備金撐得住 {money(liabLimit(reserve))}</small>
+            </div>
+            <div>
+              <small class="dim">累計發行／兌換／失效</small>
+              <b>{money(card.issued)}</b>
+              <small class="dim"> ／{money(card.redeemed)}／{money(card.expired)}</small>
+            </div>
+          </div>
+          <p class="small dim">
+            發卡中心每座撐 {CARD.holdersPerCenter.toLocaleString()} 位卡友（已蓋 {centers} 座，在下方「調整規模」增建）。店家刷卡付 {pct(CARD.interchange)} 手續費給你；你發的點數是負債，由鎖定準備金撐腰：負債超過準備金的 {pct(CARD.liabMult)} 就停發新點數，準備金低於開辦水準連新卡友都收不到。還元越高卡友越多、還會替商場帶來一點客流（最多 +{(CARD.trafficCap * 100).toFixed(1)}%），但最高檔會賠錢。
+          </p>
+          <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            {([0, 1, 2, 3] as const).map((t) => (
+              <Btn key={t} small kind={card.tier === t ? "primary" : "ghost"} disabled={card.tier === t} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setCard", args: { tier: t } }, "還元方案已更新")}>
+                {CARD_TIER_NAMES[t]}
+              </Btn>
+            ))}
+          </div>
+        </div>
+      </Card>
       <Card title="🔒 鎖定準備金" right={<Chip tone="amber">{money(reserve)}</Chip>}>
         <div class="stack">
           <p class="small dim">
-            準備金包含在事業現金裡，但被鎖住：不能撥回集團庫、也不能拿去付款；撤退事業時才會和其他資產一起結清。開辦時鎖了 {money(FIN.reserveBase)}。之後信用卡點數、保險承保都要由準備金撐腰（準備金不足即停止新單）。可動用的現金 {money(free)}。
+            準備金包含在事業現金裡，但被鎖住：不能撥回集團庫、也不能拿去付款；撤退事業時才會和其他資產一起結清。開辦時鎖了 {money(FIN.reserveBase)}。信用卡點數（負債上限）與之後的保險承保都要由準備金撐腰（準備金不足即停止新單）。可動用的現金 {money(free)}。
           </p>
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
             <input type="number" min={1} step={1} placeholder="追加金額" value={amt} style={{ width: 150 }} onInput={(e) => setAmt((e.target as HTMLInputElement).value)} />
@@ -72,7 +109,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
       </Card>
       <Card title="🗺️ 接下來會長出來的業務">
         <ul class="small dim" style={{ margin: 0, paddingLeft: 18 }}>
-          <li>8.1a 集團點數／信用卡：發卡帶來客單價與回頭率，未兌換點數是負債、要鎖準備金。</li>
+          <li>✅ 8.1a 集團點數／信用卡（已開放，見上方集團點數卡）。</li>
           <li>8.1b 保險：承保其他玩家商場，賠不起時系統再保險先墊付、保險公司進重整。</li>
           <li>8.1c 證券手續費：行情熱絡時有手續費收入。</li>
           <li>8.2 玩家放款：最後做，8 條約束全部實作後才上線。</li>
