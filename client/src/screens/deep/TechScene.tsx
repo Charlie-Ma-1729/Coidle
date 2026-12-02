@@ -1,6 +1,6 @@
 // 科技・電商支付（tech）的專屬畫面：街景動態場景＋電商與支付報表＋設施＋方案（點數、配送費、促銷、資安、開拓團隊）＋與商場的連動。
 // 規則見 shared/src/game/deep/techRules.ts；設計見 docs/venture-tech.md。
-import { SPECS, TECH, buysOf, chipCycle, dayOfTick, dayWeather, ecSeason, fcOf, hubCapOf, hubsOf, lockerTrafficOf, lockersOf, procureDiscount, rdCostMult, rdDiscount, techOf, timeInfo, towersOf, userCapOf, wifiCoverOf, wifiOf, wifiTrafficOf, ventureFx, type TechAssetId } from "@coidle/shared";
+import { SPECS, TECH, siteOf, techNews, buysOf, chipCycle, dayOfTick, dayWeather, ecSeason, fcOf, hubCapOf, hubsOf, lockerTrafficOf, lockersOf, procureDiscount, rdCostMult, rdDiscount, techOf, timeInfo, towersOf, userCapOf, wifiCoverOf, wifiOf, wifiTrafficOf, ventureFx, type TechAssetId } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -45,6 +45,7 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
       <Card title="📱 電商與支付街景" right={<Chip tone={rep >= 60 ? "green" : rep >= 40 ? "amber" : "red"}>{`口碑 ${rep}`}</Chip>}>
         <div class="stack">
           <TechStageView input={input} />
+          <p class="small">📰 {techNews(today, { buys, coastal: !!siteOf(s.site)?.coastal }).text}</p>
           <p class="small dim">
             藍色的物流中心有三個卷門，包裹在輸送帶上排隊、貨車一輛輛開出去，塞住時門口堆包裹、紅燈閃；橘色櫃子是商場旁的取貨櫃站，亮的格子越多代表店內取貨比例越高；支付營運中心的玻璃帷幕後有掃碼光束，橘色小圓點是金流飛進大樓，加盟店越多越密。行人低頭滑手機，頭上冒星星＝點數還元開著。右上是最近 14 天的出貨單數（藍）與支付額（橘）。
           </p>

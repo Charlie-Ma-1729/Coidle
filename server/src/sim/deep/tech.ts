@@ -1,6 +1,6 @@
 // tech（科技・電商支付）的深度模擬：蓋／收物流中心、取貨櫃站、支付營運中心；點數、配送費、促銷、資安、開拓團隊方案；每日會員、訂單與支付結算。
 // 規則在 shared/src/game/deep/techRules.ts。錢一律走 wallet（和 ventureOps 同樣的記帳）。
-import { initTech, specOfKey, techDay, techOf, type GCtx, type GDay, type GState, type MallState, type TechAssetId } from "@coidle/shared";
+import { towerSiteOf, initTech, specOfKey, techDay, techOf, type GCtx, type GDay, type GState, type MallState, type TechAssetId } from "@coidle/shared";
 import { credit, walletOf } from "../wallet";
 import type { DeepSim } from "./index";
 
@@ -10,7 +10,16 @@ const ASSETS: TechAssetId[] = ["fc", "locker", "hub", "tower", "wifi", "buy"];
 
 /** 商場裡的店數（取貨櫃站與支付的連動輸入） */
 function refreshLinks(s: MallState, v: GState): void {
-  techOf(v).link = s.shops.length;
+  const d = techOf(v);
+  d.link = s.shops.length;
+  if (s.site) {
+    const t = towerSiteOf(s.site);
+    d.towerSub = t.subMult;
+    d.towerUp = t.upkeepMult;
+  } else {
+    delete d.towerSub;
+    delete d.towerUp;
+  }
 }
 
 /** 大數據分析只看已經發生的客流：每日結算時（日報之前）今天的來客組數 */

@@ -81,7 +81,7 @@ export const STOCK_GROUPS: StockGroup[] = [
   group("aoba_estate", "あおば不動産", "不動產", "normal", 2980, "住宅開發與仲介，3、4 月搬家季是旺季。", [["moving", 1]], { mshares: 200 }),
   group("takanosu_const", "鷹ノ巣建設", "建設", "normal", 2210, "土木與建築，年度末集中結案，雨天工期延誤。", [["fiscal", 0.9], ["wet", 0.4]], { mshares: 240 }),
   group("shirasagi_pharma", "白鷺製薬", "製藥", "defensive", 4200, "感冒藥與保健品，換季時需求上升。", [["season", 0.8]], { mshares: 160 }),
-  group("todai_soft", "灯台ソフト", "資訊科技", "growth", 880, "企業用軟體與雲端服務，股價只看市場情緒。", [], { sigma: 0.0068, mshares: 220, div: 0.004 }),
+  group("todai_soft", "灯台ソフト", "資訊科技", "growth", 880, "企業用軟體與雲端服務，年度末的企業 IT 預算季偏強。", [["fiscal", 0.5]], { sigma: 0.0068, mshares: 220, div: 0.004 }),
   group("tokiwa_fin", "常盤フィナンシャル", "金融", "defensive", 1190, "地方銀行與信用卡，景氣好壞影響大。", [["payday", 0.6], ["yearend", 0.3]], { beta: 1.2, sigma: 0.0034, mshares: 600 }),
   group("mitsuhashi_trading", "三津橋商事", "綜合商社", "normal", 1500, "什麼都做一點的商社，股價大致就是大盤。", [], { beta: 1, sigma: 0.0036, mshares: 700 }),
   // ── 新增 24 檔 ──
@@ -93,7 +93,7 @@ export const STOCK_GROUPS: StockGroup[] = [
   group("kaiyo_shipping", "海洋シッピング", "造船海運", "normal", 1650, "貨櫃船與散裝船，橫濱、神戶港都有航線，風浪天候影響運價。", [["wet", 0.4], ["travel", 0.2]], { sigma: 0.0052, mshares: 260, div: 0.03 }),
   group("hayate_logi", "疾風ロジスティクス", "物流宅配", "normal", 1980, "宅配與倉配一貫的物流集團，發薪日與假日前後件量暴增。", [["payday", 0.5], ["holiday", 0.4]], { mshares: 330 }),
   group("ginsei_warehouse", "銀星倉庫", "倉儲", "defensive", 1320, "港區與內陸的冷凍冷藏倉庫，搬家季旺。", [["moving", 0.5]], { mshares: 130, tier: "standard" }),
-  group("tsubame_tel", "つばめ通信", "電信", "defensive", 1890, "行動通訊與光纖，現金流穩定、配息高。", [], { sigma: 0.0028, mshares: 800, div: 0.034 }),
+  group("tsubame_tel", "つばめ通信", "電信", "defensive", 1890, "行動通訊與光纖，現金流穩定、配息高；長假的通訊量大。", [["travel", 0.4]], { sigma: 0.0028, mshares: 800, div: 0.034 }),
   group("kagaribi_pay", "篝火ペイメント", "電商支付", "growth", 2750, "行動支付與電商平台，發薪日與假日是消費高峰。", [["payday", 0.6], ["holiday", 0.4], ["ecpeak", 0.5]], { beta: 1.5, sigma: 0.0066, mshares: 190, div: 0 }),
   group("hoshikuzu_games", "星屑ゲームス", "遊戲", "growth", 4100, "手機遊戲與主機遊戲，新作發表前後波動很大。", [["holiday", 0.8]], { beta: 1.5, sigma: 0.0072, mshares: 100, div: 0.005 }),
   group("akebono_comics", "曙コミックス", "動漫出版", "normal", 1240, "漫畫雜誌與動畫授權，連休與長假的周邊商品好賣。", [["holiday", 0.6]], { mshares: 85, tier: "standard", fiscal: 9 }),

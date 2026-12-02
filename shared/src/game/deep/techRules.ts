@@ -5,7 +5,7 @@
 // 金額一律 vScale；上限 registerSpec 會乘 capMult。設計見 docs/venture-tech.md。
 import { calendarDay } from "../calendar";
 import { vScale } from "../economy";
-import { chipCycle } from "../market/signals";
+import { SIGNALS, chipCycle } from "../market/signals";
 import { lineMult, multiLineFee, priceOf, ventureFx, type GCtx, type GDay, type GState } from "../ventureKit";
 
 export type TechAssetId = "fc" | "locker" | "hub" | "tower" | "wifi" | "buy";
@@ -79,6 +79,9 @@ export const TECH = {
   subGrow: 0.03,
   carrierShare: 0.25,
   towerDay: vScale(18_000),
+  /** 基地台通信量隨長假（travel 訊號 0–1）上浮；企業 IT 預算年度末（fiscal 訊號）讓分析報告費上浮 */
+  travelBoost: 0.12,
+  fiscalBoost: 0.25,
   /** 館內網路：每個節點涵蓋的店數、每間被涵蓋的店每日付的網路服務費、每個節點每日固定費、站前客流（每個節點；上限）*/
   wifiCover: 8,
   wifiFee: 2_500,
@@ -144,6 +147,9 @@ export interface TechDeep {
   ana?: 0 | 1 | 2;
   mallGroups?: number;
   anaHist?: { day: number; seen: number }[];
+  /** 所在站對基地台的影響（server 每日寫入；沒有位置＝沒有這兩個欄位＝1）：訂閱戶上限倍率、維護費倍率 */
+  towerSub?: number;
+  towerUp?: number;
   /** 預留給階段 8.1：集團點數互通（目前不啟用） */
   interop?: 0 | 1;
 }
@@ -270,12 +276,13 @@ export function techDay(v: GState, c: GCtx): TechDayOut {
   const liab = (d.ptsLiab ?? 0) * (1 - TECH.redeem) + issued;
 
   // ───── 通信：基地台的訂閱戶慢慢長到上限；館內網路向被涵蓋的店收網路服務費 ─────
-  const subsCap = towers * TECH.subPerTower;
+  const subsCap = towers * TECH.subPerTower * (d.towerSub ?? 1);
   const subs0 = Math.min(d.subs ?? 0, subsCap);
   const subs = towers > 0 ? subs0 + (subsCap - subs0) * TECH.subGrow : 0;
-  const subRev = subs * TECH.arpu;
+  // 長假與連休通話與上網量大（和つばめ通信的股價訊號同一條）
+  const subRev = subs * TECH.arpu * (1 + TECH.travelBoost * SIGNALS.travel.fn(c.day));
   const covered = wifiCoverOf(wifi, link);
-  const netRev = subRev + covered * TECH.wifiFee + (ana > 0 ? covered * TECH.anaFee[ana]! : 0);
+  const netRev = subRev + covered * TECH.wifiFee + (ana > 0 ? covered * TECH.anaFee[ana]! * (1 + TECH.fiscalBoost * SIGNALS.fiscal.fn(c.day)) : 0);
   const netVar = subRev * TECH.carrierShare;
 
   // ───── 採購中心：元件貿易（批量議價的另一面；折扣本身在商場研發費上） ─────
@@ -299,7 +306,7 @@ export function techDay(v: GState, c: GCtx): TechDayOut {
   const grossS = vScale(grossRaw);
   const varS = vScale(ecVar + payVar + ptsCost + netVar + supVar) + TECH.pushDay[push]! + TECH.anaDay[ana]!;
   const anyAsset = fc + lockers + hubs + towers + wifi + buys > 0;
-  const fixed = anyAsset ? TECH.fixedDay + fc * TECH.fcDay + lockers * TECH.lockerDay + hubs * TECH.hubDay + towers * TECH.towerDay + wifi * TECH.wifiDay + buys * TECH.buyDay + (hubs > 0 ? TECH.secDay[sec]! : 0) : 0;
+  const fixed = anyAsset ? TECH.fixedDay + fc * TECH.fcDay + lockers * TECH.lockerDay + hubs * TECH.hubDay + towers * TECH.towerDay * (d.towerUp ?? 1) + wifi * TECH.wifiDay + buys * TECH.buyDay + (hubs > 0 ? TECH.secDay[sec]! : 0) : 0;
   const cost = fixed + varS + multiLineFee(active, grossS);
 
   // ───── 狀態更新 ─────

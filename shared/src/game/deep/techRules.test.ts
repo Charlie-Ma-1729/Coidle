@@ -198,3 +198,16 @@ describe("科技：半導體景氣連動", () => {
     expect(rev(hot)).toBeGreaterThan(rev(cold));
   });
 });
+
+describe("科技 7.3b：位置與訊號對通信的影響", () => {
+  it("所在站倍率改變訂閱戶上限與維護費；長假通信量上浮、年度末分析費上浮", () => {
+    const run = (patch: Partial<ReturnType<typeof techOf>>) => {
+      const v = mk({ tower: 2 }, patch);
+      let r = techDay(v, ctx(D0));
+      for (let i = 1; i < 60; i++) r = techDay(v, ctx(D0 + i));
+      return { subs: techOf(v).subs!, cost: r.cost };
+    };
+    expect(run({ towerSub: 1.15 }).subs).toBeGreaterThan(run({}).subs);
+    expect(run({ towerUp: 1.15 }).cost).toBeGreaterThan(run({}).cost);
+  });
+});

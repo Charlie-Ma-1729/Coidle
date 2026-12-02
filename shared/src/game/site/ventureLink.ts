@@ -51,6 +51,28 @@ for (const [kind, f] of Object.entries(RAW)) {
   MEAN[kind] = sum / w;
 }
 
+/** 基地台（7.3b）：站越大、越是商辦／商圈，每座基地台能服務的訂閱戶越多；海邊站鹽害，維護費較高 */
+const TOWER_TIER: Record<Station["tier"], number> = { xl: 1.15, l: 1.05, m: 0.95, s: 0.85 };
+const TOWER_TYPE: Record<Station["type"], number> = { biz: 1.1, shop: 1.08, res: 1.05, campus: 1.0, retro: 0.98, air: 0.95, tour: 0.92 };
+const TOWER_UPKEEP_COAST = 1.15;
+let TOWER_MEAN = 0;
+{
+  let sum = 0;
+  let w = 0;
+  for (const st of STATIONS) {
+    const cap = stationCapacity(st);
+    sum += TOWER_TIER[st.tier] * TOWER_TYPE[st.type] * cap;
+    w += cap;
+  }
+  TOWER_MEAN = sum / w;
+}
+/** 所在站對基地台的影響：subMult＝每座訂閱戶上限倍率（容量加權平均 1）、upkeepMult＝每座維護費倍率；沒有位置＝中性 */
+export function towerSiteOf(site: { station: string } | undefined): { subMult: number; upkeepMult: number } {
+  const st = stationById(site?.station);
+  if (!st) return { subMult: 1, upkeepMult: 1 };
+  return { subMult: (TOWER_TIER[st.tier] * TOWER_TYPE[st.type]) / TOWER_MEAN, upkeepMult: st.coastal ? TOWER_UPKEEP_COAST : 1 };
+}
+
 /** 事業每日營收的所在站係數（沒有位置或沒有連動的事業＝1） */
 export function siteVentureMult(kind: string, site: { station: string } | undefined, month: number): number {
   const f = RAW[kind];
