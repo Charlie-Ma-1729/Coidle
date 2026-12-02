@@ -193,6 +193,20 @@ describe("economy: bad settings and absence", () => {
     expect(applyCommand(s, { type: "refreshShop", shopId: shop.id }).ok).toBe(false);
   });
 
+  it("refreshMany refreshes several shops at once, skips fresh ones, and stops when funds run out", () => {
+    let s = run(createInitialState(1, START), 10);
+    const ids = s.shops.map((x) => x.id);
+    const before = s.shops.map((x) => x.freshness);
+    const funds = s.funds;
+    s = must(applyCommand(s, { type: "refreshMany", shopIds: ids }));
+    expect(s.shops.every((x, i) => x.freshness >= before[i]!)).toBe(true);
+    expect(s.shops.some((x, i) => x.freshness > before[i]!)).toBe(true);
+    expect(s.funds).toBeLessThan(funds);
+    expect(applyCommand(s, { type: "refreshMany", shopIds: [] }).ok).toBe(false);
+    s.shops.forEach((x) => (x.freshness = 95));
+    expect(applyCommand(s, { type: "refreshMany", shopIds: ids }).ok).toBe(false);
+  });
+
   it("daily index drop is capped even with terrible management", () => {
     let s = createInitialState(9, START);
     const ids = s.shops.map((x) => x.id);

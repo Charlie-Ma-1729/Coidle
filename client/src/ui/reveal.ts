@@ -30,6 +30,7 @@ export const FEATURES: FeatureDef[] = [
   { id: "operate", hub: "operate", tab: null, label: "營運", unlockHint: "", visible: always },
   { id: "operate.hours", hub: "operate", tab: "hours", label: "營業時間", unlockHint: "", visible: always },
   { id: "operate.supply", hub: "operate", tab: "supply", label: "補貨與供應", unlockHint: "", visible: always },
+  { id: "operate.fresh", hub: "operate", tab: "fresh", label: "新鮮度", unlockHint: "", visible: always },
   { id: "operate.promo", hub: "operate", tab: "promo", label: "行銷", unlockHint: "", visible: always },
   { id: "operate.facility", hub: "operate", tab: "facility", label: "設備與稽查", unlockHint: "", visible: always },
   // 客人

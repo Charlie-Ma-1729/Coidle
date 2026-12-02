@@ -39,6 +39,7 @@ import {
   INSPECTIONS,
   PRESENCE_WINDOW_MS,
   PROMO_BY_ID,
+  promoEventKind,
   REGULAR_BY_ID,
   SUPPLIER_BY_ID,
   LEVELS,
@@ -187,6 +188,7 @@ import { RelationService } from "../world/relations";
 import { JvService } from "../world/jv";
 import { VentureSaleService, valueOfVenture } from "../world/ventureSale";
 import { TenderRivalService } from "../world/tenderRivals";
+import { NearbyEventService } from "../world/nearbyEvents";
 import { GroupDealService } from "../world/groupDeals";
 import { IpoService } from "../world/ipo";
 import type { CorpHost } from "../world/book";
@@ -275,6 +277,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 讓「${shopName(cmd.shopId)}」開始搬遷`;
     case "refreshShop":
       return `${actor} 幫「${shopName(cmd.shopId)}」辦了一場新鮮活動`;
+    case "refreshMany":
+      return `${actor} 一次幫 ${cmd.shopIds.length} 間店辦新鮮活動`;
     case "resolveEvent":
       return `${actor} 處理了一個待決事件`;
     case "resolveAllDefault":
@@ -446,6 +450,7 @@ export class MallService {
   readonly trade: TradeService;
   /** 商戰搶客 */
   readonly compete: CompeteService;
+  readonly nearby: NearbyEventService;
   /** NPC 商場的自動出手與回覆 */
   readonly npcActor: NpcActor;
   readonly relations: RelationService;
@@ -509,6 +514,12 @@ export class MallService {
       assertCanInteract: (id) => this.assertCanInteract(id),
       related: (a, b) => this.related(a, b),
     });
+    this.nearby = new NearbyEventService(repo, this.world, now, {
+      deliver: (id) => {
+        this.sync(id);
+      },
+      related: (a, b) => this.related(a, b),
+    });
     this.trade = new TradeService(
       repo,
       now,
@@ -530,6 +541,7 @@ export class MallService {
         this.sync(id);
       },
     });
+    this.npcActor.nearby = this.nearby;
     this.relations = new RelationService(repo, now);
     this.npcActor.relationOf = (a, b) => this.relations.value(a, b);
     this.jv = new JvService(
@@ -2375,6 +2387,14 @@ export class MallService {
     this.cache.set(mallId, after);
     this.persist(mallId, after);
     this.emit(mallId, { type: "state", mallId, state: this.pub(mallId, after) });
+    // 開了促銷：附近的商場會感覺到客人被吸走一些（同一座商場一段時間只觸發一次）
+    if (cmd.type === "schedulePromo" && (cmd.startTick === undefined || cmd.startTick <= current.tick)) {
+      try {
+        this.nearby.fromPlayerPromo(mallId, this.repo.mallById(mallId)?.name ?? "對面的商場", promoEventKind(cmd.defId));
+      } catch (e) {
+        console.error("nearby event failed", e);
+      }
+    }
     if (rivalNotes.length > 0) this.tenderRivals.publish(mallId, rivalNotes); // 通知其他玩家集團（D3 互搶）
     const text = describeCommand(current, cmd, user.displayName);
     if (text) this.logActivity(mallId, user.displayName, text);

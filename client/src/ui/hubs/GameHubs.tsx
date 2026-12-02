@@ -13,6 +13,7 @@ import { InspectionCard } from "../../components/InspectionCard";
 import { SubTabs } from "../../components/SubTabs";
 import { Achievements } from "../../screens/Achievements";
 import { Finance } from "../../screens/Finance";
+import { Freshness } from "../../screens/Freshness";
 import { FinanceSummary } from "../../screens/FinanceSummary";
 import { Goals } from "../../screens/Goals";
 import { GuestPrefs, ReviewLog, TodoCard } from "../../screens/Guests";
@@ -68,6 +69,7 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
           />
         ),
       },
+      { id: "fresh", label: "新鮮度", render: () => <Freshness /> },
       { id: "promo", label: "行銷", render: () => <Marketing /> },
       { id: "facility", label: "設備與稽查", render: () => <FacilityCards /> },
     ],

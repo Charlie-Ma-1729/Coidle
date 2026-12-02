@@ -49,6 +49,8 @@ export type Command =
   | { type: "resolveFacilityRenewal"; kind: string; action: "renew" | "raise" | "release" }
   | { type: "endFacilityLease"; kind: string }
   | { type: "refreshShop"; shopId: string }
+  /** 新鮮度頁：一次幫多間直營店辦新鮮活動（跳過已很新鮮的；錢不夠時依序辦到沒錢為止） */
+  | { type: "refreshMany"; shopIds: string[] }
   | { type: "resolveEvent"; uid: string; optionId: string }
   | { type: "resolveAllDefault" }
   /** 處理收件匣的客訴／評價；optionId 是客訴處理方式或評價回覆方式 */

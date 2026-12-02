@@ -414,6 +414,27 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       break;
     }
 
+    case "refreshMany": {
+      if (!Array.isArray(cmd.shopIds) || cmd.shopIds.length === 0 || cmd.shopIds.length > 200) return err("沒有選到店");
+      const targets = cmd.shopIds.map(findShop);
+      if (targets.some((x) => !x)) return err("找不到這間店");
+      let n = 0;
+      let spent = 0;
+      for (const shop of targets as Shop[]) {
+        if (shop.mode === "lease" || shop.freshness >= 90) continue;
+        const cost = refreshCostOf(shop.level, shop.freshness);
+        if (s.funds < cost) break;
+        s.funds -= cost;
+        s.today.purchases += cost;
+        spent += cost;
+        shop.freshness = Math.min(100, shop.freshness + REFRESH_GAIN);
+        n++;
+      }
+      if (n === 0) return err("這些店都還很新鮮，或資金不足");
+      addLog(s, "info", `一次辦了 ${n} 場新鮮活動，共花 ${Math.round(spent).toLocaleString("en-US")}。`);
+      break;
+    }
+
     case "resolveEvent": {
       if (!resolveChoice(s, cmd.uid, cmd.optionId, rngForTick(s.seed, s.tick ^ 0x5bd1e995))) {
         return err("事件不存在或選項無效");

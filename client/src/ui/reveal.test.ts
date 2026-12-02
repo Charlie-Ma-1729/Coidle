@@ -20,16 +20,16 @@ describe("漸進揭露", () => {
     for (const h of ["operate", "guests", "develop", "finance", "world"] as const) expect(hubVisible(s, h)).toBe(true); // 世界（名錄、榜單、團隊）一開始就能看
     expect(visibleTabs(s, "world")).toContain("dir");
     expect(visibleTabs(s, "world")).toContain("team");
-    expect(visibleTabs(s, "develop")).toEqual(["workshop"]);
+    expect(visibleTabs(s, "develop")).toEqual(["workshop", "leasing"]); // 招商 Lv.1 起可主動出租
     expect(visibleTabs(s, "finance")).toEqual(["cash"]);
     expect(visibleTabs(s, "guests")).toEqual(["inbox", "walk"]);
-    expect(visibleTabs(s, "operate")).toEqual(["hours", "supply", "promo", "facility"]);
+    expect(visibleTabs(s, "operate")).toEqual(["hours", "supply", "fresh", "promo", "facility"]);
   });
 
-  it("商場升級後解鎖：Lv.2 → 科技；Lv.3 → 招商", () => {
+  it("商場升級後解鎖：Lv.2 → 科技（招商 Lv.1 就有）", () => {
     const l2 = stateAt(0, (s) => (s.level = 2));
     expect(visibleTabs(l2, "develop")).toContain("tech");
-    expect(visibleTabs(l2, "develop")).not.toContain("leasing");
+    expect(visibleTabs(l2, "develop")).toContain("leasing");
     expect(hubVisible(l2, "world")).toBe(true);
     expect(visibleTabs(l2, "world")).toEqual(["dir", "rivals", "team"]);
 
@@ -59,6 +59,7 @@ describe("漸進揭露", () => {
     expect(s.level).toBe(1);
     expect(visibleTabs(s, "develop")).toEqual(["workshop", "tech", "leasing"]);
     expect(hubVisible(s, "world")).toBe(true);
+    expect(visibleTabs(s, "develop")).toContain("tech"); // Lv.1 但已有科技研發紀錄
   });
 
   it("功能旗標強制開啟招商時也會顯示", () => {
@@ -81,7 +82,7 @@ describe("漸進揭露", () => {
 
   it("resolveTab：想開的分頁不可見時退回第一個可見分頁；樞紐不可見（目前所有樞紐都會顯示）時回傳 null", () => {
     const s = stateAt(0);
-    expect(resolveTab(s, "develop", "leasing")).toBe("workshop");
+    expect(resolveTab(s, "develop", "tech")).toBe("workshop");
     expect(resolveTab(s, "develop", "workshop")).toBe("workshop");
     expect(resolveTab(s, "develop")).toBe("workshop");
     expect(resolveTab(s, "world", "team")).toBe("team");
