@@ -350,3 +350,9 @@ DB（MIGRATIONS 尾端追加）：mall_sites(mall_id PK, station TEXT, since INT
 8. 自動分配規則（§7）。
 9. 日後擴站方式（資料檔追加、已選站不受影響）。
 10. 「JR」字樣只用文字。
+
+## 16. 選站前的影響說明（2026-12-02 補）
+- 純函式 `shared/src/game/site/profile.ts`（`siteProfile`、`SITE_PICK_NOTES`）：月租（L1/L3/L5）、自有地買價、客流與客群偏移、氣候、災害風險等級、供應商進貨加價／到貨天數、事業係數，全部沿用既有規則。
+- 畫面：`SitePicker` 地圖點圖釘或列表「看影響」展開 `SiteEffects`；首次選站（待辦中心、建立商場）與搬遷都有確認視窗，搬遷費用與後果寫明。
+- **不對玩家明寫災害頻率與停業天數**（使用者 2026-12-02 指示）：只顯示風險高／中／低與「可能停業與修繕費」。
+- Help 加「商場位置（車站）」章節；管理室商場頁加「車站與位置」總覽（`GET /api/admin/sites`）。截圖 `docs/mall-site-shots/c1-picker-effects.png`、`c2-pick-confirm.jpg`。

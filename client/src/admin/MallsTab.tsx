@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { LEVELS, SPEED_PRESETS, ZONES } from "@coidle/shared";
 import { adminApi, type AdminMall, type Overview } from "./adminApi";
 import { Badge, Card, confirmBox, Drawer, Empty, Field, fmtDateFull, fmtMoney, Ico, promptBox, Section, Seg, Switch } from "./kit";
@@ -7,6 +7,58 @@ import { fullTimeText, lagDetail } from "../serverTime";
 
 const FLAGS: { id: string; name: string }[] = [{ id: "feature:lease", name: "租賃功能" }, { id: "feature:open_plan", name: "大店（併格）與拆除" }, { id: "feature:instant_build", name: "建造・翻新立刻完工（測試用）" },...ZONES.map((z) => ({ id: `zone:${z.id}`, name: z.name }))];
 type Filter = "all" | "online" | "sandbox";
+
+interface SiteOverview {
+  enabled: boolean;
+  required: boolean;
+  withoutSite: { id: number; name: string }[];
+  stations: { id: string; name: string; tierName: string; zoneName: string; capacity: number; used: number; malls: string[] }[];
+  totalStations: number;
+}
+
+/** 階段 7.5：各站名額使用與還沒有位置的商場 */
+function SiteOverviewCard() {
+  const [d, setD] = useState<SiteOverview | null>(null);
+  useEffect(() => {
+    adminApi.get<SiteOverview>("/sites").then(setD, () => setD(null));
+  }, []);
+  if (!d) return null;
+  return (
+    <Card title="📍 車站與位置" desc={`位置功能${d.enabled ? "已開啟" : "已關閉"}・${d.required ? "公告期已過（沒選站的商場會自動分配）" : "公告期中（可免費重選一次）"}・有商場的車站 ${d.stations.length}／${d.totalStations}`}>
+      {d.withoutSite.length > 0 && <p class="ad-sub">還沒有位置的商場：{d.withoutSite.map((m) => `${m.name}（#${m.id}）`).join("、")}</p>}
+      {d.stations.length === 0 ? (
+        <Empty>目前沒有任何商場有位置。</Empty>
+      ) : (
+        <div class="ad-scroll">
+          <table class="ad-table num">
+            <thead>
+              <tr>
+                <th>車站</th>
+                <th>規模／地區</th>
+                <th class="r">名額</th>
+                <th>商場</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.stations.map((s) => (
+                <tr key={s.id}>
+                  <td>{s.name}</td>
+                  <td>
+                    {s.tierName}站・{s.zoneName}
+                  </td>
+                  <td class="r">
+                    {s.used}/{s.capacity}
+                  </td>
+                  <td>{s.malls.join("、")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
 
 function MallDrawer(props: { m: AdminMall; ov: Overview; mine: boolean; reload: () => Promise<void>; onClose: () => void }) {
   const { m } = props;
@@ -256,6 +308,7 @@ export function MallsTab(props: { ov: Overview; mineIds: number[]; reload: () =>
           onChange={setFilter}
         />
       </div>
+      <SiteOverviewCard />
       <Card>
         {malls.length === 0 ? (
           <Empty>沒有符合的商場。</Empty>

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { SITE_FEATURE, SITE_ZONES, zoneOfSite, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
+import { NPC_STATION, SITE_FEATURE, SITE_ZONES, zoneOfSite, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
 import type { ContentService, ContentKind } from "../ai/service";
 import { hashPassword, hashToken, newInviteCode, newSessionToken, verifyPassword } from "../auth/password";
 import type { Config } from "../config";
@@ -1223,6 +1223,20 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     if (Array.isArray(v) && v.length > 0 && v.length <= 200 && v.every((x) => Number.isInteger(x) && x > 0)) return v as number[];
     throw new ServiceError(400, "請選擇要套用的商場（全部，或指定幾座）");
   };
+  // 位置總覽：各站使用數、哪些商場在哪站（含世界裡的 NPC 商場，管理室才看得到）
+  app.get("/api/admin/sites", async () => {
+    const list = service.siteList();
+    const byStation: Record<string, string[]> = {};
+    for (const row of repo.allSites()) (byStation[row.station] ??= []).push(repo.mallById(row.mallId)?.name ?? `#${row.mallId}`);
+    for (const [npc, st] of Object.entries(NPC_STATION)) (byStation[st] ??= []).push(`${npc}（世界商場）`);
+    return {
+      enabled: SITE_FEATURE.enabled,
+      required: list.required,
+      withoutSite: repo.mallsWithoutSite().map((id) => ({ id, name: repo.mallById(id)?.name ?? `#${id}` })),
+      stations: list.stations.filter((s) => (s.used as number) > 0).map((s) => ({ id: s.id, name: s.name, tierName: s.tierName, zoneName: s.zoneName, capacity: s.capacity, used: s.used, malls: byStation[s.id as string] ?? [] })),
+      totalStations: list.stations.length,
+    };
+  });
   app.get("/api/admin/events", async () => ({
     events: repo.contentList("event", null, 500).map((r) => ({ id: r.id, status: r.status, model: r.model, createdAt: r.created_at, def: r.payload })),
     catalog: EVENTS.map((e) => ({ id: e.id, title: e.title, category: e.category, hasChoice: !!e.choice, source: e.id.startsWith("ov_") ? "overseer" : e.id.startsWith("ai_") ? "ai" : "builtin" })),

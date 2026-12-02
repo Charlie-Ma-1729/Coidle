@@ -116,6 +116,7 @@ export function Lobby() {
             )}
             {SITE_FEATURE.enabled && pickSite && (
               <SitePicker
+                confirmFirst
                 selected={station?.id}
                 onPick={(st) => {
                   setStation(st);

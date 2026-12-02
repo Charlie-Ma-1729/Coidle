@@ -25,7 +25,7 @@ export function SitePickerSheet() {
   };
   return (
     <Sheet title="選擇商場所在的車站" onClose={() => (sitePickerOpen.value = false)}>
-      <SitePicker onPick={pick} busy={busy} />
+      <SitePicker onPick={pick} busy={busy} confirmFirst />
     </Sheet>
   );
 }
