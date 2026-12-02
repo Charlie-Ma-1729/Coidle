@@ -228,7 +228,7 @@ describe("合資：分配與清算", () => {
       const v = (s.ventures as Record<string, GState>)[key]!;
       v.cash = 0; // 現金全花光
       v.deep ??= {};
-      if (kind === "food") (v.deep as Record<string, unknown>).food = { brands: [{ dish: "a", name: "品牌", icon: "🍱", q: 80, sig: true, ver: 0, rarity: 90, made: 0 }] };
+      if (kind === "food") (v.deep as Record<string, unknown>).food = { brands: [{ dish: "a", name: "品牌", icon: "🍱", q: 80, sig: true, ver: 0, rarity: 90, made: 50_000 }] };
       else (v.deep as Record<string, unknown>).talent = { artists: Array.from({ length: 5 }, (_, i) => ({ id: `a${i}`, pop: 60, pot: 90 })) };
       const deepV = jvDeepValue(kind, v);
       expect(deepV).toBeGreaterThan(0);

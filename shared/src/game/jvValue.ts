@@ -7,7 +7,9 @@ import type { GState } from "./ventureKit";
 
 /** 每個食品品牌的基準價值、每個藥妝研發成品、每位科技會員（都 ×vScale，隨單位價值放大） */
 export const JV_DEEP = {
-  brand: 20_000_000,
+  brand: 2_000_000,
+  /** 品牌累計生產份數到這個數才算「做出口碑」（工坊作品啟用品牌不用錢，沒有生產紀錄的品牌價值按比例打折） */
+  brandMade: 12_000,
   drugProduct: 8_000_000,
   techUser: 300,
 } as const;
@@ -22,7 +24,7 @@ export function jvDeepValue(kind: string, v: GState): number {
     }
     case "food": {
       const brands = (deep.food as FoodDeep | undefined)?.brands ?? [];
-      return Math.round(brands.reduce((n, b) => n + vScale(JV_DEEP.brand) * (b.rarity / 100) * qualityMult(b.q), 0));
+      return Math.round(brands.reduce((n, b) => n + vScale(JV_DEEP.brand) * (b.rarity / 100) * qualityMult(b.q) * Math.min(1, (b.made ?? 0) / JV_DEEP.brandMade), 0));
     }
     case "pharma": {
       const products = (deep.pharma as { rnd?: { products?: unknown[] } } | undefined)?.rnd?.products ?? [];
