@@ -4,6 +4,7 @@ import { weatherAt } from "./weather";
 import { RAIL_SPEC } from "./rail";
 import { ESTATE_SPEC } from "./estate";
 import { TALENT_SPEC } from "./deep/talentSpec";
+import { PHARMA_SPEC } from "./deep/pharmaSpec";
 import { VENTURE_DEFS, type VentureDef, type VentureKind } from "./ventures";
 import { assetOf, lineMult, multiLineFee, priceOf, registerSpec, type GCtx, type GDay, type GState, type VentureSpec } from "./ventureKit";
 
@@ -388,8 +389,8 @@ export const ENERGY: VentureSpec = {
   tips: ["PPA 鎖價降低波動，期望值略低於市價（約 96%）。", "太陽能的回收期是四個事業裡最長的，適合吸走後期的大額資金。"],
 };
 
-for (const s of [LOGISTICS, ADS, HOTEL, ENERGY, RAIL_SPEC, ESTATE_SPEC, TALENT_SPEC]) registerSpec(s);
-export const NEW_SPECS: VentureSpec[] = [LOGISTICS, ADS, HOTEL, ENERGY, RAIL_SPEC, ESTATE_SPEC, TALENT_SPEC];
+for (const s of [LOGISTICS, ADS, HOTEL, ENERGY, RAIL_SPEC, ESTATE_SPEC, TALENT_SPEC, PHARMA_SPEC]) registerSpec(s);
+export const NEW_SPECS: VentureSpec[] = [LOGISTICS, ADS, HOTEL, ENERGY, RAIL_SPEC, ESTATE_SPEC, TALENT_SPEC, PHARMA_SPEC];
 
 /** 所有可以開辦的事業（含人力派遣・教育） */
 export const ALL_VENTURE_DEFS: VentureDef[] = [

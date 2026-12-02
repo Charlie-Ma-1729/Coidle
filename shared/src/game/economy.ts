@@ -50,7 +50,7 @@ export const VENTURE = {
  * 目標：起步回收 150–250 遊戲日、起步日利潤約 L5 商場的 10–20%、滿規模約 120–200%。
  * 要調事業的賺錢速度，優先動這裡，不要動 VENTURE.scale。
  */
-export const VENTURE_REV: Record<string, number> = { logistics: 0.9, hotel: 1.4, energy: 1.8, ads: 3.0, rail: 1.7, estate: 2.0, talent: 1.0 };
+export const VENTURE_REV: Record<string, number> = { logistics: 0.9, hotel: 1.4, energy: 1.8, ads: 3.0, rail: 1.7, estate: 2.0, talent: 1.0, pharma: 1.12 };
 export const ventureRevMult = (kind: string): number => VENTURE_REV[kind] ?? 1;
 
 export const vScale = (n: number): number => Math.round(n * VENTURE.scale);
