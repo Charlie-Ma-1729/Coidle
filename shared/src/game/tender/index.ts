@@ -180,6 +180,11 @@ export const TENDER_TYPES: TenderType[] = [
   // 7.3b 通信：公共 Wi-Fi 與防災通信（後加，接在最後）
   t("tech", "public-wifi", "公共場所免費 Wi-Fi 整備營運", "S", [10, 25], "D"),
   t("tech", "bosai-comms", "防災行政無線與避難所通信整備", "M", [15, 35], "C", ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau", "iss:wakayama-pref"]),
+
+  // 7.4 外食・食品（接在最後）
+  t("food", "school-lunch", "學校營養午餐委託供應", "S", [14, 30], "D"),
+  t("food", "bosai-stock", "自治體防災儲備食品與避難所供餐", "M", [10, 25], "C", ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau", "iss:wakayama-pref"]),
+  t("food", "expo-catering", "大型活動園區餐飲營運", "L", [20, 45], "B", ["iss:osaka-city-econ", "iss:kinki-bureau", "iss:kyoto-city"]),
 ];
 const TYPES_BY_KIND = (kind: string): TenderType[] => TENDER_TYPES.filter((x) => x.kind === kind);
 export const TENDER_KINDS = [...new Set(TENDER_TYPES.map((x) => x.kind))];
@@ -248,6 +253,7 @@ export const KIND_SECTORS: Record<string, string[]> = {
   talent: ["娛樂", "動漫出版", "遊戲", "廣告媒體", "旅行"],
   pharma: ["製藥", "藥妝", "醫療器材", "保險"],
   tech: ["資訊科技", "電信", "電商支付", "半導體", "機械機器人"],
+  food: ["食品", "飲料", "外食連鎖", "超市便利店", "百貨零售"],
 };
 /** 這個主業的集團對該事業的標案是不是本行 */
 export const isSpecialist = (sector: string, kind: string): boolean => (KIND_SECTORS[kind] ?? []).includes(sector);
@@ -328,6 +334,7 @@ const ELECTION_TYPES: { kind: string; id: string; title: string; size: TenderSiz
   { kind: "rail", id: "polling-shuttle", title: "投開票日增班與接駁", size: "S", minGrade: "D" },
   { kind: "pharma", id: "polling-hygiene", title: "投開票所衛生與防疫用品", size: "S", minGrade: "D" },
   { kind: "tech", id: "count-system", title: "開票與選舉人名簿系統營運", size: "M", minGrade: "C" },
+  { kind: "food", id: "polling-meals", title: "投開票所工作人員餐飲供應", size: "S", minGrade: "D" },
   { kind: "estate", id: "polling-venue", title: "投開票所會場與用地調度", size: "S", minGrade: "D" },
   { kind: "talent", id: "vote-stage", title: "投票宣導演出與活動", size: "S", minGrade: "D" },
 ];

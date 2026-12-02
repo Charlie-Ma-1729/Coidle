@@ -10,6 +10,7 @@ import { estateSim } from "./estate";
 import { talentSim } from "./talent";
 import { pharmaSim } from "./pharma";
 import { techSim } from "./tech";
+import { foodSim } from "./food";
 
 type Err = string | null;
 
@@ -39,4 +40,5 @@ export const DEEP_SIM: Record<string, DeepSim> = {
   talent: talentSim,
   pharma: pharmaSim,
   tech: techSim,
+  food: foodSim,
 };

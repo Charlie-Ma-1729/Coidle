@@ -60,7 +60,7 @@ import {
   type PersonaDef,
   type Shop,
 } from "@coidle/shared";
-import { logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx } from "@coidle/shared";
+import { logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
 import { expireModifiers, maybeSpawnEvent, resolveDeadlines } from "./events";
 import { generateDailyReviews, noteGrievance, resolveInboxDeadlines } from "./guests";
@@ -254,8 +254,12 @@ function buyFrom(s: MallState, shop: Shop, quote: Quote, qty: number, rush: bool
   // 藥妝・醫療事業的自家供貨（7.2b）：健康／美容類店進貨折扣；折扣金額記在事業上（事業負擔 70%，隔天結算）
   const pharmaDeep = (s.ventures as { pharma?: { deep?: Record<string, unknown> } } | undefined)?.pharma?.deep?.pharma as { supply?: number; rnd?: unknown; supplySaved?: number } | undefined;
   const supply = healthSupplyMult(pharmaDeep as never, shop.category);
-  const unit = unit0 * supply;
-  if (supply < 1 && pharmaDeep) pharmaDeep.supplySaved = (pharmaDeep.supplySaved ?? 0) + (unit0 - unit) * d.qty;
+  // 外食・食品事業的自有品牌供貨（7.4）：食品類店進貨折扣；折扣金額記在事業上（事業負擔 70%，隔天結算）
+  const foodDeep = (s.ventures as { food?: { deep?: Record<string, unknown> } } | undefined)?.food?.deep?.food as FoodDeep | undefined;
+  const foodM = foodSupplyMult(foodDeep, groupOfCategory(shop.category) === "food");
+  const unit = unit0 * supply * foodM;
+  if (supply < 1 && pharmaDeep) pharmaDeep.supplySaved = (pharmaDeep.supplySaved ?? 0) + (unit0 - unit0 * supply) * d.qty;
+  if (foodM < 1 && foodDeep) foodDeep.supplySaved = (foodDeep.supplySaved ?? 0) + unit0 * supply * (1 - foodM) * d.qty;
   const cost = unit * d.qty;
   s.funds -= cost;
   shop.spentToday += cost;

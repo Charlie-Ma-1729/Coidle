@@ -21,6 +21,8 @@ const TYPE_VENUE: Record<Station["type"], number> = { shop: 1.1, tour: 1.08, ret
 const TYPE_PHARMA: Record<Station["type"], number> = { res: 1.1, shop: 1.08, biz: 1.0, campus: 1.0, retro: 1.0, tour: 0.92, air: 0.9 };
 /** 電商與支付：商辦與商圈的人網購、刷卡多；觀光站偏弱 */
 const TYPE_TECH: Record<Station["type"], number> = { biz: 1.08, shop: 1.06, res: 1.04, campus: 1.02, retro: 0.98, air: 1.0, tour: 0.94 };
+/** 外食・食品：繁華、老街、觀光站人潮最適合吃喝；住宅與學園偏弱 */
+const TYPE_FOOD: Record<Station["type"], number> = { shop: 1.1, retro: 1.1, tour: 1.08, biz: 1.04, air: 1.0, res: 0.96, campus: 0.95 };
 const TYPE_AD: Record<Station["type"], number> = { shop: 1.1, biz: 1.1, tour: 1.05, retro: 1.0, campus: 1.0, air: 1.0, res: 0.92 };
 
 const zoneOf = (st: Station): SiteZoneId | undefined => ZONE_OF_PREF[st.pref];
@@ -33,6 +35,7 @@ const RAW: Record<string, Raw> = {
   talent: (st) => TIER_FLOW[st.tier] * TYPE_VENUE[st.type],
   pharma: (st) => TIER_FLOW[st.tier] * TYPE_PHARMA[st.type],
   tech: (st) => TIER_FLOW[st.tier] * TYPE_TECH[st.type],
+  food: (st) => TIER_FLOW[st.tier] * TYPE_FOOD[st.type],
   energy: (st) => ZONE_SUN[zoneOf(st) ?? "kt"],
 };
 
@@ -71,6 +74,14 @@ export function towerSiteOf(site: { station: string } | undefined): { subMult: n
   const st = stationById(site?.station);
   if (!st) return { subMult: 1, upkeepMult: 1 };
   return { subMult: (TOWER_TIER[st.tier] * TOWER_TYPE[st.type]) / TOWER_MEAN, upkeepMult: st.coastal ? TOWER_UPKEEP_COAST : 1 };
+}
+
+/** 外食・食品（7.4）：原料產地近＝便宜。依氣候區的原料倍率（沒有位置＝1）；北海道、九州產地近，首都圈與近畿靠進口與長途運輸偏貴 */
+const ZONE_ING: Record<SiteZoneId, number> = { hk: 0.95, th: 0.97, kt: 1.04, hs: 1.0, tk: 1.02, ks: 1.02, cs: 0.99, ky: 0.96 };
+export function foodIngOf(site: { station: string } | undefined): number {
+  const st = stationById(site?.station);
+  const z = st ? zoneOf(st) : undefined;
+  return z ? ZONE_ING[z] : 1;
 }
 
 /** 事業每日營收的所在站係數（沒有位置或沒有連動的事業＝1） */
