@@ -4,6 +4,7 @@ import { gameDeadline, gameDuration, money, num } from "../format";
 import { workshopFocus } from "../screens/Workshop";
 import type { HubId, StageFloor } from "../stage/model";
 import { busy, run, state } from "../store";
+import { GroupChip } from "./GroupChip";
 import { confirmThen } from "../components/ConfirmHost";
 
 const hex = (n: number): string => `#${n.toString(16).padStart(6, "0")}`;
@@ -115,6 +116,9 @@ export function RealShopPanel(props: {
         onClose={props.onClose}
       />
       <div class="st-side-body">
+        <div class="row">
+          <GroupChip category={shop.category} />
+        </div>
         {shop.span && shop.span > 1 && BIG_UNLOCK[shop.category] && (
           <div class="st-tip">
             <span>

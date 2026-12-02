@@ -43,6 +43,7 @@ import { Btn, Card, Chip, Field, Meter, Sheet } from "../components/ui";
 import { gameDuration, money, num } from "../format";
 import { categoryIcon } from "../icons";
 import { run, state } from "../store";
+import { GroupChip } from "../ui/GroupChip";
 import { FLOOR_LABELS } from "../stage/adapter";
 import { confirmThen } from "../components/ConfirmHost";
 
@@ -164,6 +165,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
       <div class="row">
         <Chip tone="amber">Lv.{shop.level}</Chip>
         <Chip tone="dim">{cat.name}</Chip>
+        <GroupChip category={shop.category} />
         {shop.closedUntilTick > s.tick && <Chip tone="red">休息中</Chip>}
         {shop.mode === "lease" && <Chip tone="cyan">出租</Chip>}
       </div>

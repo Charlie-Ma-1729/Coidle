@@ -4,6 +4,7 @@ import { Btn, Chip, Sheet } from "../components/ui";
 import { gameDeadline, gameDuration, money } from "../format";
 import { categoryIcon, PERSONA_ICONS } from "../icons";
 import { run, state } from "../store";
+import { GroupChip } from "../ui/GroupChip";
 
 export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () => void }) {
   const s = state.value;
@@ -50,7 +51,7 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
           <div class="build-item" key={c.id}>
             <span class="b-ico">{categoryIcon(c.id)}</span>
             <div>
-              <b>{c.name}</b> {have > 0 && <Chip tone="dim">已有 {have} 間</Chip>}
+              <b>{c.name}</b> <GroupChip category={c.id} /> {have > 0 && <Chip tone="dim">已有 {have} 間</Chip>}
               <div class="small dim">
                 客單價約 {money(c.refPrice)}・施工 {gameDuration(c.buildTicks + (lic?.extraTicks ?? 0))}
               </div>
@@ -148,7 +149,7 @@ function LeaseTab({ s, slotId, zoneId, canLease }: { s: PublicMallState; slotId:
           <div class="build-item" key={c.id}>
             <span class="b-ico">{categoryIcon(c.id)}</span>
             <div>
-              <b>{c.name}</b> {waiting && <Chip tone="amber">洽談中</Chip>}
+              <b>{c.name}</b> <GroupChip category={c.id} /> {waiting && <Chip tone="amber">洽談中</Chip>}
               <div class="small dim">行情租金約 {money(marketRent(c.id) * leaseSpanMult(span, c.id))}／日・洽談費 {money(fee)}</div>
               {spans.length > 1 && (
                 <div class="span-pick" role="radiogroup" aria-label="店面大小">

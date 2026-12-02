@@ -1,4 +1,4 @@
-import { CONCEPTS, CONCEPT_COOLDOWN_TICKS, TICKS_PER_DAY, conceptChangeCost, conceptDefOf, conceptEffectLines } from "@coidle/shared";
+import { CATEGORY_BY_ID, CONCEPTS, CONCEPT_COOLDOWN_TICKS, GROUP_NAME, TICKS_PER_DAY, conceptChangeCost, conceptDefOf, conceptEffectLines, type CategoryGroup } from "@coidle/shared";
 import { confirmThen } from "../components/ConfirmHost";
 import { Btn, Card, Chip } from "../components/ui";
 import { moneyShort } from "../format";
@@ -18,6 +18,17 @@ export function ConceptCard() {
         <p class="small dim">
           決定這座商場想吸引誰、主打什麼。每種定位讓某幾類客人與業態更旺，另一些會少一點；整體客流差不多，贏面在於定位和你開的店對得上。第一次選免費，之後每次 {moneyShort(conceptChangeCost(s.level))}，並要隔 28 遊戲日才能再換。同一位玩家的不同商場可以各選各的。
         </p>
+        {s.shops.length > 0 && (
+          <p class="small">
+            你現在的店：
+            {(Object.keys(GROUP_NAME) as CategoryGroup[])
+              .map((g) => {
+                const names = s.shops.filter((x) => CATEGORY_BY_ID[x.category]?.group === g).map((x) => x.name);
+                return `${GROUP_NAME[g]} ${names.length} 間${names.length ? `（${names.join("、")}）` : ""}`;
+              })
+              .join("・")}
+          </p>
+        )}
         <div class="stack">
           {CONCEPTS.map((c) => {
             const active = c.id === now.id;
