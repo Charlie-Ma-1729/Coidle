@@ -81,6 +81,7 @@ export * from "./game/deep/pharmaSpec";
 export * from "./game/deep/financeRules";
 export * from "./game/deep/financeCard";
 export * from "./game/deep/financeIns";
+export * from "./game/deep/financeLend";
 export * from "./game/deep/financeSpec";
 export * from "./game/deep/techRules";
 export * from "./game/deep/techSpec";

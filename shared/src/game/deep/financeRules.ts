@@ -41,6 +41,8 @@ export interface FinanceDeep {
   card?: import("./financeCard").CardState;
   /** 8.1b 玩家保險（沒有＝沒開保險；可選欄位、熱更新） */
   ins?: import("./financeIns").InsDeep;
+  /** 8.2 玩家放款（沒有＝沒開放款；可選欄位、熱更新） */
+  lend?: import("./financeLend").LendDeep;
 }
 
 export const financeOf = (v: { deep?: Record<string, unknown> }): FinanceDeep => ((v.deep ??= {}).finance ??= { reserve: 0 }) as FinanceDeep;

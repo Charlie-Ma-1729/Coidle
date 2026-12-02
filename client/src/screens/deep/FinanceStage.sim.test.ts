@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIN, type GState } from "@coidle/shared";
-import { BRANCH_W, MAX_BRANCH, cardsInSky, layoutOf, umbrellasOf, snapshotOf, trafficOf, vaultLevel, barsOf, boardsOf } from "./FinanceStage.sim";
+import { BRANCH_W, MAX_BRANCH, cardsInSky, layoutOf, umbrellasOf, snapshotOf, trafficOf, vaultLevel, barsOf, boardsOf, envelopesOf } from "./FinanceStage.sim";
 
 const gs = (branch: number, reserve = FIN.reserveBase): GState => ({
   since: 0,
@@ -73,5 +73,13 @@ describe("行情看板（8.1c）", () => {
     expect(barsOf(0)).toBe(0);
     expect(barsOf(2)).toBeGreaterThan(barsOf(0.5));
     expect(barsOf(9)).toBeLessThanOrEqual(6);
+  });
+});
+
+describe("放款信封（8.2）", () => {
+  it("每筆有效借款一個、最多 8 個", () => {
+    expect(envelopesOf(0)).toBe(0);
+    expect(envelopesOf(3)).toBe(3);
+    expect(envelopesOf(99)).toBe(8);
   });
 });

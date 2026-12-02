@@ -1,6 +1,6 @@
 // 金融業動態場景的純邏輯（可測）：把事業狀態轉成場景輸入、排分行位置、算客人與金流數量。
 // 場景本體（Pixi）在 FinanceStage.ts；這裡不碰 Pixi。
-import { FIN, assetOf, cardView, insView, liabRatio, reserveOf, type GState } from "@coidle/shared";
+import { FIN, assetOf, cardView, insView, lendLimit, lendOutstanding, lendView, liabRatio, reserveOf, type GState } from "@coidle/shared";
 
 export const W = 360;
 export const H = 170;
@@ -39,10 +39,17 @@ export interface StageInput {
   advance: number;
   insOpen: boolean;
   /** 8.1c 證券營業所：間數、行情熱度（0＝休市）、當日委託筆數 */
+  /** 8.2 放款：有效借款筆數（含 NPC）、未收回本金占放款上限的比例、是否開放放款 */
+  loans: number;
+  lendRatio: number;
+  lendOpen: boolean;
   brokers: number;
   heat: number;
   orders: number;
 }
+
+/** 街上滑動的借款信封數（每筆有效借款一個，最多 8 個） */
+export const envelopesOf = (loans: number): number => Math.min(8, Math.max(0, loans));
 
 /** 天空的行情看板：每間營業所一塊（最多 6 塊） */
 export const boardsOf = (brokers: number): number => Math.min(6, Math.max(0, brokers));
@@ -81,6 +88,9 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
     policies: Object.keys(insView(v).policies).length,
     advance: insView(v).advance,
     insOpen: insView(v).open,
+    loans: Object.keys(lendView(v).loans).length,
+    lendRatio: lendLimit(lendView(v), reserve) > 0 ? Math.min(1, lendOutstanding(lendView(v)) / lendLimit(lendView(v), reserve)) : 0,
+    lendOpen: lendView(v).open,
     brokers: assetOf(v, "broker"),
     heat: Number(m.heat ?? 0),
     orders: Number(m.orders ?? 0),

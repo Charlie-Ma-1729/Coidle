@@ -790,6 +790,26 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, insurer === null ? "營業中斷險改回霞生命保険" : "營業中斷險改向玩家保險公司投保");
     return { insurers: service.insurance.insurers(mallId) };
   });
+  // ── 玩家放款（階段 8.2）
+  app.get("/api/malls/:id/world/lenders", async (req) => {
+    const { mallId } = memberOf(req, req.params, false);
+    return { lenders: service.lending.lenders(mallId), mine: service.lending.loansOf(mallId) };
+  });
+  app.post("/api/malls/:id/world/loans", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    service.borrowFromPlayer(mallId, user.id, Number(b.lender), Number(b.amount));
+    audit.record({ id: user.id, name: user.username }, "finance.borrowFromPlayer", `mall#${mallId}`, { lender: b.lender, amount: b.amount }, req.ip);
+    service.logWorld(mallId, user.display_name, "向玩家金融業借款");
+    return { lenders: service.lending.lenders(mallId) };
+  });
+  app.post("/api/malls/:id/world/loans/repay", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    service.repayToPlayer(mallId, user.id, str(b.loanId, "loanId", 1, 20));
+    audit.record({ id: user.id, name: user.username }, "finance.repayToPlayer", `mall#${mallId}`, { loanId: b.loanId }, req.ip);
+    return { lenders: service.lending.lenders(mallId) };
+  });
   // ── 合資事業
   const jidOf = (params: unknown): number => Number((params as { jid: string }).jid);
   app.get("/api/malls/:id/world/jv", async (req) => {
@@ -1515,6 +1535,10 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.get("/api/admin/insurance", async (req) => {
     note(req, "insurance.view", "all", {});
     return { insurers: service.insurance.adminView() };
+  });
+  app.get("/api/admin/lending", async (req) => {
+    note(req, "lending.view", "all", {});
+    return { lenders: service.lending.adminView() };
   });
   app.get("/api/admin/balance", async (req) => {
     const rows = balanceRange(req.query as never).slice(-8000);

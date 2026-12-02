@@ -6,7 +6,7 @@ import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { daylight } from "./PharmaStage.sim";
-import { BRANCH_W, GROUND_Y, barsOf, boardsOf, cardsInSky, umbrellasOf, H, W, layoutOf, trafficOf, vaultLevel, type Slot, type StageInput } from "./FinanceStage.sim";
+import { BRANCH_W, GROUND_Y, barsOf, boardsOf, envelopesOf, cardsInSky, umbrellasOf, H, W, layoutOf, trafficOf, vaultLevel, type Slot, type StageInput } from "./FinanceStage.sim";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -151,6 +151,7 @@ export class FinanceStage {
       g.rect(86, GROUND_Y - 16, 32, 4).fill(0xff4b4b, 0.6 + 0.3 * Math.sin(this.t * 3));
     }
     this.drawBoards(g, inp);
+    this.drawLoans(g, inp);
     this.drawFlow(g, lay.slots, inp, dt);
     this.drawCards(g, inp, dt);
     this.drawUmbrellas(g, inp, stormy || rainy);
@@ -259,6 +260,25 @@ export class FinanceStage {
         y = GROUND_Y + 14 - ((c.t - 0.7) / 0.3) * 40;
       }
       g.circle(Math.round(x), Math.round(y), 1.6).fill(GOLD).stroke({ width: 0.5, color: 0x7a5a10 });
+    }
+  }
+
+  /** 放款：每筆有效借款一個金色信封，從總行沿路邊滑向右邊的借款商場、再折回（還款）；放款上限的用量是金庫旁的青色水位條；沒開放放款＝信封變灰 */
+  private drawLoans(g: Graphics, inp: StageInput): void {
+    const gx = 80 + 40 + 2 + 5;
+    g.rect(gx, GROUND_Y - 34, 3, 34).fill(0x14192a);
+    const gh = Math.round(inp.lendRatio * 34);
+    if (gh > 0) g.rect(gx, GROUND_Y - gh, 3, gh).fill(inp.lendRatio >= 0.95 ? 0xf29a3c : 0x2dd4bf);
+    const n = envelopesOf(inp.loans);
+    for (let i = 0; i < n; i++) {
+      const ph = (this.t * 0.18 + i / Math.max(1, n)) % 1;
+      const out = ph < 0.5;
+      const x = Math.round(out ? 100 + (W - 120) * (ph / 0.5) : W - 20 - (W - 120) * ((ph - 0.5) / 0.5));
+      const y = GROUND_Y + 21 + (i % 2) * 2;
+      const col = !inp.lendOpen ? 0x7d8794 : out ? GOLD : 0x2dd4bf;
+      g.rect(x, y, 7, 5).fill(col);
+      g.rect(x, y, 7, 1).fill(0x7a5a10, 0.7);
+      if (out) g.rect(x + 3, y + 2, 1, 1).fill(0x7a5a10);
     }
   }
 

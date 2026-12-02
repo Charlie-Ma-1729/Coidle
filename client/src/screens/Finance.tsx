@@ -3,12 +3,16 @@ import {
   BIZ_INSURANCE,
   LENDERS,
   LENDER_ORDER,
+  LEND,
+  peerDue,
   LOAN_MIN,
   PRODUCTS,
   RESTRUCTURE_MISSED_DAYS,
   loanDue,
   type FinanceView,
   type InsurerView,
+  type LenderView,
+  type PeerLoan,
   type Loan,
   type LoanProduct,
   type PublicMallState,
@@ -110,6 +114,104 @@ function InsurerPicker({ level, current, authority }: { level: number; current: 
   );
 }
 
+/** 向玩家金融業借款（階段 8.2）：條件由系統公式決定（評等→利率、額度），只能選向誰借、借多少 */
+function PlayerLenders({ authority }: { authority: boolean }) {
+  const id = mallId.value;
+  const s = state.value;
+  const [list, setList] = useState<LenderView[]>([]);
+  const [amt, setAmt] = useState<Record<number, string>>({});
+  const [busy, setBusy] = useState(false);
+  const key = `${Math.floor((s?.tick ?? 0) / 288)}|${s?.finance?.peer?.length ?? 0}`;
+  useEffect(() => {
+    if (id === null) return;
+    let alive = true;
+    api
+      .lenders(id)
+      .then((r) => alive && setList(r.lenders))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [id, key]);
+  const peer: PeerLoan[] = s?.finance?.peer ?? [];
+  if (list.length === 0 && peer.length === 0) return null;
+  const borrow = async (lender: number, amount: number) => {
+    if (id === null) return;
+    setBusy(true);
+    try {
+      const r = await api.borrowFromPlayer(id, lender, amount);
+      setList(r.lenders);
+      toast("借款成立", "ok");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const repay = async (loanId: string) => {
+    if (id === null) return;
+    setBusy(true);
+    try {
+      const r = await api.repayToPlayer(id, loanId);
+      setList(r.lenders);
+      toast("已還清", "ok");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="🤝 向玩家金融業借款" right={<Chip tone={peer.length > 0 ? "amber" : "dim"}>{peer.length > 0 ? `借款中 ${peer.length} 筆` : "可借"}</Chip>}>
+      <div class="stack">
+        <p class="small dim">
+          別的玩家開的金融業可以把現金借給你。固定 {LEND.termDays} 個遊戲日、每天還一期本金加利息；利率與額度由你的評等決定，不能議價。連續逾期會進重整，逾期過久就是違約：對方虧本金、你的信用大扣、{LEND.banDays} 個遊戲日內不能再向玩家借款。不能借給關係企業，也不能跟同一家來回借貸。
+        </p>
+        {peer.map((l) => {
+          const due = peerDue(l, s?.tick ?? 0);
+          return (
+            <div key={l.id} class="row between" style={{ borderTop: "1px solid var(--line, #3333)", paddingTop: "8px" }}>
+              <span class="small">
+                <b>{l.lenderName}</b>　未還 {money(l.outstanding)}（借 {money(l.principal)}）・日利 {pct(l.dailyRate)}・{gameDeadline(l.dueTick, s?.tick ?? 0)}到期・本期約 {money(due.total)}
+                {l.missedDays > 0 && <Chip tone="red">逾期 {l.missedDays} 期</Chip>}
+              </span>
+              <Btn small kind="ghost" disabled={!authority || busy} onClick={() => void repay(l.id)}>
+                提前還清
+              </Btn>
+            </div>
+          );
+        })}
+        {list.map((x) => {
+          const v = amt[x.mallId] ?? "";
+          const n = Math.floor(Number(v));
+          const ok = authority && !busy && x.block === null && Number.isInteger(n) && n >= LEND.minLoan && n <= x.limit;
+          return (
+            <div key={x.mallId} class="stack" style={{ borderTop: "1px solid var(--line, #3333)", paddingTop: "8px" }}>
+              <div class="row between">
+                <b>
+                  {x.ventureName}（{x.mallName}）
+                </b>
+                <span class="small dim">{x.block ?? `你的評等 ${x.grade}・日利 ${pct(x.rate)}・最多 ${money(x.limit)}`}</span>
+              </div>
+              <div class="row" style={{ gap: "6px", flexWrap: "wrap" }}>
+                <input type="number" min={LEND.minLoan} step={1000000} placeholder="借款金額" value={v} style={{ width: 150 }} onInput={(e) => setAmt({ ...amt, [x.mallId]: (e.target as HTMLInputElement).value })} />
+                <Btn small kind="primary" disabled={!ok} onClick={() => void borrow(x.mallId, n)}>
+                  借款
+                </Btn>
+                <Btn small kind="ghost" disabled={x.block !== null || x.limit < LEND.minLoan} onClick={() => setAmt({ ...amt, [x.mallId]: String(x.limit) })}>
+                  最多
+                </Btn>
+                <span class="small dim">對方最低評等 {x.minGrade}・單筆上限 {money(x.maxPerLoan)}</span>
+              </div>
+            </div>
+          );
+        })}
+        {!authority && <p class="small dim">只有管事的人可以借款與還款。</p>}
+      </div>
+    </Card>
+  );
+}
+
 function LoanRow({ s, loan }: { s: PublicMallState; loan: Loan }) {
   const due = loanDue(loan, s.tick);
   const def = PRODUCTS[loan.product];
@@ -201,7 +303,7 @@ export function Finance() {
   if (!s) return null;
   const f = s.finance;
   const loans = f?.loans ?? [];
-  const debt = loans.reduce((a, l) => a + l.outstanding, 0);
+  const debt = loans.reduce((a, l) => a + l.outstanding, 0) + (f?.peer ?? []).reduce((a, l) => a + l.outstanding, 0);
   const directShops = s.shops.filter((x) => x.mode === "direct").length;
   const level = f?.insurance ?? 0;
   const forcedNames = (f?.restructure?.forcedShops ?? []).map((id) => s.shops.find((x) => x.id === id)?.name).filter((x): x is string => !!x);
@@ -260,6 +362,8 @@ export function Finance() {
         </Card>
       )}
 
+      <PlayerLenders authority={!!view?.isAuthority} />
+
       <Card title="💴 申請貸款">
         <div class="stack">
           {!view && <Empty>讀取各家的授信條件…</Empty>}
@@ -297,7 +401,7 @@ export function Finance() {
               .map((h, i) => (
                 <div key={i} class="row between">
                   <span>
-                    {PRODUCTS[h.product].name} {money(h.amount)}
+                    {h.peer ? "玩家金融業借款" : PRODUCTS[h.product].name} {money(h.amount)}
                   </span>
                   <span class="dim">{h.outcome === "early" ? "提前還清" : h.outcome === "repaid" ? "準時還清" : "違約"}</span>
                 </div>

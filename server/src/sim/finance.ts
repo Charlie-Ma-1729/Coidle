@@ -6,6 +6,7 @@ import {
   CLIMATES,
   HISTORY_MAX,
   INS,
+  LEND,
   LOAN_MIN,
   PRODUCTS,
   RESTRUCTURE_MISSED_DAYS,
@@ -15,6 +16,7 @@ import {
   debtOf,
   loanDue,
   newFinanceState,
+  peerDue,
   shopDailyRevenue,
   underwrite,
   underwriteInput,
@@ -23,6 +25,7 @@ import {
   type FinanceState,
   type Loan,
   type LoanProduct,
+  type PeerLoan,
   type MallState,
   type Shop,
 } from "@coidle/shared";
@@ -159,7 +162,12 @@ function closeLoan(s: MallState, loan: Loan, outcome: "repaid" | "early"): void 
   pushHistory(f, { tick: s.tick, product: loan.product, amount: loan.principal, outcome });
   f.score = clamp(f.score + (outcome === "early" ? 4 : 3), 0, 100);
   addLog(s, "info", `🏦 「${PRODUCTS[loan.product].name}」${money(loan.principal)} 已還清。`);
-  if (f.restructure && f.loans.length === 0) {
+  liftRestructure(s, f);
+}
+
+/** 所有貸款（含向玩家借的）都還清了才解除重整 */
+function liftRestructure(s: MallState, f: FinanceState): void {
+  if (f.restructure && f.loans.length === 0 && (f.peer?.length ?? 0) === 0) {
     const forced = f.restructure.forcedShops.length;
     f.restructure = null;
     const text = `🏦 貸款全數還清，重整解除${forced > 0 ? `。被轉成出租的 ${forced} 間店可以改回直營了` : ""}。`;
@@ -196,6 +204,7 @@ export function financeDaily(s: MallState): void {
   if (!f) return;
   insuranceDaily(s, f);
   loansDaily(s, f);
+  peerDaily(s, f);
   restructureDaily(s, f);
 }
 
@@ -295,16 +304,126 @@ function loansDaily(s: MallState, f: FinanceState): void {
 function restructureDaily(s: MallState, f: FinanceState): void {
   const rs = f.restructure;
   if (!rs) return;
-  if (f.loans.length === 0) {
+  if (f.loans.length === 0 && (f.peer?.length ?? 0) === 0) {
     // 保險起見（理論上 closeLoan 已處理）：沒有貸款就解除
     f.restructure = null;
     return;
   }
   if (s.tick >= rs.nextRoundTick) {
     rs.nextRoundTick = s.tick + RESTRUCTURE_ROUND_DAYS * TICKS_PER_DAY;
-    if (f.loans.some((l) => l.missedDays > 0)) forceLeaseRound(s);
+    if (f.loans.some((l) => l.missedDays > 0) || (f.peer ?? []).some((l) => l.missedDays > 0)) forceLeaseRound(s);
   }
 }
 
 // 讓外部（報表、UI 測試）方便取用
 export { debtOf };
+
+// ───────── 8.2 向玩家金融業借的款（借款方這一側）─────────
+
+/** 借款成立：本金入商場現金、記一筆 PeerLoan（放款方那一側由 server/src/world/lending.ts 同步記）。回傳借款序號 */
+export function addPeerLoan(s: MallState, lender: number, lenderName: string, amount: number, dailyRate: number): PeerLoan {
+  const f = financeOf(s);
+  const loan: PeerLoan = {
+    id: `P${f.peerNextId ?? 1}`,
+    lender,
+    lenderName,
+    principal: amount,
+    outstanding: amount,
+    dailyRate,
+    startTick: s.tick,
+    dueTick: s.tick + LEND.termDays * TICKS_PER_DAY,
+    termDays: LEND.termDays,
+    installment: Math.ceil(amount / LEND.termDays),
+    missedDays: 0,
+    interestPaid: 0,
+  };
+  f.peerNextId = (f.peerNextId ?? 1) + 1;
+  (f.peer ??= []).push(loan);
+  s.funds += amount;
+  addLog(s, "info", `🏦 向「${lenderName}」借入 ${money(amount)}（日利 ${(dailyRate * 100).toFixed(2)}%、${LEND.termDays} 個遊戲日）。`);
+  return loan;
+}
+
+/** 提前全額還款（本金＋當期應計利息，先確認帳上夠）；成功時寄通知給放款方 */
+export function repayPeerLoan(s: MallState, loanId: string): FinanceResult {
+  const f = s.finance;
+  const loan = f?.peer?.find((l) => l.id === loanId);
+  if (!f || !loan) return { ok: false, error: "找不到這筆借款" };
+  const interest = Math.round(loan.outstanding * loan.dailyRate);
+  const total = loan.outstanding + interest;
+  if (Math.floor(s.funds) < total) return { ok: false, error: `帳上資金不足（要 ${money(total)}）` };
+  s.funds -= total;
+  s.today.repairs += interest;
+  s.today.interestCost = (s.today.interestCost ?? 0) + interest;
+  loan.interestPaid += interest;
+  f.totalInterest += interest;
+  (f.peerOut ??= []).push({ to: loan.lender, id: loan.id, k: "pay", principal: loan.outstanding, interest, day: dayOfTick(s.tick) });
+  closePeer(s, f, loan, "early");
+  return { ok: true, note: `已還清向「${loan.lenderName}」的借款` };
+}
+
+function closePeer(s: MallState, f: FinanceState, loan: PeerLoan, outcome: "repaid" | "early" | "defaulted"): void {
+  f.peer = (f.peer ?? []).filter((l) => l.id !== loan.id);
+  pushHistory(f, { tick: s.tick, product: "working", amount: loan.principal, outcome, peer: true });
+  if (outcome !== "defaulted") {
+    f.score = clamp(f.score + (outcome === "early" ? 4 : 3), 0, 100);
+    addLog(s, "info", `🏦 向「${loan.lenderName}」的借款 ${money(loan.principal)} 已還清。`);
+    liftRestructure(s, f);
+  }
+}
+
+function peerDaily(s: MallState, f: FinanceState): void {
+  const loans = f.peer;
+  if (!loans || loans.length === 0) return;
+  const day = dayOfTick(s.tick);
+  let anyMissed = false;
+  for (const loan of loans.slice().sort((a, b) => b.dailyRate - a.dailyRate || a.id.localeCompare(b.id))) {
+    const due = peerDue(loan, s.tick);
+    const budget = Math.max(0, Math.floor(s.funds));
+    const payInterest = Math.min(due.interest, budget);
+    const payPrincipal = Math.min(due.principal, Math.max(0, budget - payInterest));
+    const paid = payInterest + payPrincipal;
+    if (paid > 0) {
+      s.funds -= paid;
+      (f.peerOut ??= []).push({ to: loan.lender, id: loan.id, k: "pay", principal: payPrincipal, interest: payInterest, day });
+    }
+    if (payInterest > 0) {
+      s.today.repairs += payInterest;
+      s.today.interestCost = (s.today.interestCost ?? 0) + payInterest;
+      loan.interestPaid += payInterest;
+      f.totalInterest += payInterest;
+    }
+    loan.outstanding -= payPrincipal;
+    if (paid < due.total) {
+      loan.missedDays++;
+      anyMissed = true;
+      f.troubleTick = s.tick;
+      f.score = clamp(f.score - 4, 0, 100);
+      if (loan.missedDays === 1 || loan.missedDays >= LEND.restructureMissed) {
+        const text = `🏦 向「${loan.lenderName}」的借款本期沒繳足，還差 ${money(due.total - paid)}（連續 ${loan.missedDays} 期）。`;
+        addLog(s, "warn", text);
+        note(s, text);
+      }
+    } else {
+      loan.missedDays = 0;
+    }
+    if (loan.outstanding <= 0) {
+      closePeer(s, f, loan, "repaid");
+    } else if (s.tick >= loan.dueTick && loan.missedDays >= LEND.defaultMissed) {
+      // ⑤ 違約：由伺服器依固定天數決定性判定（不靠議價）。剩餘本金寄給放款方註銷（放款方虧本金），借款方信用重扣、一段時間不能再向玩家借款
+      (f.peerOut ??= []).push({ to: loan.lender, id: loan.id, k: "default", principal: loan.outstanding, interest: 0, day });
+      f.score = clamp(f.score - 20, 0, 100);
+      f.peerBanUntil = s.tick + LEND.banDays * TICKS_PER_DAY;
+      const text = `🏦 向「${loan.lenderName}」的借款違約，剩餘 ${money(loan.outstanding)} 被放款方註銷；信用大幅受損，${LEND.banDays} 個遊戲日內不能再向玩家借款。`;
+      addLog(s, "warn", text);
+      note(s, text);
+      closePeer(s, f, loan, "defaulted");
+    }
+  }
+  if (!anyMissed && (f.peer?.length ?? 0) > 0) f.score = clamp(f.score + 0.3, 0, 100);
+  if (!f.restructure && (f.peer ?? []).some((l) => l.missedDays >= LEND.restructureMissed)) {
+    f.score = clamp(f.score - 15, 0, 100);
+    enterRestructure(s, "overdue");
+  }
+}
+

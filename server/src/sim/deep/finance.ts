@@ -2,7 +2,8 @@
 // 準備金包含在事業現金裡、只是被「鎖」住（wallet.ts 的 lockedOf）：追加＝把可動用的現金改成鎖定，總量不變。
 // 8.1a 以後的點數負債、保險承保額都會要求準備金不低於某個比例（見 docs/venture-finance.md）。
 import { insuranceDay } from "./financeIns";
-import { FIN, cardDay, cardOf, financeOf, insOf, reserveOf, type CardTier, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
+import { lendDay } from "./financeLend";
+import { FIN, LEND, cardDay, cardOf, financeOf, insOf, lendOf, lendOutstanding, reserveOf, type CardTier, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
 import { walletOf } from "../wallet";
 import type { DeepSim } from "./index";
 
@@ -23,18 +24,19 @@ export const financeSim: DeepSim = {
     v.deep ??= {};
     v.deep.finance ??= { reserve: 0, opened: day };
   },
-  daily(s, v, _key, c: GCtx, base: GDay): GDay {
+  daily(s, v, key, c: GCtx, base: GDay): GDay {
     const d = financeOf(v);
     const card = cardOf(v);
     card.mallGroups = s.today.groups;
     card.mallMembers = s.members?.count ?? 0;
     insuranceDay(s, v, c.day);
+    lendDay(s, v, key, c.day);
     const k = cardDay(v, c.day);
     const out: GDay = {
       day: base.day,
       revenue: base.revenue + Math.round(k.revenue),
       cost: base.cost + Math.round(k.cost),
-      m: { ...(base.m ?? {}), holders: Math.round(k.m.holders), spend: Math.round(k.m.spend), liab: Math.round(k.m.liab), issued: Math.round(k.m.issued) },
+      m: { ...(base.m ?? {}), holders: Math.round(k.m.holders), spend: Math.round(k.m.spend), liab: Math.round(k.m.liab), issued: Math.round(k.m.issued), lendOut: Math.round(lendOutstanding(lendOf(v))) },
     };
     d.fees = (d.fees ?? 0) + out.revenue;
     return out;
@@ -52,6 +54,23 @@ export const financeSim: DeepSim = {
         if (open && reserveOf(v) < FIN.reserveBase) return `準備金低於開辦水準（${money(FIN.reserveBase)}）時不能承保，先追加準備金`;
         ins.open = open;
         ins.maxExposure = Math.floor(max);
+        return null;
+      }
+      case "setLend": {
+        // 開不開放款、最低評等（B／C／D）、單筆上限與總額上限；利率由系統公式（評等）決定，不能議價
+        const d = lendOf(v);
+        const open = args.open === undefined ? d.open : args.open === true;
+        const grade = args.minGrade === undefined ? d.minGrade : String(args.minGrade);
+        if (grade !== "B" && grade !== "C" && grade !== "D") return "最低評等要是 B、C 或 D";
+        const per = args.maxPerLoan === undefined ? d.maxPerLoan : Number(args.maxPerLoan);
+        const tot = args.maxTotal === undefined ? d.maxTotal : Number(args.maxTotal);
+        if (!Number.isFinite(per) || per < 0 || per > 1e12 || !Number.isFinite(tot) || tot < 0 || tot > 1e13) return "上限要是 0 以上的數字";
+        if (open && reserveOf(v) < FIN.reserveBase) return `準備金低於開辦水準（${money(FIN.reserveBase)}）時不能放款，先追加準備金`;
+        if (open && insOf(v).advance > 0) return "保險部門重整中，暫停放款";
+        d.open = open;
+        d.minGrade = grade;
+        d.maxPerLoan = Math.min(Math.floor(per), LEND.perLoanCap);
+        d.maxTotal = Math.floor(tot);
         return null;
       }
       case "setCard": {

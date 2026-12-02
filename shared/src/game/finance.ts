@@ -154,6 +154,8 @@ export interface LoanRecord {
   product: LoanProduct;
   amount: number;
   outcome: "repaid" | "early" | "defaulted";
+  /** 8.2：向玩家金融業借的款（product 為占位） */
+  peer?: boolean;
 }
 
 export interface Restructure {
@@ -189,6 +191,38 @@ export interface FinanceState {
   insOut?: InsOut[];
   /** 向玩家保險公司領過的理賠（7 天上限用） */
   insHist?: { tick: number; amount: number }[];
+  /** 8.2 向玩家金融業借的款、要寄給放款方的還款通知、違約後禁止再向玩家借款的截止 tick（皆為可選欄位、熱更新） */
+  peer?: PeerLoan[];
+  peerOut?: PeerOut[];
+  peerBanUntil?: number;
+  peerNextId?: number;
+}
+
+/** 8.2 向玩家金融業借的款（借款方這一側）；每日還款與違約的結果寄給放款方（peerOut，伺服器取走並清空） */
+export interface PeerLoan {
+  id: string;
+  lender: number;
+  lenderName: string;
+  principal: number;
+  outstanding: number;
+  dailyRate: number;
+  startTick: number;
+  dueTick: number;
+  termDays: number;
+  installment: number;
+  missedDays: number;
+  interestPaid: number;
+}
+
+export interface PeerOut {
+  to: number;
+  /** 借款序號（借款方的 PeerLoan.id） */
+  id: string;
+  k: "pay" | "default";
+  /** pay：本期還的本金與利息；default：被註銷的剩餘本金放在 principal */
+  principal: number;
+  interest: number;
+  day: number;
 }
 
 export interface InsOut {
@@ -206,7 +240,7 @@ export function newFinanceState(): FinanceState {
 
 export const HISTORY_MAX = 20;
 
-export const debtOf = (f: Pick<FinanceState, "loans"> | undefined): number => (f?.loans ?? []).reduce((a, l) => a + l.outstanding, 0);
+export const debtOf = (f: (Pick<FinanceState, "loans"> & { peer?: PeerLoan[] }) | undefined): number => (f?.loans ?? []).reduce((a, l) => a + l.outstanding, 0) + (f?.peer ?? []).reduce((a, l) => a + l.outstanding, 0);
 
 // ───────── 營業中斷險（向霞生命保険投保） ─────────
 
@@ -365,7 +399,7 @@ export function scoreFactors(i: UnderwriteInput): { factors: Factors; notes: { o
 export function gradeOf(score: number): Grade {
   return score >= 80 ? "A" : score >= 65 ? "B" : score >= 50 ? "C" : score >= 35 ? "D" : "E";
 }
-const GRADE_LIMIT: Record<Grade, number> = { A: 1, B: 0.8, C: 0.55, D: 0.3, E: 0 };
+export const GRADE_LIMIT: Record<Grade, number> = { A: 1, B: 0.8, C: 0.55, D: 0.3, E: 0 };
 const GRADE_RATE: Record<Grade, number> = { A: -0.0001, B: 0, C: 0.0002, D: 0.0004, E: 0.0008 };
 
 export type Decision = "approve" | "reduced" | "decline";

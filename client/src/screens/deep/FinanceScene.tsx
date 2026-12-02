@@ -1,7 +1,7 @@
 // 金融業（finance）的專屬畫面：銀行街景動態場景＋營運報表＋鎖定準備金（追加）＋之後各期要接的子事業預告。
 // 規則見 shared/src/game/deep/financeRules.ts；設計見 docs/venture-finance.md。分行與手續費倍率在下方的共用面板調整。
 import { useEffect, useState } from "preact/hooks";
-import { CARD, CARD_TIER_NAMES, FIN, cardCapacity, cardView, dayOfTick, dayWeather, exposureLimit, exposureOf, finSeason, insView, liabLimit, lossRatio, reserveOf, timeInfo, type PolicyView } from "@coidle/shared";
+import { CARD, CARD_TIER_NAMES, FIN, LEND, cardCapacity, cardView, dayOfTick, dayWeather, exposureLimit, exposureOf, finSeason, insView, lendLimit, lendOutstanding, lendView, liabLimit, lossRatio, reserveOf, timeInfo, type LendRec, type PolicyView } from "@coidle/shared";
 import { api } from "../../api";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
@@ -25,6 +25,10 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
   const ins = insView(v);
   const [insMax, setInsMax] = useState("");
   const [policies, setPolicies] = useState<PolicyView[]>([]);
+  const lend = lendView(v);
+  const [lendPer, setLendPer] = useState("");
+  const [lendTot, setLendTot] = useState("");
+  const loans: LendRec[] = Object.values(lend.loans);
   const mid = mallId.value;
   const polKey = `${Object.keys(ins.policies).length}|${Math.floor(s.tick / 288)}`;
   useEffect(() => {
@@ -49,7 +53,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
         <div class="stack">
           <FinanceStageView input={input} />
           <p class="small dim">
-            左邊是總行與金庫：金庫裡的金條堆＝鎖定的準備金（低於開辦時的水準會閃紅燈）；右邊沿街是分行，窗口亮燈＝辦理中、門口排隊的人＝需求超過窗口；硬幣從分行滾到總行、再升進金庫。總行屋頂的藍色小機房＝發卡中心，天上飄的信用卡＝卡友（越多越多張，停發點數時變灰），金庫旁的細長水位條＝未兌換點數占準備金上限（變紅閃爍＝停發）；左上一排行情看板＝證券營業所（每間一塊，紅綠 K 棒越多越高＝行情越熱，休市日整塊變暗）。右上是最近 14 天的辦理件數（藍）與營收（橘）。
+            左邊是總行與金庫：金庫裡的金條堆＝鎖定的準備金（低於開辦時的水準會閃紅燈）；右邊沿街是分行，窗口亮燈＝辦理中、門口排隊的人＝需求超過窗口；硬幣從分行滾到總行、再升進金庫。總行屋頂的藍色小機房＝發卡中心，天上飄的信用卡＝卡友（越多越多張，停發點數時變灰），金庫旁的細長水位條＝未兌換點數占準備金上限（變紅閃爍＝停發）；左上一排行情看板＝證券營業所（每間一塊，紅綠 K 棒越多越高＝行情越熱，休市日整塊變暗）；路上滑動的信封＝放款（金色放出、青色還款），金庫旁的青色水位條＝放款額度用量。右上是最近 14 天的辦理件數（藍）與營收（橘）。
           </p>
         </div>
       </Card>
@@ -154,6 +158,66 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           )}
         </div>
       </Card>
+      <Card title="🤝 放款業務" right={<Chip tone={lend.open ? "green" : "dim"}>{lend.open ? "放款中" : "未開放"}</Chip>}>
+        <div class="stack">
+          <div class="kv-grid">
+            <div>
+              <small class="dim">未收回本金</small>
+              <b>{money(lendOutstanding(lend))}</b>
+              <small class="dim"> ／上限 {money(lendLimit(lend, reserve))}</small>
+            </div>
+            <div>
+              <small class="dim">借款筆數</small>
+              <b>{loans.length} 筆</b>
+            </div>
+            <div>
+              <small class="dim">歷來利息／壞帳</small>
+              <b>{money(lend.interest)}</b>
+              <small class="dim"> ／{money(lend.losses)}（違約 {lend.defaults} 筆）</small>
+            </div>
+            <div>
+              <small class="dim">最低評等／單筆上限</small>
+              <b>{lend.minGrade}</b>
+              <small class="dim"> ／{money(Math.min(lend.maxPerLoan, LEND.perLoanCap))}</small>
+            </div>
+          </div>
+          <p class="small dim">
+            把可動用現金借給其他玩家商場（也有 NPC 商家來借）。利率與額度由借款方的評等用系統公式決定（日利 {(LEND.rateMin * 100).toFixed(2)}–{(LEND.rateMax * 100).toFixed(2)}%、固定 {LEND.termDays} 個遊戲日、不接受擔保品），你只決定開不開放、最低評等、單筆與總額上限。借款人違約你就虧本金（沒有系統補貼）；放款總額不能超過準備金。不借關係企業與同集團，同一對商場不能來回借貸。放款還沒收回時，金融業不能撤退。
+          </p>
+          <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            {(["B", "C", "D"] as const).map((g) => (
+              <Btn key={g} small kind={lend.minGrade === g ? "primary" : "ghost"} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setLend", args: { minGrade: g } }, `最低評等改為 ${g}`)}>
+                最低 {g}
+              </Btn>
+            ))}
+            <input type="number" min={0} step={1000000} placeholder="單筆上限" value={lendPer} style={{ width: 130 }} onInput={(e) => setLendPer((e.target as HTMLInputElement).value)} />
+            <input type="number" min={0} step={1000000} placeholder="總額上限" value={lendTot} style={{ width: 130 }} onInput={(e) => setLendTot((e.target as HTMLInputElement).value)} />
+            <Btn
+              small
+              kind="primary"
+              disabled={(lendPer === "" && lendTot === "") || (lendPer !== "" && !(Number(lendPer) >= 0)) || (lendTot !== "" && !(Number(lendTot) >= 0))}
+              onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setLend", args: { ...(lendPer !== "" ? { maxPerLoan: Math.floor(Number(lendPer)) } : {}), ...(lendTot !== "" ? { maxTotal: Math.floor(Number(lendTot)) } : {}) } }, "放款上限已更新").then(() => (setLendPer(""), setLendTot("")))}
+            >
+              設定上限
+            </Btn>
+            <Btn small kind={lend.open ? "ghost" : "primary"} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setLend", args: { open: !lend.open } }, lend.open ? "已停止放款" : "已開放放款")}>
+              {lend.open ? "停止放款" : "開放放款"}
+            </Btn>
+          </div>
+          {loans.length > 0 && (
+            <div class="stack small">
+              {loans.map((l) => (
+                <div key={`${l.borrower}:${l.id}`} class="row between">
+                  <span>{l.name}</span>
+                  <span class="dim">
+                    未還 {money(l.outstanding)}／{money(l.principal)}・日利 {(l.dailyRate * 100).toFixed(2)}%・已收利息 {money(l.interest)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Card>
       <Card title="📈 證券營業所" right={<Chip tone={input.brokers === 0 ? "dim" : input.heat <= 0 ? "dim" : input.heat >= 1.3 ? "green" : "amber"}>{input.brokers === 0 ? "還沒設營業所" : input.heat <= 0 ? "休市" : `行情熱度 ${input.heat.toFixed(2)}×`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -197,7 +261,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           <li>✅ 8.1a 集團點數／信用卡（已開放，見上方集團點數卡）。</li>
           <li>✅ 8.1b 保險（已開放，見上方保險公司）。</li>
           <li>✅ 8.1c 證券手續費（已開放，見上方證券營業所）。</li>
-          <li>8.2 玩家放款：最後做，8 條約束全部實作後才上線。</li>
+          <li>✅ 8.2 玩家放款（已開放，見上方放款業務；借款方在「融資與保險」頁借款）。</li>
         </ul>
       </Card>
     </>
