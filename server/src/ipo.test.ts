@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { IPO, WORLD_EPOCH_MS, corporateCost, ipoInvestorCap, type MallState } from "@coidle/shared";
+import { IPO, WORLD_EPOCH_MS, corporateCost, ipoInvestorCap, ipoIssuerFee, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -36,7 +36,8 @@ async function setup() {
   s.level = 5;
   s.totalRevenue = 2_000_000_000;
   s.funds = 400_000_000;
-  s.group = { name: "發行集團", foundedTick: s.tick, treasury: 0 }; // 上市主體是集團：分配制集團，募到的錢進集團庫
+  s.group = { name: "發行集團", foundedTick: s.tick - (IPO.minGroupDays + 10) * 288, treasury: 0 }; // 上市主體是集團：分配制集團，募到的錢進集團庫（已設立滿 30 遊戲日）
+  s.ventures = { energy: { since: 0, assets: {}, prices: {}, xp: {}, hist: [], profit: 0 } } as MallState["ventures"]; // 旗下除商場外再有一個事業
   const day = Math.floor(s.tick / 288);
   s.reports = Array.from({ length: 7 }, (_, i) => ({ day: day - 7 + i, date: "", revenue: 10_000_000, rentIncome: 0, purchases: 0, fixed: 0, repairs: 0, profit: 1_000_000, groups: 0, units: 0, walkouts: 0, avgSat: {}, shops: [], localRep: { start: 0, end: 0 }, touristHeat: { start: 0, end: 0 }, events: [], headline: "", notes: [] })) as unknown as MallState["reports"];
   cacheOf(a).set(target, s);
@@ -79,10 +80,11 @@ describe("玩家商場 IPO（一級市場）", () => {
     expect(a.repo.ipoReservedTotal()).toBe(0);
     expect(a.repo.ipoOrdersOf(offer.id)).toHaveLength(0);
     expect(total() + done.fees).toBe(before);
-    // 手續費 = 各投資人配到的股款 × 0.5%（進位）
+    // fees = 各投資人配到的股款 × 0.5%（進位）＋ 發行人的發行費（募得金額 × 5%）
     const held = inv.map((u) => a.repo.sharesOf(target, u.id));
     expect(held.reduce((x, y) => x + y, 0)).toBe(300);
-    expect(done.fees).toBe(held.reduce((acc, n) => acc + corporateCost(n, offer.price).fee, 0));
+    expect(done.fees).toBe(held.reduce((acc, n) => acc + corporateCost(n, offer.price).fee, 0) + ipoIssuerFee(done.raised!));
+    expect(done.fees).toBeGreaterThan(ipoIssuerFee(done.raised!));
     expect(done.raised).toBe(held.reduce((acc, n) => acc + corporateCost(n, offer.price).amount, 0));
     // 持股總和 + 庫藏股 = 已發行（新發 300 股）
     const holders = a.repo.holdingsOfMall(target).reduce((x, h) => x + h.shares, 0);
@@ -155,6 +157,9 @@ describe("玩家商場 IPO（一級市場）", () => {
     const st = a.service.sync(target);
     expect(st.group!.treasury).toBeGreaterThan(0);
     expect(st.funds).toBe(funds);
+    // 進集團庫的是「募得金額 − 發行費」
+    const done = a.repo.ipoOfferById(offer.id)!;
+    expect(st.group!.treasury).toBe(done.raised! - ipoIssuerFee(done.raised!));
   });
 
   it("擋下：內部人不能認購、超過單人上限、錢包不夠、重複開檔、冷卻、資格不足、測試商場", async () => {

@@ -2,7 +2,7 @@
 // 流程：管事的人開一檔（價格由公開公式定）→ 其他玩家認購（錢包當下預扣股款＋手續費）→ 截止時按比例配售：
 // 配到的股款進商場現金、新股（先用庫藏股）進投資人持股、手續費離開遊戲、多扣的退回錢包。
 // 帳本：預扣在 ipo_orders.reserved（錢包已扣），結算同一個資料庫交易內搬完；商場落後超過金融門檻就延後，等太久整檔取消、全額退款。
-import { IPO, corporateCost, crossesTenderLine, ipoBlocker, ipoInvestorCap, ipoMaxOffered, ipoSubscribe, RELATED_STAKE_PCT, type IpoFacts, type IpoOfferView } from "@coidle/shared";
+import { IPO, corporateCost, crossesTenderLine, ipoBlocker, ipoInvestorCap, ipoIssuerFee, ipoMaxOffered, ipoSubscribe, RELATED_STAKE_PCT, type IpoFacts, type IpoOfferView } from "@coidle/shared";
 import type { IpoOfferRow, Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 
@@ -13,7 +13,8 @@ export interface IpoHost {
   /** 目前的發行價、資格事實、商場落後的 tick 數 */
   quote(mallId: number): { price: number; outstanding: number; facts: IpoFacts; lagTicks: number };
   /** 把配到的股份與股款記進商場（錢包已預扣、不在這裡動） */
-  issue(mallId: number, buyers: { userId: number; shares: number; cost: number }[]): void;
+  /** issuerFee：發行人付的發行費（離開遊戲），從募得的錢裡扣，剩下的才進集團庫 */
+  issue(mallId: number, buyers: { userId: number; shares: number; cost: number }[], issuerFee: number): void;
   mallName(mallId: number): string;
   /** 掛牌用的名稱與主力事業（集團名優先；不推進時間） */
   listing(mallId: number): { name: string; main?: string };
@@ -189,9 +190,11 @@ export class IpoService {
     // moves 與上面的逐人計算是同一套規則；這裡只做一致性檢查，避免兩邊算法日後分歧
     const movedIn = moves.filter((m) => m.why === "ipo_proceeds").reduce((a, m) => a + m.amount, 0);
     if (movedIn !== raised) throw new Error("ipo settle mismatch");
+    const issuerFee = ipoIssuerFee(raised);
+    fees += issuerFee; // fees 欄＝這一檔離開遊戲的總額（投資人手續費＋發行人發行費），守恆測試用它
     const name = this.host.mallName(o.mall_id);
     this.repo.tx(() => {
-      this.host.issue(o.mall_id, buyers);
+      this.host.issue(o.mall_id, buyers, issuerFee);
       for (const r of refunds) if (r.amount > 0) this.repo.addCash(r.userId, r.amount, ledger(this.now(), "ipo_refund", `${name} 配售結果：退回未配到的預扣`));
       for (const x of orders) this.repo.deleteIpoOrder(o.id, x.user_id);
       this.repo.finishIpoOffer(o.id, "done", this.now(), sold, raised, fees);

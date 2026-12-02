@@ -589,7 +589,7 @@ export class MallService {
       assertAuthority: (id, uid, what) => this.assertAuthority(id, uid, what),
       assertCanInteract: (id) => this.assertCanInteract(id),
       quote: (id) => this.ipoQuote(id),
-      issue: (id, buyers) => this.ipoIssue(id, buyers),
+      issue: (id, buyers, issuerFee) => this.ipoIssue(id, buyers, issuerFee),
       mallName: (id) => this.mallNameOf(id),
       listing: (id) => this.listingOf(id),
       equityBlocker: (uid) => this.equityBlockerOf(uid),
@@ -1533,7 +1533,14 @@ export class MallService {
     return {
       price,
       outstanding,
-      facts: { hasGroup: !!st.group, totalRevenue: st.totalRevenue ?? 0, profitDays: recent.filter((r) => r.profit > 0).length, outstanding },
+      facts: {
+        hasGroup: !!st.group,
+        totalRevenue: st.totalRevenue ?? 0,
+        groupDays: st.group ? (st.tick - st.group.foundedTick) / TICKS_PER_DAY : 0,
+        ventureCount: st.group ? 1 + Object.values(st.ventures ?? {}).filter(Boolean).length : 0, // 商場本身算一個
+        profitDays: recent.filter((r) => r.profit > 0).length,
+        outstanding,
+      },
       lagTicks: Math.max(0, this.serverTick() - st.tick),
     };
   }
@@ -1542,7 +1549,7 @@ export class MallService {
    * IPO 配售：把股款記進商場現金、股份記給投資人（先用庫藏股、不夠再發新股）。錢包已在認購時預扣，這裡不動錢包。
    * 呼叫端（IpoService）在同一個資料庫交易內處理退款與認購單。
    */
-  private ipoIssue(mallId: number, buyers: { userId: number; shares: number; cost: number }[]): void {
+  private ipoIssue(mallId: number, buyers: { userId: number; shares: number; cost: number }[], issuerFee = 0): void {
     const shares = buyers.reduce((a, b) => a + b.shares, 0);
     const cost = buyers.reduce((a, b) => a + b.cost, 0);
     if (shares < 1) return;
@@ -1556,15 +1563,17 @@ export class MallService {
     const holders = this.repo.holdingsOfMall(mallId);
     this.mutate(mallId, (s) => {
       // 分配制集團：募到的錢進集團庫；舊集團沒有集團庫，進商場現金
-      if (s.group && s.group.treasury !== undefined) s.group.treasury += cost;
-      else s.funds += cost;
+      // 發行費（承銷與上市費）離開遊戲：從募得的錢裡扣，剩下的才入帳
+      const net = cost - issuerFee;
+      if (s.group && s.group.treasury !== undefined) s.group.treasury += net;
+      else s.funds += net;
     });
     this.repo.setTreasury(mallId, treasury - fromTreasury);
     this.repo.setTotalShares(mallId, issuedTotal + issued);
     for (const b of buyers) this.repo.setShares(mallId, b.userId, this.repo.sharesOf(mallId, b.userId) + b.shares);
     const buyerIds = new Set(buyers.map((b) => b.userId));
     for (const h of holders) if (!buyerIds.has(h.userId)) this.trailIfDropped(mallId, h.userId, h.shares, h.shares, total, total + shares);
-    this.logActivity(mallId, "IPO", `公開發行完成：${buyers.length} 位投資人認購 ${shares.toLocaleString()} 股，募得 ${cost.toLocaleString()}（其中新發 ${issued.toLocaleString()} 股）`);
+    this.logActivity(mallId, "IPO", `公開發行完成：${buyers.length} 位投資人認購 ${shares.toLocaleString()} 股，募得 ${cost.toLocaleString()}、扣發行費 ${issuerFee.toLocaleString()}（其中新發 ${issued.toLocaleString()} 股）`);
     this.noteControl(mallId, before);
   }
 

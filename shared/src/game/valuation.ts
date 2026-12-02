@@ -6,7 +6,7 @@
  *   估值 ＝ 淨資產 ＋ 獲利溢價（只加不減：賺錢的商場值得比帳面多，沒賺錢也不低於資產）
  * 單日價格變動再由 `clampToAnchor` 夾在前一個遊戲日收盤估值的 ±PRICE_DAILY_BAND 內（防操作）。
  * 商場持股市價已併入（所以「用現金買股」只會讓估值少一次手續費，不再能靠買股壓低估值去稀釋）。
- * 不含：REIT、IPO 上市價（等做 IPO 時再接，見 docs/group-ma.md §5.5）。
+ * REIT 已反映在 netAssets（扣掉已證券化的店面價值與欠租）；IPO 發行價直接取本估值（見 docs/group-ma.md §5.5）。
  */
 
 import { CATEGORY_BY_ID } from "./data";

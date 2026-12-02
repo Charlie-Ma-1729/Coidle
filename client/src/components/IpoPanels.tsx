@@ -1,5 +1,5 @@
 // 玩家商場 IPO（一級市場）的畫面：發行方（管事的人）開檔與取消、投資人認購與撤回。規則見 shared/src/game/ipo.ts、docs/group-ma.md。
-import { BOOK, CORP_BOOK, IPO, buyReserve, corporateCost, ipoMaxOffered, type BookSide, type BookView, type IpoOfferView, type MarketHistory, type MarketRange, type TobView, premiumRange, TOB } from "@coidle/shared";
+import { BOOK, CORP_BOOK, IPO, buyReserve, corporateCost, ipoDilutionFactor, ipoMaxOffered, type BookSide, type BookView, type IpoOfferView, type MarketHistory, type MarketRange, type TobView, premiumRange, TOB } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api";
 import { Btn, Chip } from "./ui";
@@ -96,8 +96,13 @@ export function IpoIssuerBlock(props: { mallId: number; outstanding: number }) {
       <b class="small">公開發行新股（IPO）</b>
       <p class="small dim">
         一次最多釋出流通股的 {Math.round(IPO.maxOfferPct * 100)}%（目前約 {max.toLocaleString()} 股），價格依公開公式（估值不低於淨資產 ÷ 流通股）；認購 {Math.round(IPO.windowMs / 3_600_000)} 小時，超額按比例配售，
-        上市的是集團（要先設立集團）；募到的錢進集團庫，手續費 0.5% 由投資人付。要累計營業額 ¥{IPO.minRevenue.toLocaleString("en-US")}、近 7 日至少 {IPO.minProfitDays} 天賺錢；成功發行後要隔 7 天才能再發。
+        上市的是集團（要先設立集團）；募到的錢扣掉 {Math.round(IPO.issuerFeeRate * 100)}% 發行費（承銷與上市費，離開遊戲）後進集團庫，投資人另付 0.5% 手續費。要累計營業額 ¥{IPO.minRevenue.toLocaleString("en-US")}、集團設立滿 {IPO.minGroupDays} 遊戲日、旗下至少 {IPO.minVentures} 個事業（含商場）、近 7 日至少 {IPO.minProfitDays} 天賺錢；成功發行後要隔 7 天才能再發。
       </p>
+      {!open && n >= IPO.minOffered && (
+        <p class="small" style={{ color: "var(--amber, #b7791f)" }}>
+          ⚠ 釋出 {n.toLocaleString()} 股（全部新發的最壞情況）會讓現有股東的持股比例變成原本的 {Math.round(ipoDilutionFactor(props.outstanding, n) * 100)}%：目前持股低於 {Math.ceil(50 / ipoDilutionFactor(props.outstanding, n))}% 的掌權人，發行後會跌破 50%、失去過半控制權。
+        </p>
+      )}
       {open ? (
         <div class="row between">
           <span class="small">
