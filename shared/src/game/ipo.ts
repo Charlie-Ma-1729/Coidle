@@ -28,7 +28,7 @@ export const IPO = {
   maxSettleWaitMs: 3 * 4 * 3_600_000,
 };
 
-export type IpoStatus = "open" | "done" | "cancelled" | "failed";
+export type IpoStatus = "open" | "done" | "cancelled" | "failed" | "delisted";
 
 export interface IpoFacts {
   /** 已經設立集團（上市主體是集團） */

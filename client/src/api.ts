@@ -1,5 +1,7 @@
 import type {
   ActivityEntry,
+  ResolutionKind,
+  ResolutionsView,
   JvView,
   RailLineView,
   SaleView,
@@ -198,6 +200,10 @@ export const api = {
   bookPlace: (mallId: number, side: BookSide, shares: number, price: number, asMall?: number | null) => request<{ books: BookView[] }>("POST", `/api/book/${mallId}/order`, { side, shares, price, ...(asMall ? { asMall } : {}) }),
   bookHistory: (mallId: number, range: MarketRange = "1d") => request<MarketHistory>("GET", `/api/book/${mallId}/history?range=${range}`),
   bookCancel:(oid: number) => request<{ books: BookView[] }>("POST", `/api/book/orders/${oid}/cancel`, {}),
+  resolutions: (mallId: number) => request<ResolutionsView>("GET", `/api/malls/${mallId}/resolutions`),
+  resolutionPropose: (mallId: number, kind: ResolutionKind, payload: { name?: string; amount?: number; userId?: number } = {}) => request<ResolutionsView>("POST", `/api/malls/${mallId}/resolutions`, { kind, ...payload }),
+  resolutionVote: (rid: number, yes: boolean) => request<ResolutionsView>("POST", `/api/resolutions/${rid}/vote`, { yes }),
+  resolutionWithdraw: (rid: number) => request<ResolutionsView>("POST", `/api/resolutions/${rid}/withdraw`, {}),
   reitList: () => request<{ offers: ReitView[]; mine: ReitView[] }>("GET", "/api/reit"),
   reitBuy: (mid: number, units: number) => request<{ reit: ReitView; offers: ReitView[]; mine: ReitView[] }>("POST", `/api/reit/${mid}/buy`, { units }),
   reitForce: (mid: number) => request<{ reit: ReitView; offers: ReitView[]; mine: ReitView[] }>("POST", `/api/reit/${mid}/force`, {}),

@@ -10,6 +10,7 @@ import {
   groupCashOf,
   groupMode,
   GROUP_NAME_MAX,
+  authorityMember,
   instanceCost,
   instanceKeys,
   instanceName,
@@ -21,6 +22,7 @@ import {
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { api } from "../api";
 import { IpoIssuerBlock } from "../components/IpoPanels";
+import { ShareholderMeeting } from "../components/ShareholderMeeting";
 import { money } from "../format";
 import { groupPage, leaveMall, mallId, mallInfo, run, state, user } from "../store";
 import { Staffing } from "./Group";
@@ -119,6 +121,7 @@ export function GroupHome() {
       <GuildCard s={s} />
       <FundsCard s={s} />
       <IpoCard />
+      <MeetingCard />
       <OpenNew s={s} />
     </div>
   );
@@ -134,12 +137,23 @@ export function IpoCard() {
     if (id === null) return;
     api.holdings(id).then((v) => setTotal(v.total)).catch(() => setTotal(null));
   }, [id]);
-  const mine = info?.members.find((m) => m.userId === me?.id);
-  const isAuthority = info?.members.some((m) => m.isController) ? !!mine?.isController : !!mine?.isOwner;
+  const isAuthority = !!info && authorityMember(info.members)?.userId === me?.id;
   if (id === null || !isAuthority || total === null) return null;
   return (
     <Card title="📈 公開發行（IPO）">
       <IpoIssuerBlock mallId={id} outstanding={total} />
+    </Card>
+  );
+}
+
+/** 股東會（階段 6.2）：集團首頁給成員看；股東不在成員名單時從股市頁的玩家集團進去 */
+export function MeetingCard() {
+  const id = mallId.value;
+  const info = mallInfo.value;
+  if (id === null || !info) return null;
+  return (
+    <Card title="🗳️ 股東會">
+      <ShareholderMeeting mallId={id} members={info.members.map((m) => ({ userId: m.userId, name: m.displayName }))} />
     </Card>
   );
 }

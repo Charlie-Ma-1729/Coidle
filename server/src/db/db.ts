@@ -680,6 +680,44 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE book_trades ADD COLUMN seller_mall INTEGER;
   CREATE INDEX idx_book_trades_buyer_mall ON book_trades (buyer_mall, at);
   `,
+  // 階段 6.2／6.3：持股成本（證券所得稅、撤資鎖定）、撤資紀錄、股東會議案與投票、選任的管事者
+  `
+  CREATE TABLE holding_basis (
+    mall_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    shares INTEGER NOT NULL,
+    cost INTEGER NOT NULL,
+    acquired_at INTEGER NOT NULL,
+    last_withdraw_at INTEGER,
+    PRIMARY KEY (mall_id, user_id)
+  );
+  ALTER TABLE book_trades ADD COLUMN tax INTEGER NOT NULL DEFAULT 0;
+  CREATE TABLE resolutions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mall_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    payload TEXT NOT NULL DEFAULT '{}',
+    proposer INTEGER NOT NULL,
+    created_at INTEGER NOT NULL,
+    closes_at INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    closed_at INTEGER,
+    note TEXT
+  );
+  CREATE INDEX idx_resolutions_mall ON resolutions (mall_id, status);
+  CREATE TABLE resolution_votes (
+    resolution_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    yes INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    PRIMARY KEY (resolution_id, user_id)
+  );
+  CREATE TABLE mall_exec (
+    mall_id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL,
+    since INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {

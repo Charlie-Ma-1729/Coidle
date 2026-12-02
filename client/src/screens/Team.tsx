@@ -1,4 +1,4 @@
-import { CONTROLLER_TITLE, ROLES, REAL_HOURS_PER_GAME_DAY, type RoleId } from "@coidle/shared";
+import { CONTROLLER_TITLE, ROLES, REAL_HOURS_PER_GAME_DAY, authorityMember, type RoleId } from "@coidle/shared";
 import { api } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { AccountCard } from "../components/AccountCard";
@@ -40,9 +40,8 @@ export function Team({ part = "all" }: { part?: "all" | "team" | "controls" }) {
       toast(errMsg(e), "error");
     }
   };
-  // 管事的人：有實際控制人（持股過半）就是他，沒有就是創辦人
-  const hasController = info.members.some((m) => m.isController);
-  const isOwner = hasController ? !!me?.isController : !!me?.isOwner;
+  // 管事的人：有實際控制人（持股過半）就是他，沒有就是股東會選任的管事者，再沒有就是創辦人
+  const isOwner = !!me && authorityMember(info.members)?.userId === me.userId;
   const act = async (fn: () => Promise<{ members: NonNullable<typeof info>["members"] }>, okText: string) => {
     try {
       const r = await fn();
@@ -106,7 +105,7 @@ export function Team({ part = "all" }: { part?: "all" | "team" | "controls" }) {
             {info.members.map((m) => (
               <div class="member" key={m.userId}>
                 <div>
-                  <b>{m.displayName}</b> {m.isController && <Chip tone="green">{CONTROLLER_TITLE}</Chip>} {m.isOwner && <Chip tone="amber">創辦人</Chip>} {m.userId === user.value?.id && <Chip tone="pink">我</Chip>}
+                  <b>{m.displayName}</b> {m.isController && <Chip tone="green">{CONTROLLER_TITLE}</Chip>} {!info.members.some((x) => x.isController) && m.isExec && <Chip tone="green">股東會選任</Chip>} {m.isOwner && <Chip tone="amber">創辦人</Chip>} {m.userId === user.value?.id && <Chip tone="pink">我</Chip>}
                   <div class="small dim" title={m.lastActiveAt ? new Date(m.lastActiveAt).toLocaleString() : undefined}>
                     {presenceText(m, m.userId === user.value?.id)}
                   </div>

@@ -259,7 +259,7 @@ export interface StockSummaryView {
 }
 
 /** 錢包流水的種類 */
-export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend" | "ipo_buy" | "ipo_refund" | "book_buy" | "book_sell" | "book_refund" | "tob_escrow" | "tob_pay" | "tob_refund" | "reit_buy" | "reit_rent" | "reit_redeem" | "reit_sell";
+export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend" | "ipo_buy" | "ipo_refund" | "book_buy" | "book_sell" | "book_refund" | "tob_escrow" | "tob_pay" | "tob_refund" | "reit_buy" | "reit_rent" | "reit_redeem" | "reit_sell" | "gift_tax" | "liquidation";
 
 export const LEDGER_LABEL: Record<LedgerKind, string> = {
   dividend: "收到股利",
@@ -283,6 +283,8 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   reit_rent: "REIT 租金（稅後）",
   reit_redeem: "REIT 贖回",
   reit_sell: "賣出 REIT",
+  gift_tax: "贈與稅",
+  liquidation: "集團解散清算分配（稅後）",
 };
 
 /** 錢包的一筆流水（正＝進、負＝出） */

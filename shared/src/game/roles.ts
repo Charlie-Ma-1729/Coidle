@@ -19,11 +19,18 @@ export interface MemberInfo {
   isOwner: boolean;
   /** 持股過半的實際控制人（創辦人頭銜只有一個，這個才是真正掌控商場的人）；舊資料沒有這個欄位 */
   isController?: boolean;
+  /** 股東會選任的管事者（沒人持股過半時，取代創辦人；階段 6.2） */
+  isExec?: boolean;
   joinedAt: number;
   /** 最後一次在「這座商場」的時間（伺服器毫秒）；在玩別座商場不算。0 或沒有＝還沒有紀錄（舊資料） */
   lastActiveAt?: number;
   /** 此刻正連著這座商場 */
   online?: boolean;
+}
+
+/** 現在管事的人：持股過半的實際控制人 → 股東會選任的管事者 → 創辦人（與伺服器 `authorityOf` 同一套順序） */
+export function authorityMember<T extends Pick<MemberInfo, "isOwner" | "isController" | "isExec">>(members: T[]): T | undefined {
+  return members.find((m) => m.isController) ?? members.find((m) => m.isExec) ?? members.find((m) => m.isOwner);
 }
 
 export interface MallSummary {

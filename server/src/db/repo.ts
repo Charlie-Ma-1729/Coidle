@@ -21,7 +21,7 @@ export interface IpoOfferRow {
   mall_id: number;
   price: number;
   offered: number;
-  status: "open" | "done" | "cancelled" | "failed";
+  status: "open" | "done" | "cancelled" | "failed" | "delisted";
   opened_at: number;
   closes_at: number;
   settled_at: number | null;
@@ -49,6 +49,18 @@ export interface TobOfferRow {
   opens_at: number;
   closes_at: number;
   done_at: number | null;
+}
+export interface ResolutionRow {
+  id: number;
+  mall_id: number;
+  kind: string;
+  payload: string;
+  proposer: number;
+  created_at: number;
+  closes_at: number;
+  status: string;
+  closed_at: number | null;
+  note: string | null;
 }
 export interface BookOrderRow {
   id: number;
@@ -292,18 +304,20 @@ export class Repo {
   members(mallId: number): MemberInfo[] {
     const rows = this.db
       .prepare(
-        `SELECT m.user_id, u.display_name, m.role, m.is_owner, m.joined_at, m.last_active_at, COALESCE(h.shares, 0) * 2 > (ma.total_shares - ma.treasury_shares) AS ctrl
+        `SELECT m.user_id, u.display_name, m.role, m.is_owner, m.joined_at, m.last_active_at, COALESCE(h.shares, 0) * 2 > (ma.total_shares - ma.treasury_shares) AS ctrl, (e.user_id IS NOT NULL) AS exec
          FROM memberships m JOIN users u ON u.id = m.user_id JOIN malls ma ON ma.id = m.mall_id
          LEFT JOIN holdings h ON h.mall_id = m.mall_id AND h.user_id = m.user_id
+         LEFT JOIN mall_exec e ON e.mall_id = m.mall_id AND e.user_id = m.user_id
          WHERE m.mall_id = ? ORDER BY m.joined_at, m.user_id`,
       )
-      .all(mallId) as { user_id: number; display_name: string; role: RoleId; is_owner: number; joined_at: number; last_active_at: number; ctrl: number }[];
+      .all(mallId) as { user_id: number; display_name: string; role: RoleId; is_owner: number; joined_at: number; last_active_at: number; ctrl: number; exec: number }[];
     return rows.map((r) => ({
       userId: r.user_id,
       displayName: r.display_name,
       role: r.role,
       isOwner: r.is_owner === 1,
       isController: r.ctrl === 1,
+      isExec: r.exec === 1,
       joinedAt: r.joined_at,
       lastActiveAt: r.last_active_at,
     }));
@@ -830,10 +844,92 @@ export class Repo {
   updateBookOrder(id: number, remaining: number, reserved: number, status: "open" | "filled" | "cancelled"): void {
     this.db.prepare("UPDATE book_orders SET remaining = ?, reserved = ?, status = ? WHERE id = ?").run(remaining, reserved, status, id);
   }
-  addBookTrade(t: { mallId: number; price: number; shares: number; buyer: number; seller: number; fees: number; at: number; buyerMall?: number | null; sellerMall?: number | null }): void {
+  addBookTrade(t: { mallId: number; price: number; shares: number; buyer: number; seller: number; fees: number; at: number; buyerMall?: number | null; sellerMall?: number | null; tax?: number }): void {
+    // fees＝離開遊戲的總額（手續費＋證券所得稅，守恆測試用）；tax 另存只給畫面顯示
     this.db
-      .prepare("INSERT INTO book_trades (mall_id, price, shares, buyer, seller, fees, at, buyer_mall, seller_mall) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(t.mallId, t.price, t.shares, t.buyer, t.seller, t.fees, t.at, t.buyerMall ?? null, t.sellerMall ?? null);
+      .prepare("INSERT INTO book_trades (mall_id, price, shares, buyer, seller, fees, at, buyer_mall, seller_mall, tax) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(t.mallId, t.price, t.shares, t.buyer, t.seller, t.fees, t.at, t.buyerMall ?? null, t.sellerMall ?? null, t.tax ?? 0);
+  }
+
+  // ── 6.3 持股成本與撤資紀錄（只記買進／認購／受贈的股份；沒有紀錄的股份成本用發行價）
+  basisOf(mallId: number, userId: number): { shares: number; cost: number; acquiredAt: number; lastWithdrawAt: number | null } | null {
+    const r = this.db.prepare("SELECT shares, cost, acquired_at, last_withdraw_at FROM holding_basis WHERE mall_id = ? AND user_id = ?").get(mallId, userId) as
+      | { shares: number; cost: number; acquired_at: number; last_withdraw_at: number | null }
+      | undefined;
+    return r ? { shares: r.shares, cost: r.cost, acquiredAt: r.acquired_at, lastWithdrawAt: r.last_withdraw_at } : null;
+  }
+  /** 取得股份：成本累加、取得時間更新成現在（鎖定與折數都看最近一次） */
+  basisAdd(mallId: number, userId: number, shares: number, cost: number, at: number): void {
+    this.db
+      .prepare(
+        `INSERT INTO holding_basis (mall_id, user_id, shares, cost, acquired_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(mall_id, user_id) DO UPDATE SET shares = shares + excluded.shares, cost = cost + excluded.cost, acquired_at = excluded.acquired_at`,
+      )
+      .run(mallId, userId, shares, cost, at);
+  }
+  /** 賣出／轉走 n 股：有紀錄的部分按平均成本減少；回傳被帶走的成本與股數 */
+  basisReduce(mallId: number, userId: number, n: number): { shares: number; cost: number } {
+    const b = this.basisOf(mallId, userId);
+    if (!b || b.shares <= 0) return { shares: 0, cost: 0 };
+    const take = Math.min(n, b.shares);
+    const cost = take === b.shares ? b.cost : Math.round((b.cost * take) / b.shares);
+    if (take === b.shares && b.lastWithdrawAt === null) this.db.prepare("DELETE FROM holding_basis WHERE mall_id = ? AND user_id = ?").run(mallId, userId);
+    else this.db.prepare("UPDATE holding_basis SET shares = shares - ?, cost = cost - ? WHERE mall_id = ? AND user_id = ?").run(take, cost, mallId, userId);
+    return { shares: take, cost };
+  }
+  setLastWithdraw(mallId: number, userId: number, at: number): void {
+    this.db
+      .prepare("INSERT INTO holding_basis (mall_id, user_id, shares, cost, acquired_at, last_withdraw_at) VALUES (?, ?, 0, 0, 0, ?) ON CONFLICT(mall_id, user_id) DO UPDATE SET last_withdraw_at = excluded.last_withdraw_at")
+      .run(mallId, userId, at);
+  }
+
+  // ── 6.2 股東會議案
+  addResolution(r: { mallId: number; kind: string; payload: string; proposer: number; at: number; closesAt: number }): number {
+    const x = this.db.prepare("INSERT INTO resolutions (mall_id, kind, payload, proposer, created_at, closes_at) VALUES (?, ?, ?, ?, ?, ?)").run(r.mallId, r.kind, r.payload, r.proposer, r.at, r.closesAt);
+    return Number(x.lastInsertRowid);
+  }
+  resolutionById(id: number): ResolutionRow | null {
+    return (this.db.prepare("SELECT * FROM resolutions WHERE id = ?").get(id) as unknown as ResolutionRow | undefined) ?? null;
+  }
+  resolutionsOfMall(mallId: number, limit = 12): ResolutionRow[] {
+    return this.db.prepare("SELECT * FROM resolutions WHERE mall_id = ? ORDER BY id DESC LIMIT ?").all(mallId, limit) as unknown as ResolutionRow[];
+  }
+  openResolutions(mallId?: number): ResolutionRow[] {
+    return (mallId === undefined
+      ? this.db.prepare("SELECT * FROM resolutions WHERE status = 'open' ORDER BY id").all()
+      : this.db.prepare("SELECT * FROM resolutions WHERE mall_id = ? AND status = 'open' ORDER BY id").all(mallId)) as unknown as ResolutionRow[];
+  }
+  closeResolution(id: number, status: string, at: number, note: string): void {
+    this.db.prepare("UPDATE resolutions SET status = ?, closed_at = ?, note = ? WHERE id = ?").run(status, at, note, id);
+  }
+  /** 同類型最近一次沒通過（否決／失效／撤回）的結束時間，冷卻用 */
+  lastFailedResolutionAt(mallId: number, kind: string): number | null {
+    const r = this.db.prepare("SELECT MAX(closed_at) AS t FROM resolutions WHERE mall_id = ? AND kind = ? AND status IN ('rejected','expired','withdrawn')").get(mallId, kind) as { t: number | null };
+    return r.t;
+  }
+  putVote(resolutionId: number, userId: number, yes: boolean, at: number): void {
+    this.db
+      .prepare("INSERT INTO resolution_votes (resolution_id, user_id, yes, at) VALUES (?, ?, ?, ?) ON CONFLICT(resolution_id, user_id) DO UPDATE SET yes = excluded.yes, at = excluded.at")
+      .run(resolutionId, userId, yes ? 1 : 0, at);
+  }
+  votesOf(resolutionId: number): { userId: number; yes: boolean }[] {
+    return (this.db.prepare("SELECT user_id, yes FROM resolution_votes WHERE resolution_id = ?").all(resolutionId) as { user_id: number; yes: number }[]).map((v) => ({ userId: v.user_id, yes: v.yes === 1 }));
+  }
+  /** 股東選任的管事者（沒有人持股過半時，取代創辦人） */
+  execOf(mallId: number): number | null {
+    return (this.db.prepare("SELECT user_id FROM mall_exec WHERE mall_id = ?").get(mallId) as { user_id: number } | undefined)?.user_id ?? null;
+  }
+  setExec(mallId: number, userId: number | null, at: number): void {
+    if (userId === null) this.db.prepare("DELETE FROM mall_exec WHERE mall_id = ?").run(mallId);
+    else this.db.prepare("INSERT INTO mall_exec (mall_id, user_id, since) VALUES (?, ?, ?) ON CONFLICT(mall_id) DO UPDATE SET user_id = excluded.user_id, since = excluded.since").run(mallId, userId, at);
+  }
+  /** 下市：已完成的發行改標成 delisted（lastIpoPrice／listedMalls 只認 done），簿上的單由呼叫端先取消退款 */
+  delistMall(mallId: number): void {
+    this.db.prepare("UPDATE ipo_offers SET status = 'delisted' WHERE mall_id = ? AND status = 'done'").run(mallId);
+  }
+  /** 這座商場簿上所有還開著的單（下市清單用，個人與公司都含） */
+  allBookOpen(mallId: number): BookOrderRow[] {
+    return this.bookOpen(mallId);
   }
   /** 某座商場（公司資金）從某個時刻起買進玩家集團的股款合計（每日額度用） */
   bookBoughtByMall(mallId: number, since: number): number {
@@ -1076,6 +1172,9 @@ export class Repo {
     this.db.prepare("UPDATE malls SET name = ? WHERE id = ?").run(name, mallId);
   }
   deleteMall(mallId: number): void {
+    for (const t of ["holding_basis", "mall_exec"]) this.db.prepare(`DELETE FROM ${t} WHERE mall_id = ?`).run(mallId);
+    this.db.prepare("DELETE FROM resolution_votes WHERE resolution_id IN (SELECT id FROM resolutions WHERE mall_id = ?)").run(mallId);
+    this.db.prepare("DELETE FROM resolutions WHERE mall_id = ?").run(mallId);
     this.db.prepare("DELETE FROM malls WHERE id = ?").run(mallId);
   }
   allUsers(): { id: number; username: string; display_name: string; created_at: number; role: UserRole; last_seen_at: number }[] {

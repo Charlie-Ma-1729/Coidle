@@ -968,6 +968,24 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const ok = range === "1d" || range === "5d" || range === "1m" || range === "3m" || range === "all";
     return service.book.history(Number((req.params as { mid: string }).mid), ok ? range : "1d");
   });
+  // 股東會（階段 6.2）：股東（不一定是成員）看議案、提案、投票
+  app.get("/api/malls/:id/resolutions", async (req) => {
+    const user = requireUser(req, repo, now());
+    return service.resolutionsOf(mallIdOf(req.params), user.id);
+  });
+  app.post("/api/malls/:id/resolutions", async (req) => {
+    const user = requireUser(req, repo, now());
+    const b = body(req);
+    return service.resolutions.propose(user.id, mallIdOf(req.params), String(b.kind) as never, { name: typeof b.name === "string" ? b.name : undefined, amount: typeof b.amount === "number" ? b.amount : undefined, userId: typeof b.userId === "number" ? b.userId : undefined });
+  });
+  app.post("/api/resolutions/:rid/vote", async (req) => {
+    const user = requireUser(req, repo, now());
+    return service.resolutions.vote(user.id, Number((req.params as { rid: string }).rid), body(req).yes === true);
+  });
+  app.post("/api/resolutions/:rid/withdraw", async (req) => {
+    const user = requireUser(req, repo, now());
+    return service.resolutions.withdraw(user.id, Number((req.params as { rid: string }).rid));
+  });
   app.post("/api/book/:mid/order", async (req) => {
     const user = requireUser(req, repo, now());
     const b = body(req);

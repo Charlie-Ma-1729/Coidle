@@ -1,4 +1,4 @@
-import { CONTROLLER_TITLE, DIVIDEND_MIN, EQUITY_TEXT, sharesForCapital, type CapitalRequestView, type HoldingsView } from "@coidle/shared";
+import { CONTROLLER_TITLE, DIVIDEND_MIN, EQUITY_TEXT, authorityMember, sharesForCapital, type CapitalRequestView, type HoldingsView } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api";
 import { Btn, Card, Chip, Empty } from "./ui";
@@ -40,8 +40,7 @@ export function EquityCard() {
   if (id === null || !info || !me) return null;
   const mine = view?.holders.find((h) => h.userId === me.id)?.shares ?? 0;
   const myMember = info.members.find((m) => m.userId === me.id);
-  const hasController = info.members.some((m) => m.isController);
-  const isAuthority = hasController ? !!myMember?.isController : !!myMember?.isOwner;
+  const isAuthority = authorityMember(info.members)?.userId === me.id;
 
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     setBusy(true);

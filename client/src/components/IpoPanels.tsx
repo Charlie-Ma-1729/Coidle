@@ -6,6 +6,7 @@ import { Btn, Chip } from "./ui";
 import { moneyShort, timeText } from "../format";
 import { useAction } from "./finance/useAction";
 import { PriceChart, canCandle } from "./PriceChart";
+import { ShareholderMeeting } from "./ShareholderMeeting";
 
 const whole = (v: string) => Math.floor(Number(v));
 const price = (n: number) => `¥${(Math.round(n * 100) / 100).toLocaleString("en-US")}`;
@@ -190,6 +191,7 @@ export function BookMarketSection(props: { reload?: () => Promise<unknown> }) {
   const [books, setBooks] = useState<BookView[] | null>(null);
   const [form, setForm] = useState<Record<number, { side: BookSide; shares: string; price: string; acct: number | null }>>({});
   const [chartOf, setChartOf] = useState<number | null>(null);
+  const [meetingOf, setMeetingOf] = useState<number | null>(null);
   const load = async () => {
     try {
       setBooks((await api.bookList()).books);
@@ -207,7 +209,7 @@ export function BookMarketSection(props: { reload?: () => Promise<unknown> }) {
     <div class="st-sec">
       <h4>グロース・玩家集團（玩家之間買賣）</h4>
       <p class="st-hint">
-        完成過公開發行的集團，股份在股市開市時於玩家之間用限價單成交；<b>休市時可以掛單，但不會成交</b>，開盤後才撮合。限價要在參考價（前一交易日收盤）的 ±{Math.round(BOOK.bandPct * 100)}% 內；成交價是先掛的那張單的價格；買賣雙方各付 0.5% 手續費；買單掛出時先預扣。沒有造市者，沒人掛對面的單就不會成交。
+        完成過公開發行的集團，股份在股市開市時於玩家之間用限價單成交；<b>休市時可以掛單，但不會成交</b>，開盤後才撮合。限價要在參考價（前一交易日收盤）的 ±{Math.round(BOOK.bandPct * 100)}% 內；成交價是先掛的那張單的價格；買賣雙方各付 0.5% 手續費；買單掛出時先預扣。沒有造市者，沒人掛對面的單就不會成交。<b>賣出的獲利要課證券所得稅 20.315%</b>（成本＝買進或認購的平均成本，沒有紀錄的股份以發行價計；虧損不退稅）；剛買進的股份也有撤資鎖定期。股東可以在每檔下方打開「股東會」。
       </p>
       {!books[0]!.marketOpen && (
         <p class="st-hint" role="status">
@@ -273,6 +275,14 @@ export function BookMarketSection(props: { reload?: () => Promise<unknown> }) {
                 </p>
               )}
               {chartOf === b.mallId && <BookChart mallId={b.mallId} />}
+              {((b.held ?? 0) > 0 || meetingOf === b.mallId) && (
+                <div style={{ marginTop: "4px" }}>
+                  <Btn small kind="ghost" onClick={() => setMeetingOf(meetingOf === b.mallId ? null : b.mallId)}>
+                    {meetingOf === b.mallId ? "收起股東會" : "股東會"}
+                  </Btn>
+                  {meetingOf === b.mallId && <ShareholderMeeting mallId={b.mallId} />}
+                </div>
+              )}
               {(b.mine ?? []).map((o) => (
                 <div key={o.id} class="row between small" style={{ marginTop: "2px" }}>
                   <span>

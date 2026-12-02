@@ -45,6 +45,23 @@ const cash = (s: MallState): number => s.ventures!.staffing!.cash!;
 /** 開辦後由集團撥 3 億到事業自己的現金（分配制：事業的收支只動自己的現金） */
 const withVenture = (s = withGroup()): MallState => apply(apply(s, { type: "foundVenture", kind: "staffing" }), { type: "groupTransfer", from: "mall", to: "staffing", amount: 6_000_000_000 });
 
+describe("連結納稅（階段 6.6）：同集團事業的損益與商場合併成一份年度所得", () => {
+  it("事業的虧損會減少商場的年度課稅所得、盈利會增加（同一座商場、同一個種子，只差事業有沒有人）", () => {
+    const base = withVenture();
+    const idle = structuredClone(base);
+    const busy = structuredClone(base);
+    busy.ventures!.staffing!.workers = 30; // 手上有人但沒生意＝成本先出
+    const a = advanceTo(idle, base.tick + 10 * DAY);
+    const b = advanceTo(busy, base.tick + 10 * DAY);
+    const net = b.ventures!.staffing!.profit - a.ventures!.staffing!.profit;
+    expect(net).not.toBe(0);
+    const dProfit = b.tax!.fy.profit - a.tax!.fy.profit;
+    // 事業的淨損益進商場同一套帳：同號、而且是同一個量級（稅前所得另外扣了社保、消費稅等，不會剛好相等）
+    expect(Math.sign(dProfit)).toBe(Math.sign(net));
+    expect(Math.abs(dProfit)).toBeGreaterThan(Math.abs(net) * 0.3);
+  });
+});
+
 describe("group founding", () => {
   it("needs level, cumulative revenue, cash and a valid name; only once", () => {
     expect(fails(mk(4), { type: "foundGroup", name: "A集團" })).toMatch(/Lv\.5/);

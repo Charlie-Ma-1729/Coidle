@@ -4,6 +4,8 @@
 import {
   BOOK,
   CORP_BOOK,
+  basisFor,
+  bookSaleTax,
   buyReserve,
   corpBookDailyBlocker,
   corpBookPriceBlocker,
@@ -341,13 +343,25 @@ export class BookService {
       if (inc.side === "buy") reserved -= buyerSpend;
       else this.repo.updateBookOrder(rest.id, rest.remaining - f.shares, rest.reserved - buyerSpend, rest.remaining - f.shares > 0 ? "open" : "filled");
       // 賣方收款與股份移轉：個人↔個人、個人→公司、公司→個人、公司↔公司
+      // 個人賣出要課證券所得稅（階段 6.3，和 40 檔股市同稅率；成本＝買進／認購的平均成本，沒紀錄的股份用發行價；虧損不退稅）。公司賣出的損益併入當天投資損益、年度決算課稅
+      let saleTax = 0;
       if (sellOrd.owner_mall) this.host.corp.sellFill(sellOrd.owner_mall, target, f.shares, a.amount - a.sellFee);
-      else this.repo.addCash(sellerId, a.amount - a.sellFee, led(this.now(), "book_sell", `${name} 賣出 ${f.shares.toLocaleString()} 股 @ ${f.price}（扣手續費 ${a.sellFee.toLocaleString()}）`));
+      else {
+        const basis = basisFor(this.repo.basisOf(target, sellerId), sellerHeld, f.shares, this.repo.lastIpoPrice(target) ?? f.price);
+        saleTax = bookSaleTax(a.amount, a.sellFee, basis).tax;
+        this.repo.basisReduce(target, sellerId, f.shares);
+        this.repo.addCash(
+          sellerId,
+          a.amount - a.sellFee - saleTax,
+          led(this.now(), "book_sell", `${name} 賣出 ${f.shares.toLocaleString()} 股 @ ${f.price}（扣手續費 ${a.sellFee.toLocaleString()}${saleTax > 0 ? `、證券所得稅 ${saleTax.toLocaleString()}` : ""}）`),
+        );
+      }
+      if (!buyOrd.owner_mall) this.repo.basisAdd(target, buyerId, f.shares, buyerSpend, this.now());
       if (!sellOrd.owner_mall && !buyOrd.owner_mall) this.host.move(target, sellerId, buyerId, f.shares);
       else if (!sellOrd.owner_mall && buyOrd.owner_mall) this.host.corp.moveToCorp(target, sellerId, f.shares);
       else if (sellOrd.owner_mall && !buyOrd.owner_mall) this.host.corp.moveFromCorp(target, buyerId, f.shares);
       if (buyOrd.owner_mall) this.host.corp.buyFill(buyOrd.owner_mall, target, f.shares, buyerSpend);
-      this.repo.addBookTrade({ mallId: target, price: f.price, shares: f.shares, buyer: buyerId, seller: sellerId, fees: a.buyFee + a.sellFee, at: this.now(), buyerMall: buyOrd.owner_mall, sellerMall: sellOrd.owner_mall });
+      this.repo.addBookTrade({ mallId: target, price: f.price, shares: f.shares, buyer: buyerId, seller: sellerId, fees: a.buyFee + a.sellFee + saleTax, tax: saleTax, at: this.now(), buyerMall: buyOrd.owner_mall, sellerMall: sellOrd.owner_mall });
       if (inc.side === "sell") {
         // 被吃的是買單：它的剩餘股數減少；完成就把多的預扣退回
         const left = rest.remaining - f.shares;
