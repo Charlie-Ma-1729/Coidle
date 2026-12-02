@@ -3,6 +3,7 @@ import { EVENT_BY_ID, INTERACT_MAX_LAG_TICKS, TICKS_PER_DAY, catchUpMinutes, isP
 import { lagText } from "../format";
 import { lagNow, useTicker } from "../serverTime";
 import { busy, run, setClock, state } from "../store";
+import { pickEventOption } from "./EventCards";
 import { InspectionCard } from "./InspectionCard";
 import { Btn } from "./ui";
 
@@ -59,7 +60,7 @@ export function ClockBanner() {
               </div>
               <div class="row">
                 {def.choice.options.map((o) => (
-                  <Btn key={o.id} small kind={o.id === def.choice!.defaultOption ? "ghost" : "primary"} onClick={() => run({ type: "resolveEvent", uid: p.uid, optionId: o.id }, "已處理，時間繼續")}>
+                  <Btn key={o.id} small kind={o.id === def.choice!.defaultOption ? "ghost" : "primary"} onClick={() => pickEventOption(p.uid, o, "已處理，時間繼續")}>
                     {o.label}
                   </Btn>
                 ))}

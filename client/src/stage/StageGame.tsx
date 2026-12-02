@@ -21,7 +21,7 @@ import { facilitySpec } from "./facilityspec";
 import { BuildSheet } from "../screens/BuildSheet";
 import { ShopSheet } from "../screens/ShopSheet";
 import { PersonalHost } from "../screens/Personal";
-import { invites, leaveMall, mallId, openPersonal, personalPage, worldFocus, sitePickerOpen, mallInfo, myMalls, noShares, online, refreshInvites, refreshMallInfo, run, setClock, spectating, state, toast, user } from "../store";
+import { hubRequest, invites, leaveMall, mallId, openPersonal, personalPage, worldFocus, sitePickerOpen, mallInfo, myMalls, noShares, online, refreshInvites, refreshMallInfo, run, setClock, spectating, state, toast, user } from "../store";
 import { shownSpeed, speedLocked, timeFlow, useLiveMinute } from "../serverTime";
 import { locateShop, toStageModel } from "./adapter";
 import type { AttentionItem, HubId } from "./model";
@@ -161,6 +161,14 @@ function StageGameInner() {
     setFloorIdx(at.floor);
     setSelected(at.slot);
   };
+
+  // 事件選項「去換供應商」：開營運樞紐的供應商分頁（事件視窗先關掉）
+  const hubReq = hubRequest.value;
+  useEffect(() => {
+    if (!hubReq) return;
+    hubRequest.value = null;
+    openHub(hubReq.hub, hubReq.tab);
+  }, [hubReq]);
 
   const act = (it: AttentionItem) => {
     setAttnOpen(false);

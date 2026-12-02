@@ -219,6 +219,11 @@ export interface EventOption {
   id: string;
   label: string;
   effects: EffectSpec[];
+  /**
+   * 「去換供應商」：按下去不直接處理，而是跳到該貨品的供應商頁；
+   * 玩家在那邊真的換了主力（chooseSupplier）才會以這個選項解掉事件，沒換就等逾時走預設。
+   */
+  gotoSupplier?: SupplyFamily;
 }
 
 export interface EventDef {

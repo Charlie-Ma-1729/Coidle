@@ -810,7 +810,7 @@ export const EVENTS: EventDef[] = [
       options: [
         { id: "accept", label: "接受漲價", effects: [{ t: "supplierPrice", family: "grain", mult: 1.25, ticks: 576 }] },
         { id: "negotiate", label: "談判（交情夠好就不漲，不然只漲一半）", effects: [{ t: "supplierPrice", family: "grain", mult: 1.25, ticks: 576 }, { t: "supplierNegotiate", family: "grain" }] },
-        { id: "switch", label: "換別家（花 1.5 萬）", effects: [{ t: "funds", amount: -15_000 }, { t: "supplierSwitch", family: "grain" }] },
+        { id: "switch", label: "去供應商頁換別家（轉換費 1.5 萬）", effects: [], gotoSupplier: "grain" },
       ],
     },
   },
@@ -827,7 +827,7 @@ export const EVENTS: EventDef[] = [
       deadlineTicks: 36,
       defaultOption: "explain",
       options: [
-        { id: "switch", label: "立刻換供應商（花 1.5 萬）", effects: [{ t: "funds", amount: -15_000 }, { t: "supplierSwitch", family: "produce" }, { t: "index", which: "localRep", amount: 0.3 }] },
+        { id: "switch", label: "去供應商頁換掉（轉換費 1.5 萬）", effects: [{ t: "index", which: "localRep", amount: 0.3 }], gotoSupplier: "produce" },
         { id: "explain", label: "公開說明、繼續合作", effects: [{ t: "index", which: "localRep", amount: -0.8 }, { t: "supplierRel", family: "produce", amount: 3 }] },
       ],
     },
@@ -846,7 +846,7 @@ export const EVENTS: EventDef[] = [
       defaultOption: "stay",
       options: [
         { id: "stay", label: "挺目前的供應商（對方會冷處理你）", effects: [{ t: "supplierRel", family: "meat", amount: 10 }, { t: "supplierStatus", family: "meat", status: "cold", ticks: 288 * 3, which: "other" }] },
-        { id: "side", label: "改挺對方（花 1.5 萬換主力）", effects: [{ t: "funds", amount: -15_000 }, { t: "supplierSwitch", family: "meat" }] },
+        { id: "side", label: "去供應商頁改挺對方（轉換費 1.5 萬）", effects: [], gotoSupplier: "meat" },
       ],
     },
   },

@@ -290,7 +290,7 @@ describe("events", () => {
     const p = s.pending[0]!;
     expect(applyCommand(s, { type: "resolveEvent", uid: p.uid, optionId: "__bad__" }).ok).toBe(false);
     const def = EVENT_BY_ID[p.defId]!;
-    const after = must(applyCommand(s, { type: "resolveEvent", uid: p.uid, optionId: def.choice!.options[0]!.id }));
+    const after = must(applyCommand(s, { type: "resolveEvent", uid: p.uid, optionId: def.choice!.options.find((o) => !o.gotoSupplier)!.id }));
     expect(after.pending.some((x) => x.uid === p.uid)).toBe(false);
   });
 });

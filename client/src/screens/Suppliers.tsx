@@ -1,4 +1,4 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import {
   SITE_ZONES,
   SUPPLIER_ZONE,
@@ -34,7 +34,7 @@ import {
 } from "@coidle/shared";
 import { Btn, Card, Chip, Meter } from "../components/ui";
 import { gameDeadline, money } from "../format";
-import { run, state } from "../store";
+import { run, state, supplyFocus } from "../store";
 
 const STATUS: Record<string, { label: string; tone: "amber" | "red" | "cyan" }> = {
   shortage: { label: "出貨吃緊", tone: "amber" },
@@ -267,7 +267,11 @@ function ShockOverview({ s }: { s: PublicMallState }) {
 /** part：list＝設定＋各貨品的供應商（一次看一種貨）；events＝全服供應動態＋還沒用到的貨品；all＝全部（舊版） */
 export function Suppliers({ part = "all" }: { part?: "all" | "list" | "events" }) {
   const s = state.value;
-  const [fam, setFam] = useState<SupplyFamily | null>(null);
+  // 從事件「去換供應商」跳過來時，先看那一種貨品；讀到就清掉
+  const [fam, setFam] = useState<SupplyFamily | null>(() => FAMILY_ORDER.find((f) => f === supplyFocus.value) ?? null);
+  useEffect(() => {
+    if (supplyFocus.value) supplyFocus.value = null;
+  }, []);
   if (!s) return null;
   const used = FAMILY_ORDER.filter((f) => familyShopCount(s, f) > 0);
   const unused = FAMILY_ORDER.filter((f) => familyShopCount(s, f) === 0);

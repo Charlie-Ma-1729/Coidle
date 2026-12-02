@@ -188,7 +188,7 @@ export function spawnEvent(s: MallState, def: EventDef, rng: Rng): string | null
 }
 
 /** 玩家或逾時預設選擇。回傳是否成功。 */
-export function resolveChoice(s: MallState, uid: string, optionId: string | null, rng: Rng): boolean {
+export function resolveChoice(s: MallState, uid: string, optionId: string | null, rng: Rng, switched = false): boolean {
   const idx = s.pending.findIndex((p) => p.uid === uid);
   const pending = s.pending[idx];
   if (!pending) return false;
@@ -197,12 +197,22 @@ export function resolveChoice(s: MallState, uid: string, optionId: string | null
   const byDefault = optionId === null;
   const option = def.choice.options.find((o) => o.id === (optionId ?? def.choice!.defaultOption));
   if (!option) return false;
+  // 「去換供應商」選項不能直接按掉：要在供應商頁真的換了主力才算（見 resolveSupplierSwitched）
+  if (option.gotoSupplier && !byDefault && !switched) return false;
   s.pending.splice(idx, 1);
   // 處理完這個事件，就解除它造成的暫停
   s.clock.holds.events = s.clock.holds.events.filter((u) => u !== uid);
   applyEffects(s, option.effects, rng);
   addLog(s, "event", byDefault ? `【${def.title}】沒人回應，採預設處理：${option.label}` : `【${def.title}】已處理：${option.label}`);
   return true;
+}
+
+/** 玩家換了某種貨品的主力供應商：把等著這件事的待決事件用「去換供應商」那個選項解掉 */
+export function resolveSupplierSwitched(s: MallState, family: string, rng: Rng): void {
+  for (const p of s.pending.slice()) {
+    const opt = EVENT_BY_ID[p.defId]?.choice?.options.find((o) => o.gotoSupplier === family);
+    if (opt) resolveChoice(s, p.uid, opt.id, rng, true);
+  }
 }
 
 export function resolveDeadlines(s: MallState, rng: Rng): void {

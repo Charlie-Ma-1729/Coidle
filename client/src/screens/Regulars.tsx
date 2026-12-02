@@ -17,7 +17,6 @@ import {
   MEMBER_TIERS,
   PERSONA_BY_ID,
   POINT_REPORT_LIMIT,
-  REGULARS,
   REGULAR_BY_ID,
   REGULAR_KINDS,
   VOICE_ADOPT,
@@ -26,7 +25,9 @@ import {
   ZONE_BY_ID,
   memberShare,
   memberTier,
+  regularLivesNear,
   regularTier,
+  siteOf,
   techFx,
   type PublicMallState,
   type RegularDef,
@@ -291,7 +292,9 @@ export function Regulars({ part = "all" }: { part?: "all" | "roster" | "voices" 
   if (!s) return null;
   const [zone, setZone] = useState<string>("all");
   const metList = s.regulars.filter((r) => r.met);
-  const unmet = s.regulars.filter((r) => !r.met);
+  // 這一站不住的熟客不列進「還沒遇見」（站點不同，熟客名冊也不同）
+  const station = siteOf(s.site);
+  const unmet = s.regulars.filter((r) => !r.met && (!REGULAR_BY_ID[r.id] || regularLivesNear(REGULAR_BY_ID[r.id]!, station)));
   const zoneOf = (r: RegularState) => CATEGORY_BY_ID[REGULAR_BY_ID[r.id]?.fav ?? ""]?.zone ?? "";
   const shown = metList.filter((r) => zone === "all" || zoneOf(r) === zone).sort((a, b) => b.lastVisitTick - a.lastVisitTick || b.affinity - a.affinity); // 最近來過的排前面，沒來過（-1）的最後
   const zonesMet = ZONES.filter((z) => metList.some((r) => zoneOf(r) === z.id));
@@ -301,7 +304,7 @@ export function Regulars({ part = "all" }: { part?: "all" | "roster" | "voices" 
       {(part === "all" || part === "voices") && <Voices s={s} />}
       {(part === "all" || part === "members") && <Members s={s} />}
       {(part === "all" || part === "roster") && (
-      <Card title={`🏮 熟客（${metList.length}/${REGULARS.length}）`} right={<span class="small dim">開的店越多元、越有機會認識各樓層的熟客</span>}>
+      <Card title={`🏮 熟客（${metList.length}/${metList.length + unmet.length}）`} right={<span class="small dim">開的店越多元、越有機會認識各樓層的熟客；不同車站住著不同的熟客</span>}>
         {metList.length === 0 ? (
           <Empty>還沒有熟客。客人喜歡上你的店之後，會漸漸變成熟面孔。</Empty>
         ) : (

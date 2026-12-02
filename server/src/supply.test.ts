@@ -353,6 +353,29 @@ describe("supplier drama events", () => {
     expect(s.supply.choice[fam]).toBe(found.id);
   });
 
+  it("「去換供應商」事件選項不能直接按掉；在供應商頁真的換了主力才解掉，沒換就走預設", () => {
+    const s0 = createInitialState(1, START);
+    s0.funds = 1_000_000;
+    const uid = spawnEvent(s0, EVENT_BY_ID["meat_feud"]!, createRng(1))!;
+    expect(s0.pending.some((p) => p.uid === uid)).toBe(true);
+    const opt = EVENT_BY_ID["meat_feud"]!.choice!.options.find((o) => o.gotoSupplier === "meat")!;
+    expect(opt.effects.length).toBe(0); // 換人本身由 chooseSupplier 負責，選項不再自己扣錢換人
+    // 直接送出這個選項會被擋下（前端只會跳轉）
+    expect(fails(s0, { type: "resolveEvent", uid, optionId: opt.id })).toBe(true);
+    // 在供應商頁換了肉品主力：事件解掉，而且只收一次轉換費
+    const before = s0.funds;
+    const done = apply(s0, { type: "chooseSupplier", family: "meat", supplierId: "meat_yama" });
+    expect(done.supply.choice.meat).toBe("meat_yama");
+    expect(done.pending.some((p) => p.uid === uid)).toBe(false);
+    expect(done.funds).toBe(before - SUPPLIER_SWITCH_FEE);
+    // 沒換：逾時走預設選項
+    const s1 = createInitialState(1, START);
+    const uid1 = spawnEvent(s1, EVENT_BY_ID["meat_feud"]!, createRng(1))!;
+    const rest = advanceTo(s1, s1.tick + 60);
+    expect(rest.pending.some((p) => p.uid === uid1)).toBe(false);
+    expect(rest.supply.choice.meat).toBe("meat_maru");
+  });
+
   it("a scandal lowers the freshness of the shops using that supply", () => {
     const s = createInitialState(1, START);
     eff(s, [{ t: "familyFreshness", family: "produce", amount: -10 }]);
@@ -375,9 +398,12 @@ describe("supplier drama events", () => {
     spawnEvent(s, EVENT_BY_ID.meat_feud!, createRng(1));
     s.funds = 1_000_000;
     const uid = s.pending[0]!.uid;
-    const switched = apply(s, { type: "resolveEvent", uid, optionId: "side" });
-    expect(switched.funds).toBe(1_000_000 - 15_000);
-    expect(switched.supply.choice.meat).not.toBe("meat_maru");
+    // 「改挺對方」是跳去供應商頁換人，不能直接按掉；真的換了主力才解掉事件，只收一次轉換費
+    expect(fails(s, { type: "resolveEvent", uid, optionId: "side" })).toBe(true);
+    const switched = apply(s, { type: "chooseSupplier", family: "meat", supplierId: "meat_yama" });
+    expect(switched.funds).toBe(1_000_000 - SUPPLIER_SWITCH_FEE);
+    expect(switched.supply.choice.meat).toBe("meat_yama");
+    expect(switched.pending.some((p) => p.uid === uid)).toBe(false);
   });
 });
 

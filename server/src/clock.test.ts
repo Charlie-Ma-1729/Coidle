@@ -162,7 +162,7 @@ describe("event pause in the sim", () => {
     const { s } = runUntilTyphoon(true);
     const uid = s.pending.find((p) => p.defId === "typhoon_warning")!.uid;
     const def = EVENT_BY_ID.typhoon_warning!;
-    const r = applyCommand(s, { type: "resolveEvent", uid, optionId: def.choice!.options[0]!.id });
+    const r = applyCommand(s, { type: "resolveEvent", uid, optionId: def.choice!.options.find((o) => !o.gotoSupplier)!.id });
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.state.clock.holds.events).toEqual([]);

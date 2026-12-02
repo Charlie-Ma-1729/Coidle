@@ -70,6 +70,7 @@ export * from "./game/site/regionCalendar";
 export * from "./game/site/profile";
 export * from "./game/site/coords";
 export * from "./game/site/home";
+export * from "./game/site/regularSite";
 export * from "./game/deep/logisticsCover";
 export * from "./game/deep/talentRules";
 export * from "./game/deep/talentSpec";

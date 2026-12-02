@@ -30,6 +30,8 @@ import {
   kindHourMult,
   memberAffinityMult,
   memberTierIndex,
+  regularLivesNear,
+  siteOf,
   techFx,
   type CategoryDef,
   type MallState,
@@ -126,9 +128,11 @@ const FACILITY_CATEGORIES = new Set(FACILITY_DEFS.map((d) => d.legacyCategory).f
 
 export function runRegulars(s: MallState, rng: Rng, time: TimeInfo, open: Shop[], sale: SaleFn): number {
   let units = 0;
+  const station = siteOf(s.site);
   for (const reg of s.regulars) {
     const def = REGULAR_BY_ID[reg.id];
     if (!def) continue;
+    if (!regularLivesNear(def, station, reg.met)) continue; // 這一站不是他住的地方（沒遇見過的才會被擋）
     const cands = open.filter((x) => x.category === def.fav || x.category === def.alt);
     const facCat = cands.length === 0 ? [def.fav, def.alt].find((c) => c && FACILITY_CATEGORIES.has(c)) : undefined;
     if (cands.length === 0 && !facCat) continue;

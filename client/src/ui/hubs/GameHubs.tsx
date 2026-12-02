@@ -36,7 +36,7 @@ import { Workshop } from "../../screens/Workshop";
 import { World } from "../../screens/World";
 import type { GlyphKey } from "../../stage/glyphs";
 import type { HubId } from "../../stage/model";
-import { state, worldTabRequest } from "../../store";
+import { state, supplyFocus, worldTabRequest } from "../../store";
 import { HUBS } from "../Dock";
 import { Icon } from "../Icon";
 import { featureIndex, resolveTab, visibleTabs } from "../reveal";
@@ -61,6 +61,7 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
         // 內容很長，拆成小分頁：補貨（一次看一層）／供應商（一次看一種貨）／供應動態
         render: () => (
           <SubTabs
+            initial={supplyFocus.value ? "suppliers" : undefined}
             tabs={[
               { id: "restock", label: "📦 補貨", render: () => <Restock /> },
               { id: "suppliers", label: "🚚 供應商", render: () => <Suppliers part="list" /> },

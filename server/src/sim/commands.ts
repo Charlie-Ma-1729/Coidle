@@ -50,7 +50,7 @@ import {
   type Shop,
 } from "@coidle/shared";
 import { counterFacilityOffer, resolveFacilityRenewal, acceptFacilityOffer, declineFacilityOffer, endFacilityLease, maintainFacility, setFacilityOps, startFacilityBuild } from "./facilities";
-import { resolveChoice } from "./events";
+import { resolveChoice, resolveSupplierSwitched } from "./events";
 import { resolveInbox, walkAct, walkFloor } from "./guests";
 import { autoPrepareInspections, prepareInspection } from "./inspections";
 import { cancelPromo, schedulePromo } from "./promos";
@@ -556,6 +556,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
     case "chooseSupplier": {
       const r = chooseSupplier(s, cmd.family, cmd.supplierId);
       if (!r.ok) return err(r.error);
+      resolveSupplierSwitched(s, cmd.family, rngForTick(s.seed, s.tick ^ 0x5bd1e995)); // 供應商事件等著你換人，換了就解掉
       break;
     }
 

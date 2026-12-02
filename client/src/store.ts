@@ -38,6 +38,10 @@ export const sitePickerOpen = signal(false);
 export const worldFocus = signal<{ key: string; persona?: string } | null>(null);
 /** 世界樞紐要切到哪個分頁（「附近的對手」按鈕用）；樞紐收到後清掉 */
 export const worldTabRequest = signal<string | null>(null);
+/** 要求舞台開啟某個樞紐分頁（事件選項「去換供應商」用）；舞台收到後清掉 */
+export const hubRequest = signal<{ hub: "operate"; tab: string } | null>(null);
+/** 供應商頁要先看哪一種貨品（事件跳轉用）；頁面讀到後清掉 */
+export const supplyFocus = signal<string | null>(null);
 /** 待回覆的聯名邀請（待辦中心用） */
 export const invites = signal<PendingInvite[]>([]);
 
