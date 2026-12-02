@@ -6,7 +6,7 @@ import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { CAT_IDS } from "@coidle/shared";
-import { CLINIC_W, DEPOT_W, GROUND_Y, H, STORE_W, W, daylight, fluLevel, layoutOf, pollenLevel, trafficOf, type Slot, type StageInput } from "./PharmaStage.sim";
+import { CLINIC_W, DEPOT_W, LAB_W, GROUND_Y, H, STORE_W, W, daylight, fluLevel, layoutOf, pollenLevel, trafficOf, type Slot, type StageInput } from "./PharmaStage.sim";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -139,6 +139,7 @@ export class PharmaStage {
     for (const sl of lay.slots) {
       if (sl.kind === "store") this.drawStore(g, sl, ox, inp, night, day);
       else if (sl.kind === "clinic") this.drawClinic(g, sl, ox, inp, night, day);
+      else if (sl.kind === "lab") this.drawLab(g, sl, ox, inp, night, day);
       else this.drawDepot(g, sl, ox, night, day, dt);
     }
     if (lay.slots.length === 0) {
@@ -249,6 +250,36 @@ export class PharmaStage {
     if (inp.overflow) g.circle(x + w - 5, top - 4, 3).fill(Math.floor(this.t * 3) % 2 === 0 ? 0xff4b4b : 0x4a1a1a);
   }
 
+  /** 研究所：玻璃帷幕，每條研發一扇亮窗（階段越高燈越多；等決策時閃黃燈）、燒瓶冒氣泡、有上市產品掛星、召回時警示燈 */
+  private drawLab(g: Graphics, sl: Slot, ox: number, inp: StageInput, night: boolean, day: number): void {
+    const x = ox + sl.x;
+    const w = LAB_W;
+    const top = GROUND_Y - 58;
+    const body = mix(0x1d2438, 0xcfd9e6, day);
+    g.rect(x, top, w, 58).fill(body);
+    g.rect(x - 1, top - 2, w + 2, 3).fill(mix(body, 0x000000, 0.4));
+    g.rect(x + w / 2 - 6, top - 9, 12, 7).fill(0x2f9e63);
+    g.rect(x + w / 2 - 1, top - 8, 3, 5).fill(0xffffff);
+    g.rect(x + w / 2 - 4, top - 6, 9, 2).fill(0xffffff);
+    // 煙囪蒸氣：有研發在跑才冒
+    if (inp.pipes.length > 0) for (let i = 0; i < 3; i++) g.circle(x + w - 6 + Math.sin(this.t + i) * 2, top - 12 - i * 5 - ((this.t * 6) % 5), 2 + i * 0.6).fill(0xffffff, 0.5 - i * 0.12);
+    g.rect(x + w - 8, top - 8, 4, 8).fill(mix(body, 0x000000, 0.3));
+    for (let k = 0; k < 3; k++) {
+      const pipe = inp.pipes[k];
+      const wy = top + 6 + k * 14;
+      const lit = !!pipe;
+      const warn = pipe?.gate && Math.floor(this.t * 2) % 2 === 0;
+      g.rect(x + 4, wy, w - 8, 10).fill(lit ? (warn ? 0xf2c94c : night ? 0x9de0ff : mix(0x2a3550, 0xbfe6f2, 0.7)) : night ? 0x182033 : mix(0x2a3550, 0x8fa5ba, day));
+      if (pipe) for (let ph = 0; ph < pipe.phase; ph++) g.rect(x + 6 + ph * 7, wy + 6, 5, 3).fill(0x2f9e63);
+      // 燒瓶
+      if (pipe) g.rect(x + w - 11, wy + 2, 4, 5).fill(0xe58fb1, 0.6 + 0.3 * Math.sin(this.t * 3 + k));
+    }
+    g.rect(x + w / 2 - 3, GROUND_Y - 9, 6, 9).fill(night ? 0xffe9a3 : mix(0x2a3550, 0x9fc4d8, day), 0.9);
+    // 上市產品：屋頂旁的星星
+    for (let i = 0; i < Math.min(5, inp.products); i++) g.rect(x + 2 + i * 6, top - 6, 4, 4).fill(inp.recalling ? 0x7a3a3a : 0xf2c94c);
+    if (inp.recalling) g.circle(x + 6, top - 12, 3).fill(Math.floor(this.t * 3) % 2 === 0 ? 0xff4b4b : 0x4a1a1a);
+  }
+
   private drawDepot(g: Graphics, sl: Slot, ox: number, night: boolean, day: number, dt: number): void {
     const x = ox + sl.x;
     const w = DEPOT_W;
@@ -287,7 +318,7 @@ export class PharmaStage {
 
   private drawPeople(g: Graphics, inp: StageInput, slots: Slot[], ox: number, day: number, night: boolean, dt: number): void {
     const tr = trafficOf(inp);
-    const doors = slots.filter((s) => s.kind !== "depot");
+    const doors = slots.filter((s) => s.kind === "store" || s.kind === "clinic");
     const span = Math.max(120, ox * 2 + slots.reduce((m, s) => Math.max(m, s.x + s.w), 0));
     const flu = fluLevel(inp.flu);
     for (let i = 0; i < Math.min(tr.people, this.walkers.length); i++) {

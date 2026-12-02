@@ -11,6 +11,11 @@ export const PHARMA_DEEP: DeepModule = {
     hireDoctor: { label: "加聘醫師", scope: "fin" },
     fireDoctor: { label: "減少醫師" },
     setLoyalty: { label: "會員點數方案" },
+    startProject: { label: "立項研發", scope: "fin" },
+    gate: { label: "研發關卡：繼續／加碼", scope: "fin" },
+    abandon: { label: "放棄研發專案" },
+    setQc: { label: "品管等級" },
+    setSupply: { label: "自家供貨方案（商場健康／美容店進貨折扣）", scope: "fin" },
   },
   lockLegacyAssets: true,
 };

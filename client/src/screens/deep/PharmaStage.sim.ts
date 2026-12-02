@@ -1,16 +1,17 @@
 // 藥妝・醫療動態場景的純邏輯（可測）：把事業狀態轉成場景輸入、排店面位置、算病人排隊與貨架。
 // 場景本體（Pixi）在 PharmaStage.ts；這裡不碰 Pixi。
-import { CATS, CAT_IDS, capOf, clinicsOf, depotsOf, licenseOk, pharmaOf, storesOf, type CatId, type GState } from "@coidle/shared";
+import { CATS, CAT_IDS, capOf, clinicsOf, depotsOf, labsOf, licenseOk, pharmaOf, storesOf, type CatId, type GState } from "@coidle/shared";
 
 export const W = 360;
 export const H = 170;
 export const GROUND_Y = 122;
 /** 場景最多畫幾間：店 5、診所 2、配送倉 1（超過的用圓點表示） */
-export const MAX_STORES = 5;
+export const MAX_STORES = 4;
 export const MAX_CLINICS = 2;
 export const STORE_W = 34;
 export const CLINIC_W = 40;
-export const DEPOT_W = 44;
+export const DEPOT_W = 40;
+export const LAB_W = 40;
 
 export type WeatherKind = "clear" | "cloudy" | "rain" | "storm";
 
@@ -21,6 +22,11 @@ export interface StageInput {
   stores: number;
   clinics: number;
   depots: number;
+  /** 研究所數、進行中的研發（階段 1–4、是否在等決策）、上市產品數、有產品正在召回停售 */
+  labs: number;
+  pipes: { phase: number; gate: boolean }[];
+  products: number;
+  recalling: boolean;
   /** 各品類的貨架滿度 0–1（庫存／容量） */
   shelves: Record<CatId, number>;
   /** 最近一天「已發生」的流感與花粉指數 */
@@ -56,6 +62,10 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
     stores: storesOf(v),
     clinics: clinicsOf(v),
     depots: depotsOf(v),
+    labs: labsOf(v),
+    pipes: (d.rnd?.projects ?? []).map((p) => ({ phase: p.phase, gate: p.state === "gate" })),
+    products: d.rnd?.products.length ?? 0,
+    recalling: (d.rnd?.products ?? []).some((p) => (p.halt ?? 0) > ctx.day),
     shelves,
     flu: sig?.flu ?? 1,
     pollen: sig?.pollen ?? 0,
@@ -69,7 +79,7 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
 }
 
 export interface Slot {
-  kind: "store" | "clinic" | "depot";
+  kind: "store" | "clinic" | "depot" | "lab";
   x: number;
   w: number;
   /** 第幾間（同種類內） */
@@ -77,7 +87,7 @@ export interface Slot {
 }
 
 /** 依序排：藥妝店、診所、配送倉；回傳每間的左緣 x 與總寬（置中用） */
-export function layoutOf(inp: Pick<StageInput, "stores" | "clinics" | "depots">): { slots: Slot[]; width: number; extra: { stores: number; clinics: number } } {
+export function layoutOf(inp: Pick<StageInput, "stores" | "clinics" | "depots"> & { labs?: number }): { slots: Slot[]; width: number; extra: { stores: number; clinics: number } } {
   const slots: Slot[] = [];
   let x = 8;
   const ns = Math.min(MAX_STORES, inp.stores);
@@ -88,7 +98,11 @@ export function layoutOf(inp: Pick<StageInput, "stores" | "clinics" | "depots">)
   if (nc > 0) x += 6;
   if (inp.depots > 0) {
     slots.push({ kind: "depot", x, w: DEPOT_W, i: 0 });
-    x += DEPOT_W;
+    x += DEPOT_W + 4;
+  }
+  if ((inp.labs ?? 0) > 0) {
+    slots.push({ kind: "lab", x, w: LAB_W, i: 0 });
+    x += LAB_W;
   }
   return { slots, width: x + 8, extra: { stores: Math.max(0, inp.stores - ns), clinics: Math.max(0, inp.clinics - nc) } };
 }

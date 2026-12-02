@@ -2,7 +2,8 @@
 // 註冊時 registerSpec 會把開辦費與資產單價放大（×scale），資產上限 ×capMult；規則表自己的金額已經 vScale。
 import { calendarDay } from "../calendar";
 import type { GCtx, GState, VentureSpec } from "../ventureKit";
-import { PH, clinicsOf, depotsOf, fluIndex, licenseOk, pharmaOf, pollenIndex, storesOf } from "./pharmaRules";
+import { PH, clinicsOf, depotsOf, fluIndex, labsOf, licenseOk, pharmaOf, pollenIndex, storesOf } from "./pharmaRules";
+import { RND } from "./pharmaRnd";
 
 const zoneOf = (v?: GState): string | undefined => (v ? pharmaOf(v).zone : undefined);
 
@@ -18,11 +19,13 @@ export const PHARMA_SPEC: VentureSpec = {
     { id: "store", name: "藥妝店", icon: "🏪", unit: "間", cost: PH.assetCost.store, refund: 0.3, max: (l) => Math.max(1, Math.min(4, l - 3)), hint: "每間有四個品類的貨架；開越多，商圈越被稀釋（第 n 間的需求 −3%×(n−1)）" },
     { id: "clinic", name: "診所", icon: "🩺", unit: "間", cost: PH.assetCost.clinic, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 4)), hint: "要先通過診所開設申報才能開；每間附 1 位醫師，一天最多看 36 位病人；處方會帶回自己的藥妝店" },
     { id: "depot", name: "配送倉", icon: "📦", unit: "座", cost: PH.assetCost.depot, refund: 0.3, max: (l) => Math.max(1, Math.min(2, l - 4)), hint: "集中採購讓進貨成本 −3%、貨架容量 +50%、耗損少一些（最多算 2 座）；店多了才划算" },
+    { id: "lab", name: "研究所", icon: "🧪", unit: "間", cost: RND.assetCost, refund: 0.3, max: () => 1, hint: "每間研究所能同時進行 1 條研發（最多 3 條）；研發失敗的成本全沉沒，退不回來" },
   ],
   prices: [{ id: "retail", label: "藥妝零售價倍率", hint: "×1 左右最穩；調高一點每單賺更多但客人會變少，調低會多賣一些。診所的診療報酬是固定的（診療報酬點數表）" }],
   lines: [
     { id: "drug", name: "藥妝零售" },
     { id: "clinic", name: "診所" },
+    { id: "rnd", name: "製藥研發" },
   ],
   metrics: [
     { id: "stores", label: "藥妝店", fmt: "int" },
@@ -36,6 +39,9 @@ export const PHARMA_SPEC: VentureSpec = {
     { id: "lostYen", label: "缺貨損失（日）", fmt: "yen" },
     { id: "spoil", label: "過期耗損（日）", fmt: "yen" },
     { id: "stockYen", label: "庫存成本價值", fmt: "yen" },
+    { id: "rndRev", label: "自家產品營收（日）", fmt: "yen" },
+    { id: "products", label: "上市產品", fmt: "int" },
+    { id: "pipes", label: "進行中的研發", fmt: "int" },
   ],
   eventPct: 6,
   events: [
@@ -80,6 +86,14 @@ export const PHARMA_SPEC: VentureSpec = {
       ],
     },
     {
+      id: "adverse", icon: "⚠️", title: "自家藥品出現副作用通報", text: "有醫師通報服用後出現異常，真的是藥的問題嗎？還要再確認，但記者已經在問。", defaultOption: "watch",
+      when: (_c: GCtx, v?: GState) => !!v && (pharmaOf(v).rnd?.products.length ?? 0) > 0,
+      options: [
+        { id: "voluntary", label: "主動暫停出貨並說明", hint: "花 1 天成本，口碑保住", costDays: 1 },
+        { id: "watch", label: "先觀察、不回應", hint: "不花錢，但 45% 機率擴大成輿論風波、接下來 5 天營收 8 折", costDays: 0, risk: { p: 0.45, effect: "slump", value: 0.8, days: 5 } },
+      ],
+    },
+    {
       id: "online_rx", icon: "🛒", title: "網路藥局打折搶客", text: "大型電商開始賣一般用藥，日用品價格比你低一成。", defaultOption: "hold",
       when: (_c: GCtx, v?: GState) => !!v && storesOf(v) > 0,
       options: [
@@ -90,13 +104,13 @@ export const PHARMA_SPEC: VentureSpec = {
   ],
   activeLines: (v) => {
     const d = pharmaOf(v);
-    return [storesOf(v) > 0 ? "drug" : "", clinicsOf(v) > 0 && licenseOk(d) ? "clinic" : ""].filter(Boolean);
+    return [storesOf(v) > 0 ? "drug" : "", clinicsOf(v) > 0 && licenseOk(d) ? "clinic" : "", (d.rnd?.products.length ?? 0) > 0 ? "rnd" : ""].filter(Boolean);
   },
   /** 純函式的固定開銷估算；真正的每日收支由深度模擬（pharmaDay）算，這裡營收為 0 */
   day: (v, c) => ({
     day: c.day,
     revenue: 0,
-    cost: storesOf(v) + clinicsOf(v) + depotsOf(v) > 0 ? PH.fixedDay + storesOf(v) * PH.storeDay + clinicsOf(v) * PH.clinicDay + depotsOf(v) * PH.depotDay : 0,
+    cost: storesOf(v) + clinicsOf(v) + depotsOf(v) + labsOf(v) > 0 ? PH.fixedDay + storesOf(v) * PH.storeDay + clinicsOf(v) * PH.clinicDay + depotsOf(v) * PH.depotDay + labsOf(v) * RND.labDay : 0,
     m: {},
   }),
   fx: (v) => {
@@ -124,6 +138,9 @@ export const PHARMA_SPEC: VentureSpec = {
     "備貨天數＝目標庫存是「近期日均需求」的幾倍：太少遇到流行波就缺貨（口碑掉）、太多又會過期；配送倉讓你囤得多也不太壞。",
     "診所要先申請開設許可（約 14 天審查），通過後才能開；醫師不夠，病人被擋掉也會傷口碑。診所的處方會把病人帶回自己的藥妝店。",
     "商場裡有藥妝、美容、診所類的店，會讓你的客流多一點（每間 +2.5%，最多 +12%）。",
+    "研發是賭局：藥要過一期、二期、三期與上市審查，每一關都可能失敗，失敗已投入的成本全沉沒；題目有「穩健」「中等」「豪賭」三種，期望報酬差不多，只是變異不同。商場裡的診所與牙科會幫忙收集受試者（二、三期成本最多 −15%）。",
+    "專利期間（約 330 天）賣得最好，過期後學名藥會把銷量侵蝕到 25%；上市產品有召回風險，品管等級能降低機率，召回要付回收費與賠償並停售 20 天。",
+    "自家供貨：上市 1／2 項產品後，商場的藥妝、美容、診所、牙科、美容院等店進貨 −2%／−4%，事業負擔其中 70%。上市的器材也會讓自家診所每位病人多收 6%。",
     "會員點數 1 級大致打平、2 級不划算——它主要是穩住口碑，不是賺錢工具。",
   ],
 };

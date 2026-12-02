@@ -60,7 +60,7 @@ import {
   type PersonaDef,
   type Shop,
 } from "@coidle/shared";
-import { logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, ventureFx } from "@coidle/shared";
+import { logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
 import { expireModifiers, maybeSpawnEvent, resolveDeadlines } from "./events";
 import { generateDailyReviews, noteGrievance, resolveInboxDeadlines } from "./guests";
@@ -250,7 +250,12 @@ export interface OrderOpts {
 function buyFrom(s: MallState, shop: Shop, quote: Quote, qty: number, rush: boolean): number {
   const d = deliveryTerms(s, shop, quote.pick, qty);
   if (d.qty <= 0) return 0;
-  const unit = (rush ? Math.ceil(quote.unit * RUSH_PREMIUM) : quote.unit) * ventureFx(s).purchaseMult * logisticsCover(s).price; // 物流事業的進貨運費折扣（有上限；配送圈折扣見 7.5f）
+  const unit0 = (rush ? Math.ceil(quote.unit * RUSH_PREMIUM) : quote.unit) * ventureFx(s).purchaseMult * logisticsCover(s).price; // 物流事業的進貨運費折扣（有上限；配送圈折扣見 7.5f）
+  // 藥妝・醫療事業的自家供貨（7.2b）：健康／美容類店進貨折扣；折扣金額記在事業上（事業負擔 70%，隔天結算）
+  const pharmaDeep = (s.ventures as { pharma?: { deep?: Record<string, unknown> } } | undefined)?.pharma?.deep?.pharma as { supply?: number; rnd?: unknown; supplySaved?: number } | undefined;
+  const supply = healthSupplyMult(pharmaDeep as never, shop.category);
+  const unit = unit0 * supply;
+  if (supply < 1 && pharmaDeep) pharmaDeep.supplySaved = (pharmaDeep.supplySaved ?? 0) + (unit0 - unit) * d.qty;
   const cost = unit * d.qty;
   s.funds -= cost;
   shop.spentToday += cost;

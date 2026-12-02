@@ -5,6 +5,7 @@ import { calendarDay } from "../calendar";
 import { vScale } from "../economy";
 import { SITE_ZONES, type SiteZoneId } from "../site/zones";
 import { lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
+import { RND, deviceFeeMult, rndAdvance, rndDay, type RndState } from "./pharmaRnd";
 
 export type CatId = "cold" | "allergy" | "cosme" | "daily";
 export const CAT_IDS: CatId[] = ["cold", "allergy", "cosme", "daily"];
@@ -31,14 +32,14 @@ export const CATS: Record<CatId, CatDef> = {
   daily: { name: "日用品・營養補給", icon: "🧴", price: 1100, costRatio: 0.76, base: 90, shelf: 360, spoil: 0.003 },
 };
 
-export type PharmaAssetId = "store" | "clinic" | "depot";
+export type PharmaAssetId = "store" | "clinic" | "depot" | "lab";
 
 export const PH = {
   /** 開辦費基準（登記時 ×scale×openMult）與最低商場等級 */
   openCost: 8_000_000,
   minLevel: 5,
   /** 資產單價基準（registerSpec 會 ×scale；server 這邊自己 vScale） */
-  assetCost: { store: 6_000_000, clinic: 10_000_000, depot: 8_000_000 } as Record<PharmaAssetId, number>,
+  assetCost: { store: 6_000_000, clinic: 10_000_000, depot: 8_000_000, lab: 20_000_000 } as Record<PharmaAssetId, number>,
   /** 事業本體固定費、每間店（房租＋藥劑師與店員）、每間診所（房租＋護理師）、每座配送倉（每日） */
   fixedDay: vScale(14_000),
   storeDay: vScale(16_000),
@@ -121,6 +122,15 @@ export interface PharmaDeep {
   /** 昨天的病人數與被擋掉的病人數 */
   patients?: number;
   turnedAway?: number;
+  /** 7.2b：研發管線與上市產品、品管等級、自家供貨方案（0／1／2）、本日供貨折扣累計（真實金額，每日結算後清零）、商場診所／牙科店數 */
+  rnd?: RndState;
+  qc?: 0 | 1 | 2;
+  supply?: 0 | 1 | 2;
+  supplySaved?: number;
+  clinical?: number;
+  /** 這 30 天的立項候選（題目 id）與所屬的視窗編號（伺服器依世界種子產生；畫面讀它） */
+  offers?: string[];
+  offerWin?: number;
 }
 
 export const pharmaOf = (v: GState): PharmaDeep => {
@@ -132,6 +142,7 @@ export const clinicsOf = (v: GState): number => v.assets.clinic ?? 0;
 export const depotsOf = (v: GState): number => v.assets.depot ?? 0;
 export const coverOf = (d: PharmaDeep, id: CatId): number => Math.min(PH.coverMax, Math.max(PH.coverMin, d.cover?.[id] ?? PH.coverDefault));
 export const licenseOk = (d: PharmaDeep): boolean => d.lic?.state === "ok";
+export const labsOf = (v: GState): number => v.assets.lab ?? 0;
 export const doctorsTotal = (v: GState): number => clinicsOf(v) + Math.min(clinicsOf(v) * PH.extraDoctorMax, pharmaOf(v).doctors ?? 0);
 
 // ───────── 訊號：流感與花粉（決定性；只有「已發生」的會被玩家看到） ─────────
@@ -238,6 +249,8 @@ export interface PharmaCtx {
 }
 
 export interface PharmaDayOut extends GDay {
+  /** 研發與召回的日誌（伺服器寫進商場日誌） */
+  logs: string[];
   /** 今天各品類的需求（客單），給備貨移動平均用 */
   demand: Record<CatId, number>;
 }
@@ -294,6 +307,7 @@ export function pharmaDay(v: GState, c: GCtx): PharmaDayOut {
   const active: string[] = [];
   if (stores > 0) active.push("drug");
   if (clinics > 0 && licenseOk(d)) active.push("clinic");
+  if ((d.rnd?.products.length ?? 0) > 0 || (d.rnd?.projects.length ?? 0) > 0) active.push("rnd");
 
   const demand = { cold: 0, allergy: 0, cosme: 0, daily: 0 } as Record<CatId, number>;
   const sold: Partial<Record<CatId, number>> = {};
@@ -328,20 +342,30 @@ export function pharmaDay(v: GState, c: GCtx): PharmaDayOut {
     stock[id] = left + order;
     buy += order * cat.price * cat.costRatio * (1 - PH.depotBuy * Math.min(PH.depotMaxEffect, depots));
   }
-  const clinicRev = patients * PH.visitFee;
+  // 7.2b：研發推進（階段到期抽成敗）、上市產品營收與召回
+  const rnd = d.rnd;
+  const rndLogs = rnd ? rndAdvance(rnd, c.day) : [];
+  const rd = rnd ? rndDay(rnd, c.day, flu, pollen, repMult(d.rep ?? 50), d.qc ?? 0) : null;
+  if (rd) rndLogs.push(...rd.logs);
+  const clinicRev = patients * PH.visitFee * deviceFeeMult(rnd);
   const drugGross = rev;
-  const grossAll = drugGross * lineMult(v, "drug", active) + clinicRev * lineMult(v, "clinic", active);
+  const rndRev = rd?.rev ?? 0;
+  const grossAll = drugGross * lineMult(v, "drug", active) + clinicRev * lineMult(v, "clinic", active) + rndRev * lineMult(v, "rnd", active);
   const grossS = vScale(grossAll);
   const loyaltyFee = grossS * PH.loyaltyFee[loy]!;
-  const fixed = stores + clinics + depots > 0 ? PH.fixedDay : 0;
+  const labs = labsOf(v);
+  const fixed = stores + clinics + depots + labs > 0 ? PH.fixedDay : 0;
+  const supplyCost = (d.supplySaved ?? 0) * RND.supplyBear;
+  d.supplySaved = 0;
+  const rndCost = labs * RND.labDay + RND.qcDay[d.qc ?? 0]! + vScale((rd?.cogs ?? 0) + (rd?.recallCost ?? 0)) + supplyCost;
   const cost =
-    fixed + stores * PH.storeDay + clinics * PH.clinicDay + depots * PH.depotDay + docs * PH.doctorDay * (licenseOk(d) ? 1 : 0) + vScale(buy) + loyaltyFee + multiLineFee(active, grossS);
+    fixed + stores * PH.storeDay + clinics * PH.clinicDay + depots * PH.depotDay + docs * PH.doctorDay * (licenseOk(d) ? 1 : 0) + vScale(buy) + rndCost + loyaltyFee + multiLineFee(active, grossS);
 
   // 口碑：往「滿足率」靠近（病人被擋、缺貨都會拉低）
   const fillRate = demandTot + patientDemand > 0 ? (servedTot + patients) / (demandTot + patientDemand) : 1;
   const target = Math.max(0, Math.min(100, (fillRate - 0.6) * 250));
   const rep = d.rep ?? 50;
-  d.rep = rep + Math.max(-PH.repStep, Math.min(PH.repStep, target - rep));
+  d.rep = Math.max(0, rep + Math.max(-PH.repStep, Math.min(PH.repStep, target - rep)) - (rd?.repHit ?? 0));
   d.sold = sold;
   d.lost = lost;
   d.spoilt = Math.round(vScale(spoilCost));
@@ -354,6 +378,7 @@ export function pharmaDay(v: GState, c: GCtx): PharmaDayOut {
     revenue: r(grossS),
     cost: r(cost),
     demand,
+    logs: rndLogs,
     m: {
       stores,
       clinics,
@@ -365,6 +390,9 @@ export function pharmaDay(v: GState, c: GCtx): PharmaDayOut {
       rep: d.rep,
       lostYen: r(vScale(CAT_IDS.reduce((s, id) => s + (lost[id] ?? 0) * CATS[id].price * p, 0))),
       spoil: d.spoilt,
+      rndRev: r(vScale(rndRev)),
+      products: rnd?.products.length ?? 0,
+      pipes: rnd?.projects.length ?? 0,
       stockYen: r(vScale(CAT_IDS.reduce((s, id) => s + (stock[id] ?? 0) * CATS[id].price * CATS[id].costRatio, 0))),
     },
   };

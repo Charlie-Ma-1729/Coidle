@@ -1,6 +1,6 @@
 // 藥妝・醫療（pharma）的專屬畫面：商店街動態場景＋流感／花粉訊號＋設施與診所許可＋備貨與會員點數。
 // 規則見 shared/src/game/deep/pharmaRules.ts；設計見 docs/venture-pharma.md。
-import { CATS, CAT_IDS, PH, SPECS, calendarDay, capOf, clinicsOf, coverOf, dayOfTick, dayWeather, depotsOf, doctorsTotal, licenseOk, pharmaOf, storesOf, timeInfo, zoneName, type PharmaAssetId } from "@coidle/shared";
+import { CATS, CAT_IDS, PH, RND, SPECS, TOPIC_BY_ID, assistOf, calendarDay, deviceFeeMult, inPatent, labsOf, lifeMult, phaseCost, phaseName, phaseP, phasesOf, rndOf, capOf, clinicsOf, coverOf, dayOfTick, dayWeather, depotsOf, doctorsTotal, licenseOk, pharmaOf, storesOf, timeInfo, zoneName, type PharmaAssetId } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -8,7 +8,8 @@ import type { DeepSceneProps } from "./index";
 import { PharmaStageView } from "./PharmaStageView";
 import { snapshotOf } from "./PharmaStage.sim";
 
-const ASSET_IDS: PharmaAssetId[] = ["store", "clinic", "depot"];
+const ASSET_IDS: PharmaAssetId[] = ["store", "clinic", "depot", "lab"];
+const TIER_NAME: Record<string, string> = { safe: "穩健", mid: "中等", moon: "豪賭", device: "器材" };
 const levelName = (x: number, lo: string, mid: string, hi: string, a: number, b: number): string => (x >= b ? hi : x >= a ? mid : lo);
 
 export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
@@ -27,11 +28,13 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
   const last = sig[sig.length - 1];
   const month = calendarDay(today).m;
   const lic = licenseOk(d) ? "ok" : d.lic?.state === "pending" ? "pending" : "none";
-  const counts: Record<PharmaAssetId, number> = { store: stores, clinic: clinics, depot: depots };
+  const labs = labsOf(v);
+  const counts: Record<PharmaAssetId, number> = { store: stores, clinic: clinics, depot: depots, lab: labs };
   const docs = doctorsTotal(v);
   const extraDocs = Math.max(0, docs - clinics);
   const loy = d.loyalty ?? 0;
   const rep = Math.round(d.rep ?? 50);
+  const rnd = rndOf(d);
   return (
     <>
       <Card title="💊 商店街實景" right={<Chip tone={rep >= 60 ? "green" : rep >= 40 ? "amber" : "red"}>{`口碑 ${rep}（${zoneName(d.zone)}）`}</Chip>}>
@@ -79,7 +82,7 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
-      <Card title="🏪 設施與診所許可" right={<Chip tone="dim">{`${stores} 店・${clinics} 診所・${depots} 倉`}</Chip>}>
+      <Card title="🏪 設施與診所許可" right={<Chip tone="dim">{`${stores} 店・${clinics} 診所・${depots} 倉・${labs} 研究所`}</Chip>}>
         <div class="stack">
           {ASSET_IDS.map((id) => {
             const a = spec.assets.find((x) => x.id === id)!;
@@ -177,6 +180,118 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">
             每天晚上依目標補貨（隔夜到貨），進貨成本當天記帳；備太多會過期（感冒、花粉症藥每天約 1.2%）。流行波剛起來時近期日均還沒追上，缺貨最容易發生；配送倉可以囤得多、進貨便宜 3%。
           </p>
+        </div>
+      </Card>
+      <Card title="🧪 製藥研發" right={<Chip tone="dim">{`${rnd.projects.length}／${Math.min(RND.maxPipes, labs)} 條・上市 ${rnd.products.length} 項`}</Chip>}>
+        <div class="stack">
+          {labs === 0 && <p class="small dim">先在上面蓋一間研究所（每間能同時進行 1 條研發，最多 3 條），才能立項。</p>}
+          {rnd.projects.map((p) => {
+            const t = TOPIC_BY_ID[p.topic]!;
+            const last = phasesOf(t);
+            const nextCost = (boost: boolean) => phaseCost(t, p.phase, boost, d.clinical ?? 0);
+            return (
+              <div key={p.id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
+                <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <span class="small">
+                    <b>
+                      {p.id}・{t.name}
+                    </b>
+                    　{p.state === "gate" ? <b style={{ color: "#f2c94c" }}>{`等你決定：${phaseName(t, p.phase - 1)}通過了，下一步是${phaseName(t, p.phase)}`}</b> : `${phaseName(t, p.phase)}進行中，剩 ${Math.max(0, p.due - today)} 天（成功率 ${Math.round(phaseP(t, p.phase, !!p.boosted) * 100)}%${p.boosted ? "，已加碼" : ""}）`}
+                    　<span class="dim">已投入 {money(Math.round(p.spent * 12))}（失敗全沉沒）；第 {Math.min(p.phase, last)}／{last} 關</span>
+                  </span>
+                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                    {p.state === "gate" && (
+                      <>
+                        <Btn small kind="primary" onClick={() => act("gate", { id: p.id, boost: false }, `「${t.name}」進入${phaseName(t, p.phase)}`)}>
+                          繼續 {money(nextCost(false))}
+                        </Btn>
+                        <Btn small onClick={() => act("gate", { id: p.id, boost: true }, `「${t.name}」加碼進入${phaseName(t, p.phase)}`)}>
+                          加碼 {money(nextCost(true))}（成功率 +{Math.round(RND.boostP * 100)}%、工期 ×{RND.boostDays}）
+                        </Btn>
+                      </>
+                    )}
+                    <Btn small kind="ghost" onClick={() => act("abandon", { id: p.id }, "已放棄專案（已投入的成本不退）")}>
+                      放棄
+                    </Btn>
+                  </div>
+                </div>
+                <div style={{ height: 5, background: "#1a2236", borderRadius: 3, overflow: "hidden" }}>
+                  <div style={{ width: `${Math.round(((p.state === "gate" ? p.phase - 1 : p.phase - 1 + 0.5) / last) * 100)}%`, height: "100%", background: p.state === "gate" ? "#f2c94c" : "#4fd1c5" }} />
+                </div>
+              </div>
+            );
+          })}
+          {labs > 0 && (d.offers ?? []).length > 0 && (
+            <div class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
+              <b class="small">本期立項候選（每 30 天換一批）</b>
+              {(d.offers ?? []).map((id) => {
+                const t = TOPIC_BY_ID[id]!;
+                const full = rnd.projects.length >= Math.min(RND.maxPipes, labs);
+                return (
+                  <div key={id} class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                    <span class="small">
+                      <b>{t.name}</b>　<Chip tone={t.tier === "moon" ? "red" : t.tier === "mid" ? "amber" : "green"}>{TIER_NAME[t.tier]}</Chip>
+                      <span class="dim">
+                        {t.blurb}　總成功率約 {Math.round(t.p.reduce((a, b) => a * b, 1) * 100)}%，研發總成本約 {money(Math.round(t.cost * 12))}
+                      </span>
+                    </span>
+                    <Btn small kind="primary" disabled={full} onClick={() => act("startProject", { topic: id }, `已立項「${t.name}」`)}>
+                      {full ? "研究所都在忙" : `立項 ${money(phaseCost(t, 1, false, d.clinical ?? 0))}`}
+                    </Btn>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {rnd.products.length > 0 && (
+            <div class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
+              <b class="small">上市產品</b>
+              {rnd.products.map((p) => {
+                const t = TOPIC_BY_ID[p.topic]!;
+                const halted = (p.halt ?? 0) > today;
+                const pat = t.kind === "drug" ? (inPatent(p, today) ? `專利剩 ${p.patentEnd - today} 天` : `專利已過期，學名藥侵蝕中（現在剩 ${Math.round(lifeMult(p, t, today) * 100)}%）`) : `醫療器材（讓自家診所每位病人多收約 ${Math.round((deviceFeeMult(rnd) - 1) * 100)}%）`;
+                return (
+                  <p key={p.id} class="small">
+                    <b>{t.name}</b>　{halted ? <b style={{ color: "#e05a5a" }}>召回停售中（{p.halt! - today} 天）</b> : "銷售中"}　<span class="dim">{pat}；累計營收 {money(Math.round(p.cum * 12))}；召回 {p.recalls} 次</span>
+                  </p>
+                );
+              })}
+            </div>
+          )}
+          <div class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
+            <b class="small">品管等級（降低召回機率）</b>
+            <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              {([0, 1, 2] as const).map((n) => (
+                <Btn key={n} small kind={(d.qc ?? 0) === n ? "primary" : "ghost"} onClick={() => act("setQc", { tier: n }, "已調整品管等級")}>
+                  {n === 0 ? "基本（召回機率 ×1）" : `${n === 1 ? "加強" : "嚴格"}：${money(RND.qcDay[n]!)}／日，召回機率 ×${RND.qcMult[n]}`}
+                </Btn>
+              ))}
+            </div>
+          </div>
+          <p class="small dim">
+            研發是賭局：每一關都可能失敗，失敗已投入全沉沒；專利約 {RND.patentDays} 天，過期後學名藥把銷量侵蝕到 {Math.round(RND.genericFloor * 100)}%；召回要付回收費與賠償（合計不超過產品累計營收的 {Math.round(RND.recallCap * 100)}%）並停售 {RND.recallHalt} 天、口碑 −{RND.recallRep}。
+          </p>
+        </div>
+      </Card>
+      <Card title="🏬 與商場的連動" right={<Chip tone="dim">{`商場健康／美容店 ${d.link ?? 0} 間・診所牙科 ${d.clinical ?? 0} 間`}</Chip>}>
+        <div class="stack">
+          <p class="small dim">
+            ① 客流：商場裡的藥妝、美容、診所類店（目前 {d.link ?? 0} 間）讓藥妝店與診所客流 +{Math.round(Math.min(PH.linkCap, PH.linkPer * (d.link ?? 0)) * 1000) / 10}%。
+            ② 治験協力：商場的診所與牙科（目前 {d.clinical ?? 0} 間）幫忙募集受試者，二、三期試驗成本 −{Math.round(assistOf(d.clinical ?? 0) * 100)}%（每間 −{Math.round(RND.assistPer * 100)}%，最多 −{Math.round(RND.assistCap * 100)}%）。
+            ③ 自家供貨：上市產品後，商場的藥妝、美容、診所、牙科、美容院等店進貨打折，事業負擔其中 {Math.round(RND.supplyBear * 100)}%。
+            ④ 器材：上市的醫療器材讓自家診所每位病人多收一些（目前 +{Math.round((deviceFeeMult(rnd) - 1) * 100)}%）。
+          </p>
+          <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            {([0, 1, 2] as const).map((n) => {
+              const need = RND.supplyNeed[n]!;
+              const lock = rnd.products.length < need;
+              return (
+                <Btn key={n} small kind={(d.supply ?? 0) === n ? "primary" : "ghost"} disabled={lock && n > 0} onClick={() => act("setSupply", { tier: n }, "已調整自家供貨方案")}>
+                  {n === 0 ? "不供貨" : `${n === 1 ? "標準" : "加強"}：商場健康／美容店進貨 −${Math.round(RND.supplyDisc[n]! * 100)}%${lock ? `（要上市 ${need} 項）` : ""}`}
+                </Btn>
+              );
+            })}
+          </div>
         </div>
       </Card>
       <Card title="🎟️ 會員點數" right={<Chip tone="dim">{["不辦", "標準", "加強"][loy]}</Chip>}>
