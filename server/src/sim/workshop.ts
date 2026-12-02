@@ -21,6 +21,8 @@ import {
   REFINE_DECAY_CUT,
   REFINE_FRESH,
   REFINE_MAX,
+  REFINE_TOPICS,
+  REFINE_TASTE_EXTRA,
   REFINE_QUALITY,
   REFINE_TICKS,
   RND_BASE_COST,
@@ -495,7 +497,7 @@ export function startRnd(s: MallState, shopId: string, picks: Picks, opts: Start
 }
 
 /** 精進：把食譜本裡的作品再打磨一次——不用重新搭配、不用題目，品質＋、新鮮度回升、之後退流行變慢 */
-export function refineDish(s: MallState, shopId: string, dishId: string): GuestResult {
+export function refineDish(s: MallState, shopId: string, dishId: string, topic?: string): GuestResult {
   const shop = s.shops.find((x) => x.id === shopId);
   const cat = shop && CATEGORY_BY_ID[shop.category];
   const dish = s.workshop.dishes.find((d) => d.id === dishId);
@@ -504,13 +506,15 @@ export function refineDish(s: MallState, shopId: string, dishId: string): GuestR
   if (shop.mode !== "direct") return { ok: false, error: "出租的店由租戶自己研發" };
   if (!dishFitsShop(dish, shop)) return { ok: false, error: "這道作品只能在研發它的那間店精進" };
   if (s.workshop.jobs.some((j) => j.shopId === shopId)) return { ok: false, error: "這間店正在研發，等完成再開始下一件" };
+  if (topic !== undefined && topic !== "" && !REFINE_TOPICS.some((x) => x.id === topic)) return { ok: false, error: "沒有這個改良題目" };
+  if (topic && dish.group !== "food") return { ok: false, error: "改良題目只有餐飲作品才有" };
   const v = dish.version ?? 0;
   if (v >= REFINE_MAX) return { ok: false, error: "這道作品已經精進到頂了" };
   const cost = Math.round(RND_BASE_COST[cat.group] * REFINE_COST_RATE);
   if (s.funds < cost) return { ok: false, error: "資金不足" };
   s.funds -= cost;
   s.today.purchases += cost;
-  s.workshop.jobs.push({ uid: nextId(s, "rnd"), shopId, picks: { ...dish.picks }, startTick: s.tick, endTick: s.tick + REFINE_TICKS, cost, sig: `refine:${dish.id}:${v + 1}`, refine: dish.id });
+  s.workshop.jobs.push({ uid: nextId(s, "rnd"), shopId, picks: { ...dish.picks }, startTick: s.tick, endTick: s.tick + REFINE_TICKS, cost, sig: `refine:${dish.id}:${v + 1}`, refine: dish.id, ...(topic ? { topic } : {}) });
   addLog(s, "info", `🔧 「${shop.name}」開始精進「${dish.name}」。`);
   return { ok: true, note: `開始精進（花 ${cost}）` };
 }
@@ -521,7 +525,10 @@ function resolveRefine(s: MallState, job: RndJob): void {
   if (!shop || !dish) return;
   const cap = dish.signature ? 98 : ORIGINAL_QUALITY_CAP;
   dish.version = (dish.version ?? 0) + 1;
-  dish.quality = Math.min(cap, dish.quality + REFINE_QUALITY);
+  dish.quality = Math.min(cap, dish.quality + REFINE_QUALITY + (job.topic === "taste" ? REFINE_TASTE_EXTRA : 0));
+  if (job.topic === "taste" || job.topic === "shelf" || job.topic === "limited") {
+    dish.imp = { ...(dish.imp ?? {}), [job.topic]: (dish.imp?.[job.topic] ?? 0) + 1 };
+  }
   dish.novelty = Math.min(100, dish.novelty + REFINE_FRESH);
   for (const x of s.shops) {
     for (const e of x.menu) {

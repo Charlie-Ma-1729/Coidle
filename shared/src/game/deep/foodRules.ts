@@ -38,6 +38,9 @@ export const FOOD = {
   rarityFloor: 5,
   /** 工坊再研發（精進）讓稀有度恢復的點數 */
   restoreGain: 20,
+  /** 工坊「保存改良」每級讓稀有度流失 −20%（最少剩 40%）；「限定改良」每級補稀有度時多補 10 點 */
+  shelfCut: 0.2,
+  limitedGain: 10,
   /** 通路：每個櫃位一天的需求（份）；旅館供貨（有客房）每天的需求；供貨給自家商場：每間食品類店的折扣、事業負擔比例 */
   shelfDemand: 500,
   hotelDemand: 150,
@@ -95,6 +98,8 @@ export interface FoodBrand {
   ver: number;
   rarity: number;
   made: number;
+  /** 已收進品牌的工坊改良題目（保存／限定的累計級數；口味改良直接反映在品質） */
+  imp?: { shelf?: number; limited?: number };
 }
 export interface FoodOutlet {
   st: string;
@@ -257,7 +262,7 @@ export function foodDay(v: GState, c: GCtx): FoodDayOut {
     const unitsB = produced / nB;
     const loss = FOOD.rarityLossPerDay * (unitsB / FOOD.plantCap);
     for (const b of brands) {
-      b.rarity = Math.max(FOOD.rarityFloor, b.rarity - loss);
+      b.rarity = Math.max(FOOD.rarityFloor, b.rarity - loss * Math.max(0.4, 1 - FOOD.shelfCut * (b.imp?.shelf ?? 0)));
       b.made += unitsB;
     }
   }

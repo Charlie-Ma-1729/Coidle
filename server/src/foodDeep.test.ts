@@ -72,6 +72,26 @@ describe("外食・食品：設施、品牌與分店", () => {
     expect(foodOf(v(s)).brands![0]!.rarity).toBeGreaterThan(low + 15);
     expect(fails(s, actCmd("restoreBrand", { dish: "a" }))).toMatch(/精進/);
   });
+  it("工坊改良題目：保存改良讓稀有度掉得慢；限定改良在補稀有度時多補 10 點", () => {
+    const run = (imp: { shelf?: number; limited?: number }) => {
+      let s = base();
+      s = act(s, "launchBrand", { dish: "a" });
+      s.workshop.dishes.find((d) => d.id === "a")!.imp = imp;
+      foodOf(v(s)).brands![0]!.imp = { shelf: imp.shelf ?? 0 };
+      s = act(s, "build", { asset: "plant", n: 3 });
+      s = act(s, "build", { asset: "shelf", n: 3 });
+      for (let i = 0; i < 40; i++) genericVenturesDaily(s, { day: 20000 + i } as never);
+      const low = foodOf(v(s)).brands![0]!.rarity;
+      s.workshop.dishes.find((d) => d.id === "a")!.version = 1;
+      s = act(s, "restoreBrand", { dish: "a" });
+      return { low, after: foodOf(v(s)).brands![0]!.rarity };
+    };
+    const plain = run({});
+    const shelf = run({ shelf: 2 });
+    const ltd = run({ limited: 1 });
+    expect(shelf.low).toBeGreaterThan(plain.low);
+    expect(ltd.after - ltd.low).toBeCloseTo(plain.after - plain.low + 10, 0);
+  });
   it("外食分店：要有品牌、每站 1 間、上限 12、單價依站分級、關閉退部分", () => {
     let s = base();
     expect(fails(s, actCmd("openOutlet", { station: "tokyo" }))).toMatch(/品牌/);

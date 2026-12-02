@@ -329,6 +329,23 @@ describe("briefs and refine", () => {
     expect(shop.menu[0]!.novelty).toBeGreaterThan(40);
     expect(fails(s, { type: "refineDish", shopId, dishId })).toContain("頂");
   });
+
+  it("食品作品精進可選改良題目：口味再 +2 品質、保存／限定記在作品上；題目不認得或非餐飲作品會被擋", () => {
+    const c = levelUp(mk(11), 2);
+    const shopId = shopOf(c, "kushikatsu").id;
+    let s = advanceTo(apply(c, { type: "startRnd", shopId, picks: ZESTY }), c.tick + RND_TICKS + 2, { nobodyPresent: false });
+    const dishId = s.workshop.dishes[0]!.id;
+    expect(fails(s, { type: "refineDish", shopId, dishId, topic: "nope" })).toContain("改良題目");
+    const plain = structuredClone(s);
+    const base = plain.workshop.dishes[0]!.quality;
+    const withTopic = apply(s, { type: "refineDish", shopId, dishId, topic: "taste" });
+    s = advanceTo(withTopic, withTopic.tick + 40, { nobodyPresent: false });
+    expect(s.workshop.dishes[0]!.imp?.taste).toBe(1);
+    expect(s.workshop.dishes[0]!.quality).toBeGreaterThanOrEqual(Math.min(98, base + 3 + 2) - 0);
+    const s2 = apply(s, { type: "refineDish", shopId, dishId, topic: "shelf" });
+    const s3 = advanceTo(s2, s2.tick + 40, { nobodyPresent: false });
+    expect(s3.workshop.dishes[0]!.imp).toMatchObject({ taste: 1, shelf: 1 });
+  });
 });
 
 describe("menu", () => {

@@ -5,6 +5,7 @@ import {
   EXCESS_TAG,
   PERSONA_BY_ID,
   REFINE_COST_RATE,
+  REFINE_TOPICS,
   REFINE_MAX,
   REFINE_TICKS,
   AUTO_RND_COST,
@@ -449,7 +450,13 @@ function BookEntry({ s, d }: { s: PublicMallState; d: Dish }) {
         <Btn small kind="primary" disabled={free.length === 0} title={free.length === 0 ? "沒有適合的店，或已經在每間適合的店上架了" : ""} onClick={() => setOpen(!open)}>
           {open ? "收起" : "上架到…"}
         </Btn>
-        {refineShop && (d.version ?? 0) < REFINE_MAX && (
+        {refineShop && (d.version ?? 0) < REFINE_MAX && d.group === "food" &&
+          REFINE_TOPICS.map((tp) => (
+            <Btn key={tp.id} small disabled={!!s.workshop.jobs.some((j) => j.shopId === refineShop.id) || s.funds < refineCost} title={`精進題目「${tp.name}」：${tp.hint}（同時品質＋、新鮮度回升）。花 ${money(refineCost)}、${gameDuration(REFINE_TICKS)}。外食・食品事業的品牌也會因此補回稀有度`} onClick={() => run({ type: "refineDish", shopId: refineShop.id, dishId: d.id, topic: tp.id }, `開始${tp.name}！`)}>
+              🔧 {tp.name}（{d.version ?? 0}／{REFINE_MAX}）
+            </Btn>
+          ))}
+        {refineShop && (d.version ?? 0) < REFINE_MAX && d.group !== "food" && (
           <Btn small disabled={!!s.workshop.jobs.some((j) => j.shopId === refineShop.id) || s.funds < refineCost} title={`再打磨一次：品質＋、新鮮度回升、之後退流行變慢。花 ${money(refineCost)}、${gameDuration(REFINE_TICKS)}`} onClick={() => run({ type: "refineDish", shopId: refineShop.id, dishId: d.id }, "開始精進！")}>
             🔧 精進（{d.version ?? 0}／{REFINE_MAX}）
           </Btn>

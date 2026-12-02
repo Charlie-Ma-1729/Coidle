@@ -170,6 +170,14 @@ export const REFINE_COST_RATE = 0.5;
 export const REFINE_QUALITY = 3;
 export const REFINE_FRESH = 35;
 export const REFINE_DECAY_CUT = 0.15;
+/** 食品作品的精進題目（改良方向）：口味＝品質再多＋2；保存＝量產時稀有度掉得慢（每級 −20%）；限定＝補稀有度時再多補 10 點。其他業態沒有題目 */
+export const REFINE_TOPICS = [
+  { id: "taste", name: "口味改良", hint: "品質再 +2" },
+  { id: "shelf", name: "保存改良", hint: "量產時稀有度掉得慢（每級 −20%）" },
+  { id: "limited", name: "限定改良", hint: "補回稀有度時再多 +10" },
+] as const;
+export type RefineTopic = (typeof REFINE_TOPICS)[number]["id"];
+export const REFINE_TASTE_EXTRA = 2;
 export const ORIGINAL_QUALITY_CAP = 78;
 
 // 菜單

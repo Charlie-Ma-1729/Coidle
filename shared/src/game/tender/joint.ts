@@ -35,6 +35,7 @@ export const JOINT_TYPES: JointType[] = [
   { id: "station-redev", title: "站前再開發・複合設施營運", kinds: ["logistics", "ads", "hotel", "rail", "estate"], daily: [vScale(240_000), vScale(520_000)], period: [30, 50], minGrade: "C", issuers: ["iss:osaka-urban", "iss:osaka-city-econ", "iss:kyoto-city", "iss:hyogo-kobe"] },
   { id: "disaster-bcp", title: "廣域防災整備（物資・電力・宣導）", kinds: ["logistics", "energy", "ads", "pharma", "tech"], daily: [vScale(260_000), vScale(560_000)], period: [30, 60], minGrade: "C", issuers: ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau"] },
   { id: "tourism-year", title: "觀光年度企劃（住宿・宣傳・運輸）", kinds: ["hotel", "ads", "logistics", "talent", "rail"], daily: [vScale(220_000), vScale(480_000)], period: [30, 45], minGrade: "C", issuers: ["iss:kyoto-pref", "iss:nara-pref", "iss:wakayama-pref", "iss:kyoto-city"] },
+  { id: "food-supply", title: "學校與避難所糧食供應鏈整備（食品・物流・電力）", kinds: ["food", "logistics", "energy", "pharma"], daily: [vScale(230_000), vScale(500_000)], period: [30, 50], minGrade: "C", issuers: ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau"] },
   { id: "green-island", title: "離島與山間綜合供給（電力・住宿・物流）", kinds: ["energy", "hotel", "logistics"], daily: [vScale(280_000), vScale(600_000)], period: [35, 60], minGrade: "B", issuers: ["iss:wakayama-pref", "iss:hyogo-pref"] },
 ];
 /** 地方共同企業體案（2026-12-02）：發案方是近畿以外各地方的府縣（REGIONAL_ISSUERS），成員要跨種類。另一道骰子，不動近畿案的任何抽選 */
@@ -42,6 +43,7 @@ export const REGIONAL_JOINT_TYPES: JointType[] = [
   { id: "regional-revital", title: "地方創生・觀光交流事業", kinds: ["hotel", "ads", "estate", "talent"], daily: [vScale(230_000), vScale(500_000)], period: [30, 50], minGrade: "C" },
   { id: "regional-lifeline", title: "地域交通與生活基盤整備", kinds: ["rail", "logistics", "energy", "estate"], daily: [vScale(260_000), vScale(580_000)], period: [35, 60], minGrade: "B" },
   { id: "smart-city", title: "智慧城市實證（支付・通信・能源）", kinds: ["tech", "ads", "energy", "logistics"], daily: [vScale(250_000), vScale(560_000)], period: [30, 55], minGrade: "C" },
+  { id: "regional-gourmet", title: "地方美食觀光推廣（餐飲・住宿・宣傳）", kinds: ["food", "hotel", "ads", "talent"], daily: [vScale(220_000), vScale(480_000)], period: [30, 50], minGrade: "C" },
   { id: "community-health", title: "地域醫療與健康社區", kinds: ["pharma", "tech", "hotel", "logistics"], daily: [vScale(240_000), vScale(520_000)], period: [30, 50], minGrade: "C" },
 ];
 export const JOINT_BY_ID: Record<string, JointType> = Object.fromEntries([...JOINT_TYPES, ...REGIONAL_JOINT_TYPES].map((x) => [x.id, x]));

@@ -609,7 +609,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
     }
 
     case "refineDish": {
-      const r = refineDish(s, cmd.shopId, cmd.dishId);
+      const r = refineDish(s, cmd.shopId, cmd.dishId, cmd.topic);
       if (!r.ok) return err(r.error);
       break;
     }

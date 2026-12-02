@@ -76,6 +76,7 @@ export * from "./game/deep/pharmaSpec";
 export * from "./game/deep/techRules";
 export * from "./game/deep/techSpec";
 export * from "./game/deep/techCopy";
+export * from "./game/deep/foodCopy";
 export * from "./game/deep/foodRules";
 export * from "./game/deep/foodSpec";
 export * from "./game/synergy";

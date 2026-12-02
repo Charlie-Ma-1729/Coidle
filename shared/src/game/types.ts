@@ -1128,6 +1128,8 @@ export interface Dish {
   listedCount: number;
   /** 精進過幾次（0–3；每次品質＋、新鮮度回升、之後退流行變慢）。舊存檔沒有＝0 */
   version?: number;
+  /** 精進時選的改良題目累計次數（食品作品；外食・食品事業的品牌會讀它）。舊存檔沒有 */
+  imp?: { taste?: number; shelf?: number; limited?: number };
   /** 這道作品是為哪張題目做的（顯示用） */
   briefTitle?: string;
 }
@@ -1180,6 +1182,8 @@ export interface RndJob {
   brief?: Brief;
   /** 精進：不是新作品，而是把這道作品再打磨一次（dishId） */
   refine?: string;
+  /** 精進的改良題目（taste／shelf／limited；只有食品作品）。舊存檔沒有 */
+  topic?: string;
   /** 等待期中途事件（進度過半才出現；舊存檔與沒觸發的研發沒有）。pick＝已選的選項；skill＝對有效廚藝經驗的調整 */
   mid?: { kind: string; pick?: string; skill: number; auto?: boolean };
 }

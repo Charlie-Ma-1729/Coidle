@@ -106,7 +106,7 @@ function launchBrand(s: MallState, v: GState, dishId: unknown): Err {
   if (brands.some((b) => b.dish === dish.id)) return "這道作品已經是自有品牌了";
   if (brands.length >= FOOD.brandSlots) return `自有品牌最多同時 ${FOOD.brandSlots} 個`;
   const ver = dish.version ?? 0;
-  brands.push({ dish: dish.id, name: dish.name, icon: dish.icon, q: dish.quality, sig: dish.signature, ver, rarity: startRarity(dish.quality, dish.signature, ver), made: 0 });
+  brands.push({ dish: dish.id, name: dish.name, icon: dish.icon, q: dish.quality, sig: dish.signature, ver, rarity: Math.min(100, startRarity(dish.quality, dish.signature, ver) + FOOD.limitedGain * (dish.imp?.limited ?? 0)), made: 0, imp: { shelf: dish.imp?.shelf ?? 0, limited: dish.imp?.limited ?? 0 } });
   return null;
 }
 
@@ -120,7 +120,10 @@ function restoreBrand(s: MallState, v: GState, dishId: unknown): Err {
   const gained = ver - b.ver;
   b.ver = ver;
   b.q = Math.max(b.q, dish.quality);
-  b.rarity = Math.min(100, b.rarity + FOOD.restoreGain * gained);
+  const impL = dish.imp?.limited ?? 0;
+  const newLimited = Math.max(0, impL - (b.imp?.limited ?? 0));
+  b.rarity = Math.min(100, b.rarity + FOOD.restoreGain * gained + FOOD.limitedGain * newLimited);
+  b.imp = { shelf: dish.imp?.shelf ?? 0, limited: impL };
   return null;
 }
 

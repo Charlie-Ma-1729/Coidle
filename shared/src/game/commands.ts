@@ -85,7 +85,7 @@ export type Command =
   | { type: "setMembership"; rate: number }
   /** 研發工坊：開始研發（每間店同時一件）、取消、處理試吃結果、菜單上下架 */
   | { type: "startRnd"; shopId: string; picks: Partial<Record<SlotKind, string>>; /** 節奏（省略＝標準） */ pace?: RndPace; /** 要達成的題目 id */ briefId?: string; /** 一鍵研發：素材由系統隨機搭配（picks 可留空），品質略低、不接題目 */ auto?: boolean }
-  | { type: "refineDish"; shopId: string; dishId: string }
+  | { type: "refineDish"; shopId: string; dishId: string; topic?: string }
   | { type: "foundGroup"; name: string }
   | { type: "renameGroup"; name: string }
   | { type: "foundVenture"; kind: string; name?: string; from?: "mall" | "treasury" }

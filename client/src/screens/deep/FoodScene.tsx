@@ -1,7 +1,7 @@
 // 外食・食品（food）的專屬畫面：街景動態場景＋營運報表＋設施＋自有品牌（稀有度）＋外食分店（依車站）＋方案＋與商場／其他事業的連動。
 // 規則見 shared/src/game/deep/foodRules.ts；設計見 docs/venture-food.md。
 import { useState } from "preact/hooks";
-import { FOOD, SPECS, STATIONS, dayOfTick, dayWeather, foodOf, foodSeason, ingIndex, outletCostOf, outletsOf, plantsOf, rarityTierName, recallScore, shelvesOf, stationById, timeInfo } from "@coidle/shared";
+import { FOOD, SPECS, foodNews, STATIONS, dayOfTick, dayWeather, foodOf, foodSeason, ingIndex, outletCostOf, outletsOf, plantsOf, rarityTierName, recallScore, shelvesOf, stationById, timeInfo } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -50,6 +50,7 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
       <Card title="🍱 外食與食品街景" right={<Chip tone={rep >= 60 ? "green" : rep >= 40 ? "amber" : "red"}>{`口碑 ${rep}`}</Chip>}>
         <div class="stack">
           <FoodStageView input={input} />
+          <p class="small">📰 {foodNews(today, { lowRarity: brands.some((b) => b.rarity < 40) }).text}</p>
           <p class="small dim">
             左邊是食品工廠：煙囪冒煙、輸送帶上的成品箱顏色＝品牌稀有度（灰普通、綠優良、藍稀有、金傳說）；貨車開往右邊的超市（亮格＝知名度）與百貨；路旁是外食分店，暖簾顏色＝站分級（金特大、紅大、橘中、灰小），客人進門，供貨不足會掛閃紅牌。左上是品牌徽章與稀有度方塊；右上是最近 14 天的產量（藍）與營收（橘）。
           </p>
@@ -161,7 +162,7 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
             </div>
           ) : null}
           <p class="small dim">
-            量產越多，稀有度掉得越快（一座工廠專供一個品牌，約 30 天掉一級）；品牌價值隨稀有度與品質浮動。只有商場工坊把同一道菜再「精進」，才能把稀有度補回來。品牌分散到多個，掉得比較慢。
+            量產越多，稀有度掉得越快（一座工廠專供一個品牌，約 30 天掉一級）；品牌價值隨稀有度與品質浮動。只有商場工坊把同一道菜再「精進」，才能把稀有度補回來；精進時可選改良題目——口味（品質再 +2）、保存（稀有度流失 −20%／級）、限定（補稀有度時再多 +10）。品牌分散到多個，掉得比較慢。
           </p>
         </div>
       </Card>
