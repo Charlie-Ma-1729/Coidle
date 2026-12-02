@@ -73,6 +73,8 @@ export * from "./game/deep/talentSpec";
 export * from "./game/deep/pharmaRules";
 export * from "./game/deep/pharmaRnd";
 export * from "./game/deep/pharmaSpec";
+export * from "./game/deep/techRules";
+export * from "./game/deep/techSpec";
 export * from "./game/synergy";
 export * from "./game/railLines";
 export * from "./game/permissions";

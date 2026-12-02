@@ -10,6 +10,7 @@ import { LogisticsScene } from "./LogisticsScene";
 import { RailScene } from "./RailScene";
 import { TalentScene } from "./TalentScene";
 import { PharmaScene } from "./PharmaScene";
+import { TechScene } from "./TechScene";
 
 export interface DeepSceneProps {
   s: PublicMallState;
@@ -28,4 +29,5 @@ export const DEEP_SCENES: Record<string, ComponentType<DeepSceneProps>> = {
   estate: EstateScene,
   talent: TalentScene,
   pharma: PharmaScene,
+  tech: TechScene,
 };

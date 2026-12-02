@@ -19,6 +19,8 @@ const TIER_LAND: Record<Station["tier"], number> = { xl: 1.1, l: 1.05, m: 1.0, s
 const TYPE_VENUE: Record<Station["type"], number> = { shop: 1.1, tour: 1.08, retro: 1.1, campus: 1.05, biz: 1.0, air: 0.95, res: 0.92 };
 /** 藥妝：住宅區與商圈、車站型最好賣，觀光型偏弱（外地人少買日用品） */
 const TYPE_PHARMA: Record<Station["type"], number> = { res: 1.1, shop: 1.08, biz: 1.0, campus: 1.0, retro: 1.0, tour: 0.92, air: 0.9 };
+/** 電商與支付：商辦與商圈的人網購、刷卡多；觀光站偏弱 */
+const TYPE_TECH: Record<Station["type"], number> = { biz: 1.08, shop: 1.06, res: 1.04, campus: 1.02, retro: 0.98, air: 1.0, tour: 0.94 };
 const TYPE_AD: Record<Station["type"], number> = { shop: 1.1, biz: 1.1, tour: 1.05, retro: 1.0, campus: 1.0, air: 1.0, res: 0.92 };
 
 const zoneOf = (st: Station): SiteZoneId | undefined => ZONE_OF_PREF[st.pref];
@@ -30,6 +32,7 @@ const RAW: Record<string, Raw> = {
   estate: (st) => TIER_LAND[st.tier] * TYPE_ESTATE[st.type],
   talent: (st) => TIER_FLOW[st.tier] * TYPE_VENUE[st.type],
   pharma: (st) => TIER_FLOW[st.tier] * TYPE_PHARMA[st.type],
+  tech: (st) => TIER_FLOW[st.tier] * TYPE_TECH[st.type],
   energy: (st) => ZONE_SUN[zoneOf(st) ?? "kt"],
 };
 
