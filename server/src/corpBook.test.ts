@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CORP_BOOK, WORLD_EPOCH_MS, fillAmounts, marketStatus, type MallState } from "@coidle/shared";
+import { CORP_BOOK, IPO, WORLD_EPOCH_MS, fillAmounts, marketStatus, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -48,7 +48,8 @@ async function setup() {
   s.level = 5;
   s.totalRevenue = 2_000_000_000;
   s.funds = 400_000_000;
-  s.group = { name: "發行集團", foundedTick: s.tick, treasury: 0 };
+  s.group = { name: "發行集團", foundedTick: s.tick - (IPO.minGroupDays + 10) * 288, treasury: 0 };
+  s.ventures = { energy: { since: 0, assets: {}, prices: {}, xp: {}, hist: [], profit: 0 } } as MallState["ventures"]; // 旗下除商場外再有一個事業
   const day = Math.floor(s.tick / 288);
   s.reports = Array.from({ length: 7 }, (_, i) => ({ day: day - 7 + i, date: "", revenue: 10_000_000, rentIncome: 0, purchases: 0, fixed: 0, repairs: 0, profit: 1_000_000, groups: 0, units: 0, walkouts: 0, avgSat: {}, shops: [], localRep: { start: 0, end: 0 }, touristHeat: { start: 0, end: 0 }, events: [], headline: "", notes: [] })) as unknown as MallState["reports"];
   cacheOf(a).set(target, s);
