@@ -1,19 +1,20 @@
 // tech（科技・電商支付）的規則（階段 7.3a）：電商（會員、訂單、出貨、店內取貨）與自家支付（加盟店、手續費、被盜刷）、點數（還元＝負債）、資安。
 // 純資料與純函式；每日結算 techDay 會改 v.deep.tech（會員、加盟店、點數餘額、口碑），由 server/src/sim/deep/tech.ts 的 daily 呼叫。
-// 7.3b（通信／大數據客流分析）與 7.3c（採購折扣）在同一個 `tech` kind 上長新資產與新欄位，這裡不預先佔用。
+// 7.3b：通信（基地台＝訂閱收入、館內網路＝商場店家的網路服務與客流）與大數據客流分析（只量測「已發生」的商場客流，有每日費用與固定誤差）。
+// 7.3c：採購中心（半導體／機器人批量議價）→ 商場科技研發費折扣：遞減、上限 20%、只給自己集團的商場、與物流採購折扣共用同一個上限。
 // 金額一律 vScale；上限 registerSpec 會乘 capMult。設計見 docs/venture-tech.md。
 import { calendarDay } from "../calendar";
 import { vScale } from "../economy";
-import { lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
+import { lineMult, multiLineFee, priceOf, ventureFx, type GCtx, type GDay, type GState } from "../ventureKit";
 
-export type TechAssetId = "fc" | "locker" | "hub";
+export type TechAssetId = "fc" | "locker" | "hub" | "tower" | "wifi" | "buy";
 
 export const TECH = {
   /** 開辦費基準（登記時 ×scale×openMult）與最低商場等級 */
   openCost: 8_000_000,
   minLevel: 5,
   /** 資產單價基準（registerSpec 會 ×scale；server 這邊用 spec 上已放大的值） */
-  assetCost: { fc: 10_000_000, locker: 3_000_000, hub: 6_000_000 } as Record<TechAssetId, number>,
+  assetCost: { fc: 10_000_000, locker: 3_000_000, hub: 6_000_000, tower: 7_000_000, wifi: 3_000_000, buy: 9_000_000 } as Record<TechAssetId, number>,
   /** 事業本體固定費、每座物流中心、每座取貨櫃站、每座支付營運中心（每日） */
   fixedDay: vScale(30_000),
   fcDay: vScale(25_000),
@@ -71,6 +72,30 @@ export const TECH = {
   /** 商場連動：每座取貨櫃站讓站前客流 +0.4%（最多 +1.2%，merge 後再夾 +4%）；商場每有一間店，電商新會員 +4／天、支付多一間免費加盟店 */
   lockerTraffic: 0.004,
   lockerTrafficCap: 0.012,
+  /** 7.3b 通信：每座基地台的訂閱戶上限、每戶每日收入、每天往上限靠近的比例、付給漫遊／回程網路的比例；每座基地台每日固定費 */
+  subPerTower: 2_500,
+  arpu: 32,
+  subGrow: 0.03,
+  carrierShare: 0.25,
+  towerDay: vScale(18_000),
+  /** 館內網路：每個節點涵蓋的店數、每間被涵蓋的店每日付的網路服務費、每個節點每日固定費、站前客流（每個節點；上限）*/
+  wifiCover: 8,
+  wifiFee: 2_500,
+  wifiDay: vScale(2_500),
+  wifiTraffic: 0.003,
+  wifiTrafficCap: 0.009,
+  /** 大數據客流分析 0–2（0＝關、1＝基本、2＝進階）：每日費用、量測誤差（±）、每間被涵蓋的店每日付的報告費、進階對館內網路客流的加成 */
+  anaDay: [0, vScale(15_000), vScale(45_000)] as number[],
+  anaErr: [0, 0.12, 0.05] as number[],
+  anaFee: [0, 1_500, 4_000] as number[],
+  anaTrafficMult: [1, 1.15, 1.4] as number[],
+  /** 7.3c 採購中心：每座每日元件貿易收入（真實円）、貿易成本率、每日固定費 */
+  buyRev: 50_000,
+  buyVarShare: 0.35,
+  buyDay: vScale(20_000),
+  /** 採購中心累計折扣（索引＝座數；每座遞減）與總上限（和物流採購折扣共用） */
+  buyCum: [0, 0.05, 0.1, 0.15, 0.175, 0.19, 0.2] as number[],
+  buyCap: 0.2,
   /** 價格需求彈性（網購比實體敏感）：高於 ×1 每高 0.1 訂單掉 18%；低於 1 每低 0.1 多 5% */
   priceDown: 1.8,
   priceUp: 0.5,
@@ -111,6 +136,11 @@ export interface TechDeep {
   fraudLoss?: number;
   /** 最近 14 天的出貨單數與支付額（最舊在前；畫面走勢用） */
   hist?: { day: number; orders: number; pay: number }[];
+  /** 7.3b：訂閱戶（連續值）、大數據分析等級 0–2、商場昨天來客組數（server 每日寫入）、最近 7 天的「量測值」（不是真值）、最近一次報告 */
+  subs?: number;
+  ana?: 0 | 1 | 2;
+  mallGroups?: number;
+  anaHist?: { day: number; seen: number }[];
   /** 預留給階段 8.1：集團點數互通（目前不啟用） */
   interop?: 0 | 1;
 }
@@ -122,6 +152,35 @@ export const techOf = (v: GState): TechDeep => {
 export const fcOf = (v: GState): number => v.assets.fc ?? 0;
 export const lockersOf = (v: GState): number => v.assets.locker ?? 0;
 export const hubsOf = (v: GState): number => v.assets.hub ?? 0;
+export const towersOf = (v: GState): number => v.assets.tower ?? 0;
+export const wifiOf = (v: GState): number => v.assets.wifi ?? 0;
+export const buysOf = (v: GState): number => v.assets.buy ?? 0;
+
+/** 館內網路涵蓋的店數 */
+export const wifiCoverOf = (wifi: number, link: number): number => Math.min(Math.max(0, link), Math.max(0, wifi) * TECH.wifiCover);
+/** 館內網路的站前客流（給 fx 用）；進階分析把店內動線調得更好 */
+export const wifiTrafficOf = (wifi: number, ana: number): number => Math.min(TECH.wifiTrafficCap, TECH.wifiTraffic * Math.max(0, wifi)) * (TECH.anaTrafficMult[ana] ?? 1);
+/** 採購中心給商場科技研發費的折扣（0–0.2，遞減） */
+export const procureDiscount = (buys: number): number => TECH.buyCum[Math.min(TECH.buyCum.length - 1, Math.max(0, Math.floor(buys)))]!;
+/** 和物流採購折扣共用上限：研發折扣＝min(採購中心折扣, 上限 − 物流折扣)；物流折扣不會因為這裡而變多 */
+export const rdDiscount = (buys: number, logisticsSaving: number): number => Math.max(0, Math.min(procureDiscount(buys), TECH.buyCap - Math.max(0, logisticsSaving)));
+/**
+ * 商場科技研發費的倍率（7.3c）：只看自己集團（s.ventures 就是自己的）；沒有科技事業或沒有採購中心＝1。
+ * 物流採購折扣（1 − purchaseMult）先占掉共用上限的一部分。
+ */
+export function rdCostMult(s: Parameters<typeof ventureFx>[0]): number {
+  const buys = (s.ventures as Record<string, { assets?: Record<string, number> } | undefined> | undefined)?.tech?.assets?.buy ?? 0;
+  if (buys <= 0) return 1;
+  return 1 - rdDiscount(buys, 1 - ventureFx(s).purchaseMult);
+}
+/** 量測值：真值 × (1 ± 誤差)，誤差由日期決定（同一天同結果） */
+export function measureGuests(truth: number, day: number, ana: number): number {
+  const e = TECH.anaErr[ana] ?? 0;
+  let h = (Math.imul(day ^ 0x5bd1e995, 0x2c1b3c6d) ^ 0x297a2d39) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  const u = (h % 20001) / 10000 - 1;
+  return Math.max(0, Math.round(truth * (1 + u * e)));
+}
 
 export const techRepMult = (rep: number): number => 0.85 + 0.3 * (Math.min(100, Math.max(0, rep)) / 100);
 export const userCapOf = (fc: number): number => fc * TECH.userPerFc;
@@ -145,6 +204,9 @@ export function initTech(v: GState): void {
   d.push ??= 0;
   d.rep ??= 50;
   d.hist ??= [];
+  d.subs ??= 0;
+  d.ana ??= 0;
+  d.anaHist ??= [];
 }
 
 export interface TechDayOut extends GDay {
@@ -169,6 +231,10 @@ export function techDay(v: GState, c: GCtx): TechDayOut {
   const sec = d.sec ?? 0;
   const push = d.push ?? 0;
   const rep = d.rep ?? 50;
+  const towers = towersOf(v);
+  const wifi = wifiOf(v);
+  const buys = buysOf(v);
+  const ana = wifi > 0 ? (d.ana ?? 0) : 0;
   const season = ecSeason(c.day);
 
   // ───── 電商 ─────
@@ -200,14 +266,37 @@ export function techDay(v: GState, c: GCtx): TechDayOut {
   const ptsCost = issued * (1 - TECH.breakage);
   const liab = (d.ptsLiab ?? 0) * (1 - TECH.redeem) + issued;
 
+  // ───── 通信：基地台的訂閱戶慢慢長到上限；館內網路向被涵蓋的店收網路服務費 ─────
+  const subsCap = towers * TECH.subPerTower;
+  const subs0 = Math.min(d.subs ?? 0, subsCap);
+  const subs = towers > 0 ? subs0 + (subsCap - subs0) * TECH.subGrow : 0;
+  const subRev = subs * TECH.arpu;
+  const covered = wifiCoverOf(wifi, link);
+  const netRev = subRev + covered * TECH.wifiFee + (ana > 0 ? covered * TECH.anaFee[ana]! : 0);
+  const netVar = subRev * TECH.carrierShare;
+
+  // ───── 採購中心：元件貿易（批量議價的另一面；折扣本身在商場研發費上） ─────
+  const supRev = buys * TECH.buyRev;
+  const supVar = supRev * TECH.buyVarShare;
+
+  // 大數據客流分析：只量測已經發生的商場客流（有誤差），留最近 7 天
+  if (ana > 0) {
+    const hh = (d.anaHist ??= []);
+    if (hh.length && hh[hh.length - 1]!.day === c.day) hh.pop();
+    hh.push({ day: c.day, seen: measureGuests(d.mallGroups ?? 0, c.day, ana) });
+    if (hh.length > 7) hh.splice(0, hh.length - 7);
+  }
+
   const active: string[] = [];
   if (fc > 0) active.push("ec");
   if (hubs > 0) active.push("pay");
-  const grossRaw = ecRev * lineMult(v, "ec", active) + payRev * lineMult(v, "pay", active);
+  if (towers + wifi > 0) active.push("net");
+  if (buys > 0) active.push("supply");
+  const grossRaw = ecRev * lineMult(v, "ec", active) + payRev * lineMult(v, "pay", active) + netRev * lineMult(v, "net", active) + supRev * lineMult(v, "supply", active);
   const grossS = vScale(grossRaw);
-  const varS = vScale(ecVar + payVar + ptsCost) + TECH.pushDay[push]!;
-  const anyAsset = fc + lockers + hubs > 0;
-  const fixed = anyAsset ? TECH.fixedDay + fc * TECH.fcDay + lockers * TECH.lockerDay + hubs * TECH.hubDay + (hubs > 0 ? TECH.secDay[sec]! : 0) : 0;
+  const varS = vScale(ecVar + payVar + ptsCost + netVar + supVar) + TECH.pushDay[push]! + TECH.anaDay[ana]!;
+  const anyAsset = fc + lockers + hubs + towers + wifi + buys > 0;
+  const fixed = anyAsset ? TECH.fixedDay + fc * TECH.fcDay + lockers * TECH.lockerDay + hubs * TECH.hubDay + towers * TECH.towerDay + wifi * TECH.wifiDay + buys * TECH.buyDay + (hubs > 0 ? TECH.secDay[sec]! : 0) : 0;
   const cost = fixed + varS + multiLineFee(active, grossS);
 
   // ───── 狀態更新 ─────
@@ -218,6 +307,7 @@ export function techDay(v: GState, c: GCtx): TechDayOut {
   const extAdd = hubs > 0 ? TECH.pushAdd[push]! * hubs * Math.max(0, 1 - ext / Math.max(1, hubCapOf(hubs))) : 0;
   d.ext = Math.max(0, ext + extAdd - ext * TECH.merchantChurn);
   d.ptsLiab = liab;
+  d.subs = subs;
   const onTime = 1 - lateShare;
   const target = Math.max(0, Math.min(100, (onTime - 0.6) * 250));
   d.rep = Math.max(0, Math.min(100, rep + Math.max(-TECH.repStep, Math.min(TECH.repStep, target - rep))));
@@ -241,6 +331,11 @@ export function techDay(v: GState, c: GCtx): TechDayOut {
       fc,
       lockers,
       hubs,
+      towers,
+      wifi,
+      buys,
+      subs: r(subs),
+      covered,
       orders: r(orders),
       users: r(d.users ?? 0),
       late: lateShare,

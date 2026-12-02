@@ -2,7 +2,7 @@
 // 註冊時 registerSpec 會把開辦費與資產單價放大（×scale），資產上限 ×capMult；規則表自己的金額已經 vScale。
 import { calendarDay } from "../calendar";
 import type { GCtx, GState, VentureSpec } from "../ventureKit";
-import { TECH, fcOf, hubsOf, lockerTrafficOf, lockersOf, techOf } from "./techRules";
+import { TECH, buysOf, fcOf, hubsOf, lockerTrafficOf, lockersOf, techOf, towersOf, wifiOf, wifiTrafficOf } from "./techRules";
 
 export const TECH_SPEC: VentureSpec = {
   kind: "tech",
@@ -16,11 +16,16 @@ export const TECH_SPEC: VentureSpec = {
     { id: "fc", name: "物流中心", icon: "🏭", unit: "座", cost: TECH.assetCost.fc, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 4)), hint: "一天能出 500 單，也決定會員人數的上限；出不去的單會變成晚到、傷口碑、讓會員流失" },
     { id: "locker", name: "取貨櫃站", icon: "📦", unit: "座", cost: TECH.assetCost.locker, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 4)), hint: "設在商場裡的店內取貨：每單配送成本從 220 降到 120；商場有店才能全速運作，取貨的人還會順便逛商場（站前客流 +0.4%／座）" },
     { id: "hub", name: "支付營運中心", icon: "🏧", unit: "座", cost: TECH.assetCost.hub, refund: 0.3, max: (l) => Math.max(1, Math.min(2, l - 4)), hint: "自家支付要有營運中心才開得了：支撐 150 間外部加盟店，商場自己的店也算免費加盟" },
+    { id: "tower", name: "基地台", icon: "📡", unit: "座", cost: TECH.assetCost.tower, refund: 0.3, max: (l) => Math.max(1, Math.min(2, l - 3)), hint: "每座最多 2,500 位訂閱戶，每天往上限慢慢長；每戶每日 ¥32，付給漫遊與回程網路 25%" },
+    { id: "wifi", name: "館內網路節點", icon: "📶", unit: "個", cost: TECH.assetCost.wifi, refund: 0.3, max: (l) => Math.max(1, Math.min(2, l - 4)), hint: "涵蓋商場 8 間店，向被涵蓋的店收網路服務費，也讓站前客流 +0.3%／個；沒開分析的話就只是網路；有了它才能開大數據客流分析" },
+    { id: "buy", name: "採購中心", icon: "🧩", unit: "座", cost: TECH.assetCost.buy, refund: 0.3, max: (l) => Math.max(1, Math.min(2, l - 4)), hint: "向半導體與機器人廠商批量議價：自己集團商場的科技研發費打折（遞減、上限 20%、和物流採購折扣共用上限），另有一點元件貿易收入" },
   ],
   prices: [{ id: "ec", label: "電商售價倍率", hint: "網購比實體敏感：標價高一成訂單掉將近兩成，低一成只多五成；平台抽成按成交額算" }],
   lines: [
     { id: "ec", name: "電商" },
     { id: "pay", name: "支付" },
+    { id: "net", name: "通信" },
+    { id: "supply", name: "元件貿易" },
   ],
   metrics: [
     { id: "fc", label: "物流中心", fmt: "int" },
@@ -35,6 +40,11 @@ export const TECH_SPEC: VentureSpec = {
     { id: "fraudYen", label: "被盜刷損失（日）", fmt: "yen" },
     { id: "ptsLiab", label: "未兌換點數（負債）", fmt: "yen" },
     { id: "rep", label: "口碑", fmt: "int" },
+    { id: "towers", label: "基地台", fmt: "int" },
+    { id: "wifi", label: "館內網路節點", fmt: "int" },
+    { id: "buys", label: "採購中心", fmt: "int" },
+    { id: "subs", label: "通信訂閱戶", fmt: "int" },
+    { id: "covered", label: "被涵蓋的店", fmt: "int" },
   ],
   eventPct: 6,
   events: [
@@ -89,17 +99,39 @@ export const TECH_SPEC: VentureSpec = {
         { id: "hold", label: "不打補貼戰", hint: "不花錢，但 35% 機率會員流失、接下來 5 天營收 9 折", costDays: 0, risk: { p: 0.35, effect: "slump", value: 0.9, days: 5 } },
       ],
     },
+    {
+      id: "tower_outage", icon: "📵", title: "基地台大規模斷訊", text: "暴雨與停電讓一整區的基地台失聯，客服電話被打爆。", defaultOption: "wait",
+      when: (_c: GCtx, v?: GState) => !!v && towersOf(v) > 0,
+      options: [
+        { id: "genset", label: "派出發電車與維修隊", hint: "花 0.7 天成本，盡快恢復", costDays: 0.7 },
+        { id: "wait", label: "等電力公司復電", hint: "不花錢，但 45% 機率拖很久、接下來 3 天營收 85 折", costDays: 0, risk: { p: 0.45, effect: "slump", value: 0.85, days: 3 } },
+      ],
+    },
+    {
+      id: "chip_shortage", icon: "🧩", title: "半導體缺貨，交期延後", text: "晶圓廠產能吃緊，機器人與感測器的元件價格飆升。", defaultOption: "spot",
+      when: (_c: GCtx, v?: GState) => !!v && buysOf(v) > 0,
+      options: [
+        { id: "contract", label: "簽長約鎖定供貨", hint: "花 0.6 天成本，價格穩定", costDays: 0.6 },
+        { id: "spot", label: "走現貨市場", hint: "不花錢，但 40% 機率買貴、接下來 4 天營收 9 折", costDays: 0, risk: { p: 0.4, effect: "slump", value: 0.9, days: 4 } },
+      ],
+    },
   ],
-  activeLines: (v) => [fcOf(v) > 0 ? "ec" : "", hubsOf(v) > 0 ? "pay" : ""].filter(Boolean),
+  activeLines: (v) => [fcOf(v) > 0 ? "ec" : "", hubsOf(v) > 0 ? "pay" : "", towersOf(v) + wifiOf(v) > 0 ? "net" : "", buysOf(v) > 0 ? "supply" : ""].filter(Boolean),
   /** 純函式的固定開銷估算；真正的每日收支由深度模擬（techDay）算，這裡營收為 0 */
   day: (v, c) => ({
     day: c.day,
     revenue: 0,
-    cost: fcOf(v) + lockersOf(v) + hubsOf(v) > 0 ? TECH.fixedDay + fcOf(v) * TECH.fcDay + lockersOf(v) * TECH.lockerDay + hubsOf(v) * TECH.hubDay : 0,
+    cost:
+      fcOf(v) + lockersOf(v) + hubsOf(v) + towersOf(v) + wifiOf(v) + buysOf(v) > 0
+        ? TECH.fixedDay + fcOf(v) * TECH.fcDay + lockersOf(v) * TECH.lockerDay + hubsOf(v) * TECH.hubDay + towersOf(v) * TECH.towerDay + wifiOf(v) * TECH.wifiDay + buysOf(v) * TECH.buyDay
+        : 0,
     m: {},
   }),
-  // 取貨櫃站：取貨的人順便逛商場，站前客流 +0.4%／座（上限 +1.2%；merge 之後再夾 +4%）；口碑太差就沒有
-  fx: (v) => (lockersOf(v) > 0 && (techOf(v).rep ?? 50) >= 40 ? { stationTraffic: 1 + lockerTrafficOf(lockersOf(v)) } : {}),
+  // 取貨櫃站（+0.4%／座，上限 +1.2%）與館內網路（+0.3%／個，上限 +0.9%，進階分析 ×1.4）讓站前客流上升（merge 之後再夾 +4%）；口碑太差就沒有
+  fx: (v) => {
+    const t = lockerTrafficOf(lockersOf(v)) + wifiTrafficOf(wifiOf(v), wifiOf(v) > 0 ? (techOf(v).ana ?? 0) : 0);
+    return t > 0 && (techOf(v).rep ?? 50) >= 40 ? { stationTraffic: 1 + t } : {};
+  },
   season: (day) =>
     ({
       1: "新年福袋與初賣；寒假網購多",
@@ -122,5 +154,8 @@ export const TECH_SPEC: VentureSpec = {
     "點數還元是負債：發出去的點數沒兌換前都算你欠客人的；失效率約 20%、每天約兌換掉 4%。還元越高訂單越多、會員越不容易流失，但電商的毛利很薄，大約 2 級最划算、3 級反而吃掉利潤。",
     "價格：網購比實體敏感，標價高一成訂單掉將近兩成。配送費方案和促銷是成長與毛利的調節旋鈕。",
     "資安 1 級讓被盜刷降到六成、2 級降到三成半，也不會再發生個資外洩事件；但每天要付固定的費用。",
+    "基地台是穩定的訂閱收入，但要花時間把訂閱戶養起來（每天往上限靠 3%）；館內網路向商場的店收服務費，涵蓋的店數看商場有幾間店。",
+    "大數據客流分析只量測「已經發生」的商場客流，不會預測明天；基本版誤差約 ±12%、進階版 ±5%，每天要付分析費，換來向店家收報告費和更好的動線（站前客流加成 ×1.15／×1.4）。",
+    "採購中心讓自己集團商場的科技研發費打折：第 1–3 座每座 5%，之後遞減，最多 20%，並和物流事業的採購折扣共用這個上限。研發費是一次性的，不要為了折扣而多蓋。",
   ],
 };

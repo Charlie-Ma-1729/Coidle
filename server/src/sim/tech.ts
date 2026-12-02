@@ -1,6 +1,6 @@
 import {
   ANALYSIS_MAX_POINTS,
-  REFRESH_COST,
+  refreshCostOf,
   REFRESH_GAIN,
   TECH_BY_ID,
   TECH_CANCEL_REFUND,
@@ -12,6 +12,7 @@ import {
   makeAnalysisLevel,
   nextPlaySeed,
   normalizePlan,
+  rdCostMult,
   planEffects,
   scoreAnalysis,
   techBlocker,
@@ -46,7 +47,8 @@ export function startTech(s: MallState, id: string, planIn?: Partial<TechPlan>):
   const plan = normalizePlan(planIn);
   // 沒設定配置＝標準做法：時間與費用和以前一模一樣
   const eff = planIn ? planEffects(plan) : { ticksMult: 1, costMult: 1, points0: planEffects(plan).points0 };
-  const cost = planIn ? Math.round((def.cost * eff.costMult) / 1000) * 1000 : def.cost;
+  const base = planIn ? Math.round((def.cost * eff.costMult) / 1000) * 1000 : def.cost;
+  const cost = Math.round((base * rdCostMult(s)) / 1000) * 1000;
   const ticks = Math.max(1, Math.round(def.ticks * eff.ticksMult));
   if (s.funds < cost) return { ok: false, error: "資金不足" };
   s.funds -= cost;
@@ -180,7 +182,7 @@ export function techDaily(s: MallState): void {
   if (fx.autoRefresh) {
     for (const shop of s.shops) {
       if (shop.mode !== "direct" || shop.freshness >= 50) continue;
-      const cost = REFRESH_COST * shop.level;
+      const cost = refreshCostOf(shop.level, shop.freshness);
       if (s.funds < cost * 3) continue;
       s.funds -= cost;
       s.today.purchases += cost;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { GROUP_MIN_REVENUE, STARTER_QUESTS, dayOfTick, techOf, type GState, type MallState } from "@coidle/shared";
+import { TECH_BY_ID } from "@coidle/shared";
 import { applyCommand, createInitialState, type Command } from "./sim";
 import { genericVenturesDaily } from "./sim/ventureKit";
 
@@ -89,5 +90,36 @@ describe("科技・電商支付：每日與連動", () => {
     expect(fx.stationTraffic).toBeCloseTo(1.008);
     techOf(v(s)).rep = 10;
     expect(SPECS.tech!.fx!(v(s), s.level).stationTraffic).toBeUndefined();
+  });
+});
+
+describe("科技 7.3b／c：設施、分析與採購折扣", () => {
+  it("蓋基地台、館內網路、採購中心；分析要先有館內網路", () => {
+    let s = base();
+    s = act(s, "build", { asset: "tower", n: 2 });
+    s = act(s, "build", { asset: "buy", n: 2 });
+    expect(fails(s, actCmd("setAna", { tier: 1 }))).toMatch(/館內網路/);
+    s = act(s, "build", { asset: "wifi" });
+    s = act(s, "setAna", { tier: 2 });
+    expect(v(s).assets).toMatchObject({ tower: 2, buy: 2, wifi: 1 });
+    expect(techOf(v(s)).ana).toBe(2);
+    expect(fails(s, actCmd("setAna", { tier: 3 }))).toMatch(/0–2/);
+  });
+  it("採購中心打折商場研發費（只在有採購中心時）；取消研發按實付退款", () => {
+    const cost = (s: MallState): number => {
+      const t2 = structuredClone(s);
+      t2.level = 9;
+      t2.funds = 10_000_000_000;
+      const r = applyCommand(t2, { type: "startTech", id: "t_app" });
+      if (!r.ok) throw new Error(r.error);
+      return r.state.tech.jobs[0]!.cost;
+    };
+    let s = base();
+    const full = cost(s);
+    expect(full).toBe(TECH_BY_ID.t_app!.cost);
+    s = act(s, "build", { asset: "buy", n: 2 });
+    const disc = cost(s);
+    expect(disc).toBeLessThan(full);
+    expect(disc).toBeGreaterThanOrEqual(Math.round(full * 0.8 / 1000) * 1000);
   });
 });

@@ -6,11 +6,16 @@ import type { DeepSim } from "./index";
 
 type Err = string | null;
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
-const ASSETS: TechAssetId[] = ["fc", "locker", "hub"];
+const ASSETS: TechAssetId[] = ["fc", "locker", "hub", "tower", "wifi", "buy"];
 
 /** 商場裡的店數（取貨櫃站與支付的連動輸入） */
 function refreshLinks(s: MallState, v: GState): void {
   techOf(v).link = s.shops.length;
+}
+
+/** 大數據分析只看已經發生的客流：每日結算時（日報之前）今天的來客組數 */
+function refreshMall(s: MallState, v: GState): void {
+  techOf(v).mallGroups = s.today.groups;
 }
 
 export function build(s: MallState, v: GState, key: string, id: unknown, n: unknown): Err {
@@ -61,6 +66,7 @@ export const techSim: DeepSim = {
     const d = techOf(v);
     if (d.users === undefined) initTech(v);
     refreshLinks(s, v);
+    refreshMall(s, v);
     const out = techDay(v, c);
     return { day: base.day, revenue: out.revenue, cost: out.cost, m: out.m };
   },
@@ -100,6 +106,13 @@ export const techSim: DeepSim = {
         const n = tier(args.tier, 2);
         if (n === null) return "開拓團隊強度要是 0–2";
         d.push = n as 0 | 1 | 2;
+        return null;
+      }
+      case "setAna": {
+        const n = tier(args.tier, 2);
+        if (n === null) return "分析等級要是 0–2";
+        if (n > 0 && (v.assets.wifi ?? 0) <= 0) return "要先蓋館內網路節點，才有地方量測客流";
+        d.ana = n as 0 | 1 | 2;
         return null;
       }
       default:

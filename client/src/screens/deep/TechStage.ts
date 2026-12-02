@@ -7,7 +7,7 @@ import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { daylight } from "./PharmaStage.sim";
-import { FC_W, GROUND_Y, H, HUB_W, LOCKER_W, W, layoutOf, trafficOf, type Slot, type StageInput } from "./TechStage.sim";
+import { FC_W, GROUND_Y, H, HUB_W, LOCKER_W, MAX_BUY, MAX_TOWER, MAX_WIFI, W, layoutOf, trafficOf, type Slot, type StageInput } from "./TechStage.sim";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -153,6 +153,7 @@ export class TechStage {
     g.rect(0, GROUND_Y + 10, W, 14).fill(mix(0x1c212b, 0x4a4f5a, day));
     for (let x = 0; x < W; x += 16) g.rect(x, GROUND_Y + 17, 8, 1).fill(0xe8e2b0, 0.6);
 
+    this.drawTowers(g, inp, night, day);
     const lay = layoutOf(inp);
     const ox = Math.max(0, Math.round((W - lay.width) / 2));
     for (const sl of lay.slots) {
@@ -169,6 +170,9 @@ export class TechStage {
     for (let i = 0; i < Math.min(8, lay.extra.fc); i++) g.circle(ox + 10 + i * 6, GROUND_Y + 30, 2).fill(BLUE);
     for (let i = 0; i < Math.min(6, lay.extra.hubs + lay.extra.lockers); i++) g.circle(W - 10 - ox - i * 6, GROUND_Y + 30, 2).fill(ORANGE);
 
+    this.drawWifi(g, inp, night, day);
+    this.drawBuys(g, inp, night, day);
+    this.drawAna(g, inp);
     this.drawVans(g, lay.slots, ox, inp, night, dt);
     this.drawPeople(g, inp, lay.slots, ox, dt);
     if (rainy) {
@@ -185,6 +189,68 @@ export class TechStage {
       }
     }
     this.drawHud(g, inp);
+  }
+
+  /** 基地台：遠景的鐵塔，頂端的訊號環一圈圈往外擴；訂閱戶越滿環越亮 */
+  private drawTowers(g: Graphics, inp: StageInput, night: boolean, day: number): void {
+    const n = Math.min(MAX_TOWER, inp.towers);
+    for (let i = 0; i < n; i++) {
+      const x = 24 + i * 58 + (i % 2) * 9;
+      const h = 70 + (i % 3) * 8;
+      const col = mix(0x2b3550, 0x7d8aa3, day);
+      g.rect(x - 1, GROUND_Y - h, 2, h).fill(col);
+      g.poly([x - 6, GROUND_Y, x, GROUND_Y - h, x + 6, GROUND_Y]).fill(col, 0.55);
+      for (let k = 1; k < 4; k++) g.rect(x - 4 + k, GROUND_Y - (h * k) / 4, 8 - 2 * k + 2, 1).fill(col);
+      g.rect(x - 4, GROUND_Y - h - 3, 8, 3).fill(0xe8edf5, night ? 0.9 : 0.8);
+      g.circle(x, GROUND_Y - h - 5, 2).fill(Math.floor(this.t * 2 + i) % 2 === 0 ? 0xff5d5d : 0x5a1f1f);
+      for (let k = 0; k < 3; k++) {
+        const ph = (this.t * 0.7 + k / 3 + i * 0.21) % 1;
+        g.circle(x, GROUND_Y - h - 5, 4 + ph * 16).stroke({ width: 1, color: 0x7cd4ff, alpha: (1 - ph) * (0.25 + 0.6 * inp.subFill) });
+      }
+    }
+  }
+
+  /** 館內網路：人行道上的燈柱，頂端有一圈 Wi-Fi 弧；涵蓋越多店弧越亮 */
+  private drawWifi(g: Graphics, inp: StageInput, night: boolean, day: number): void {
+    const n = Math.min(MAX_WIFI, inp.wifi);
+    for (let i = 0; i < n; i++) {
+      const x = 30 + i * 56;
+      g.rect(x, GROUND_Y - 14, 2, 22).fill(mix(0x2a3040, 0x6c7482, day));
+      g.rect(x - 3, GROUND_Y - 17, 8, 4).fill(mix(0x2a3550, 0x9fb0c6, day));
+      const on = inp.covered > 0;
+      for (let k = 1; k <= 3; k++) {
+        const a = on ? (Math.floor(this.t * 2) % 4 >= k ? 0.9 : 0.25) : 0.2;
+        g.rect(x + 1 - k * 3, GROUND_Y - 19 - k * 2, k * 6, 1).fill(night ? 0x9de0ff : 0x2f8fd6, a);
+      }
+    }
+  }
+
+  /** 採購中心：路邊的貨櫃＋機器手臂，手臂擺動搬運晶片箱 */
+  private drawBuys(g: Graphics, inp: StageInput, night: boolean, day: number): void {
+    const n = Math.min(MAX_BUY, inp.buys);
+    for (let i = 0; i < n; i++) {
+      const x = 14 + i * 58;
+      const y = GROUND_Y + 40;
+      g.rect(x, y - 12, 26, 12).fill(mix(0x2a3550, 0x7fa0c4, day));
+      g.rect(x + 2, y - 10, 8, 4).fill(ORANGE);
+      g.rect(x, y - 13, 26, 1).fill(0x000000, 0.3);
+      const swing = Math.sin(this.t * 2 + i) * 5;
+      g.rect(x + 18, y - 24, 2, 12).fill(0xcfd5df);
+      g.rect(x + 18, y - 25, 7 + swing, 2).fill(0xcfd5df);
+      g.rect(x + 22 + swing, y - 23, 4, 3).fill(0x3fb68b);
+      if (night) g.circle(x + 6, y - 15, 1.5).fill(0xffe9a3, 0.9);
+    }
+  }
+
+  /** 大數據客流分析：左上角的小螢幕，柱子是「量測到」的最近 7 天客流（有誤差，不是預測） */
+  private drawAna(g: Graphics, inp: StageInput): void {
+    if (inp.ana <= 0) return;
+    const x = 8;
+    const y = 18;
+    g.rect(x, y, 46, 26).fill(0x0e1626, 0.85);
+    g.rect(x, y, 46, 26).stroke({ width: 1, color: inp.ana > 1 ? 0x4ade80 : 0x7cd4ff, alpha: 0.9 });
+    inp.anaBars.forEach((b, i) => g.rect(x + 4 + i * 6, y + 22 - Math.max(1, b * 16), 4, Math.max(1, b * 16)).fill(0x7cd4ff, 0.9));
+    if (inp.anaBars.length === 0) g.rect(x + 6, y + 12, 34, 1).fill(0x7cd4ff, 0.5);
   }
 
   /** 物流中心：三個卷門、輸送帶上的包裹（負荷越高越擠）、塞住時門口堆包裹＋紅燈 */

@@ -11,6 +11,7 @@ import {
   makeAnalysisLevel,
   normalizePlan,
   planEffects,
+  rdCostMult,
   scoreAnalysis,
   techBlocker,
   techSlots,
@@ -152,7 +153,7 @@ function PlanEditor({ s, t, onClose }: { s: PublicMallState; t: TechDef; onClose
   const [plan, setPlan] = useState<TechPlan>({ ...TECH_PLAN_DEFAULT });
   const norm = normalizePlan(plan);
   const eff = planEffects(norm);
-  const cost = Math.round((t.cost * eff.costMult) / 1000) * 1000;
+  const cost = Math.round((Math.round((t.cost * eff.costMult) / 1000) * 1000 * rdCostMult(s)) / 1000) * 1000;
   const ticks = Math.round(t.ticks * eff.ticksMult);
   const set = (k: keyof TechPlan, v: number) => {
     // 動一項，其餘兩項按比例調整，總量維持 100

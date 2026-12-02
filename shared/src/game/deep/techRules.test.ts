@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { GState } from "../ventureKit";
-import { TECH, ecSeason, hubCapOf, initTech, lockerTrafficOf, paySeason, techDay, techOf, techPriceEff, userCapOf } from "./techRules";
+import { TECH, buysOf, ecSeason, measureGuests, procureDiscount, rdDiscount, wifiCoverOf, wifiTrafficOf, hubCapOf, initTech, lockerTrafficOf, paySeason, techDay, techOf, techPriceEff, userCapOf } from "./techRules";
 
 const D0 = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
 const mk = (assets: Record<string, number>, patch: Partial<ReturnType<typeof techOf>> = {}, price = 1): GState => {
@@ -114,5 +114,66 @@ describe("科技：規模與決定性", () => {
     const a = total(mk({ fc: 2, hub: 1 }, { link: 8 }), 100);
     const b = total(mk({ fc: 2, hub: 1 }, { link: 8 }), 100);
     expect(a).toBe(b);
+  });
+});
+
+describe("科技 7.3b：通信與大數據客流分析", () => {
+  it("基地台訂閱戶往上限慢慢長、不超過上限；有營收，收入多於變動成本", () => {
+    const v = mk({ tower: 2 });
+    let last = 0;
+    for (let i = 0; i < 80; i++) {
+      techDay(v, ctx(D0 + i));
+      expect(techOf(v).subs!).toBeGreaterThanOrEqual(last);
+      expect(techOf(v).subs!).toBeLessThanOrEqual(2 * TECH.subPerTower);
+      last = techOf(v).subs!;
+    }
+    expect(last).toBeGreaterThan(2 * TECH.subPerTower * 0.9);
+    expect(techDay(v, ctx(D0 + 80)).revenue).toBeGreaterThan(0);
+  });
+  it("館內網路涵蓋店數＝min(店數, 節點×8)；沒有店就沒有服務費", () => {
+    expect(wifiCoverOf(2, 30)).toBe(16);
+    expect(wifiCoverOf(5, 10)).toBe(10);
+    const none = techDay(mk({ wifi: 2 }, { link: 0 }), ctx(D0));
+    expect(none.revenue).toBe(0);
+    const some = techDay(mk({ wifi: 2 }, { link: 10 }), ctx(D0));
+    expect(some.revenue).toBeGreaterThan(0);
+  });
+  it("分析：沒有館內網路就不量測；量測值只用過去客流、有誤差、同一天結果相同；費用與報告費", () => {
+    const off = mk({ tower: 1 }, { ana: 2, mallGroups: 1000 });
+    techDay(off, ctx(D0));
+    expect(techOf(off).anaHist).toHaveLength(0);
+    const v = mk({ wifi: 1 }, { ana: 1, mallGroups: 1000, link: 8 });
+    for (let i = 0; i < 10; i++) techDay(v, ctx(D0 + i));
+    const h = techOf(v).anaHist!;
+    expect(h).toHaveLength(7);
+    for (const x of h) expect(Math.abs(x.seen - 1000)).toBeLessThanOrEqual(1000 * TECH.anaErr[1]! + 1);
+    expect(measureGuests(1000, D0, 1)).toBe(measureGuests(1000, D0, 1));
+    expect(measureGuests(1000, D0, 0)).toBe(1000);
+    const costA = techDay(mk({ wifi: 1 }, { link: 8, ana: 0 }), ctx(D0)).cost;
+    const costB = techDay(mk({ wifi: 1 }, { link: 8, ana: 2 }), ctx(D0)).cost;
+    expect(costB).toBeGreaterThan(costA);
+  });
+  it("館內網路的站前客流有上限；進階分析加成", () => {
+    expect(wifiTrafficOf(1, 0)).toBeCloseTo(0.003);
+    expect(wifiTrafficOf(9, 0)).toBeCloseTo(TECH.wifiTrafficCap);
+    expect(wifiTrafficOf(2, 2)).toBeGreaterThan(wifiTrafficOf(2, 0));
+  });
+});
+
+describe("科技 7.3c：採購折扣", () => {
+  it("折扣遞減、最多 20%；與物流折扣共用上限", () => {
+    const steps = [0, 1, 2, 3, 4, 5, 6].map(procureDiscount);
+    for (let i = 1; i < steps.length; i++) expect(steps[i]!).toBeGreaterThan(steps[i - 1]!);
+    expect(steps[2]! - steps[1]!).toBeGreaterThan(steps[5]! - steps[4]!);
+    expect(procureDiscount(99)).toBe(TECH.buyCap);
+    expect(rdDiscount(6, 0)).toBeCloseTo(0.2);
+    expect(rdDiscount(6, 0.03)).toBeCloseTo(0.17);
+    expect(rdDiscount(1, 0.03)).toBeCloseTo(0.05);
+    expect(rdDiscount(0, 0.03)).toBe(0);
+  });
+  it("採購中心有一點元件貿易收入、有固定費", () => {
+    const r = techDay(mk({ buy: 2 }), ctx(D0));
+    expect(r.revenue).toBeGreaterThan(0);
+    expect(buysOf(mk({ buy: 2 }))).toBe(2);
   });
 });

@@ -21,13 +21,18 @@ interface Plan {
   push?: 0 | 1 | 2;
   link?: number;
   focus?: string;
+  tower?: number;
+  wifi?: number;
+  buy?: number;
+  ana?: 0 | 1 | 2;
 }
 
 function run(p: Plan) {
-  const cost = (id: "fc" | "locker" | "hub") => spec.assets.find((a) => a.id === id)!.cost;
-  const invest = spec.cost + p.fc * cost("fc") + p.lockers * cost("locker") + p.hubs * cost("hub");
-  const v = { since: 0, assets: { fc: p.fc, locker: p.lockers, hub: p.hubs }, prices: { ec: p.price ?? 1 }, xp: {}, hist: [], profit: 0, deep: { tech: {} } } as unknown as GState;
+  const cost = (id: "fc" | "locker" | "hub" | "tower" | "wifi" | "buy") => spec.assets.find((a) => a.id === id)!.cost;
+  const invest = spec.cost + p.fc * cost("fc") + p.lockers * cost("locker") + p.hubs * cost("hub") + (p.tower ?? 0) * cost("tower") + (p.wifi ?? 0) * cost("wifi") + (p.buy ?? 0) * cost("buy");
+  const v = { since: 0, assets: { fc: p.fc, locker: p.lockers, hub: p.hubs, tower: p.tower ?? 0, wifi: p.wifi ?? 0, buy: p.buy ?? 0 }, prices: { ec: p.price ?? 1 }, xp: {}, hist: [], profit: 0, deep: { tech: {} } } as unknown as GState;
   v.focus = p.focus ?? (p.fc > 0 ? "ec" : "pay");
+  v.focus = p.focus ?? (p.fc > 0 ? "ec" : p.hubs > 0 ? "pay" : (p.tower ?? 0) + (p.wifi ?? 0) > 0 ? "net" : "supply");
   const d = techOf(v);
   d.link = p.link ?? 10;
   d.points = p.points ?? 0;
@@ -35,6 +40,8 @@ function run(p: Plan) {
   d.promo = p.promo ?? 0;
   d.sec = p.sec ?? 0;
   d.push = p.push ?? 1;
+  d.ana = p.ana ?? 0;
+  d.mallGroups = 4000;
   const years = [0, 0, 0];
   let cum = -invest;
   let payback = -1;
@@ -98,3 +105,29 @@ for (const sec of [0, 1, 2] as const) show({ name: `資安 ${sec} 級`, fc: 3, l
 for (const push of [0, 1, 2] as const) show({ name: `開拓團隊 ${push} 級`, fc: 3, lockers: 3, hubs: 2, push });
 console.log("\n=== 商場連動：商場店數 0／10／30（3 中心＋3 櫃＋2 支付）===");
 for (const link of [0, 10, 30]) show({ name: `商場 ${link} 間店`, fc: 3, lockers: 3, hubs: 2, link });
+
+console.log("\n=== 7.3b 通信（單獨一條線；商場 10 間店）===");
+for (const [name, tower, wifi, ana] of [
+  ["1 基地台", 1, 0, 0],
+  ["3 基地台", 3, 0, 0],
+  ["6 基地台", 6, 0, 0],
+  ["1 館內網路", 0, 1, 0],
+  ["3 館內網路", 0, 3, 0],
+  ["3 館內網路＋基本分析", 0, 3, 1],
+  ["3 館內網路＋進階分析", 0, 3, 2],
+  ["6 基地台＋3 網路＋進階分析", 6, 3, 2],
+] as const)
+  show({ name, fc: 0, lockers: 0, hubs: 0, tower, wifi, ana });
+console.log("\n=== 7.3c 採購中心（元件貿易本身；折扣見下）===");
+for (const buy of [1, 2, 4, 6]) show({ name: `${buy} 採購中心`, fc: 0, lockers: 0, hubs: 0, buy });
+console.log("\n=== 7.3c 折扣值不值得：商場整棵科技樹研發費 vs 採購中心投入 ===");
+(async () => {
+  const { TECHS } = await import("@coidle/shared");
+  const { procureDiscount } = await import("@coidle/shared");
+  const tree = TECHS.reduce((a, x) => a + x.cost, 0);
+  const buyCost = spec.assets.find((a) => a.id === "buy")!.cost;
+  for (const n of [1, 2, 3, 4, 5, 6]) {
+    const saved = tree * procureDiscount(n);
+    console.log(`${n} 座：折 ${(procureDiscount(n) * 100).toFixed(1)}%，整棵科技樹省 ${(saved / 1e6).toFixed(0)}M，投入 ${((n * buyCost) / 1e6).toFixed(0)}M＋開辦，省/投入 ${(saved / (n * buyCost)).toFixed(2)}`);
+  }
+})();

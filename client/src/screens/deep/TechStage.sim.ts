@@ -1,6 +1,6 @@
 // 科技・電商支付動態場景的純邏輯（可測）：把事業狀態轉成場景輸入、排建築位置、算貨車與行人數量。
 // 場景本體（Pixi）在 TechStage.ts；這裡不碰 Pixi。
-import { TECH, fcOf, hubsOf, lockersOf, techOf, type GState } from "@coidle/shared";
+import { TECH, buysOf, fcOf, hubsOf, lockersOf, techOf, towersOf, wifiCoverOf, wifiOf, type GState } from "@coidle/shared";
 
 export const W = 360;
 export const H = 170;
@@ -9,6 +9,10 @@ export const GROUND_Y = 122;
 export const MAX_FC = 3;
 export const MAX_LOCKER = 3;
 export const MAX_HUB = 2;
+/** 7.3b／c：基地台、館內網路燈柱、採購中心最多各畫 6 個 */
+export const MAX_TOWER = 6;
+export const MAX_WIFI = 6;
+export const MAX_BUY = 6;
 export const FC_W = 52;
 export const LOCKER_W = 22;
 export const HUB_W = 40;
@@ -32,6 +36,14 @@ export interface StageInput {
   merchants: number;
   points: number;
   sec: number;
+  /** 基地台、館內網路節點、採購中心；訂閱戶占上限比例 0–1；被涵蓋的店數；分析等級；分析的量測值（正規化 0–1，最舊在前） */
+  towers: number;
+  wifi: number;
+  buys: number;
+  subFill: number;
+  covered: number;
+  ana: number;
+  anaBars: number[];
   /** 口碑 0–100 */
   rep: number;
   /** 最近 14 天的出貨單數與支付額（正規化到 0–1，最舊在前） */
@@ -60,6 +72,17 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
     merchants: hubsOf(v) > 0 ? Math.round((d.ext ?? 0) + (d.link ?? 0)) : 0,
     points: d.points ?? 0,
     sec: d.sec ?? 0,
+    towers: towersOf(v),
+    wifi: wifiOf(v),
+    buys: buysOf(v),
+    subFill: towersOf(v) > 0 ? Math.min(1, (d.subs ?? 0) / (towersOf(v) * TECH.subPerTower)) : 0,
+    covered: wifiCoverOf(wifiOf(v), d.link ?? 0),
+    ana: wifiOf(v) > 0 ? (d.ana ?? 0) : 0,
+    anaBars: (() => {
+      const a = (d.anaHist ?? []).map((x) => x.seen);
+      const m = Math.max(1, ...a);
+      return a.map((x) => x / m);
+    })(),
     rep: d.rep ?? 50,
     trend: hist.map((x) => ({ orders: x.orders / maxO, pay: x.pay / maxP })),
     event: eventPending,
@@ -89,7 +112,7 @@ export function layoutOf(inp: Pick<StageInput, "fc" | "lockers" | "hubs">): { sl
 }
 
 /** 行人與貨車數量（依資產與口碑；最多 12／3） */
-export function trafficOf(inp: Pick<StageInput, "fc" | "lockers" | "hubs" | "rep" | "load">): { people: number; vans: number } {
-  const n = inp.fc + inp.lockers + inp.hubs;
+export function trafficOf(inp: Pick<StageInput, "fc" | "lockers" | "hubs" | "rep" | "load"> & { wifi?: number }): { people: number; vans: number } {
+  const n = inp.fc + inp.lockers + inp.hubs + Math.min(6, inp.wifi ?? 0);
   return { people: Math.min(12, n === 0 ? 2 : Math.round(3 + n * 0.8 + inp.rep / 30)), vans: inp.fc === 0 ? 0 : Math.min(3, Math.max(1, Math.round(inp.load * inp.fc))) };
 }

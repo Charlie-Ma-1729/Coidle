@@ -1,6 +1,6 @@
 // 科技・電商支付（tech）的專屬畫面：街景動態場景＋電商與支付報表＋設施＋方案（點數、配送費、促銷、資安、開拓團隊）＋與商場的連動。
 // 規則見 shared/src/game/deep/techRules.ts；設計見 docs/venture-tech.md。
-import { SPECS, TECH, dayOfTick, dayWeather, ecSeason, fcOf, hubCapOf, hubsOf, lockerTrafficOf, lockersOf, techOf, timeInfo, userCapOf, type TechAssetId } from "@coidle/shared";
+import { SPECS, TECH, buysOf, dayOfTick, dayWeather, ecSeason, fcOf, hubCapOf, hubsOf, lockerTrafficOf, lockersOf, procureDiscount, rdCostMult, rdDiscount, techOf, timeInfo, towersOf, userCapOf, wifiCoverOf, wifiOf, wifiTrafficOf, ventureFx, type TechAssetId } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -8,7 +8,7 @@ import type { DeepSceneProps } from "./index";
 import { TechStageView } from "./TechStageView";
 import { snapshotOf } from "./TechStage.sim";
 
-const ASSET_IDS: TechAssetId[] = ["fc", "locker", "hub"];
+const ASSET_IDS: TechAssetId[] = ["fc", "locker", "hub", "tower", "wifi", "buy"];
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 export function TechScene({ s, v, vkey }: DeepSceneProps) {
@@ -22,7 +22,10 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
   const fc = fcOf(v);
   const lockers = lockersOf(v);
   const hubs = hubsOf(v);
-  const counts: Record<TechAssetId, number> = { fc, locker: lockers, hub: hubs };
+  const towers = towersOf(v);
+  const wifi = wifiOf(v);
+  const buys = buysOf(v);
+  const counts: Record<TechAssetId, number> = { fc, locker: lockers, hub: hubs, tower: towers, wifi, buy: buys };
   const m = v.last?.m ?? {};
   const rep = Math.round(d.rep ?? 50);
   const users = Math.round(d.users ?? 0);
@@ -94,7 +97,7 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
-      <Card title="🏭 設施" right={<Chip tone="dim">{`${fc} 中心・${lockers} 櫃・${hubs} 支付`}</Chip>}>
+      <Card title="🏭 設施" right={<Chip tone="dim">{`${fc} 中心・${lockers} 櫃・${hubs} 支付・${towers} 基地台・${wifi} 網路・${buys} 採購`}</Chip>}>
         <div class="stack">
           {ASSET_IDS.map((id) => {
             const a = spec.assets.find((x) => x.id === id)!;
@@ -147,6 +150,44 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      <Card title="📡 通信與大數據" right={<Chip tone="dim">{`訂閱戶 ${Math.round(d.subs ?? 0).toLocaleString()}／${(towers * TECH.subPerTower).toLocaleString()}`}</Chip>}>
+        <div class="stack">
+          <div class="kv-grid">
+            <div>
+              <small class="dim">被館內網路涵蓋的店</small>
+              <b>
+                {wifiCoverOf(wifi, link)}／{link} 間
+              </b>
+            </div>
+            <div>
+              <small class="dim">每戶每日</small>
+              <b>{money(TECH.arpu)}（付出 {pct(TECH.carrierShare)}）</b>
+            </div>
+          </div>
+          <div class="stack">
+            <b class="small">📊 大數據客流分析（只量測已發生的客流，有誤差；要有館內網路）</b>
+            {tiers(wifi > 0 ? (d.ana ?? 0) : 0, "setAna", ["關閉", `基本：${money(TECH.anaDay[1]!)}／日，誤差 ±${TECH.anaErr[1]! * 100}%`, `進階：${money(TECH.anaDay[2]!)}／日，誤差 ±${TECH.anaErr[2]! * 100}%`], "已調整分析等級")}
+            {wifi > 0 && (d.ana ?? 0) > 0 ? (
+              <p class="small dim">
+                最近量測（來客組數，±{(TECH.anaErr[d.ana ?? 0]! * 100).toFixed(0)}%）：{(d.anaHist ?? []).map((x) => x.seen.toLocaleString()).join("、") || "還沒有資料（隔天結算後出現）"}。這是過去的客流，不是預測；分析費用向被涵蓋的店收報告費，進階版另讓館內網路的站前客流 ×{TECH.anaTrafficMult[2]}。
+              </p>
+            ) : null}
+          </div>
+        </div>
+      </Card>
+      <Card title="🧩 採購折扣（半導體・機器人）" right={<Chip tone="dim">{`${buys} 座採購中心`}</Chip>}>
+        <div class="stack">
+          {(() => {
+            const saving = 1 - ventureFx(s).purchaseMult;
+            const eff = rdDiscount(buys, saving);
+            return (
+              <p class="small dim">
+                商場「工坊」的科技研發費現在打 {((1 - rdCostMult(s)) * 100).toFixed(1)}% 折（採購中心帳面 {(procureDiscount(buys) * 100).toFixed(1)}%、實際 {(eff * 100).toFixed(1)}%）。折扣遞減、上限 {Math.round(TECH.buyCap * 100)}%，並和物流採購折扣（目前 {(saving * 100).toFixed(1)}%）共用這個上限，只給自己集團的商場。研發費是一次性的支出，不要為了折扣而多蓋。
+              </p>
+            );
+          })()}
+        </div>
+      </Card>
       <Card title="🏬 與商場的連動" right={<Chip tone="dim">{`商場 ${link} 間店・取貨櫃站 ${lockers} 座`}</Chip>}>
         <div class="stack">
           <p class="small dim">
@@ -155,7 +196,7 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
             ③ 支付：商場自己的店算免費加盟（現在 {link} 間），不用開拓團隊就有基本支付額。
             ④ 取貨比例越高配送越便宜（宅配每單 ¥{TECH.shipCost}、取貨 ¥{TECH.pickCost}）。
           </p>
-          <p class="small dim">7.3b 的通信基地台與大數據客流分析、7.3c 的採購折扣之後會長在這個事業上；點數互通預留給階段 8.1，現在還沒啟用。</p>
+          <p class="small dim">⑤ 館內網路：站前客流 +{(wifiTrafficOf(wifi, wifi > 0 ? (d.ana ?? 0) : 0) * 100).toFixed(1)}%（每個 +{(TECH.wifiTraffic * 100).toFixed(1)}%、最多 +{(TECH.wifiTrafficCap * 100).toFixed(1)}%，進階分析更好；和取貨櫃站合併後仍夾在 +4%）。⑥ 採購中心：商場工坊的研發費折扣（見上）。點數互通預留給階段 8.1，現在還沒啟用。</p>
         </div>
       </Card>
     </>
