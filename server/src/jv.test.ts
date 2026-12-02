@@ -69,6 +69,27 @@ async function started(opts: Parameters<typeof pair>[0] = {}) {
   return { ...t, d, done, key, before };
 }
 
+describe("合資：後來的事業種類（藥妝、科技、外食、不動產）", () => {
+  for (const kind of ["pharma", "tech", "food", "estate"]) {
+    it(`${kind}：出資守恆、現金鎖、清算夥伴只拿自己的比例`, async () => {
+      const t = await pair({ treasuryA: 80_000_000_000, treasuryB: 80_000_000_000 });
+      const cost = ALL_VENTURE_BY_KIND[kind]!.cost;
+      const total = cost * 4;
+      const before = { a: tre(t.a, t.m1), b: tre(t.a, t.m2) };
+      const d = t.a.service.jv.propose(t.m1, `m:${t.m2}`, kind, 30, total);
+      const done = t.a.service.jv.respond(t.m2, d.id, true);
+      const v = ventOf(t.a, t.m1, done.ventureKey!);
+      const spent = before.a - tre(t.a, t.m1) + (before.b - tre(t.a, t.m2));
+      expect(spent).toBe((v.cash ?? 0) + cost);
+      expect(v.jv).toMatchObject({ partner: t.m2, share: 0.3 });
+      // 現金鎖：事業現金不能轉出
+      const s = structuredClone(t.a.service.sync(t.m1));
+      const r = applyCommand(s, { type: "groupTransfer", from: done.ventureKey!, to: "mall", amount: 1_000_000 });
+      expect(r.ok).toBe(false);
+    });
+  }
+});
+
 describe("合資：出資", () => {
   it("雙方集團庫減少的總額 ＝ 事業現金 ＋ 開辦費；比例與記錄正確", async () => {
     const t = await started();

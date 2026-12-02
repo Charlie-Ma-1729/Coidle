@@ -1,6 +1,6 @@
 // food（外食・食品）的深度模擬：蓋工廠／通路櫃位、在車站前開外食分店、把工坊作品做成自有品牌（稀有度消耗與恢復）、生產／品管／行銷方案；每日結算。
 // 規則在 shared/src/game/deep/foodRules.ts。錢一律走 wallet（和 ventureOps 同樣的記帳）。
-import { FOOD, foodIngOf, foodOf, groupOfCategory, initFood, foodDay, outletCostOf, specOfKey, startRarity, stationById, type GCtx, type GDay, type GState, type MallState, type FoodAssetId, type CategoryId } from "@coidle/shared";
+import { FOOD, vScale, foodIngOf, foodOf, groupOfCategory, initFood, foodDay, outletCostOf, specOfKey, startRarity, stationById, type GCtx, type GDay, type GState, type MallState, type FoodAssetId, type CategoryId } from "@coidle/shared";
 import { credit, walletOf } from "../wallet";
 import type { DeepSim } from "./index";
 
@@ -127,6 +127,47 @@ function restoreBrand(s: MallState, v: GState, dishId: unknown): Err {
   return null;
 }
 
+function signContract(s: MallState, v: GState, chain: unknown, day: number): Err {
+  const d = foodOf(v);
+  const ch = FOOD.channels[String(chain)];
+  if (!ch) return "沒有這種通路";
+  const list = (d.contracts ??= []).filter((x) => x.end > day);
+  d.contracts = list;
+  if (list.some((x) => x.chain === String(chain))) return "這個通路已經簽約了";
+  if (list.length >= FOOD.maxContracts) return `外部通路合約最多同時 ${FOOD.maxContracts} 份`;
+  const brands = d.brands ?? [];
+  if (brands.length === 0) return "要先有自有品牌";
+  if ((v.assets.plant ?? 0) <= 0) return "要先蓋食品工廠";
+  if ((d.aw ?? 0) < ch.minAw) return `知名度要到 ${ch.minAw} 以上（現在 ${Math.round(d.aw ?? 0)}）`;
+  const avgR = brands.reduce((a, b) => a + b.rarity, 0) / brands.length;
+  if (avgR < ch.minRarity) return `品牌平均稀有度要到 ${ch.minRarity} 以上（現在 ${Math.round(avgR)}）`;
+  if (ch.needCold && (d.synCold ?? 0) <= 0) return "宅配要冷鏈：集團要有物流事業的冷鏈倉庫";
+  const fee = vScale(ch.fee);
+  if (walletOf(s, v) < fee) return `資金不足（簽約金 ${money(fee)}）`;
+  credit(s, v, -fee);
+  s.today.fixed += fee;
+  v.profit -= fee;
+  list.push({ chain: String(chain), end: day + ch.term });
+  return null;
+}
+
+function cancelContract(s: MallState, v: GState, chain: unknown, day: number): Err {
+  const d = foodOf(v);
+  const list = (d.contracts ??= []);
+  const i = list.findIndex((x) => x.chain === String(chain));
+  if (i < 0) return "沒有這份合約";
+  const ch = FOOD.channels[String(chain)];
+  const fee = ch ? vScale(ch.fee) : 0; // 提前解約：賠一筆簽約金，口碑也受影響
+  if (walletOf(s, v) < fee) return `資金不足（違約金 ${money(fee)}）`;
+  credit(s, v, -fee);
+  s.today.fixed += fee;
+  v.profit -= fee;
+  d.rep = Math.max(0, (d.rep ?? 50) - FOOD.contractRepHit);
+  list.splice(i, 1);
+  void day;
+  return null;
+}
+
 export const foodSim: DeepSim = {
   init(s, v) {
     v.deep ??= {};
@@ -153,6 +194,10 @@ export const foodSim: DeepSim = {
         return openOutlet(s, v, key, args.station, day);
       case "closeOutlet":
         return closeOutlet(s, v, key, args.station);
+      case "signContract":
+        return signContract(s, v, args.chain, day);
+      case "cancelContract":
+        return cancelContract(s, v, args.chain, day);
       case "launchBrand":
         return launchBrand(s, v, args.dish);
       case "retireBrand": {

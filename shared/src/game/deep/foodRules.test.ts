@@ -89,6 +89,44 @@ describe("外食・食品：外食連鎖", () => {
   });
 });
 
+describe("外食・食品：外部通路合約", () => {
+  const day = D0;
+  const withC = (chains: string[], assets: Record<string, number> = { plant: 2, shelf: 1 }) =>
+    mk(assets, { brands: [brand()], aw: 90, rep: 80, outlets: assets.outlet ? outletsAt(assets.outlet) : [], contracts: chains.map((chain) => ({ chain, end: day + 60 })) });
+  it("簽約的通路優先於櫃位拿貨並帶來營收；到期自動移除", () => {
+    const base = foodDay(withC([]), ctx(day));
+    const withCvs = foodDay(withC(["cvs"]), ctx(day));
+    expect(withCvs.m.produced).toBeGreaterThan(base.m.produced!);
+    expect(withCvs.revenue).toBeGreaterThan(base.revenue);
+    const v = withC(["cvs"]);
+    foodDay(v, ctx(day + 61));
+    expect(foodOf(v).contracts).toHaveLength(0);
+  });
+  it("品牌稀有度低於通路門檻（海外通路 ≥60）：暫停收貨，沒有收入也不賠違約金", () => {
+    const v = withC(["export"]);
+    foodOf(v).brands![0]!.rarity = 30;
+    foodDay(v, ctx(day));
+    expect(foodOf(v).toContracts).toBe(0);
+    expect(foodOf(v).contractFill).toBe(1);
+    const w = withC(["export"]);
+    foodOf(w).brands![0]!.rarity = 90;
+    foodDay(w, ctx(day));
+    expect(foodOf(w).toContracts).toBeGreaterThan(0);
+  });
+  it("產能不夠時合約缺貨：賠違約金、口碑下降、滿足率 < 1", () => {
+    const a = withC(["cvs", "export", "ec"], { plant: 1, shelf: 0, outlet: 6 });
+    const out = foodDay(a, ctx(day));
+    expect(foodOf(a).contractFill).toBeLessThan(1);
+    const noC = foodDay(withC([], { plant: 1, shelf: 0, outlet: 6 }), ctx(day));
+    expect(out.cost).toBeGreaterThan(noC.cost);
+    const b = withC(["cvs", "export", "ec"], { plant: 1, shelf: 0, outlet: 6 });
+    for (let i = 0; i < 30; i++) foodDay(b, ctx(day + i));
+    const c = withC([], { plant: 1, shelf: 0, outlet: 6 });
+    for (let i = 0; i < 30; i++) foodDay(c, ctx(day + i));
+    expect(foodOf(b).rep!).toBeLessThan(foodOf(c).rep!);
+  });
+});
+
 describe("外食・食品：商場供貨、召回與行情", () => {
   it("供貨給自家商場：有品牌且商場有食品店才打折；折扣金額由事業負擔 70% 並在每日結算入成本、歸零", () => {
     expect(foodSupplyMult(undefined, true)).toBe(1);

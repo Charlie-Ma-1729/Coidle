@@ -8,6 +8,8 @@ export const FOOD_DEEP: DeepModule = {
     sell: { label: "收掉（退回部分成本）", scope: "fin" },
     openOutlet: { label: "在車站前開外食分店", scope: "fin" },
     closeOutlet: { label: "關閉外食分店", scope: "fin" },
+    signContract: { label: "簽外部通路合約", scope: "fin" },
+    cancelContract: { label: "提前解約（賠違約金）", scope: "fin" },
     launchBrand: { label: "把工坊作品做成自有品牌" },
     retireBrand: { label: "停掉一個自有品牌" },
     restoreBrand: { label: "工坊再研發後恢復稀有度" },

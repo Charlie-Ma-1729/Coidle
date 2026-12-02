@@ -68,6 +68,15 @@ export const FOOD = {
   diluteMin: 0.6,
   tierFlow: { xl: 1.3, l: 1.1, m: 0.9, s: 0.7 } as Record<Station["tier"], number>,
   typeFlow: { shop: 1.1, tour: 1.08, retro: 1.1, biz: 1.04, res: 1.0, campus: 0.98, air: 1.0 } as Record<Station["type"], number>,
+  /** 外部通路合約（便利商店供貨／電商宅配／海外與機場通路）：一天固定要的份數、單價倍率（相對批發基準價）、簽約條件（知名度、品牌平均稀有度、冷鏈倉庫）、簽約金（vScale）、期限（天）。供貨不足要賠違約金（缺的份數 × 基準價 × penalty）且口碑降 */
+  channels: {
+    cvs: { name: "便利商店供貨", icon: "🏪", units: 700, price: 0.82, minAw: 45, minRarity: 0, needCold: false, fee: 2_500_000, term: 90 },
+    ec: { name: "電商宅配", icon: "📦", units: 400, price: 0.95, minAw: 35, minRarity: 0, needCold: true, fee: 1_800_000, term: 90 },
+    export: { name: "海外與機場通路", icon: "✈️", units: 250, price: 1.25, minAw: 70, minRarity: 60, needCold: false, fee: 4_000_000, term: 120 },
+  } as Record<string, { name: string; icon: string; units: number; price: number; minAw: number; minRarity: number; needCold: boolean; fee: number; term: number }>,
+  maxContracts: 2,
+  contractPenalty: 0.35,
+  contractRepHit: 3,
   /** 口碑（0–100）：每天往目標靠近的速度；需求倍率 ×(0.85＋0.3×口碑/100) */
   repStep: 2,
   /** 價格需求彈性 */
@@ -109,6 +118,8 @@ export interface FoodOutlet {
 export interface FoodDeep {
   brands?: FoodBrand[];
   outlets?: FoodOutlet[];
+  /** 外部通路合約（chain＝FOOD.channels 的 key；end＝到期的遊戲日序）。舊存檔沒有 */
+  contracts?: { chain: string; end: number }[];
   /** 生產強度 0–2、品管 0–2、行銷 0–2 */
   run?: 0 | 1 | 2;
   qa?: 0 | 1 | 2;
@@ -126,6 +137,9 @@ export interface FoodDeep {
   produced?: number;
   toOutlets?: number;
   toShelf?: number;
+  /** 外部通路合約：昨天供出的份數與滿足率 */
+  toContracts?: number;
+  contractFill?: number;
   toHotel?: number;
   outletRev?: number;
   fill?: number;
@@ -215,12 +229,20 @@ export function foodDay(v: GState, c: GCtx): FoodDayOut {
   const nO = nB > 0 ? outlets.length : 0;
   const needOut = nO * FOOD.outletUnits;
   const shelfD = nB > 0 ? shelves * FOOD.shelfDemand * awMult * repM * priceM * (1 + 0.35 * yearend + 0.15 * holiday) * season : 0;
+  const contracts = (d.contracts ??= []).filter((x) => x.end > c.day && FOOD.channels[x.chain]);
+  if (contracts.length !== d.contracts!.length) d.contracts = contracts;
+  // 品牌平均稀有度掉到合約門檻以下：通路暫停收貨（沒有需求也沒有違約金），回到門檻就恢復
+  const avgRar = nB > 0 ? brands.reduce((a, b) => a + b.rarity, 0) / nB : 0;
+  const live = contracts.filter((x) => avgRar >= FOOD.channels[x.chain]!.minRarity);
+  const conD = nB > 0 ? live.reduce((a, x) => a + FOOD.channels[x.chain]!.units * season, 0) : 0;
   const hotelD = nB > 0 && (d.synRooms ?? 0) > 0 ? FOOD.hotelDemand * repM * priceM * season : 0;
   const cap = plants * FOOD.plantCap * FOOD.runMult[run]!;
-  const produced = nB > 0 ? Math.min(cap, needOut + shelfD + hotelD) : 0;
+  const produced = nB > 0 ? Math.min(cap, needOut + conD + shelfD + hotelD) : 0;
   const toOutlets = Math.min(produced, needOut);
-  const toShelf = Math.min(produced - toOutlets, shelfD);
-  const toHotel = Math.min(produced - toOutlets - toShelf, hotelD);
+  const toCon = Math.min(produced - toOutlets, conD);
+  const toShelf = Math.min(produced - toOutlets - toCon, shelfD);
+  const toHotel = Math.min(produced - toOutlets - toCon - toShelf, hotelD);
+  const conFill = conD > 0 ? toCon / conD : 1;
   const fill = needOut > 0 ? toOutlets / needOut : 1;
 
   // ───── 外食分店 ─────
@@ -242,7 +264,10 @@ export function foodDay(v: GState, c: GCtx): FoodDayOut {
 
   // ───── 營收與成本 ─────
   const unitPrice = FOOD.unitPrice * worth * p;
-  const chanRevRaw = toShelf * unitPrice + toHotel * unitPrice * FOOD.hotelPrice;
+  const conAvg = conD > 0 ? live.reduce((a, x) => a + FOOD.channels[x.chain]!.units * FOOD.channels[x.chain]!.price, 0) / live.reduce((a, x) => a + FOOD.channels[x.chain]!.units, 0) : 0;
+  const conRevRaw = toCon * FOOD.unitPrice * worth * conAvg;
+  const conPenaltyRaw = (conD - toCon) * FOOD.unitPrice * FOOD.contractPenalty;
+  const chanRevRaw = toShelf * unitPrice + toHotel * unitPrice * FOOD.hotelPrice + conRevRaw;
   const ing = ingIndex(c.day) * (d.ingSite ?? 1);
   const unitCost = FOOD.unitIng * ing * FOOD.runCost[run]!;
   const active: string[] = [];
@@ -255,7 +280,7 @@ export function foodDay(v: GState, c: GCtx): FoodDayOut {
   d.supplySaved = 0;
   const anyAsset = plants + shelves + outlets.length > 0;
   const fixed = anyAsset ? FOOD.fixedDay + plants * FOOD.plantDay + shelves * FOOD.shelfDay + vScale(rentRaw) + FOOD.qaDay[qa]! + FOOD.mktDay[mkt]! : 0;
-  const cost = fixed + vScale(varRaw) + supplyCost + multiLineFee(active, grossS);
+  const cost = fixed + vScale(varRaw) + supplyCost + vScale(conPenaltyRaw) + multiLineFee(active, grossS);
 
   // ───── 狀態更新 ─────
   if (nB > 0 && produced > 0) {
@@ -266,15 +291,17 @@ export function foodDay(v: GState, c: GCtx): FoodDayOut {
       b.made += unitsB;
     }
   }
-  const sold = toShelf + toHotel + toOutlets;
+  const sold = toShelf + toHotel + toOutlets + toCon;
   const mallShops = nB > 0 ? d.link ?? 0 : 0;
   const gain = (FOOD.awGain * sold) / FOOD.awUnits + FOOD.mktGain[mkt]! + FOOD.awMall * mallShops;
   d.aw = Math.max(0, Math.min(100, aw + gain * ((d.synAds ?? 0) > 0 ? FOOD.synAds : 1) - aw * FOOD.awDecay));
-  const target = Math.max(0, Math.min(100, 55 + 35 * (fill - 0.8) + FOOD.qaRep[qa]! + (avgQ - 60) * 0.25));
+  const target = Math.max(0, Math.min(100, 55 + 35 * (fill - 0.8) + FOOD.qaRep[qa]! + (avgQ - 60) * 0.25 - (conFill < 0.9 ? FOOD.contractRepHit : 0)));
   d.rep = Math.max(0, Math.min(100, rep + Math.max(-FOOD.repStep, Math.min(FOOD.repStep, (nB > 0 ? target : 50) - rep))));
   d.produced = produced;
   d.toOutlets = toOutlets;
   d.toShelf = toShelf;
+  d.toContracts = toCon;
+  d.contractFill = conFill;
   d.toHotel = toHotel;
   d.outletRev = vScale(outRevRaw);
   d.fill = fill;

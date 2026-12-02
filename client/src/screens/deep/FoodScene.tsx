@@ -1,7 +1,7 @@
 // 外食・食品（food）的專屬畫面：街景動態場景＋營運報表＋設施＋自有品牌（稀有度）＋外食分店（依車站）＋方案＋與商場／其他事業的連動。
 // 規則見 shared/src/game/deep/foodRules.ts；設計見 docs/venture-food.md。
 import { useState } from "preact/hooks";
-import { FOOD, SPECS, foodNews, STATIONS, dayOfTick, dayWeather, foodOf, foodSeason, ingIndex, outletCostOf, outletsOf, plantsOf, rarityTierName, recallScore, shelvesOf, stationById, timeInfo } from "@coidle/shared";
+import { FOOD, SPECS, vScale, foodNews, STATIONS, dayOfTick, dayWeather, foodOf, foodSeason, ingIndex, outletCostOf, outletsOf, plantsOf, rarityTierName, recallScore, shelvesOf, stationById, timeInfo } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -199,6 +199,38 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           {brands.length === 0 ? <p class="small dim">要先有一個自有品牌才能開外食分店。</p> : null}
           <p class="small dim">
             分店越多，每間的客流被稀釋（每多一間 −{(FOOD.dilute * 100).toFixed(1)}%，最低 ×{FOOD.diluteMin}）；開幕後有 {FOOD.rampDays} 天爬坡期；大站客多但開辦費與地租高。工廠產能不夠時，分店掛「售完」，營收跟著掉。
+          </p>
+        </div>
+      </Card>
+      <Card title="🚚 外部通路合約" right={<Chip tone="dim">{`${(d.contracts ?? []).filter((x) => x.end > today).length}／${FOOD.maxContracts} 份`}</Chip>}>
+        <div class="stack">
+          {Object.entries(FOOD.channels).map(([id, ch]) => {
+            const c = (d.contracts ?? []).find((x) => x.chain === id && x.end > today);
+            return (
+              <div key={id} class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
+                <span class="small">
+                  <b>
+                    {ch.icon} {ch.name}
+                  </b>
+                  　每天 {ch.units} 份、單價 ×{ch.price}、條件：知名度 ≥{ch.minAw}
+                  {ch.minRarity > 0 ? `、稀有度 ≥${ch.minRarity}` : ""}
+                  {ch.needCold ? "、要有冷鏈倉庫" : ""}
+                  {c ? `　（剩 ${c.end - today} 天）` : ""}
+                </span>
+                {c ? (
+                  <Btn small kind="ghost" onClick={() => act("cancelContract", { chain: id }, "已解約")}>
+                    提前解約（賠 {money(vScale(ch.fee))}）
+                  </Btn>
+                ) : (
+                  <Btn small kind="primary" onClick={() => act("signContract", { chain: id }, `已簽下「${ch.name}」`)}>
+                    簽約（簽約金 {money(vScale(ch.fee))}、{ch.term} 天）
+                  </Btn>
+                )}
+              </div>
+            );
+          })}
+          <p class="small dim">
+            合約要的份數優先於超市櫃位、排在外食分店之後；供貨不足時缺的份數要賠違約金（基準價的 {Math.round(FOOD.contractPenalty * 100)}%）、口碑下降。昨天供出 {Math.round(d.toContracts ?? 0).toLocaleString()} 份（滿足率 {pct(d.contractFill ?? 1)}）。品牌平均稀有度低於通路的門檻時，該通路暫停收貨（不賠錢、也沒有收入），補回稀有度就恢復。到期自動結束，可以續簽。
           </p>
         </div>
       </Card>

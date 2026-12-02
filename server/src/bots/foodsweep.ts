@@ -2,7 +2,7 @@
 // 用法：npx tsx --tsconfig tsconfig.json server/src/bots/foodsweep.ts
 // 看：(1) 規模單調上升、起步回收天數；(2) 一座工廠專供一個品牌約 30 天掉一級稀有度；(3) 把最好的配方做到爛（高產量單一品牌）不是最優，分攤到多個品牌較好；
 //     (4) 展店不是越多越好（稀釋、供貨跟不上、口碑）；(5) 品管、加班、價格。sweep 直接呼叫每日函式，要自己乘 ventureRevMult（別雙重乘）。
-import { FOOD, FOOD_SPEC, SPECS, STATIONS, foodDay, foodOf, outletCostOf, startRarity, ventureRevMult, type FoodBrand, type GState } from "@coidle/shared";
+import { FOOD, FOOD_SPEC, vScale, SPECS, STATIONS, foodDay, foodOf, outletCostOf, startRarity, ventureRevMult, type FoodBrand, type GState } from "@coidle/shared";
 
 const START = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
 const DAYS = 1080;
@@ -22,6 +22,9 @@ interface Plan {
   price?: number;
   link?: number;
   rooms?: number;
+  /** 外部通路合約（到期自動續簽、每次付簽約金；cold＝有冷鏈倉庫） */
+  contracts?: string[];
+  cold?: number;
 }
 
 function run(p: Plan) {
@@ -41,6 +44,8 @@ function run(p: Plan) {
   d.aw = 15;
   d.link = p.link ?? 6;
   d.synRooms = p.rooms ?? 0;
+  d.synCold = p.cold ?? 0;
+  const ends: Record<string, number> = {};
   d.hist = [];
   const years = [0, 0, 0];
   let cum = -invest;
@@ -50,6 +55,13 @@ function run(p: Plan) {
   let rarEnd = 0;
   let fill = 0;
   for (let i = 0; i < DAYS; i++) {
+    for (const chn of p.contracts ?? []) {
+      if ((ends[chn] ?? -1) <= START + i) {
+        ends[chn] = START + i + FOOD.channels[chn]!.term;
+        cum -= vScale(FOOD.channels[chn]!.fee);
+      }
+    }
+    d.contracts = (p.contracts ?? []).map((chain) => ({ chain, end: ends[chain]! }));
     const r = foodDay(v, { day: START + i, shops: 20, level: 8, groups: 5000, railStations: {} });
     const net = r.revenue * ventureRevMult("food") - r.cost;
     years[Math.floor(i / 360)]! += net;
@@ -102,3 +114,11 @@ for (const price of [0.85, 1, 1.1, 1.2, 1.35]) show({ ...base, name: `價格 ×$
 show({ ...base, name: "有旅館供貨（客房）", rooms: 20 });
 show({ ...base, name: "商場 0 間食品店", link: 0 });
 show({ ...base, name: "商場 20 間食品店", link: 20 });
+
+console.log("\n=== 外部通路合約（3 工廠＋3 櫃位＋4 中站分店；到期續簽；知名度要夠才簽得到，這裡直接視為有）===");
+show({ ...base, name: "無合約" });
+show({ ...base, name: "便利商店", contracts: ["cvs"] });
+show({ ...base, name: "便利商店＋海外（稀有度會被掏空）", contracts: ["cvs", "export"] });
+show({ ...base, name: "電商宅配（冷鏈）", contracts: ["ec"], cold: 1 });
+show({ ...base, plants: 2, name: "2 工廠＋便利商店（產能吃緊，違約金）", contracts: ["cvs"] });
+show({ ...base, plants: 6, name: "6 工廠＋便利商店＋電商", contracts: ["cvs", "ec"], cold: 1 });

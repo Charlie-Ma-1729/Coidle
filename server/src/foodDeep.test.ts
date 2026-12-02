@@ -127,6 +127,33 @@ describe("外食・食品：設施、品牌與分店", () => {
   });
 });
 
+describe("外食・食品：外部通路合約", () => {
+  it("簽約條件（知名度、稀有度、冷鏈）、簽約金、上限、解約賠款；錢只走事業錢包", () => {
+    let s = base();
+    expect(fails(s, actCmd("signContract", { chain: "cvs" }))).toMatch(/品牌/);
+    s = act(s, "launchBrand", { dish: "a" });
+    expect(fails(s, actCmd("signContract", { chain: "cvs" }))).toMatch(/工廠/);
+    s = act(s, "build", { asset: "plant", n: 2 });
+    expect(fails(s, actCmd("signContract", { chain: "cvs" }))).toMatch(/知名度/);
+    foodOf(v(s)).aw = 90;
+    expect(fails(s, actCmd("signContract", { chain: "ec" }))).toMatch(/冷鏈/);
+    expect(fails(s, actCmd("signContract", { chain: "nope" }))).toMatch(/沒有這種通路/);
+    const c0 = v(s).cash!;
+    s = act(s, "signContract", { chain: "cvs" });
+    expect(c0 - v(s).cash!).toBeGreaterThan(0);
+    expect(fails(s, actCmd("signContract", { chain: "cvs" }))).toMatch(/已經簽約/);
+    foodOf(v(s)).brands![0]!.rarity = 90;
+    s = act(s, "signContract", { chain: "export" });
+    foodOf(v(s)).aw = 90;
+    expect(foodOf(v(s)).contracts).toHaveLength(2);
+    expect(fails(s, actCmd("signContract", { chain: "ec" }))).toMatch(/最多|冷鏈/);
+    const c1 = v(s).cash!;
+    s = act(s, "cancelContract", { chain: "cvs" });
+    expect(v(s).cash!).toBeLessThan(c1);
+    expect(foodOf(v(s)).contracts).toHaveLength(1);
+  });
+});
+
 describe("外食・食品：每日", () => {
   it("跑 120 天：現金變化＝利潤變化（收支只走事業自己的錢包）；有產量", () => {
     let s = base();
