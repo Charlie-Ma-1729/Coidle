@@ -109,6 +109,12 @@ export class HoldingRepo {
   groupsOfMall(mallId: number): { group_id: number; shares: number }[] {
     return this.db.prepare("SELECT group_id, shares FROM hgroup_malls WHERE mall_id = ? AND shares > 0 ORDER BY shares DESC, group_id").all(mallId) as { group_id: number; shares: number }[];
   }
+  mallsFounded(groupId: number): number {
+    return (this.db.prepare("SELECT malls_founded AS n FROM hgroups WHERE id = ?").get(groupId) as { n: number } | undefined)?.n ?? 0;
+  }
+  bumpMallsFounded(groupId: number): void {
+    this.db.prepare("UPDATE hgroups SET malls_founded = malls_founded + 1 WHERE id = ?").run(groupId);
+  }
   addMallShares(groupId: number, mallId: number, shares: number): void {
     this.db.prepare("INSERT INTO hgroup_malls (group_id, mall_id, shares) VALUES (?, ?, ?) ON CONFLICT(group_id, mall_id) DO UPDATE SET shares = shares + excluded.shares").run(groupId, mallId, shares);
   }

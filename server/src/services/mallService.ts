@@ -937,14 +937,17 @@ export class MallService {
   }
 
   // ── 建立／加入
-  createMall(userId: number, name: string, inviteCodeOverride?: string, opts: { bare?: boolean } = {}): { mallId: number; inviteCode: string } {
+  createMall(userId: number, name: string, inviteCodeOverride?: string, opts: { bare?: boolean; byGroup?: boolean } = {}): { mallId: number; inviteCode: string } {
     const seed = randomInt(1, 2 ** 31);
     const code = inviteCodeOverride ?? newInviteCode();
     const nowMs = this.now();
     const mallId = this.repo.createMall(name, code, seed, nowMs);
     this.repo.addMember(mallId, userId, "gm", true, nowMs);
-    this.repo.setAllShares(mallId, userId, INITIAL_SHARES); // 創辦人起初持有全部股份
-    this.repo.bumpFounded(userId);
+    // 集團開的商場：股份歸集團（呼叫端記），不算這個人自己開過的座數
+    if (!opts.byGroup) {
+      this.repo.setAllShares(mallId, userId, INITIAL_SHARES); // 創辦人起初持有全部股份
+      this.repo.bumpFounded(userId);
+    }
     const state = createInitialState(seed, this.repo.serverTick(nowMs), nowMs, opts);
     state.clock.speed = DEFAULT_CATCHUP_SPEED; // 落後時自動全速追趕；已追上就是 1×
     state.clock.lag = 0;
@@ -976,6 +979,34 @@ export class MallService {
     s.clock.pauseOnEvents = false;
     this.cache.set(id, s);
     this.persist(id, s);
+  }
+
+  /**
+   * 集團用集團庫開新商場（docs/group-holding.md 第 5 節）：掌權者決定；開出來是空商場、現金 FOUNDING_COST，集團持股 100%。
+   * 費用按這個集團開過第幾座算（foundingFee，沒有免費的那座：集團庫的錢換成商場現金，不憑空生錢），超過的部分是規費。
+   */
+  openGroupMall(groupId: number, userId: number, name: string, station?: string): { mallId: number } {
+    if (!GROUP_HOLDING.enabled) throw new ServiceError(403, "集團控股公司還沒有開放");
+    const hq = this.repo.hqOfGroup(groupId);
+    if (hq === null) throw new ServiceError(404, "找不到集團本部");
+    if (this.holding.controllerOf(groupId) !== userId) throw new ServiceError(403, "只有集團掌權者可以做這件事");
+    const why = this.equityBlockerOf(userId);
+    if (why) throw new ServiceError(403, why);
+    this.siteAssertOpen(station);
+    const fee = foundingFee(this.holding.db.mallsFounded(groupId) + 1);
+    const cash = this.sync(hq).group?.treasury ?? 0;
+    if (cash < fee) throw new ServiceError(402, `集團庫不夠：開這座要 ${fee.toLocaleString()}，目前有 ${Math.floor(cash).toLocaleString()}`);
+    const { mallId } = this.createMall(userId, name, undefined, { bare: true, byGroup: true });
+    this.repo.tx(() => {
+      this.addGroupTreasury(groupId, -fee);
+      this.holding.db.addMallShares(groupId, mallId, INITIAL_SHARES);
+      this.holding.db.bumpMallsFounded(groupId);
+    });
+    this.holding.syncMembers(groupId);
+    if (station && SITE_FEATURE.enabled) this.chooseSite(mallId, userId, station);
+    // 本部立刻重算並推給在線上的股東（不等下一個 tick）
+    this.mutate(hq, (s) => void Object.assign(s, this.refreshHq(s)));
+    return { mallId };
   }
 
   /** 掌權者選總部所在縣 */
@@ -1052,6 +1083,7 @@ export class MallService {
       .map((x) => this.load(x.mall_id));
     const next = structuredClone(s);
     next.hq = { ...s.hq!, groupId: gid, malls: malls.length };
+    next.hq.openNo = this.holding.db.mallsFounded(gid) + 1;
     next.hq.list = this.holding.db
       .mallsOfGroup(gid)
       .filter((x) => x.shares * 2 > this.outstanding(x.mall_id))

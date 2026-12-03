@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { GROUP_HOLDING, HOLDING, IPO, STARTER_QUESTS, STATIONS, WORLD_EPOCH_MS, hqRent, type MallState } from "@coidle/shared";
+import { FOUNDING_COST, GROUP_HOLDING, foundingFee, HOLDING, IPO, STARTER_QUESTS, STATIONS, WORLD_EPOCH_MS, hqRent, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -170,5 +170,30 @@ describe("集團本部", () => {
     expect(() => a.service.adminMakeSandbox(uid, A)).toThrow(/不能轉成測試商場/);
     expect(() => a.service.adminDeleteUser(uid)).toThrow(/集團股份/);
     expect(a.service.holding.groupsOfUser(uid).length).toBe(1);
+  });
+
+  it("用集團庫開新商場：空商場、集團持股 100%、費用遞增，不佔個人開辦座數；非掌權者或庫不夠就整筆不動", async () => {
+    const { a, uid, gid, hq } = await world();
+    expect(() => a.service.openGroupMall(gid, uid, "二號店")).toThrow(/集團庫不夠|車站/);
+    a.service.holding.requestCapital(gid, uid, 3_000_000_000);
+    const before = a.service.holding.view(gid, uid).cash;
+    const personal = a.repo.mallsFounded(uid);
+    const station = STATIONS[0]!.id;
+    expect(() => a.service.openGroupMall(gid, uid + 999, "別人", station)).toThrow(/掌權者/);
+    const seen: number[] = [];
+    const off = a.service.subscribe((_id, m) => void (m.type === "state" && m.mallId === hq && seen.push((m.state as MallState).hq?.malls ?? 0)));
+    const { mallId } = a.service.openGroupMall(gid, uid, "二號店", station);
+    off();
+    expect(seen.at(-1)).toBe(2);
+    const v = a.service.holding.view(gid, uid);
+    expect(v.cash).toBe(before - foundingFee(1));
+    expect(v.malls.find((m) => m.mallId === mallId)).toMatchObject({ pct: 100, controlled: true });
+    expect(a.service.sync(mallId).funds).toBe(FOUNDING_COST);
+    expect(a.service.sync(mallId).shops).toEqual([]);
+    expect(a.repo.sharesOf(mallId, uid)).toBe(0);
+    expect(a.repo.mallsFounded(uid)).toBe(personal);
+    expect(a.service.authorityOf(mallId)).toBe(uid);
+    expect(a.service.sync(hq).hq?.openNo).toBe(2);
+    expect(a.service.sync(hq).hq?.malls).toBe(2);
   });
 });

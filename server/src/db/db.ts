@@ -779,6 +779,8 @@ export const MIGRATIONS: string[] = [
   `
   ALTER TABLE malls ADD COLUMN hq_group INTEGER;
   `,
+  // 集團實際開過幾座商場（開辦費遞增用；併入的既有商場不算）
+  `ALTER TABLE hgroups ADD COLUMN malls_founded INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 export function openDb(path: string): Db {

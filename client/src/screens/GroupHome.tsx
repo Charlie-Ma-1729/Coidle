@@ -3,6 +3,9 @@ import {
   ALL_VENTURE_DEFS,
   GEO_PREF_BY_ID,
   hqRent,
+  FOUNDING_COST,
+  SITE_FEATURE,
+  foundingFee,
   type PrefId,
   EXTRA_MIN_LEVEL,
   EXTRA_PROFIT_MULT,
@@ -32,7 +35,8 @@ import { api, request } from "../api";
 import { IpoIssuerBlock } from "../components/IpoPanels";
 import { ShareholderMeeting } from "../components/ShareholderMeeting";
 import { money } from "../format";
-import { errMsg, groupPage, leaveMall, mallId, mallInfo, run, state, toast, user } from "../store";
+import { SitePicker } from "../components/SitePicker";
+import { errMsg, groupPage, leaveMall, mallId, mallInfo, refreshMe, run, state, toast, user } from "../store";
 import { Staffing } from "./Group";
 import { GroupTownView } from "./GroupTownView";
 import { VenturePanel } from "./VenturePanel";
@@ -125,6 +129,7 @@ export function GroupHome() {
       </div>
       {hq && <TownCard s={s} />}
       {hq && <HqCard hq={hq} />}
+      {hq && <OpenMallCard hq={hq} treasury={s.group.treasury ?? 0} />}
       {hq?.malls === 0 && <p class="small">目前沒有持股過半的商場：現有事業照常營運，但不能開新事業。</p>}
       <TenderSummary s={s} />
       <JointTenderCard s={s} />
@@ -200,6 +205,64 @@ function HqCard({ hq }: { hq: NonNullable<PublicMallState["hq"]> }) {
             ))}
           </div>
         )}
+      </div>
+    </Card>
+  );
+}
+
+/** 用集團庫開新商場：空商場、集團持股 100%；只有掌權者會成功 */
+function OpenMallCard({ hq, treasury }: { hq: NonNullable<PublicMallState["hq"]>; treasury: number }) {
+  const [name, setName] = useState("");
+  const [station, setStation] = useState<{ id: string; name: string } | null>(null);
+  const [pick, setPick] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const no = hq.openNo ?? 1;
+  const fee = foundingFee(no);
+  const open = async () => {
+    setBusy(true);
+    try {
+      await request("POST", `/api/groups/${hq.groupId}/open`, { name: name.trim(), station: station?.id });
+      toast(`「${name.trim()}」開好了，在大廳「我的商場」進入`, "ok");
+      setName("");
+      setStation(null);
+      await refreshMe();
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="🏬 開新商場">
+      <div class="stack">
+        <p class="small dim">
+          集團的第 {no} 座：從集團庫付 {money(fee)}，開出來是有 {money(FOUNDING_COST)} 現金的空商場，集團持股 100%
+          {fee > FOUNDING_COST ? `；多出的 ${money(fee - FOUNDING_COST)} 是規費，不退` : ""}。只有掌權者可以開。
+        </p>
+        <Field label="商場名稱">
+          <input type="text" maxLength={30} value={name} onInput={(e) => setName((e.target as HTMLInputElement).value)} />
+        </Field>
+        {SITE_FEATURE.enabled && (
+          <div class="row between">
+            <span class="small">{station ? `${station.name} 站` : "尚未選擇車站"}</span>
+            <Btn small onClick={() => setPick(!pick)}>
+              {pick ? "收起" : "選擇車站"}
+            </Btn>
+          </div>
+        )}
+        {SITE_FEATURE.enabled && pick && (
+          <SitePicker
+            confirmFirst
+            selected={station?.id}
+            onPick={(st) => {
+              setStation(st);
+              setPick(false);
+            }}
+          />
+        )}
+        <Btn kind="primary" disabled={busy || !name.trim() || treasury < fee} onClick={open}>
+          {treasury < fee ? "集團庫不足" : `開幕（${money(fee)}）`}
+        </Btn>
       </div>
     </Card>
   );

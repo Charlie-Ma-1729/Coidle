@@ -170,6 +170,10 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const b = body(req);
     const id = gid(req);
     const action = (req.params as { action: string }).action;
+    if (action === "open") {
+      const station = typeof b.station === "string" ? b.station : undefined;
+      return service.openGroupMall(id, user.id, str(b.name, "商場名稱", 1, 30), station);
+    }
     if (action === "hq") {
       service.setHqPref(id, user.id, str(b.pref, "總部縣", 1, 20));
       return { ok: true };
