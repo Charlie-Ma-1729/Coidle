@@ -718,6 +718,7 @@ export class MallService {
     });
     this.book = new BookService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
+      sellBanned: (id, uid) => this.tobSellBanned(id, uid),
       assertCap: (id, uid, after, total) => this.assertHoldingCap(id, uid, after, total),
       equityBlocker: (uid) => this.equityBlockerOf(uid),
       mallName: (id) => this.mallNameOf(id),
@@ -765,6 +766,12 @@ export class MallService {
       authorityOf: (id) => this.authorityOf(id),
       refPrice: (id) => this.book.refPrice(id),
       move: (id, from, to, shares) => this.bookMove(id, from, to, shares),
+      saleTax: (id, seller, buyer, shares, proceeds) => {
+        const basis = basisFor(this.repo.basisOf(id, seller), this.repo.sharesOf(id, seller), shares, this.repo.lastIpoPrice(id) ?? 0);
+        this.repo.basisReduce(id, seller, shares);
+        this.repo.basisAdd(id, buyer, shares, proceeds, this.now());
+        return this.repo.settleInvTax(seller, gameYearAt(this.now(), this.serverClock), bookSaleTax(proceeds, 0, basis).gain);
+      },
     });
     this.railLines = new RailLineService(
       repo,
@@ -1853,8 +1860,30 @@ export class MallService {
   private moveShares(mallId: number, fromId: number, toId: number, shares: number, total: number): void {
     const held = this.repo.sharesOf(mallId, fromId);
     this.repo.setShares(mallId, fromId, held - shares);
-    this.repo.setShares(mallId, toId, this.repo.sharesOf(mallId, toId) + shares);
+    const toHeld = this.repo.sharesOf(mallId, toId);
+    this.repo.setShares(mallId, toId, toHeld + shares);
     this.trailIfDropped(mallId, fromId, held, held - shares, total, total);
+    this.discloseHolder(mallId, fromId, held, held - shares, total);
+    this.discloseHolder(mallId, toId, toHeld, toHeld + shares, total);
+  }
+
+  /** 大量持有揭露（上市的玩家集團）：個人持股跨過或跌破 5% 時公告，和 40 檔、公司持股同一份名單 */
+  private discloseHolder(mallId: number, userId: number, before: number, after: number, total: number): void {
+    if (this.repo.lastIpoPrice(mallId) === null) return;
+    const kind = disclosureCrossing(before, after, total);
+    if (!kind) return;
+    this.repo.addDisclosure({ company: `m:${mallId}`, holder: this.repo.userById(userId)?.display_name ?? "股東", pct: (after / total) * 100, kind: kind === "up" ? "cross" : "drop", at: this.now() });
+  }
+
+  /** 公開收購進行中：應賣的股份鎖住；友好邀請的目標方內部人不能出脫自家股票 */
+  private assertSharesFree(mallId: number, userId: number, shares: number): void {
+    if (this.tobSellBanned(mallId, userId)) throw new ServiceError(403, "這座商場正在友好公開收購中，管事的人與關係人在結束前不能賣出自家股票");
+    const locked = this.repo.tobLocked(mallId, userId);
+    if (locked > 0 && this.repo.sharesOf(mallId, userId) - locked < shares) throw new ServiceError(409, `其中 ${locked.toLocaleString()} 股已經應賣，收購結束前不能轉走`);
+  }
+
+  private tobSellBanned(mallId: number, userId: number): boolean {
+    return this.repo.tobActive(mallId).some((t) => t.kind === "friendly" && t.bidder !== userId) && (this.authorityOf(mallId) === userId || !!this.repo.member(mallId, userId));
   }
 
   // ── 賣給其他股東（出價 → 對方同意且付得起才成交，照出價當下的帳面價值）
@@ -1864,6 +1893,7 @@ export class MallService {
     MallService.wholeShares(shares);
     if (fromId === toId) throw new ServiceError(400, "不能賣給自己");
     if (this.repo.sharesOf(mallId, fromId) < shares) throw new ServiceError(400, `你只有 ${this.repo.sharesOf(mallId, fromId).toLocaleString()} 股`);
+    this.assertSharesFree(mallId, fromId, shares);
     if (!this.repo.member(mallId, toId) && this.repo.sharesOf(mallId, toId) <= 0) throw new ServiceError(404, "只能賣給這座商場的成員或股東");
     this.assertEquityEligible(fromId, "你");
     this.assertEquityEligible(toId, "對方");
@@ -1908,6 +1938,7 @@ export class MallService {
       this.repo.deleteOffer(offerId);
       throw new ServiceError(409, "賣方已經沒有這麼多股份了，出價作廢");
     }
+    this.assertSharesFree(mallId, o.from_id, o.shares);
     if (this.repo.walletOf(userId) < o.price) throw new ServiceError(402, `你的錢包只有 ${this.repo.walletOf(userId).toLocaleString()}，不夠付 ${o.price.toLocaleString()}`);
     const total = this.outstanding(mallId);
     const before = this.controllerOf(mallId);
@@ -1940,6 +1971,7 @@ export class MallService {
     const held = this.repo.sharesOf(mallId, userId);
     if (held < shares) throw new ServiceError(400, held > 0 ? `你只有 ${held.toLocaleString()} 股` : "你沒有這座商場的股份");
     this.assertEquityEligible(userId, "你");
+    this.assertSharesFree(mallId, userId, shares);
     this.assertCanInteract(mallId);
     // 6.3：買進／認購的股份有鎖定期、撤資之間有冷卻、持有未滿 28 遊戲日折數較低（創辦人等沒有取得紀錄的股份不受限）
     const basis = this.repo.basisOf(mallId, userId);
@@ -2132,7 +2164,9 @@ export class MallService {
     this.repo.setTreasury(mallId, treasury - fromTreasury);
     this.repo.setTotalShares(mallId, issuedTotal + issued);
     for (const b of buyers) {
-      this.repo.setShares(mallId, b.userId, this.repo.sharesOf(mallId, b.userId) + b.shares);
+      const had = this.repo.sharesOf(mallId, b.userId);
+      this.repo.setShares(mallId, b.userId, had + b.shares);
+      this.discloseHolder(mallId, b.userId, had, had + b.shares, total + shares);
       this.repo.basisAdd(mallId, b.userId, b.shares, b.cost + marketFee(b.cost), this.now()); // 認購成本（含手續費）：之後賣出課證券所得稅、撤資看鎖定
     }
     const buyerIds = new Set(buyers.map((b) => b.userId));
@@ -2493,11 +2527,14 @@ export class MallService {
         const held = this.repo.sharesOf(target, fromUser);
         this.repo.setShares(target, fromUser, held - shares);
         this.trailIfDropped(target, fromUser, held, held - shares, total, total);
+        this.discloseHolder(target, fromUser, held, held - shares, total);
         this.noteControl(target, before);
       },
       moveFromCorp: (target, toUser, shares) => {
         const before = this.controllerOf(target);
-        this.repo.setShares(target, toUser, this.repo.sharesOf(target, toUser) + shares);
+        const toHeld = this.repo.sharesOf(target, toUser);
+        this.repo.setShares(target, toUser, toHeld + shares);
+        this.discloseHolder(target, toUser, toHeld, toHeld + shares, this.outstanding(target));
         this.noteControl(target, before);
       },
     };

@@ -68,6 +68,8 @@ export interface BookHost {
   corp: CorpHost;
   assertEquityMall(mallId: number): void;
   assertCap?(mallId: number, userId: number, sharesAfter: number, totalAfter: number): void;
+  /** 友好收購進行中，目標方內部人不能賣 */
+  sellBanned(mallId: number, userId: number): boolean;
   equityBlocker(userId: number): string | null;
   mallName(mallId: number): string;
   /** 掛牌用的名稱與主力事業（集團名優先；不推進時間） */
@@ -221,6 +223,7 @@ export class BookService {
     if (mine.length >= BOOK.maxOpenTotal) throw new ServiceError(429, `最多同時掛 ${BOOK.maxOpenTotal} 張單`);
     // 公開收購期間：收購方不能在二級市場買賣目標股票（內線禁止期）；用公司資金下單的管事的人也算
     if (this.repo.tobActive(mallId).some((t) => t.bidder === userId)) throw new ServiceError(403, "你正在收購這座商場，收購期間不能在二級市場買賣它的股票");
+    if (side === "sell" && this.host.sellBanned(mallId, userId)) throw new ServiceError(403, "這座商場正在友好公開收購中，管事的人與成員在結束前不能賣出自家股票");
     const open = this.snapOpen(mallId);
     const me = { side, price, userId: corp ? -owner! : userId };
     if (crossesOwn(me, open.map(asOrder))) throw new ServiceError(409, "這張單會和你自己的掛單成交，先取消對面的單");

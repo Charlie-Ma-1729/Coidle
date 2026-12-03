@@ -19,6 +19,8 @@ export interface TobHost {
   refPrice(mallId: number): number;
   /** 把股份從甲移到乙（處理大股東離開紀錄與控制權變動） */
   move(mallId: number, fromId: number, toId: number, shares: number): void;
+  /** 應賣／擠出的賣方證券所得稅（負數＝損益通算退稅）；要在股份移轉前呼叫 */
+  saleTax(mallId: number, seller: number, buyer: number, shares: number, proceeds: number): number;
 }
 
 const led = (now: number, kind: "tob_escrow" | "tob_pay" | "tob_refund", note: string) => ({ kind, note, at: now });
@@ -65,6 +67,20 @@ export class TobService {
     o.escrow = escrow;
     o.fees = fees;
     o.paid = paid;
+  }
+
+  /** 賣方課稅後移股：股款已經進賣方錢包，這裡扣（或退）稅，稅記進這檔的 fees（離開遊戲） */
+  private takeShares(o: TobOfferRow, acct: string, shares: number, moves: Move[]): void {
+    const seller = uidOf(acct);
+    const proceeds = moves.filter((m) => m.to === acct).reduce((a, m) => a + m.amount, 0);
+    const tax = this.host.saleTax(o.mall_id, seller, o.bidder, shares, proceeds);
+    if (tax !== 0) {
+      const name = this.host.mallName(o.mall_id);
+      this.repo.addCash(seller, -tax, led(this.now(), "tob_pay", `${name} 公開收購：${tax > 0 ? "證券所得稅" : "退稅"}`));
+      o.fees += tax;
+      this.repo.setTob(o.id, { fees: o.fees });
+    }
+    this.host.move(o.mall_id, seller, o.bidder, shares);
   }
 
   private view(o: TobOfferRow, userId?: number): TobView {
@@ -206,7 +222,7 @@ export class TobService {
       this.apply(o, s.moves);
       let bought = 0;
       for (const [acct, n] of s.accepted) {
-        this.host.move(o.mall_id, uidOf(acct), o.bidder, n);
+        this.takeShares(o, acct, n, s.moves);
         bought += n;
       }
       const outstanding = this.host.outstanding(o.mall_id);
@@ -220,7 +236,7 @@ export class TobService {
           this.go(o, "squeeze");
           this.apply(o, moves);
           for (const m of minority) {
-            this.host.move(o.mall_id, uidOf(m.acct), o.bidder, m.shares);
+            this.takeShares(o, m.acct, m.shares, moves);
             bought += m.shares;
           }
           this.go(o, "finish");

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { IPO, TOB, TOB_ANNOUNCE_COST_RATE, WORLD_EPOCH_MS, corporateCost, type MallState } from "@coidle/shared";
+import { IPO, TOB, TOB_ANNOUNCE_COST_RATE, WORLD_EPOCH_MS, corporateCost, invTaxStep, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -20,6 +20,9 @@ async function reg(a: App, username: string) {
   const me = (await a.app.inject({ method: "GET", url: "/api/me", headers: { cookie } })).json();
   return { id: me.user.id as number, cookie };
 }
+
+/** 賣方課稅（今年第一筆）：股款 − 認購成本 */
+const saleTax = (pay: number, basis: number) => invTaxStep({ net: 0, withheld: 0 }, pay - basis).tax;
 
 /** 已上市商場：創辦人 alice 持 10,000 股，bob／carol／dave 各 100 股（IPO 認購）；收購方 eve 有 5B 錢包 */
 async function setup() {
@@ -81,18 +84,20 @@ describe("公開收購（TOB）", () => {
     inv.forEach((u) => a.service.tob.tender(u.id, tob.id, 100));
     expect(a.service.tob.list(inv[0]!.id)[0]!.tendered).toBe(300);
     const w0 = inv.map((u) => a.repo.walletOf(u.id));
+    const taxes = inv.map((u) => saleTax(Math.floor(100 * p), a.repo.basisOf(target, u.id)!.cost));
     a.service.tob.advance(row(), row().closes_at);
     expect(row().status).toBe("completed");
     expect(row().bought).toBe(300);
     inv.forEach((u, i) => {
       expect(a.repo.sharesOf(target, u.id)).toBe(0);
-      expect(a.repo.walletOf(u.id) - w0[i]!).toBe(Math.floor(100 * p));
+      expect(taxes[i]!).toBeGreaterThan(0);
+      expect(a.repo.walletOf(u.id) - w0[i]!).toBe(Math.floor(100 * p) - taxes[i]!);
     });
     expect(a.repo.sharesOf(target, eve.id)).toBe(300);
     expect(a.repo.tobEscrowTotal()).toBe(0);
     expect(total()).toBe(before);
     const paid = 3 * Math.floor(100 * p);
-    expect(row().fees).toBe(Math.ceil(paid * 0.005));
+    expect(row().fees).toBe(Math.ceil(paid * 0.005) + taxes.reduce((x, y) => x + y, 0));
     expect(sharesAll(a, target, [issuer, ...inv, eve])).toBe(10_300);
   });
 
@@ -136,6 +141,9 @@ describe("公開收購（TOB）", () => {
     expect(a.repo.walletOf(eve.id)).toBe(5_000_000_000);
 
     const t2 = a.service.tob.create(eve.id, target, "friendly", price(0.1), 200, 100);
+    // 友好邀請期間，目標方內部人不能出脫自家股票（掛賣、私下轉讓都擋）
+    expect(() => a.service.book.place(issuer.id, target, "sell", 1, a.service.book.refPrice(target))).toThrow(/友好公開收購/);
+    expect(() => a.service.offerShares(target, issuer.id, inv[0]!.id, 1)).toThrow(/友好公開收購/);
     a.service.tob.accept(issuer.id, t2.id);
     const row2 = () => a.repo.tobById(t2.id)!;
     a.service.tob.advance(row2(), row2().opens_at);
@@ -153,10 +161,15 @@ describe("公開收購（TOB）", () => {
     a.service.tob.tender(inv[0]!.id, tob.id, 100);
     a.service.tob.tender(inv[1]!.id, tob.id, 100); // dave 沒應賣
     const dave0 = a.repo.walletOf(inv[2]!.id);
+    const daveTax = saleTax(Math.floor(100 * p), a.repo.basisOf(target, inv[2]!.id)!.cost);
     a.service.tob.advance(row(), row().closes_at);
     expect(row().status).toBe("completed");
     expect(a.repo.sharesOf(target, inv[2]!.id)).toBe(0); // 被擠出
-    expect(a.repo.walletOf(inv[2]!.id) - dave0).toBe(Math.floor(100 * p));
+    expect(a.repo.walletOf(inv[2]!.id) - dave0).toBe(Math.floor(100 * p) - daveTax);
+    // 大量持有揭露：收購方跨過 5%、創辦人跌破 5%
+    const reports = a.repo.disclosuresSince(0, clock.t * 2).filter((d) => d.company === `m:${target}`);
+    expect(reports.some((d) => d.holder === "eve" && d.kind === "cross")).toBe(true);
+    expect(reports.some((d) => d.holder === "alice" && d.kind === "drop")).toBe(true);
     expect(a.repo.sharesOf(target, eve.id)).toBe(10_300);
     expect(row().bought).toBe(10_300);
     expect(total()).toBe(before);
@@ -196,6 +209,8 @@ describe("公開收購（TOB）", () => {
     a.service.tob.tender(inv[0]!.id, tob.id, 100);
     expect(() => a.service.book.place(inv[0]!.id, target, "sell", 1, a.service.book.refPrice(target))).toThrow(/可賣的股數/);
     expect(() => a.service.tob.tender(eve.id, tob.id, 1)).toThrow(/收購方/);
+    // 應賣的股不能私下轉走
+    expect(() => a.service.offerShares(target, inv[0]!.id, issuer.id, 1)).toThrow(/已經應賣/);
     // 內線禁止期
     expect(() => a.service.book.place(eve.id, target, "buy", 1, a.service.book.refPrice(target))).toThrow(/收購期間/);
     // 錢包不夠
