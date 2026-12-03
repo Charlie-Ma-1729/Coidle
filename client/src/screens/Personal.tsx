@@ -1,6 +1,7 @@
-import type { PersonalEquityView } from "@coidle/shared";
+import { GROUP_HOLDING, type PersonalEquityView } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api";
+import { GroupHolding } from "../components/finance/GroupHolding";
 import { Ledger } from "../components/finance/Ledger";
 import { Market } from "../components/finance/Market";
 import { Overview } from "../components/finance/Overview";
@@ -9,7 +10,7 @@ import { moneyShort } from "../format";
 import { personalPage, refreshWealth, user, wealth } from "../store";
 import { Window } from "../ui/Window";
 
-type Tab = "overview" | "stakes" | "market" | "ledger";
+type Tab = "overview" | "stakes" | "group" | "market" | "ledger";
 
 /**
  * 個人財務：和某一座商場無關的、屬於「我這個玩家」的錢——個人錢包、各商場的持股與出價、股票、錢包明細。
@@ -45,6 +46,7 @@ export function PersonalWindow(props: { onClose: () => void }) {
       tabs={[
         { id: "overview", label: "總覽" },
         { id: "stakes", label: "商場股權", badge: pending },
+        ...(GROUP_HOLDING.enabled ? [{ id: "group", label: "集團" }] : []),
         { id: "market", label: "股市" },
         { id: "ledger", label: "明細" },
       ]}
@@ -54,6 +56,7 @@ export function PersonalWindow(props: { onClose: () => void }) {
     >
       {tab === "overview" && <Overview wealth={w} equity={eq} meId={me.id} onTab={setTab} />}
       {tab === "stakes" && <Stakes wealth={w} equity={eq} meId={me.id} reload={reload} />}
+      {tab === "group" && GROUP_HOLDING.enabled && <GroupHolding wealth={w} meId={me.id} reload={reload} />}
       {tab === "market" && <Market onChanged={reload} />}
       {tab === "ledger" && <Ledger version={version} />}
     </Window>

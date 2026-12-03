@@ -61,8 +61,8 @@ export async function refreshInvites(): Promise<void> {
 /** 個人財務：錢包、商場持股、股票市值（各處共用，不再各自去拿） */
 export const wealth = signal<WealthView | null>(null);
 /** 「個人財務」視窗：要開哪一頁（null＝沒開）。Lobby 與遊戲內共用同一個視窗 */
-export const personalPage = signal<{ tab: "overview" | "stakes" | "market" | "ledger" } | null>(null);
-export const openPersonal = (tab: "overview" | "stakes" | "market" | "ledger" = "overview"): void => {
+export const personalPage = signal<{ tab: "overview" | "stakes" | "group" | "market" | "ledger" } | null>(null);
+export const openPersonal = (tab: "overview" | "stakes" | "group" | "market" | "ledger" = "overview"): void => {
   personalPage.value = { tab };
 };
 
