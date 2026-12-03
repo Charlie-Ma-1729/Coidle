@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { GROUP_HOLDING, HOLDING, STARTER_QUESTS, WORLD_EPOCH_MS, type MallState } from "@coidle/shared";
+import { GROUP_HOLDING, HOLDING, STARTER_QUESTS, STATIONS, WORLD_EPOCH_MS, hqRent, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -86,5 +86,23 @@ describe("集團本部", () => {
     const r = run({ type: "foundVenture", kind: "logistics" });
     expect(r.ok ? "" : r.error).toContain("沒有持股過半的商場");
     expect(a.service.sync(A).groupVentures).toBeUndefined();
+  });
+
+  it("總部：自動放在旗下商場的縣、換月扣地租、沒有商場的縣要重選、只能選有商場的縣", async () => {
+    const { a, uid, A, gid, hq, run } = await world();
+    a.service.holding.requestCapital(gid, uid, 3_000_000_000);
+    set(a, A, { site: { station: STATIONS[0]!.id, since: 0 } });
+    const s = a.service.sync(hq);
+    const pref = STATIONS[0]!.pref;
+    expect(s.hq?.pref).toBe(pref);
+    expect(() => a.service.setHqPref(gid, uid, "nowhere")).toThrow(/沒有商場/);
+    const before = a.service.sync(hq).group!.treasury!;
+    clock.t += 9 * DAY; // 4 小時一個遊戲日：約 54 遊戲日，一定換過月
+    const after = a.service.sync(hq).group!.treasury!;
+    expect(after).toBeLessThanOrEqual(before - hqRent(pref));
+    set(a, A, { site: undefined });
+    expect(a.service.sync(hq).hq?.needPref).toBe(true);
+    const r = run({ type: "foundVenture", kind: "logistics" });
+    expect(r.ok ? "" : r.error).toContain("重選總部");
   });
 });

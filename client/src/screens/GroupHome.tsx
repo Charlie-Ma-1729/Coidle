@@ -1,6 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
 import {
   ALL_VENTURE_DEFS,
+  GEO_PREF_BY_ID,
+  hqRent,
+  type PrefId,
   EXTRA_MIN_LEVEL,
   EXTRA_PROFIT_MULT,
   FIN,
@@ -22,11 +25,11 @@ import {
   type StaffingState,
 } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../components/ui";
-import { api } from "../api";
+import { api, request } from "../api";
 import { IpoIssuerBlock } from "../components/IpoPanels";
 import { ShareholderMeeting } from "../components/ShareholderMeeting";
 import { money } from "../format";
-import { groupPage, leaveMall, mallId, mallInfo, run, state, user } from "../store";
+import { errMsg, groupPage, leaveMall, mallId, mallInfo, run, state, toast, user } from "../store";
 import { Staffing } from "./Group";
 import { VenturePanel } from "./VenturePanel";
 import { TenderSummary } from "./TenderCard";
@@ -116,6 +119,7 @@ export function GroupHome() {
           );
         })}
       </div>
+      {hq && <HqCard hq={hq} />}
       {hq?.malls === 0 && <p class="small">目前沒有持股過半的商場：現有事業照常營運，但不能開新事業。</p>}
       {hq ? (
         <FundsCard s={s} from="treasury" />
@@ -137,6 +141,38 @@ export function GroupHome() {
       )}
       <OpenNew s={s} />
     </div>
+  );
+}
+
+/** 總部：所在縣與月結地租；掌權者可以改 */
+function HqCard({ hq }: { hq: NonNullable<PublicMallState["hq"]> }) {
+  const name = (p: string) => GEO_PREF_BY_ID[p as PrefId]?.zh ?? p;
+  const choose = async (pref: string) => {
+    try {
+      await request("POST", `/api/groups/${hq.groupId}/hq`, { pref });
+      toast(`總部設在${name(pref)}`, "ok");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  };
+  return (
+    <Card title="🏯 集團總部" right={hq.needPref ? <Chip tone="red">要重選</Chip> : undefined}>
+      <div class="stack">
+        <p class="small dim">
+          {hq.pref ? `目前在${name(hq.pref)}，每月地租 ${money(hqRent(hq.pref))}，從集團庫扣。` : "旗下商場還沒有所在車站，總部暫時沒有地點，也不收地租。"}
+          {hq.needPref ? "這個縣已經沒有旗下商場：重選前照舊付租，也不能開新事業。" : ""}
+        </p>
+        {(hq.prefs?.length ?? 0) > 0 && (
+          <div class="row" style={{ flexWrap: "wrap", gap: 6 }}>
+            {hq.prefs!.map((p) => (
+              <Btn key={p} small disabled={p === hq.pref && !hq.needPref} onClick={() => choose(p)}>
+                {name(p)}（{money(hqRent(p))}／月）
+              </Btn>
+            ))}
+          </div>
+        )}
+      </div>
+    </Card>
   );
 }
 

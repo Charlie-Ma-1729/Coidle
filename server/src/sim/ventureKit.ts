@@ -33,6 +33,7 @@ import { credit, pay, walletOf } from "./wallet";
 
 type Err = string | null;
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
+const OWN_LOCATION = new Set(["logistics", "hotel", "energy", "rail", "estate", "food"]);
 const stateOf = (s: MallState, kind: string): GState | undefined => (s.ventures as Record<string, GState | undefined> | undefined)?.[kind];
 
 /** 開辦通用事業（扣開辦費，建立空的資產表）。條件檢查在 foundVenture 做過了 */
@@ -170,7 +171,9 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     const raw = spec.day(v, c);
     const base = DEEP_SIM[spec.kind]?.daily?.(s, v, key, c, raw) ?? raw;
     const hotelDest = spec.kind === "hotel" ? SITES[(v.deep?.hotel as { site?: SiteId } | undefined)?.site as SiteId]?.pref : undefined;
-    const mult = (v.slump?.mult ?? 1) * ventureRevMult(spec.kind) * siteVentureMult(spec.kind, s.site, time.month) * (hotelDest ? hotelNearMult(s.site, hotelDest) : 1); // 所在站連動（7.5h；沒位置＝1）
+    // 集團本部：有自己據點的事業（旅館、能源、私鐵、不動產、外食）不套總部位置的係數
+    const site = s.hq && OWN_LOCATION.has(spec.kind) ? undefined : s.site;
+    const mult = (v.slump?.mult ?? 1) * ventureRevMult(spec.kind) * siteVentureMult(spec.kind, site, time.month) * (hotelDest ? hotelNearMult(site, hotelDest) : 1); // 所在站連動（7.5h；沒位置＝1）
     const r0 = mult === 1 ? base : { ...base, revenue: Math.round(base.revenue * mult) };
     const r = commissionProviderDaily(v, day, tendersDaily(s, key, v, day, r0)); // 政府標案：到期、開標、履約收支併進當天的帳；事業間委託：收款與履約成本
     const noncash = Math.max(0, Math.min(r.cost, r.noncash ?? 0)); // 折舊：算費用、不動現金

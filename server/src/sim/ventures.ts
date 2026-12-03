@@ -84,6 +84,7 @@ export function foundVenture(s: MallState, kind: string, time: { day: number }, 
   const def = ALL_VENTURE_BY_KIND[kind];
   if (!def) return "沒有這種事業";
   if (!s.group) return "要先設立集團才能開辦事業";
+  if (s.hq?.needPref) return "總部所在縣已經沒有旗下商場，請先重選總部";
   if (s.hq && s.hq.malls === 0) return "集團目前沒有持股過半的商場，不能開新事業";
   if (s.level < def.minLevel) return `商場要達到 Lv.${def.minLevel} 才能開辦「${def.name}」`;
   const spec = SPECS[def.kind];

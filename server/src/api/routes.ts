@@ -170,6 +170,10 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const b = body(req);
     const id = gid(req);
     const action = (req.params as { action: string }).action;
+    if (action === "hq") {
+      service.setHqPref(id, user.id, str(b.pref, "總部縣", 1, 20));
+      return { ok: true };
+    }
     if (action === "sale") {
       const to = repo.userByName(String(b.to ?? "").trim());
       if (!to) throw new ServiceError(404, "找不到這位玩家");

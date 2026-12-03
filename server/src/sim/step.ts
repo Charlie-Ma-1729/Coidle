@@ -60,7 +60,7 @@ import {
   type PersonaDef,
   type Shop,
 } from "@coidle/shared";
-import { TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
+import { TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, hqRent, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
 import { expireModifiers, maybeSpawnEvent, resolveDeadlines } from "./events";
 import { generateDailyReviews, noteGrievance, resolveInboxDeadlines } from "./guests";
@@ -655,6 +655,17 @@ function expansionStrainDaily(s: MallState): void {
 
 // ───────── 日結算 ─────────
 function hqRollover(s: MallState, time: TimeInfo): void {
+  // 總部地租：換月時從集團庫扣
+  const hq = s.hq!;
+  if (hq.rentMonth !== time.month) {
+    const rent = hq.rentMonth === undefined ? 0 : hqRent(hq.pref);
+    if (rent > 0) {
+      s.funds -= rent;
+      s.today.fixed += rent;
+      addLog(s, "info", `總部地租 ¥${rent.toLocaleString("en-US")} 已從集團庫扣款。`);
+    }
+    hq.rentMonth = time.month;
+  }
   venturesDaily(s, time);
   s.reports.push(buildReport(s));
   if (s.reports.length > MAX_REPORTS) s.reports.splice(0, s.reports.length - MAX_REPORTS);

@@ -965,6 +965,20 @@ export class MallService {
     this.persist(id, s);
   }
 
+  /** 掌權者選總部所在縣 */
+  setHqPref(groupId: number, userId: number, pref: string): void {
+    if (!GROUP_HOLDING.enabled) throw new ServiceError(403, "集團控股公司還沒有開放");
+    const hq = this.repo.hqOfGroup(groupId);
+    if (hq === null) throw new ServiceError(404, "找不到集團本部");
+    if (this.holding.controllerOf(groupId) !== userId) throw new ServiceError(403, "只有集團掌權者可以做這件事");
+    if (!this.sync(hq).hq?.prefs?.includes(pref)) throw new ServiceError(409, "旗下沒有商場在這個縣");
+    this.mutate(hq, (s) => {
+      s.hq!.pref = pref;
+      s.hq!.needPref = false;
+    });
+    this.sync(hq);
+  }
+
   private addGroupTreasury(groupId: number, delta: number): void {
     const hq = this.repo.hqOfGroup(groupId);
     if (hq === null) throw new ServiceError(409, "找不到集團本部");
@@ -991,7 +1005,19 @@ export class MallService {
       .filter((x) => x.shares * 2 > this.outstanding(x.mall_id))
       .map((x) => this.load(x.mall_id));
     const next = structuredClone(s);
-    next.hq = { groupId: gid, malls: malls.length };
+    next.hq = { ...s.hq!, groupId: gid, malls: malls.length };
+    // 總部：旗下（不管持股多少）有商場的縣才能設；第一次自動放在等級最高那座的縣
+    const sited = this.holding.db
+      .mallsOfGroup(gid)
+      .map((x) => this.load(x.mall_id))
+      .filter((x) => x.site)
+      .sort((a, b) => b.level - a.level);
+    const prefOf = (x: MallState) => stationById(x.site!.station)?.pref;
+    next.hq.prefs = [...new Set(sited.map(prefOf).filter((p): p is NonNullable<typeof p> => !!p))];
+    next.hq.pref ??= next.hq.prefs[0];
+    next.hq.needPref = !!next.hq.pref && !next.hq.prefs.includes(next.hq.pref);
+    const hqMall = sited.find((x) => prefOf(x) === next.hq!.pref);
+    if (hqMall) next.site = structuredClone(hqMall.site!);
     if (malls.length > 0) {
       const top = [...malls].sort((a, b) => b.level - a.level)[0]!;
       next.level = top.level;
@@ -1000,7 +1026,6 @@ export class MallService {
       next.workshop.dishes = structuredClone(malls.flatMap((x) => x.workshop.dishes));
       if (next.members) next.members.count = malls.reduce((a, x) => a + (x.members?.count ?? 0), 0);
       else if (top.members) next.members = structuredClone(top.members);
-      if (top.site) next.site = structuredClone(top.site);
       for (const id of Object.keys(top.flags)) next.flags[id] = top.flags[id]!;
     }
     // 沒變化就沿用原物件，避免每次同步都寫資料庫
