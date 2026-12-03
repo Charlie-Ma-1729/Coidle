@@ -1,10 +1,11 @@
 // 商場位置卡（階段 7.5d）：目前所在站、月租、搬遷（費用與條件）
 import { useEffect, useState } from "preact/hooks";
+import { dayOfTick } from "@coidle/shared";
 import { api, type SiteInfo, type SiteStation } from "../api";
-import { errMsg, mallId, toast } from "../store";
+import { errMsg, mallId, state, toast } from "../store";
 import { moneyShort } from "../format";
 import { ask } from "./ConfirmHost";
-import { SitePicker } from "./SitePicker";
+import { SiteEffects, SitePicker } from "./SitePicker";
 import { Btn, Card, Chip, Sheet } from "./ui";
 
 export function SiteCard() {
@@ -64,6 +65,7 @@ export function SiteCard() {
         <div class="small">
           {info.sandbox ? "測試商場使用試用站，不收地租。" : info.owned ? `自有地（買價 ${moneyShort(info.landPrice)}），免付地租；要搬遷得先請不動產事業賣回土地。` : `每月地租約 ${moneyShort(info.monthlyRent)}（每月 1 日開立上個月的帳單，可抵所得）。集團的不動產事業可以用 ${moneyShort(info.landPrice)} 買下這塊地，之後免付地租。`}
         </div>
+        <SiteEffects st={{ id: info.station, used: info.crowd }} day={state.value ? dayOfTick(state.value.tick) : 1} />
         {!info.sandbox && (
           <div class="small dim">{info.freeMove ? "公告期內還有一次免費重選。" : `搬遷費用約 ${moneyShort(info.moveCost)}${info.cooldownLeft > 0 ? `；剛搬來，還要 ${info.cooldownLeft} 遊戲日才能再搬` : ""}。`}</div>
         )}

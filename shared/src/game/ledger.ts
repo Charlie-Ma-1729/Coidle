@@ -143,6 +143,8 @@ export interface ShopLedger {
   mode: Shop["mode"];
   /** 直營＝今天的營收；出租＝今天的抽成 */
   revenue: number;
+  /** 出租店：日租照今天過了幾成認列（實際在每天結算時入帳）；直營店沒有 */
+  rent?: number;
   /** 賣出的貨（或服務耗材）的成本 */
   cost: number;
   /** 這間店今天到現在累計的薪資（整天均攤） */
@@ -168,8 +170,11 @@ export function shopLedger(s: Pick<MallState, "hours" | "tech" | "tick">, shop: 
 
   if (shop.mode === "lease") {
     const income = shop.day.revenue * shop.commission;
-    const reasons: ShopReason[] = [{ tone: "info", text: `出租店：賺租客營收的抽成，另有日租 ${money(shop.rent)} 每天結算時入帳；不用進貨、不用發薪。` }];
-    return { ...base, revenue: income, cost: 0, wage: 0, net: income, verdict: verdictOf(income), reasons };
+    // 日租和直營薪資一樣按今天過了幾成攤，不然招商店永遠只看得到抽成、排在最後
+    const rent = shop.rent * Math.max(0, Math.min(1, dayFraction));
+    const net = income + rent;
+    const reasons: ShopReason[] = [{ tone: "info", text: `出租店：收營業額抽成加日租 ${money(shop.rent)}（日租照今天已過的時間計入，實際每天結算時入帳）；不用進貨、不用發薪。` }];
+    return { ...base, revenue: income, rent, cost: 0, wage: 0, net, verdict: verdictOf(net), reasons };
   }
 
   const revenue = shop.day.revenue;

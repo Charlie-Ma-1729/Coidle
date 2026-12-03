@@ -27,7 +27,7 @@ function ShopRow({ x }: { x: ShopLedger }) {
         {first && <span class="shop-pl-hint small dim">{first}</span>}
       </summary>
       <div class="shop-pl-body">
-        <div class="small dim">{x.mode === "lease" ? `抽成 ${money(x.revenue)}` : `營收 ${money(x.revenue)} − 成本 ${money(x.cost)} − 薪資 ${money(x.wage)}（今天累計）＝ ${signed(x.net)}`}</div>
+        <div class="small dim">{x.mode === "lease" ? `抽成 ${money(x.revenue)} ＋ 日租 ${money(x.rent ?? 0)}（今天累計）＝ ${signed(x.net)}` : `營收 ${money(x.revenue)} − 成本 ${money(x.cost)} − 薪資 ${money(x.wage)}（今天累計）＝ ${signed(x.net)}`}</div>
         <ul class="shop-pl-why">
           {x.reasons.map((r, i) => (
             <li key={i} class={r.tone}>

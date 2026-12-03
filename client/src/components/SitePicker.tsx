@@ -39,7 +39,7 @@ const risk = (label: string, v: string) => (v === "無" ? null : <Chip tone={v =
 const pct = (x: number) => `${x >= 1 ? "+" : "−"}${Math.abs(Math.round((x - 1) * 100))}%`;
 
 /** 選站前的影響明細：玩家要知道自己在選什麼 */
-export function SiteEffects(props: { st: SiteStation; day: number }) {
+export function SiteEffects(props: { st: Pick<SiteStation, "id" | "used">; day: number }) {
   const p: SiteProfile | null = siteProfile(props.st.id, props.day, props.st.used);
   if (!p) return null;
   const vent = p.ventures.filter((v) => Math.abs(v.x - 1) >= 0.04);

@@ -254,11 +254,12 @@ describe("commands", () => {
     expect(s.shops.some((x) => x.category === "udon")).toBe(true);
   });
 
-  it("feature flag unlocks leasing, and leased shops pay rent", () => {
+  it("leased shops pay rent", () => {
     let s = createInitialState(1, START);
     s.flags["feature:lease"] = true;
     const id = s.shops[0]!.id;
-    s = apply(s, { type: "setLease", shopId: id, enabled: true, rent: 80_000, commission: 0.1 });
+    const shop = s.shops.find((x) => x.id === id)!;
+    Object.assign(shop, { mode: "lease", rent: 80_000, commission: 0.1 });
     s = run(s, 3);
     expect(s.reports.reduce((a, r) => a + r.rentIncome, 0)).toBeGreaterThan(80_000);
   });

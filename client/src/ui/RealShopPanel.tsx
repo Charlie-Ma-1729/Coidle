@@ -1,10 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
-import { CATEGORY_BY_ID, MAX_SHOP_LEVEL, PRICE_TOLERANCE, refreshCostOf, PRICE_MIN, PRICE_HARD_MAX, upgradeCostOf, UPGRADE_TICKS, categoryHasStock, currentUnitCost, leaseEnabled, leaseRemainingRent, TERMINATE_PENALTY, BIG_UNLOCK, DEMOLISH_FEE_RATE, PERSONA_BY_ID, openPlanEnabled, spanCostFactor } from "@coidle/shared";
+import { CATEGORY_BY_ID, MAX_SHOP_LEVEL, PRICE_TOLERANCE, refreshCostOf, PRICE_MIN, PRICE_HARD_MAX, upgradeCostOf, UPGRADE_TICKS, categoryHasStock, currentUnitCost, leaseRemainingRent, TERMINATE_PENALTY, BIG_UNLOCK, DEMOLISH_FEE_RATE, PERSONA_BY_ID, openPlanEnabled, spanCostFactor } from "@coidle/shared";
 import { gameDeadline, gameDuration, money, num } from "../format";
 import { workshopFocus } from "../screens/Workshop";
 import type { HubId, StageFloor } from "../stage/model";
 import { busy, run, state } from "../store";
 import { GroupChip } from "./GroupChip";
+import { PersonaTags } from "./PersonaTags";
 import { confirmThen } from "../components/ConfirmHost";
 
 const hex = (n: number): string => `#${n.toString(16).padStart(6, "0")}`;
@@ -105,20 +106,22 @@ export function RealShopPanel(props: {
   const gap = price - shop.price;
   /** 某個售價下的毛利率（有進貨成本的業態用進貨價算；其餘用業態成本率） */
   const marginAt = (p: number) => (stocked ? (p - uc) / Math.max(1, p) : 1 - cat.costRatio);
-  const canLease = leaseEnabled(s) && (!shop.tenant || shop.tenant.own);
+  // 「改為出租」已移除；只剩舊的自行出租店（或重整被銀行轉出租）可以收回自營
+  const canTakeBack = shop.mode === "lease" && (!shop.tenant || !!shop.tenant.own);
 
   return (
     <aside class="st-side st-panel" aria-label={`${shop.name} 店面面板`}>
       <Head
         color={hex(stage.color)}
         title={shop.name}
-        sub={`${cat.name}${shop.span && shop.span > 1 ? `・${shop.span} 格大店` : ""}・Lv.${shop.level}・${shop.mode === "direct" ? "直營" : "出租"}・${closed ? "休息中" : "營業中"}`}
+        sub={`${cat.name}${shop.span && shop.span > 1 ? `・${shop.span} 格大店` : ""}・Lv.${shop.level}・${shop.mode === "direct" ? "直營" : shop.tenant && !shop.tenant.own ? "招商" : "出租"}・${closed ? "休息中" : "營業中"}`}
         onClose={props.onClose}
       />
       <div class="st-side-body">
         <div class="row">
           <GroupChip category={shop.category} />
         </div>
+        <PersonaTags category={shop.category} />
         {shop.span && shop.span > 1 && BIG_UNLOCK[shop.category] && (
           <div class="st-tip">
             <span>
@@ -243,9 +246,9 @@ export function RealShopPanel(props: {
             <button class="st-btn" onClick={() => props.openSheet(shop.id)}>
               補貨規則與更多設定
             </button>
-            {canLease && (
-              <button class="st-btn" disabled={busy.value} onClick={() => run({ type: "setLease", shopId: shop.id, enabled: shop.mode !== "lease" }, shop.mode === "lease" ? "改回直營" : "已出租")}>
-                {shop.mode === "lease" ? "收回自營" : "改為出租"}
+            {canTakeBack && (
+              <button class="st-btn" disabled={busy.value} onClick={() => run({ type: "setLease", shopId: shop.id, enabled: false }, "改回直營")}>
+                收回自營
               </button>
             )}
             {shop.tenant && !shop.tenant.own && (

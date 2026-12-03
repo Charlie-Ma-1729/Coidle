@@ -15,7 +15,6 @@ import {
   UPGRADE_TICKS,
   categoryHasStock,
   chosenSupplier,
-  leaseEnabled,
   currentUnitCost,
   familyOf,
   PRICE_TOLERANCE,
@@ -44,6 +43,7 @@ import { gameDuration, money, num } from "../format";
 import { categoryIcon } from "../icons";
 import { run, state } from "../store";
 import { GroupChip } from "../ui/GroupChip";
+import { PersonaTags } from "../ui/PersonaTags";
 import { FLOOR_LABELS } from "../stage/adapter";
 import { confirmThen } from "../components/ConfirmHost";
 
@@ -167,8 +167,9 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
         <Chip tone="dim">{cat.name}</Chip>
         <GroupChip category={shop.category} />
         {shop.closedUntilTick > s.tick && <Chip tone="red">休息中</Chip>}
-        {shop.mode === "lease" && <Chip tone="cyan">出租</Chip>}
+        {shop.mode === "lease" && <Chip tone="cyan">{shop.tenant && !shop.tenant.own ? "招商" : "出租"}</Chip>}
       </div>
+      <PersonaTags category={shop.category} />
 
       <div class="stat-grid">
         <div class="stat">
@@ -410,11 +411,10 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
           </div>
         </Card>
       )}
-      {leaseEnabled(s) && (!shop.tenant || shop.tenant.own) && (
-        <Card title="🤝 出租">
-          <Btn onClick={() => run({ type: "setLease", shopId: shop.id, enabled: shop.mode !== "lease" }, shop.mode === "lease" ? "改回直營" : "已出租")}>
-            {shop.mode === "lease" ? "收回自營" : `出租給品牌（每日租金 ${money(shop.rent)} + 抽成 ${Math.round(shop.commission * 100)}%）`}
-          </Btn>
+      {shop.mode === "lease" && (!shop.tenant || shop.tenant.own) && (
+        <Card title="🤝 出租中">
+          <p class="small dim">每日租金 {money(shop.rent)}＋抽成 {Math.round(shop.commission * 100)}%。「改為出租」已取消，店面只分直營與招商；這間可以收回自營。</p>
+          <Btn onClick={() => run({ type: "setLease", shopId: shop.id, enabled: false }, "改回直營")}>收回自營</Btn>
         </Card>
       )}
     </Sheet>

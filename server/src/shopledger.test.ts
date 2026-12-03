@@ -60,7 +60,7 @@ describe("shopLedger：誰賺、誰賠、為什麼", () => {
     expect(l.reasons.map((r) => r.text).join("")).toContain("攤不平");
   });
 
-  it("出租店：只有抽成，沒有成本與薪資", () => {
+  it("出租店：抽成加按時間攤的日租，沒有成本與薪資", () => {
     const s = mk();
     const shop = makeShop(s, "ramen", "E 租戶", 4);
     shop.mode = "lease";
@@ -68,7 +68,7 @@ describe("shopLedger：誰賺、誰賠、為什麼", () => {
     shop.rent = 30_000;
     shop.day.revenue = 100_000;
     const l = shopLedger(s, shop, 0.5);
-    expect(l.net).toBeCloseTo(10_000, 6);
+    expect(l.net).toBeCloseTo(10_000 + 15_000, 6);
     expect(l.wage).toBe(0);
     expect(l.verdict).toBe("profit");
   });

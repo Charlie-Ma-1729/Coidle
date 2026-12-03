@@ -10,7 +10,6 @@ import {
   EARLY_INVITE_FAME_MULT,
   PASSIVE_LEASE_LEVEL,
   passiveLeaseEnabled,
-  INVITE_MAX,
   LEASE_BURDEN_OK,
   inviteFee,
   footprintOf,
@@ -142,7 +141,6 @@ export function inviteTenant(s: MallState, category: string, spanIn?: number): G
   if (!leaseEnabled(s)) return { ok: false, error: "招商功能尚未開放" };
   const cat = CATEGORY_BY_ID[category];
   const invites = (s.leasing.invites ??= []);
-  if (invites.length >= INVITE_MAX) return { ok: false, error: `同時最多 ${INVITE_MAX} 個邀約在等回覆` };
   if (!cat || cat.facility || !isCategoryAvailable(s, cat.id)) return { ok: false, error: "這個業態還不能招商" };
   const span: Span = spanIn === undefined ? 1 : (spanIn as Span);
   if (span !== 1) {
@@ -151,7 +149,6 @@ export function inviteTenant(s: MallState, category: string, spanIn?: number): G
   }
   if (emptySlots(s, cat.zone).length === 0) return { ok: false, error: "這個區域沒有空店面了" };
   if (fitSlots(s, cat.zone, span).length === 0) return { ok: false, error: "這個區域放不下大店（要有相鄰的空格，且版面還能再併）" };
-  if (invites.length + s.leasing.candidates.length >= CANDIDATE_MAX + INVITE_MAX) return { ok: false, error: "洽談名單已滿，先處理現有的品牌" };
   if (invites.some((i) => i.category === cat.id)) return { ok: false, error: "這個業態已經發出邀約了" };
   if (s.leasing.candidates.some((c) => c.category === cat.id)) return { ok: false, error: "已經有這個業態的品牌在洽談了" };
   const fee = inviteFee(cat.id, span, s.level);

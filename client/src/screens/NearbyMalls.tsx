@@ -16,8 +16,10 @@ export function NearbyMalls() {
   const s = state.value;
   const id = mallId.value;
   const [view, setView] = useState<WorldView | null>(null);
+  const [related, setRelated] = useState<string[]>([]);
   useEffect(() => {
     api.world().then(setView, () => setView(null));
+    if (id !== null) api.alliances(id).then((r) => setRelated(r.related ?? []), () => setRelated([]));
   }, [id]);
   const myStation = s?.site?.station;
   const mine = stationById(myStation);
@@ -55,6 +57,7 @@ export function NearbyMalls() {
             const evHours = ev ? Math.max(1, Math.ceil((ev.until - Date.now()) / 3_600_000)) : 0;
             const shielded = (view.shields[e.key] ?? 0) > Date.now();
             const mix = st ? siteMix(st) : null;
+            const affiliate = related.includes(e.key);
             const strong = mix ? (Object.keys(mix) as PersonaId[]).sort((a, b) => mix[b] - mix[a]).slice(0, 2) : [];
             return (
               <div class="rival" key={e.key} data-testid="nearby-row">
@@ -72,7 +75,7 @@ export function NearbyMalls() {
                     </div>
                   </div>
                   <Btn small onClick={() => go(e)}>
-                    商戰・聯名
+                    {affiliate ? "看名錄" : "商戰・聯名"}
                   </Btn>
                 </div>
                 <div class="row small" style={{ gap: "6px", flexWrap: "wrap" }}>
@@ -81,9 +84,9 @@ export function NearbyMalls() {
                   </span>
                 </div>
                 <div class="row small" style={{ gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
-                  {ov && <Chip tone={ov.tone}>{ov.text}</Chip>}
+                  {affiliate ? <Chip tone="green">🔗 關係企業・互相導流合作</Chip> : ov && <Chip tone={ov.tone}>{ov.text}</Chip>}
                   <span class="dim">客人偏 {strong.map((p) => PERSONA_BY_ID[p].name).join("、")}</span>
-                  <span class="dim">搶客效力 ×{SITE_DIST.compete[near]}</span>
+                  {!affiliate && <span class="dim">搶客效力 ×{SITE_DIST.compete[near]}</span>}
                 </div>
               </div>
             );

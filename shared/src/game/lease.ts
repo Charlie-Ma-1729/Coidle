@@ -33,10 +33,9 @@ export const LEASE_LOCK_FRACTION = 0.25;
 export function leaseLockDays(termDays: number): number {
   return Math.max(5, Math.round(termDays * LEASE_LOCK_FRACTION));
 }
-/** 主動招商（發出邀約）：洽談費＝行情租金 × 幾天；品牌過 1.5 遊戲日才回覆；同時最多幾個邀約 */
+/** 主動招商（發出邀約）：洽談費＝行情租金 × 幾天；品牌過 1.5 遊戲日才回覆；邀約數量不限（同一業態一次一個） */
 export const INVITE_FEE_DAYS = 3;
 export const INVITE_DELAY = Math.round(1.5 * TICKS_PER_DAY);
-export const INVITE_MAX = 2;
 /** 主動邀來的品牌知名度打的折（想要好品牌要靠升級與口碑） */
 export const INVITE_FAME_MULT = 0.9;
 /** 大店租戶：容量與吸客力都放大，租金與滿意度的營收基準也跟著放大（span 缺＝1 格，倍率 1） */

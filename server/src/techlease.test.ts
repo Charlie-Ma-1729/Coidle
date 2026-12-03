@@ -53,6 +53,16 @@ const done = (s: MallState, ...ids: string[]): MallState => {
   return c;
 };
 
+/** 舊存檔的自行出租店（「改為出租」指令已移除） */
+function ownLease(s: MallState, id: string, rent?: number): MallState {
+  const out = structuredClone(s);
+  const shop = out.shops.find((x) => x.id === id)!;
+  shop.mode = "lease";
+  if (rent !== undefined) shop.rent = rent;
+  shop.tenant = { brand: shop.name, quality: 0.65, fame: 30, rent: shop.rent, commission: shop.commission, startTick: out.tick, endTick: out.tick + 60 * TICKS_PER_DAY, satisfaction: 60, lowDays: 0, own: true };
+  return out;
+}
+
 describe("tech tree data", () => {
   it("ids are unique, prerequisites exist and there are no cycles; every tech has a price, a time and a description", () => {
     expect(new Set(TECHS.map((t) => t.id)).size).toBe(TECHS.length);
@@ -369,7 +379,7 @@ describe("leasing: signing and living with tenants", () => {
   it("a shop you rent out yourself also upgrades by the tenant when overcrowded; you can't upgrade it unless you take it back", () => {
     const t = mk(7, 3);
     const shop = t.shops[0]!;
-    const out = apply(t, { type: "setLease", shopId: shop.id, enabled: true });
+    const out = ownLease(t, shop.id);
     const sh = out.shops.find((x) => x.id === shop.id)!;
     expect(sh.tenant!.own).toBe(true);
     expect(fails(out, { type: "upgradeShop", shopId: sh.id })).toContain("租戶自己升級");
@@ -446,11 +456,12 @@ describe("leasing: signing and living with tenants", () => {
     expect(fails(t, { type: "inviteTenant", category: "udon" })).toContain("已經發出");
     expect(fails({ ...t, funds: 0 }, { type: "inviteTenant", category: "ramen" })).toContain("資金不足");
     t = apply(t, { type: "inviteTenant", category: "ramen" });
-    expect(fails(t, { type: "inviteTenant", category: "yakitori" })).toContain("最多");
+    // 邀約數量沒有上限：第三個也能發
+    t = apply(t, { type: "inviteTenant", category: "takoyaki" });
     t = advanceTo(t, t.tick + 3 * TICKS_PER_DAY);
     expect(t.leasing.invites ?? []).toHaveLength(0);
     const got = t.leasing.candidates.filter((c) => c.invited);
-    expect(got.map((c) => c.category).sort()).toEqual(["ramen", "udon"]);
+    expect(got.map((c) => c.category).sort()).toEqual(["ramen", "takoyaki", "udon"]);
     // Lv.1–2 也能邀約，但洽談費 ×1.5、品牌不會主動上門
     const early = mk(7, 2);
     const e = apply(early, { type: "inviteTenant", category: "udon" });
@@ -496,7 +507,7 @@ describe("leasing: signing and living with tenants", () => {
     expect(c.slots[shop.slot]!.shopId).toBeNull();
     expect(fails({ ...s, shops: [shop] }, { type: "closeShop", shopId: shop.id })).toContain("至少");
     const t = mk(7, 3);
-    const leased = apply(t, { type: "setLease", shopId: t.shops[0]!.id, enabled: true });
+    const leased = ownLease(t, t.shops[0]!.id);
     expect(fails(leased, { type: "closeShop", shopId: t.shops[0]!.id })).toContain("出租");
     expect(fails(leased, { type: "renameShop", shopId: t.shops[0]!.id, name: "新名" })).toContain("租戶");
   });
@@ -548,10 +559,11 @@ describe("leasing: signing and living with tenants", () => {
     expect(t.shops.some((x) => x.name === "新手食堂")).toBe(true);
   });
 
-  it("converting your own shop to a tenant still works at level 3 and can be reverted", () => {
+  it("自行出租已移除；舊的自行出租店可以收回自營", () => {
     const s = mk(7, 3);
     const shop = s.shops[0]!;
-        const r = apply(s, { type: "setLease", shopId: shop.id, enabled: true, rent: 10_000 });
+        expect(fails(s, { type: "setLease", shopId: shop.id, enabled: true })).toContain("已取消");
+    const r = ownLease(s, shop.id, 10_000);
     const l = r.shops[0]!;
     expect(l.mode).toBe("lease");
     expect(l.tenant?.brand).toBe(shop.name);

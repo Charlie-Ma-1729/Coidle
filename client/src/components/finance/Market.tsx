@@ -99,6 +99,8 @@ export function Market(props: { onChanged: () => Promise<unknown> | unknown }) {
   const [corp, setCorp] = useState<CorporateView | null>(null);
   const [news, setNews] = useState<MarketNewsItem[] | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  /** 點進個股時預選的交易帳戶（從公司持股點進來＝那座商場） */
+  const [pickedAcct, setPickedAcct] = useState<number | null>(null);
   const [tab, setTab] = useState<"list" | "news">("list");
   const [now, setNow] = useState(Date.now());
   const [q, setQ] = useState("");
@@ -151,7 +153,7 @@ export function Market(props: { onChanged: () => Promise<unknown> | unknown }) {
 
   if (!view || !pf) return <p class="st-hint">讀取股價…</p>;
   const row = picked ? view.rows.find((r) => r.key === picked) : undefined;
-  if (row) return <Detail row={row} view={view} pf={pf} corp={corp} now={now} reload={reload} onBack={() => setPicked(null)} onChanged={props.onChanged} />;
+  if (row) return <Detail row={row} view={view} pf={pf} corp={corp} initialAcct={pickedAcct} now={now} reload={reload} onBack={() => { setPicked(null); setPickedAcct(null); }} onChanged={props.onChanged} />;
   const openOrders = view.orders.filter((o) => o.status === "open");
 
   return (
@@ -220,6 +222,16 @@ export function Market(props: { onChanged: () => Promise<unknown> | unknown }) {
                 ))}
               </div>
             </div>
+          )}
+
+          {corp && corp.accounts.length > 0 && (
+            <CompanyHoldings
+              corp={corp}
+              onPick={(key, mallId) => {
+                setPickedAcct(mallId);
+                setPicked(key);
+              }}
+            />
           )}
 
           <div class="st-sec">
@@ -340,7 +352,44 @@ function Orders(props: { orders: MarketOrderView[]; reload: () => Promise<unknow
   );
 }
 
-function Detail(props: { row: MarketRow; view: MarketView; pf: PortfolioView; corp: CorporateView | null; now: number; reload: () => Promise<unknown>; onBack: () => void; onChanged: () => Promise<unknown> | unknown }) {
+/** 公司持股庫存：我管事的每座商場用公司資金買了什麼；點一檔進去用公司帳戶買賣 */
+function CompanyHoldings(props: { corp: CorporateView; onPick: (key: string, mallId: number) => void }) {
+  return (
+    <div class="st-sec" data-testid="company-holdings">
+      <h4>公司持股庫存</h4>
+      {props.corp.accounts.map((a) => (
+        <div key={a.mallId}>
+          <p class="st-hint">
+            <b>{a.mallName}</b>・公司資金 {moneyShort(a.funds)}・持股市值 {moneyShort(a.value)}・未實現損益 <span class={tone(a.value - a.cost)}>{moneySigned(a.value - a.cost)}</span>・還能再投入 {moneyShort(a.room)}
+          </p>
+          {a.holdings.length === 0 ? (
+            <p class="st-hint">還沒有持股。點下方任一檔，把交易帳戶切到「{a.mallName}（公司資金）」就能買進。</p>
+          ) : (
+            <div class="st-list">
+              {a.holdings.map((h) => (
+                <button key={h.key} class="st-li st-stock" onClick={() => props.onPick(h.key, a.mallId)} aria-label={`${a.mallName} 持有的 ${h.name}：買進或賣出`}>
+                  <span class="grow">
+                    <b>{h.name}</b> <span class="st-tag">買進／賣出</span>
+                    <small>
+                      {h.shares.toLocaleString()} 股（{h.pct}%）・均價 {(h.cost / Math.max(1, h.shares)).toLocaleString(undefined, { maximumFractionDigits: 2 })} → 現價 {h.price.toLocaleString()}
+                    </small>
+                  </span>
+                  <span class="st-amt">
+                    <b>{moneyShort(h.value)}</b>
+                    <small class={tone(h.pnl)}>{moneySigned(h.pnl)}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
+      <p class="st-hint">公司持有的其他玩家集團股份，在下方「グロース・玩家集團」的各檔裡查看與掛單。</p>
+    </div>
+  );
+}
+
+function Detail(props: { initialAcct?: number | null; row: MarketRow; view: MarketView; pf: PortfolioView; corp: CorporateView | null; now: number; reload: () => Promise<unknown>; onBack: () => void; onChanged: () => Promise<unknown> | unknown }) {
   const { row, view, pf } = props;
   const [range, setRange] = useState<MarketRange>("1d");
   const [mode, setMode] = useState<"line" | "candle">("line");
@@ -349,7 +398,7 @@ function Detail(props: { row: MarketRow; view: MarketView; pf: PortfolioView; co
   const [histErr, setHistErr] = useState(false);
   const [retry, setRetry] = useState(0);
   const [qty, setQty] = useState("");
-  const [acct, setAcct] = useState<number | null>(null);
+  const [acct, setAcct] = useState<number | null>(props.initialAcct ?? null);
   const { busy, run } = useAction(async () => {
     await props.reload();
     await props.onChanged();

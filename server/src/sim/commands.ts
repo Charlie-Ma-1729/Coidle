@@ -21,7 +21,6 @@ import {
   UPGRADE_TICKS,
   categoryHasStock,
   conceptChangeCost,
-  leaseEnabled,
   cleanShopName,
   SHOP_NAME_MAX,
   licenseOf,
@@ -837,17 +836,14 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
     }
 
     case "setLease": {
-      // 改回直營一律可以（重整時銀行會把店強制轉成出租，商場還沒到出租功能的等級也要能改回來）
-      if (cmd.enabled && !leaseEnabled(s)) return err("出租功能尚未開放");
+      // 「改為出租」已移除（只有直營與招商）；改回直營一律可以（舊的自行出租店、重整時銀行強制轉出租的店）
+      if (cmd.enabled) return err("「改為出租」已取消，要出租請用招商");
       const shop = findShop(cmd.shopId);
       if (!shop) return err("找不到這間店");
-      if (!cmd.enabled && shop.tenant && !shop.tenant.own) return err("這是簽約的租戶，要解約請到「開發 → 招商」（有違約金）");
-      if (!cmd.enabled && isForcedLease(s, shop.id)) return err("重整期間，這間店是銀行要求轉成出租的，還清貸款後才能改回直營");
-      shop.mode = cmd.enabled ? "lease" : "direct";
-      if (!cmd.enabled) shop.tenant = null;
-      else if (!shop.tenant) shop.tenant = { brand: shop.name, quality: 0.65, fame: 30, rent: shop.rent, commission: shop.commission, startTick: s.tick, endTick: s.tick + 60 * TICKS_PER_DAY, satisfaction: 60, lowDays: 0, own: true };
-      if (cmd.rent !== undefined) shop.rent = Math.round(clamp(cmd.rent, 0, 1_000_000));
-      if (cmd.commission !== undefined) shop.commission = clamp(cmd.commission, 0, 0.4);
+      if (shop.tenant && !shop.tenant.own) return err("這是簽約的租戶，要解約請到「開發 → 招商」（有違約金）");
+      if (isForcedLease(s, shop.id)) return err("重整期間，這間店是銀行要求轉成出租的，還清貸款後才能改回直營");
+      shop.mode = "direct";
+      shop.tenant = null;
       break;
     }
 
