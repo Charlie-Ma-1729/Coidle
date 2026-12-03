@@ -283,7 +283,9 @@
 @media (max-width: 760px) {
   .st-root { --st-dock-h: 62px; }
   .st-stat.hide-m, .st-btn .hide-m { display: none; }
-  .st-title { display: none; }
+  /* 頂列塞不下商場名：改成頂列下方的小名牌（只留名稱），否則有多座商場時看不出現在是哪一座。橫幅在手機本來就從 +60px 開始，不會蓋到 */
+  .st-top .st-title { position: absolute; left: 64px; top: calc(100% + 6px); max-width: calc(100% - 128px); pointer-events: none; }
+  .st-title span { display: none; }
   /* HUD 很擠：每個面板都不准被壓扁（壓扁會把「17°」「賞…」切掉），改成把間距與按鈕縮小，讓整排塞得進 360px 寬 */
   .st-top { gap: 4px; padding-left: 6px; padding-right: 6px; }
   .st-top > * { flex-shrink: 0; }
