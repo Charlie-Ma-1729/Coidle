@@ -255,8 +255,8 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const name = str(body(req).name, "商場名稱", 1, 30);
     const station = typeof body(req).station === "string" ? (body(req).station as string) : undefined;
     if (user.role !== "overseer") service.siteAssertOpen(station);
-    if (user.role !== "overseer") service.chargeFounding(user.id); // 第一座免費，之後要自己出資
-    const { mallId, inviteCode } = service.createMall(user.id, name);
+    const paid = user.role !== "overseer" && service.chargeFounding(user.id); // 第一座免費，之後要自己出資、開的是空商場
+    const { mallId, inviteCode } = service.createMall(user.id, name, undefined, { bare: paid });
     if (station && SITE_FEATURE.enabled && user.role !== "overseer") service.chooseSite(mallId, user.id, station);
     // Overseer 開的商場一律是獨立測試商場：不進名錄／排行／賽季，也不會變成世界裡一座沒人經營的真商場
     if (user.role === "overseer") {

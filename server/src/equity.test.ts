@@ -339,8 +339,15 @@ describe("a starting grant is one per player", () => {
     expect(second.statusCode).toBe(402);
     expect(second.json().error).toContain("自己出資");
     a.repo.addCash(dan.id, FOUNDING_COST);
-    expect((await post(a, dan.cookie, "/api/malls", { name: "第二座" })).statusCode).toBe(200);
+    const paid = await post(a, dan.cookie, "/api/malls", { name: "第二座" });
+    expect(paid.statusCode).toBe(200);
     expect(a.repo.walletOf(dan.id)).toBe(0);
+    // 第一座附起始店面；自費的是空商場，估值剛好等於出資額
+    expect(a.service["load"](first.json().id).shops.length).toBeGreaterThan(0);
+    const bare = a.service["load"](paid.json().id);
+    expect(bare.shops).toEqual([]);
+    expect(bare.slots.every((x) => x.shopId === null)).toBe(true);
+    expect(mallBookValue(bare)).toBe(FOUNDING_COST);
     expect(FOUNDING_COST).toBe(INITIAL_FUNDS);
     expect((await get(a, dan.cookie, "/api/me/wealth")).json().foundCost).toBe(FOUNDING_COST);
   });

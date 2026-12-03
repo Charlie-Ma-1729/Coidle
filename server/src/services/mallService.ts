@@ -879,7 +879,7 @@ export class MallService {
   }
 
   // ── 建立／加入
-  createMall(userId: number, name: string, inviteCodeOverride?: string): { mallId: number; inviteCode: string } {
+  createMall(userId: number, name: string, inviteCodeOverride?: string, opts: { bare?: boolean } = {}): { mallId: number; inviteCode: string } {
     const seed = randomInt(1, 2 ** 31);
     const code = inviteCodeOverride ?? newInviteCode();
     const nowMs = this.now();
@@ -887,7 +887,7 @@ export class MallService {
     this.repo.addMember(mallId, userId, "gm", true, nowMs);
     this.repo.setAllShares(mallId, userId, INITIAL_SHARES); // 創辦人起初持有全部股份
     this.repo.bumpFounded(userId);
-    const state = createInitialState(seed, this.repo.serverTick(nowMs), nowMs);
+    const state = createInitialState(seed, this.repo.serverTick(nowMs), nowMs, opts);
     state.clock.speed = DEFAULT_CATCHUP_SPEED; // 落後時自動全速追趕；已追上就是 1×
     state.clock.lag = 0;
     this.cache.set(mallId, state);
@@ -1861,14 +1861,15 @@ export class MallService {
 
   /**
    * 開新商場：每位玩家只有第一座商場是免費的起始資金（INITIAL_FUNDS，視為創辦人投入），
-   * 之後每開一座就要從個人錢包拿出同樣一筆錢，不然多開商場就等於憑空生錢。
+   * 之後每開一座就要從個人錢包拿出同樣一筆錢，不然多開商場就等於憑空生錢。回傳 true＝這次有收費（開的是空商場）。
    * 由 API 路由呼叫（測試與管理用的直接建立不收費）。
    */
-  chargeFounding(userId: number): void {
-    if (this.repo.foundedCount(userId) === 0) return;
+  chargeFounding(userId: number): boolean {
+    if (this.repo.foundedCount(userId) === 0) return false;
     const cash = this.repo.walletOf(userId);
     if (cash < FOUNDING_COST) throw new ServiceError(402, `你已經用過免費的起始資金了；再開一座商場要自己出資 ${FOUNDING_COST.toLocaleString()}（從個人錢包），你目前有 ${cash.toLocaleString()}`);
     this.repo.addCash(userId, -FOUNDING_COST, this.ledger("founding", "開新商場的創業資金"));
+    return true;
   }
 
   /** 錢包流水的標記（種類、備註、現在時間）；所有動錢包的地方都要帶上，個人財務頁的「明細」才完整 */

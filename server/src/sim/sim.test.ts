@@ -264,6 +264,15 @@ describe("commands", () => {
     expect(s.reports.reduce((a, r) => a + r.rentIncome, 0)).toBeGreaterThan(80_000);
   });
 
+  it("an empty (bare) mall runs for days and can build its first shop", () => {
+    let s = createInitialState(1, START, 0, { bare: true });
+    s = run(s, 3);
+    expect(s.shops).toEqual([]);
+    expect(s.funds).toBeGreaterThan(0);
+    s = must(applyCommand(s, { type: "buildShop", slot: s.slots[0]!.id, category: "udon" }));
+    expect(s.builds).toHaveLength(1);
+  });
+
   it("zone flag can force-unlock an area for development", () => {
     let s = createInitialState(1, START);
     s.flags["zone:f1"] = true;

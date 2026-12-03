@@ -124,6 +124,7 @@ export function Lobby() {
                 }}
               />
             )}
+            <p class="small dim">第一座商場免費，附起始店面。之後再開要從個人錢包出資，開出來是只有現金的空商場。</p>
             <Btn kind="primary" type="submit" disabled={pending}>
               開幕！
             </Btn>

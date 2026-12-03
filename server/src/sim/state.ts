@@ -150,7 +150,8 @@ export function newInspectionState(startTick: number): InspectionState {
 }
 
 /** nowMs 是建立當下的真實時間，用來設定時鐘錨點（測試可省略） */
-export function createInitialState(seed: number, startTick: number, nowMs = 0): MallState {
+/** bare＝空商場（自費開的第二座起）：只有現金，不送起始店面與庫存，免得付多少卻值更多 */
+export function createInitialState(seed: number, startTick: number, nowMs = 0, opts: { bare?: boolean } = {}): MallState {
   const t = timeInfo(startTick);
   const slots: Slot[] = [];
   for (const z of ZONES) {
@@ -200,7 +201,7 @@ export function createInitialState(seed: number, startTick: number, nowMs = 0): 
     log: [],
     nextId: 1,
   };
-  INITIAL_SHOPS.forEach((def, i) => {
+  (opts.bare ? [] : INITIAL_SHOPS).forEach((def, i) => {
     const slot = s.slots[i];
     if (!slot) return;
     const shop = makeShop(s, def.category, def.name, slot.id);
