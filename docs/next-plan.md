@@ -56,7 +56,9 @@
 - CLAUDE.md：測試數量改一致（約 196 檔、2167 項）；venture-finance 到 8.2；group-holding 改完成；venture-jv 改 J1–J3 已實作；「舊玩家與沒開集團一切照舊」註明已被控股公司定案取代；文件清單加 `next-plan.md`。
 - 記憶 `group-holding-redesign.md` 改成已完成。
 
-## C. 金融業收尾
+## C. 金融業收尾 ✅ 2026-12-03
+
+> 瀏覽器實走（獨立 DB）：開承保／放款、借款、提前還款、向玩家保險公司投保、本部買地、管理室分頁。理賠與逾期靠事件觸發，沒有在畫面上走到（單元測試有）。C3 實際問題是集團估值整個漏算事業，已修。
 文件：`docs/venture-finance.md` 只讀 8.1b、8.2 交接段。
 - **C1 管理室「金融」分頁**：API 已有（`routes.ts:1609` `/api/admin/insurance`、`:1613` `/api/admin/lending`）。仿 `client/src/admin/MarketTab.tsx`，掛在 `admin/Console.tsx:18,42,163`。同分頁加**各集團事業細項**唯讀表（管理室目前看不到事業；需一支 `requireOverseer` 的唯讀 API）。
 - **C2 兩帳號實走**（A 修完才做）：鏡像開獨立 DB 伺服器：開金融業 → 投保 → 理賠 → 借款 → 還款 → 逾期；每步截圖，問題當場修。
