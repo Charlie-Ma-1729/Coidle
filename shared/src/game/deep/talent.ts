@@ -26,6 +26,7 @@ export const TALENT_DEEP: DeepModule = {
     setPlan: { label: "藝人的休養／一般／衝刺" },
     setAuto: { label: "自動排檔開關" },
     buildFacility: { label: "增設練習室／錄音室", scope: "fin" },
+    sellFacility: { label: "賣掉練習室／錄音室", scope: "fin" },
   },
   lockLegacyAssets: true,
 };

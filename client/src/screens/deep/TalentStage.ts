@@ -213,6 +213,12 @@ export class TalentStage {
     // 麥克風架
     g.rect(300, 56, 1, 34).fill(0x9a95c0);
     g.rect(297, 54, 7, 5).fill(0xcfd3ee);
+    if (inp.studios <= 0) {
+      // 沒有錄音室：鐵捲門拉下
+      g.rect(256, 14, 100, 106).fill(0x2b2b36);
+      for (let y = 18; y < 118; y += 7) g.rect(258, y, 96, 2).fill(0x41414f);
+      g.rect(298, 108, 16, 4).fill(0x8a8a9a);
+    }
 
     // ───── 休息室與櫃台
     g.rect(4, 124, 108, 42).fill(0x23203f);

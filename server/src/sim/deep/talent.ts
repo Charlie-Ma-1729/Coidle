@@ -7,6 +7,7 @@ import {
   HOUSE,
   HOUSE_FILM_PREFIX,
   facilityOf,
+  facilitySellBlocker,
   filmHeat,
   houseFilmOf,
   isLeased,
@@ -48,7 +49,7 @@ import {
 } from "@coidle/shared";
 import { askOf, balanceOf, drawCands, groupById, nextGroupId, talentById } from "../../../../shared/src/game/talent/pool";
 import { addLog } from "../state";
-import { pay, walletOf } from "../wallet";
+import { credit, pay, walletOf } from "../wallet";
 import type { DeepSim } from "./index";
 
 type Err = string | null;
@@ -369,6 +370,19 @@ export function buildFacility(s: MallState, v: GState, id: unknown): Err {
   return null;
 }
 
+export function sellFacility(s: MallState, v: GState, id: unknown): Err {
+  const asset = SPECS.talent?.assets.find((x) => x.id === String(id));
+  if (!asset || (asset.id !== "rehearsal" && asset.id !== "studio")) return "沒有這種設施";
+  const why = facilitySellBlocker(v, asset.id);
+  if (why) return why;
+  const refund = asset.cost * asset.refund;
+  credit(s, v, refund);
+  s.today.repairs = Math.max(0, s.today.repairs - refund); // 回收款沖掉當天費用，不當營收（同通用事業賣資產）
+  v.profit += refund;
+  v.assets[asset.id] = (v.assets[asset.id] ?? 0) - 1;
+  return null;
+}
+
 export const talentSim: DeepSim = {
   init(_s, v) {
     v.deep ??= {};
@@ -444,6 +458,8 @@ export const talentSim: DeepSim = {
         return null;
       case "buildFacility":
         return buildFacility(s, v, args.id);
+      case "sellFacility":
+        return sellFacility(s, v, args.id);
       default:
         return "沒有這個動作";
     }

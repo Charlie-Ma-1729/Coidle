@@ -401,6 +401,16 @@ export function feeEffect(fee: number): number {
 export const roomsOf = (v: GState): number => assetOf(v, "rehearsal");
 export const studiosOf = (v: GState): number => assetOf(v, "studio");
 export const rosterMax = (v: GState): number => Math.min(TALENT.rosterMaxHard, 3 + 2 * roomsOf(v));
+/** 能不能賣掉一間練習室／錄音室（回傳原因；null＝可以）。練習室至少留 1 間，賣完不能讓現有藝人、課程、錄音案擠不下 */
+export function facilitySellBlocker(v: GState, id: "rehearsal" | "studio"): string | null {
+  const artists = artistsOf(v);
+  const left = assetOf(v, id) - 1;
+  if (left < 0) return "沒有可以賣的";
+  if (id === "studio") return studioBusy(artists) > left * STUDIO_SLOTS ? "錄音室裡還有案子在錄" : null;
+  if (left < 1) return "練習室至少要留 1 間";
+  if (artists.length > Math.min(TALENT.rosterMaxHard, 3 + 2 * left)) return "藝人太多，賣掉會超過名額";
+  return lessonBusy(artists) > left * ROOM_SLOTS ? "還有課程在上" : null;
+}
 /** 粉絲數（畫面用；人氣的 1.6 次方） */
 export const fansOf = (a: Pick<TalentArtist, "pop">): number => Math.round(Math.pow(Math.max(0, a.pop), 1.6) * 40);
 

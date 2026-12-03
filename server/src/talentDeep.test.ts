@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, JOB_BY_ID, STARTER_QUESTS, TALENT, artistsOf, dayOfTick, talentOf, ventureRevMult, type GState, type MallState, type TalentArtist, type TalentDeep } from "@coidle/shared";
+import { GROUP_MIN_REVENUE, JOB_BY_ID, SPECS, STARTER_QUESTS, TALENT, artistsOf, dayOfTick, talentOf, ventureRevMult, type GState, type MallState, type TalentArtist, type TalentDeep } from "@coidle/shared";
 import { askOf } from "../../shared/src/game/talent/pool";
 import { applyCommand, createInitialState, type Command } from "./sim";
 import { talentSim } from "./sim/deep/talent";
@@ -121,6 +121,26 @@ describe("藝人經紀：排案、課程、設施", () => {
     expect(x.lesson).toBeUndefined();
     expect(x.skill).toBeGreaterThan(20);
     expect(x.skill).toBeLessThanOrEqual(x.pot);
+  });
+});
+
+describe("藝人經紀：賣設施", () => {
+  it("回收 30%、商場現金不動；最後一間練習室與用到中的錄音室不能賣", () => {
+    let s = hired();
+    expect(fails(s, actCmd("sellFacility", { id: "rehearsal" }))).toMatch(/至少要留/);
+    expect(fails(s, actCmd("sellFacility", { id: "studio" }))).toMatch(/沒有可以賣/);
+    s = act(s, "buildFacility", { id: "studio" });
+    const a = artistsOf(v(s))[0]!;
+    a.pop = 60;
+    a.skill = 70;
+    const busy = act(s, "book", { id: a.id, job: "album" });
+    expect(fails(busy, actCmd("sellFacility", { id: "studio" }))).toMatch(/還有案子/);
+    const cash = v(s).cash!;
+    const funds = s.funds;
+    s = act(s, "sellFacility", { id: "studio" });
+    expect(v(s).assets.studio).toBe(0);
+    expect(v(s).cash! - cash).toBe(SPECS.talent!.assets.find((x) => x.id === "studio")!.cost * 0.3);
+    expect(s.funds).toBe(funds);
   });
 });
 

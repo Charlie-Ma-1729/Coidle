@@ -1,5 +1,5 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { HOUSE, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
 import { money } from "../../format";
@@ -508,6 +508,14 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
               <Btn small kind="ghost" onClick={() => act("buildFacility", { id: "studio" }, "已增設錄音室")}>
                 {studioAsset.icon} 錄音室（{studios}／{studioAsset.max(s.level)}）＋1 {money(studioAsset.cost)}
               </Btn>
+              {[roomAsset, studioAsset].map((a) => {
+                const why = facilitySellBlocker(v, a.id as "rehearsal" | "studio");
+                return (
+                  <Btn key={a.id} small kind="ghost" disabled={!!why} onClick={() => act("sellFacility", { id: a.id }, `已賣掉一間${a.name}`)}>
+                    賣 1 間{a.name}（{why ?? `回收 ${money(a.cost * a.refund)}`}）
+                  </Btn>
+                );
+              })}
               <Btn small kind={t.auto ? "primary" : "ghost"} onClick={() => act("setAuto", { on: !t.auto }, t.auto ? "已關閉自動排檔" : "已開啟自動排檔")}>
                 自動排檔：{t.auto ? "開" : "關"}
               </Btn>
