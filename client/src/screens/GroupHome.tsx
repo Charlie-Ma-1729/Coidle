@@ -23,6 +23,9 @@ import {
   type GState,
   type PublicMallState,
   type StaffingState,
+  dayOfTick,
+  dayWeather,
+  timeInfo,
 } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { api, request } from "../api";
@@ -31,6 +34,7 @@ import { ShareholderMeeting } from "../components/ShareholderMeeting";
 import { money } from "../format";
 import { errMsg, groupPage, leaveMall, mallId, mallInfo, run, state, toast, user } from "../store";
 import { Staffing } from "./Group";
+import { GroupTownView } from "./GroupTownView";
 import { VenturePanel } from "./VenturePanel";
 import { TenderSummary } from "./TenderCard";
 import { JointTenderCard } from "./JointTenderCard";
@@ -119,6 +123,7 @@ export function GroupHome() {
           );
         })}
       </div>
+      {hq && <TownCard s={s} />}
       {hq && <HqCard hq={hq} />}
       {hq?.malls === 0 && <p class="small">目前沒有持股過半的商場：現有事業照常營運，但不能開新事業。</p>}
       <TenderSummary s={s} />
@@ -135,6 +140,36 @@ export function GroupHome() {
       {!hq && <MeetingCard />}
       <OpenNew s={s} />
     </div>
+  );
+}
+
+/** 集團街景：總部、持股過半商場與各事業的動態畫面 */
+function TownCard({ s }: { s: PublicMallState }) {
+  const hq = s.hq!;
+  const names: Record<string, string> = {};
+  for (const m of hq.list ?? []) names[`m${m.id}`] = m.name;
+  const clock = timeInfo(s.tick);
+  const day = dayOfTick(s.tick);
+  const ventures = (Object.entries(s.ventures ?? {}) as [string, GState | StaffingState][]).map(([key, v]) => {
+    const spec = specOfKey(key);
+    const def = ALL_VENTURE_DEFS.find((d) => d.kind === baseKind(key));
+    names[key] = spec ? instanceName(spec, key, v as GState) : (def?.name ?? key);
+    return { key, icon: def?.icon ?? "🏢", net: v.last ? v.last.revenue - v.last.cost : 0, event: !!v.event };
+  });
+  const input = {
+    day,
+    minute: clock.hour * 60 + clock.minute,
+    weather: dayWeather(day).kind,
+    needPref: !!hq.needPref,
+    treasury: s.group?.treasury ?? 0,
+    malls: hq.list ?? [],
+    ventures,
+  };
+  return (
+    <Card title="🌆 集團街景">
+      <GroupTownView input={input} names={names} onOpen={(key) => (groupPage.value = key)} />
+      <p class="small dim">金幣流向總部＝賺錢，紅幣＝由總部貼錢；總部亮燈樓層代表集團庫規模。</p>
+    </Card>
   );
 }
 

@@ -1049,6 +1049,13 @@ export class MallService {
       .map((x) => this.load(x.mall_id));
     const next = structuredClone(s);
     next.hq = { ...s.hq!, groupId: gid, malls: malls.length };
+    next.hq.list = this.holding.db
+      .mallsOfGroup(gid)
+      .filter((x) => x.shares * 2 > this.outstanding(x.mall_id))
+      .map((x) => {
+        const m = this.load(x.mall_id);
+        return { id: x.mall_id, name: this.mallNameOf(x.mall_id), level: m.level, shops: m.shops.length };
+      });
     // 總部：旗下（不管持股多少）有商場的縣才能設；第一次自動放在等級最高那座的縣
     const sited = this.holding.db
       .mallsOfGroup(gid)

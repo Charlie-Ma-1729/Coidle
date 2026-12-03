@@ -366,3 +366,7 @@
 .st-floors-more button:hover { background: rgba(255, 255, 255, 0.07); }
 .st-floors-more button.on { border-color: var(--cyan, #4fe3ff); background: rgba(79, 227, 255, 0.1); }
 .st-fm-label { min-width: 34px; font-weight: 700; color: var(--cyan, #4fe3ff); }
+
+/* 集團首頁街景的小標 */
+.group-town .gt-label { position: absolute; transform: translateX(-50%); z-index: 1; padding: 0 4px; border: 0; border-radius: 3px; background: rgb(10 14 29 / 72%); color: #fff; font-size: 11px; line-height: 15px; white-space: nowrap; }
+.group-town button.gt-label { cursor: pointer; }
