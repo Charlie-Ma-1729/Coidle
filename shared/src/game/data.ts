@@ -65,6 +65,8 @@ export const UPGRADE_BASE_COST = 1_200_000;
 export const UPGRADE_TICKS = 96;
 export const MAX_SHOP_LEVEL = 3;
 export const SHOP_QUALITY = [0, 0.5, 0.65, 0.8] as const; // 依 level 索引
+/** 升級帶來的新客（依 level 索引）：直營店每接一組客人，有 (值 − 1) 的機率多來一組；不從其他店分流，升級才不會只多付薪資 */
+export const SHOP_LEVEL_DRAW = [1, 1, 1.2, 1.4] as const;
 /** 新鮮感：每遊戲日衰退量、下限、新鮮活動的費用（×等級）與回復量 */
 export const FRESHNESS_DECAY_PER_DAY = 4;
 export const FRESHNESS_FLOOR = 20;

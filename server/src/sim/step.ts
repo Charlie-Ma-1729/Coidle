@@ -35,6 +35,7 @@ import {
   PERSONAS,
   PERSONA_BY_ID,
   SHOP_QUALITY,
+  SHOP_LEVEL_DRAW,
   SUPPLY_FAMILIES,
   facilityScale,
   familyOf,
@@ -228,7 +229,13 @@ export function completeBuilds(s: MallState): void {
     } else if (b.kind === "upgrade" && b.shopId) {
       const shop = s.shops.find((x) => x.id === b.shopId);
       if (shop) {
+        // 補貨規則跟著容量放大（保留玩家自己調過的比例），否則升級後一直缺貨
+        const before = shopCapacity(shop, s);
         shop.level += 1;
+        const k = shopCapacity(shop, s) / before;
+        shop.restock.min = Math.round(shop.restock.min * k);
+        shop.restock.target = Math.min(storageCap(shop), Math.round(shop.restock.target * k));
+        shop.restock.dailyBudget = Math.round(shop.restock.dailyBudget * k);
         addLog(s, "build", `「${shop.name}」翻新完成，升到 Lv.${shop.level}。`);
       }
     }
@@ -395,6 +402,8 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
       // 簽約租戶自己的吸客力：額外多來一組客人（不從其他店分流，所以不會壓縮自營店的客流）
       const hit = lastServed as Shop | null;
       if (hit && hit.mode === "lease" && hit.tenant && !hit.tenant.own && rng.chance(TENANT_BOOST.draw - 1)) units += serveGroup(s, rng, p, open, hit);
+      // 升級過的直營店同樣自己多帶客人來
+      else if (hit && hit.mode === "direct" && hit.level > 1 && rng.chance((SHOP_LEVEL_DRAW[hit.level] ?? 1) - 1)) units += serveGroup(s, rng, p, open, hit);
     }
   }
   units += runRegulars(s, rng, time, open, recordSale);

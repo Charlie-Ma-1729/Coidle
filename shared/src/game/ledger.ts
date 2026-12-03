@@ -10,8 +10,8 @@ import type { MallState, Shop } from "./types";
 
 type CostInput = Pick<MallState, "shops" | "hours" | "tech" | "cleaningLevel" | "maintenanceLevel">;
 
-/** 店面等級對薪資的倍數：2 級以內照比例，之後每升一級只加 0.7（後期成本放緩，2026-12） */
-export const wageLevelFactor = (level: number): number => (level <= 2 ? level : 2 + (level - 2) * 0.7);
+/** 店面等級對薪資的倍數：每升一級加 0.15（加太多的話，客源有限的店升級反而少賺） */
+export const wageLevelFactor = (level: number): number => 1 + 0.15 * (level - 1);
 
 /** 一間直營店一天的薪資（深夜與長時間營業有加成；出租店沒有） */
 export function shopWagePerDay(s: Pick<MallState, "hours" | "tech">, shop: Pick<Shop, "mode" | "category" | "level"> & Partial<Pick<Shop, "span">>): number {

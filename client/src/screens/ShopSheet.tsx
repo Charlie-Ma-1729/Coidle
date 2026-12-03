@@ -334,7 +334,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
       <Card title="🔨 翻新升級">
         <div class="stack">
           <p class="small dim">
-            升級提升品質、容量與滿意度（Lv.{shop.level} → Lv.{Math.min(MAX_SHOP_LEVEL, shop.level + 1)}），施工{gameDuration(UPGRADE_TICKS)}；店內人事成本同步增加。
+            升級提升品質、容量與滿意度，並吸引更多客人上門（Lv.{shop.level} → Lv.{Math.min(MAX_SHOP_LEVEL, shop.level + 1)}），施工{gameDuration(UPGRADE_TICKS)}；店內人事成本同步增加。
           </p>
           <Btn kind="primary" disabled={shop.level >= MAX_SHOP_LEVEL || upgrading} onClick={() => confirmThen(`把「${shop.name}」翻新升級到 Lv.${shop.level + 1}？\n費用 ${money(upgradeCost)}，現在就會扣款；施工${gameDuration(UPGRADE_TICKS)}，店內人事成本也會增加。`, () => run({ type: "upgradeShop", shopId: shop.id }, "開始翻新"))}>
             {shop.level >= MAX_SHOP_LEVEL ? "已達最高等級" : upgrading ? "翻新中…" : `升級（${money(upgradeCost)}）`}
