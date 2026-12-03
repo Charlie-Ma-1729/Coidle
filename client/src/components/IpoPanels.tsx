@@ -368,7 +368,7 @@ export function TobSection(props: { reload?: () => Promise<unknown> }) {
               )}
               {o.raiseMax !== undefined && (
                 <>
-                  <input type="number" min={o.price} max={o.raiseMax} step={0.01} placeholder={`提價（≤ ${price(o.raiseMax)}）`} style={{ width: "140px" }} value={up[o.id] ?? ""} onInput={(e) => setUp({ ...up, [o.id]: (e.target as HTMLInputElement).value })} />
+                  <input type="number" min={o.price} max={o.raiseMax} step={0.01} placeholder={`提價（≤ ${price(o.raiseMax)}）`} style={{ width: "190px" }} value={up[o.id] ?? ""} onInput={(e) => setUp({ ...up, [o.id]: (e.target as HTMLInputElement).value })} />
                   <Btn small disabled={busy || !(Number(up[o.id]) > o.price)} onClick={() => run(() => api.tobRaise(o.id, Number(up[o.id])), "已提價，差額進託管")}>
                     提價
                   </Btn>

@@ -3,6 +3,10 @@ import {
   homePrefOf,
   prefKm,
   tenderLocalBonus,
+  ALL_VENTURE_DEFS,
+  baseKind,
+  instanceName,
+  specOfKey,
   ELECTION_TENDER,
   PREFECTURE_NAME,
   TENDER,
@@ -202,6 +206,11 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
   );
 }
 
+const ventureLabel = (key: string, v: GState): string => {
+  const spec = specOfKey(key);
+  return spec ? instanceName(spec, key, v) : (ALL_VENTURE_DEFS.find((d) => d.kind === baseKind(key))?.name ?? key);
+};
+
 /** 集團首頁的「標案」卡：各事業進行中的數量與可投標的案子數；點進事業頁投標 */
 export function TenderSummary({ s }: { s: PublicMallState }) {
   const day = dayOfTick(s.tick);
@@ -220,7 +229,7 @@ export function TenderSummary({ s }: { s: PublicMallState }) {
         <div class="row" style={{ flexWrap: "wrap", gap: 6 }}>
           {rows.map((r) => (
             <Btn key={r.key} small kind="ghost" onClick={() => (groupPage.value = r.key)}>
-              {r.v.name ?? r.key}　可投 {r.open} 件
+              {ventureLabel(r.key, r.v)}　可投 {r.open} 件
             </Btn>
           ))}
         </div>
