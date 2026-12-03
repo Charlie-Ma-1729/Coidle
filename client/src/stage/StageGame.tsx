@@ -151,7 +151,9 @@ function StageGameInner() {
   });
 
   const badges = useMemo(() => hubBadges(model.attention), [model.attention]);
-  const visibleHubs = HUBS.filter((h) => hubVisible(s, h.id)).map((h) => h.id);
+  // 授權「無」：對應的樞紐不顯示（操作本來就由伺服器擋）
+  const hidden = (id: string) => (id === "operate" && info?.myPerm?.ops === "none") || (id === "finance" && info?.myPerm?.fin === "none");
+  const visibleHubs = HUBS.filter((h) => hubVisible(s, h.id) && !hidden(h.id)).map((h) => h.id);
   const urgentCount = model.attention.filter((a) => a.severity === "urgent" || a.severity === "decision").length;
 
   const gotoShop = (shopId: string) => {
@@ -431,7 +433,7 @@ function StageGameInner() {
         />
       )}
 
-      {hub && <GameHub key={`${hub.id}:${hub.tab ?? ""}`} hub={hub.id} tab={hub.tab} badges={tabBadges(model.attention, hub.id)} onClose={() => setHub(null)} />}
+      {hub && !hidden(hub.id) && <GameHub key={`${hub.id}:${hub.tab ?? ""}`} hub={hub.id} tab={hub.tab} badges={tabBadges(model.attention, hub.id)} onClose={() => setHub(null)} />}
       {menuPage && <MenuWindow page={menuPage} onClose={() => setMenuPage(null)} onOpenHub={(id, tab) => openHub(id, tab)} />}
       <PersonalHost />
       {reportOpen && (

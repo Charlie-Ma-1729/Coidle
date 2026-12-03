@@ -2976,7 +2976,7 @@ export class MallService {
     if (scope === "free") return { kind: "pass" };
     if (scope === "authority") return { kind: "deny", error: `開店、關店、擴建、蓋設施這類改變規模與方向的決定，只有${CONTROLLER_TITLE}可以做` };
     const level = perm[scope];
-    if (level === "view") return { kind: "deny", error: `你在「${PERM_DOMAIN_NAME[scope]}」只有檢視權限，請${CONTROLLER_TITLE}提升你的授權` };
+    if (level === "view" || level === "none") return { kind: "deny", error: `你在「${PERM_DOMAIN_NAME[scope]}」只有檢視權限，請${CONTROLLER_TITLE}提升你的授權` };
     if (level === "decide") return { kind: "pass", finDecider: scope === "fin" };
     // 經辦：用試算的資金變化當成這筆的金額，超過額度（單筆或一天累計）就送待核准
     const r = applyCommand(current, cmd, { id: String(user.id), name: user.displayName });
@@ -2992,9 +2992,25 @@ export class MallService {
       const label = describeCommand(current, cmd, user.displayName)?.replace(`${user.displayName} `, "") ?? cmd.type;
       this.repo.addApproval({ mallId, userId: user.id, domain: scope, label, cmdJson: JSON.stringify(cmd), cost, now: this.now() });
       this.logActivity(mallId, user.displayName, `申請「${label}」（約 ${yen(cost)}，超過核決額度，等${CONTROLLER_TITLE}核准）`);
+      const boss = this.authorityOf(mallId);
+      if (boss !== null) this.notifyUser(mallId, boss, "有申請等你核准", `${user.displayName}：${label}（約 ${yen(cost)}）`);
       return { kind: "queued", error: `金額約 ${yen(cost)}，超過你的${PERM_DOMAIN_NAME[scope]}核決額度（單筆 ${yen(limit)}、一天 ${yen(limit * DAILY_LIMIT_MULT)}），已送${CONTROLLER_TITLE}核准` };
     }
     return { kind: "pass", spend: cost > 0 ? { domain: scope, cost, day } : undefined };
+  }
+
+  /** 推播給一個人（他要在通知設定開「核決申請」） */
+  private notifyUser(mallId: number, userId: number, title: string, body: string): void {
+    if (this.repo.isSandbox(mallId)) return;
+    this.notifier?.notifyAlerts(mallId, [{ cat: "approval", title, body, userId }]);
+  }
+
+  /** 我被限制時的授權等級（掌權者與沒被授權的人回 undefined＝畫面照常） */
+  permLevels(mallId: number, userId: number): { ops: PermLevel; fin: PermLevel } | undefined {
+    if (this.authorityOf(mallId) === userId) return undefined;
+    const viaGroup = this.repo.sharesOf(mallId, userId) < 1 ? this.groupAccess(mallId, userId) : null;
+    const p = viaGroup !== null ? this.groupPerm(viaGroup, userId) : this.repo.memberPerm(mallId, userId);
+    return p ? { ops: p.ops, fin: p.fin } : undefined;
   }
 
   /** 這個人能不能靠集團身分管這座商場：回傳集團 id（集團在商場過半、他是集團股東） */
@@ -3065,6 +3081,7 @@ export class MallService {
     const now = this.now();
     if (!approve) {
       this.repo.decideApproval(approvalId, "rejected", actorId, now);
+      this.notifyUser(mallId, row.user_id, "申請被駁回", row.label);
       return this.permsView(mallId, actorId);
     }
     if (row.created_at < now - APPROVAL_TTL_MS) {
@@ -3082,6 +3099,7 @@ export class MallService {
       throw new ServiceError(422, `核准了，但現在做不到：${r.error}`);
     }
     this.repo.decideApproval(approvalId, "approved", actorId, now);
+    this.notifyUser(mallId, row.user_id, "申請已核准並執行", row.label);
     return this.permsView(mallId, actorId);
   }
 

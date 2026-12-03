@@ -162,6 +162,8 @@ export interface MallInfo {
   myShares?: number;
   /** 靠集團身分管這座商場／集團本部（個人沒有股份也能經營） */
   viaGroup?: boolean;
+  /** 掌權者替我設定的授權等級；沒有＝沒被限制 */
+  myPerm?: { ops: PermLevel; fin: PermLevel };
 }
 
 export const api = {

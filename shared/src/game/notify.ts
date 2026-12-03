@@ -1,7 +1,7 @@
 // 通知設定（推播）：每位玩家自己決定哪些事要通知，預設全部關閉。
 // 偵測邏輯在 server/src/sim/alerts.ts（比對模擬前後的狀態，純函式）；這裡只放分類與設定的格式。
 
-export type NotifyCat = "hold" | "event" | "inspection" | "complaint" | "stockout" | "cash" | "research" | "rndevent" | "build" | "levelup" | "voice" | "report";
+export type NotifyCat = "hold" | "event" | "inspection" | "complaint" | "stockout" | "cash" | "research" | "rndevent" | "build" | "levelup" | "voice" | "report" | "approval";
 
 export type NotifyGroup = "urgent" | "ops" | "progress";
 
@@ -26,6 +26,7 @@ export const NOTIFY_CATS: NotifyCatDef[] = [
   { id: "event", icon: "⚡", label: "新的待決事件", hint: "有事件需要你選處理方式（不一定會暫停時間）", group: "urgent", urgent: true },
   { id: "rndevent", icon: "🧪", label: "研發出狀況", hint: "研發做到一半出事，要你選處理方式（沒處理就照預設）", group: "urgent", urgent: true },
   { id: "inspection", icon: "🧾", label: "稽查預告", hint: "衛生、消防、稅務等稽查要來了，可以先準備", group: "urgent", urgent: true },
+  { id: "approval", icon: "🖋️", label: "核決申請", hint: "掌權者：有人超過額度等你核准；申請人：核准或駁回的結果", group: "urgent", urgent: true },
   { id: "complaint", icon: "📬", label: "新客訴", hint: "有客人投訴，逾期會自動處理", group: "ops" },
   { id: "stockout", icon: "📦", label: "店裡缺貨", hint: "直營店庫存歸零，客人買不到", group: "ops" },
   { id: "cash", icon: "💴", label: "資金見底", hint: "帳上資金變成負的", group: "ops", urgent: true },
@@ -63,4 +64,6 @@ export interface NotifyAlert {
   cat: NotifyCat;
   title: string;
   body: string;
+  /** 只送給這位玩家（沒有＝這座商場開了這個分類的每個人） */
+  userId?: number;
 }

@@ -9,11 +9,11 @@
 
 import type { Command } from "./commands";
 
-export type PermLevel = "view" | "operate" | "decide";
+export type PermLevel = "none" | "view" | "operate" | "decide";
 export type PermDomain = "ops" | "fin";
 
-export const PERM_LEVELS: PermLevel[] = ["view", "operate", "decide"];
-export const PERM_LEVEL_NAME: Record<PermLevel, string> = { view: "檢視", operate: "經辦（有額度）", decide: "決裁（無額度）" };
+export const PERM_LEVELS: PermLevel[] = ["none", "view", "operate", "decide"];
+export const PERM_LEVEL_NAME: Record<PermLevel, string> = { none: "無（不顯示）", view: "檢視", operate: "經辦（有額度）", decide: "決裁（無額度）" };
 export const PERM_DOMAIN_NAME: Record<PermDomain, string> = { ops: "營運", fin: "財務" };
 
 /** 經辦的預設額度（單筆；一天累計是單筆的 3 倍）。營運偏寬、財務偏保守 */
@@ -33,7 +33,7 @@ export interface MemberPerm {
   finLimit: number;
 }
 
-export const isPermLevel = (v: unknown): v is PermLevel => v === "view" || v === "operate" || v === "decide";
+export const isPermLevel = (v: unknown): v is PermLevel => PERM_LEVELS.includes(v as PermLevel);
 
 /**
  * 指令屬於哪個範圍：

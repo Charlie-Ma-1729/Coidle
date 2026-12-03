@@ -136,4 +136,19 @@ describe("delegation", () => {
     const view = (await get(a, t.owner, `/api/malls/${t.id}/perms`)).json();
     expect(view.approvals.every((x: { status: string }) => x.status !== "pending")).toBe(true);
   });
+
+  it("「無」等級不能操作、商場資訊帶等級；超過額度時只推播給掌權者", async () => {
+    const a = make();
+    const t = await team(a);
+    const sent: { cat: string; userId?: number }[] = [];
+    a.service.setNotifier({ notifyAlerts: (_m, list) => void sent.push(...list) });
+    await perm(a, t.owner, t.id, t.friendId, { ops: "none", fin: "view" });
+    const info = (await a.app.inject({ method: "GET", url: `/api/malls/${t.id}`, headers: { cookie: t.friend } })).json();
+    expect(info.myPerm).toEqual({ ops: "none", fin: "view" });
+    expect((await cmd(a, t.friend, t.id, { type: "setHours", open: 10, close: 22 })).statusCode).toBe(403);
+    expect(sent.filter((x) => x.cat === "approval")).toHaveLength(0);
+    await perm(a, t.owner, t.id, t.friendId, { ops: "operate", fin: "view", opsLimit: 1 });
+    await cmd(a, t.friend, t.id, { type: "upgradeShop", shopId: a.service.getState(t.id, false).shops[0]!.id });
+    expect(sent.filter((x) => x.cat === "approval")).toEqual([expect.objectContaining({ userId: a.service.authorityOf(t.id) })]);
+  });
 });
