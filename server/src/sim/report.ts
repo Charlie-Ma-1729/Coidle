@@ -1,4 +1,4 @@
-import { CATEGORY_BY_ID, CURRENCY, PERSONA_IDS, summarizeWeatherDay, weatherReportNote, type DailyReport, type MallState, type PersonaId } from "@coidle/shared";
+import { CATEGORY_BY_ID, CURRENCY, FACILITY_BY_KIND, PERSONA_IDS, conditionOf, isBookable, isLeased, summarizeWeatherDay, weatherReportNote, type DailyReport, type MallState, type PersonaId } from "@coidle/shared";
 import { flavor, type FlavorMood } from "./flavor";
 import { hash32 } from "./rng";
 
@@ -15,7 +15,25 @@ function pickBlurb(s: MallState, profit: number, complaints: number, events: num
 /** 把「剛結束的這一天」結算成日報。呼叫時 s.today 仍是該日資料。 */
 export function buildReport(s: MallState): DailyReport {
   const d = s.today;
-  const profit = d.revenue + d.rentIncome - d.purchases - d.fixed - d.repairs + (d.invest ?? 0);
+  const facilities = (s.facilities ?? [])
+    .filter((f) => f.units > 0 && FACILITY_BY_KIND[f.kind])
+    .map((f) => {
+      const t = f.today?.day === d.day ? f.today : undefined;
+      const op = f.ops?.operator;
+      return {
+        kind: f.kind,
+        name: FACILITY_BY_KIND[f.kind]!.name,
+        leased: isLeased(f),
+        revenue: Math.round(op ? (t?.income ?? 0) + op.rent : (t?.revenue ?? 0)),
+        cost: Math.round(t?.cost ?? 0),
+        visitors: Math.round(t?.viewers ?? 0),
+        turned: Math.round(t?.turned ?? 0),
+        ...(t?.personas ? { personas: Object.fromEntries(Object.entries(t.personas).map(([k, v]) => [k, Math.round(v)])) } : {}),
+      };
+    });
+  // 設施營運商的日租金在日報之後才入帳（facilityDaily），這裡一併算進今天
+  const rentIncome = d.rentIncome + (s.facilities ?? []).reduce((a, f) => a + (f.units > 0 ? (f.ops?.operator?.rent ?? 0) : 0), 0);
+  const profit = d.revenue + rentIncome - d.purchases - d.fixed - d.repairs + (d.invest ?? 0);
   const avgSat = Object.fromEntries(
     PERSONA_IDS.map((p) => [p, d.satN[p] > 0 ? d.satSum[p] / d.satN[p] : null]),
   ) as Record<PersonaId, number | null>;
@@ -45,6 +63,12 @@ export function buildReport(s: MallState): DailyReport {
     if (sh.stockouts >= 3) notes.push(`「${sh.name}」缺貨 ${sh.stockouts} 次，客人只好跑去別家了。`);
     if (sh.lost >= 5) notes.push(`「${sh.name}」忙不過來，${sh.lost} 組客人排不到位子。`);
     if ((sh.priceWalks ?? 0) >= 5) notes.push(`「${sh.name}」標價太高，${sh.priceWalks} 組客人看了價格就走。`);
+  }
+  for (const x of facilities) {
+    const f = s.facilities!.find((v) => v.kind === x.kind)!;
+    if (x.turned >= 20) notes.push(`「${x.name}」客滿，約 ${x.turned} 人沒擠進來。`);
+    if (!x.leased && isBookable(f.kind) && x.visitors === 0) notes.push(`「${x.name}」今天沒有任何預約。`);
+    if (!x.leased && x.kind !== "parking" && conditionOf(f) < 50) notes.push(`「${x.name}」設備老舊，營收在打折，該維護了。`);
   }
   for (const sh of s.shops) {
     if (sh.mode === "direct" && sh.freshness < 50) notes.push(`「${sh.name}」有點老氣了，客人覺得沒新鮮感，可以辦場新鮮活動。`);
@@ -89,7 +113,7 @@ export function buildReport(s: MallState): DailyReport {
     day: d.day,
     date: new Date(d.day * 86_400_000).toISOString().slice(0, 10),
     revenue: d.revenue,
-    rentIncome: d.rentIncome,
+    rentIncome,
     purchases: d.purchases,
     fixed: d.fixed,
     repairs: d.repairs,
@@ -103,6 +127,7 @@ export function buildReport(s: MallState): DailyReport {
     priceWalks: d.priceWalks ?? 0,
     avgSat,
     shops,
+    ...(facilities.length ? { facilities } : {}),
     localRep: { start: d.startIndex.localRep, end: s.localRep },
     touristHeat: { start: d.startIndex.touristHeat, end: s.touristHeat },
     events: d.events.slice(),

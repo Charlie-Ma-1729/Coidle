@@ -70,10 +70,12 @@ import {
   type FacilityDef,
   type FacilityOffer,
   type MallState,
+  type PersonaId,
   type Tenant,
   type TimeInfo,
 } from "@coidle/shared";
 import { applyIndexDelta } from "./events";
+import { facilityCrowd } from "./facilityCrowd";
 import { createRng, hash32 } from "./rng";
 import { addLog, demandMult } from "./state";
 
@@ -157,7 +159,18 @@ function settleOwn(s: MallState, f: Facility, category: string, revenue: number,
   if (f.today) {
     f.today.viewers += visitors;
     f.today.revenue += revenue;
+    f.today.cost = (f.today.cost ?? 0) + varCost;
   }
+}
+
+/** 記今天的客群組成、客群倍率與擠不進來的人次 */
+function noteCrowd(f: Facility, crowd: ReturnType<typeof facilityCrowd>, visitors: number, turned: number): void {
+  const t = f.today;
+  if (!t) return;
+  t.crowd = crowd.mult;
+  if (turned > 0) t.turned = (t.turned ?? 0) + turned;
+  const by = (t.personas ??= {});
+  for (const [id, share] of Object.entries(crowd.shares) as [PersonaId, number][]) by[id] = (by[id] ?? 0) + visitors * share;
 }
 
 /**
@@ -195,10 +208,12 @@ function settleLeased(s: MallState, f: Facility, revenue: number, visitors: numb
   if (f.today) {
     f.today.viewers += visitors;
     f.today.revenue += revenue;
+    f.today.income = (f.today.income ?? 0) + c;
   }
 }
 
-function payUpkeep(s: MallState, amount: number, open: boolean): void {
+function payUpkeep(s: MallState, f: Facility, amount: number, open: boolean): void {
+  if (f.today) f.today.cost = (f.today.cost ?? 0) + amount;
   s.funds -= amount;
   s.today.fixed += amount;
   if (!open) s.today.fixedClosed = (s.today.fixedClosed ?? 0) + amount;
@@ -226,11 +241,11 @@ export function runCinema(s: MallState, time: TimeInfo, open: boolean): void {
   if (!f || f.units <= 0) return;
   const screens = f.units;
   const leased = isLeased(f);
+  startDay(f, time);
   if (!leased) {
     const concession = f.ops?.extra ? screens * EXTRA_DEFS.cinema!.upkeepPerUnit : 0;
-    payUpkeep(s, ((screens * CINEMA_UPKEEP_PER_SCREEN_DAY + concession) / TICKS_PER_DAY), open);
+    payUpkeep(s, f, ((screens * CINEMA_UPKEEP_PER_SCREEN_DAY + concession) / TICKS_PER_DAY), open);
   }
-  startDay(f, time);
   if (!open) return;
 
   const weightSum = openHourWeights(s, (h) => CINEMA_HOUR_WEIGHT[h] ?? 0);
@@ -241,10 +256,12 @@ export function runCinema(s: MallState, time: TimeInfo, open: boolean): void {
   const prog = leased ? { heat: 1, licensePct: 0.1 } : programmeEffect(f, time.day);
   const quality = (leased && op ? operatorFactor(op.quality, op.fame) : 1) * (leased ? 1 : conditionFactor(conditionOf(f)));
   const daily = cinemaBaseViewers(screens, s.level) * demandMult(s, "cinema", s.tick) * prog.heat * (leased ? 1 : priceFactor(mult)) * quality;
-  const perTick = (daily * w) / weightSum / TICKS_PER_HOUR;
+  const crowd = facilityCrowd(s, "cinema");
+  const perTick = (daily * crowd.mult * w) / weightSum / TICKS_PER_HOUR;
   const capPerTick = (facilityAmount(s, "cinema") * CINEMA_SHOWS_PER_DAY * w) / weightSum / TICKS_PER_HOUR;
   const viewers = Math.min(perTick, capPerTick);
   if (viewers <= 0) return;
+  noteCrowd(f, crowd, viewers, Math.max(0, perTick - capPerTick));
 
   if (leased) {
     settleLeased(s, f, viewers * CINEMA_TICKET * 1.25, viewers); // 營運商含賣品的人均營收
@@ -270,8 +287,8 @@ export function runVenues(s: MallState, time: TimeInfo, open: boolean): void {
     if (!def || !e || f.units <= 0) continue;
     const leased = isLeased(f);
     const extra = !leased && !!f.ops?.extra ? EXTRA_DEFS[f.kind] : undefined;
-    if (!leased) payUpkeep(s, (f.units * (e.upkeepPerUnitDay + (extra?.upkeepPerUnit ?? 0))) / TICKS_PER_DAY, open);
     startDay(f, time);
+    if (!leased) payUpkeep(s, f, (f.units * (e.upkeepPerUnitDay + (extra?.upkeepPerUnit ?? 0))) / TICKS_PER_DAY, open);
     // 會議中心與活動場地：有預約才有收入（營運商經營時仍用人次模型估算營運商的營收）
     if (isBookable(f.kind) && !leased) {
       ensureBookings(s, f, def, time.day);
@@ -287,10 +304,12 @@ export function runVenues(s: MallState, time: TimeInfo, open: boolean): void {
     const mult = leased ? 1 : priceMultOf(f);
     const quality = (leased && op ? operatorFactor(op.quality, op.fame) : 1) * (leased ? 1 : conditionFactor(conditionOf(f)));
     const daily = venueDailyVisitors(f.kind, f.units, s.level) * demandMult(s, e.category, s.tick) * (leased ? 1 : priceFactor(mult)) * quality;
-    const perTick = (daily * w) / weightSum / TICKS_PER_HOUR;
+    const crowd = facilityCrowd(s, f.kind);
+    const perTick = (daily * crowd.mult * w) / weightSum / TICKS_PER_HOUR;
     const capPerTick = (facilityAmount(s, f.kind) * e.turns * w) / weightSum / TICKS_PER_HOUR;
     const visitors = Math.min(perTick, capPerTick);
     if (visitors <= 0) continue;
+    noteCrowd(f, crowd, visitors, Math.max(0, perTick - capPerTick));
 
     if (leased) {
       settleLeased(s, f, visitors * e.price, visitors);
@@ -540,7 +559,7 @@ export function facilityDaily(s: MallState): void {
 function bookingFill(s: MallState, f: Facility, category: string, dayOffset: number): number {
   const mult = priceMultOf(f);
   const demand = demandMult(s, category, s.tick + dayOffset * TICKS_PER_DAY);
-  return clamp(BOOKING_BASE_FILL * (1 + 0.04 * (s.level - 1)) * demand * priceFactor(mult) * conditionFactor(conditionOf(f)), 0, 0.95);
+  return clamp(BOOKING_BASE_FILL * (1 + 0.04 * (s.level - 1)) * demand * facilityCrowd(s, f.kind).mult * priceFactor(mult) * conditionFactor(conditionOf(f)), 0, 0.95);
 }
 
 /** 把預約補到未來 BOOKING_HORIZON 天（決定性：只看存檔與當時的需求）。保留自辦檔期時，每週四、五的最後一場留給自己辦。 */

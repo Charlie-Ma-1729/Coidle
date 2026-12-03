@@ -363,6 +363,8 @@ export interface DailyReport {
   priceWalks?: number;
   avgSat: Record<PersonaId, number | null>;
   /** price／refPrice／level／priceWalks 是平衡分析用的（舊日報沒有） */
+  /** 大型設施當天的成績（舊日報沒有）。revenue＝自營營收，招商則是租金＋抽成 */
+  facilities?: { kind: string; name: string; leased: boolean; revenue: number; cost: number; visitors: number; turned: number; personas?: Partial<Record<PersonaId, number>> }[];
   shops: { id: string; name: string; category: CategoryId; revenue: number; units: number; stockouts: number; lost: number; level?: number; price?: number; refPrice?: number; priceWalks?: number }[];
   localRep: { start: number; end: number };
   touristHeat: { start: number; end: number };
@@ -966,7 +968,21 @@ export interface Facility {
   units: number;
   building?: { completeTick: number; cost: number };
   /** 今日營運（影城：觀影人次與票房）；跨日自動歸零 */
-  today?: { day: number; viewers: number; revenue: number };
+  today?: {
+    day: number;
+    viewers: number;
+    revenue: number;
+    /** 自營：固定費＋變動成本 */
+    cost?: number;
+    /** 招商：我方抽成 */
+    income?: number;
+    /** 座位／容量不夠沒進來的人次 */
+    turned?: number;
+    /** 各客群人次（停車場與預約制沒有） */
+    personas?: Partial<Record<PersonaId, number>>;
+    /** 客群倍率（地區、口碑、促銷等；1＝全國平均） */
+    crowd?: number;
+  };
   /** 營運設定、招商、維護（舊存檔沒有） */
   ops?: FacilityOps;
 }

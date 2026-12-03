@@ -3,7 +3,7 @@ import { confirmThen } from "../components/ConfirmHost";
 import { Btn, Card, Chip } from "../components/ui";
 import { money, moneyShort } from "../format";
 import { run, state } from "../store";
-import { FacilityOpsPanel } from "./FacilityOps";
+import { FacilityCrowdLine, FacilityOpsPanel } from "./FacilityOps";
 import { CancelBuild } from "./CancelBuild";
 
 /** 營運頁的「大型設施」卡；傳 kind 時只畫那一種（設施樓層的面板用），from/to 是這層放的單位。 */
@@ -67,6 +67,7 @@ function FacilityBlock({ d, from, to }: { d: FacilityDef; from?: number; to?: nu
         </Chip>
       </div>
       <p class="small dim">{d.desc}</p>
+      <FacilityCrowdLine d={d} />
       {d.kind === "cinema" && done > 0 && (
         <p class="small">
           今日：{Math.round(today?.viewers ?? 0).toLocaleString()} 人次・票房 {money(Math.round(today?.revenue ?? 0))}

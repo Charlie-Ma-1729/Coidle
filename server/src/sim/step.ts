@@ -88,6 +88,7 @@ import { patrolDaily } from "./patrol";
 import { deliveryTerms, pickAlternative, quoteOrder, quoteWith, recordOrder, suppliersTick, warnSupplyTrouble, type Quote } from "./suppliers";
 import { buildReport } from "./report";
 import { applyTenantToShop, leasingDaily, leasingTick } from "./leasing";
+import { indexFactor } from "./facilityCrowd";
 import { metaDaily } from "./meta";
 import { dailyOverhead, dailyWages, taxDaily } from "./tax";
 import { techAutoInspection, techDaily, techTick } from "./tech";
@@ -385,11 +386,6 @@ function autoRestock(s: MallState): void {
 }
 
 // ───────── 客流與購買 ─────────
-function indexFactor(s: MallState, p: PersonaDef): number {
-  const x = p.index === "localRep" ? s.localRep : p.index === "touristHeat" ? s.touristHeat : (s.localRep + s.touristHeat) / 2;
-  return 0.4 + 1.2 * (x / 100);
-}
-
 function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
   const open = s.shops.filter((x) => x.closedUntilTick <= s.tick);
   if (open.length === 0) return 0;

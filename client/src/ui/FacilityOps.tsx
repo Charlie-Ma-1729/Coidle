@@ -1,4 +1,7 @@
 import { facilitySynergyNote,
+  CATEGORY_BY_ID,
+  PERSONA_BY_ID,
+  type PersonaId,
   BOOKING_POLICIES,
   CINEMA_TICKET,
   EXTRA_DEFS,
@@ -30,6 +33,24 @@ import { confirmThen } from "../components/ConfirmHost";
 import { Btn, Chip, Meter } from "../components/ui";
 import { money, moneyShort } from "../format";
 import { run, state } from "../store";
+
+/** 這座設施吸引哪些客群，以及今天地區、口碑等讓人次變多或變少 */
+export function FacilityCrowdLine({ d }: { d: FacilityDef }) {
+  if (d.kind === "parking") return null;
+  const demand = CATEGORY_BY_ID[d.legacyCategory ?? ""]?.demand ?? {};
+  const names = (Object.entries(demand) as [PersonaId, number][])
+    .sort((a, b) => b[1] - a[1])
+    .map(([p]) => PERSONA_BY_ID[p]?.name ?? p);
+  if (names.length === 0) return null;
+  const s = state.value;
+  const crowd = s ? facilityOf(s, d.kind)?.today?.crowd : undefined;
+  return (
+    <p class="small dim" data-testid="facility-crowd">
+      吸引客群：{names.join("、")}
+      {crowd !== undefined ? `。地區、口碑與活動讓人次 ×${crowd.toFixed(2)}` : ""}
+    </p>
+  );
+}
 
 /** 設施的營運面板：價格、政策、加值服務、排片、維護、招商。只在這座設施有蓋好的單位時顯示。 */
 export function FacilityOpsPanel({ d }: { d: FacilityDef }) {

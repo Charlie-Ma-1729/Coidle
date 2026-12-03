@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { CATEGORY_BY_ID, PERSONAS, WEEKDAY_NAMES, timeInfo } from "@coidle/shared";
+import { CATEGORY_BY_ID, FACILITY_BY_KIND, PERSONAS, WEEKDAY_NAMES, timeInfo } from "@coidle/shared";
 import { Card, Chip, Empty, Meter } from "../components/ui";
 import { money, moneyShort, num, signed } from "../format";
 import { categoryIcon, PERSONA_ICONS } from "../icons";
@@ -24,6 +24,22 @@ export function Reports() {
   const max = Math.max(1, ...list.map((x) => Math.abs(x.profit)));
   const weekday = WEEKDAY_NAMES[timeInfo(r.day * 288).dow];
   const dow = new Date(`${r.date}T00:00:00Z`).getUTCDay();
+  // 設施的人次換算成組數，和店鋪客人放在同一張客群比例圖
+  const byPersona = Object.fromEntries(
+    PERSONAS.map((p) => {
+      const heads = (r.facilities ?? []).reduce((a, f) => a + (f.personas?.[p.id] ?? 0), 0);
+      return [p.id, (r.groupsByPersona?.[p.id] ?? 0) + Math.round(heads / ((p.party[0] + p.party[1]) / 2))];
+    }),
+  );
+  const allGroups = PERSONAS.reduce((a, p) => a + (byPersona[p.id] ?? 0), 0);
+  const ranking = [
+    ...r.shops.map((sh) => ({ id: sh.id, icon: categoryIcon(sh.category), name: sh.name, kind: CATEGORY_BY_ID[sh.category]?.name ?? "", revenue: sh.revenue, extra: "", warn: sh.stockouts > 0 ? `缺${sh.stockouts}` : "" })),
+    ...(r.facilities ?? []).map((f) => {
+      const legacy = FACILITY_BY_KIND[f.kind]?.legacyCategory ?? "";
+      const count = f.kind === "parking" ? "" : f.visitors > 0 ? `${num(f.visitors)}${f.kind === "conference" || f.kind === "event_space" ? (f.leased ? " 人次" : " 場") : " 人次"}` : "";
+      return { id: `fac:${f.kind}`, icon: categoryIcon(legacy), name: f.name, kind: f.leased ? "設施・招商" : "設施", revenue: f.revenue, extra: [count, f.cost > 0 ? `成本 ${moneyShort(f.cost)}` : ""].filter(Boolean).join("・"), warn: f.turned >= 20 ? "客滿" : "" };
+    }),
+  ].sort((a, b) => b.revenue - a.revenue);
 
   return (
     <>
@@ -100,12 +116,12 @@ export function Reports() {
         </div>
       </Card>
 
-      {r.groupsByPersona && r.groups > 0 && (
-        <Card title="當日客群比例" right={<span class="small dim">依接待組數</span>}>
+      {r.groupsByPersona && allGroups > 0 && (
+        <Card title="當日客群比例" right={<span class="small dim">{r.facilities?.length ? "依接待組數・含設施" : "依接待組數"}</span>}>
           <div class="stack">
             {PERSONAS.map((p) => {
-              const n = r.groupsByPersona?.[p.id] ?? 0;
-              const pct = (n / r.groups) * 100;
+              const n = byPersona[p.id] ?? 0;
+              const pct = (n / allGroups) * 100;
               return <Meter key={p.id} label={`${PERSONA_ICONS[p.id]} ${p.name}`} value={pct} hint={`${Math.round(pct)}%（${num(n)} 組）`} tone="cyan" />;
             })}
           </div>
@@ -128,23 +144,20 @@ export function Reports() {
           </div>
         </Card>
 
-        <Card title="店鋪排行">
+        <Card title={r.facilities?.length ? "店鋪與設施排行" : "店鋪排行"}>
           <div class="stack">
-            {r.shops
-              .slice()
-              .sort((a, b) => b.revenue - a.revenue)
-              .map((sh) => (
-                <div class="row between small" key={sh.id}>
-                  <span>
-                    {categoryIcon(sh.category)} {sh.name}
-                    <span class="dim"> {CATEGORY_BY_ID[sh.category]?.name}</span>
-                  </span>
-                  <span>
-                    <b>{moneyShort(sh.revenue)}</b>
-                    {sh.stockouts > 0 && <span class="neg"> 缺{sh.stockouts}</span>}
-                  </span>
-                </div>
-              ))}
+            {ranking.map((x) => (
+              <div class="row between small" key={x.id}>
+                <span>
+                  {x.icon} {x.name}
+                  <span class="dim"> {x.kind}{x.extra ? `・${x.extra}` : ""}</span>
+                </span>
+                <span>
+                  <b>{moneyShort(x.revenue)}</b>
+                  {x.warn && <span class="neg"> {x.warn}</span>}
+                </span>
+              </div>
+            ))}
           </div>
         </Card>
       </div>
