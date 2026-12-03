@@ -555,7 +555,7 @@ export interface GoalDef {
 }
 const rated = (d: EnergyDay): boolean => d.cf > 0;
 export const DAILY_GOALS: GoalDef[] = [
-  { id: 0, name: "今日容量因數 ≥ 22%", ok: (_e, d) => d.cf >= 0.22 },
+  { id: 0, name: "今日容量因數 ≥ 15%", ok: (_e, d) => d.cf >= 0.15 },
   { id: 1, name: "今天零棄電", ok: (_e, d) => rated(d) && d.curtailed < 1 },
   { id: 2, name: "蓄電淨利 ≥ ¥20,000", ok: (_e, d) => d.batteryNet >= vScale(20_000), applies: (e) => hasBat(e) },
   { id: 3, name: "日前競標不平衡費 < ¥3,000", ok: (_e, d) => Math.abs(d.rev?.imbalance ?? 0) < vScale(3_000), applies: (e) => (e.bid?.share ?? 0) > 0 },
@@ -567,7 +567,7 @@ export const DAILY_GOALS: GoalDef[] = [
   { id: 9, name: "所有場址地方關係 ≥ 50", ok: (e) => e.sites.length > 0 && e.sites.every((s) => localOf(s) >= 50) },
 ];
 export const WEEKLY_GOALS: { id: number; name: string; ok: (e: EnergyDeep, a: NonNullable<EnergyDeep["weekly"]>["acc"]) => boolean; applies?: (e: EnergyDeep) => boolean }[] = [
-  { id: 0, name: "週容量因數 ≥ 20%", ok: (_e, a) => a.rated > 0 && a.gen / (a.rated * 24 * 7) >= 0.2 },
+  { id: 0, name: "週容量因數 ≥ 14%", ok: (_e, a) => a.rated > 0 && a.gen / (a.rated * 24) >= 0.14 },
   { id: 1, name: "週度電成本 ≤ ¥14", ok: (_e, a) => a.gen > 0 && a.cost / a.gen <= 14 },
   { id: 2, name: "週避險損益絕對值 ≤ 週營收 5%", ok: (_e, a) => a.hedgeAbs <= a.rev * 0.05, applies: (e) => (e.hedges ?? []).length > 0 },
   { id: 3, name: "完成 1 次維護且沒有故障", ok: (_e, a) => a.maint >= 1 && a.fault === 0 },

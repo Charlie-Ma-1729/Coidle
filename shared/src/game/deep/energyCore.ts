@@ -68,8 +68,10 @@ export const gridCapOf = (s: EnergySite, day: number): number => {
 const unitCapex = (type: UnitType, brand: string, site: SiteDef): number =>
   Math.round(BALANCE.unit[type].capex * (brandOf(brand)?.capex ?? 1) * (site.capexMult ?? 1));
 
+/** 滿載容量相對「平均每小時發電量」的倍數（kwhDay 是全年平均值，不是滿載）；太陽能約 16%、風力 30%、水力 43%、地熱 75% 的容量因數 */
+export const NAMEPLATE: Record<GenType, number> = { solar: 4.2, wind: 3.3, hydro: 1.8, geo: 1.2, bio: 1 };
 /** 額定容量（度／小時），算容量因數用 */
-const ratedOf = (s: EnergySite): number => s.units.reduce((p, u) => p + (u.type === "bio" ? BALANCE.bioMaxH : BALANCE.unit[u.type].kwhDay / 24) * u.n, 0);
+const ratedOf = (s: EnergySite): number => s.units.reduce((p, u) => p + (u.type === "bio" ? BALANCE.bioMaxH : BALANCE.unit[u.type].kwhDay / 24) * NAMEPLATE[u.type] * u.n, 0);
 
 // ───────── 動作 ─────────
 const int = (x: unknown): number | null => (typeof x === "number" && Number.isInteger(x) ? x : null);
