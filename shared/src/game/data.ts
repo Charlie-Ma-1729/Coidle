@@ -189,14 +189,14 @@ export const PERSONA_BY_ID = Object.fromEntries(PERSONAS.map((p) => [p.id, p])) 
 
 // ───────── 區域 ─────────
 export const ZONES: ZoneDef[] = [
-  { id: "b1", name: "B1 美食街", tier: 1, slots: 10, maxExpand: 4, unlockLevel: 1, description: "連通車站的地下美食街，日常客流的根基。" },
-  { id: "f1", name: "1F 時尚與生活", tier: 2, slots: 10, maxExpand: 4, unlockLevel: 2, description: "服飾、美妝、藥妝、選物與停車場，另有便利商店與輕食簡餐。" },
-  { id: "ent", name: "娛樂區", tier: 3, slots: 7, maxExpand: 3, unlockLevel: 3, description: "電影院、保齡球、密室逃脫、電玩與 KTV，帶動周邊餐飲。" },
-  { id: "cul", name: "3C 與文創", tier: 4, slots: 8, maxExpand: 3, unlockLevel: 4, description: "電器旗艦、相機、動漫周邊、書店、唱片行與文創快閃市集。" },
-  { id: "life", name: "生活服務", tier: 5, slots: 8, maxExpand: 3, unlockLevel: 5, description: "健身、SPA、診所、美容、托育與各種生活修繕。" },
-  { id: "dining", name: "高樓層餐飲與夜間街區", tier: 6, slots: 10, maxExpand: 4, unlockLevel: 6, description: "景觀餐廳、燒肉、豬排、鰻魚飯、居酒屋橫丁與酒吧。" },
+  { id: "b1", name: "B1 美食街", tier: 1, slots: 10, maxExpand: 6, unlockLevel: 1, description: "連通車站的地下美食街，日常客流的根基。" },
+  { id: "f1", name: "1F 時尚與生活", tier: 2, slots: 10, maxExpand: 6, unlockLevel: 2, description: "服飾、美妝、藥妝、選物與停車場，另有便利商店與輕食簡餐。" },
+  { id: "ent", name: "娛樂區", tier: 3, slots: 7, maxExpand: 5, unlockLevel: 3, description: "電影院、保齡球、密室逃脫、電玩與 KTV，帶動周邊餐飲。" },
+  { id: "cul", name: "3C 與文創", tier: 4, slots: 8, maxExpand: 4, unlockLevel: 4, description: "電器旗艦、相機、動漫周邊、書店、唱片行與文創快閃市集。" },
+  { id: "life", name: "生活服務", tier: 5, slots: 8, maxExpand: 4, unlockLevel: 5, description: "健身、SPA、診所、美容、托育與各種生活修繕。" },
+  { id: "dining", name: "高樓層餐飲與夜間街區", tier: 6, slots: 10, maxExpand: 6, unlockLevel: 6, description: "景觀餐廳、燒肉、豬排、鰻魚飯、居酒屋橫丁與酒吧。" },
   { id: "plaza", name: "活動廣場與展望台", tier: 7, slots: 4, maxExpand: 2, unlockLevel: 7, description: "屋頂花園、展望台、餐車與市集的大型活動檔期。" },
-  { id: "biz", name: "商務與旅宿", tier: 8, slots: 6, maxExpand: 3, unlockLevel: 8, description: "共享辦公、會議中心、旅館與旅客服務。" },
+  { id: "biz", name: "商務與旅宿", tier: 8, slots: 6, maxExpand: 2, unlockLevel: 8, description: "共享辦公、會議中心、旅館與旅客服務。" },
 ];
 export const ZONE_BY_ID = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 

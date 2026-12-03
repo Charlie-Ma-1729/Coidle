@@ -8,7 +8,7 @@
  * 兩種版型（依店面格數）：
  *  - compact（≤ 8 格）：單一走道，上下各一排；中間斷開成十字形中庭。
  *      y=1..6 上排　y=7..10 走道 C0　y=11..16 下排
- *  - island（9–14 格）：雙走道 + 中間一排背靠背的島型店面，左右有側廊環繞，中庭貫穿。
+ *  - island（9–16 格）：雙走道 + 中間一排背靠背的島型店面，左右有側廊環繞，中庭貫穿。
  *      y=1..6 T　C0 y=7..10　I1 y=11..16（朝北進）　I2 y=17..22（朝南出）　C1 y=23..26　B y=27..32
  *
  * 橫向：側廊 3 格 | 左群店面 | 中庭 4 格 | 右群店面 | 側廊 3 格
@@ -23,7 +23,7 @@ export const CORRIDOR_H = 4;
 export const SIDE = 3;
 export const ATRIUM_W = 4;
 export const TOP_Y = 1;
-export const MAX_LOTS = 14;
+export const MAX_LOTS = 16;
 export const COMPACT_MAX = 8;
 
 export interface Pt {

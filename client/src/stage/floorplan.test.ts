@@ -13,6 +13,7 @@ describe("rowCounts", () => {
     expect(rowCounts(9)).toEqual({ layout: "island", counts: [3, 2, 2, 2] });
     expect(rowCounts(12)).toEqual({ layout: "island", counts: [3, 3, 3, 3] });
     expect(rowCounts(14)).toEqual({ layout: "island", counts: [4, 4, 3, 3] });
+    expect(rowCounts(16)).toEqual({ layout: "island", counts: [4, 4, 4, 4] });
   });
   it("超過上限的店面格被截掉", () => {
     const c = rowCounts(30);
@@ -21,7 +22,7 @@ describe("rowCounts", () => {
 });
 
 describe("layoutFloor", () => {
-  const sizes = Array.from({ length: 14 }, (_, i) => i + 1);
+  const sizes = Array.from({ length: MAX_LOTS }, (_, i) => i + 1);
 
   it("擴建只在尾端多一格：已經蓋好的店面不換排、不換邊、離中庭的距離不變（同一種版型內）", () => {
     for (let n = 1; n < MAX_LOTS; n++) {

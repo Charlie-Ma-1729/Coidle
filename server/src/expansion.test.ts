@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   CATEGORIES,
+  LEVELS,
+  mergeCapacity,
   FAMILY_OF,
   LICENSES,
   STARTER_QUESTS,
@@ -168,5 +170,16 @@ describe("zone expansion", () => {
     expect(m.slots.every((x, i) => x.id === i)).toBe(true);
     // 既有的店仍然指向原本的店面
     for (const sh of m.shops) expect(m.slots[sh.slot]?.shopId).toBe(sh.id);
+  });
+});
+
+describe("擴到滿的版面", () => {
+  it("每一區都排成整齊的一圈（沒有缺格），而且等級門檻到得了", () => {
+    for (const z of ZONES) {
+      const max = z.slots + z.maxExpand;
+      expect([6, 8, 12, 16], z.id).toContain(max);
+      expect(expandMinLevel(z.id, z.maxExpand - 1), z.id).toBeLessThanOrEqual(LEVELS.length);
+    }
+    expect(mergeCapacity(16)).toBe(8);
   });
 });

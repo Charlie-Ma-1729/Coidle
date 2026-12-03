@@ -71,7 +71,7 @@ export function moveQuote(buildCost: number, buildTicks: number, span: Span | un
   };
 }
 /** 擴建面積上限的硬上限（island 版型寬度與地圖捲動；預設維持 14） */
-export const MAX_AREA = 14;
+export const MAX_AREA = 16;
 
 /**
  * 每個業態可選的大小；缺＝只有 1 格。階段 C 開旗標之前，所有店一律 span 1。
@@ -93,7 +93,7 @@ export const FOOTPRINT_BY_CATEGORY: Record<string, { options: Span[]; default: S
 
 /**
  * 版面幾何（要和 client 的 floorplan.rowCounts 一致）：一區有 n 格時，最多能併出幾間「2 格寬」的店。
- * ≤8 格＝2 排（走道上下各一排，每排上限各 4），9–14 格＝4 排（島型）。每排左右兩群（隔著中庭），
+ * ≤8 格＝2 排（走道上下各一排，每排上限各 4），9–16 格＝4 排（島型）。每排左右兩群（隔著中庭），
  * 兩格併成一間要在同一群內左右相鄰，所以一群 k 格最多併 floor(k/2) 間。
  * 畫面端的平面圖會把併店的格子重新安排到相鄰的位置（見 client/src/stage/floorplan.ts）。
  */
