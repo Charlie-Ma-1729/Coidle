@@ -1,10 +1,10 @@
 // logistics 的深度模擬（server 端）。設計見 docs/venture-logistics.md；框架見 docs/venture-deep-framework.md。
 // 這個檔案歸「logistics」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 狀態在 v.deep.logistics（可選欄位；沒有就是舊事業，走舊的 spec.day 公式，要玩家按「升級調度系統」才切換）。
-import { LOGI_ZONE_OF_SITE, SITE_FEATURE, activeSupplyShocks, shockIsLive, worldEntity, zoneOfSite, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
+import { LOGI_ZONE_OF_SITE, ventureRevMult, SITE_FEATURE, activeSupplyShocks, shockIsLive, worldEntity, zoneOfSite, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
 import { LG, PERMITS, ROUTES, SHIPPER_BY_ENTITY, VEHICLES, canCarry, ZONE_BY_ID, ROUTE_BY_ID, VEHICLE_BY_ID, VEHICLE_REFUND, WAREHOUSE_BY_ID, WAREHOUSE_MAX, WAREHOUSE_REFUND, fuelIndex, strHash, u01 } from "../../../../shared/src/game/deep/logistics";
 import { LG_EVENTS, LG_EVENT_BY_ID, type LgEventOption } from "../../../../shared/src/game/deep/logisticsEvents";
-import { fleetCount, fleetTotal, logiLocalGroup, routeUnlocked, runLogisticsDay, shipperUnlocked, whCount, type ShockMap } from "../../../../shared/src/game/deep/logisticsSim";
+import { AR, fleetCount, fleetTotal, logiLocalGroup, routeUnlocked, runLogisticsDay, shipperUnlocked, whCount, type ShockMap } from "../../../../shared/src/game/deep/logisticsSim";
 import { DEFAULT_CREW, type LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
 import { CONTRACT_DAYS, CONTRACT_PRICE, TECH_BY_ID, contractCap, contractOffers } from "../../../../shared/src/game/deep/logisticsTech";
 import { fleetAt, materializeHome, settleFleet, transferQuote, zoneHops } from "../../../../shared/src/game/deep/logisticsQual";
@@ -106,6 +106,35 @@ function applyOption(s: MallState, v: GState, st: LogisticsExt, opt: LgEventOpti
   return null;
 }
 
+/** 到期的應收帳款收現（少數倒帳；貨物保險分擔），今天長約的運費記成應收。框架之後照常入帳整天營收，所以這裡先把應收的部分扣回 */
+export function settleReceivables(s: MallState, v: GState, st: LogisticsExt, day: number, deferred: { entity: string; amount: number; days: number }[]): void {
+  const keep: NonNullable<LogisticsExt["ar"]> = [];
+  for (const x of st.ar ?? []) {
+    if (x.due > day) {
+      keep.push(x);
+      continue;
+    }
+    let got = x.amount;
+    if (u01(s.seed ^ strHash(x.entity), x.due, 0xbad) < AR.badP) {
+      const covered = st.policy.insure === 2 ? 0.9 : st.policy.insure === 1 ? 0.5 : 0;
+      const lost = Math.round(x.amount * (1 - covered));
+      got -= lost;
+      v.profit -= lost;
+      st.badDebt = (st.badDebt ?? 0) + lost;
+      addLog(s, "info", `🚚 物流：有一筆長約運費收不回來，損失 ${money(lost)}。`);
+    }
+    credit(s, v, got);
+  }
+  for (const d of deferred) {
+    const amount = Math.min(Math.round(d.amount * ventureRevMult("logistics")), Math.max(0, Math.floor(walletOf(s, v))));
+    if (amount <= 0) continue;
+    pay(s, v, amount);
+    keep.push({ due: day + d.days, amount, entity: d.entity });
+  }
+  if (keep.length) st.ar = keep;
+  else delete st.ar;
+}
+
 export const logisticsSim: DeepSim = {
   init(s, v) {
     v.deep ??= {};
@@ -135,6 +164,8 @@ export const logisticsSim: DeepSim = {
         addLog(s, "info", `${ev.icon} 物流：${ev.title}。${LG.eventDays} 天內處理，沒處理就採預設。`);
       }
     }
+    settleReceivables(s, v, st, day, out.deferred);
+    out.day.m.ar = Math.round((st.ar ?? []).reduce((n, x) => n + x.amount, 0));
     return out.day;
   },
 
@@ -249,6 +280,11 @@ export const logisticsSim: DeepSim = {
           const i = Number(args.insure);
           if (i !== 0 && i !== 1 && i !== 2) return "保險等級無效";
           st.policy.insure = i;
+        }
+        if (args.internal !== undefined) {
+          const n = Number(args.internal);
+          if (n !== 0 && n !== 1 && n !== 2) return "內部運量保留等級無效";
+          st.internal = n;
         }
         if (args.outsource !== undefined) {
           const o = Number(args.outsource);

@@ -321,6 +321,17 @@ export class LogisticsStage {
   private drawFx(inp: StageInput, dt: number, lamp: number, bd: ReturnType<typeof getBackdrop>): void {
     const g = this.fx;
     g.clear();
+    // 應收帳款：左下角一疊請款單（筆數越多越高）
+    for (let i = 0; i < Math.min(8, Math.ceil(inp.ar / 3)); i++) {
+      g.rect(8, 188 - i * 3, 14, 2).fill(0xf4f1e4);
+      g.rect(10, 188 - i * 3, 4, 1).fill(0xd94b4b);
+    }
+    // 內部運量保留：商場專用的粉紅旗（一級一面）
+    for (let i = 0; i < inp.internal; i++) {
+      const x = 28 + i * 14;
+      g.rect(x, 172, 1, 20).fill(0xdfe3ee);
+      g.rect(x + 1, 172 + Math.round(Math.sin(this.t * 3 + i)), 10, 7).fill(0xe05fa2);
+    }
     // 冷凝器風扇（轉）與冷氣白煙
     for (const f of bd.fans) {
       const a = this.t * 14;

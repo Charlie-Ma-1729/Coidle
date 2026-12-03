@@ -78,6 +78,12 @@ export interface LogisticsExt {
   contracts?: import("./logisticsTech").Contract[];
   /** 轉包比例 0–1：做不完的單轉給同業（A14，P6 起） */
   outsource?: number;
+  /** 商場內部運量保留 0 不保留／1／2：每級保留 5% 運力給自家商場（沒有金流） */
+  internal?: 0 | 1 | 2;
+  /** 長約的應收帳款（認列當天、到 due 日才收現） */
+  ar?: { due: number; amount: number; entity: string }[];
+  /** 累計倒帳 */
+  badDebt?: number;
   /** 取得目前許可階的日期（P8 要滿 60 天） */
   permitAt?: number;
   /** 信用 0–100（第 4 期會拆成各貨主） */
@@ -94,4 +100,6 @@ export interface LogisticsExt {
   ev?: { id: string; deadline: number };
   today?: LogiToday;
 }
+/** 內部運量保留：每級保留的運力、自家商場的進貨與損耗減少 */
+export const INTERNAL = { reserve: 0.05, purchase: 0.005, spoil: 0.05 } as const;
 export const DEFAULT_CREW = { wage: 1, overtime: 0, morale: 60, fatigue: 0 } as const;

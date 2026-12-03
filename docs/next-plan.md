@@ -95,7 +95,7 @@
 | G2 能源畫面 | 事件場景動畫、點場景物件操作、拖曳設定蓄電時段 | `venture-energy.md` 約 591、604、635 行 |
 | G3 能源後期 | rank 6、VPP（含 `r_vpp`）、集團內供電（`groupSupply`，要動框架）、ESG、同業比較 | 同上 約 631–635 行 |
 | G4 旅館 | 商務型平衡（與度假型差 25% 內）→ 科技 12 項 → H 連動 → 回覆評價、OTA 應收款、部門損益 | `venture-hotel.md` 約 707、800–836 行 |
-| G5 物流 | 冷藏倉數值 → 營業所間轉運 → 內部運量保留（要 `ventureFx` 掛點）→ 應收帳款與倒帳 | `venture-logistics.md` 約 633、654、672 行 |
+| ✅ G5 物流 | 冷藏倉數值 → 營業所間轉運 → 內部運量保留（要 `ventureFx` 掛點）→ 應收帳款與倒帳 | `venture-logistics.md` 約 633、654、672 行 |
 | ✅ G6 藝人 | 設施可賣 | `venture-talent.md` 約 124 行 |
 | ✅ G7 藥妝 | 虛構企業登記簿（`companies/pharma.ts`，過 `validateRegistry`）、文案池（AI 產出要審）、物流冷鏈協同、金融醫療險協同 | `venture-pharma.md` 74–78 行 |
 | ✅ G8 跨區標案（核對：早已做好，只修文件） | 選舉案與共同企業體擴到全國發案方；注意決定性抽選（新類型放尾端、不改既有結果） | `mall-site.md` 約 374–381 行 |

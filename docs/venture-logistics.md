@@ -681,3 +681,10 @@ export interface Contract { id: string; shipper: string; route: string; perDay: 
 
 ## 2026-12 平衡對照（與全站基準對齊）
 本事業的金額由 `economy.ts` 的 `vScale`／`vCap` 放大（`scale`＝12、`capMult`＝3、`openMult`＝2.5），收入乘 `VENTURE_REV.logistics`＝0.9；上文若有舊金額、天數，以 `venture-deep-framework.md`「2026-12 平衡基準」與 `balance-report.md` 文末為準。需求池已乘 `capMult×1.5`：Lv8／40 店 14 輛 +¥4.5M、30 輛 +¥8.0M、60 輛 +¥13.8M/日（單調）。
+
+### 2026-12-03 補完（G5）
+- **冷藏倉庫**：租金 ×520→×720（`logisticssweep` 8 貨車＋2 冷藏＋4 軽バン、專攻貨運：2 座一年淨利 1342M，無冷庫 1172M；舊值只多 5M）。
+- **營業所間轉運**：第 3 期已做（`dispatch`），本次只核對。
+- **內部運量保留**（A7 簡化版）：`policy.internal` 0–2 級，每級少 5% 運力、自家商場進貨 −0.5%、損耗 −5%（`deep.fx`，仍受 mergeFx 上限）。**沒有公開價記帳**（集團內移轉計價在不做清單），代價就是少接外單。
+- **應收帳款與倒帳**：長約運費依貨主 `payDays` 延後收現（`lg.ar`），收款時 1% 機率倒帳，貨物保險分擔 50%／90%。現貨單照舊當天收現。事業估值未計入應收。
+- 場景：左下的請款單疊＝應收筆數、粉紅旗＝內部運量保留級數。

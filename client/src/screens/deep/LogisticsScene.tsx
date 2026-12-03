@@ -3,7 +3,7 @@
 import { LG_EVENT_BY_ID } from "../../../../shared/src/game/deep/logisticsEvents";
 import { ROUTES, VEHICLES, WAREHOUSES, ROUTE_BY_ID } from "../../../../shared/src/game/deep/logisticsData";
 import { fleetCount, fleetTotal, whCount, routeUnlocked, logiLocalGroup } from "../../../../shared/src/game/deep/logisticsSim";
-import type { LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
+import { INTERNAL, type LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
 import { useState } from "preact/hooks";
 import { calendarDay, dayOfTick, dayWeather, timeInfo } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
@@ -59,7 +59,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
         <Card title="🏭 調度室・倉庫碼頭">
           <div class="stack">
             <LogisticsMapView input={stageInput} />
-            <p class="small dim">車庫的車依利用率進出碼頭裝卸，員工與叉車在月台搬貨；入夜亮燈，雨雪暴風會讓車變慢，有待處理事件時辦公室頂的警示燈會閃。</p>
+            <p class="small dim">車庫的車依利用率進出碼頭裝卸，員工與叉車在月台搬貨；入夜亮燈，雨雪暴風會讓車變慢，有待處理事件時辦公室頂的警示燈會閃；左下的請款單疊＝還沒收到的長約運費，粉紅旗＝保留給自家商場的運力。</p>
           </div>
         </Card>
       )}
@@ -158,6 +158,9 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
             {[0.9, 1, 1.1, 1.2].map((w) => <Btn key={w} small kind={st.crew.wage === w ? "primary" : "ghost"} onClick={() => act("policy", { wage: w }, "已設定")}>×{w}</Btn>)}</div>
           <div class="row"><span style="flex:1">加班上限（疲勞累積）</span>
             {[0, 0.1, 0.2, 0.3].map((o) => <Btn key={o} small kind={st.crew.overtime === o ? "primary" : "ghost"} onClick={() => act("policy", { overtime: o }, "已設定")}>{o === 0 ? "不加班" : `+${o * 100}%`}</Btn>)}</div>
+          <div class="row"><span style="flex:1">商場內部運量保留（每級少 {INTERNAL.reserve * 100}% 運力；自家商場進貨 −{INTERNAL.purchase * 100}%、損耗 −{INTERNAL.spoil * 100}%）</span>
+            {([0, 1, 2] as const).map((i) => <Btn key={i} small kind={(st.internal ?? 0) === i ? "primary" : "ghost"} onClick={() => act("policy", { internal: i }, "已設定")}>{["不保留", "5%", "10%"][i]}</Btn>)}</div>
+          <p class="small dim">長約運費照貨主帳期收現：應收帳款 {money((st.ar ?? []).reduce((n, x) => n + x.amount, 0))}（{st.ar?.length ?? 0} 筆）；偶爾收不回來，貨物保險會分擔{st.badDebt ? `；累計倒帳 ${money(st.badDebt)}` : ""}。</p>
           <div class="row"><span style="flex:1">油料避險{st.hedge ? `（鎖 ×${st.hedge.index}）` : ""}</span>
             {[0, 7, 14, 30].map((d) => <Btn key={d} small onClick={() => act("policy", { hedge: d }, "已設定")}>{d === 0 ? "取消" : `${d} 天`}</Btn>)}</div>
         </div>

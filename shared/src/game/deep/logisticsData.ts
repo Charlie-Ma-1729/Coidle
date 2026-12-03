@@ -163,7 +163,7 @@ export interface WarehouseDef {
 }
 export const WAREHOUSES: WarehouseDef[] = [
   { id: "wh_dry", name: "常溫倉庫", icon: "🏬", price: vScale(4_000_000), pallets: 200, rent: vScale(320), daily: vScale(26_000), permit: 1, demand: 300, hint: "最便宜，競爭也最激烈" },
-  { id: "cold", name: "冷藏倉庫", icon: "🧊", price: vScale(7_000_000), pallets: 120, rent: vScale(520), daily: vScale(38_000), permit: 3, demand: 150, hint: "降商場囤貨損耗（舊規則）；冷藏需求穩定" },
+  { id: "cold", name: "冷藏倉庫", icon: "🧊", price: vScale(7_000_000), pallets: 120, rent: vScale(720), daily: vScale(38_000), permit: 3, demand: 150, hint: "降商場囤貨損耗（舊規則）；冷藏需求穩定" },
   { id: "wh_frozen", name: "冷凍倉庫", icon: "❄️", price: vScale(11_000_000), pallets: 100, rent: vScale(780), daily: vScale(62_000), permit: 3, demand: 90, hint: "電費重；租金高但需求少" },
   { id: "wh_hazmat", name: "危險品倉庫", icon: "☢️", price: vScale(6_000_000), pallets: 60, rent: vScale(900), daily: vScale(30_000), permit: 3, demand: 40, hint: "租金高；消防稽查事件率加倍" },
   { id: "wh_xdock", name: "越庫中心", icon: "🔀", price: vScale(8_000_000), pallets: 0, rent: vScale(0), daily: vScale(22_000), permit: 2, demand: 0, special: "xdock", hint: "不出租；車隊成交上限 +6%（回程空車減少）" },

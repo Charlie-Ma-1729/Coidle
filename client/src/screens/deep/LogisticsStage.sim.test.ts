@@ -4,7 +4,7 @@ import { Depot, MAX_SHOWN, activeTarget, shownFleet, type StageInput } from "./L
 
 const inp = (extra: Partial<StageInput> = {}): StageInput => ({
   day: 100, minute: 12 * 60, month: 5, weather: "clear", temp: 18, fleet: [{ id: "trucks", n: 4 }, { id: "reefer", n: 3 }, { id: "van", n: 2 }],
-  util: 0.8, placed: 20, demand: 30, warehouses: [{ id: "wh_dry", n: 1, fill: 0.6 }, { id: "cold", n: 1, fill: 0.6 }], fatigue: 0, hasEvent: false, ...extra,
+  util: 0.8, placed: 20, demand: 30, warehouses: [{ id: "wh_dry", n: 1, fill: 0.6 }, { id: "cold", n: 1, fill: 0.6 }], fatigue: 0, hasEvent: false, internal: 0, ar: 0, ...extra,
 });
 const run = (d: Depot, i: StageInput, secs: number): void => {
   for (let t = 0; t < secs; t += 0.05) d.update(0.05, i);

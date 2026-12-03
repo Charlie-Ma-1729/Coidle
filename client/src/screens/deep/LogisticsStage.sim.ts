@@ -24,6 +24,9 @@ export interface StageInput {
   fatigue: number;
   hasEvent: boolean;
   eventId?: string;
+  /** 內部運量保留等級、應收帳款的筆數 */
+  internal: number;
+  ar: number;
 }
 
 export function snapshotOf(v: GState, st: LogisticsExt, env: { day: number; minute: number; month: number; weather: Weather; temp: number }): StageInput {
@@ -33,7 +36,7 @@ export function snapshotOf(v: GState, st: LogisticsExt, env: { day: number; minu
   const warehouses = WAREHOUSES.map((d) => ({ id: d.id, n: whCount(v, st, d.id), fill: d.pallets > 0 ? lastUtil : 1 })).filter((x) => x.n > 0);
   const placed = t ? Object.values(t.routes).reduce((n, r) => n + r.p, 0) : 0;
   const demand = t ? Object.values(t.routes).reduce((n, r) => n + r.d, 0) : 0;
-  return { ...env, fleet, util: t?.util ?? 0, placed, demand, warehouses, fatigue: st.crew.fatigue, hasEvent: !!st.ev, eventId: st.ev?.id };
+  return { ...env, fleet, util: t?.util ?? 0, placed, demand, warehouses, fatigue: st.crew.fatigue, hasEvent: !!st.ev, eventId: st.ev?.id, internal: st.internal ?? 0, ar: st.ar?.length ?? 0 };
 }
 
 export const MAX_SHOWN = 8;

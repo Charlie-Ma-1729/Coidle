@@ -1,6 +1,7 @@
 // logistics 的深度模組（共用資料層）。設計見 docs/venture-logistics.md；框架見 docs/venture-deep-framework.md。
 // 這個檔案歸「logistics」那個子對話所有：內容池、公式、動作清單、型別都寫在這裡（或同資料夾下 logistics 開頭的新檔）。
 import type { DeepModule } from "./index";
+import { INTERNAL, type LogisticsExt } from "./logisticsTypes";
 
 export * from "./logisticsData";
 export * from "./logisticsEvents";
@@ -10,6 +11,12 @@ export * from "./logisticsTech";
 
 export const LOGISTICS_DEEP: DeepModule = {
   kind: "logistics",
+  // 內部運量保留：有車才有效；幅度小，仍受 mergeFx 上限夾限
+  fx: (v) => {
+    const st = v.deep?.logistics as LogisticsExt | undefined;
+    const lvl = st?.internal ?? 0;
+    return st && lvl > 0 && (v.assets.trucks ?? 0) + Object.values(st.fleet).reduce((n, x) => n + x, 0) > 0 ? { purchaseMult: 1 - INTERNAL.purchase * lvl, spoilMult: 1 - INTERNAL.spoil * lvl } : {};
+  },
   actions: {
     upgrade: { label: "升級調度系統" },
     route: { label: "路線設定（開關、報價、最低接單價）" },

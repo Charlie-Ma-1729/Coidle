@@ -24,7 +24,7 @@ import {
   type ShipperDef,
 } from "./logisticsData";
 import { CONTRACT_PENALTY, CONTRACT_SLOTS, hasTech } from "./logisticsTech";
-import type { LogisticsExt } from "./logisticsTypes";
+import { INTERNAL, type LogisticsExt } from "./logisticsTypes";
 import { GRADE_SHARE, REVIEW_DAYS, fleetAt, homePenalty, qualOf, reviewGrade, settleFleet } from "./logisticsQual";
 import { vScale } from "../economy";
 
@@ -60,6 +60,8 @@ export function shipperShock(sh: ShipperDef, shocks: ShockMap): number {
 }
 
 export const fleetCount = (v: Pick<GState, "assets">, st: LogisticsExt, id: string): number => (id === "trucks" ? v.assets.trucks ?? 0 : st.fleet[id] ?? 0);
+/** 內部運量保留（每級保留運力）與長約應收帳款的倒帳 */
+export const AR = { badP: 0.01 } as const;
 export const whCount = (v: Pick<GState, "assets">, st: LogisticsExt, id: string): number => (id === "cold" ? v.assets.cold ?? 0 : st.wh[id] ?? 0);
 export const fleetTotal = (v: Pick<GState, "assets">, st: LogisticsExt): number => VEHICLES.reduce((n, x) => n + fleetCount(v, st, x.id), 0);
 
@@ -90,6 +92,8 @@ export interface DayOut {
   /** 重大事故（供 server 寫日誌） */
   major: boolean;
   notes: string[];
+  /** 長約運費（依帳期延後收現） */
+  deferred: { entity: string; amount: number; days: number }[];
 }
 
 interface Job {
@@ -152,7 +156,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   const moraleCap = crew.morale < 30 ? 0.95 : 1;
   const repairCap = st.policy.maint === "repair" ? 0.97 : 1;
   const xdock = whCount(v, st, "wh_xdock") > 0 ? 1.06 : 1;
-  const cap = (1 + overtime) * moraleCap * repairCap * xdock * (st.down && st.down.until > day ? 1 - st.down.frac : 1);
+  const cap = (1 + overtime) * moraleCap * repairCap * xdock * (1 - INTERNAL.reserve * (st.internal ?? 0)) * (st.down && st.down.until > day ? 1 - st.down.frac : 1);
   for (const n of settleFleet(v, st, day)) notes.push(n);
   // 沒啟用營業所常駐制＝全國共用一個車池（zone 空）；啟用後每個營業所一個車池，外地車跑區域線較耗 slot
   const zonesOfPools: (string | undefined)[] = st.home ? [...new Set([st.region, ...st.bases])] : [undefined];
@@ -229,6 +233,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
   let slotsUsed = 0;
   let timedLate = 0;
   let missedContract = 0;
+  const contractRev: Record<string, number> = {};
   let contractPenalty = 0;
   let outsourceMargin = 0;
   let outsourced = 0;
@@ -291,6 +296,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
     }
     const timedHit = pl.job.tags.includes("timed") ? 0.5 : 0.15;
     revenue += gross - late * timedHit;
+    if (pl.job.contract && pl.job.sh.payDays > 0) contractRev[pl.job.sh.entity] = (contractRev[pl.job.sh.entity] ?? 0) + gross - late * timedHit;
     lateRev += late;
     if (pl.job.tags.some((t) => t === "fragile" || t === "cold" || t === "frozen")) damageValue += gross;
     const rs = routeStat[pl.job.route.id]!;
@@ -457,5 +463,7 @@ export function runLogisticsDay(v: GState, st: LogisticsExt, inp: DayInput): Day
       palletUtil: palletCap > 0 ? Math.round((pallets / palletCap) * 1000) / 1000 : 0,
     },
   };
-  return { day: gd, major, notes };
+  // 長約的運費照貨主的帳期收現（金額已含專精倍率）
+  const deferred = Object.entries(contractRev).map(([entity, x]) => ({ entity, amount: x * lineMult(v, "freight", lines), days: SHIPPERS.find((s) => s.entity === entity)!.payDays }));
+  return { day: gd, major, notes, deferred };
 }
