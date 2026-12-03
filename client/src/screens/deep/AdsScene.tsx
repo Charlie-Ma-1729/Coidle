@@ -215,7 +215,7 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
       {tab === "map" && (
         <Card title="近畿商圈・看板網">
           <AdsMapView
-            data={{ a, assets: v.assets, level: s.level, day, minute: ti.hour * 60 + ti.minute, weather: weatherNow(s).kind, weekend: ti.weekend || ti.offDay, hourly: hourlyTraffic(ti.weekend || ti.offDay), selected: sel ? `${sel.type}:${sel.idx}` : undefined }}
+            data={{ a, deals: v.cmIn?.deals.length ?? 0, assets: v.assets, level: s.level, day, minute: ti.hour * 60 + ti.minute, weather: weatherNow(s).kind, weekend: ti.weekend || ti.offDay, hourly: hourlyTraffic(ti.weekend || ti.offDay), selected: sel ? `${sel.type}:${sel.idx}` : undefined }}
             onSelect={setSel}
           />
           <div class="dim" style="margin-top:6px">

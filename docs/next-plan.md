@@ -115,7 +115,6 @@
 - 上線由使用者做（Ubuntu：`npm run build:client`＋`sudo systemctl restart coidle`）。
 
 ## 交接（2026-12-03）
-已完成並 commit：A–F、股市 9.1–9.4、G10、G6、G7、G8（核對早已做好）、G5、G4（G4-1～G4-3 全部）、G2、G3、G1。
-剩下，照順序：
-1. G9 跨商場事業互動（先寫設計進文件）。
+已完成並 commit：A–F、股市 9.1–9.4、G10、G6、G7、G8（核對早已做好）、G5、G4（G4-1～G4-3 全部）、G2、G3、G1、G9。
+A–G 全部完成（2026-12-03）。G9 核對後由既有的事業間委託涵蓋（見 `ventures-stage4.md` 文末）。
 注意：工作區的 `ShopSheet.tsx`、`step.ts`、`data.ts`、`ledger.ts`、`shopUpgrade.test.ts` 是別的 session 未提交的修改，不要動、不要 add。

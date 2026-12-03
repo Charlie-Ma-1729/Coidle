@@ -26,6 +26,8 @@ export interface StageInput {
   eventId?: string;
   /** 內部運量保留等級、應收帳款的筆數 */
   internal: number;
+  /** 承包中的跨集團委託數 */
+  deals?: number;
   ar: number;
 }
 

@@ -332,6 +332,12 @@ export class LogisticsStage {
       g.rect(x, 172, 1, 20).fill(0xdfe3ee);
       g.rect(x + 1, 172 + Math.round(Math.sin(this.t * 3 + i)), 10, 7).fill(0xe05fa2);
     }
+    // 跨集團委託：每份一面金色旗
+    for (let i = 0; i < (inp.deals ?? 0); i++) {
+      const x = 80 + i * 16;
+      g.rect(x, 172, 1, 20).fill(0xdfe3ee);
+      g.rect(x + 1, 172 + Math.round(Math.sin(this.t * 3 + i)), 11, 7).fill(0xffd166);
+    }
     // 冷凝器風扇（轉）與冷氣白煙
     for (const f of bd.fans) {
       const a = this.t * 14;

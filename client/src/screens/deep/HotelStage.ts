@@ -182,6 +182,11 @@ export class HotelStage {
       g.rect(300 - i * 13, GROUND + 5, 1, 12).fill(0xdfe3ee);
       g.rect(301 - i * 13, GROUND + 5 + Math.round(Math.sin(this.t * 3 + i)), 8, 5).fill(0x4f8fe0);
     }
+    // 跨集團委託：左下角金色旗
+    for (let i = 0; i < (inp.deals ?? 0); i++) {
+      g.rect(8 + i * 13, GROUND + 5, 1, 12).fill(0xdfe3ee);
+      g.rect(9 + i * 13, GROUND + 5 + Math.round(Math.sin(this.t * 3 + i)), 8, 5).fill(0xffd166);
+    }
     for (let i = 0; i < Math.min(5, inp.bad ?? 0); i++) {
       const y = GROUND - 52 - this.layout.floors * FLOOR_H - Math.round(Math.sin(this.t * 2 + i) * 2);
       g.roundRect(40 + i * 14, y, 11, 8, 2).fill(0xe05a5a);

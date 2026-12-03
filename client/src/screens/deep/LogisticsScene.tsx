@@ -37,6 +37,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
   const clock = timeInfo(s.tick);
   const wx = dayWeather(today);
   const stageInput = snapshotOf(v, st, { day: today, minute: clock.hour * 60 + clock.minute, month: calendarDay(today).m, weather: wx.kind, temp: wx.temp });
+  if (stageInput) stageInput.deals = v.cmIn?.deals.length ?? 0;
   const ev = st.ev ? LG_EVENT_BY_ID[st.ev.id] : undefined;
   return (
     <>
@@ -59,7 +60,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
         <Card title="🏭 調度室・倉庫碼頭">
           <div class="stack">
             <LogisticsMapView input={stageInput} />
-            <p class="small dim">車庫的車依利用率進出碼頭裝卸，員工與叉車在月台搬貨；入夜亮燈，雨雪暴風會讓車變慢，有待處理事件時辦公室頂的警示燈會閃；左下的請款單疊＝還沒收到的長約運費，粉紅旗＝保留給自家商場的運力。</p>
+            <p class="small dim">車庫的車依利用率進出碼頭裝卸，員工與叉車在月台搬貨；入夜亮燈，雨雪暴風會讓車變慢，有待處理事件時辦公室頂的警示燈會閃；左下的請款單疊＝還沒收到的長約運費，粉紅旗＝保留給自家商場的運力，金色旗＝承包中的跨集團委託。</p>
           </div>
         </Card>
       )}

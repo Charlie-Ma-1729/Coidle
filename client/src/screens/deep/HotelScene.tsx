@@ -87,7 +87,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const pkgPref = hotelPref(h.site);
   const pkgStationsHere = pkgPref ? railSummary(s.ventures as Record<string, GState | undefined>).byPref[pkgPref] ?? 0 : 0;
   const estateHere = pkgPref ? estateHotelByPref(s.ventures as Record<string, GState | undefined>)[pkgPref] : undefined;
-  const input = { ...buildInput(h, today, clock.hour * 60 + clock.minute, { kind: wx.kind, temp: wx.temp }, calendarDay(today).m, (r) => ratePrice(h, r, today)), pkgStations: h.pkg ? pkgStationsHere : 0, estateTowers: estateHere?.buildings ?? 0, tech: h.tech, links: Object.values(h.syn ?? {}).filter(Boolean).length, bad: Math.floor(h.bad ?? 0) };
+  const input = { ...buildInput(h, today, clock.hour * 60 + clock.minute, { kind: wx.kind, temp: wx.temp }, calendarDay(today).m, (r) => ratePrice(h, r, today)), pkgStations: h.pkg ? pkgStationsHere : 0, estateTowers: estateHere?.buildings ?? 0, tech: h.tech, links: Object.values(h.syn ?? {}).filter(Boolean).length, bad: Math.floor(h.bad ?? 0), deals: v.cmIn?.deals.length ?? 0 };
   const evDef = h.ev ? HOTEL_EVENTS.find((e) => e.id === h.ev!.id) : undefined;
   const tabs = (
     <div class="row">

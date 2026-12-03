@@ -93,6 +93,8 @@ export interface StageInput {
   /** 生效中的集團連動數（門口的旗子）、未回覆差評數（櫃台上方的對話框） */
   links?: number;
   bad?: number;
+  /** 承包中的跨集團委託數 */
+  deals?: number;
 }
 
 /** 由飯店狀態換算場景輸入 */

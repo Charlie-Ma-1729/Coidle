@@ -24,6 +24,8 @@ export interface AdsMapData {
   weekend: boolean;
   hourly: number[];
   selected?: string;
+  /** 承包中的跨集團委託數 */
+  deals?: number;
 }
 export interface AdsHud {
   minute: number;
@@ -348,6 +350,8 @@ export class AdsMapScene {
       g.rect(px, 12, 1, 14).fill(0xdfe3ee).rect(px + 1, 12 + Math.round(Math.sin(this.t * 3 + i)), 9, 6).fill(0xe05a5a);
       for (let b = 0; b < m.boards; b++) g.rect(px + 2 + (b % 3) * 4, 21 + Math.floor(b / 3) * 4, 3, 3).fill({ color: 0x7dd3fc, alpha: 0.6 + 0.4 * pulse });
     });
+    // 跨集團委託：天上掛一串金色橫幅
+    for (let i = 0; i < (d.deals ?? 0); i++) g.rect(100 + i * 22, 4 + Math.round(Math.sin(this.t * 2 + i)), 18, 7).fill(0xffd166).rect(103 + i * 22, 7, 12, 1).fill(0x7c4a03);
     // 聯播網：天上一條連線的訊號點；年度廣告獎：獎盃
     if (d.a.stage >= 6) for (let i = 0; i < 12; i++) g.rect(Math.round((this.t * 30 + i * 27) % 320), 30, 2, 2).fill({ color: 0x7dd3fc, alpha: 0.8 });
     for (let i = 0; i < (d.a.awards?.length ?? 0); i++) {
