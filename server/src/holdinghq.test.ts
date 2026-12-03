@@ -196,4 +196,25 @@ describe("集團本部", () => {
     expect(a.service.sync(hq).hq?.openNo).toBe(2);
     expect(a.service.sync(hq).hq?.malls).toBe(2);
   });
+
+  it("100% 子公司上繳／撥入：錢守恆；要留帳單與借款、虧損不能上繳、非掌權者不行", async () => {
+    const { a, uid, A, gid, hq } = await world();
+    const total = () => Math.round(a.service.sync(A).funds + a.service.holding.view(gid, uid).cash);
+    const start = total();
+    const funds = Math.floor(a.service.sync(A).funds);
+    a.service.transferGroupFunds(gid, uid, A, "up", 100_000_000);
+    expect(total()).toBe(start);
+    expect(Math.floor(a.service.sync(A).funds)).toBe(funds - 100_000_000);
+    a.service.transferGroupFunds(gid, uid, A, "down", 40_000_000);
+    expect(total()).toBe(start);
+    expect(a.service.sync(hq).hq?.wholly?.[0]).toMatchObject({ id: A, loss: false });
+    expect(() => a.service.transferGroupFunds(gid, uid + 999, A, "up", 1)).toThrow(/掌權者/);
+    expect(() => a.service.transferGroupFunds(gid, uid, A, "down", 10_000_000_000)).toThrow(/集團庫不夠/);
+    const s = structuredClone(a.service.sync(A));
+    s.finance = { ...(s.finance ?? { loans: [], history: [], score: 60, nextId: 1 }), loans: [{ id: "L1", outstanding: Math.floor(s.funds) } as never] } as never;
+    (a.service as unknown as { cache: Map<number, MallState> }).cache.set(A, s);
+    expect(() => a.service.transferGroupFunds(gid, uid, A, "up", 1)).toThrow(/最多只能上繳 0/);
+    set(a, A, { finance: undefined, consolidatedProfit: -1 });
+    expect(() => a.service.transferGroupFunds(gid, uid, A, "up", 1)).toThrow(/虧損/);
+  });
 });

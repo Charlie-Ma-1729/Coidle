@@ -1009,6 +1009,44 @@ export class MallService {
     return { mallId };
   }
 
+  /**
+   * 持股 100% 商場可上繳的金額：現金扣掉待繳帳單與未還借款（銀行＋玩家金融業），避免借了錢搬走再倒債。
+   * 累積虧損（併入集團後的損益扣掉先前的虧損扣除額）未彌補時不能上繳。
+   */
+  private upstreamOf(m: MallState): { free: number; loss: boolean } {
+    const bills = m.tax.bills.reduce((a, b) => a + billOutstanding(b), 0);
+    const debts = [...(m.finance?.loans ?? []), ...(m.finance?.peer ?? [])].reduce((a, l) => a + l.outstanding, 0);
+    const loss = (m.consolidatedProfit ?? 0) - (m.tax.lossCarry ?? 0) < 0;
+    return { free: loss ? 0 : Math.max(0, Math.floor(m.funds - bills - debts)), loss };
+  }
+
+  /** 集團與 100% 子公司之間的資金：up＝上繳（配当，不課稅）、down＝撥入（増資，不課稅）。只有掌權者 */
+  transferGroupFunds(groupId: number, userId: number, mallId: number, dir: "up" | "down", amount: number): void {
+    if (!GROUP_HOLDING.enabled) throw new ServiceError(403, "集團控股公司還沒有開放");
+    const hq = this.repo.hqOfGroup(groupId);
+    if (hq === null) throw new ServiceError(404, "找不到集團本部");
+    if (this.holding.controllerOf(groupId) !== userId) throw new ServiceError(403, "只有集團掌權者可以做這件事");
+    const why = this.equityBlockerOf(userId);
+    if (why) throw new ServiceError(403, why);
+    if (!Number.isInteger(amount) || amount < 1) throw new ServiceError(400, "金額要是 1 以上的整數");
+    const held = this.holding.db.mallsOfGroup(groupId).find((x) => x.mall_id === mallId);
+    if (!held || held.shares !== this.outstanding(mallId)) throw new ServiceError(409, "只有集團持股 100% 的商場可以直接撥款");
+    this.assertCanInteract(mallId);
+    const mall = this.sync(mallId);
+    if (dir === "up") {
+      const u = this.upstreamOf(mall);
+      if (u.loss) throw new ServiceError(409, "這座商場還有未彌補的虧損，不能上繳");
+      if (amount > u.free) throw new ServiceError(409, `最多只能上繳 ${u.free.toLocaleString()}（要留下待繳帳單與未還借款）`);
+    } else if (amount > Math.floor(this.sync(hq).group?.treasury ?? 0)) throw new ServiceError(402, "集團庫不夠");
+    const sign = dir === "up" ? 1 : -1;
+    this.repo.tx(() => {
+      this.mutate(mallId, (s) => void (s.funds -= sign * amount));
+      this.addGroupTreasury(groupId, sign * amount);
+    });
+    this.mutate(hq, (s) => void Object.assign(s, this.refreshHq(s)));
+    this.logActivity(mallId, "集團", dir === "up" ? `上繳集團 ${amount.toLocaleString()}（配当）` : `收到集團撥入 ${amount.toLocaleString()}（増資）`);
+  }
+
   /** 掌權者選總部所在縣 */
   setHqPref(groupId: number, userId: number, pref: string): void {
     if (!GROUP_HOLDING.enabled) throw new ServiceError(403, "集團控股公司還沒有開放");
@@ -1084,6 +1122,13 @@ export class MallService {
     const next = structuredClone(s);
     next.hq = { ...s.hq!, groupId: gid, malls: malls.length };
     next.hq.openNo = this.holding.db.mallsFounded(gid) + 1;
+    next.hq.wholly = this.holding.db
+      .mallsOfGroup(gid)
+      .filter((x) => x.shares === this.outstanding(x.mall_id))
+      .map((x) => {
+        const m = this.load(x.mall_id);
+        return { id: x.mall_id, name: this.mallNameOf(x.mall_id), funds: Math.floor(m.funds), ...this.upstreamOf(m) };
+      });
     next.hq.list = this.holding.db
       .mallsOfGroup(gid)
       .filter((x) => x.shares * 2 > this.outstanding(x.mall_id))

@@ -1037,6 +1037,8 @@ export interface MallState {
   hq?: {
     groupId: number;
     malls: number;
+    /** 集團持股 100% 的商場（可以上繳／撥入）；free＝現在可上繳的金額，loss＝有未彌補的虧損 */
+    wholly?: { id: number; name: string; funds: number; free: number; loss: boolean }[];
     /** 集團開下一座商場是第幾座 */
     openNo?: number;
     /** 持股過半的商場（集團首頁街景用） */

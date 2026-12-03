@@ -174,6 +174,12 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
       const station = typeof b.station === "string" ? b.station : undefined;
       return service.openGroupMall(id, user.id, str(b.name, "商場名稱", 1, 30), station);
     }
+    if (action === "funds") {
+      const dir = b.dir === "up" || b.dir === "down" ? b.dir : null;
+      if (!dir) throw new ServiceError(400, "要指定上繳或撥入");
+      service.transferGroupFunds(id, user.id, Number(b.mallId), dir, Number(b.amount));
+      return { ok: true };
+    }
     if (action === "hq") {
       service.setHqPref(id, user.id, str(b.pref, "總部縣", 1, 20));
       return { ok: true };

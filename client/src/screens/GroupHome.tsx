@@ -130,6 +130,7 @@ export function GroupHome() {
       {hq && <TownCard s={s} />}
       {hq && <HqCard hq={hq} />}
       {hq && <OpenMallCard hq={hq} treasury={s.group.treasury ?? 0} />}
+      {hq && (hq.wholly?.length ?? 0) > 0 && <SubsidiaryFundsCard hq={hq} treasury={s.group.treasury ?? 0} />}
       {hq?.malls === 0 && <p class="small">目前沒有持股過半的商場：現有事業照常營運，但不能開新事業。</p>}
       <TenderSummary s={s} />
       <JointTenderCard s={s} />
@@ -263,6 +264,58 @@ function OpenMallCard({ hq, treasury }: { hq: NonNullable<PublicMallState["hq"]>
         <Btn kind="primary" disabled={busy || !name.trim() || treasury < fee} onClick={open}>
           {treasury < fee ? "集團庫不足" : `開幕（${money(fee)}）`}
         </Btn>
+      </div>
+    </Card>
+  );
+}
+
+/** 集團持股 100% 的商場：上繳（配当）與撥入（増資），都不課稅；只有掌權者會成功 */
+function SubsidiaryFundsCard({ hq, treasury }: { hq: NonNullable<PublicMallState["hq"]>; treasury: number }) {
+  const list = hq.wholly ?? [];
+  const [mall, setMall] = useState(list[0]!.id);
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  const cur = list.find((m) => m.id === mall) ?? list[0]!;
+  const n = Math.floor(Number(amount));
+  const ok = !busy && Number.isInteger(n) && n >= 1;
+  const send = async (dir: "up" | "down") => {
+    setBusy(true);
+    try {
+      await request("POST", `/api/groups/${hq.groupId}/funds`, { mallId: cur.id, dir, amount: n });
+      toast(dir === "up" ? `已上繳 ${money(n)}` : `已撥入 ${money(n)}`, "ok");
+      setAmount("");
+    } catch (e) {
+      toast(errMsg(e), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="🔁 100% 子公司資金">
+      <div class="stack">
+        <p class="small dim">上繳記成配当、撥入記成増資，都不課稅。上繳時要留下待繳帳單與未還借款；有未彌補虧損的商場不能上繳。只有掌權者可以做。</p>
+        <select value={cur.id} onChange={(e) => setMall(Number((e.target as HTMLSelectElement).value))}>
+          {list.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name}（現金 {money(m.funds)}）
+            </option>
+          ))}
+        </select>
+        <p class="small">
+          可上繳 {money(cur.free)}
+          {cur.loss ? "（有未彌補的虧損）" : ""}・集團庫 {money(treasury)}
+        </p>
+        <Field label="金額">
+          <input type="number" min={1} value={amount} onInput={(e) => setAmount((e.target as HTMLInputElement).value)} />
+        </Field>
+        <div class="row" style={{ gap: 8 }}>
+          <Btn kind="primary" disabled={!ok || n > cur.free} onClick={() => send("up")}>
+            上繳到集團庫
+          </Btn>
+          <Btn disabled={!ok || n > treasury} onClick={() => send("down")}>
+            撥入這座商場
+          </Btn>
+        </div>
       </div>
     </Card>
   );
