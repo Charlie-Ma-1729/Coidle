@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { RELATED_BLOCK_TEXT, RELATED_TAIL_MS, coopMult, SEASON_MS, STARTER_QUESTS, WORLD_EPOCH_MS, type MallState } from "@coidle/shared";
+import { AFFIL_SHIP, CATEGORY_BY_ID, TIME_SCALE, affiliateShipping, categoryHasStock, RELATED_BLOCK_TEXT, RELATED_TAIL_MS, coopMult, SEASON_MS, STARTER_QUESTS, WORLD_EPOCH_MS, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -54,16 +54,13 @@ async function world(a: App) {
 }
 
 describe("related malls cannot deal with each other", () => {
-  it("blocks funds, goods, alliance invitations and competing between two malls of the same player", async () => {
+  it("blocks funds, alliance invitations and competing between two malls of the same player", async () => {
     const a = make();
     const w = await world(a);
     const base = `/api/malls/${w.A}/world`;
     const funds = await post(a, w.alice.cookie, `${base}/trade/funds`, { target: `m:${w.A2}`, amount: 100_000 });
     expect(funds.statusCode).toBe(400);
     expect(funds.json().error).toContain("關係企業");
-    const goods = await post(a, w.alice.cookie, `${base}/trade/goods`, { target: `m:${w.A2}`, shopId: "x", qty: 50 });
-    expect(goods.statusCode).toBe(400);
-    expect(goods.json().error).toBe(RELATED_BLOCK_TEXT);
     const ally = await post(a, w.alice.cookie, `${base}/alliance`, { target: `m:${w.A2}` });
     expect(ally.statusCode).toBe(400);
     expect(ally.json().error).toBe(RELATED_BLOCK_TEXT);
@@ -188,5 +185,49 @@ describe("one season reward per player", () => {
     expect(a.repo.pendingMailCount(w.A2)).toBe(0);
     expect(a.repo.pendingMailCount(w.B)).toBe(1);
     expect(a.repo.pendingMailCount(w.C)).toBe(1);
+  });
+});
+
+describe("affiliates can ship goods, at a cost", () => {
+  it("charges freight, delivers in full after the journey, and has a cooldown", async () => {
+    const a = make();
+    const w = await world(a);
+    const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+    const stock = (id: number, shopId: string) => a.service.sync(id).shops.find((x) => x.id === shopId)!.stock;
+    const set = structuredClone(a.service.sync(w.A));
+    const shop = set.shops.find((x) => x.mode === "direct" && !x.tenant && categoryHasStock(CATEGORY_BY_ID[x.category]!))!;
+    shop.stock = 500;
+    cache.set(w.A, set);
+    const url = `/api/malls/${w.A}/world/trade/goods`;
+    const body = { target: `m:${w.A2}`, shopId: shop.id, qty: 100 };
+    const before = a.service.sync(w.A).funds;
+    const r = await post(a, w.alice.cookie, url, body);
+    expect(r.statusCode).toBe(200);
+    const { fee, received, arrivesAt } = r.json() as { fee: number; received: number; arrivesAt: number };
+    const cat = CATEGORY_BY_ID[shop.category]!;
+    const q = affiliateShipping(undefined, 100 * cat.refPrice * cat.costRatio);
+    expect(fee).toBe(q.fee);
+    expect(received).toBe(100);
+    expect(arrivesAt).toBe(clock.t + (q.gameHours * 3_600_000) / TIME_SCALE);
+    expect(a.service.sync(w.A).funds).toBeCloseTo(before - fee, 0);
+    expect(stock(w.A, shop.id)).toBe(400);
+    // 在途：還沒到
+    const inbox = () => a.repo.db.prepare("SELECT COUNT(*) AS n FROM mall_mailbox WHERE to_mall = ? AND kind = 'goods' AND deliver_at > ?").get(w.A2, clock.t) as { n: number };
+    expect(inbox().n).toBe(1);
+    const again = await post(a, w.alice.cookie, url, body);
+    expect(again.statusCode).toBe(429);
+    clock.t += AFFIL_SHIP.cooldownMs + 1;
+    expect((await post(a, w.alice.cookie, url, body)).statusCode).toBe(200);
+    // 資金仍然不能轉
+    const money = await post(a, w.alice.cookie, `/api/malls/${w.A}/world/trade/funds`, { target: `m:${w.A2}`, amount: 100_000 });
+    expect(money.statusCode).toBe(400);
+  });
+
+  it("charges more and takes longer the farther it goes", () => {
+    const near = affiliateShipping(5, 1_000_000);
+    const far = affiliateShipping(2000, 1_000_000);
+    expect(far.fee).toBeGreaterThan(near.fee);
+    expect(far.gameHours).toBeGreaterThan(near.gameHours);
+    expect(affiliateShipping(0, 0).fee).toBe(AFFIL_SHIP.minFee);
   });
 });

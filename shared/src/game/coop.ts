@@ -24,7 +24,7 @@ export function interactBlocker(lag: number): string | null {
  */
 export const RELATED_TAIL_MS = 28 * DAY_MS;
 /** 關係企業之間不能做的事（前後端共用同一段說明） */
-export const RELATED_BLOCK_TEXT = "你們有共同的經營者（或最近才離開的成員），屬於關係企業：不能互相聯名、貿易或商戰搶客，但預設互相導流、合作（客流小幅增加）";
+export const RELATED_BLOCK_TEXT = "你們有共同的經營者（或最近才離開的成員），屬於關係企業：不能互相聯名、送資金或商戰搶客；可以付運費調貨，並預設互相導流、合作（客流小幅增加）";
 /** 關係企業之間的聯名協議被強制結束時，寄給雙方的通知 */
 export const RELATED_ENDED_TEXT = "兩座商場出現了共同的經營者，成為關係企業，聯名協議已自動結束";
 /** 關係企業預設就是合作：每座導客 +2%（最多算 2 座，+4%），不用簽協議也不會互相搶客；與聯名加成分開計算 */
@@ -106,6 +106,30 @@ export function tradeLimits(level: number): TradeLimits {
 /** 對方實際收到的量 */
 export function afterFee(n: number, freight = 1): number {
   return Math.floor(n * (1 - TRADE_FEE * freight));
+}
+
+// ───────── 關係企業調貨：付運費、有冷卻、依距離在途 ─────────
+export const AFFIL_SHIP = {
+  /** 送出方每座商場兩次調貨之間的間隔（真實時間，2 遊戲日） */
+  cooldownMs: 8 * 3_600_000,
+  /** 運費＝貨值（進貨成本）× (baseRate + 距離加成)，最少 minFee；付給物流、離開遊戲 */
+  minFee: 20_000,
+  baseRate: 0.1,
+  farRate: 0.2,
+  /** 距離加成與時間在這個公里數到頂 */
+  farKm: 1000,
+  /** 在途時間（遊戲小時）＝baseHours + 每 kmPerHour 公里 1 小時 */
+  baseHours: 4,
+  kmPerHour: 50,
+  /** 任一邊沒有位置時當成這個距離 */
+  unknownKm: 300,
+};
+
+/** 一趟調貨的運費與在途時間；km 沒給＝距離不明 */
+export function affiliateShipping(km: number | undefined, goodsValue: number): { fee: number; gameHours: number; km: number } {
+  const d = Math.min(AFFIL_SHIP.farKm, Math.max(0, km ?? AFFIL_SHIP.unknownKm));
+  const fee = Math.max(AFFIL_SHIP.minFee, Math.round(goodsValue * (AFFIL_SHIP.baseRate + (d / AFFIL_SHIP.farKm) * AFFIL_SHIP.farRate)));
+  return { fee, gameHours: AFFIL_SHIP.baseHours + Math.ceil(d / AFFIL_SHIP.kmPerHour), km: Math.round(d) };
 }
 
 // ───────── 競爭：商戰搶客 ─────────

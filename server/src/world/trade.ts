@@ -1,5 +1,9 @@
 import {
+  AFFIL_SHIP,
   CATEGORY_BY_ID,
+  TIME_SCALE,
+  affiliateShipping,
+  stationKm,
   TRADE_DAY_MS,
   TRADE_KEEP_FUNDS,
   TRADE_MAX_GOODS,
@@ -20,7 +24,7 @@ import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 import { applyIndexDelta } from "../sim/events";
 import { hash32 } from "../sim/rng";
-import { freightCoef } from "./siteDist";
+import { freightCoef, stationOfKey } from "./siteDist";
 
 // 貿易：商場之間互相調貨與送錢支援。
 // 轉移是伺服器層的同步交易：先從轉出方扣、寫下紀錄，再用信箱把「收到」交給對方，
@@ -132,11 +136,12 @@ export class TradeService {
     return { sent: amount, received };
   }
 
-  /** 調貨：把某間直營店的庫存分一部分給對方同業態的店（對方缺貨的優先）。 */
-  sendGoods(fromMall: number, targetKey: string, shopId: string, qty: number): { sent: number; received: number; rescue: boolean } {
+  /** 調貨：把某間直營店的庫存分一部分給對方同業態的店（對方缺貨的優先）。關係企業走付運費、在途的那一套。 */
+  sendGoods(fromMall: number, targetKey: string, shopId: string, qty: number): { sent: number; received: number; rescue: boolean; fee?: number; arrivesAt?: number } {
     const to = this.target(fromMall, targetKey);
     this.host.assertCanInteract?.(fromMall);
-    this.guardRelated(fromMall, to, "goods");
+    const affiliate = to > 0 && !!this.host.related?.(fromMall, to);
+    if (!affiliate) this.guardRelated(fromMall, to, "goods");
     if (!Number.isInteger(qty) || qty < TRADE_MIN_GOODS || qty > TRADE_MAX_GOODS) throw new ServiceError(400, `一次 ${TRADE_MIN_GOODS}–${TRADE_MAX_GOODS} 份`);
     const me = this.host.peek(fromMall);
     const shop = me.shops.find((x) => x.id === shopId);
@@ -146,6 +151,7 @@ export class TradeService {
     if (qty > shop.stock * 0.5) throw new ServiceError(400, `最多只能轉出庫存的一半（目前 ${Math.floor(shop.stock)} 份）`);
     const dest = to < 0 ? [] : this.host.peek(to).shops.filter((x) => x.category === shop.category && x.mode === "direct" && !x.tenant);
     if (to > 0 && dest.length === 0) throw new ServiceError(400, `對方沒有「${cat.name}」的直營店，貨沒地方放`);
+    if (affiliate) return this.shipToAffiliate(fromMall, to, targetKey, shop.id, qty);
     this.checkRate(fromMall, to, "goods");
     const t = this.now();
     const lim = tradeLimits(me.level);
@@ -168,5 +174,32 @@ export class TradeService {
     this.repo.addMail(to, "goods", { category: shop.category, qty: received, from: this.nameOf(fromMall) }, t, t, this.repo.serverTick(t));
     this.host.deliver(to);
     return { sent: qty, received, rescue };
+  }
+
+  /** 關係企業調貨：送出方付運費（離開遊戲）、全量送達但要依距離在途；每座商場有冷卻，不算缺貨救援、不進貿易額度 */
+  private shipToAffiliate(fromMall: number, to: number, targetKey: string, shopId: string, qty: number): { sent: number; received: number; rescue: boolean; fee: number; arrivesAt: number } {
+    const t = this.now();
+    if (this.repo.tradeCountFrom(fromMall, "goods_affil", t - AFFIL_SHIP.cooldownMs) > 0) {
+      throw new ServiceError(429, `關係企業調貨每 ${AFFIL_SHIP.cooldownMs / 3_600_000} 小時只能一次`);
+    }
+    const me = this.host.peek(fromMall);
+    const shop = me.shops.find((x) => x.id === shopId)!;
+    const cat = CATEGORY_BY_ID[shop.category]!;
+    const a = stationOfKey(this.repo, `m:${fromMall}`);
+    const b = stationOfKey(this.repo, targetKey);
+    const { fee, gameHours } = affiliateShipping(a && b ? stationKm(a.id, b.id) : undefined, qty * cat.refPrice * cat.costRatio);
+    if (me.funds - fee < TRADE_KEEP_FUNDS) throw new ServiceError(400, `運費 ¥${fee.toLocaleString("en-US")}，付完後至少要留 ¥${TRADE_KEEP_FUNDS.toLocaleString("en-US")}`);
+    this.host.mutate(fromMall, (s) => {
+      const sh = s.shops.find((x) => x.id === shopId);
+      if (!sh || qty > sh.stock * 0.5) throw new ServiceError(400, "庫存不足");
+      if (s.funds - fee < TRADE_KEEP_FUNDS) throw new ServiceError(400, "資金不足");
+      sh.stock -= qty;
+      s.funds -= fee;
+      s.today.purchases += fee;
+    });
+    const arrivesAt = t + (gameHours * 3_600_000) / TIME_SCALE;
+    this.repo.addTrade(t, fromMall, to, "goods_affil", qty, `${shop.category} 運費 ${fee}`);
+    this.repo.addMail(to, "goods", { category: shop.category, qty, from: this.nameOf(fromMall) }, t, arrivesAt, this.repo.serverTick(arrivesAt));
+    return { sent: qty, received: qty, rescue: false, fee, arrivesAt };
   }
 }

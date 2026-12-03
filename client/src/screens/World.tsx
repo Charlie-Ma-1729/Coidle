@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
@@ -69,6 +69,54 @@ function TradePanel({ entry, onDone }: { entry: DirectoryEntry; onDone: () => vo
       ) : (
         <p class="small dim">你的店庫存不夠多，暫時沒有可以調出去的貨。</p>
       )}
+    </div>
+  );
+}
+
+/** 關係企業調貨：付運費、依距離在途、有冷卻 */
+function AffiliatePanel({ entry, onDone }: { entry: DirectoryEntry; onDone: () => void }) {
+  const s = state.value!;
+  const stocked = s.shops.filter((x) => x.mode === "direct" && !x.tenant && categoryHasStock(CATEGORY_BY_ID[x.category]!) && x.stock >= TRADE_MIN_GOODS * 2);
+  const [shopId, setShopId] = useState(stocked[0]?.id ?? "");
+  const [qty, setQty] = useState("50");
+  const [busy, setBusy] = useState(false);
+  const shop = stocked.find((x) => x.id === shopId) ?? stocked[0];
+  if (!shop) return <p class="small dim">你的店庫存不夠多，暫時沒有可以調出去的貨。</p>;
+  const cat = CATEGORY_BY_ID[shop.category]!;
+  const km = s.site && entry.station ? stationKm(s.site.station, entry.station) : undefined;
+  const q = affiliateShipping(km, Number(qty) * cat.refPrice * cat.costRatio);
+  const send = async () => {
+    const id = mallId.value;
+    if (id === null || busy) return;
+    setBusy(true);
+    try {
+      const r = await api.tradeGoods(id, entry.key, shop.id, Number(qty));
+      toast(`貨已出發，約 ${Math.max(1, Math.round(((r.arrivesAt ?? Date.now()) - Date.now()) / 60_000))} 分鐘後送達`, "ok");
+      onDone();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "失敗了", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="stack" style={{ marginTop: "6px" }}>
+      <p class="small dim">
+        關係企業調貨：{km === undefined ? "距離不明" : `相距約 ${q.km} 公里`}，運費 {moneyShort(q.fee)}，在途 {q.gameHours} 遊戲小時（約 {Math.round((q.gameHours * 60) / TIME_SCALE)} 分鐘）。每座商場 {AFFIL_SHIP.cooldownMs / 3_600_000} 小時只能送一次；最多轉出庫存的一半（{TRADE_MIN_GOODS}–{TRADE_MAX_GOODS} 份）。
+      </p>
+      <div class="row">
+        <select value={shop.id} onChange={(e) => setShopId((e.target as HTMLSelectElement).value)}>
+          {stocked.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}（庫存 {Math.floor(x.stock)}）
+            </option>
+          ))}
+        </select>
+        <input type="number" min={TRADE_MIN_GOODS} max={TRADE_MAX_GOODS} value={qty} onInput={(e) => setQty((e.target as HTMLInputElement).value)} style={{ width: "70px" }} />
+        <Btn small disabled={busy} onClick={() => void send()}>
+          🚚 調貨
+        </Btn>
+      </div>
     </div>
   );
 }
@@ -377,6 +425,7 @@ export function World() {
                   {open === e.key && (
                     <div class="small" style={{ marginTop: "6px" }}>
                       {!isMine && related.includes(e.key) && <p class="small">🔗 {RELATED_BLOCK_TEXT}。</p>}
+                      {!isMine && related.includes(e.key) && <AffiliatePanel entry={e} onDone={() => void load()} />}
                       {!isMine && !related.includes(e.key) && <TradePanel entry={e} onDone={() => void load()} />}
                       {!isMine && !related.includes(e.key) && <CompetePanel key={focusPersona?.key === e.key ? focusPersona.persona ?? "f" : "-"} entry={e} shieldedUntil={view?.shields[e.key] ?? 0} scoutedUntil={scouts[e.key] ?? 0} onDone={() => void load()} defaultPersona={focusPersona?.key === e.key ? focusPersona.persona : undefined} />}
                       {!isMine && !related.includes(e.key) && (

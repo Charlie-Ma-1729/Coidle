@@ -819,7 +819,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const { mallId, user } = memberOf(req, req.params);
     const b = body(req);
     const r = service.trade.sendGoods(mallId, service.world.resolve(str(b.target, "target", 3, 40)), str(b.shopId, "shopId", 1, 40), Number(b.qty));
-    service.logWorld(mallId, user.display_name, `調了 ${r.sent} 份貨給友好商場${r.rescue ? "（缺貨救援）" : ""}`);
+    service.logWorld(mallId, user.display_name, r.fee !== undefined ? `調了 ${r.sent} 份貨給關係企業（運費 ¥${r.fee.toLocaleString("en-US")}）` : `調了 ${r.sent} 份貨給友好商場${r.rescue ? "（缺貨救援）" : ""}`);
     return r;
   });
   // ── 私鐵路線（誰在經營、領營業許可）
