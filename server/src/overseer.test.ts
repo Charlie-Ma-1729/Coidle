@@ -232,7 +232,7 @@ describe("one player, several malls", () => {
     expect(res.json().shops[0].price).toBe(shop.price + 20);
     const after2 = (await call(a, p.cookie, "GET", `/api/malls/${m2}/state`)).json();
     expect(after2.funds).toBe(fundsBefore2);
-    expect(after2.shops[0].price).toBe(before2.shops[0].price);
+    expect(after2.shops).toEqual(before2.shops); // 自費開的第二座是空商場
     expect((await call(a, p.cookie, "GET", `/api/malls/${m1}`)).json().members).toHaveLength(1);
   });
 });
