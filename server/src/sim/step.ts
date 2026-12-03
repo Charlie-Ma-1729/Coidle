@@ -5,6 +5,14 @@ import {
   TRAFFIC_COMPENSATION,
   affordability,
   CATEGORY_BY_ID,
+  FACILITY_SYNERGY,
+  SYNERGY,
+  activeSynergies,
+  facilityTargets,
+  mealKinds,
+  synergyIdsOf,
+  synergyTrafficMult,
+  type FacilityKind,
   CLEANING_COST_PER_DAY,
   CONSUMPTION_STANDARD,
   techFx,
@@ -162,9 +170,11 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
   for (const shop of s.shops) shop.served = 0;
   const open = isOpen(s, time);
   const units = open ? runCustomers(s, time, rng) : 0;
+  const seen = facilityVisitors(s, time);
   runCinema(s, time, open);
   runVenues(s, time, open);
   runParking(s, time, open);
+  if (open) facilitySpill(s, time, rng, seen);
   upkeep(s, units, rng, open);
 
   s.tick = t + 1;
@@ -390,6 +400,15 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
   // 品牌帶客：招商品牌的知名度替整座商場拉客
   const pull = tenantTrafficMult(s.shops.flatMap((x) => (x.mode === "lease" && x.tenant && !x.tenant.own && x.tenant.startTick <= s.tick ? [{ fame: x.tenant.fame, satisfaction: x.tenant.satisfaction, span: x.span }] : [])));
 
+  // 附帶效益（見 shared/synergy.ts）：來客加成、餐期用餐客、順路消費
+  const active = activeSynergies(s);
+  const meals = SYNERGY.mealHours.includes(time.hour) ? mealKinds(s) : 0;
+  const foodShops = meals > 0 ? open.filter((x) => CATEGORY_BY_ID[x.category]?.group === "food") : [];
+  const strollShops = active.has("stroll") ? open.filter((x) => synergyIdsOf(x.category).includes("stroll")) : [];
+
+  // 多出來的客人一律排在正常客人之後才進店：只吃剩下的空位，不會擠掉原本的客人
+  const extras: { p: PersonaDef; shops: Shop[]; key: string }[] = [];
+
   for (const p of PERSONAS) {
     const share = (time.offDay ? p.weekendHourShare : p.hourShare)[time.hour] ?? 0;
     const daily = p.dailyBase * (time.offDay ? p.weekendMult : 1);
@@ -404,10 +423,60 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
       if (hit && hit.mode === "lease" && hit.tenant && !hit.tenant.own && rng.chance(TENANT_BOOST.draw - 1)) units += serveGroup(s, rng, p, open, hit);
       // 升級過的直營店同樣自己多帶客人來
       else if (hit && hit.mode === "direct" && hit.level > 1 && rng.chance((SHOP_LEVEL_DRAW[hit.level] ?? 1) - 1)) units += serveGroup(s, rng, p, open, hit);
+      // 順路消費：逛零售、娛樂的客人再去歇腳的店
+      const group = hit ? CATEGORY_BY_ID[hit.category]?.group : undefined;
+      if (strollShops.length && (group === "retail" || group === "entertainment") && rng.chance(SYNERGY.strollChance)) extras.push({ p, shops: strollShops, key: "stroll" });
     }
+    if (meals > 0) {
+      const extra = rng.poisson(lambda * SYNERGY.mealPerKind * meals);
+      for (let i = 0; i < extra; i++) extras.push({ p, shops: foodShops, key: "meal" });
+    }
+    const drawn = rng.poisson(lambda * (synergyTrafficMult(active, p.id, time.hour, time.offDay) - 1));
+    for (let i = 0; i < drawn; i++) extras.push({ p, shops: open, key: "traffic" });
   }
   units += runRegulars(s, rng, time, open, recordSale);
+  // 多出來的份數不算進清潔與設備損耗（只加不減）
+  for (const e of extras) extraGroup(s, rng, e.p, e.shops, e.key);
   return units;
+}
+
+/** 正在服務附帶效益多帶來的客人：照常消費，但不計滿意度與客訴（只加不減） */
+let quiet = false;
+
+/** 附帶效益多帶來的一組客人：只在指定的店裡挑，成交才記數 */
+function extraGroup(s: MallState, rng: Rng, p: PersonaDef, shops: Shop[], key: string): number {
+  // 只進有空位、有貨的店：多出來的客人不能變成「排不到／缺貨」拖累口碑（只加不減）
+  const free = shops.filter((x) => x.served < shopCapacity(x, s) && (x.mode === "lease" || !categoryHasStock(CATEGORY_BY_ID[x.category]!) || x.stock > 0));
+  if (!free.length) return 0;
+  quiet = true;
+  const units = serveGroup(s, rng, p, free);
+  quiet = false;
+  if (units > 0) {
+    const tally = (s.today.synergy ??= {});
+    tally[key] = (tally[key] ?? 0) + 1;
+  }
+  return units;
+}
+
+/** 各設施目前的當日人次（用來算這個 tick 多了幾位） */
+function facilityVisitors(s: MallState, time: TimeInfo): Map<FacilityKind, number> {
+  return new Map((s.facilities ?? []).map((f) => [f.kind as FacilityKind, f.today?.day === time.day ? f.today.viewers : 0]));
+}
+
+/** 設施的附帶效益：這個 tick 的人次有一部分順路到店裡消費 */
+function facilitySpill(s: MallState, time: TimeInfo, rng: Rng, before: Map<FacilityKind, number>): void {
+  for (const f of s.facilities ?? []) {
+    const kind = f.kind as FacilityKind;
+    const rule = FACILITY_SYNERGY[kind];
+    if (!rule || rule.perVisitor <= 0 || f.today?.day !== time.day) continue;
+    const visitors = f.today.viewers - (before.get(kind) ?? 0);
+    if (visitors <= 0) continue;
+    const n = rng.poisson(visitors * rule.perVisitor);
+    if (n <= 0) continue;
+    const shops = s.shops.filter((x) => x.closedUntilTick <= s.tick && facilityTargets(kind, x.category));
+    if (!shops.length) continue;
+    for (let i = 0; i < n; i++) extraGroup(s, rng, PERSONAS[rng.int(0, PERSONAS.length - 1)]!, shops, kind);
+  }
 }
 
 /** 店面所在的樓層（區域）：同一個 tick 內只建一次對照表 */
@@ -484,7 +553,7 @@ function serveGroup(s: MallState, rng: Rng, p: PersonaDef, open: Shop[], forced?
       shop.day.priceWalks = (shop.day.priceWalks ?? 0) + 1;
       s.today.priceWalks = (s.today.priceWalks ?? 0) + 1;
       s.today.walkouts++;
-      recordSample(s, p, 0.35);
+      if (!quiet) recordSample(s, p, 0.35);
       return 0;
     }
   }
@@ -549,8 +618,8 @@ export function recordSale(s: MallState, rng: Rng, p: PersonaDef, shop: Shop, ca
   }
 
   const sat = satisfaction(s, p, shop, cat.refPrice);
-  recordSample(s, p, sat);
-  if (sat < 0.45) {
+  if (!quiet) recordSample(s, p, sat);
+  if (!quiet && sat < 0.45) {
     // 買到了但不開心：把原因記下來，累積夠了就變成客訴
     const cause: ComplaintCause | null =
       s.cleanliness < 45 ? "dirty" : s.equipment < 45 ? "facility" : shop.price > cat.refPrice * 1.25 ? "price" : shop.freshness < 40 ? "quality" : null;

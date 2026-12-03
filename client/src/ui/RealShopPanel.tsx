@@ -6,6 +6,7 @@ import { workshopFocus } from "../screens/Workshop";
 import type { HubId, StageFloor } from "../stage/model";
 import { busy, run, state } from "../store";
 import { GroupChip } from "./GroupChip";
+import { SynergyLines } from "./SynergyLines";
 import { PersonaTags } from "./PersonaTags";
 import { confirmThen } from "../components/ConfirmHost";
 
@@ -201,6 +202,8 @@ export function RealShopPanel(props: {
             <b>{stocked ? num(shop.stock) : "—"}</b>
           </div>
         </div>
+
+        <SynergyLines shopId={shop.id} />
 
         {direct && <Meter value={shop.freshness} label="新鮮感" hint={`${Math.round(shop.freshness)}／100`} />}
 

@@ -1,4 +1,4 @@
-import {
+import { facilitySynergyNote,
   BOOKING_POLICIES,
   CINEMA_TICKET,
   EXTRA_DEFS,
@@ -37,7 +37,7 @@ export function FacilityOpsPanel({ d }: { d: FacilityDef }) {
   const f = s ? facilityOf(s, d.kind) : undefined;
   if (!s || !f || f.units <= 0) return null;
   const leased = isLeased(f);
-  return <div class="stack facops">{leased ? <LeasedView d={d} /> : <OwnView d={d} />}</div>;
+  return <div class="stack facops"><p class="small dim">{facilitySynergyNote(s, d.kind)}</p>{leased ? <LeasedView d={d} /> : <OwnView d={d} />}</div>;
 }
 
 function basePrice(d: FacilityDef): number {

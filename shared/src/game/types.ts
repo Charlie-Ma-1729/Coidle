@@ -281,6 +281,8 @@ export interface LogEntry {
 }
 
 export interface DayStats {
+  /** 附帶效益今天多帶來的組數：鍵為效益 id 或設施 kind（舊存檔沒有）。見 perks.ts */
+  synergy?: Record<string, number>;
   /** JST 日序（自 1970-01-01 起算的天數） */
   day: number;
   revenue: number;

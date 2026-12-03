@@ -2,6 +2,7 @@ import type { MallBreakdown, ShopLedger } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { Card, Chip, Empty } from "../components/ui";
 import { money, moneyShort } from "../format";
+import { SynergyLines } from "../ui/SynergyLines";
 
 type Tab = "loss" | "profit" | "all";
 
@@ -28,6 +29,7 @@ function ShopRow({ x }: { x: ShopLedger }) {
       </summary>
       <div class="shop-pl-body">
         <div class="small dim">{x.mode === "lease" ? `抽成 ${money(x.revenue)} ＋ 日租 ${money(x.rent ?? 0)}（今天累計）＝ ${signed(x.net)}` : `營收 ${money(x.revenue)} − 成本 ${money(x.cost)} − 薪資 ${money(x.wage)}（今天累計）＝ ${signed(x.net)}`}</div>
+        <SynergyLines shopId={x.id} />
         <ul class="shop-pl-why">
           {x.reasons.map((r, i) => (
             <li key={i} class={r.tone}>

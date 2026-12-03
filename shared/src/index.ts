@@ -107,6 +107,7 @@ export * from "./game/lease";
 export * from "./game/brands";
 export * from "./game/expansion";
 export * from "./game/facilities";
+export * from "./game/perks";
 export * from "./game/venues";
 export * from "./game/facilityOps";
 export * from "./game/world";

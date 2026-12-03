@@ -120,8 +120,8 @@ describe("friends, remembered preferences and contribution", () => {
   });
 
   it("a regular whose preferences you remember visits more often", () => {
-    const plain = runDays((s) => meet(s, "afu", 50), 14, 8);
-    const known = runDays((s) => (meet(s, "afu", 50).knowsPrefs = true), 14, 8);
+    const plain = runDays((s) => meet(s, "afu", 50), 14, 24);
+    const known = runDays((s) => (meet(s, "afu", 50).knowsPrefs = true), 14, 24);
     expect(known.visits).toBeGreaterThan(plain.visits);
   });
 });

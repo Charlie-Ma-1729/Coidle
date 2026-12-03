@@ -40,6 +40,7 @@ import { gameDuration, money, num } from "../format";
 import { categoryIcon } from "../icons";
 import { run, state } from "../store";
 import { GroupChip } from "../ui/GroupChip";
+import { SynergyLines } from "../ui/SynergyLines";
 import { PersonaTags } from "../ui/PersonaTags";
 import { CancelBuild } from "../ui/CancelBuild";
 import { FLOOR_LABELS } from "../stage/adapter";
@@ -171,6 +172,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
         {shop.mode === "lease" && <Chip tone="cyan">{shop.tenant && !shop.tenant.own ? "招商" : "出租"}</Chip>}
       </div>
       <PersonaTags category={shop.category} />
+      <SynergyLines shopId={shop.id} />
 
       <div class="stat-grid">
         <div class="stat">
