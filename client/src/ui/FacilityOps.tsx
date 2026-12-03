@@ -23,6 +23,7 @@ import {
   programmeEffect,
   timeInfo,
   weekFilms,
+  houseFilmOf,
   type FacilityDef,
 } from "@coidle/shared";
 import { confirmThen } from "../components/ConfirmHost";
@@ -257,12 +258,15 @@ function Programme() {
       </span>
       {Array.from({ length: f.units }, (_, i) => {
         const id = cur[i] ?? "";
-        const valid = films.some((x) => x.id === id) ? id : "";
+        // 藝人事務所掛進來的自製片不在院線片單裡，要另外列出來，不然這一廳看起來是空的
+        const house = houseFilmOf(id, day);
+        const valid = house || films.some((x) => x.id === id) ? id : "";
         return (
           <div class="row between small" key={i}>
             <span>第 {i + 1} 廳</span>
             <select value={valid} onChange={(e) => set(i, (e.currentTarget as HTMLSelectElement).value)}>
               <option value="">院線平均片</option>
+              {house && <option value={house.id}>{house.name}（自製・熱度 {house.heat.toFixed(2)}・抽成 {Math.round(house.licensePct * 100)}%）</option>}
               {films.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.name}（{x.genre}・熱度 {x.heat.toFixed(2)}・抽成 {Math.round(x.licensePct * 100)}%）
