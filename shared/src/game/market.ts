@@ -278,6 +278,8 @@ export interface MarketView {
   /** 這個價格是哪一刻的（ms） */
   at: number;
   rows: MarketRow[];
+  /** 指數基金（階段 9.3） */
+  etfs: MarketRow[];
   indices: IndexQuote[];
   /** 市場狀態（開休市、下次開市的真實時間） */
   status: MarketStatus;

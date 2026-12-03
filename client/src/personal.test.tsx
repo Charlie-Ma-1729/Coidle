@@ -66,7 +66,7 @@ const closedStatus: MarketStatus = { session: "after", open: false, day: 20_000,
 const market: MarketView = {
   at: Date.now(),
   rows: STOCK_GROUPS.map((_, i) => row(i, i === 0 ? 100 : 0)),
-  indices: [
+  etfs: [], indices: [
     { id: "dw40", name: "大和平均株價", value: 10_123.4, prevClose: 10_000, change: 1.23, spark: [10_000, 10_050, 10_123.4] },
     { id: "dwpix", name: "大和株價指數", value: 1_001.1, prevClose: 1_000, change: 0.11, spark: [1000, 1001.1] },
   ],

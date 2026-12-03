@@ -11,6 +11,11 @@ import {
   MARKET_MIN_PRICE,
   ceilTick,
   floorTick,
+  ETFS,
+  etfOf,
+  etfPrice,
+  etfDividendPerUnit,
+  instrumentName,
   gameYearAt,
   roundTick,
   MARKET_TAX_RATE,
@@ -207,6 +212,12 @@ export class MarketService {
 
   /** 第 j 個交易日（相對 v2 起點；負數＝往回推算的日子）這一檔的盤中價格 */
   private dayPrices(key: string, j: number): { at: number; price: number }[] {
+    const etf = etfOf(key);
+    if (etf) {
+      const series = new Map(etf.members.map((g) => [g.key, this.dayPrices(g.key, j)]));
+      const years = this.etfYears(this.dayOfJ(j));
+      return series.get(etf.members[0]!.key)!.map((p, i) => ({ at: p.at, price: etfPrice(etf, (k) => series.get(k)![i]!.price, years) }));
+    }
     if (j >= 0) return this.v2().intradaySeries(key, j);
     const b = this.backfill();
     const t = b.n + j;
@@ -217,6 +228,12 @@ export class MarketService {
 
   /** 第 j 個交易日的收盤（j 為負＝往回推算的日子）；超出範圍回傳 null */
   private closeOfDay(key: string, j: number): number | null {
+    const etf = etfOf(key);
+    if (etf) {
+      const closes = new Map(etf.members.map((g) => [g.key, this.closeOfDay(g.key, j)]));
+      if ([...closes.values()].some((c) => c === null)) return null;
+      return etfPrice(etf, (k) => closes.get(k)!, this.etfYears(this.dayOfJ(j)));
+    }
     if (j >= 0) return this.v2().candle(key, j)?.close ?? null;
     const b = this.backfill();
     const t = b.n + j;
@@ -295,7 +312,18 @@ export class MarketService {
     return dayOfGstep(gstepAt(this.now(), this.clock()));
   }
 
+  // ───────── 指數基金：價格由成分股算出來，不進價格引擎 ─────────
+  /** 從股市開張到某個遊戲日的年數（基金費用折減用） */
+  private etfYears(day: number): number {
+    return (day - this.v2().startDay) / 365;
+  }
+
   private quote(key: string): Quote {
+    const etf = etfOf(key);
+    if (etf) {
+      const qs = new Map(etf.members.map((g) => [g.key, this.quote(g.key)]));
+      return { price: etfPrice(etf, (k) => qs.get(k)!.price, this.etfYears(this.gameDay())), listed: [...qs.values()].every((q) => q.listed) };
+    }
     const p = this.v2().priceAt(key, this.now());
     if (p !== null) return { price: p, listed: true };
     const g = stockGroupOf(key);
@@ -501,6 +529,44 @@ export class MarketService {
   }
 
   /** 全部集團的現價、漲跌、迷你走勢、指數與市場狀態；帶上我持有幾股與我的預約單 */
+  /** 指數基金的列表列（欄位和個股一樣，沒有消息、市值與制限值幅沿用指數意義） */
+  private etfRows(): Omit<MarketRow, "held">[] {
+    const pos = this.nowPos(this.v2());
+    return ETFS.map((etf) => {
+      const q = this.quote(etf.key);
+      const lastJ = pos && q.listed ? pos.i : -1;
+      const today = q.listed && pos ? this.dayPrices(etf.key, lastJ).slice(0, pos.k + 1) : [];
+      const prices = today.length ? today.map((p) => p.price) : [q.price];
+      const prevClose = this.closeOfDay(etf.key, lastJ - 1) ?? q.price;
+      const spark: number[] = [];
+      for (let j = Math.max(-this.backfill().n, lastJ - SPARK_DAYS); j < lastJ; j++) spark.push(this.closeOfDay(etf.key, j) ?? q.price);
+      spark.push(q.price);
+      return {
+        key: etf.key,
+        name: etf.name,
+        sector: "指數基金",
+        sectorName: "指數基金",
+        kind: "normal" as const,
+        tier: "prime",
+        blurb: etf.blurb,
+        watch: [],
+        price: q.price,
+        listed: q.listed,
+        prevClose,
+        change: Math.round((q.price / prevClose - 1) * 10_000) / 100,
+        open: prices[0]!,
+        high: Math.max(...prices),
+        low: Math.min(...prices),
+        limitUp: floorTick(prevClose * (1 + PRICE_LIMIT)),
+        limitDown: Math.max(MARKET_MIN_PRICE, ceilTick(prevClose * (1 - PRICE_LIMIT))),
+        cap: 0,
+        divYield: etf.members.reduce((a, g) => a + g.divYield, 0) / etf.members.length,
+        spark,
+        news: null,
+      };
+    });
+  }
+
   list(userId: number): MarketView {
     this.settle();
     const { rows, indices } = this.baseRows();
@@ -508,6 +574,7 @@ export class MarketService {
     return {
       at: this.now(),
       rows: rows.map((r) => ({ ...r, held: held.get(r.key) ?? 0 })),
+      etfs: this.etfRows().map((r) => ({ ...r, held: held.get(r.key) ?? 0 })),
       indices,
       status: this.status(),
       orders: this.orders(userId),
@@ -522,8 +589,9 @@ export class MarketService {
 
   /** 一檔股票的走勢與消息：1d／5d＝每個價格步一點，1m／3m／all＝每個交易日一根日 K */
   history(key: string, range: MarketRange = "1d"): MarketHistory {
-    const g = stockGroupOf(key);
-    if (!g) throw new ServiceError(404, "找不到這檔股票");
+    const name = instrumentName(key);
+    if (!name) throw new ServiceError(404, "找不到這檔股票");
+    const etf = etfOf(key);
     const e = this.v2();
     const nowMs = this.now();
     const gnow = gstepAt(nowMs, this.clock());
@@ -536,7 +604,7 @@ export class MarketService {
     const lastK = pos ? pos.k : TRADING_STEPS_PER_DAY - 1;
     const firstJ = -this.backfill().n;
     const series = (j: number) => this.dayPrices(key, j).slice(0, j === lastJ ? lastK + 1 : undefined);
-    const prevCloseOf = (j: number): number | null => (j === 0 ? e.prevClose(key, 0) : this.closeOfDay(key, j - 1));
+    const prevCloseOf = (j: number): number | null => (j === 0 && !etf ? e.prevClose(key, 0) : this.closeOfDay(key, j - 1));
 
     let points: Pt[] = [];
     let prevClose: number | null = null;
@@ -568,18 +636,17 @@ export class MarketService {
     const firstAt = points[0]?.at ?? nowMs;
 
     const d0 = dayOfGstep(gstepAt(firstAt, clock));
-    const events = e
-      .newsOf(key, d0 - 1, dayOfGstep(gnow))
+    const events = (etf ? [] : e.newsOf(key, d0 - 1, dayOfGstep(gnow)))
       .filter((n) => gstepOf(n.day, n.stepOfDay) <= gnow && this.newsAt(n) >= firstAt)
       .map((n) => ({ id: n.id, at: this.newsAt(n), pct: n.pct, text: n.headline, body: n.body, scope: n.scope }));
-    return { key, name: g.name, range, kind, points, prevClose, clock, events };
+    return { key, name, range, kind, points, prevClose, clock, events };
   }
 
   // ───────── 持倉 ─────────
 
   portfolio(userId: number): PortfolioView {
     const positions: PositionView[] = this.repo.positionsOfUser(userId).flatMap((p) => {
-      const g = stockGroupOf(p.company);
+      const g = stockGroupOf(p.company) ?? (etfOf(p.company) ? { name: etfOf(p.company)!.name, sector: "指數基金" } : undefined);
       if (!g) return [];
       const price = this.price(p.company);
       const value = price * p.shares;
@@ -609,7 +676,7 @@ export class MarketService {
 
   private assertTrader(userId: number, key: string, shares: unknown): number {
     if (this.repo.userById(userId)?.role === "overseer") throw new ServiceError(403, "管理者帳號不能交易股票");
-    if (!stockGroupOf(key)) throw new ServiceError(404, "找不到這檔股票");
+    if (!instrumentName(key)) throw new ServiceError(404, "找不到這檔股票");
     if (typeof shares !== "number" || !Number.isInteger(shares) || shares < 1 || shares > MAX_SHARES_PER_ORDER) throw new ServiceError(400, "股數要是 1 以上的整數");
     return shares;
   }
@@ -643,7 +710,7 @@ export class MarketService {
     }
     const wallet = this.repo.walletOf(userId);
     if (wallet < q.total) throw new ServiceError(402, `你的錢包只有 ${wallet.toLocaleString()}，買進要 ${q.total.toLocaleString()}（含手續費 ${q.fee.toLocaleString()}）`);
-    const name = stockGroupOf(key)!.name;
+    const name = instrumentName(key)!;
     this.repo.tx(() => {
       this.repo.addCash(userId, -q.total, { kind: "stock_buy", note: `${name} ${shares.toLocaleString()} 股 @ ${price.toLocaleString()}（手續費 ${q.fee.toLocaleString()}）`, at });
       this.repo.setPosition(userId, key, pos.shares + shares, pos.costTotal + q.total);
@@ -656,7 +723,7 @@ export class MarketService {
     const pos = this.repo.positionOf(userId, key);
     if (pos.shares < shares) throw new ServiceError(409, pos.shares > 0 ? `你只有 ${pos.shares.toLocaleString()} 股` : "你沒有這檔股票");
     const q = sellQuote(price, shares, pos);
-    const name = stockGroupOf(key)!.name;
+    const name = instrumentName(key)!;
     let tax = 0;
     let cash = 0;
     this.repo.tx(() => {
@@ -689,7 +756,7 @@ export class MarketService {
   // ───────── 預約單 ─────────
 
   private orderView(r: { id: number; company: string; side: "buy" | "sell"; shares: number; status: MarketOrderView["status"]; created_at: number; settled_at: number | null; price: number | null; note: string }): MarketOrderView {
-    return { id: r.id, key: r.company, name: stockGroupOf(r.company)?.name ?? r.company, side: r.side, shares: r.shares, status: r.status, createdAt: r.created_at, settledAt: r.settled_at, price: r.price, note: r.note };
+    return { id: r.id, key: r.company, name: instrumentName(r.company) ?? r.company, side: r.side, shares: r.shares, status: r.status, createdAt: r.created_at, settledAt: r.settled_at, price: r.price, note: r.note };
   }
 
   orders(userId: number): MarketOrderView[] {
@@ -730,7 +797,12 @@ export class MarketService {
     for (const o of this.repo.openOrders()) {
       const first = nextOpenGstep(gstepAt(o.created_at, sc));
       if (first > gnow) continue;
-      const price = e.priceAtGstep(o.company, first);
+      const etf = etfOf(o.company);
+      let price = e.priceAtGstep(o.company, first);
+      if (etf) {
+        const ps = new Map(etf.members.map((g) => [g.key, e.priceAtGstep(g.key, first)]));
+        price = [...ps.values()].some((p) => p === null) ? null : etfPrice(etf, (k) => ps.get(k)!, this.etfYears(dayOfGstep(first)));
+      }
       if (price === null) continue; // 還沒上市（v2 起點之前）：留到上市後
       const at = this.now();
       const day = dayOfGstep(first);
@@ -783,6 +855,19 @@ export class MarketService {
             const ratio = dividendExemptRatio(h.shares, g.shares);
             gross += amount;
             this.corpSink?.(h.mallId, amount, Math.floor(amount * ratio), `${g.name} 配息 ${per.toLocaleString()}／股 × ${h.shares.toLocaleString()} 股（併入年度所得，其中 ${ratio * 100}% 益金不算入）`);
+          }
+          // 指數基金持有人照籃子裡這檔的比例分配
+          for (const etf of ETFS) {
+            const perUnit = etfDividendPerUnit(etf, g);
+            if (perUnit <= 0) continue;
+            for (const h of this.repo.holdersOf(etf.key)) {
+              const amount = Math.floor(h.shares * perUnit);
+              if (amount <= 0) continue;
+              const t = this.repo.settleInvTax(h.userId, gameYearAt(at, sc), amount);
+              gross += amount;
+              tax += t;
+              this.repo.addCash(h.userId, amount - t, { kind: "stock_dividend", note: `${etf.name} 分配（${g.name}，稅 ${t.toLocaleString()}）× ${h.shares.toLocaleString()} 口`, at });
+            }
           }
           this.repo.recordDividend({ company: g.key, exDay: day, perShare: per, holders: holders.length + mallHolders.length, gross, tax, paidAt: at });
         });

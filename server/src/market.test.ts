@@ -486,6 +486,40 @@ describe("trading", () => {
   });
 });
 
+describe("指數基金", () => {
+  it("列表、走勢、買賣照淨值成交；成分股配息時分配給持有人；公司資金不能買", async () => {
+    const a = make();
+    const u = await reg(a, "alice");
+    a.repo.addCash(u.id, 5_000_000);
+    a.repo.setPosition(u.id, "e:all", 1000, 1_000_000);
+    a.service.market.tick(); // 4/1 有成分股除權息
+    const paid = a.repo.ledgerOfUser(u.id, 60).filter((e) => e.kind === "stock_dividend");
+    expect(paid.length).toBeGreaterThan(0);
+    expect(paid.every((e) => e.amount > 0)).toBe(true);
+
+    clock.t = REAL0 + 240 * MIN + 100 * MIN;
+    const view = a.service.market.list(u.id);
+    expect(view.etfs.map((e) => e.key)).toEqual(["e:all", "e:def"]);
+    const nav = view.etfs[0]!.price;
+    expect(nav).toBeGreaterThan(500);
+    expect(view.etfs[0]!.held).toBe(1000);
+    expect(a.service.market.history("e:all", "1d").points.length).toBeGreaterThan(0);
+    expect(a.service.market.history("e:def", "1m").points.length).toBeGreaterThan(0);
+
+    const w = a.repo.walletOf(u.id);
+    const buy = (await post(a, u.cookie, "/api/market/e%3Aall/buy", { shares: 100 })).json();
+    expect(buy.price).toBe(nav);
+    expect(w - a.repo.walletOf(u.id)).toBe(buyQuote(nav, 100).total);
+    const sell = (await post(a, u.cookie, "/api/market/e%3Aall/sell", { shares: 1100 })).json();
+    expect(sell.shares).toBe(1100);
+    expect(a.repo.positionOf(u.id, "e:all").shares).toBe(0);
+
+    const mallId = a.service.createMall(u.id, "投資商場").mallId;
+    const corp = await post(a, u.cookie, `/api/malls/${mallId}/invest/e%3Aall/buy`, { shares: 1 });
+    expect(corp.statusCode).toBeGreaterThanOrEqual(400);
+  });
+});
+
 describe("wallet ledger", () => {
   it("records every kind of wallet movement so the ledger adds up to the wallet", async () => {
     const a = make();

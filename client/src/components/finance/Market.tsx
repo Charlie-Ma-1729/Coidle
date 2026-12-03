@@ -153,7 +153,7 @@ export function Market(props: { onChanged: () => Promise<unknown> | unknown }) {
   }, [view, q, sector, sort]);
 
   if (!view || !pf) return <p class="st-hint">讀取股價…</p>;
-  const row = picked ? view.rows.find((r) => r.key === picked) : undefined;
+  const row = picked ? [...view.rows, ...(view.etfs ?? [])].find((r) => r.key === picked) : undefined;
   if (row) return <Detail row={row} view={view} pf={pf} corp={corp} initialAcct={pickedAcct} now={now} reload={reload} onBack={() => { setPicked(null); setPickedAcct(null); }} onChanged={props.onChanged} />;
   const openOrders = view.orders.filter((o) => o.status === "open");
 
@@ -235,6 +235,25 @@ export function Market(props: { onChanged: () => Promise<unknown> | unknown }) {
               }}
             />
           )}
+
+          <div class="st-sec">
+            <h4>指數基金</h4>
+            <div class="st-list">
+              {(view.etfs ?? []).map((r) => (
+                <button key={r.key} class="st-li st-stock" onClick={() => setPicked(r.key)} aria-label={`${r.name}，淨值 ${r.price}，較前日收盤 ${pctText(r.change)}`}>
+                  <span class="grow">
+                    <b>{r.name}</b> {r.held > 0 && <span class="st-tag">持有 {r.held.toLocaleString()}</span>}
+                    <small>年費 0.5%・配息率約 {(r.divYield * 100).toFixed(1)}%</small>
+                  </span>
+                  <Spark values={r.spark} />
+                  <span class="st-amt">
+                    <b>{r.price.toLocaleString()}</b>
+                    <small class={tone(r.change)}>{pctText(r.change)}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
 
           <div class="st-sec">
             <h4>全部集團（{rows.length}／{view.rows.length}）</h4>
@@ -464,7 +483,7 @@ function Detail(props: { initialAcct?: number | null; row: MarketRow; view: Mark
           <span class={tone(row.change)}>{pctText(row.change)}（較前日收盤 {row.prevClose.toLocaleString()}）</span>
         </div>
         <p class="st-hint">
-          開 {row.open.toLocaleString()}・高 {row.high.toLocaleString()}・低 {row.low.toLocaleString()}・漲停 {row.limitUp.toLocaleString()}／跌停 {row.limitDown.toLocaleString()}・市值 {capText(row.cap)}
+          開 {row.open.toLocaleString()}・高 {row.high.toLocaleString()}・低 {row.low.toLocaleString()}・{row.cap > 0 ? `漲停 ${row.limitUp.toLocaleString()}／跌停 ${row.limitDown.toLocaleString()}・市值 ${capText(row.cap)}` : "指數基金・年費 0.5%"}
           {row.divYield > 0 ? `・年配息率約 ${(row.divYield * 100).toFixed(1)}%` : "・不配息"}
         </p>
         <p class="st-hint">{row.blurb}</p>
@@ -548,7 +567,7 @@ function Detail(props: { initialAcct?: number | null; row: MarketRow; view: Mark
         </div>
       )}
 
-      {props.corp && props.corp.accounts.length > 0 && (
+      {stockGroupOf(row.key) && props.corp && props.corp.accounts.length > 0 && (
         <div class="st-sec">
           <h4>交易帳戶</h4>
           <div class="st-row" role="group" aria-label="交易帳戶">
