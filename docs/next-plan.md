@@ -78,7 +78,7 @@
 - **E2 揭露與 TOB 補完** ✅（2026-12-03，見 `group-ma.md` §4.7 末；自行認定：內部人＝管事的人與成員，≥20% 股東不算——否則大股東無法應賣；決算／IPO 前後禁止期不做）：持股揭露、內線禁止期、TOB 賣方課稅。`group-ma.md` §4.7「這版沒有」、§4.8、§11；`server/src/world/{tob,book}.ts`、`shared/src/game/{tob,ma,securities}.ts`。
 - **E3 防衛與反壟斷**：毒藥丸、白衣騎士、買回、延長／提價、反壟斷。`ma.ts` 已有 `antitrustVerdict`、`nextTenderState`。市占預設＝收購者控制的商場＋目標集團過半商場的同主力業態營收占比。分三個 commit：防衛 → 反壟斷 → 收購方擴充（商場／NPC 當收購方要新帳本，先寫設計進文件再做）。
   - ✅ 防衛（提價、延長、毒藥丸、白衣騎士）、反壟斷（2026-12-03）。⏸ 收購方擴充：和「法人表決權不做」衝突，設計與建議寫在 `group-ma.md`，等使用者決定，先往下做。
-- **E4 授權與租賃**：授權「無」等級＋待核准推播（`permissions.ts`、`services/push.ts`、`Delegation.tsx`）；招商協商小決策（不處理採預設，**不改租金與翻新平衡**）；NPC 商場可投保（先查 `world/npcActor.ts` 的錢從哪來；等於系統資金流向玩家，要上限、先改 `equity.md`、寫守恆測試）。
+- **E4 授權與租賃** ✅（2026-12-03；「無」等級只是畫面隱藏樞紐、尚未用瀏覽器看過，併入 F3 一起看）：授權「無」等級＋待核准推播（`permissions.ts`、`services/push.ts`、`Delegation.tsx`）；招商協商小決策（不處理採預設，**不改租金與翻新平衡**）；NPC 商場可投保（先查 `world/npcActor.ts` 的錢從哪來；等於系統資金流向玩家，要上限、先改 `equity.md`、寫守恆測試）。
 
 ## F. 小缺陷與驗收
 - **F1** 影城排片下拉看不到自製片（`venture-talent.md` 約 129 行；`FacilityOps.tsx`）。
