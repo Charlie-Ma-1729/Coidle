@@ -27,10 +27,7 @@ import {
   leaseRemainingRent,
   spanFactor,
   BIG_UNLOCK,
-  DEMOLISH_FEE_RATE,
   PERSONA_BY_ID,
-  openPlanEnabled,
-  spanCostFactor,
   ZONE_BY_ID,
   isLiveSlot,
   moveQuote,
@@ -76,7 +73,7 @@ function MoveCard({ shop }: { shop: Shop }) {
       <div class="stack">
         <p class="small dim">把店搬到同一層樓的另一個空店面：要付搬遷費、搬遷期間歇業；庫存、等級與上架品都會帶過去。</p>
         {free.length === 0 ? (
-          <p class="small dim">這一層沒有空店面可搬（先擴建或拆除重排）。</p>
+          <p class="small dim">這一層沒有空店面可搬（先擴建或讓別間店歇業）。</p>
         ) : (
           <div class="row small">
             <span class="dim">店面：</span>
@@ -391,23 +388,6 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
             >
               歇業
             </Btn>
-            {openPlanEnabled(s) && (
-              <Btn
-                small
-                kind="danger"
-                onClick={() => {
-                  const fee = Math.round(cat.buildCost * spanCostFactor(shop.span) * DEMOLISH_FEE_RATE);
-                  confirmThen(
-                    `拆除「${shop.name}」？\n拆除費 ${money(fee)}（建造費的 ${Math.round(DEMOLISH_FEE_RATE * 100)}%，裝潢報廢不退款），現在就會扣款。${shop.span && shop.span > 1 ? "\n併進來的格子會還成空地，之後可以重新規劃大小。" : ""}\n同一層拆完要隔一個遊戲日才能再拆。`,
-                    async () => {
-                      if (await run({ type: "demolishShop", shopId: shop.id }, "已拆除")) onClose();
-                    },
-                  );
-                }}
-              >
-                拆除重建
-              </Btn>
-            )}
           </div>
         </Card>
       )}

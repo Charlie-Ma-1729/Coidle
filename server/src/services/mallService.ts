@@ -256,8 +256,6 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 把設備維護等級調到 ${cmd.level}`;
     case "buildShop":
       return `${actor} 開始興建「${CATEGORY_BY_ID[cmd.category]?.name ?? "新店"}」`;
-    case "demolishShop":
-      return `${actor} 拆除了「${shopName(cmd.shopId)}」`;
     case "expandZone":
       return `${actor} 擴建了「${ZONE_BY_ID[cmd.zone]?.name ?? "區域"}」`;
     case "buildFacility":
@@ -2429,7 +2427,7 @@ export class MallService {
         }
       }
     }
-    // 樓層空地化（階段 C）：已對全服開放（大店、拆除重排）；載入時把旗標補給還沒有的商場
+    // 樓層空地化（階段 C）：已對全服開放（大店）；載入時把旗標補給還沒有的商場
     if (!openPlanEnabled(s)) {
       s = s === before ? structuredClone(s) : s;
       s.flags[OPEN_PLAN_FLAG] = true;

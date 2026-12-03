@@ -2,7 +2,7 @@
 //
 // 模型（和草案 §1 的差異，2026-11-28 定案）：**格＝slot**。
 // - 一個 slot 是一格樓板；`span` 缺＝1。大店佔 2／4 格：把店開在一個 slot 上，另外 span−1 個空 slot 變成「墓碑」（span 0，被這間店吸收）。
-// - 樓板面積 `floorArea(s, zone)` ＝ 該區 slot 的 span 總和；resize／拆除只在店與墓碑之間搬格子，面積永遠不變，擴建才會 +1。
+// - 樓板面積 `floorArea(s, zone)` ＝ 該區 slot 的 span 總和；resize／歇業只在店與墓碑之間搬格子，面積永遠不變，擴建才會 +1。
 //   舊存檔沒有 span，面積＝slot 數，`expansionsOf` 與舊算法相等。
 // - `Slot.id === 陣列索引` 永不改、不重排、不刪除；墓碑留在陣列裡，所有「找空地」的地方要用 `liveSlots` 排除。
 // - 空的 slot（shopId 為空、沒在施工）都是可流通的格子：要開 span N 的店，就從同區找 N−1 個空的 span-1 slot 吸收。
@@ -22,7 +22,7 @@ export const SPANS: readonly Span[] = [1, 2, 4];
 export const SPAN_FACTOR: Record<Span, number> = { 1: 1, 2: 2, 4: 3.6 };
 const SPAN_COST: Record<Span, number> = { 1: 1, 2: 1.7, 4: 2.9 };
 const SPAN_WAGE: Record<Span, number> = { 1: 1, 2: 1.5, 4: 2.6 };
-/** 建造費、翻新費、拆除費按這個係數放大（有規模經濟）；固定資產評價仍按格數線性 */
+/** 建造費、翻新費按這個係數放大（有規模經濟）；固定資產評價仍按格數線性 */
 export const spanCostFactor = (span: Span | undefined): number => SPAN_COST[span ?? 1] ?? 1;
 /** 工期 ×√span（避免大店等太久） */
 export const spanTicksFactor = (span: Span | undefined): number => Math.sqrt(span ?? 1);
@@ -59,11 +59,6 @@ export const shopDemand = (cat: Pick<CategoryDef, "id" | "demand">, span: Span |
 
 /** 零售（有庫存）業態：品項更齊，每組客人買得更多 */
 export const spanBasket = (span: Span | undefined): number => ({ 1: 1, 2: 1.15, 4: 1.3 })[span ?? 1] ?? 1;
-
-/** 拆除費：建造費 × span × 這個比例（含裝潢報廢，不退款） */
-export const DEMOLISH_FEE_RATE = 0.25;
-/** 同一區域兩次拆除之間的冷卻（遊戲日） */
-export const DEMOLISH_COOLDOWN_DAYS = 1;
 
 /** 搬遷：費用＝業態建造費 × 比例（只能搬到同一層），工期＝建造工期 × 比例（至少 MOVE_MIN_TICKS）；搬遷期間店面歇業 */
 export const MOVE_COST_RATE = 0.35;
@@ -124,7 +119,7 @@ export function footprintOf(cat: Pick<CategoryDef, "id">): { options: Span[]; de
   return FOOTPRINT_BY_CATEGORY[cat.id] ?? { options: [1], default: 1 };
 }
 
-/** 伺服器旗標：開了才允許 span > 1、拆除（每座商場一個，sandbox 先試；或環境變數 OPEN_PLAN_ENABLED=1 全服啟用） */
+/** 伺服器旗標：開了才允許 span > 1（每座商場一個，sandbox 先試；或環境變數 OPEN_PLAN_ENABLED=1 全服啟用） */
 export const OPEN_PLAN_FLAG = "feature:open_plan";
 /** 管理室旗標：開了的商場，開店與翻新下單後立刻完工（測試用，不影響其他商場） */
 export const INSTANT_BUILD_FLAG = "feature:instant_build";
@@ -140,7 +135,7 @@ export function liveSlots(s: Pick<MallState, "slots">, zone?: string): Slot[] {
   return s.slots.filter((x) => isLiveSlot(x) && (zone === undefined || x.zone === zone));
 }
 
-/** 樓板面積（格）：同區 slot 的 span 總和。resize／拆除不改變它，擴建 +1 */
+/** 樓板面積（格）：同區 slot 的 span 總和。resize／歇業不改變它，擴建 +1 */
 export function floorArea(s: Pick<MallState, "slots">, zone: string): number {
   let a = 0;
   for (const x of s.slots) if (x.zone === zone) a += slotSpan(x);

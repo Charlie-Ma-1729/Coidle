@@ -1027,8 +1027,6 @@ export interface MallState {
   valuationAnchor?: number;
   /** 法人持股的市價淨值（扣一次賣出手續費；由伺服器在同步與交易時寫入，併入股權估值。沒有持股＝沒有這個欄位） */
   holdMark?: number;
-  /** 各區域最近一次拆店的 tick（拆除冷卻用；階段 C，舊存檔沒有） */
-  demolishAt?: Record<string, number>;
   /** 巡店：隱藏問題與行動點（舊存檔沒有） */
   patrol?: PatrolState;
   /** 大型設施（地下停車場…；舊存檔沒有）。見 facilities.ts */

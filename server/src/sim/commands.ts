@@ -25,8 +25,6 @@ import {
   SHOP_NAME_MAX,
   licenseOf,
   TICKS_PER_DAY,
-  DEMOLISH_COOLDOWN_DAYS,
-  DEMOLISH_FEE_RATE,
   SPANS,
   applyResize,
   footprintOf,
@@ -265,31 +263,6 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       break;
     }
 
-    case "demolishShop": {
-      if (!openPlanEnabled(s)) return err("拆除重排尚未開放");
-      const shop = findShop(cmd.shopId);
-      if (!shop) return err("找不到這間店");
-      if (shop.mode === "lease") return err("出租中的店請先「解約」或「收回自營」");
-      if (s.builds.some((b) => b.shopId === shop.id)) return err("翻新施工中，完工後才能拆除");
-      if (s.shops.length <= 1) return err("商場至少要留一間店");
-      const slot = s.slots[shop.slot];
-      const cat = CATEGORY_BY_ID[shop.category];
-      if (!slot || !cat) return err("店面無效");
-      const last = s.demolishAt?.[slot.zone];
-      if (last !== undefined && s.tick < last + DEMOLISH_COOLDOWN_DAYS * TICKS_PER_DAY) return err("這一層剛拆過店，要隔一個遊戲日才能再拆");
-      const fee = Math.round(cat.buildCost * spanCostFactor(shopSpan(shop)) * DEMOLISH_FEE_RATE);
-      if (s.funds < fee) return err(`資金不足（拆除費 ¥${fee.toLocaleString("en-US")}）`);
-      s.funds -= fee;
-      s.today.repairs += fee;
-      const old = shop.name;
-      vacate(s, shop);
-      const rp = planResize(s, slot.id, 1);
-      if (rp.ok) applyResize(s, slot.id, 1, rp); // 把吸收的格子還給樓板
-      s.demolishAt = { ...(s.demolishAt ?? {}), [slot.zone]: s.tick };
-      addLog(s, "build", `「${old}」拆除了（拆除費 ¥${fee.toLocaleString("en-US")}），變回空地。`);
-      break;
-    }
-
     case "expandZone": {
       const z = ZONE_BY_ID[cmd.zone];
       if (!z) return err("區域無效");
@@ -377,7 +350,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       const shop = findShop(cmd.shopId);
       if (!shop) return err("找不到這間店");
       if (shop.mode === "lease") return err("出租中的店不能搬遷");
-      if (shopSpan(shop) !== 1) return err("大店牽涉併格，請用「拆除重排」");
+      if (shopSpan(shop) !== 1) return err("大店牽涉併格，要搬請先歇業，再到空地重蓋");
       if (s.builds.some((b) => b.shopId === shop.id)) return err("施工中的店不能搬遷");
       const from = s.slots[shop.slot];
       const to = s.slots[cmd.toSlot];

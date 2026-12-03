@@ -37,7 +37,7 @@ export const isPermLevel = (v: unknown): v is PermLevel => v === "view" || v ===
 
 /**
  * 指令屬於哪個範圍：
- * - authority：改變規模與方向（開店、關店、拆除、搬遷、擴建、蓋設施、概念定位、設立集團與事業…），只有掌權者
+ * - authority：改變規模與方向（開店、關店、搬遷、擴建、蓋設施、概念定位、設立集團與事業…），只有掌權者
  * - fin：資金與風險
  * - free：不影響經營（觸碰、更新造訪）
  * - ops：其餘一律是日常營運
@@ -45,7 +45,7 @@ export const isPermLevel = (v: unknown): v is PermLevel => v === "view" || v ===
 export type CommandScope = "authority" | "fin" | "ops" | "free";
 
 const AUTHORITY = new Set([
-  "buildShop", "closeShop", "demolishShop", "moveShop", "expandZone", "buildFacility", "endFacilityLease", "setConcept",
+  "buildShop", "closeShop", "moveShop", "expandZone", "buildFacility", "endFacilityLease", "setConcept",
   "foundGroup", "renameGroup", "foundVenture", "renameVenture", "upgradeGroupFunds", "reviewChoice", "withdrawVenture",
 ]);
 const FIN = new Set(["takeLoan", "repayLoan", "setInsurance", "setBizInsurance", "payBill", "groupTransfer", "tenderBid", "tenderWithdraw"]);

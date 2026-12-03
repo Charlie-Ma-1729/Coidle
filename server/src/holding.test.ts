@@ -225,7 +225,7 @@ describe("旗下商場的權限", () => {
     expect(denied.json().error).toContain("檢視權限");
     a.service.holding.setPerm(id, w.alice.id, w.bob.id, { ops: "decide", fin: "view" });
     expect((await command(w.bob.cookie, ops)).statusCode).toBe(200);
-    const open = await command(w.bob.cookie, { type: "demolishShop", shopId: a.service.sync(w.A).shops[0]!.id });
+    const open = await command(w.bob.cookie, { type: "closeShop", shopId: a.service.sync(w.A).shops[0]!.id });
     expect(open.statusCode).toBe(403);
   });
 });

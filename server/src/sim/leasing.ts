@@ -220,7 +220,7 @@ export function declineTenant(s: MallState, candidateId: string): GuestResult {
 export function vacate(s: MallState, shop: Shop): void {
   const slot = s.slots[shop.slot];
   if (slot) slot.shopId = null;
-  // 大店（歇業、解約、被收回…）：併進來的格子一併還成空地，不留 2 格寬的空地，這樣歇業不能繞過拆除
+  // 大店（歇業、解約、被收回…）：併進來的格子一併還成空地，不留 2 格寬的空地
   if (slot && (shop.span ?? 1) > 1) {
     const rp = planResize(s, slot.id, 1);
     if (rp.ok) applyResize(s, slot.id, 1, rp);

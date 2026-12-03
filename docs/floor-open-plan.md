@@ -4,6 +4,7 @@
 
 **已做（旗標預設關，舊存檔與舊行為完全不變）**
 - **模型簡化（和下面 §1 的草案不同）**：**格＝slot**。大店開在一個 slot 上，並**吸收**同區 1 個空的 slot（變成 `span: 0` 的墓碑，墓碑記 `into`＝吸收它的店）；樓板面積 `floorArea` ＝ 同區 slot 的 span 總和，resize／拆除只在店與墓碑之間搬格子，**面積不變，只有擴建 +1**，所以不需要 `floorExtra`、`expandZone` 不用改（`expansionsOf` 改成面積差，舊存檔結果相同）。
+- **2026-12-03：「拆除重建」（`demolishShop`、拆除費、冷卻）已移除**——大店歇業本來就會把併格還成空地，拆除只是較貴的歇業。本文件其餘提到拆除的段落為歷史設計。
 - `shared/src/game/floor.ts`：`slotSpan`、`liveSlots`、`floorArea`／`usedCells`／`freeCells`、`planResize`／`applyResize`（client／server 共用的可放置判定）、`availableSpans`、`FOOTPRINT_BY_CATEGORY`、`SPAN_FACTOR`（容量 1／2／3.6）、`spanDraw`／`spanBasket`／`spanCostFactor`／`spanWageFactor`（大店經濟，見 balance-report「大店」第二版）、拆除費 25%、冷卻 1 遊戲日、`mergeCapacity`（版面上限）。
 - 指令：`buildShop` 可帶 `span`／`cells`（旗標關或業態不允許就拒絕）、新增 `demolishShop`；建造費與翻新費 ×格數、工期 ×√格數、人事與容量 ×`SPAN_FACTOR`、固定資產評價 ×格數；完工時店帶 `span`。
 - **2026-11-30 起已對全服開放**：商場載入時自動補上旗標（不再看 `OPEN_PLAN_ENABLED`）。以下為原灰度設計。

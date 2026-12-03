@@ -3,7 +3,6 @@ import {
   BIG_UNLOCK,
   CATEGORY_BY_ID,
   FOOTPRINT_BY_CATEGORY,
-  DEMOLISH_FEE_RATE,
   OPEN_PLAN_FLAG,
   INSTANT_BUILD_FLAG,
   STARTER_QUESTS,
@@ -65,13 +64,12 @@ describe("floor helpers on legacy saves", () => {
     expect(migrateState(structuredClone(s), 0).slots).toEqual(s.slots); // 遷移不寫入新欄位
   });
 
-  it("keeps old behaviour when the flag is off: no big shops, no demolish", () => {
+  it("keeps old behaviour when the flag is off: no big shops", () => {
     const s = mk(false);
     const slot = emptyIn(s)[0]!;
     expect(fails(s, { type: "buildShop", slot: slot.id, category: CAT, span: 2 })).toMatch(/尚未開放/);
     const built = apply(s, { type: "buildShop", slot: slot.id, category: CAT });
     expect(built.slots[slot.id]!.span).toBeUndefined();
-    expect(fails(finish(built), { type: "demolishShop", shopId: finish(built).shops.at(-1)!.id })).toMatch(/尚未開放/);
   });
 });
 
@@ -144,28 +142,20 @@ describe("big shops", () => {
   });
 });
 
-describe("demolish", () => {
-  it("returns the cells, charges 25% of the build cost, and has a per-zone cooldown", () => {
+describe("closing a big shop", () => {
+  it("returns the cells to the floor for free", () => {
     let s = mk();
-    const cat = CATEGORY_BY_ID[CAT]!;
     const slot = emptyIn(s).find((x) => planResize(s, x.id, 2).ok)!;
     s = finish(apply(s, { type: "buildShop", slot: slot.id, category: CAT, span: 2 }));
     const shop = s.shops.find((x) => x.slot === slot.id)!;
     const area = floorArea(s, ZONE);
-    const before = s.funds;
-    const t = apply(s, { type: "demolishShop", shopId: shop.id });
-    expect(before - t.funds).toBe(Math.round(cat.buildCost * spanCostFactor(2) * DEMOLISH_FEE_RATE));
+    const t = apply(s, { type: "closeShop", shopId: shop.id });
+    expect(t.funds).toBe(s.funds);
     expect(t.shops.some((x) => x.id === shop.id)).toBe(false);
     expect(t.slots[slot.id]!.shopId).toBeNull();
     expect(slotSpan(t.slots[slot.id]!)).toBe(1);
     expect(t.slots.filter((x) => x.zone === ZONE && x.span === 0)).toHaveLength(0); // 格子還回來了
     expect(floorArea(t, ZONE)).toBe(area);
-    // 冷卻：同一區一個遊戲日內不能再拆
-    const other = emptyIn(t)[0]!;
-    const t2 = finish(apply(t, { type: "buildShop", slot: other.id, category: CAT }));
-    const shop2 = t2.shops.find((x) => x.slot === other.id)!;
-    t2.demolishAt = { [ZONE]: t2.tick };
-    expect(fails(t2, { type: "demolishShop", shopId: shop2.id })).toMatch(/隔一個遊戲日/);
   });
 
   it("is deterministic and equals a split advance", () => {
@@ -189,9 +179,9 @@ describe("expansion vs. merged big shops", () => {
     expect(mergedCount(s, "cul")).toBe(2);
     expect(mergeCapacity(9)).toBeLessThan(2);
     expect(fails(s, { type: "expandZone", zone: "cul" })).toMatch(/版面|大店/);
-    // 拆掉一間以後，只剩 1 間，擴建就放行
+    // 收掉一間以後，只剩 1 間，擴建就放行
     const shop = finish(s).shops.find((x) => (x.span ?? 1) > 1)!;
-    const t = apply(finish(s), { type: "demolishShop", shopId: shop.id });
+    const t = apply(finish(s), { type: "closeShop", shopId: shop.id });
     expect(mergedCount(t, "cul")).toBe(1);
     expect(fails(t, { type: "expandZone", zone: "cul" })).toBeNull();
   });

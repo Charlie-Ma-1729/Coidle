@@ -25,8 +25,6 @@ export type Command =
       /** 要一起吸收的空格（規劃模式；缺＝自動挑同區的空格） */
       cells?: number[];
     }
-  /** 拆除自營店變回空地（拆除費＝建造費×格數×25%，同區 1 遊戲日冷卻；要開了「樓層空地化」旗標） */
-  | { type: "demolishShop"; shopId: string }
   /** 自營店改店名（出租中的租戶店名由品牌決定） */
   | { type: "renameShop"; shopId: string; name: string }
   /** 自營店歇業：店面空出來，庫存與工坊進度作廢，不退費 */
