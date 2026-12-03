@@ -64,7 +64,7 @@
 - **C2 兩帳號實走**（A 修完才做）：鏡像開獨立 DB 伺服器：開金融業 → 投保 → 理賠 → 借款 → 還款 → 逾期；每步截圖，問題當場修。
 - **C3 點數負債併入估值**：先 Grep `card.liab`／`liab` 確認事業估值是否已扣；沒扣才扣，補 `financeCard.test.ts`。
 
-## D. 股市階段 9.1–9.4
+## D. 股市階段 9.1–9.4 ✅ 2026-12-03（全套測試 2219 項，僅 `worldctl` 天氣到期一項滿載偶發、單獨跑會過；瀏覽器看過指數基金列表與明細，限價簿呼値列未實走）
 規格與預設值：`docs/roadmap-phases.md` 514–557 行（採預設 1、2、3、4、7）。
 入口：`shared/src/game/market.ts`、`market/{engine,stocks}.ts`、`server/src/world/{market,book,ipo,reit}.ts`、`shared/src/game/{securities,tax}.ts`、`client/src/components/finance/Market.tsx`、`components/IpoPanels.tsx`。
 
