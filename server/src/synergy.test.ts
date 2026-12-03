@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, SYN, STARTER_QUESTS, estateRailBuildingsOf, estateRailLiftOf, holdingsValue, hotelPref, railStationsByPref, lotsOf, type EstateLot, type PrefId, pkgBoost, railDay, railPkgLift, railSummary, summarizeWeatherDay, type GState, type MallState } from "@coidle/shared";
+import { ESTATE_HOTEL, estateHotelByPref, GROUP_MIN_REVENUE, SYN, STARTER_QUESTS, estateRailBuildingsOf, estateRailLiftOf, holdingsValue, hotelPref, railStationsByPref, lotsOf, type EstateLot, type PrefId, pkgBoost, railDay, railPkgLift, railSummary, summarizeWeatherDay, type GState, type MallState } from "@coidle/shared";
 import { applyCommand, createInitialState, type Command } from "./sim";
 import { payRail } from "./sim/synergy";
 import { genericVenturesDaily } from "./sim/ventureKit";
@@ -238,5 +238,17 @@ describe("協同：不動產 × 私鐵（反向連動）", () => {
     const h = holdingsValue(lotsOf(V(s, "estate")), DAY0 + 1);
     expect(m.mv).toBe(Math.round(h.total));
     expect(m.mvGain).toBe(Math.round(h.gain));
+  });
+});
+
+describe("不動產 × 飯店", () => {
+  const lot = (district: string, pref: string, built = true) => ({ district, pref, building: built ? { type: "office" } : undefined });
+  const of = (lots: unknown[]) => estateHotelByPref({ estate: { deep: { estate: { lots } } } } as never);
+
+  it("只算同縣完工的駅前／住宅街大樓，且有上限", () => {
+    const by = of([lot("front", "hyogo"), lot("town", "hyogo"), lot("suburb", "hyogo"), lot("front", "osaka", false)]);
+    expect(by.hyogo).toEqual({ buildings: 2, lift: ESTATE_HOTEL.front + ESTATE_HOTEL.town });
+    expect(by.osaka).toBeUndefined();
+    expect(of(Array.from({ length: 20 }, () => lot("front", "hyogo"))).hyogo!.lift).toBe(ESTATE_HOTEL.cap);
   });
 });

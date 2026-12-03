@@ -100,7 +100,7 @@
 | G7 藥妝 | 虛構企業登記簿（`companies/pharma.ts`，過 `validateRegistry`）、文案池（AI 產出要審）、物流冷鏈協同、金融醫療險協同 | `venture-pharma.md` 74–78 行 |
 | G8 跨區標案 | 選舉案與共同企業體擴到全國發案方；注意決定性抽選（新類型放尾端、不改既有結果） | `mall-site.md` 約 374–381 行 |
 | G9 跨商場事業互動 | 對外承運、看板網路、旅行社套票；要跨商場服務、`at_tick` 信件、關係企業禁止、零和守恆。先寫設計進文件再做 | `ventures-stage4.md` 20、29、61 行 |
-| G10 不動產 × 飯店協同 | 仿現有私鐵協同（`sim/ventureKit.ts:163-169`）；加成要有上限，跑 `estatesweep`、`hotelsweep`；原「等旅館層定案」的理由已過時，更新 `venture-synergy.md` 15、60 行 | `venture-synergy.md` |
+| ✅ G10 不動產 × 飯店協同 | 仿現有私鐵協同（`sim/ventureKit.ts:163-169`）；加成要有上限，跑 `estatesweep`、`hotelsweep`；原「等旅館層定案」的理由已過時，更新 `venture-synergy.md` 15、60 行 | `venture-synergy.md` |
 
 停車費**早已做好**（`facilityOps.ts` 的收費模式）：`facilities.md` 約 19 行是過期文字，併入 B 清掉。
 海外地圖＝**超大後期**（只預留 `country` 欄位），不排進本計畫，原文件維持此標示。

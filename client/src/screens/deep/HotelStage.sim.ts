@@ -86,6 +86,8 @@ export interface StageInput {
   temp: number;
   /** 旅客套票：同縣私鐵車站數（有開套票才有；場景遠景會有電車經過） */
   pkgStations?: number;
+  /** 同縣同集團的不動產完工大樓數（遠景辦公大樓） */
+  estateTowers?: number;
 }
 
 /** 由飯店狀態換算場景輸入 */

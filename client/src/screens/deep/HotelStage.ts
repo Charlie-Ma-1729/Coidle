@@ -162,6 +162,7 @@ export class HotelStage {
     const day = daylight(inp.minute);
     this.sky(g, inp, day);
     this.ground(g, inp, day);
+    this.estateBack(g, inp, day);
     this.railBack(g, inp, day);
     this.building(g, inp, day);
     this.pool(g, inp, day);
@@ -169,6 +170,23 @@ export class HotelStage {
     this.windows(g, inp, day);
     this.weather(g, inp);
     this.eventFx(g, inp);
+  }
+
+  /** 同縣有同集團不動產大樓時的遠景：山腰上亮燈的辦公大樓（最多 5 棟） */
+  private estateBack(g: Graphics, inp: StageInput, day: number): void {
+    const n = Math.min(5, inp.estateTowers ?? 0);
+    for (let k = 0; k < n; k++) {
+      const x = 8 + k * 17;
+      const h = 34 + ((k * 13) % 22);
+      const y = GROUND - 70 - h;
+      g.rect(x, y, 13, h + 40).fill(mix(0x252b4a, 0x8f9bb8, day));
+      g.rect(x, y, 13, 2).fill(mix(0x3a4268, 0xc4cde0, day));
+      for (let r = 0; r * 6 + 5 < h; r++)
+        for (let c = 0; c < 3; c++) {
+          const lit = (k * 7 + r * 5 + c * 3 + Math.floor(this.t / 3)) % 5 < 3;
+          g.rect(x + 2 + c * 4, y + 5 + r * 6, 2, 3).fill(day < 0.5 ? (lit ? 0xffe3a0 : 0x1a1f38) : 0x56759c);
+        }
+    }
   }
 
   /** 旅客套票的遠景：山腳下的鐵道與一列電車（和同縣私鐵合作時才有） */

@@ -168,6 +168,25 @@ export function estateRailLiftOf(ventures: Record<string, GState | undefined> | 
   return estateRailLift(lots, railStationsByPref(ventures));
 }
 
+/**
+ * 不動產→飯店：同縣的駅前／住宅街完工大樓帶來出差客（只加商務客需求，沒有金流）。
+ * 每棟 駅前 +1.5%／住宅街 +0.5%，每縣最多 +5%。郊區大樓不算。
+ */
+export const ESTATE_HOTEL = { front: 0.015, town: 0.005, cap: 0.05 } as const;
+export function estateHotelByPref(ventures: Record<string, GState | undefined> | undefined): Partial<Record<string, { buildings: number; lift: number }>> {
+  const out: Partial<Record<string, { buildings: number; lift: number }>> = {};
+  for (const [key, v] of Object.entries(ventures ?? {})) {
+    if (!v || key.split("#")[0] !== "estate") continue;
+    for (const l of lotsOf(v)) {
+      if (!l.building || !l.pref || l.district === "suburb") continue;
+      const e = (out[l.pref] ??= { buildings: 0, lift: 0 });
+      e.buildings += 1;
+      e.lift = Math.min(ESTATE_HOTEL.cap, e.lift + ESTATE_HOTEL[l.district]);
+    }
+  }
+  return out;
+}
+
 /** 持有地市值：土地（賣地可拿回的價錢）＋完工建物（造價扣折舊，最低 5 成）＋施工中（中止可退的工程款） */
 export function lotMarketValue(lot: EstateLot, day: number): { land: number; building: number; basis: number } {
   const land = Math.round(lotCostOf(lot.district, lot.pref) * ESTATE.landSale * landIndex(day, lot.pref));

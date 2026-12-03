@@ -277,7 +277,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   h.pipe = h.pipe.filter((e) => e.a + e.n > day + 1);
 
   // 4. 新預約：未來 1–21 天抵達
-  bookNew(s, v, h, day, stream(3), pkgBoost(pkgStations), h.rate.mode === "demand" && !h.manager && (h.staff?.sales?.n ?? 0) === 0);
+  bookNew(s, v, h, day, stream(3), pkgBoost(pkgStations), 1 + ((pkgPref && c.hotelEstate?.[pkgPref]?.lift) || 0), h.rate.mode === "demand" && !h.manager && (h.staff?.sales?.n ?? 0) === 0);
 
   // 4b. 水質、源泉磨耗、合規、溫泉魅力（明天的需求用）
   const circ = circFraction(h);
@@ -388,7 +388,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
 }
 
 /** 新預約：對未來 21 天的每個抵達日、每個客群、每個房型抽預約數，檢查容量與價格，收預約金 */
-function bookNew(s: MallState, v: GState, h: HotelDeep, day: number, rng: Rng, boost: number, noSales = false): void {
+function bookNew(s: MallState, v: GState, h: HotelDeep, day: number, rng: Rng, boost: number, bizBoost: number, noSales = false): void {
   const rooms = totalRooms(h);
   if (rooms === 0) return;
   const span = TUNE.LEAD_MAX + 6;
@@ -409,7 +409,7 @@ function bookNew(s: MallState, v: GState, h: HotelDeep, day: number, rng: Rng, b
       const seg = SEGMENTS[sid];
       const [lo, hi] = [Math.max(1, seg.lead[0]), Math.min(TUNE.LEAD_MAX, seg.lead[1])];
       if (L < lo || L > hi) continue;
-      const lam0 = (sid === "biz" ? 1 : boost) * (segDemand(h, sid, a, ctx) / (hi - lo + 1)) / ((seg.nights[0] + seg.nights[1]) / 2) / ((seg.party[0] + seg.party[1]) / 2);
+      const lam0 = (sid === "biz" ? bizBoost : boost) * (segDemand(h, sid, a, ctx) / (hi - lo + 1)) / ((seg.nights[0] + seg.nights[1]) / 2) / ((seg.party[0] + seg.party[1]) / 2);
       const cw = channelWeights(h, sid);
       const cwTot = Object.values(cw).reduce((x, y) => x + y, 0);
       const rw = roomWeights(sid, h.rooms);

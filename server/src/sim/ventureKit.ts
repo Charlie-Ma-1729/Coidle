@@ -13,7 +13,7 @@ import {
   ventureRevMult,
   siteVentureMult,
   hotelNearMult,
-  railStationsByPref,
+  estateHotelByPref, railStationsByPref,
   railSummary,
   type GState,
   type MallState,
@@ -161,6 +161,7 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     if (v.slump && v.slump.until <= day) delete v.slump;
     const c: GCtx = { day, shops: s.shops.length, level: s.level, groups: s.today.groups, weather: summarizeWeatherDay(s.today.wx, s.today.temp) };
     if (spec.kind === "estate" || spec.kind === "hotel") c.railStations = railStationsByPref(s.ventures as Record<string, GState | undefined>); // 站前連動：同集團私鐵的車站
+    if (spec.kind === "hotel") c.hotelEstate = estateHotelByPref(s.ventures as Record<string, GState | undefined>);
     if (spec.kind === "talent") c.merchShops = s.shops.filter((x) => x.category === "claw" || x.category === "anime_goods").length; // 周邊聯名：商場的夾娃娃機與動漫周邊店
     if (spec.kind === "ads" || spec.kind === "rail") {
       const rs = railSummary(s.ventures as Record<string, GState | undefined>); // 協同：廣告看私鐵載客（車廂看板）、私鐵看有套票的飯店
