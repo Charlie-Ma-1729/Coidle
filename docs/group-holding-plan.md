@@ -28,6 +28,15 @@
 6. 測試：成立前後錢與股份守恆、逾時全退、50% 上限、權限。
 
 ## 第 3 期：事業與集團庫搬到集團（第 8 節資金部分）
+狀態：2026-12-03 盤點完，**等使用者決定下面三件事才開工**。
+
+盤點：事業模擬碼讀寫商場的欄位有 `today`、`ventures`、`site`、`level`、`seed`、`shops`、`group`、`tick`、`totalRevenue`、`funds`、`workshop`、`members`。事業以外還讀 `ventures` 的有：`sim/{commands,commission,groupReview,state,step,synergy,tender,tenderJoint,wallet,workshop}.ts`、`world/{groupDeals,insurance,jv,railLines,ventureSale}.ts`、`mallService.ts`、`shared` 的估值與帳本。
+
+待決定（建議值）：
+1. 事業給商場的好處（導流、供貨折扣、客流分析、研發費折扣等）給哪些商場：建議只給集團持股過半的商場；有地區性的事業只給同一都道府縣的商場，沒有地區性的給全部過半商場。
+2. 事業需要讀商場資料（等級、店面、工坊、營收）時看哪座：建議看集團持股過半的商場合計（等級取最高、店面與營收加總）。
+3. 集團還沒有任何過半商場時：建議事業照常營運，但不能開新事業。
+
 1. 集團狀態與集團時鐘（伺服器時間推進、離線照常）。
 2. `sim/ventures.ts`、`sim/ventureKit.ts` 改成吃集團狀態；12 個事業逐一接上。
 3. 事業與商場之間的連動改走 `at_tick` 信件。
