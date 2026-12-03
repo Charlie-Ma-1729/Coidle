@@ -2,6 +2,7 @@
 // 這裡只有時程、價格與資格的純規則與畫面型別；握手、託管與持股搬移在 server/src/world/tob.ts。
 import type { TenderKind, TenderState } from "./ma";
 import { SQUEEZE_OUT_PCT, VETO_PCT } from "./ma";
+import type { DirectoryEntry } from "./world";
 
 export const TOB = {
   /** 宣告到開始收購的公告期（真實時間，約 1 遊戲日） */
@@ -26,6 +27,8 @@ export const TOB = {
   pillCostRate: 0.005,
   /** 同一座商場兩次毒藥丸至少間隔 2 遊戲日 */
   pillCooldownMs: 8 * 3_600_000,
+  /** 反壟斷審查期（2 遊戲日） */
+  reviewMs: 8 * 3_600_000,
 };
 
 export const premiumRange = (kind: TenderKind): { min: number; max: number } => ({ min: kind === "friendly" ? TOB.premiumMinFriendly : TOB.premiumMinHostile, max: TOB.premiumMax });
@@ -54,6 +57,23 @@ export function tobBlocker(f: TobFacts): string | null {
   return null;
 }
 
+/**
+ * 併購後的合計市占：只看名錄公開欄位（主力業態、近 30 天營收），分母含全部商場。
+ * 只算收購方原本就有商場的業態（沒有同業就不算併購集中）；多個業態取最高。
+ */
+export function mergedShare(entries: readonly Pick<DirectoryEntry, "key" | "topCategory" | "revenue30">[], bidderKeys: readonly string[], targetKeys: readonly string[]): number {
+  const bidder = entries.filter((e) => bidderKeys.includes(e.key) && !targetKeys.includes(e.key));
+  const target = entries.filter((e) => targetKeys.includes(e.key));
+  let best = 0;
+  for (const cat of new Set(target.map((e) => e.topCategory))) {
+    if (!cat || !bidder.some((e) => e.topCategory === cat)) continue;
+    const sum = (list: typeof entries) => list.reduce((a, e) => a + (e.topCategory === cat ? Math.max(0, e.revenue30) : 0), 0);
+    const all = sum(entries);
+    if (all > 0) best = Math.max(best, (sum(bidder) + sum(target)) / all);
+  }
+  return best;
+}
+
 /** 收購價上限（參考價 × 最高溢價） */
 export const tobMaxPrice = (ref: number): number => Math.floor(ref * (1 + TOB.premiumMax) * 100) / 100;
 
@@ -64,7 +84,7 @@ export const pillBonus = (held: number): number => Math.floor(held * TOB.pillRat
 export const crossesTenderLine = (held: number, add: number, outstanding: number): boolean => outstanding > 0 && (held + add) / outstanding > TOB.mustTenderPct;
 
 /** 收購期間：收購方不能在二級市場買賣目標股票（內線禁止期） */
-export const TOB_ACTIVE: readonly TenderState[] = ["announced", "open"];
+export const TOB_ACTIVE: readonly TenderState[] = ["announced", "antitrust_review", "open"];
 
 export interface TobView {
   id: number;
@@ -91,6 +111,8 @@ export interface TobView {
   /** 已延長幾次；毒藥丸是否發動過 */
   extensions: number;
   pilled: boolean;
+  /** 合計市占（%）：超過審查門檻時才帶 */
+  marketShare?: number;
   /** 我是收購方時：還能不能延長、能加價到多少（不能再加就沒有） */
   canExtend?: boolean;
   raiseMax?: number;

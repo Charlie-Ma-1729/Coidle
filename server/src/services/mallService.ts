@@ -175,7 +175,7 @@ import {
   authorityMember,
   BUYBACK_DISCOUNT,
   basisFor,
-  bookSaleTax, pillBonus, TOB,
+  bookSaleTax, pillBonus, mergedShare, TOB,
   gameYearAt,
   giftTax,
   withdrawBlocker,
@@ -772,6 +772,8 @@ export class MallService {
         this.repo.basisAdd(id, buyer, shares, proceeds, this.now());
         return this.repo.settleInvTax(seller, gameYearAt(this.now(), this.serverClock), bookSaleTax(proceeds, 0, basis).gain);
       },
+      marketShare: (id, bidder) => this.tobMarketShare(id, bidder),
+      log: (id, text) => this.logActivity(id, "股權", text),
       pillQuote: (id) => this.pillQuote(id),
       poisonPill: (id, bidder, by) => this.poisonPill(id, bidder, by),
     });
@@ -1875,6 +1877,15 @@ export class MallService {
     const kind = disclosureCrossing(before, after, total);
     if (!kind) return;
     this.repo.addDisclosure({ company: `m:${mallId}`, holder: this.repo.userById(userId)?.display_name ?? "股東", pct: (after / total) * 100, kind: kind === "up" ? "cross" : "drop", at: this.now() });
+  }
+
+  /** 反壟斷用的市占：目標（集團本部＝集團過半的商場）＋收購方管事的商場，只看名錄公開欄位 */
+  private tobMarketShare(mallId: number, bidder: number): number {
+    const entries = this.world.entries();
+    const gid = this.repo.groupOfHq(mallId);
+    const targets = gid === null ? [`m:${mallId}`] : this.holding.db.mallsOfGroup(gid).filter((x) => x.shares * 2 > this.outstanding(x.mall_id)).map((x) => `m:${x.mall_id}`);
+    const mine = entries.filter((e) => e.key.startsWith("m:") && this.authorityOf(Number(e.key.slice(2))) === bidder).map((e) => e.key);
+    return mergedShare(entries, mine, targets);
   }
 
   private pillQuote(mallId: number): { blocker: string | null; cost: number } {

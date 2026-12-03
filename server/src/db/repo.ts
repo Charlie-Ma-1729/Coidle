@@ -813,9 +813,9 @@ export class Repo {
       .run(patch.status ?? cur.status, patch.accepted ?? cur.accepted, patch.escrow ?? cur.escrow, patch.fees ?? cur.fees, patch.paid ?? cur.paid, patch.bought ?? cur.bought, patch.doneAt ?? cur.done_at, id);
   }
   /** 提價、延長、毒藥丸 */
-  setTobTerms(id: number, patch: { price?: number; closesAt?: number; extensions?: number; pillAt?: number }): void {
+  setTobTerms(id: number, patch: { price?: number; opensAt?: number; closesAt?: number; extensions?: number; pillAt?: number }): void {
     const cur = this.tobById(id)!;
-    this.db.prepare("UPDATE tob_offers SET price = ?, closes_at = ?, extensions = ?, pill_at = ? WHERE id = ?").run(patch.price ?? cur.price, patch.closesAt ?? cur.closes_at, patch.extensions ?? cur.extensions, patch.pillAt ?? cur.pill_at, id);
+    this.db.prepare("UPDATE tob_offers SET price = ?, opens_at = ?, closes_at = ?, extensions = ?, pill_at = ? WHERE id = ?").run(patch.price ?? cur.price, patch.opensAt ?? cur.opens_at, patch.closesAt ?? cur.closes_at, patch.extensions ?? cur.extensions, patch.pillAt ?? cur.pill_at, id);
   }
   lastPillAt(mallId: number): number {
     return Number((this.db.prepare("SELECT COALESCE(MAX(pill_at), 0) AS n FROM tob_offers WHERE mall_id = ?").get(mallId) as { n: number }).n);

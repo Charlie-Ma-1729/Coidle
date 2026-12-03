@@ -1,5 +1,5 @@
 // 玩家商場 IPO（一級市場）的畫面：發行方（管事的人）開檔與取消、投資人認購與撤回。規則見 shared/src/game/ipo.ts、docs/group-ma.md。
-import { BOOK, CORP_BOOK, IPO, buyReserve, corporateCost, ipoDilutionFactor, ipoMaxOffered, type BookSide, type BookView, type IpoOfferView, type MarketHistory, type MarketRange, type TobView, premiumRange, TOB, tickOf } from "@coidle/shared";
+import { BOOK, CORP_BOOK, IPO, buyReserve, corporateCost, ipoDilutionFactor, ipoMaxOffered, type BookSide, type BookView, type IpoOfferView, type MarketHistory, type MarketRange, type TobView, premiumRange, TOB, TOB_ACTIVE, tickOf } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api";
 import { Btn, Chip } from "./ui";
@@ -332,7 +332,7 @@ export function TobSection(props: { reload?: () => Promise<unknown> }) {
       <h4>公開收購（TOB）</h4>
       <p class="st-hint">
         想買下一座上市商場超過 33.4%，只能走公開收購：溢價 {Math.round(range.min * 100)}–{Math.round(range.max * 100)}%（參考價 ×），宣告時先預扣「價 × 上限股數 ＋ 0.5% 手續費」；公告期約 {Math.round(TOB.announceMs / 3_600_000)} 小時、收購期約 {Math.round(TOB.openMs / 3_600_000)} 小時；
-        期滿股東應賣的股數達最低門檻就按比例收，否則失敗退回（敵意失敗或撤回扣預扣本金的 0.5%）；持股到 90% 以上會把剩下的少數股東一併擠出。友好收購要目標商場管事的人同意。收購期間收購方不能在二級市場買賣該商場。
+        期滿股東應賣的股數達最低門檻就按比例收，否則失敗退回（敵意失敗或撤回扣預扣本金的 0.5%）；持股到 90% 以上會把剩下的少數股東一併擠出。友好收購要目標商場管事的人同意。收購期間收購方不能在二級市場買賣該商場。收購方與目標在同一主力業態的合計市占超過 35% 要先審查 2 遊戲日，超過 50% 不准（全額退回）。
         收購方可以提價（補預扣）、延長最多 {TOB.maxExtensions} 次（每次 {Math.round(TOB.extendMs / 3_600_000)} 小時）；遇到敵意收購，目標方可以發動毒藥丸（其他股東每 4 股無償配 1 股，費用由商場現金付），或由別人出更高價的友好收購（白衣騎士）。
       </p>
       <div class="st-list">
@@ -346,6 +346,8 @@ export function TobSection(props: { reload?: () => Promise<unknown> }) {
                   {o.status === "announced" ? `・開始 ${timeText(o.opensAt)}` : o.status === "open" ? `・截止 ${timeText(o.closesAt)}` : ""}
                   {o.extensions > 0 && `・已延長 ${o.extensions} 次`}
                   {o.pilled && "・毒藥丸已發動"}
+                  {o.marketShare !== undefined && `・同業合計市占 ${o.marketShare}%（超過 35% 要審查、超過 50% 不准）`}
+                  {o.status === "antitrust_review" && `・審查到 ${timeText(o.opensAt)}`}
                   {o.bought !== undefined && ` ・實際收購 ${o.bought.toLocaleString()} 股、付出 ${moneyShort(o.paid ?? 0)}`}
                 </small>
               </span>
@@ -382,7 +384,7 @@ export function TobSection(props: { reload?: () => Promise<unknown> }) {
                   毒藥丸（¥{o.pillCost.toLocaleString()}）
                 </Btn>
               )}
-              {o.isBidder && (o.status === "announced" || o.status === "open") && (
+              {o.isBidder && TOB_ACTIVE.includes(o.status) && (
                 <Btn small kind="ghost" disabled={busy} onClick={() => run(() => api.tobWithdraw(o.id), "已撤回收購，託管已退回")}>
                   撤回
                 </Btn>

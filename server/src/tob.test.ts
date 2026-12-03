@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { IPO, TOB, TOB_ANNOUNCE_COST_RATE, WORLD_EPOCH_MS, corporateCost, invTaxStep, type MallState } from "@coidle/shared";
+import { IPO, TOB, TOB_ANNOUNCE_COST_RATE, WORLD_EPOCH_MS, corporateCost, invTaxStep, mergedShare, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -286,5 +286,42 @@ describe("公開收購（TOB）", () => {
     expect(() => a.service.tob.tender(inv[1]!.id, good.id, 50)).toThrow(/只有 40/);
     a.service.tob.tender(inv[1]!.id, good.id, 40);
     expect(total()).toBe(before);
+  });
+
+  it("反壟斷：市占超過 35% 先審查；超過 50% 不准、全額退回", async () => {
+    const { a, eve, target, total, price } = await setup();
+    const before = total();
+    const host = (a.service as unknown as { tob: { host: { marketShare: () => number } } }).tob.host;
+    let share = 0.4;
+    host.marketShare = () => share;
+    const run = () => {
+      const tob = a.service.tob.create(eve.id, target, "hostile", price(0.2), 400, 250);
+      const row = () => a.repo.tobById(tob.id)!;
+      a.service.tob.advance(row(), row().opens_at);
+      expect(row().status).toBe("antitrust_review");
+      a.service.tob.advance(row(), row().opens_at);
+      return row;
+    };
+    const ok = run();
+    expect(ok().status).toBe("open");
+    a.service.tob.advance(ok(), ok().closes_at);
+    const w0 = a.repo.walletOf(eve.id);
+    const mid = total();
+    share = 0.6;
+    const no = run();
+    expect(no().status).toBe("blocked");
+    expect(a.repo.walletOf(eve.id)).toBe(w0);
+    expect(total()).toBe(mid);
+    expect(total()).toBe(before);
+  });
+
+  it("市占只算收購方原本就有同業商場的業態", () => {
+    const e = [
+      { key: "m:1", topCategory: "拉麵", revenue30: 40 },
+      { key: "m:2", topCategory: "拉麵", revenue30: 20 },
+      { key: "n:1", topCategory: "拉麵", revenue30: 40 },
+    ];
+    expect(mergedShare(e, ["m:2"], ["m:1"])).toBeCloseTo(0.6);
+    expect(mergedShare(e, [], ["m:1"])).toBe(0);
   });
 });
