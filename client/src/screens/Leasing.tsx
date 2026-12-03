@@ -120,6 +120,7 @@ function TenantRow({ s, shop }: { s: PublicMallState; shop: Shop }) {
       <p class="small dim">
         每日租金 {money(t.rent)} ＋ 抽成 {Math.round(t.commission * 100)}%・品質 {Math.round(t.quality * 100)}・知名度 {t.fame}・
         {left > 0 ? `租約剩 ${Math.ceil(left / TICKS_PER_DAY)} 天（到 ${dateText(t.endTick)}）` : "租約已到期，等待續約"}
+        {t.next && (t.next.leave ? "・到期後搬走" : `・已續約 ${t.next.termDays} 天，之後每日租金 ${money(t.next.rent)}`)}
       </p>
       {bad.points > 0 && (
         <p class={bad.breach ? "small neg" : "small dim"}>
@@ -181,9 +182,9 @@ export function Leasing() {
         const shop = s.shops.find((x) => x.id === r.shopId);
         return (
           <div class="alert cyan" key={r.uid}>
-            <h4>📄 「{r.brand}」的租約到期了</h4>
+            <h4>📄 「{r.brand}」{shop?.tenant && shop.tenant.endTick > s.tick ? `的租約剩 ${Math.ceil((shop.tenant.endTick - s.tick) / TICKS_PER_DAY)} 天` : "的租約到期了"}</h4>
             <p class="small">
-              想續約 {r.termDays} 天，每日租金 {money(r.rent)}。滿意度 {Math.round(shop?.tenant?.satisfaction ?? 0)}。沒處理的話，滿意度夠高會自動續約，不夠就讓他走。（{gameDeadline(r.deadlineTick, s.tick)} 前）
+              想續約 {r.termDays} 天，每日租金 {money(r.rent)}{shop?.tenant && shop.tenant.endTick > s.tick ? `（現在 ${money(shop.tenant.rent)}；新租期與新租金在原租期結束後才開始）` : ""}。滿意度 {Math.round(shop?.tenant?.satisfaction ?? 0)}。沒處理的話，滿意度夠高會自動續約，不夠就讓他走。（{gameDeadline(r.deadlineTick, s.tick)} 前）
             </p>
             <div class="row">
               <Btn small kind="primary" onClick={() => run({ type: "resolveRenewal", uid: r.uid, action: "renew" }, "續約完成")}>

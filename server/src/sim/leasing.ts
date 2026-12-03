@@ -24,7 +24,7 @@ import {
   LOW_SAT_DAYS,
   MAX_LEASE_LOG,
   MAX_SHOP_LEVEL,
-  RENEWAL_TTL,
+  RENEW_EARLY_DAYS, RENEWAL_TTL,
   TENANT_UPGRADE,
   TERMINATE_PENALTY,
   UPGRADE_TICKS,
@@ -283,6 +283,15 @@ export function resolveRenewal(s: MallState, uid: string, action: "renew" | "rai
   const t = shop?.tenant;
   if (!r || !shop || !t) return { ok: false, error: "這份續約已經處理過了" };
   s.leasing.renewals = s.leasing.renewals.filter((x) => x.uid !== uid);
+  // 還沒到期：先記下結果，原租期走完才生效
+  if (t.endTick > s.tick) {
+    const leave = action === "release" || (action === "raise" && t.satisfaction < 65);
+    const rent = action === "raise" ? Math.round((r.rent * 1.1) / 100) * 100 : r.rent;
+    t.next = leave ? { rent: t.rent, termDays: 0, leave: true } : { rent, termDays: r.termDays };
+    const note = !leave ? "續約完成，原租期結束後生效" : action === "raise" ? `「${t.brand}」不接受加租，租約到期後搬走` : "不續約，做到租約到期";
+    logLease(s, leave ? `「${t.brand}」${action === "raise" ? "不接受加租" : "確定不續約"}，做到租約到期就搬走。` : `與「${t.brand}」提前續約 ${r.termDays} 天，原租期結束後每日租金 ${money(rent)}。`);
+    return { ok: true, note };
+  }
   if (action === "release") {
     vacate(s, shop);
     logLease(s, `不再與「${t.brand}」續約，店面空出來了。`);
@@ -324,15 +333,17 @@ function tenantSelfUpgrade(s: MallState, shop: Shop, t: Tenant): void {
   const seen = shop.day.groups + shop.day.lost;
   const over = shop.day.lost >= U.minLost && seen > 0 && shop.day.lost / seen >= U.overRatio;
   t.overDays = over ? (t.overDays ?? 0) + 1 : Math.max(0, (t.overDays ?? 0) - 1);
-  if (t.overDays < U.days || shop.level >= MAX_SHOP_LEVEL) return;
+  if (t.overDays < U.days || shop.level >= MAX_SHOP_LEVEL || t.next?.leave) return;
+  const endTick = t.endTick + (t.next?.termDays ?? 0) * TICKS_PER_DAY; // 提前續約的租期也算
   // 自己出租的店（匿名租戶）沒有滿意度與租約的限制：客人多到排不下，租戶就自己翻新
-  if (!t.own && (t.satisfaction < U.minSat || t.endTick - s.tick < U.minTermDays * TICKS_PER_DAY)) return;
+  if (!t.own && (t.satisfaction < U.minSat || endTick - s.tick < U.minTermDays * TICKS_PER_DAY)) return;
   if (s.builds.some((b) => b.kind === "upgrade" && b.shopId === shop.id)) return;
   t.overDays = 0;
   s.builds.push({ id: nextId(s, "bld"), kind: "upgrade", slot: shop.slot, shopId: shop.id, completeTick: s.tick + UPGRADE_TICKS, startTick: s.tick, cost: 0 });
   const before = t.rent;
   t.rent = Math.round((t.rent * (1 + U.rentUp)) / 100) * 100;
   if (t.own) shop.rent = t.rent;
+  if (t.next && !t.next.leave) t.next.rent = Math.round((t.next.rent * (1 + U.rentUp)) / 100) * 100;
   logLease(s, `「${t.brand}」客人多到忙不過來，自己出錢翻新擴編（Lv.${shop.level}→Lv.${shop.level + 1}），每日租金 ${money(before)}→${money(t.rent)}。`);
 }
 
@@ -431,11 +442,26 @@ export function leasingDaily(s: MallState): void {
       if (s.today.systemNotes.length < 8) s.today.systemNotes.push(`租戶「${t.brand}」撤櫃`);
       continue;
     }
-    // 租約到期：先給一份續約洽談
-    if (t.endTick <= s.tick && !L.renewals.some((r) => r.shopId === shop.id)) {
+    // 提前續約談好的結果：原租期走完才生效
+    if (t.next && t.endTick <= s.tick) {
+      const next = t.next;
+      delete t.next;
+      if (next.leave) {
+        vacate(s, shop);
+        logLease(s, `「${t.brand}」租約到期，搬走了。`);
+        continue;
+      }
+      t.startTick = t.endTick;
+      t.endTick += next.termDays * TICKS_PER_DAY;
+      t.rent = next.rent;
+      shop.rent = next.rent;
+      logLease(s, `「${t.brand}」的新租期開始，每日租金 ${money(next.rent)}。`);
+    }
+    // 快到期：先給一份續約洽談
+    if (!t.next && t.endTick - s.tick <= RENEW_EARLY_DAYS * TICKS_PER_DAY && !L.renewals.some((r) => r.shopId === shop.id)) {
       const rent = Math.max(1000, Math.round((t.rent * (1 + clamp((t.satisfaction - 55) / 300, -0.05, 0.1))) / 100) * 100);
-      L.renewals.push({ uid: nextId(s, "rn"), shopId: shop.id, brand: t.brand, rent, termDays: 60, deadlineTick: s.tick + RENEWAL_TTL });
-      logLease(s, `「${t.brand}」的租約到期了，來談續約（每日租金 ${money(rent)}）。`);
+      L.renewals.push({ uid: nextId(s, "rn"), shopId: shop.id, brand: t.brand, rent, termDays: 60, deadlineTick: Math.max(t.endTick, s.tick + RENEWAL_TTL) });
+      logLease(s, `「${t.brand}」的租約快到期了，來談續約（每日租金 ${money(rent)}）。`);
     }
   }
   if (fameIdx > 0) applyIndexDelta(s, "touristHeat", Math.min(0.3, fameIdx));

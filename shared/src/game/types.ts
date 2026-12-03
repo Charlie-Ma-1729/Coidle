@@ -1358,6 +1358,8 @@ export interface Tenant {
   strikes?: { tick: number; kind: "complaint" | "review" | "lawsuit" }[];
   /** 簽約鎖定期結束的 tick：之前玩家不能提前解約（沒有＝舊租約，沒有鎖定） */
   lockEndTick?: number;
+  /** 提前續約的結果，原租期到了才生效（leave＝做到期滿就搬走） */
+  next?: { rent: number; termDays: number; leave?: boolean };
 }
 
 export interface TenantCandidate {

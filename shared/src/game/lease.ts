@@ -28,6 +28,8 @@ export const CANDIDATE_TTL = 6 * TICKS_PER_DAY;
 export const FITOUT_TICKS = 48;
 export const LEASE_TERMS = [30, 60, 90] as const;
 export const RENEWAL_TTL = 2 * TICKS_PER_DAY;
+/** 到期前幾天就能談續約（新租期與新租金從原租期結束後開始） */
+export const RENEW_EARLY_DAYS = 10;
 /** 提前解約的違約金：剩餘租期租金的 30% */
 export const TERMINATE_PENALTY = 0.3;
 /** 簽約鎖定期：租期的 1/4（至少 5 天）。鎖定期內玩家不能提前解約；過了鎖定期才能解約，並付違約金 */

@@ -198,7 +198,7 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
     }
   }
   if (s.leasing.renewals.length > 0) {
-    add({ id: "renewals", severity: "decision", icon: "lease", title: `有 ${s.leasing.renewals.length} 份租約到期等你決定`, detail: "沒處理的話，滿意度夠高的租戶會自動續約。", cta: "去看看", target: { kind: "hub", hub: "develop", tab: "leasing" } });
+    add({ id: "renewals", severity: "decision", icon: "lease", title: `有 ${s.leasing.renewals.length} 份續約等你決定`, detail: "沒處理的話，滿意度夠高的租戶會自動續約。", cta: "去看看", target: { kind: "hub", hub: "develop", tab: "leasing" } });
   }
   // 研發中途出了狀況：到完成前可以處理，沒處理就照預設
   for (const j of s.workshop.jobs) {
