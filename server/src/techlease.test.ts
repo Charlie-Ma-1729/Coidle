@@ -615,3 +615,26 @@ describe("determinism and migration", () => {
     expect(m.flags["feature:lease"]).toBeUndefined();
   });
 });
+
+describe("招商小請求", () => {
+  it("不理會沒有影響；答應付錢、滿意度加 8", () => {
+    for (let seed = 1; seed < 40; seed++) {
+      const s = createInitialState(seed, START, 0);
+      s.level = 3;
+      s.funds = 100_000_000;
+      s.leasing.candidates = [{ id: "tc1", brand: "測試屋", category: "ramen", quality: 0.7, fame: 50, rent: 10_000, commission: 0.1, termDays: 60, eagerness: 0.5, createdTick: s.tick, expireTick: s.tick + 999, countered: false }];
+      const r = applyCommand(s, { type: "signTenant", candidateId: "tc1" });
+      if (!r.ok) continue;
+      const ask = r.state.leasing.asks?.[0];
+      if (!ask) continue;
+      const y = applyCommand(r.state, { type: "resolveTenantAsk", id: ask.id, accept: true });
+      expect(y.ok).toBe(true);
+      if (!y.ok) return;
+      expect(y.state.funds).toBe(r.state.funds - 20_000);
+      expect(y.state.builds.find((b) => b.tenant)!.tenant!.satisfaction).toBe(68);
+      expect(y.state.leasing.asks).toEqual([]);
+      return;
+    }
+    throw new Error("沒有任何種子簽得出帶請求的租約");
+  });
+});

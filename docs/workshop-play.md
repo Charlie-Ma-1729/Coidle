@@ -51,4 +51,4 @@
 - 新欄位 `RndJob.mid?` 是可選，舊存檔與沒觸發的研發沒有；畫面在「研發進行中」卡片裡顯示。測試在 `server/src/workshop.test.ts` 的 “research mid-wait event”。
 
 ## 未做
-租賃協商小決策（非必要，留待之後）。
+租賃協商小決策：2026-12-03 已做（見 `roadmap-phases.md` 階段 1）。

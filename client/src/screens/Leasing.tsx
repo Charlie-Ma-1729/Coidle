@@ -122,6 +122,8 @@ function TenantRow({ s, shop }: { s: PublicMallState; shop: Shop }) {
   );
 }
 
+const ASK_TEXT = { sign: "想在走道加一塊大一點的招牌。", storage: "希望後場多拉一組倉儲層架與插座。", opening: "希望商場在開幕時幫忙發傳單。" } as const;
+
 export function Leasing() {
   const s = state.value;
   if (!s) return null;
@@ -137,6 +139,24 @@ export function Leasing() {
   const renewals = s.leasing.renewals;
   return (
     <>
+      {(s.leasing.asks ?? [])
+        .filter((a) => a.deadlineTick >= s.tick)
+        .map((a) => (
+          <div class="alert cyan" key={a.id}>
+            <h4>💬 「{a.brand}」裝修中的小請求</h4>
+            <p class="small">
+              {ASK_TEXT[a.kind]}答應要付 {money(a.cost)}，對方開幕時的滿意度比較高；不理會也沒有任何扣分。（開幕前）
+            </p>
+            <div class="row">
+              <Btn small kind="primary" onClick={() => run({ type: "resolveTenantAsk", id: a.id, accept: true }, "答應了")}>
+                答應
+              </Btn>
+              <Btn small onClick={() => run({ type: "resolveTenantAsk", id: a.id, accept: false }, "回絕了")}>
+                回絕
+              </Btn>
+            </div>
+          </div>
+        ))}
       {renewals.map((r) => {
         const shop = s.shops.find((x) => x.id === r.shopId);
         return (

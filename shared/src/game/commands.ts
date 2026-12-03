@@ -117,6 +117,7 @@ export type Command =
   | { type: "signTenant"; candidateId: string; slot?: number }
   | { type: "counterTenant"; candidateId: string; rentMult: number }
   | { type: "declineTenant"; candidateId: string }
+  | { type: "resolveTenantAsk"; id: string; accept: boolean }
   | { type: "resolveRenewal"; uid: string; action: "renew" | "raise" | "release" }
   | { type: "terminateLease"; shopId: string }
   /** 主動招商：付洽談費，邀請某業態的品牌來談（約 1.5 遊戲日後變成候選品牌） */

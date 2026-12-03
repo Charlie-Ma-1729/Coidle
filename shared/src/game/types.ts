@@ -1390,6 +1390,15 @@ export interface LeaseInvite {
   span?: 1 | 2 | 4;
 }
 
+/** 簽約後租戶裝修期間提的小請求：答應要花一點錢、滿意度加一點；沒處理＝不答應，沒有任何扣分 */
+export interface LeaseAsk {
+  id: string;
+  brand: string;
+  kind: "sign" | "storage" | "opening";
+  cost: number;
+  deadlineTick: number;
+}
+
 /** 租約到期的續約洽談 */
 export interface LeaseRenewal {
   uid: string;
@@ -1409,6 +1418,7 @@ export interface LeasingState {
   log: { tick: number; text: string }[];
   /** 主動招商：等待品牌回覆的邀約（沒有＝空） */
   invites?: LeaseInvite[];
+  asks?: LeaseAsk[];
 }
 
 // ───────── 目標、團隊事件、成就與線索 ─────────

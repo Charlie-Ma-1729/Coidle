@@ -188,7 +188,33 @@ export function signTenant(s: MallState, candidateId: string, slotId?: number): 
   s.leasing.candidates = s.leasing.candidates.filter((x) => x.id !== c.id);
   bump(s, "tenants");
   logLease(s, `與「${c.brand}」（${cat.name}）簽下 ${c.termDays} 天租約：每日租金 ${money(c.rent)}、抽成 ${Math.round(c.commission * 100)}%。`);
+  maybeAsk(s, c, start);
   return { ok: true, note: `簽約完成，「${c.brand}」開始裝修` };
+}
+
+/** 答應請求的滿意度加成（之後照常每天往目標值靠，影響只在開幕初期，不動租金） */
+export const ASK_SAT = 8;
+
+/** 一半的簽約會在裝修期間提一個小請求（用固定雜湊決定，不動亂數序列） */
+function maybeAsk(s: MallState, c: TenantCandidate, deadlineTick: number): void {
+  const h = hash32(s.seed ^ 0x6a5c, s.tick + c.id.length * 313 + c.rent);
+  if (h % 2 !== 0) return;
+  const kind = (["sign", "storage", "opening"] as const)[(h >>> 3) % 3]!;
+  (s.leasing.asks ??= []).push({ id: nextId(s, "ask"), brand: c.brand, kind, cost: c.rent * 2, deadlineTick });
+}
+
+export function resolveTenantAsk(s: MallState, id: string, accept: boolean): GuestResult {
+  const a = s.leasing.asks?.find((x) => x.id === id);
+  const t = a && (s.builds.find((b) => b.tenant?.brand === a.brand)?.tenant ?? s.shops.find((x) => x.tenant?.brand === a.brand)?.tenant);
+  if (!a || !t || a.deadlineTick < s.tick) return { ok: false, error: "這個請求已經過期了" };
+  if (accept && s.funds < a.cost) return { ok: false, error: `資金不足（${money(a.cost)}）` };
+  s.leasing.asks = s.leasing.asks!.filter((x) => x.id !== id);
+  if (!accept) return { ok: true, note: "回絕了" };
+  s.funds -= a.cost;
+  s.today.repairs += a.cost;
+  t.satisfaction = Math.min(100, t.satisfaction + ASK_SAT);
+  logLease(s, `答應「${a.brand}」的請求（花 ${money(a.cost)}），對方很滿意。`);
+  return { ok: true, note: "答應了" };
 }
 
 /** 還價：把租金加 10–30%。越想進駐的品牌越可能答應；不答應就轉身離開。只能還一次。 */
@@ -368,6 +394,7 @@ export function leasingDaily(s: MallState): void {
   const rng = createRng(hash32(s.seed ^ 0x51d7, s.tick));
   const L = s.leasing;
   L.candidates = L.candidates.filter((c) => c.expireTick > s.tick);
+  if (L.asks) L.asks = L.asks.filter((a) => a.deadlineTick >= s.tick);
 
   // 主動邀約：最晚到期限一定回覆（平常每個 tick 就有機率提早回覆，見 leasingTick）
   resolveInvites(s, false);

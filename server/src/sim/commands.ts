@@ -65,7 +65,7 @@ import { isForcedLease, repayLoan, restructureBlock, setBizInsurance, takeLoan }
 import { payBillNow } from "./tax";
 import { rngForTick } from "./rng";
 import { bump, checkStarters, contribute, trackActor, type Actor } from "./meta";
-import { counterTenant, declineTenant, inviteTenant, resolveRenewal, signTenant, terminateLease, vacate } from "./leasing";
+import { counterTenant, declineTenant, inviteTenant, resolveRenewal, resolveTenantAsk, signTenant, terminateLease, vacate } from "./leasing";
 import { cancelTech, startTech, techExperiment } from "./tech";
 import { cancelRnd, refineDish, resolveRndEvent, discardDish, listDish, startRnd, syncWorkshop, tastingAction, unlistDish } from "./workshop";
 import { addLog, isFeatureEnabled, isZoneUnlocked, nextId } from "./state";
@@ -797,6 +797,12 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
 
     case "declineTenant": {
       const r = declineTenant(s, cmd.candidateId);
+      if (!r.ok) return err(r.error);
+      break;
+    }
+
+    case "resolveTenantAsk": {
+      const r = resolveTenantAsk(s, cmd.id, cmd.accept === true);
       if (!r.ok) return err(r.error);
       break;
     }

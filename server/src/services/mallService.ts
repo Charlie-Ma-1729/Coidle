@@ -372,6 +372,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return null;
     case "resolveRenewal":
       return `${actor} 處理了一份租約續約`;
+    case "resolveTenantAsk":
+      return `${actor} 回覆了租戶的小請求`;
     case "inviteTenant":
       return `${actor} 發出了招商邀約`;
     case "terminateLease":
