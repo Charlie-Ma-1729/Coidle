@@ -2,7 +2,7 @@ import { HOLDING, PERM_LEVEL_NAME, type HoldingAppView, type HoldingView, type P
 import { useEffect, useState } from "preact/hooks";
 import { request } from "../../api";
 import { moneyShort } from "../../format";
-import { errMsg, toast } from "../../store";
+import { errMsg, groupPage, leaveMall, openMall, toast } from "../../store";
 import { Btn, Empty, Field } from "../ui";
 
 /** 集團控股公司（docs/group-holding.md 第 1–4 節）：成立申請、股東、旗下商場、集團庫。總開關關閉時整個分頁不出現 */
@@ -221,6 +221,19 @@ function GroupCard(props: { group: HoldingView; meId: number; stakes: Stakes; ac
       <p class="small dim">
         集團價值 {moneyShort(g.value)}・集團庫 {moneyShort(g.cash)}・你持有 {((g.myShares / g.total) * 100).toFixed(2)}%
       </p>
+      {g.hqId !== null && (
+        <Btn
+          small
+          kind="primary"
+          onClick={() => {
+            leaveMall();
+            groupPage.value = "home";
+            void openMall(g.hqId!).catch((e) => toast(errMsg(e), "error"));
+          }}
+        >
+          進入集團本部（事業）
+        </Btn>
+      )}
       <div class="st-list">
         {g.malls.map((m) => (
           <div class="st-li" key={m.mallId}>

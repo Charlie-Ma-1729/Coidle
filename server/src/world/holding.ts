@@ -32,6 +32,7 @@ import { ServiceError } from "../services/errors";
 
 export interface HoldingHost {
   /** 開集團本部（成立時） */
+  hqId(groupId: number): number | null;
   createHq(groupId: number, name: string, founderId: number): void;
   /** 本部成員＝目前的集團股東 */
   syncHqMembers(groupId: number, holderIds: number[]): void;
@@ -141,6 +142,7 @@ export class HoldingService {
     });
     return {
       id: g.id,
+      hqId: this.host.hqId(g.id),
       name: g.name,
       total: g.total_shares,
       cash: this.host.cash(g.id),

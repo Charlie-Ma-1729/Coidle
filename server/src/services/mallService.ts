@@ -637,6 +637,7 @@ export class MallService {
       () => dayOfTick(this.serverTick()),
     );
     this.holding = new HoldingService(repo, now, {
+      hqId: (gid) => this.repo.hqOfGroup(gid),
       createHq: (gid, name, founderId) => this.createHq(gid, name, founderId),
       syncHqMembers: (gid, ids) => this.syncHqMembers(gid, ids),
       cash: (gid) => {

@@ -64,6 +64,8 @@ export interface HoldingMallView {
 
 export interface HoldingView {
   id: number;
+  /** 集團本部（事業與集團庫的頁面） */
+  hqId: number | null;
   name: string;
   total: number;
   cash: number;

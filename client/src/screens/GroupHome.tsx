@@ -51,15 +51,16 @@ export function GroupHome() {
   const mallNet = total - ventureNet;
   const pendingEvents = vents.filter(([, v]) => !!v.event).length + s.pending.length + s.inspections.pending.length;
   const funds = groupMode(s);
+  const hq = s.hq; // 集團控股公司的本部：沒有自己的商場現金；跨集團功能還沒接上
   const groupCash = s.funds + groupCashOf(s);
   return (
     <div class="group-home">
       <div class="group-head">
         <h1>🏢 {s.group.name}</h1>
-        <span class="small dim">集團首頁・旗下 {1 + vents.length} 個事業</span>
+        <span class="small dim">{hq ? `集團首頁・持股過半商場 ${hq.malls} 座・事業 ${vents.length} 個` : `集團首頁・旗下 ${1 + vents.length} 個事業`}</span>
         <span style={{ marginLeft: "auto" }}>
           <Btn small onClick={() => leaveMall()}>
-            換一座商場
+            {hq ? "離開集團本部" : "換一座商場"}
           </Btn>
         </span>
       </div>
@@ -67,7 +68,8 @@ export function GroupHome() {
         <div>
           <small class="dim">集團現金合計</small>
           <b>{money(groupCash)}</b>
-          {funds && (
+          {hq && <small class="dim">集團庫 {money(s.group.treasury ?? 0)}</small>}
+          {funds && !hq && (
             <small class="dim">
               商場 {money(s.funds)}・集團庫 {money(s.group.treasury ?? 0)}
             </small>
@@ -87,6 +89,7 @@ export function GroupHome() {
         </div>
       </div>
       <div class="company-grid">
+        {!hq && (
         <button type="button" class={`company-card ${s.pending.length + s.inspections.pending.length > 0 ? "alert" : ""}`} onClick={() => (groupPage.value = "mall")}>
           <span class="c-ico">🏬</span>
           <span class="c-name">商場</span>
@@ -95,6 +98,7 @@ export function GroupHome() {
           <small>昨日本業約 {money(mallNet)}</small>
           {s.pending.length + s.inspections.pending.length > 0 && <Chip tone="amber">{s.pending.length + s.inspections.pending.length} 件待處理</Chip>}
         </button>
+        )}
         {vents.map(([key, v]) => {
           const spec = specOfKey(key);
           const def = ALL_VENTURE_DEFS.find((d) => d.kind === baseKind(key));
@@ -112,18 +116,25 @@ export function GroupHome() {
           );
         })}
       </div>
-      <TenderSummary s={s} />
-      <JointTenderCard s={s} />
-      <ElectionCard s={s} />
-      <IndustryCard s={s} />
-      <RelationCard />
-      <GroupMgmtCard s={s} />
-      <JvCard s={s} />
-      <CrossGroupCard s={s} />
-      <GuildCard s={s} />
-      <FundsCard s={s} />
-      <IpoCard />
-      <MeetingCard />
+      {hq?.malls === 0 && <p class="small">目前沒有持股過半的商場：現有事業照常營運，但不能開新事業。</p>}
+      {hq ? (
+        <FundsCard s={s} from="treasury" />
+      ) : (
+        <>
+          <TenderSummary s={s} />
+          <JointTenderCard s={s} />
+          <ElectionCard s={s} />
+          <IndustryCard s={s} />
+          <RelationCard />
+          <GroupMgmtCard s={s} />
+          <JvCard s={s} />
+          <CrossGroupCard s={s} />
+          <GuildCard s={s} />
+          <FundsCard s={s} />
+          <IpoCard />
+          <MeetingCard />
+        </>
+      )}
       <OpenNew s={s} />
     </div>
   );
@@ -162,8 +173,8 @@ export function MeetingCard() {
 
 /** 資金分配：商場、集團庫與各事業各有自己的現金，集團在它們之間撥款（總量不變）；各事業的損益自己算 */
 export function FundsCard({ s, to, from }: { s: PublicMallState; to?: string; from?: string }) {
-  const [src, setSrc] = useState(from ?? "mall");
-  const [dst, setDst] = useState(to ?? "treasury");
+  const [src, setSrc] = useState(from ?? (s.hq ? "treasury" : "mall"));
+  const [dst, setDst] = useState(to ?? (s.hq ? (Object.keys(s.ventures ?? {})[0] ?? "treasury") : "treasury"));
   const [amount, setAmount] = useState("");
   if (!groupMode(s)) {
     return (
@@ -178,7 +189,7 @@ export function FundsCard({ s, to, from }: { s: PublicMallState; to?: string; fr
     );
   }
   const nodes: { id: string; label: string; cash: number }[] = [
-    { id: "mall", label: "🏬 商場", cash: s.funds },
+    ...(s.hq ? [] : [{ id: "mall", label: "🏬 商場", cash: s.funds }]),
     { id: "treasury", label: "🏦 集團庫", cash: s.group?.treasury ?? 0 },
     ...Object.entries(s.ventures ?? {})
       .filter(([, v]) => (v as { cash?: number }).cash !== undefined)
@@ -231,7 +242,7 @@ function OpenNew({ s }: { s: PublicMallState }) {
           const n = have.length + (have.length === 0 && s.ventures?.[def.kind] ? 1 : 0);
           const cost = instanceCost(def.cost, n);
           let why: string | null = null;
-          if (s.level < def.minLevel) why = `商場要 Lv.${def.minLevel}`;
+          if (s.level < def.minLevel) why = `${s.hq ? "過半商場最高等級" : "商場"}要 Lv.${def.minLevel}`;
           else if (n > 0 && !spec) why = "這個事業只能開一間";
           else if (n >= MAX_INSTANCES) why = `最多 ${MAX_INSTANCES} 間`;
           else if (n > 0 && s.level < EXTRA_MIN_LEVEL) why = `多開要商場 Lv.${EXTRA_MIN_LEVEL}`;
@@ -245,7 +256,8 @@ function OpenNew({ s }: { s: PublicMallState }) {
             else if (!groupMode(s)) why = "要資金分配制的集團（準備金鎖在事業帳上）";
             else if ((s.group?.treasury ?? 0) + s.funds < cost + FIN.reserveBase) why = `資金不足（開辦費＋鎖定準備金 ${money(cost + FIN.reserveBase)}）`;
           }
-          if (!why && s.funds < cost) why = "資金不足";
+          if (!why && s.hq?.malls === 0) why = "沒有持股過半的商場";
+          if (!why && (s.hq ? (s.group?.treasury ?? 0) : s.funds) < cost) why = s.hq ? "集團庫不足" : "資金不足";
           return (
             <div key={def.kind} class="company-card add" style={{ cursor: "default" }}>
               <span class="c-ico">{def.icon}</span>
@@ -264,7 +276,7 @@ function OpenNew({ s }: { s: PublicMallState }) {
                 disabled={!!why || (!!names[def.kind]?.trim() && !cleanGroupName(names[def.kind]))}
                 onClick={() => run({ type: "foundVenture", kind: def.kind, ...(names[def.kind]?.trim() ? { name: names[def.kind]!.trim() } : {}) }, `開辦了「${names[def.kind]?.trim() || def.name}」`)}
               >
-                開辦{mode ? `（${(s.group?.treasury ?? 0) >= cost ? "集團庫出資" : "商場出資"}）` : ""}
+                開辦{mode ? `（${s.hq || (s.group?.treasury ?? 0) >= cost ? "集團庫出資" : "商場出資"}）` : ""}
               </Btn>
               {why && <small class="dim">{why}。只有掌權者可以開辦。</small>}
             </div>
@@ -286,9 +298,11 @@ export function VenturePage({ vkey }: { vkey: string }) {
       <Btn small onClick={() => (groupPage.value = "home")}>
         ← 集團首頁
       </Btn>
-      <Btn small onClick={() => (groupPage.value = "mall")}>
-        🏬 商場
-      </Btn>
+      {!s.hq && (
+        <Btn small onClick={() => (groupPage.value = "mall")}>
+          🏬 商場
+        </Btn>
+      )}
     </div>
   );
   if (!v) {

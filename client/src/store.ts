@@ -16,7 +16,7 @@ export const spectating = signal(false);
 export const mallInfo = signal<MallInfo | null>(null);
 export const state = signal<PublicMallState | null>(null);
 /** 在這座商場持股 0：只能看，不能經營（要先取得至少 1 股） */
-export const noShares = computed(() => mallInfo.value?.myShares === 0);
+export const noShares = computed(() => mallInfo.value?.myShares === 0 && !mallInfo.value.viaGroup);
 
 /** 重新讀取商場資訊（股數、成員）；失敗就維持原樣 */
 export async function refreshMallInfo(): Promise<void> {

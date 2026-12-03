@@ -160,6 +160,8 @@ export interface MallInfo {
   members: MemberInfo[];
   /** 自己在這座商場的股數；0＝不能經營（旁觀者、舊伺服器沒有這個欄位） */
   myShares?: number;
+  /** 靠集團身分管這座商場／集團本部（個人沒有股份也能經營） */
+  viaGroup?: boolean;
 }
 
 export const api = {

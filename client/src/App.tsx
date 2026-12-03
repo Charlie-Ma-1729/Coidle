@@ -33,7 +33,7 @@ function MainApp() {
   else if (!user.value) body = <Auth />;
   else if (mallId.value === null && user.value.role === "overseer") body = <Console />;
   else if (mallId.value === null) body = <Lobby />;
-  else if (state.value?.group && groupPage.value === "home") body = <GroupHome />;
+  else if (state.value?.group && (groupPage.value === "home" || (state.value.hq && groupPage.value === "mall"))) body = <GroupHome />;
   else if (state.value?.group && groupPage.value !== "mall") body = <VenturePage vkey={groupPage.value} />;
   else
     body = (
