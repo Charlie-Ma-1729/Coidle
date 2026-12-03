@@ -2,6 +2,8 @@
 // 送動作：run({ type: "ventureAct", kind: vkey, action: "…", args: {…} }, "已…")。
 import { useEffect, useState } from "preact/hooks";
 import { EnergyMapView } from "./EnergyMapView";
+import { batteryDay, viewOf, type SceneObject } from "./EnergyMapModel";
+import { isDown } from "../../../../shared/src/game/deep/energyExt";
 import { EnergyGridMap } from "./EnergyGridMap";
 import { EnergyEventCard, EnergyOps } from "./EnergyOps";
 import { BUYERS, SITES, SITE_BY_ID, DEFAULT_BRAND, brandOf } from "../../../../shared/src/game/deep/energyPool";
@@ -47,6 +49,55 @@ export function PriceChart({ d }: { d: EnergyDay }) {
 const pct = (x: number): string => `${Math.round(x * 100)}%`;
 const kwh = (x: number): string => `${Math.round(x).toLocaleString("en-US")} 度`;
 
+type Brush = "charge" | "discharge" | "idle";
+const BRUSH: Record<Brush, { name: string; color: string }> = { charge: { name: "充電", color: "#38bdf8" }, discharge: { name: "放電", color: "#fb923c" }, idle: { name: "清除", color: "rgba(255,255,255,0.08)" } };
+
+/** 在 24 小時電價圖上拖曳塗出蓄電的充放電時段 */
+export function DispatchPainter({ site, spot, avg, onSave }: { site: EnergySite; spot: number[]; avg: number; onSave: (c: number[] | null, d: number[] | null) => void }) {
+  const bat = site.battery!;
+  const plan = batteryDay(site, spot);
+  const auto = (): Brush[] => plan.map((h) => h.mode);
+  const saved = (): Brush[] => (bat.chargeHours ? spot.map((_, h) => (bat.chargeHours!.includes(h) ? "charge" : bat.dischargeHours?.includes(h) ? "discharge" : "idle")) : auto());
+  const [draft, setDraft] = useState<Brush[] | null>(null);
+  const [brush, setBrush] = useState<Brush>("charge");
+  const cells = draft ?? saved();
+  const max = Math.max(1, ...spot);
+  const paint = (ev: PointerEvent): void => {
+    const box = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    const h = Math.max(0, Math.min(23, Math.floor(((ev.clientX - box.left) / box.width) * 24)));
+    const next = [...cells];
+    next[h] = brush;
+    setDraft(next);
+  };
+  const hoursOf = (b: Brush): number[] => cells.flatMap((c, h) => (c === b ? [h] : []));
+  return (
+    <div class="stack" data-testid="dispatch-painter">
+      <div class="row">
+        <small class="dim">蓄電時段（{bat.chargeHours ? "自訂" : "自動挑最便宜／最貴的時段"}）</small>
+        {(Object.keys(BRUSH) as Brush[]).map((b) => (
+          <Btn key={b} small kind={brush === b ? "primary" : "ghost"} onClick={() => setBrush(b)}>{BRUSH[b].name}</Btn>
+        ))}
+      </div>
+      <div
+        style="display:flex;align-items:flex-end;height:72px;touch-action:none;cursor:crosshair;gap:1px"
+        onPointerDown={(ev) => { (ev.currentTarget as HTMLElement).setPointerCapture?.(ev.pointerId); paint(ev); }}
+        onPointerMove={(ev) => { if (ev.buttons & 1) paint(ev); }}
+      >
+        {cells.map((c, h) => (
+          <div key={h} title={`${h} 點 ¥${(spot[h] ?? 0).toFixed(1)}`} style={`flex:1;height:100%;position:relative;background:${BRUSH[c].color}`}>
+            <div style={`position:absolute;bottom:0;left:0;right:0;height:${Math.max(2, ((spot[h] ?? 0) / max) * 70)}px;background:${(spot[h] ?? 0) > avg ? "#f87171" : "#4ade80"};opacity:0.75`} />
+          </div>
+        ))}
+      </div>
+      <div class="row between small dim"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+      <div class="row">
+        <Btn small kind="primary" disabled={!draft} onClick={() => { onSave(hoursOf("charge"), hoursOf("discharge")); setDraft(null); }}>套用這個時段表</Btn>
+        <Btn small kind="ghost" disabled={!bat.chargeHours && !draft} onClick={() => { if (bat.chargeHours) onSave(null, null); setDraft(null); }}>改回自動</Btn>
+      </div>
+    </div>
+  );
+}
+
 export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   const st = v.deep?.energy as EnergyDeep | undefined;
   const [pick, setPick] = useState<string>("");
@@ -55,6 +106,7 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   const [hourF, setHourF] = useState<number>(nowHour);
   const [playing, setPlaying] = useState(true);
   const [siteIdx, setSiteIdx] = useState(0);
+  const [obj, setObj] = useState<SceneObject | null>(null);
   useEffect(() => {
     if (!playing) return;
     const id = setInterval(() => setHourF((x) => (x + 0.12) % 24), 100);
@@ -72,6 +124,30 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
     const def = SITE_BY_ID[site.pool]!;
     return Math.round(BALANCE.unit[type].capex * (brandOf(DEFAULT_BRAND[type])?.capex ?? 1) * (def.capexMult ?? 1));
   };
+  const shown = st.sites[Math.min(siteIdx, st.sites.length - 1)];
+  const view = viewOf(st.last, day);
+  const objPanel = (): preact.JSX.Element | null => {
+    if (!obj || !shown) return null;
+    const units = shown.units.filter((u) => u.type === obj).reduce((n, u) => n + u.n, 0);
+    const bat = obj === "battery" ? shown.battery : undefined;
+    return (
+      <div class="stack" data-testid="scene-object" style="border:1px solid var(--line, #3334);border-radius:8px;padding:8px">
+        <div class="row between">
+          <b>{UNIT_NAME[obj]} ×{bat ? bat.n : units}</b>
+          <Btn small kind="ghost" onClick={() => setObj(null)}>關閉</Btn>
+        </div>
+        <small class="dim">場址磨耗 {pct(shown.wear ?? 0)}{isDown(st, shown, day) ? "・停機中" : ""}{bat ? `・健康度 ${pct(bat.soh)}・${({ idle: "閒置", arb: "套利", shift: "移位" } as const)[bat.mode]}` : ""}</small>
+        <div class="row">
+          <Btn small kind="ghost" onClick={() => act("unitBuild", { site: shown.id, type: obj, n: 1 }, `已下單：${UNIT_NAME[obj]} ×1`)}>加蓋 ×1 {money(siteCapex(shown, obj))}</Btn>
+          <Btn small kind="ghost" disabled={(shown.wear ?? 0) <= 0} onClick={() => act("maintDo", { site: shown.id, depth: "minor" }, "已安排小修")}>小修</Btn>
+          {bat && (["idle", "arb", "shift"] as const).map((m) => (
+            <Btn key={m} small kind={bat.mode === m ? "primary" : "ghost"} onClick={() => act("setDispatch", { site: shown.id, mode: m }, "已設定蓄電模式")}>{{ idle: "閒置", arb: "套利", shift: "移位" }[m]}</Btn>
+          ))}
+        </div>
+        {bat && bat.mode !== "idle" && <DispatchPainter site={shown} spot={view.spot} avg={view.avg} onSave={(c, d) => act("setDispatch", { site: shown.id, chargeHours: c, dischargeHours: d }, c ? "已套用自訂時段" : "已改回自動")} />}
+      </div>
+    );
+  };
   const mapView = (
     <Card title="🏭 發電場" right={<Chip tone="dim">{String(Math.floor(hourF)).padStart(2, "0")}:{String(Math.floor((hourF % 1) * 60)).padStart(2, "0")}・{d ? "重播昨日" : "預覽今日天氣"}</Chip>}>
       <div class="stack">
@@ -82,12 +158,13 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
             ))}
           </div>
         )}
-        <EnergyMapView sites={st.sites} siteIndex={siteIdx} last={st.last} today={day} hourF={hourF} />
+        <EnergyMapView sites={st.sites} siteIndex={siteIdx} last={st.last} today={day} hourF={hourF} ev={st.ev?.id} down={shown ? isDown(st, shown, day) : false} onPick={setObj} />
+        {objPanel()}
         <div class="row">
           <Btn small kind="ghost" onClick={() => setPlaying(!playing)}>{playing ? "⏸ 暫停" : "▶ 播放"}</Btn>
           <input type="range" min="0" max="23.9" step="0.1" value={hourF} style="flex:1" aria-label="一天中的時間" onInput={(ev) => { setPlaying(false); setHourF(Number((ev.currentTarget as HTMLInputElement).value)); }} />
         </div>
-        <small class="dim">單一場址的詳細畫面：太陽能板依日照亮起、風機依風速轉動（颱風停機）、蓄電貨櫃燈號與電量、電線光點顏色＝當小時電價（綠＜均價、黃≈、紅＞）。紅色警示燈＝颱風或棄電。</small>
+        <small class="dim">單一場址的詳細畫面：太陽能板依日照亮起、風機依風速轉動（颱風停機）、蓄電貨櫃燈號與電量、電線光點顏色＝當小時電價（綠＜均價、黃≈、紅＞）。紅色警示燈＝颱風或棄電。點設備可以直接操作；待處理的事件會演在畫面上。</small>
       </div>
     </Card>
   );
@@ -208,6 +285,7 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
                     </Btn>
                   ))}
                 </div>
+                {bat && bat.mode !== "idle" && <DispatchPainter site={site} spot={view.spot} avg={view.avg} onSave={(c, d) => act("setDispatch", { site: site.id, chargeHours: c, dischargeHours: d }, c ? "已套用自訂時段" : "已改回自動")} />}
                 {bat && (
                   <div class="row">
                     <small class="dim">蓄電</small>

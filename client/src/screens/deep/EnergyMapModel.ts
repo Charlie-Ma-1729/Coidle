@@ -1,6 +1,7 @@
 // 電力場景的純計算（不碰 Pixi，可單元測試）：單一場址的版面（機組擺放、變電所、電塔電線、小鎮）、
 // 每小時各機組的出力比例、蓄電狀態、季節。只用「公開部分」（日期決定的天氣、場址倍率）重算機組出力，
 // 所以 client 不需要世界鹽；實際帳目以伺服器的日報為準。
+import type { UnitType } from "../../../../shared/src/game/deep/energyTypes";
 import { SITE_BY_ID, brandOf } from "../../../../shared/src/game/deep/energyPool";
 import { genHourly } from "../../../../shared/src/game/deep/energyPrice";
 import { BALANCE, type EnergyDay, type EnergySite, type GenType } from "../../../../shared/src/game/deep/energyTypes";
@@ -183,8 +184,8 @@ export function batteryDay(site: EnergySite, spot: number[]): BatteryHour[] {
   if (!bat || bat.mode === "idle") return new Array(24).fill(0).map(() => ({ soc: bat ? 0.2 : 0, mode: "idle" as const }));
   const k = Math.max(1, Math.round((bat.n * BALANCE.batCap * bat.soh) / (bat.n * BALANCE.batPower)));
   const order = spot.map((p, h) => ({ p, h })).sort((a, b) => a.p - b.p || a.h - b.h);
-  const ch = new Set(order.slice(0, k).map((x) => x.h));
-  const di = new Set(order.slice(-k).map((x) => x.h));
+  const ch = new Set(bat.chargeHours ?? order.slice(0, k).map((x) => x.h));
+  const di = new Set(bat.dischargeHours ?? order.slice(-k).map((x) => x.h));
   let soc = 0.05;
   const out: BatteryHour[] = [];
   for (let h = 0; h < 24; h++) {
@@ -231,3 +232,19 @@ export function wirePoints(w: Wire, steps = 12): Pt[] {
   }
   return pts;
 }
+
+
+export type SceneObject = UnitType;
+
+/** 點到場景上的哪一種設備（邏輯座標）；沒點到回 null。範圍對應各貼圖大小。 */
+export function hitObject(L: SiteLayout, x: number, y: number): SceneObject | null {
+  const near = (list: Pt[], l: number, r: number, up: number, down: number): boolean => list.some((p) => x >= p.x - l && x <= p.x + r && y >= p.y - up && y <= p.y + down);
+  if (near(L.containers, 0, 24, 0, 14)) return "battery";
+  if (near(L.turbines, 12, 12, 48, 2)) return "wind";
+  if (near(L.hydro, 20, 36, 24, 2)) return "hydro";
+  if (near(L.geo, 16, 26, 28, 8)) return "geo";
+  if (near(L.bio, 22, 22, 30, 2)) return "bio";
+  if (near(L.panels, 32, 32, 14, 2)) return "solar";
+  return null;
+}
+

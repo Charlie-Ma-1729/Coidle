@@ -221,6 +221,21 @@ export function setDispatch(e: EnergyDeep, args: Record<string, unknown>): Err {
     if (!Number.isFinite(r) || r < 0 || r > 100) return "保留比例無效";
     s.battery.reserve = Math.round(r);
   }
+  if (args.chargeHours !== undefined || args.dischargeHours !== undefined) {
+    if (!s.battery) return "這個場址還沒有蓄電";
+    if (args.chargeHours === null) {
+      delete s.battery.chargeHours;
+      delete s.battery.dischargeHours;
+    } else {
+      const hours = (x: unknown): number[] | null => (Array.isArray(x) && x.every((h) => Number.isInteger(h) && h >= 0 && h < 24) ? [...new Set(x as number[])].sort((a, b) => a - b) : null);
+      const c = hours(args.chargeHours);
+      const d = hours(args.dischargeHours);
+      if (!c || !d) return "時段無效";
+      if (c.some((h) => d.includes(h))) return "同一個小時不能又充又放";
+      s.battery.chargeHours = c;
+      s.battery.dischargeHours = d;
+    }
+  }
   if (args.curtailBelow !== undefined) {
     if (!s.battery) return "這個場址還沒有蓄電";
     const c = Number(args.curtailBelow);
@@ -373,8 +388,8 @@ function runSite(
   // 蓄電的充放時段（以日前價決定）
   const k = bat ? Math.max(1, Math.round(((bat.n * BALANCE.batCap * bat.soh) / (bat.n * BALANCE.batPower)))) : 0;
   const order = da.map((p, h) => ({ p, h })).sort((a, b) => a.p - b.p || a.h - b.h);
-  const chargeH = new Set(order.slice(0, k).map((x) => x.h));
-  const dischargeH = new Set(order.slice(-k).map((x) => x.h));
+  const chargeH = new Set(bat?.chargeHours ?? order.slice(0, k).map((x) => x.h));
+  const dischargeH = new Set(bat?.dischargeHours ?? order.slice(-k).map((x) => x.h));
   const capKwh = bat ? bat.n * BALANCE.batCap * bat.soh : 0;
   const power = bat ? bat.n * BALANCE.batPower : 0;
   const rte = bat ? Math.min(0.95, (brandOf(bat.brand)?.rte ?? 0.88) + techRte(e)) : 0.88;
@@ -422,7 +437,7 @@ function runSite(
     // 蓄電
     let battOut = 0;
     if (bat && bat.mode !== "idle") {
-      if (bat.mode === "arb" && chargeH.has(h) && spot[h]! <= bat.curtailBelow + 100) {
+      if (bat.mode === "arb" && chargeH.has(h) && (bat.chargeHours !== undefined || spot[h]! <= bat.curtailBelow + 100)) {
         const room = Math.max(0, capKwh - stored);
         const inKwh = Math.min(power, room / rte);
         if (inKwh > 0) {

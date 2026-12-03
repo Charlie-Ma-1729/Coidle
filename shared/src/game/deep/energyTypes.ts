@@ -34,6 +34,9 @@ export interface Battery {
   reserve: number;
   /** 套利時，價格低於此值才充（shift 模式也只吃低於此價的電） */
   curtailBelow: number;
+  /** 玩家自己設的充放電時段（0–23 點）；沒設＝依日前價自動挑 */
+  chargeHours?: number[];
+  dischargeHours?: number[];
 }
 
 /** 工程：30%／40%／30% 里程碑付款，錢不夠就停工（工期順延，不取消） */

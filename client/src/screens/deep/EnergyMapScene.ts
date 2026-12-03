@@ -39,7 +39,7 @@ import {
   wellTexture,
   wheelTexture,
 } from "./EnergyPixel";
-import { HORIZON, MAP_H, MAP_W, ROAD_Y, SUBST, YARD, batteryDay, layoutSite, priceTone, seasonOf, siteDayFracs, viewOf, wirePoints, type BatteryHour, type MapView, type SiteLayout } from "./EnergyMapModel";
+import { HORIZON, MAP_H, MAP_W, ROAD_Y, SUBST, YARD, batteryDay, hitObject, layoutSite, priceTone, type SceneObject, seasonOf, siteDayFracs, viewOf, wirePoints, type BatteryHour, type MapView, type SiteLayout } from "./EnergyMapModel";
 
 export interface MapInput {
   sites: EnergySite[];
@@ -49,6 +49,12 @@ export interface MapInput {
   today: number;
   /** 目前顯示的時刻（小時，0–24，可含小數） */
   hourF: number;
+  /** 待處理事件的 id（畫面上演出來） */
+  ev?: string;
+  /** 目前這個場址停機中 */
+  down?: boolean;
+  /** 點到設備時回呼 */
+  onPick?: (o: SceneObject) => void;
 }
 
 const rnd = (n: number): number => {
@@ -85,6 +91,7 @@ export class EnergyMapScene {
   private wiresG = new Graphics();
   private flowG = new Graphics();
   private weatherG = new Graphics();
+  private evG = new Graphics();
   private nightG = new Graphics();
   private glowL = new Container();
   private front = new Container();
@@ -152,6 +159,15 @@ export class EnergyMapScene {
     s.world.addChild(mask);
     s.world.mask = mask;
     app.stage.addChild(s.world);
+    s.world.addChild(s.evG);
+    app.canvas.style.cursor = "pointer";
+    app.canvas.addEventListener("pointerdown", (ev) => {
+      const box = app.canvas.getBoundingClientRect();
+      const x = ((ev.clientX - box.left) * (app.screen.width / box.width) - s.world.position.x) / s.world.scale.x;
+      const y = ((ev.clientY - box.top) * (app.screen.height / box.height) - s.world.position.y) / s.world.scale.y;
+      const o = hitObject(s.layout, x, y);
+      if (o) s.input.onPick?.(o);
+    });
     s.fit();
     app.ticker.add((tk) => s.tick(Math.min(tk.deltaMS / 1000, 0.1)));
     return s;
@@ -160,7 +176,7 @@ export class EnergyMapScene {
   setInput(i: MapInput): void {
     this.input = i;
     const site = i.sites[Math.min(i.siteIndex, i.sites.length - 1)];
-    const key = `${site?.id ?? "-"}:${i.last?.day ?? "-"}:${i.today}:${site ? site.units.map((u) => `${u.type}${u.n}`).join("") + (site.battery?.n ?? 0) + (site.battery?.mode ?? "") + site.builds.length : ""}`;
+    const key = `${site?.id ?? "-"}:${i.last?.day ?? "-"}:${i.today}:${site ? site.units.map((u) => `${u.type}${u.n}`).join("") + (site.battery?.n ?? 0) + (site.battery?.mode ?? "") + String(site.battery?.chargeHours ?? "") + "/" + String(site.battery?.dischargeHours ?? "") + site.builds.length : ""}`;
     if (key === this.key) return;
     this.key = key;
     this.site = site;
@@ -405,6 +421,7 @@ export class EnergyMapScene {
     this.animateParticles(dt);
     this.drawFlow(h);
     this.drawWeather(dt, w.kind);
+    this.drawEvent();
     // 夜色與光暈
     this.nightG.clear();
     this.nightG.rect(0, 0, MAP_W, MAP_H).fill({ color: tint.color, alpha: Math.min(0.62, tint.alpha + (w.kind === "storm" ? 0.1 : w.kind === "rain" ? 0.05 : 0)) });
@@ -600,6 +617,87 @@ export class EnergyMapScene {
       const x = s.x + (SUBST.x + 4 - s.x) * p;
       const y = s.y + 2 + (SUBST.y + 34 - s.y - 2) * p;
       g.rect(Math.round(x), Math.round(y), 1, 1).fill({ color: tone, alpha: 0.9 });
+    }
+  }
+
+  /** 事件與停機的畫面反應：看得到「出事了」，細節在事件卡 */
+  private drawEvent(): void {
+    const g = this.evG;
+    g.clear();
+    const t = this.t;
+    const L = this.layout;
+    const blink = Math.sin(t * 6) > 0;
+    const mark = (x: number, y: number, color: number): void => {
+      const yy = Math.round(y + Math.sin(t * 4 + x) * 2);
+      g.roundRect(x - 5, yy - 10, 11, 11, 2).fill(color);
+      g.rect(x, yy - 8, 1, 4).fill(0xffffff);
+      g.rect(x, yy - 3, 1, 2).fill(0xffffff);
+    };
+    const units = [...L.panels.slice(0, 4), ...L.turbines, ...L.hydro, ...L.geo, ...L.bio];
+    switch (this.input.ev) {
+      case "heat":
+        for (let i = 0; i < 18; i++) {
+          const y = YARD.y + YARD.h - ((t * 12 + i * 11) % YARD.h);
+          for (let k = 0; k < 8; k++) g.rect(Math.round(YARD.x + ((i * 53) % YARD.w) + Math.sin(k + t * 3) * 2), Math.round(y - k), 1, 1).fill({ color: 0xff9a5a, alpha: 0.5 });
+        }
+        break;
+      case "cold":
+        for (let i = 0; i < 70; i++) g.rect(Math.round((rnd(i) * MAP_W + Math.sin(t + i) * 6 + t * 5) % MAP_W), Math.round((rnd(i + 90) * MAP_H + t * 14) % MAP_H), 2, 2).fill({ color: 0xffffff, alpha: 0.85 });
+        break;
+      case "typhoon":
+        for (let i = 0; i < 14; i++) g.rect(Math.round((rnd(i + 7) * MAP_W + t * 140) % MAP_W), Math.round(30 + rnd(i + 17) * 120 + Math.sin(t * 9 + i) * 8), 3, 2).fill(i % 2 ? 0x7c5a3a : 0x4b7a3a);
+        for (let i = 0; i < 40; i++) g.rect(Math.round((rnd(i + 200) * MAP_W + t * 220) % MAP_W), Math.round((rnd(i + 300) * MAP_H + t * 160) % MAP_H), 6, 1).fill({ color: 0xcfe3ff, alpha: 0.5 });
+        break;
+      case "hail":
+        for (let i = 0; i < 40; i++) g.circle(Math.round(rnd(i) * MAP_W), Math.round((rnd(i + 50) * MAP_H + t * 190) % MAP_H), 1.5).fill(0xe8f4ff);
+        break;
+      case "inverter":
+        for (let i = 0; i < 10; i++) if (Math.sin(t * 11 + i * 3) > 0.3) g.rect(Math.round(SUBST.x + 6 + rnd(i + Math.floor(t * 8)) * 30), Math.round(SUBST.y + 4 + rnd(i * 3 + Math.floor(t * 8)) * 24), 2, 2).fill(0xfff36b);
+        mark(SUBST.x + 18, SUBST.y - 2, 0xe05a5a);
+        break;
+      case "blackout":
+        g.rect(0, 0, MAP_W, MAP_H).fill({ color: 0x000000, alpha: Math.sin(t * 7) > 0.2 ? 0.5 : 0.1 });
+        mark(SUBST.x + 18, SUBST.y - 2, 0xe05a5a);
+        break;
+      case "oppose":
+        for (let i = 0; i < 5; i++) {
+          const x = 40 + i * 14;
+          const y = ROAD_Y - 2 + Math.round(Math.sin(t * 5 + i));
+          g.rect(x, y - 6, 3, 6).fill(0x33415f);
+          g.rect(x, y - 9, 3, 3).fill(0xf2c9a0);
+          g.rect(x + 3, y - 16, 1, 12).fill(0x8a6a4a);
+          g.rect(x - 1, y - 20, 9, 6).fill(0xfff3d0);
+          g.rect(x + 1, y - 18, 5, 1).fill(0xc0392b);
+        }
+        break;
+      case "curtail":
+      case "gridreview":
+        mark(SUBST.x + 18, SUBST.y - 2, blink ? 0xf59e0b : 0xb45309);
+        for (const w of L.pylons) mark(w.x, w.y - 30, 0xf59e0b);
+        break;
+      case "fuel":
+        for (const p of L.bio) mark(p.x, p.y - 34, 0xe05a5a);
+        if (L.bio.length === 0) mark(YARD.x + YARD.w / 2, YARD.y + 10, 0xe05a5a);
+        break;
+      case "drought":
+        for (const p of [...L.hydro, ...L.geo]) mark(p.x + 10, p.y - 28, 0xb45309);
+        break;
+      case "fitcut":
+      case "fipcut":
+      case "credit":
+      case "green":
+      case "subsidy": {
+        // 公文／來訪：院區上方一封晃動的信
+        const x = YARD.x + YARD.w / 2;
+        const y = Math.round(YARD.y + 2 + Math.sin(t * 3) * 3);
+        g.rect(x - 11, y - 8, 22, 15).fill(this.input.ev === "green" || this.input.ev === "subsidy" ? 0x86efac : 0xfde68a);
+        g.moveTo(x - 11, y - 8).lineTo(x, y + 1).lineTo(x + 11, y - 8).stroke({ color: 0x6b5a2a, width: 1 });
+        break;
+      }
+    }
+    if (this.input.down) {
+      for (const p of units) mark(p.x, p.y - 20, 0x64748b);
+      for (let i = 0; i < 8; i++) g.rect(YARD.x + i * 12, YARD.y + YARD.h - 6, 6, 5).fill(i % 2 ? 0x1f2937 : 0xfbbf24);
     }
   }
 

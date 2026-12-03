@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { initEnergyDeep, siteApply, unitBuild, energyDaily, type EnergyEnv } from "../../../../shared/src/game/deep/energyCore";
-import { HORIZON, MAP_H, MAP_W, ROAD_Y, YARD, batteryDay, layoutSite, priceTone, seasonOf, siteDayFracs, wirePoints } from "./EnergyMapModel";
+import { hitObject, HORIZON, MAP_H, MAP_W, ROAD_Y, YARD, batteryDay, layoutSite, priceTone, seasonOf, siteDayFracs, wirePoints } from "./EnergyMapModel";
 
 const START = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
 const mkSite = (pool = "s_koga", type: "solar" | "wind" = "solar", n = 8) => {
@@ -73,3 +73,19 @@ describe("電力場景的純計算", () => {
     expect(pts[0]!.y).toBe(0);
   });
 });
+
+
+describe("場景點擊與自訂時段", () => {
+  it("點到貨櫃回 battery、點空地回 null", () => {
+    const L = layoutSite(undefined, 1);
+    L.containers.push({ x: 100, y: 100 });
+    expect(hitObject(L, 110, 105)).toBe("battery");
+    expect(hitObject(L, 5, 5)).toBeNull();
+  });
+  it("有自訂時段就照自訂的充放", () => {
+    const site = { battery: { n: 1, soh: 1, mode: "arb", chargeHours: [2], dischargeHours: [20] } } as never;
+    const day = batteryDay(site, new Array(24).fill(10));
+    expect(day.flatMap((h, i) => (h.mode === "idle" ? [] : [`${i}${h.mode}`]))).toEqual(["2charge", "20discharge"]);
+  });
+});
+
