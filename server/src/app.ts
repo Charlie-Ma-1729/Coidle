@@ -51,7 +51,8 @@ export function buildApp(opts: BuildOptions = {}) {
   const content = new ContentService(repo, config.ai, now);
   const audit = new AuditService(repo, now, opts.auditSink !== undefined ? opts.auditSink : process.env.VITEST ? null : (line) => console.log(line));
   setFlavorSource(content.flavorSource());
-  const app = Fastify({ logger: false, bodyLimit: 16 * 1024, trustProxy: config.production });
+  const app = Fastify({ logger: false, bodyLimit: 16 * 1024, trustProxy: config.production ? "loopback" : false });
+  // 只信任本機的 nginx：trustProxy: true 會採信用戶端自己填的 X-Forwarded-For，登入失敗次數限制就能繞過
 
   app.register(cookie);
   app.register(websocket);
@@ -72,7 +73,7 @@ export function buildApp(opts: BuildOptions = {}) {
 
   const metrics = new Metrics(repo, now, service);
   app.addHook("onResponse", async (req, reply) => {
-    if (req.url.startsWith("/api/")) metrics.request(reply.statusCode);
+    if (req.routeOptions.url?.startsWith("/api/")) metrics.request(reply.statusCode);
   });
   service.npcActor.onAction = () => metrics.npcAction();
   const deps = { config, repo, service, push, now, content, audit, metrics };

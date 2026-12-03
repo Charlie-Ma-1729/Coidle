@@ -980,7 +980,7 @@ export class MallService {
     return { mallId, inviteCode: code };
   }
 
-  // ── 集團本部：事業與集團庫放在一份不對外的資料裡，沿用商場的時鐘、存檔、指令（docs/group-holding-plan.md 第 3 期）
+  // ── 集團本部：事業與集團庫放在一份不對外的資料裡，沿用商場的時鐘、存檔、指令（docs/group-holding.md）
   private createHq(groupId: number, name: string, founderId: number): void {
     const seed = randomInt(1, 2 ** 31);
     const nowMs = this.now();

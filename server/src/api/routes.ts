@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { NPC_STATION, SITE_FEATURE, SITE_ZONES, zoneOfSite, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
+import { NPC_STATION, SITE_FEATURE, SITE_ZONES, zoneOfSite, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, unsafeInput,type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
 import type { ContentService, ContentKind } from "../ai/service";
 import { hashPassword, hashToken, newInviteCode, newSessionToken, verifyPassword } from "../auth/password";
 import type { Config } from "../config";
@@ -71,9 +71,15 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     req.auditNote = { action, target, detail };
   };
 
+  // 所有請求的內容與路徑參數先過同一道檢查（見 shared/src/game/inputGuard.ts）
+  app.addHook("preValidation", async (req) => {
+    if (unsafeInput(req.params) || unsafeInput(req.query) || unsafeInput(req.body)) throw new ServiceError(400, "請求內容格式不正確");
+  });
+
   // ── 所有 /api/admin/*：只有 Overseer 能用，每個非讀取的操作都留下稽核紀錄
   app.addHook("preHandler", async (req) => {
-    if (!req.url.startsWith("/api/admin/")) return;
+    // 要看「比對到的路由」：req.url 是原始字串，路由器會解開百分比編碼（/api/%61dmin/… 也會進到管理路由）
+    if (!req.routeOptions.url?.startsWith("/api/admin/")) return;
     try {
       req.actor = requireOverseer(req, repo, now());
     } catch (e) {
@@ -758,12 +764,31 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return { ...service.world.view(), events: service.nearby.publicActive() };
   });
 
+  /** 跨商場操作也要遵守集團內授權（permGate 只管遊戲指令）。沒被授權的成員維持現狀。見 docs/delegation.md */
+  const assertDelegated = (mallId: number, userId: number, route: string) => {
+    const perm = service.permLevels(mallId, userId);
+    if (!perm) return;
+    const deny = () => {
+      throw new ServiceError(403, "你的授權不能做這個操作，請掌權者處理或提升授權");
+    };
+    // 改變規模與方向（合資、事業買賣、事業往來合約）只有掌權者
+    if (/\/world\/(jv|sales|deals|rail-lines|guild)/.test(route)) deny();
+    if (route.endsWith("/trade/funds")) {
+      if (perm.fin !== "decide") deny();
+    } else if (/\/(compete|scout|joint)$/.test(route)) {
+      if (perm.ops !== "decide") deny(); // 直接花錢、沒有走核決額度的營運操作
+    } else if (/\/world\/(alliance|trade)/.test(route)) {
+      if (perm.ops === "view" || perm.ops === "none") deny();
+    }
+  };
+
   // ── 聯名協議（跨商場合作）：只有該商場的成員能操作
   const memberOf = (req: Parameters<typeof requireUser>[0], params: unknown, write = true) => {
     const mallId = mallIdOf(params);
     const { user } = write ? requireOperator(req, mallId) : requireReader(req, mallId);
     if (write) service.assertInWorld(mallId);
-    if (write && /\/world\/(alliance|attack|scout|trade)/.test(req.url)) service.assertNotHq(mallId);
+    if (write && req.method !== "GET") assertDelegated(mallId, user.id, req.routeOptions.url ?? "");
+    if (write && /\/world\/(alliance|attack|scout|trade)/.test(req.routeOptions.url ?? "")) service.assertNotHq(mallId);
     return { user, mallId };
   };
   app.get("/api/malls/:id/world/alliances", async (req) => {

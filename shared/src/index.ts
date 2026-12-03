@@ -3,6 +3,7 @@ export * from "./game/data";
 export * from "./game/economy";
 export * from "./game/roles";
 export * from "./game/commands";
+export * from "./game/inputGuard";
 export * from "./game/time";
 export * from "./game/notify";
 export * from "./game/hours";

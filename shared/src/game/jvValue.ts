@@ -1,6 +1,7 @@
 // 合資事業與事業出售的「設施以外的價值」：藝人名冊、食品品牌、藥妝研發成品、科技會員。
 // 清算與出售都要算進去，否則經營者可以把現金換成這些東西再解散／出售，少付夥伴（見 docs/venture-jv.md）。純函式、決定性。
 import { vScale } from "./economy";
+import { ESTATE, buildCostOf, lotCostOf, type EstateLot } from "./estate";
 import { APPRAISAL_RATE, askOf, type TalentDeep } from "./deep/talentRules";
 import { qualityMult, type FoodDeep } from "./deep/foodRules";
 import type { CardState } from "./deep/financeCard";
@@ -18,6 +19,26 @@ export const JV_DEEP = {
   drugProduct: 8_000_000,
   techUser: 300,
 } as const;
+
+/**
+ * 設施清算價值（撤退、合資解散、出售、估值共用）。不動產要照每塊地實際的縣價與工程款算，
+ * 用規格單價會讓便宜縣份「買進、撤退」套利。
+ */
+export function ventureAssetValue(key: string, v: GState): number {
+  const spec = specOfKey(key);
+  if (!spec) return 0;
+  const lots = spec.kind === "estate" ? (v.deep?.estate as { lots?: EstateLot[] } | undefined)?.lots : undefined;
+  if (!lots) return jvAssetValue(spec.assets, v.assets ?? {});
+  const back = (id: string): number => spec.assets.find((a) => a.id === id)?.refund ?? 0;
+  return Math.round(
+    lots.reduce((n, l) => {
+      let x = lotCostOf(l.district, l.pref) * ESTATE.landSale;
+      if (l.building) x += buildCostOf(l.building, l.pref) * back(l.building === "housing" ? "housing" : "offices");
+      if (l.build) x += buildCostOf(l.build.kind, l.pref) * ESTATE.cancelRefund;
+      return n + x;
+    }, 0),
+  );
+}
 
 /** 事業除了設施以外的價值（真實円）。沒有這類資產的種類回傳 0；資料缺欄位一律當 0（舊存檔安全） */
 export function jvDeepValue(kind: string, v: GState): number {
@@ -49,8 +70,7 @@ export function jvDeepValue(kind: string, v: GState): number {
  * 金融業再加放出去的款、扣掉未兌換點數與系統墊付（都是欠人的錢）。合資事業只算自己的那一份。
  */
 export function ventureBookValue(v: GState, key: string): number {
-  const spec = specOfKey(key);
-  let n = (v.cash ?? 0) + (spec ? jvAssetValue(spec.assets, v.assets ?? {}) : 0) + jvDeepValue(key, v);
+  let n = (v.cash ?? 0) + ventureAssetValue(key, v) + jvDeepValue(key, v);
   const fin = (v.deep as { finance?: { card?: CardState; ins?: InsDeep; lend?: LendDeep } } | undefined)?.finance;
   if (fin) n += (fin.lend ? lendOutstanding(fin.lend) : 0) - (fin.card?.liab ?? 0) - (fin.ins?.advance ?? 0);
   return Math.round(n * (1 - (v.jv?.share ?? 0)));

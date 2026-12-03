@@ -49,6 +49,7 @@ import {
   type MallState,
   type RestockRule,
   type Shop,
+  unsafeInput,
 } from "@coidle/shared";
 import { counterFacilityOffer, resolveFacilityRenewal, acceptFacilityOffer, declineFacilityOffer, endFacilityLease, maintainFacility, setFacilityOps, startFacilityBuild } from "./facilities";
 import { resolveChoice, resolveSupplierSwitched } from "./events";
@@ -109,6 +110,19 @@ function mergeRestock(cur: RestockRule, r: Partial<RestockRule>): RestockRule | 
  * 回傳新的狀態（不修改傳入的物件）。
  */
 export function applyCommand(state: MallState, cmd: Command, actor?: Actor): CommandResult {
+  // 指令來自玩家：原型鏈鍵名與非有限數字一律拒收；型別亂給造成的例外也當成格式錯誤（狀態是複本，丟掉即可）
+  const invalid: CommandResult = { ok: false, error: "指令格式不正確" };
+  if (unsafeInput(cmd)) return invalid;
+  try {
+    return runValidated(state, cmd, actor);
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e;
+    console.warn("指令格式錯誤", cmd.type, e.message);
+    return invalid;
+  }
+}
+
+function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandResult {
   const s = structuredClone(state);
   const err = (error: string): CommandResult => ({ ok: false, error });
   const findShop = (id: string) => s.shops.find((x) => x.id === id);

@@ -69,7 +69,7 @@ describe("deep venture foundation", () => {
     expect(fails(s, { type: "ventureAct", kind: "hotel", action: "ping", args: { bad: true } })).toBe("壞參數");
     apply(s, { type: "ventureAct", kind: "hotel", action: "ping", args: [] as never });
     expect(calls.at(-1)!.args).toEqual({});
-    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "constructor" })).toMatch(/沒有這個動作/);
+    expect(fails(s, { type: "ventureAct", kind: "hotel", action: "constructor" })).toMatch(/指令格式不正確/);
   });
 
   it("a registered action without a server handler is refused cleanly", () => {

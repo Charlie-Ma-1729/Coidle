@@ -1,5 +1,5 @@
 // 集團層決策工具（P6）：每期業績考核 → 連續未達標要「改善計畫」或「撤退」；集團品牌的增減。規則在 shared/src/game/groupReview.ts。
-import { ALL_VENTURE_BY_KIND, REVIEW, brandOf, clampBrand, groupMode, jvAssetValue, planFee, reviewResult, specOfKey, type GState, type MallState } from "@coidle/shared";
+import { ALL_VENTURE_BY_KIND, REVIEW, brandOf, clampBrand, groupMode, planFee, reviewResult, specOfKey, ventureAssetValue, type GState, type MallState } from "@coidle/shared";
 import { addLog } from "./state";
 import { pay } from "./wallet";
 
@@ -93,7 +93,7 @@ export function withdrawVenture(s: MallState, key: string): Err {
   if (Object.values(s.group.tj?.bids ?? {}).some((b) => key in b.shares)) return "這個事業還在共同企業體的投標裡，不能撤退";
   if (v.cmIn?.deals.length) return "這個事業還有承包中的委託，不能撤退（先在「集團間往來」卡結束委託）";
   if (Object.keys((v.deep?.finance as { lend?: { loans?: object } } | undefined)?.lend?.loans ?? {}).length > 0) return "還有放款沒收回（借款人還沒還清），不能撤退";
-  const refund = jvAssetValue(spec.assets, v.assets);
+  const refund = ventureAssetValue(key, v);
   const cash = v.cash ?? 0;
   const total = Math.round(refund + cash);
   const name = nameOf(v, key);

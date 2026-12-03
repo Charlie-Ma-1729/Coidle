@@ -333,8 +333,8 @@ export const ESTATE_SPEC: VentureSpec = {
   minLevel: ESTATE.minLevel,
   assets: [
     { id: "lots", name: "土地", icon: "🟫", unit: "塊", cost: 10_000_000, refund: 0.9, max: lotsMax, hint: `駅前 ¥${vScale(16)}M／住宅街 ¥${vScale(10)}M／郊外 ¥${vScale(6)}M（基準價，依縣調整：東京約 ×1.9、郊縣 ×0.6）；賣地依該縣地價指數，持有要繳稅` },
-    { id: "housing", name: "住宅大樓", icon: "🏢", unit: "棟", cost: ESTATE.buildings.housing.cost, refund: 0.6, max: lotsMax, hint: "工期 40 遊戲日；40 戶，春天最搶手" },
-    { id: "offices", name: "商辦大樓", icon: "🏬", unit: "棟", cost: ESTATE.buildings.office.cost, refund: 0.6, max: lotsMax, hint: "工期 55 遊戲日；14 層，駅前需求最強、郊外很難租" },
+    { id: "housing", name: "住宅大樓", icon: "🏢", unit: "棟", cost: 25_000_000, refund: 0.6, max: lotsMax, hint: "工期 40 遊戲日；40 戶，春天最搶手" },
+    { id: "offices", name: "商辦大樓", icon: "🏬", unit: "棟", cost: 35_000_000, refund: 0.6, max: lotsMax, hint: "工期 55 遊戲日；14 層，駅前需求最強、郊外很難租" },
   ],
   prices: [{ id: "rent", label: "賃料倍率", hint: `租金越高入居率越低，×${ESTATE.rentCap} 以上沒有增益；入居率到 98% 就滿了` }],
   lines: [

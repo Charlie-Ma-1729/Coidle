@@ -6,7 +6,7 @@ import {
   SALE,
   SPECS,
   groupMode,
-  jvAssetValue,
+  ventureAssetValue,
   jvDeepValue,
   nextInstanceKey,
   salePriceRange,
@@ -35,7 +35,7 @@ export function valueOfVenture(v: GState, key: string): number {
   const spec = specOfKey(key);
   const last = v.hist.slice(-30);
   const avg = last.length === 0 ? 0 : last.reduce((a, r) => a + r.revenue - r.cost, 0) / last.length;
-  return ventureValue((spec ? jvAssetValue(spec.assets, v.assets) : 0) + jvDeepValue(key, v), avg);
+  return ventureValue(ventureAssetValue(key, v) + jvDeepValue(key, v), avg);
 }
 
 /** 能不能賣：回傳不能的理由，null＝可以 */
