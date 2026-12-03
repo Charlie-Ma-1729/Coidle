@@ -10,6 +10,7 @@ import { HOTEL_COMPANIES } from "./companies/hotel";
 import { LOGISTICS_COMPANIES } from "./companies/logistics";
 import { TECH_COMPANIES } from "./companies/tech";
 import { FOOD_COMPANIES } from "./companies/food";
+import { PHARMA_COMPANIES } from "./companies/pharma";
 
 /** 命名空間：g 上市集團、m NPC 商場、sup 供應商、co 新增的虛構企業、pol 虛構政黨與候選人（之後） */
 export type EntityKind = "group" | "mall" | "supplier" | "company" | "party";
@@ -127,7 +128,7 @@ const supplierEntities = (): WorldEntity[] =>
  * 新增的虛構企業（co:）：各事業計畫的內容池落地時（R1）把登記項加在這裡。
  * 規則：至少一條 kin 連到現有登記項、名稱全世界唯一（見 validateRegistry）。
  */
-export const COMPANY_ENTITIES: WorldEntity[] = [...LOGISTICS_COMPANIES, ...ADS_COMPANIES, ...HOTEL_COMPANIES, ...ENERGY_COMPANIES, ...TECH_COMPANIES, ...FOOD_COMPANIES];
+export const COMPANY_ENTITIES: WorldEntity[] = [...LOGISTICS_COMPANIES, ...ADS_COMPANIES, ...HOTEL_COMPANIES, ...ENERGY_COMPANIES, ...TECH_COMPANIES, ...FOOD_COMPANIES, ...PHARMA_COMPANIES];
 
 export const WORLD_ENTITIES: WorldEntity[] = [...groupEntities(), ...mallEntities(), ...supplierEntities(), ...COMPANY_ENTITIES];
 const BY_ID = new Map(WORLD_ENTITIES.map((e) => [e.id, e]));

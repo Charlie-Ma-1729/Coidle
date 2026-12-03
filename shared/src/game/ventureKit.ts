@@ -77,6 +77,10 @@ export interface GCtx {
   railEstateLift?: number;
   /** 同集團不動產各縣完工大樓帶給飯店的商務客加成（飯店用；見 estateHotelByPref） */
   hotelEstate?: Partial<Record<string, { buildings: number; lift: number }>>;
+  /** 同集團物流有冷藏倉庫（藥妝用） */
+  coldChain?: boolean;
+  /** 同集團金融業有開保險公司（藥妝診所用） */
+  medIns?: boolean;
   /** 商場裡賣周邊／夾娃娃機的店數（藝人經紀的周邊授權加成用；其他事業不給） */
   merchShops?: number;
 }

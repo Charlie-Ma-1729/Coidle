@@ -140,7 +140,7 @@ export class PharmaStage {
       if (sl.kind === "store") this.drawStore(g, sl, ox, inp, night, day);
       else if (sl.kind === "clinic") this.drawClinic(g, sl, ox, inp, night, day);
       else if (sl.kind === "lab") this.drawLab(g, sl, ox, inp, night, day);
-      else this.drawDepot(g, sl, ox, night, day, dt);
+      else this.drawDepot(g, sl, ox, night, day, dt, inp.cold);
     }
     if (lay.slots.length === 0) {
       // 還沒開店：空地加出租牌
@@ -247,6 +247,11 @@ export class PharmaStage {
       g.rect(x, top + 18, w, 32).fill(0xe0b44a, 0.35);
       for (let i = 0; i < w; i += 6) g.rect(x + i, top + 18, 3, 32).fill(0x1a1a1a, 0.25);
     }
+    if (inp.ins) {
+      // 保險看板：屋頂的藍傘
+      g.moveTo(x + 2, top - 7).quadraticCurveTo(x + 9, top - 19, x + 16, top - 7).fill(0x4f8fe0);
+      g.rect(x + 8.5, top - 8, 1, 6).fill(0xdfe8f2);
+    }
     if (inp.overflow) g.circle(x + w - 5, top - 4, 3).fill(Math.floor(this.t * 3) % 2 === 0 ? 0xff4b4b : 0x4a1a1a);
   }
 
@@ -280,7 +285,7 @@ export class PharmaStage {
     if (inp.recalling) g.circle(x + 6, top - 12, 3).fill(Math.floor(this.t * 3) % 2 === 0 ? 0xff4b4b : 0x4a1a1a);
   }
 
-  private drawDepot(g: Graphics, sl: Slot, ox: number, night: boolean, day: number, dt: number): void {
+  private drawDepot(g: Graphics, sl: Slot, ox: number, night: boolean, day: number, dt: number, cold: boolean): void {
     const x = ox + sl.x;
     const w = DEPOT_W;
     const top = GROUND_Y - 30;
@@ -305,7 +310,12 @@ export class PharmaStage {
       }
     }
     const ty = GROUND_Y + 12;
-    g.rect(tr.x, ty - 9, 20, 9).fill(0xf2f2f2);
+    g.rect(tr.x, ty - 9, 20, 9).fill(cold ? 0x7fc8f0 : 0xf2f2f2);
+    if (cold) {
+      // 冷藏車：車頂冷凍機與冷氣
+      g.rect(tr.x + 13, ty - 12, 7, 3).fill(0xdfe8f2);
+      for (let i = 0; i < 3; i++) g.circle(tr.x - 3 - i * 4, ty - 4 + Math.sin(this.t * 4 + i) * 2, 1.5).fill({ color: 0xcfefff, alpha: 0.8 - i * 0.2 });
+    }
     g.rect(tr.x + 20, ty - 6, 7, 6).fill(0x2f9e63);
     g.rect(tr.x + 22, ty - 5, 4, 2).fill(0xbfe3f5);
     g.rect(tr.x + 6, ty - 6, 3, 1).fill(0x2f9e63);

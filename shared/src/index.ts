@@ -81,6 +81,7 @@ export * from "./game/deep/logisticsCover";
 export * from "./game/deep/talentRules";
 export * from "./game/deep/talentSpec";
 export * from "./game/deep/pharmaRules";
+export * from "./game/deep/pharmaCopy";
 export * from "./game/deep/pharmaRnd";
 export * from "./game/deep/pharmaSpec";
 export * from "./game/deep/financeRules";

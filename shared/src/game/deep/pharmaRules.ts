@@ -128,6 +128,8 @@ export interface PharmaDeep {
   supply?: 0 | 1 | 2;
   supplySaved?: number;
   clinical?: number;
+  /** 昨日生效中的集團協同（畫面讀） */
+  syn?: { cold: boolean; ins: boolean };
   /** 這 30 天的立項候選（題目 id）與所屬的視窗編號（伺服器依世界種子產生；畫面讀它） */
   offers?: string[];
   offerWin?: number;
@@ -222,6 +224,8 @@ export const repMult = (rep: number): number => 0.85 + 0.3 * (Math.min(100, Math
 export const linkMult = (n: number): number => 1 + Math.min(PH.linkCap, PH.linkPer * Math.max(0, n));
 export const capOf = (v: GState, id: CatId): number => Math.round(storesOf(v) * CATS[id].shelf * (1 + PH.depotCap * Math.min(PH.depotMaxEffect, depotsOf(v))));
 export const spoilOf = (v: GState, id: CatId): number => CATS[id].spoil * (1 - PH.depotSpoil * Math.min(PH.depotMaxEffect, depotsOf(v)) * 0.5);
+/** 集團內協同（沒有金流）：物流有冷藏倉庫→藥品（感冒、花粉症）耗損 −30%；金融業有開保險公司→診所病人 +4% */
+export const PHARMA_SYN = { coldSpoil: 0.3, medInsPatients: 0.04 } as const;
 
 /** 品類的訊號倍率（flu/pollen 是「今天實際發生」的值） */
 export function catSignal(id: CatId, sig: { flu: number; pollen: number; day: number }): number {
@@ -300,7 +304,7 @@ export function pharmaDay(v: GState, c: GCtx): PharmaDayOut {
 
   // 診所：病人需求與接診（醫師不夠就擋掉，口碑扣分）
   const docs = doctorsTotal(v);
-  const patientDemand = clinics > 0 && licenseOk(d) ? clinics * clinicDemand(flu, pollen) * repMult(d.rep ?? 50) * linkMult(d.link ?? 0) : 0;
+  const patientDemand = clinics > 0 && licenseOk(d) ? clinics * clinicDemand(flu, pollen) * repMult(d.rep ?? 50) * linkMult(d.link ?? 0) * (c.medIns ? 1 + PHARMA_SYN.medInsPatients : 1) : 0;
   const patients = Math.min(patientDemand, docs * PH.doctorCap);
   const turned = Math.max(0, patientDemand - patients);
 
@@ -335,7 +339,8 @@ export function pharmaDay(v: GState, c: GCtx): PharmaDayOut {
     // 耗損與補貨（隔夜到貨）：目標＝備貨天數 × 需求的移動平均，不超過貨架容量
     const prior = (avg[id] ?? 0) > 0 ? avg[id]! : stores * cat.base;
     avg[id] = stores === 0 ? 0 : prior * (1 - PH.emaAlpha) + dem * PH.emaAlpha;
-    const left = (have - sell) * (1 - spoilOf(v, id));
+    const cold = c.coldChain && (id === "cold" || id === "allergy");
+    const left = (have - sell) * (1 - spoilOf(v, id) * (cold ? 1 - PHARMA_SYN.coldSpoil : 1));
     spoilCost += (have - sell - left) * cat.price * cat.costRatio;
     const target = Math.min(capOf(v, id), Math.round(coverOf(d, id) * (avg[id] ?? 0)));
     const order = Math.max(0, target - left);
@@ -367,6 +372,7 @@ export function pharmaDay(v: GState, c: GCtx): PharmaDayOut {
   const rep = d.rep ?? 50;
   d.rep = Math.max(0, rep + Math.max(-PH.repStep, Math.min(PH.repStep, target - rep)) - (rd?.repHit ?? 0));
   d.sold = sold;
+  d.syn = { cold: !!c.coldChain, ins: !!c.medIns };
   d.lost = lost;
   d.spoilt = Math.round(vScale(spoilCost));
   d.patients = patients;

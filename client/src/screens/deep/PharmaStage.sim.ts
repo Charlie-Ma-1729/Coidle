@@ -44,6 +44,9 @@ export interface StageInput {
   license: "none" | "pending" | "ok";
   /** 有待處理的事件 */
   event: boolean;
+  /** 集團協同：冷藏配送車、診所的保險看板 */
+  cold: boolean;
+  ins: boolean;
 }
 
 export function snapshotOf(v: GState, ctx: { day: number; minute: number; weather: WeatherKind }, eventPending: boolean): StageInput {
@@ -75,6 +78,8 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
     rep: d.rep ?? 50,
     license: licenseOk(d) ? "ok" : d.lic?.state === "pending" ? "pending" : "none",
     event: eventPending,
+    cold: !!d.syn?.cold,
+    ins: !!d.syn?.ins,
   };
 }
 

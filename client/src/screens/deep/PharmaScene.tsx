@@ -1,6 +1,6 @@
 // 藥妝・醫療（pharma）的專屬畫面：商店街動態場景＋流感／花粉訊號＋設施與診所許可＋備貨與會員點數。
 // 規則見 shared/src/game/deep/pharmaRules.ts；設計見 docs/venture-pharma.md。
-import { CATS, CAT_IDS, PH, RND, SPECS, TOPIC_BY_ID, assistOf, calendarDay, deviceFeeMult, inPatent, labsOf, lifeMult, phaseCost, phaseName, phaseP, phasesOf, rndOf, capOf, clinicsOf, coverOf, dayOfTick, dayWeather, depotsOf, doctorsTotal, licenseOk, pharmaOf, storesOf, timeInfo, zoneName, type PharmaAssetId } from "@coidle/shared";
+import { CATS, CAT_IDS, PH, PHARMA_SYN, pharmaNews, RND, SPECS, TOPIC_BY_ID, assistOf, calendarDay, deviceFeeMult, inPatent, labsOf, lifeMult, phaseCost, phaseName, phaseP, phasesOf, rndOf, capOf, clinicsOf, coverOf, dayOfTick, dayWeather, depotsOf, doctorsTotal, licenseOk, pharmaOf, storesOf, timeInfo, zoneName, type PharmaAssetId } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -40,6 +40,10 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
       <Card title="💊 商店街實景" right={<Chip tone={rep >= 60 ? "green" : rep >= 40 ? "amber" : "red"}>{`口碑 ${rep}（${zoneName(d.zone)}）`}</Chip>}>
         <div class="stack">
           <PharmaStageView input={input} />
+          <p class="small">📰 {pharmaNews(today, { flu: input.flu, pollen: input.pollen, recalling: input.recalling }).text}</p>
+          <p class="small dim">
+            集團協同：{d.syn?.cold ? `物流冷藏配送中，感冒藥與花粉症藥耗損 −${PHARMA_SYN.coldSpoil * 100}%` : "物流事業有冷藏倉庫時，藥品耗損會變少"}；{d.syn?.ins ? `保險公司合作中，診所病人 +${PHARMA_SYN.medInsPatients * 100}%` : "金融業開了保險公司時，診所病人會變多"}。
+          </p>
           <p class="small dim">
             綠十字的藥妝店櫥窗有四排貨架（藍＝感冒藥、黃＝花粉症藥、粉＝化粧品、綠＝日用品），貨越少架子越空；診所門口排著候診的人，爆滿時紅燈會閃；貨車定時送貨到配送倉。街上戴口罩、打噴嚏的人多＝流感在流行，空中飄黃色粉點＝花粉飛散。右上是最近 14 天已發生的流感（藍）與花粉（黃）。
           </p>
