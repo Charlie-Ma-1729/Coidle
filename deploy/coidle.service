@@ -36,7 +36,8 @@ ProtectKernelTunables=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true
 LockPersonality=true
-MemoryMax=1G
+# 啟動前的前端打包也算在這個上限裡（1G 會被 OOM 殺掉）
+MemoryMax=2G
 
 [Install]
 WantedBy=multi-user.target
