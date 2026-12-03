@@ -56,8 +56,8 @@ export const PRESENCE_WINDOW_MS = 15 * 60_000;
 export const UTILITIES_PER_DAY = ECON.utilitiesPerDay;
 export const CLEANING_COST_PER_DAY = ECON.cleaningPerDay;
 export const MAINTENANCE_COST_PER_DAY = ECON.maintenancePerDay;
-export const CLEANING_RESTORE_PER_TICK = [0.01, 0.06, 0.12] as const;
-export const MAINTENANCE_RESTORE_PER_TICK = [0, 0.05, 0.1] as const;
+export const CLEANING_RESTORE_PER_TICK = [0.01, 0.085, 0.12] as const;
+export const MAINTENANCE_RESTORE_PER_TICK = [0, 0.07, 0.1] as const;
 export const SUPPLY_LEAD_TICKS = 36;
 export const SUPPLY_LOT = 50;
 /** 舊常數（升級費改依業態算，見 upgradeBaseOf）；保留給沒有業態資料的舊呼叫 */

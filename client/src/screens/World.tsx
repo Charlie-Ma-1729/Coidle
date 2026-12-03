@@ -21,6 +21,7 @@ function valueText(e: DirectoryEntry, board: BoardId): string {
 function TradePanel({ entry, onDone }: { entry: DirectoryEntry; onDone: () => void }) {
   const s = state.value!;
   const lim = tradeLimits(s.level);
+  const transit = affiliateShipping(s.site && entry.station ? stationKm(s.site.station, entry.station) : undefined, 0);
   const [amount, setAmount] = useState(String(Math.min(100_000, lim.fundsPerTx)));
   const stocked = s.shops.filter((x) => x.mode === "direct" && !x.tenant && categoryHasStock(CATEGORY_BY_ID[x.category]!) && x.stock >= TRADE_MIN_GOODS * 2);
   const [shopId, setShopId] = useState(stocked[0]?.id ?? "");
@@ -45,6 +46,7 @@ function TradePanel({ entry, onDone }: { entry: DirectoryEntry; onDone: () => vo
       {entry.stockouts > 0 && <p class="small">⚠️ 對方有 <b>{entry.stockouts}</b> 間店缺貨中{entry.stockoutCats?.length ? <>（缺：<b>{entry.stockoutCats.join("、")}</b>）</> : ""}，調貨給他們能解燃眉之急。</p>}
       <p class="small dim">
         轉出的量對方只會收到 {Math.round((1 - TRADE_FEE) * 100)}%。單筆最多 {moneyShort(lim.fundsPerTx)}、每天最多 {moneyShort(lim.fundsPerDay)}；調貨最多轉出庫存的一半（{TRADE_MIN_GOODS}–{TRADE_MAX_GOODS} 份）。
+        {entry.key.startsWith("m:") && ` 貨要在途 ${transit.gameHours} 遊戲小時（約 ${Math.round((transit.gameHours * 60) / TIME_SCALE)} 分鐘）才到。`}
       </p>
       <div class="row">
         <input type="number" min={TRADE_MIN_FUNDS} step={10_000} value={amount} onInput={(e) => setAmount((e.target as HTMLInputElement).value)} style={{ width: "110px" }} />

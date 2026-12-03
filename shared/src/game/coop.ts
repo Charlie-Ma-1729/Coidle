@@ -108,7 +108,7 @@ export function afterFee(n: number, freight = 1): number {
   return Math.floor(n * (1 - TRADE_FEE * freight));
 }
 
-// ───────── 關係企業調貨：付運費、有冷卻、依距離在途 ─────────
+// ───────── 調貨：依距離在途（所有真人商場之間）；關係企業另外付運費、有冷卻 ─────────
 export const AFFIL_SHIP = {
   /** 送出方每座商場兩次調貨之間的間隔（真實時間，2 遊戲日） */
   cooldownMs: 8 * 3_600_000,

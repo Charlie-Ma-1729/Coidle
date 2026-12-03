@@ -171,9 +171,19 @@ export class TradeService {
     if (rescue) this.repo.addTrade(t, fromMall, to, "rescue", 1);
     this.repo.addTrade(t, fromMall, to, "goods", qty, `${shop.category} 收到 ${received}`);
     if (to < 0) return { sent: qty, received, rescue };
-    this.repo.addMail(to, "goods", { category: shop.category, qty: received, from: this.nameOf(fromMall) }, t, t, this.repo.serverTick(t));
-    this.host.deliver(to);
-    return { sent: qty, received, rescue };
+    const arrivesAt = this.arrival(fromMall, targetKey, t);
+    this.repo.addMail(to, "goods", { category: shop.category, qty: received, from: this.nameOf(fromMall) }, t, arrivesAt, this.repo.serverTick(arrivesAt));
+    return { sent: qty, received, rescue, arrivesAt };
+  }
+
+  /** 貨物到貨的真實時間：和關係企業調貨用同一套距離公式 */
+  private arrival(fromMall: number, targetKey: string, t: number): number {
+    return t + (affiliateShipping(this.kmBetween(fromMall, targetKey), 0).gameHours * 3_600_000) / TIME_SCALE;
+  }
+  private kmBetween(fromMall: number, targetKey: string): number | undefined {
+    const a = stationOfKey(this.repo, `m:${fromMall}`);
+    const b = stationOfKey(this.repo, targetKey);
+    return a && b ? stationKm(a.id, b.id) : undefined;
   }
 
   /** 關係企業調貨：送出方付運費（離開遊戲）、全量送達但要依距離在途；每座商場有冷卻，不算缺貨救援、不進貿易額度 */
@@ -185,9 +195,7 @@ export class TradeService {
     const me = this.host.peek(fromMall);
     const shop = me.shops.find((x) => x.id === shopId)!;
     const cat = CATEGORY_BY_ID[shop.category]!;
-    const a = stationOfKey(this.repo, `m:${fromMall}`);
-    const b = stationOfKey(this.repo, targetKey);
-    const { fee, gameHours } = affiliateShipping(a && b ? stationKm(a.id, b.id) : undefined, qty * cat.refPrice * cat.costRatio);
+    const { fee } = affiliateShipping(this.kmBetween(fromMall, targetKey), qty * cat.refPrice * cat.costRatio);
     if (me.funds - fee < TRADE_KEEP_FUNDS) throw new ServiceError(400, `運費 ¥${fee.toLocaleString("en-US")}，付完後至少要留 ¥${TRADE_KEEP_FUNDS.toLocaleString("en-US")}`);
     this.host.mutate(fromMall, (s) => {
       const sh = s.shops.find((x) => x.id === shopId);
@@ -197,7 +205,7 @@ export class TradeService {
       s.funds -= fee;
       s.today.purchases += fee;
     });
-    const arrivesAt = t + (gameHours * 3_600_000) / TIME_SCALE;
+    const arrivesAt = this.arrival(fromMall, targetKey, t);
     this.repo.addTrade(t, fromMall, to, "goods_affil", qty, `${shop.category} 運費 ${fee}`);
     this.repo.addMail(to, "goods", { category: shop.category, qty, from: this.nameOf(fromMall) }, t, arrivesAt, this.repo.serverTick(arrivesAt));
     return { sent: qty, received: qty, rescue: false, fee, arrivesAt };

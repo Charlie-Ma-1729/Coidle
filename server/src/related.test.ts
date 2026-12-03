@@ -212,11 +212,14 @@ describe("affiliates can ship goods, at a cost", () => {
     expect(a.service.sync(w.A).funds).toBeCloseTo(before - fee, 0);
     expect(stock(w.A, shop.id)).toBe(400);
     // 在途：還沒到
-    const inbox = () => a.repo.db.prepare("SELECT COUNT(*) AS n FROM mall_mailbox WHERE to_mall = ? AND kind = 'goods' AND deliver_at > ?").get(w.A2, clock.t) as { n: number };
+    const inbox = () => a.repo.db.prepare("SELECT COUNT(*) AS n FROM mall_mailbox WHERE to_mall = ? AND kind = 'goods' AND deliver_at > ?").get(w.A2, clock.t) as unknown as { n: number };
     expect(inbox().n).toBe(1);
     const again = await post(a, w.alice.cookie, url, body);
     expect(again.statusCode).toBe(429);
     clock.t += AFFIL_SHIP.cooldownMs + 1;
+    const later = structuredClone(a.service.sync(w.A)); // 這 8 小時店裡賣掉了不少，補回庫存再送
+    later.shops.find((x) => x.id === shop.id)!.stock = 500;
+    cache.set(w.A, later);
     expect((await post(a, w.alice.cookie, url, body)).statusCode).toBe(200);
     // 資金仍然不能轉
     const money = await post(a, w.alice.cookie, `/api/malls/${w.A}/world/trade/funds`, { target: `m:${w.A2}`, amount: 100_000 });

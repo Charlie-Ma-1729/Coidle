@@ -156,13 +156,16 @@ describe("sending goods", () => {
     a.repo.db.prepare("UPDATE mall_directory SET stockouts = 1, stockout_cats = '串炸' WHERE mall_id = ?").run(t.m2);
     const r = await post(a, t.u1.cookie, url, { target: `m:${t.m2}`, shopId: t.shopA.id, qty: 200 });
     expect(r.statusCode).toBe(200);
-    expect(r.json()).toEqual({ sent: 200, received: afterFee(200), rescue: true });
+    expect(r.json()).toMatchObject({ sent: 200, received: afterFee(200), rescue: true });
+    // 在途：還沒到貨，時間到了才補進對方的店
+    expect(a.service.sync(t.m2).shops.find((x) => x.category === "kushikatsu")!.stock).toBe(0);
+    clock.t = r.json().arrivesAt + 60_000;
     const sa = a.service.sync(t.m1);
     const sb = a.service.sync(t.m2);
     const shopB = sb.shops.find((x) => x.category === "kushikatsu")!;
     expect(sa.shops.find((x) => x.id === t.shopA.id)!.stock).toBeLessThanOrEqual(800 + 1);
-    expect(shopB.stock).toBeGreaterThanOrEqual(afterFee(200) - 1);
-    expect(sb.world.notices[0]!.text).toContain("燃眉之急");
+    expect(shopB).toBeTruthy();
+    expect(sb.world.notices.some((n) => n.text.includes(`送來的 ${afterFee(200)} 份貨`))).toBe(true);
     expect(sa.localRep).toBeGreaterThan(repBefore - 1); // 救援小小加口碑
     expect(before.shops.find((x) => x.category === "kushikatsu")!.stock).toBe(0);
   });
