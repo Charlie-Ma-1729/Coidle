@@ -84,6 +84,8 @@ export interface EngineOptions {
   /** 接續 v1：切換點的隨機遊走偏離與價格（只有既有 16 檔） */
   handoff?: (key: string) => { x: number; price: number } | null;
   news?: NewsEngine;
+  /** 這個交易日的價格偏移（玩家買賣超造成，±0.5% 內）；只能依「這天之前」的資料算 */
+  impact?: (key: string, day: number) => number;
 }
 
 interface StockState {
@@ -98,6 +100,7 @@ export class PriceEngineV2 {
   readonly startDay: number;
   private readonly startIdx: number;
   private readonly news: NewsEngine;
+  private readonly impact: EngineOptions["impact"];
   private readonly st = new Map<string, StockState>();
   private computed = 0; // 已算到第幾個交易日（相對 startIdx）
   private readonly intraday = new Map<string, Int32Array>();
@@ -109,6 +112,7 @@ export class PriceEngineV2 {
     readonly opts: EngineOptions,
   ) {
     this.news = opts.news ?? FALLBACK_NEWS;
+    this.impact = opts.impact;
     const g0 = gstepAt(opts.startRealMs, clock);
     const d0 = dayOfGstep(g0);
     // 切換發生在開市期間或之後：從下一個交易日開始，避免當天價格半途跳動
@@ -164,6 +168,7 @@ export class PriceEngineV2 {
     const lo = Math.max(MARKET_MIN_PRICE, ceilTick(prevClose * (1 - PRICE_LIMIT)));
     const hi = Math.max(lo, floorTick(prevClose * (1 + PRICE_LIMIT)));
     const prices = new Int32Array(TRADING_STEPS_PER_DAY);
+    const imp = this.impact?.(g.key, D) ?? 0;
 
     let x = xPrev;
     // 開盤跳空：大盤＋個股＋休市期間的消息＋除權息
@@ -181,7 +186,8 @@ export class PriceEngineV2 {
         p = p < lo ? lo : hi;
         x = Math.log(p / g.base) - level; // 讓隨機遊走狀態與被夾限的價格一致
       }
-      prices[k] = p;
+      // 價格衝擊只疊在報價上，不寫回隨機遊走狀態 x（所以隔天沒有衝擊就回到原本的路徑）
+      prices[k] = imp === 0 ? p : Math.max(lo, Math.min(hi, roundTick(p * (1 + imp))));
     }
     return { prices, xClose: x };
   }

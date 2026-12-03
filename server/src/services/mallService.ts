@@ -2378,6 +2378,7 @@ export class MallService {
           s.funds -= q.total;
         });
         this.repo.setMallPosition(mallId, key, pos.shares + shares, pos.costTotal + q.total);
+        this.market.recordFlow(key, price * shares);
         if (disclosureCrossing(pos.shares, pos.shares + shares, g.shares) === "up") this.repo.addDisclosure({ company: key, holder: name, pct: ((pos.shares + shares) / g.shares) * 100, kind: "cross", at });
       });
       this.logActivity(mallId, "投資", `買進 ${g.name} ${shares.toLocaleString()} 股 @ ${price.toLocaleString()}（含手續費 ¥${q.total.toLocaleString()}）`);
@@ -2392,6 +2393,7 @@ export class MallService {
         s.today.invest = (s.today.invest ?? 0) + q.gain; // 稅前已實現損益併入日報與年度所得（虧損可結轉）
       });
       this.repo.setMallPosition(mallId, key, pos.shares - shares, pos.costTotal - q.costBasis);
+      this.market.recordFlow(key, -price * shares);
       if (disclosureCrossing(pos.shares, pos.shares - shares, g.shares) === "down") this.repo.addDisclosure({ company: key, holder: name, pct: ((pos.shares - shares) / g.shares) * 100, kind: "drop", at });
     });
     this.logActivity(mallId, "投資", `賣出 ${g.name} ${shares.toLocaleString()} 股 @ ${price.toLocaleString()}（${q.gain >= 0 ? `獲利 ¥${q.gain.toLocaleString()}` : `虧損 ¥${(-q.gain).toLocaleString()}`}，併入年度所得決算課稅）`);

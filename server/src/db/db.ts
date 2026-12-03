@@ -791,6 +791,15 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (user_id, year)
   );
   `,
+  // 股市價格衝擊：每檔每個交易日的玩家淨買進金額（含公司資金）
+  `
+  CREATE TABLE market_flow (
+    company TEXT NOT NULL,
+    day INTEGER NOT NULL,
+    net INTEGER NOT NULL,
+    PRIMARY KEY (company, day)
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {

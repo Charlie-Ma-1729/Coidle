@@ -7,6 +7,8 @@ import {
   MARKET_TAX_RATE,
   PriceEngine,
   SIGNALS,
+  dayOfGstep,
+  gstepAt,
   STOCK_GROUPS,
   WORLD_EPOCH_MS,
   buyQuote,
@@ -501,6 +503,12 @@ describe("指數基金", () => {
     const view = a.service.market.list(u.id);
     expect(view.etfs.map((e) => e.key)).toEqual(["e:all", "e:def"]);
     const nav = view.etfs[0]!.price;
+    // 價格衝擊：個股的買賣記進當天淨量，指數基金不記
+    const today = dayOfGstep(gstepAt(clock.t, a.repo.serverClock()));
+    a.repo.addCash(u.id, 1_000_000);
+    await post(a, u.cookie, `/api/market/${encodeURIComponent(KEY)}/buy`, { shares: 10 });
+    expect(a.repo.marketFlow(KEY, today)).toBe(10 * a.service.market.price(KEY));
+    expect(a.repo.marketFlow("e:all", today)).toBe(0);
     expect(nav).toBeGreaterThan(500);
     expect(view.etfs[0]!.held).toBe(1000);
     expect(a.service.market.history("e:all", "1d").points.length).toBeGreaterThan(0);

@@ -875,6 +875,13 @@ export class Repo {
       .run(userId, year, r.next.net, r.next.withheld);
     return r.tax;
   }
+  addMarketFlow(company: string, day: number, amount: number): void {
+    this.db.prepare("INSERT INTO market_flow (company, day, net) VALUES (?, ?, ?) ON CONFLICT (company, day) DO UPDATE SET net = net + excluded.net").run(company, day, amount);
+  }
+  marketFlow(company: string, day: number): number {
+    const r = this.db.prepare("SELECT net FROM market_flow WHERE company = ? AND day = ?").get(company, day) as { net: number } | undefined;
+    return r ? Number(r.net) : 0;
+  }
   setBookOrderPrice(id: number, price: number): void {
     this.db.prepare("UPDATE book_orders SET price = ? WHERE id = ?").run(price, id);
   }

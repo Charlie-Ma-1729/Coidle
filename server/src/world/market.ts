@@ -11,6 +11,8 @@ import {
   MARKET_MIN_PRICE,
   ceilTick,
   floorTick,
+  IMPACT_DAYS,
+  priceImpact,
   ETFS,
   etfOf,
   etfPrice,
@@ -112,6 +114,25 @@ export class MarketService {
     setMarketHeatProvider((day) => this.heatOfDay(day));
   }
 
+  /** 價格衝擊：只看這天之前已經落庫的淨量 */
+  private impactOf(key: string, day: number): number {
+    const g = stockGroupOf(key);
+    if (!g) return 0;
+    const nets: number[] = [];
+    let d: number | null = day;
+    for (let k = 0; k < IMPACT_DAYS; k++) {
+      d = tradingDayBefore(d);
+      if (d === null) break;
+      nets.push(this.repo.marketFlow(key, d));
+    }
+    return priceImpact(g, nets);
+  }
+
+  /** 記一筆玩家買賣超（記在「現在」這天，所以只影響之後的交易日）；指數基金不推成分股 */
+  recordFlow(key: string, amount: number): void {
+    if (stockGroupOf(key)) this.repo.addMarketFlow(key, this.gameDay(), amount);
+  }
+
   /** 8.1c：某個遊戲日全部標的「收盤對前收」的平均絕對漲跌幅 → 行情熱度；引擎起點之前或休市日回傳 null（由 shared 的備援接手） */
   heatOfDay(day: number): number | null {
     try {
@@ -180,6 +201,7 @@ export class MarketService {
     const engine = new PriceEngineV2(this.seed(), sc, {
       startRealMs: start,
       news: this.news,
+      impact: (key, day) => this.impactOf(key, day),
       handoff: (key) => (STOCK_GROUPS.findIndex((g) => g.key === key) < LEGACY_STOCK_COUNT ? { x: v1.deviationAt(key, h), price: v1.priceAt(key, h) } : null),
     });
     this.v2c = { engine, anchorRealMs: sc.anchorRealMs, anchorTick: sc.anchorTick, start };
@@ -714,6 +736,7 @@ export class MarketService {
     this.repo.tx(() => {
       this.repo.addCash(userId, -q.total, { kind: "stock_buy", note: `${name} ${shares.toLocaleString()} 股 @ ${price.toLocaleString()}（手續費 ${q.fee.toLocaleString()}）`, at });
       this.repo.setPosition(userId, key, pos.shares + shares, pos.costTotal + q.total);
+      this.recordFlow(key, price * shares);
       this.repo.addStockTrade({ userId, company: key, side: "buy", shares, price, fee: q.fee, tax: 0, day, at });
     });
     return { key, side: "buy", shares, price, fee: q.fee, tax: 0, cash: -q.total, gain: 0 };
@@ -736,6 +759,7 @@ export class MarketService {
         at,
       });
       this.repo.setPosition(userId, key, pos.shares - shares, pos.costTotal - q.costBasis);
+      this.recordFlow(key, -price * shares);
       this.repo.addStockTrade({ userId, company: key, side: "sell", shares, price, fee: q.fee, tax, day, at, gain: q.gain });
     });
     return { key, side: "sell", shares, price, fee: q.fee, tax, cash, gain: q.gain };
