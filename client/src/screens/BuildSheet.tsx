@@ -1,16 +1,18 @@
 import { useState } from "preact/hooks";
-import { BRAND_TIER_NAME, CATEGORIES, CATEGORY_BY_ID, LEASE_MIN_LEVEL, inviteFee, leaseEnabled, leaseSpanMult, marketRent, type PublicMallState, PERSONA_BY_ID, brandsOfCategory, SHOP_NAME_MAX, ZONE_BY_ID, availableSpans, footprintOf, isCategoryAvailable, licenseOf, openPlanEnabled, BIG_UNLOCK, spanCostFactor, spanDraw, spanFactor, type PersonaId, type Span } from "@coidle/shared";
+import { BRAND_TIER_NAME, CATEGORIES, CATEGORY_BY_ID, LEASE_MIN_LEVEL, inviteFee, leaseEnabled, leaseSpanMult, marketRent, type PublicMallState, PERSONA_BY_ID, brandsOfCategory, SHOP_NAME_MAX, ZONE_BY_ID, availableSpans, footprintOf, isCategoryAvailable, licenseOf, openPlanEnabled, planResize, BIG_UNLOCK, spanCostFactor, spanDraw, spanFactor, type PersonaId, type Span } from "@coidle/shared";
 import { Btn, Chip, Sheet } from "../components/ui";
 import { gameDeadline, gameDuration, money } from "../format";
 import { categoryIcon, PERSONA_ICONS } from "../icons";
 import { run, state } from "../store";
 import { GroupChip } from "../ui/GroupChip";
+import { SpanPreview, mergeCandidates } from "./SpanPreview";
 
 export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () => void }) {
   const s = state.value;
   const [name, setName] = useState("");
   const [picked, setPicked] = useState<Record<string, Span>>({});
   const [tab, setTab] = useState<"build" | "lease">("build");
+  const [cell, setCell] = useState<number | null>(null);
   const slot = s?.slots[slotId];
   if (!s || !slot) return null;
   const zone = ZONE_BY_ID[slot.zone];
@@ -47,6 +49,8 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
         const cost = c.buildCost * spanCostFactor(span) + (lic?.fee ?? 0);
         const afford = s.funds >= cost;
         const open = isCategoryAvailable(s, c.id);
+        // 大店要併入的空格：沒挑過就用自動挑的那格（和伺服器同一支 planResize）
+        const absorb = span > 1 ? (cell !== null && mergeCandidates(s, slotId).includes(cell) ? cell : planResize(s, slotId, span).absorb[0]) : undefined;
         return (
           <div class="build-item" key={c.id}>
             <span class="b-ico">{categoryIcon(c.id)}</span>
@@ -67,6 +71,7 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
                   ))}
                 </div>
               )}
+              {absorb !== undefined && <SpanPreview s={s} slotId={slotId} absorb={absorb} onPick={setCell} />}
               {span > 1 && BIG_UNLOCK[c.id] && (
                 <div class="small dim">
                   🏬 解鎖客層：{BIG_UNLOCK[c.id]!.label}（{Object.keys(BIG_UNLOCK[c.id]!.demand).map((p) => PERSONA_BY_ID[p as PersonaId]?.name ?? p).join("、")}）
@@ -104,7 +109,7 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
               small
               disabled={!afford || !open}
               onClick={async () => {
-                if (await run({ type: "buildShop", slot: slotId, category: c.id, ...(span > 1 ? { span } : {}), ...(name.trim() ? { name: name.trim() } : {}) }, `開始興建「${name.trim() || c.name}」`)) onClose();
+                if (await run({ type: "buildShop", slot: slotId, category: c.id, ...(span > 1 ? { span } : {}), ...(absorb !== undefined ? { cells: [absorb] } : {}), ...(name.trim() ? { name: name.trim() } : {}) }, `開始興建「${name.trim() || c.name}」`)) onClose();
               }}
             >
               {open ? money(cost) : `Lv.${c.minLevel}`}

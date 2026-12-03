@@ -193,6 +193,7 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .build-item { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); }
 .build-item .b-ico { font-size: 1.8rem; }
+@media (max-width: 520px) { .build-item { grid-template-columns: auto minmax(0, 1fr); } .build-item > button { grid-column: 1 / -1; justify-self: stretch; } }
 .persona-tags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
 
 /* ───────── 日報／營運／團隊 ───────── */
@@ -284,6 +285,13 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .dlg { width: min(92vw, 400px); background: var(--panel-solid); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: grid; gap: 12px; box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55); animation: pop 0.18s; }
 .dlg h3 { font-size: 1.05rem; white-space: pre-wrap; }
 .dlg p { white-space: pre-wrap; }
+.span-preview svg { width: 100%; max-width: 320px; height: auto; display: block; margin: 4px 0; background: rgba(0, 0, 0, 0.25); border-radius: 8px; }
+.span-preview .sp-corridor { fill: rgba(255, 255, 255, 0.08); }
+.span-preview .sp-room { fill: rgba(255, 255, 255, 0.04); stroke: rgba(255, 255, 255, 0.3); stroke-width: 0.15; }
+.span-preview .sp-used { fill: rgba(120, 140, 220, 0.3); }
+.span-preview .sp-mine { fill: rgba(255, 226, 154, 0.28); stroke: #ffe29a; stroke-width: 0.35; stroke-dasharray: 1 0.6; }
+.span-preview .sp-label { fill: #fff; font-size: 2px; text-anchor: middle; dominant-baseline: middle; }
+.span-preview .chip.on { outline: 2px solid #ffe29a; }
 .span-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 8px 0; }
 .span-opt { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; font: inherit; }
 .span-opt .span-ico { font-size: 1.1rem; letter-spacing: 2px; color: var(--dim); }

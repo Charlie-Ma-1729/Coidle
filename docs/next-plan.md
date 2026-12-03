@@ -74,7 +74,7 @@
 - **D4 價格衝擊** ✅（2026-12-03）：見 `stock-market.md`。自行認定：流動性用固定金額分三級（不用成交量占比，玩家量太小）；上限小於來回手續費，操縱不可能獲利（算式與 `impact.test.ts`，沒有另跑 sweep）。
 
 ## E. 舊遺留
-- **E1 樓層收尾**：併入預覽、手機抽屜（`BuildSheet`、`stage/floorplan.ts`），桌面與手機截圖。
+- **E1 樓層收尾** ✅（2026-12-03）：選 2 格大店時在 `BuildSheet` 畫出併完後的平面圖（`screens/SpanPreview.tsx`），可挑要併哪個空格；視窗本來就是底部抽屜，另把窄螢幕的業態卡片改成按鈕獨立一列。桌面與 375px 看過。招商簽約的併入格仍自動挑。
 - **E2 揭露與 TOB 補完**：持股揭露、內線禁止期、TOB 賣方課稅。`group-ma.md` §4.7「這版沒有」、§4.8、§11；`server/src/world/{tob,book}.ts`、`shared/src/game/{tob,ma,securities}.ts`。
 - **E3 防衛與反壟斷**：毒藥丸、白衣騎士、買回、延長／提價、反壟斷。`ma.ts` 已有 `antitrustVerdict`、`nextTenderState`。市占預設＝收購者控制的商場＋目標集團過半商場的同主力業態營收占比。分三個 commit：防衛 → 反壟斷 → 收購方擴充（商場／NPC 當收購方要新帳本，先寫設計進文件再做）。
 - **E4 授權與租賃**：授權「無」等級＋待核准推播（`permissions.ts`、`services/push.ts`、`Delegation.tsx`）；招商協商小決策（不處理採預設，**不改租金與翻新平衡**）；NPC 商場可投保（先查 `world/npcActor.ts` 的錢從哪來；等於系統資金流向玩家，要上限、先改 `equity.md`、寫守恆測試）。
