@@ -142,7 +142,7 @@ export function Overview(props: { wealth: WealthView | null; equity: PersonalEqu
           <div class="st-li">
             <span class="grow">
               注資換股、開新商場
-              <small>{w.foundCost === 0 ? "你還有一次免費的起始資金（開新商場或加入商場時投入）。" : `再開一座新商場要自己出資 ${moneyShort(w.foundCost)}（從個人錢包），開出來是只有現金的空商場；起始資金與附贈店面每位玩家只有一次。`}</small>
+              <small>{w.foundCost === 0 ? "你還有一次免費的起始資金（開新商場或加入商場時投入）。" : `再開一座新商場要自己出資 ${moneyShort(w.foundCost)}（從個人錢包），開出來是只有現金的空商場；第 5 座起每座加價，多出的部分是不退的規費。起始資金與附贈店面每位玩家只有一次。`}</small>
             </span>
           </div>
           <div class="st-li">

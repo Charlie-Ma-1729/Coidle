@@ -6,6 +6,7 @@ import {
   EQUITY_MIN_ACTIVE_DAYS,
   EQUITY_MIN_MALL_REVENUE,
   FOUNDING_COST,
+  foundingFee,
   INITIAL_FUNDS,
   INITIAL_SHARES,
   PRICE_DAILY_BAND,
@@ -350,6 +351,37 @@ describe("a starting grant is one per player", () => {
     expect(mallBookValue(bare)).toBe(FOUNDING_COST);
     expect(FOUNDING_COST).toBe(INITIAL_FUNDS);
     expect((await get(a, dan.cookie, "/api/me/wealth")).json().foundCost).toBe(FOUNDING_COST);
+  });
+
+  it("raises the price from the fifth mall on; the extra leaves the game", async () => {
+    expect([2, 3, 4, 5, 6, 7, 10].map(foundingFee)).toEqual([4, 4, 4, 6, 8, 10, 16].map((n) => n * 1_000_000));
+    const a = make();
+    const dan = await reg(a, "dan");
+    a.repo.addCash(dan.id, 18_000_000); // 第 2–4 座各 400 萬、第 5 座 600 萬
+    let last = 0;
+    for (let i = 1; i <= 5; i++) {
+      const r = await post(a, dan.cookie, "/api/malls", { name: `第${i}座` });
+      expect(r.statusCode).toBe(200);
+      last = r.json().id;
+    }
+    expect(a.repo.walletOf(dan.id)).toBe(0);
+    expect(a.service["load"](last).funds).toBe(FOUNDING_COST); // 規費不進商場
+    expect(mallBookValue(a.service["load"](last))).toBe(FOUNDING_COST);
+    expect((await get(a, dan.cookie, "/api/me/wealth")).json()).toMatchObject({ foundNo: 6, foundCost: 8_000_000 });
+    // 錢不夠：不扣款、不開商場、座數不變
+    a.repo.addCash(dan.id, 7_999_999);
+    expect((await post(a, dan.cookie, "/api/malls", { name: "第6座" })).statusCode).toBe(402);
+    expect(a.repo.walletOf(dan.id)).toBe(7_999_999);
+    expect(a.repo.mallsFounded(dan.id)).toBe(5);
+  });
+
+  it("does not count joining someone else's mall as opening one", async () => {
+    const a = make();
+    const w = await world(a);
+    const carol = await reg(a, "carol");
+    await post(a, carol.cookie, "/api/malls/join", { code: w.code });
+    expect(a.repo.mallsFounded(carol.id)).toBe(0);
+    expect((await get(a, carol.cookie, "/api/me/wealth")).json()).toMatchObject({ foundNo: 1, foundCost: FOUNDING_COST });
   });
 
   it("keeps a member with 0 shares from operating the mall until they hold at least 1", async () => {

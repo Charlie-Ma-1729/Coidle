@@ -718,6 +718,11 @@ export const MIGRATIONS: string[] = [
     since INTEGER NOT NULL
   );
   `,
+  // 開辦費遞增：實際開過幾座商場（founded_count 連加入別人商場投入起始資金也 +1，不能拿來算）；初值＝目前自己創辦、非測試的商場數
+  `
+  ALTER TABLE users ADD COLUMN malls_founded INTEGER NOT NULL DEFAULT 0;
+  UPDATE users SET malls_founded = (SELECT COUNT(*) FROM memberships m JOIN malls x ON x.id = m.mall_id WHERE m.user_id = users.id AND m.is_owner = 1 AND x.sandbox = 0);
+  `,
 ];
 
 export function openDb(path: string): Db {

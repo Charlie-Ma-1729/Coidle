@@ -80,6 +80,11 @@ export function equityBlocker(st: EquityStanding, nowMs: number): string | null 
  */
 export const FOUNDING_COST = INITIAL_FUNDS;
 
+/** 第 5 座起每座再加多少（超過 FOUNDING_COST 的部分是規費：離開遊戲，不進商場、不算估值） */
+export const FOUNDING_STEP = 2_000_000;
+/** 自費開第 n 座商場要付多少（n＝這個人實際開過的第幾座；第 2–4 座同價，之後每座遞增）。第一座免費的判斷在伺服器 */
+export const foundingFee = (n: number): number => FOUNDING_COST + Math.max(0, n - 4) * FOUNDING_STEP;
+
 /** 持股比例（0–1） */
 export const stakeFraction = (shares: number, total: number): number => (total > 0 ? shares / total : 0);
 /** 持股百分比，小數 2 位 */
@@ -225,6 +230,8 @@ export interface WealthView {
   stakes: StakeView[];
   /** 再開一座新商場要自己出多少錢（從個人錢包；0＝你還有一次免費的起始資金） */
   foundCost: number;
+  /** 下一座是自己實際開的第幾座（加入別人的商場不算） */
+  foundNo?: number;
   /** 個人錢包的現金（賣股份、被商場回購、領股利的錢進這裡；可以拿去注資換股、買股票） */
   cash: number;
   /** 股票市場的持股市值（用現在的股價算） */

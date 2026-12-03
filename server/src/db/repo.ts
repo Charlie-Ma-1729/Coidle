@@ -649,6 +649,13 @@ export class Repo {
     this.db.prepare("UPDATE users SET founded_count = founded_count + 1 WHERE id = ?").run(userId);
   }
 
+  mallsFounded(userId: number): number {
+    return (this.db.prepare("SELECT malls_founded AS n FROM users WHERE id = ?").get(userId) as { n: number } | undefined)?.n ?? 0;
+  }
+  bumpMallsFounded(userId: number): void {
+    this.db.prepare("UPDATE users SET malls_founded = malls_founded + 1 WHERE id = ?").run(userId);
+  }
+
   // ── 注資申請（一人在一座商場同時只有一份）
   setCapitalRequest(mallId: number, userId: number, amount: number, expiresAt: number): number {
     this.db.prepare("DELETE FROM capital_requests WHERE mall_id = ? AND user_id = ?").run(mallId, userId);

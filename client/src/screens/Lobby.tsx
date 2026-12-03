@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { ROLES, SITE_FEATURE, type RoleId } from "@coidle/shared";
+import { FOUNDING_COST, ROLES, SITE_FEATURE, type RoleId } from "@coidle/shared";
 import { api } from "../api";
 import { Btn, Card, Empty, Field } from "../components/ui";
 import { AccountCard } from "../components/AccountCard";
@@ -124,7 +124,13 @@ export function Lobby() {
                 }}
               />
             )}
-            <p class="small dim">第一座商場免費，附起始店面。之後再開要從個人錢包出資，開出來是只有現金的空商場。</p>
+            <p class="small dim">
+              {!w
+                ? "第一座商場免費，附起始店面。之後再開要從個人錢包出資，開出來是只有現金的空商場。"
+                : w.foundCost === 0
+                  ? "這座免費，附起始店面。"
+                  : `這是你開的第 ${w.foundNo} 座商場：從個人錢包付 ${moneyShort(w.foundCost)}（目前有 ${moneyShort(w.cash)}），開出來是有 ${moneyShort(FOUNDING_COST)} 現金的空商場${w.foundCost > FOUNDING_COST ? `；多出的 ${moneyShort(w.foundCost - FOUNDING_COST)} 是規費，不退、不進商場` : ""}。`}
+            </p>
             <Btn kind="primary" type="submit" disabled={pending}>
               開幕！
             </Btn>

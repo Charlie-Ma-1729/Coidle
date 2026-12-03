@@ -73,6 +73,7 @@ import {
   DIVIDEND_MAX_CASH_PCT,
   DIVIDEND_MIN,
   FOUNDING_COST,
+  foundingFee,
   INITIAL_FUNDS,
   INITIAL_SHARES,
   MAX_TOTAL_SHARES,
@@ -1861,14 +1862,22 @@ export class MallService {
 
   /**
    * 開新商場：每位玩家只有第一座商場是免費的起始資金（INITIAL_FUNDS，視為創辦人投入），
-   * 之後每開一座就要從個人錢包拿出同樣一筆錢，不然多開商場就等於憑空生錢。回傳 true＝這次有收費（開的是空商場）。
+   * 之後每開一座就要從個人錢包出資（foundingFee：第 5 座起遞增，多出的部分是規費），不然多開商場就等於憑空生錢。
+   * 回傳 true＝這次有收費（開的是空商場）。同時記下「實際開過幾座」。
    * 由 API 路由呼叫（測試與管理用的直接建立不收費）。
    */
   chargeFounding(userId: number): boolean {
-    if (this.repo.foundedCount(userId) === 0) return false;
+    if (this.repo.foundedCount(userId) === 0) {
+      this.repo.bumpMallsFounded(userId);
+      return false;
+    }
+    const no = this.repo.mallsFounded(userId) + 1;
+    const fee = foundingFee(no);
     const cash = this.repo.walletOf(userId);
-    if (cash < FOUNDING_COST) throw new ServiceError(402, `你已經用過免費的起始資金了；再開一座商場要自己出資 ${FOUNDING_COST.toLocaleString()}（從個人錢包），你目前有 ${cash.toLocaleString()}`);
-    this.repo.addCash(userId, -FOUNDING_COST, this.ledger("founding", "開新商場的創業資金"));
+    if (cash < fee) throw new ServiceError(402, `你已經用過免費的起始資金了；再開一座商場要自己出資 ${fee.toLocaleString()}（從個人錢包），你目前有 ${cash.toLocaleString()}`);
+    const levy = fee - FOUNDING_COST;
+    this.repo.addCash(userId, -fee, this.ledger("founding", levy > 0 ? `開第 ${no} 座商場：創業資金 ${FOUNDING_COST.toLocaleString()}、規費 ${levy.toLocaleString()}` : "開新商場的創業資金"));
+    this.repo.bumpMallsFounded(userId);
     return true;
   }
 
@@ -1915,7 +1924,8 @@ export class MallService {
       .reduce((a, h) => a + (this.repo.isSandbox(h.mallId) ? 0 : stakeValue(h.shares, this.corporateValueOf(h.mallId), this.outstanding(h.mallId))), 0);
     return {
       stakes,
-      foundCost: this.repo.foundedCount(userId) === 0 ? 0 : FOUNDING_COST,
+      foundCost: this.repo.foundedCount(userId) === 0 ? 0 : foundingFee(this.repo.mallsFounded(userId) + 1),
+      foundNo: this.repo.mallsFounded(userId) + 1,
       cash,
       portfolio,
       corporate,
