@@ -84,7 +84,7 @@
 - ✅ **F1** 影城排片下拉看不到自製片（`venture-talent.md` 約 129 行；`FacilityOps.tsx`）。
 - ✅ **F2** （只改上限，旅館損益不受影響故未跑 sweep）旅館觀光客加成仍是舊公式（上限 4%，設計 2.5%；`venture-hotel.md` 約 618 行）：以設計值為準，跑 `hotelsweep`。
 - ✅ **F3** （順手修：標案開標日印成內部日序號、集團首頁按鈕蓋住主選單、標案卡顯示事業代號）補看畫面並修：IPO／TOB 面板、地方標案標籤、能源與物流 677px（`group-ma.md` 約 143、159；`mall-site.md` 約 381；`venture-energy.md` 約 635 行）。
-- **F4** 熟客依站點分布跑機器人驗證；股市 v2 觀察（唯讀複製正式 DB 到 scratchpad）。結論寫 `balance-report.md`。
+- ✅ **F4** 熟客依站點分布跑機器人驗證；股市 v2 觀察（唯讀複製正式 DB 到 scratchpad）。結論寫 `balance-report.md`。
 
 ## G. 事業深度補完（每個事業獨立 session）
 共通：先讀 `venture-deep-framework.md`＋該事業文件的「實作紀錄／交接」與缺項段；新內容要進 Pixi 場景並附截圖；改數字跑該事業 sweep。每包動工時先列子項清單，每子項一個 commit。
