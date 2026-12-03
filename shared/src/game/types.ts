@@ -1377,6 +1377,8 @@ export interface TenantCandidate {
   blurb?: string;
   /** 玩家主動邀約來的 */
   invited?: boolean;
+  /** 同一次邀約回覆的品牌共用的代號：簽下其中一家，其他家就離開 */
+  group?: string;
   /** 想開的店面大小（2＝大店，要同區有相鄰空格；沒有＝1 格） */
   span?: 1 | 2 | 4;
 }

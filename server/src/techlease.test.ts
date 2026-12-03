@@ -461,7 +461,7 @@ describe("leasing: signing and living with tenants", () => {
     t = advanceTo(t, t.tick + 3 * TICKS_PER_DAY);
     expect(t.leasing.invites ?? []).toHaveLength(0);
     const got = t.leasing.candidates.filter((c) => c.invited);
-    expect(got.map((c) => c.category).sort()).toEqual(["ramen", "takoyaki", "udon"]);
+    expect([...new Set(got.map((c) => c.category))].sort()).toEqual(["ramen", "takoyaki", "udon"]);
     // Lv.1–2 也能邀約，但洽談費 ×1.5、品牌不會主動上門
     const early = mk(7, 2);
     const e = apply(early, { type: "inviteTenant", category: "udon" });

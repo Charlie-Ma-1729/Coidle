@@ -21,6 +21,8 @@ export function passiveLeaseEnabled(s: Pick<MallState, "flags" | "level">): bool
   return s.flags["feature:lease"] === true || s.level >= PASSIVE_LEASE_LEVEL;
 }
 export const CANDIDATE_MAX = 4;
+/** 一次邀約最多回覆幾家（只能簽其中一家） */
+export const INVITE_CHOICES = 3;
 export const CANDIDATE_TTL = 6 * TICKS_PER_DAY;
 /** 租戶自己裝修的時間（約 4 遊戲小時） */
 export const FITOUT_TICKS = 48;

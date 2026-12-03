@@ -7,6 +7,7 @@ import {
   FITOUT_TICKS,
   INVITE_DELAY,
   INVITE_FAME_MULT,
+  INVITE_CHOICES,
   EARLY_INVITE_FAME_MULT,
   PASSIVE_LEASE_LEVEL,
   passiveLeaseEnabled,
@@ -157,7 +158,7 @@ export function inviteTenant(s: MallState, category: string, spanIn?: number): G
   s.today.repairs += fee;
   invites.push({ id: nextId(s, "iv"), category: cat.id, fee, createdTick: s.tick, readyTick: s.tick + INVITE_DELAY, ...(span > 1 ? { span } : {}) });
   logLease(s, `付洽談費 ${money(fee)}，向${cat.name}品牌發出${span > 1 ? `${span} 格大店的` : ""}招商邀約。`);
-  return { ok: true, note: `已發出邀約，約 1.5 天後有回覆` };
+  return { ok: true, note: `已發出邀約，約 1.5 天後會有最多 ${INVITE_CHOICES} 家回覆` };
 }
 
 // ───────── 玩家操作 ─────────
@@ -185,7 +186,8 @@ export function signTenant(s: MallState, candidateId: string, slotId?: number): 
     lowDays: 0,
   };
   s.builds.push({ id: nextId(s, "bld"), kind: "open", slot, category: c.category, completeTick: start, startTick: s.tick, cost: 0, tenant });
-  s.leasing.candidates = s.leasing.candidates.filter((x) => x.id !== c.id);
+  // 同一次邀約只能挑一家：其他兩家一起離開
+  s.leasing.candidates = s.leasing.candidates.filter((x) => x.id !== c.id && (!c.group || x.group !== c.group));
   bump(s, "tenants");
   logLease(s, `與「${c.brand}」（${cat.name}）簽下 ${c.termDays} 天租約：每日租金 ${money(c.rent)}、抽成 ${Math.round(c.commission * 100)}%。`);
   maybeAsk(s, c, start);
@@ -354,11 +356,19 @@ function resolveInvites(s: MallState, early: boolean): void {
       if (createRng(hash32(s.seed ^ 0x3c11, s.tick + iv.id.length * 977)).next() >= INVITE_TICK_CHANCE) continue;
     }
     L.invites = L.invites.filter((x) => x.id !== iv.id);
-    const c = makeCandidate(s, createRng(hash32(s.seed ^ 0x7a31, s.tick + iv.id.length * 131)), iv.category, iv.span ?? 1);
+    // 一次邀約最多回 3 家，玩家挑 1 家（撞名時 makeCandidate 回 null，所以多試幾次）
+    const rng = createRng(hash32(s.seed ^ 0x7a31, s.tick + iv.id.length * 131));
+    const replies: TenantCandidate[] = [];
+    for (let i = 0; i < 12 && replies.length < INVITE_CHOICES; i++) {
+      const c = makeCandidate(s, rng, iv.category, iv.span ?? 1);
+      if (!c) continue;
+      c.group = iv.id;
+      replies.push(c);
+      L.candidates.push(c); // 先放進名單，下一家才不會撞名
+    }
     const name = CATEGORY_BY_ID[iv.category]?.name ?? "";
-    if (c) {
-      L.candidates.push(c);
-      logLease(s, `收到邀約的回音：「${c.brand}」（${name}）想進駐，來洽談了。`);
+    if (replies.length > 0) {
+      logLease(s, `收到邀約的回音：${replies.map((c) => `「${c.brand}」`).join("、")}（${name}）想進駐，挑一家簽約。`);
     } else {
       s.funds += iv.fee;
       s.today.repairs -= iv.fee;
@@ -372,7 +382,8 @@ function passiveArrival(s: MallState, rng: ReturnType<typeof createRng>): void {
   const L = s.leasing;
   if (s.tick < L.nextAt || !passiveLeaseEnabled(s)) return;
   L.nextAt = s.tick + Math.round(TICKS_PER_DAY * (0.8 + rng.next() * 1.6));
-  if (L.candidates.length < CANDIDATE_MAX) {
+  // 同一次邀約的幾家只算一個名額，才不會擠掉主動上門的品牌
+  if (new Set(L.candidates.map((c) => c.group ?? c.id)).size < CANDIDATE_MAX) {
     const c = makeCandidate(s, rng);
     if (c) {
       L.candidates.push(c);

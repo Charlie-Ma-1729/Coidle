@@ -61,6 +61,9 @@ function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
       <p class="small dim">
         簽約後 {leaseLockDays(c.termDays)} 天鎖定期內不能解約，之後提前解約要付剩餘租金 {Math.round(TERMINATE_PENALTY * 100)}% 的違約金。{c.invited ? "（你主動邀約來的）" : ""}
       </p>
+      {c.group && s.leasing.candidates.filter((x) => x.group === c.group).length > 1 && (
+        <p class="small">🗳️ 同一次邀約有 {s.leasing.candidates.filter((x) => x.group === c.group).length} 家回覆，只能挑一家簽；簽下後其他家就離開。</p>
+      )}
       <p class="small dim">
         想進駐的程度：{c.eagerness >= 0.7 ? "很想" : c.eagerness >= 0.45 ? "普通" : "不太急"}・洽談到{gameDeadline(c.expireTick, s.tick)}
       </p>
