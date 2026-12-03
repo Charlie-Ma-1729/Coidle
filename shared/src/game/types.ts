@@ -1044,9 +1044,14 @@ export interface MallState {
     needPref?: boolean;
     /** 上次結地租時的月份 */
     rentMonth?: number;
+    /** 各合併申報商場已經認列到的 consolidatedProfit */
+    taxSeen?: Record<string, number>;
   };
   /** 持股過半的集團的事業快照：事業帶給商場的好處讀這裡（本部才是事業的正本） */
   groupVentures?: VenturesState;
+  /** 集團持股 100%：法人所得併到集團申報；consolidatedProfit 是併出去的累計稅前損益（只增減不歸零，本部用差額認列） */
+  consolidated?: boolean;
+  consolidatedProfit?: number;
   /** 事業（人力派遣・教育…；舊存檔沒有）。見 ventures.ts */
   ventures?: VenturesState;
   walk: { nextTick: number; voices: WalkVoice[] };

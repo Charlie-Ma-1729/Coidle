@@ -74,9 +74,11 @@ function addBill(s: MallState, kind: ObligationKind, label: string, amount: numb
 /** 每日結算：累積稅前損益，並依日曆產生帳單、處理到期的扣款。closed 是剛結束的那一天。 */
 export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
   const t = s.tax;
-  const wages = dailyWages(s);
+  // 集團本部上面的店面只是過半商場的合計（給事業讀），薪資、固定資產稅、地租都由商場自己付
+  const wages = s.hq ? 0 : dailyWages(s);
   const pretax = closed.revenue + closed.rentIncome - closed.outTax - (closed.purchases - closed.inTax) - (closed.fixed - closed.fixedCredit) - closed.repairs + (closed.invest ?? 0) - (closed.investExempt ?? 0);
-  t.fy.profit += pretax;
+  if (s.consolidated) s.consolidatedProfit = (s.consolidatedProfit ?? 0) + pretax;
+  else t.fy.profit += pretax;
   t.quarter.outputTax += closed.outTax;
   t.quarter.inputTax += closed.inTax + closed.fixedCredit;
   t.monthPayroll += wages;
@@ -85,7 +87,7 @@ export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
   if (first) {
     const m = time.month;
     // 商場地租（階段 7.5d）：開立上個月的地租；視為費用，可抵所得
-    const rent = siteRentBill(s);
+    const rent = s.hq ? 0 : siteRentBill(s);
     if (rent > 0) {
       const b = addBill(s, "site_rent", `${prevMonthLabel(m)}商場地租`, rent, 10 * TICKS_PER_DAY);
       if (b) {
@@ -102,7 +104,7 @@ export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
     if (t.monthRoyaltyBase > 0) addBill(s, "royalty", `${prevMonthLabel(m)}著作權使用費`, t.monthRoyaltyBase * ROYALTY_RATE, 25 * TICKS_PER_DAY);
     t.monthRoyaltyBase = 0;
     // 固定資產稅（6、9、12、2 月，各四分之一）
-    if ((PROPERTY_MONTHS as readonly number[]).includes(m)) {
+    if (!s.hq && (PROPERTY_MONTHS as readonly number[]).includes(m)) {
       const p = addBill(s, "property", `${m} 月固定資產稅・都市計畫稅（第 ${PROPERTY_MONTHS.indexOf(m as never) + 1} 期）`, (assessedValue(s) * PROPERTY_TAX_RATE) / 4, 28 * TICKS_PER_DAY);
       if (p) note(s, `🏢 ${p.label} ${money(p.amount)}`);
     }

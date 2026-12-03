@@ -1049,6 +1049,19 @@ export class MallService {
       else if (top.members) next.members = structuredClone(top.members);
       for (const id of Object.keys(top.flags)) next.flags[id] = top.flags[id]!;
     }
+    // 合併申報：把持股 100% 商場併出來的損益，按差額認到本部的會計年度
+    const seen = { ...(s.hq!.taxSeen ?? {}) };
+    let add = 0;
+    for (const x of this.holding.db.mallsOfGroup(gid)) {
+      const total = this.load(x.mall_id).consolidatedProfit;
+      if (total === undefined) continue;
+      add += total - (seen[x.mall_id] ?? 0);
+      seen[x.mall_id] = total;
+    }
+    if (add !== 0) {
+      next.hq.taxSeen = seen;
+      next.tax.fy.profit += add;
+    }
     // 沒變化就沿用原物件，避免每次同步都寫資料庫
     const sig = (x: MallState) => JSON.stringify([x.hq, x.level, x.totalRevenue, x.shops.length, x.workshop.dishes.length, x.members?.count, x.site]);
     return sig(next) === sig(s) ? s : next;
@@ -1059,8 +1072,11 @@ export class MallService {
     const gid = this.holding.controllingGroupOfMall(mallId);
     const hq = gid === null ? null : this.repo.hqOfGroup(gid);
     const src = hq === null ? undefined : this.load(hq).ventures;
-    if (JSON.stringify(src) === JSON.stringify(s.groupVentures)) return s;
+    const full = gid !== null && this.holding.db.groupsOfMall(mallId).some((x) => x.group_id === gid && x.shares === this.outstanding(mallId));
+    if (JSON.stringify(src) === JSON.stringify(s.groupVentures) && full === !!s.consolidated) return s;
     const next = structuredClone(s);
+    if (full) next.consolidated = true;
+    else delete next.consolidated;
     if (src) next.groupVentures = structuredClone(src);
     else delete next.groupVentures;
     return next;

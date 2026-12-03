@@ -671,7 +671,11 @@ function hqRollover(s: MallState, time: TimeInfo): void {
   if (s.reports.length > MAX_REPORTS) s.reports.splice(0, s.reports.length - MAX_REPORTS);
   const closedDay = s.today;
   s.today = newDayStats(time.day, { localRep: s.localRep, touristHeat: s.touristHeat });
+  // 稅從集團庫付
+  s.funds += s.group?.treasury ?? 0;
+  if (s.group) s.group.treasury = 0;
   taxDaily(s, time, closedDay);
+  sweepHqFunds(s);
 }
 
 function rollover(s: MallState, time: TimeInfo): void {

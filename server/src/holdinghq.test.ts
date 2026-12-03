@@ -115,4 +115,20 @@ describe("集團本部", () => {
     expect(a.service.groupTarget(`m:${B}`)).toBe(`m:${B}`);
     expect(a.service.relations.value(`m:${hq}`, `m:${B}`)).toBe(a.service.relations.value(`m:${A}`, `m:${B}`));
   });
+
+  it("合併申報：持股 100% 商場的損益認到本部（只認一次），本部不重複付商場的薪資與固定資產稅", async () => {
+    const { a, A, hq } = await world();
+    a.service.sync(A);
+    expect(a.service.sync(A).consolidated).toBe(true);
+    clock.t += 3 * DAY;
+    const mall = a.service.sync(A);
+    expect(mall.consolidatedProfit).toBeDefined();
+    const h = a.service.sync(hq);
+    expect(h.hq!.taxSeen![A]).toBe(mall.consolidatedProfit);
+    const fy = h.tax.fy.profit;
+    expect(a.service.sync(hq).tax.fy.profit).toBe(fy);
+    expect(h.tax.monthPayroll).toBe(0);
+    expect(h.tax.bills.filter((b) => b.kind === "property" || b.kind === "site_rent")).toEqual([]);
+    expect(h.funds).toBe(0);
+  });
 });
