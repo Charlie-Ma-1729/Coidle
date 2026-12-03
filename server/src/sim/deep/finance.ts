@@ -29,7 +29,7 @@ export const financeSim: DeepSim = {
     const card = cardOf(v);
     card.mallGroups = s.today.groups;
     card.mallMembers = s.members?.count ?? 0;
-    insuranceDay(s, v, c.day);
+    insuranceDay(s, v, c.day, key);
     lendDay(s, v, key, c.day);
     const k = cardDay(v, c.day);
     const out: GDay = {

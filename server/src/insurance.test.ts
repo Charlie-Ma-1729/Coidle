@@ -205,7 +205,7 @@ describe("保費與理賠（守恆）", () => {
     const adv0 = ins.advance;
     const s1 = structuredClone(get(w.a, w.m1));
     const v1 = financeVentureOf(s1)!.v;
-    insuranceDay(s1, v1, 99999);
+    insuranceDay(s1, v1, 99999, "finance");
     put(w.a, w.m1, s1);
     const after = insView(fin(w.a, w.m1));
     const repaid = adv0 - after.advance;
@@ -255,5 +255,29 @@ describe("保險公司不見了", () => {
     const after = get(w.a, w.m2);
     expect(after.finance?.insurerMall).toBeUndefined();
     expect(after.funds - before).toBe(paid); // 保費退回
+  });
+});
+
+describe("NPC 被保人", () => {
+  it("最多 3 張、到期退場；現金變化＝保費−理賠；關閉承保不再收新單", () => {
+    const v = { cash: 10_000_000, profit: 0, deep: { finance: { reserve: 100_000_000, ins: { ...newIns(), open: true, maxExposure: 100_000_000 } } } } as unknown as GState;
+    const s = { tick: 0, ventures: { finance: v }, group: {}, funds: 0, log: [], today: {} } as unknown as MallState;
+    const ins = () => insView(v);
+    let peak = 0;
+    for (let day = 0; day < 300; day++) {
+      s.tick = day * TICKS_PER_DAY;
+      insuranceDay(s, v, day, "finance");
+      peak = Math.max(peak, Object.keys(ins().policies).length);
+    }
+    expect(peak).toBeGreaterThan(0);
+    expect(peak).toBeLessThanOrEqual(INS.npcMax);
+    expect(v.cash).toBe(10_000_000 + ins().premiums - ins().claims);
+    expect(ins().premiums).toBeLessThan(INS.npcMax * 24 * BIZ_INSURANCE[2]!.premium * 300);
+    ins().open = false;
+    for (let day = 300; day < 330; day++) {
+      s.tick = day * TICKS_PER_DAY;
+      insuranceDay(s, v, day, "finance");
+    }
+    expect(Object.keys(ins().policies)).toHaveLength(0);
   });
 });

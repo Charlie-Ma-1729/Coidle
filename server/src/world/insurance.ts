@@ -109,8 +109,8 @@ export class InsuranceService {
     const fv = financeVentureOf(this.host.peek(insurer));
     if (!fv) return [];
     return Object.entries(insView(fv.v).policies).map(([k, p]) => ({
-      insured: Number(k),
-      insuredName: this.nameOf(Number(k)),
+      insured: p.npc ? -p.since : Number(k), // 虛擬被保人用負數當清單鍵
+      insuredName: p.npc?.name ?? this.nameOf(Number(k)),
       level: p.level,
       levelName: BIZ_INSURANCE[p.level]?.name ?? "",
       premiums: p.premiums,
@@ -300,6 +300,7 @@ export class InsuranceService {
       return;
     }
     for (const k of Object.keys(insView(fv.v).policies)) {
+      if (insView(fv.v).policies[k]!.npc) continue; // 虛擬被保人在模擬端自己收付
       const insured = Number(k);
       try {
         const si = this.host.peek(insured);

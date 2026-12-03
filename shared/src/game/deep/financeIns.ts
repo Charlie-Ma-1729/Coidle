@@ -9,6 +9,7 @@
 import { TICKS_PER_DAY } from "../data";
 import { BIZ_INSURANCE } from "../finance";
 import { financeOf } from "./financeRules";
+import { hash01 } from "./financeLend";
 
 export const INS = {
   /** 承保額度上限 =（準備金 − 點數負債）× 此值 */
@@ -23,7 +24,29 @@ export const INS = {
   weekTicks: 7 * TICKS_PER_DAY,
   /** 畫面與統計保留的天數 */
   recentDays: 14,
+  /** NPC 被保人（虛擬商家）：同時最多幾張、每天上門機率、保期（遊戲日）、每天出險機率、一次理賠＝幾天的保費 */
+  npcMax: 3,
+  npcP: 0.15,
+  npcTermDays: 20,
+  npcClaimP: 0.02,
+  npcClaimDays: 35,
 };
+
+const NPC_INSURED = ["松風藥局", "辻村書房", "鈴蘭洋菓子", "大野金物", "汐見食堂", "桐生吳服"];
+
+/** 今天有沒有 NPC 來投保（決定性）：方案、店數 → 每天保費（和玩家商場同一套費率） */
+export function npcPolicyOffer(key: string, day: number): { name: string; level: 1 | 2; premium: number } | null {
+  if (hash01(`${key}|ins|${day}`) >= INS.npcP) return null;
+  const level = hash01(`${key}|inslv|${day}`) < 0.5 ? 1 : 2;
+  const shops = 8 + Math.floor(hash01(`${key}|insn|${day}`) * 17);
+  return { name: NPC_INSURED[Math.floor(hash01(`${key}|insname|${day}`) * NPC_INSURED.length)]!, level, premium: shops * BIZ_INSURANCE[level]!.premium };
+}
+
+/** NPC 保單今天出險的理賠金額（0＝沒事） */
+export function npcClaim(key: string, policy: string, day: number, level: number, premium: number): number {
+  if (hash01(`${key}|insclm|${policy}|${day}`) >= INS.npcClaimP) return 0;
+  return Math.min(capOf(level), premium * INS.npcClaimDays);
+}
 
 export interface InsPolicy {
   level: 1 | 2;
@@ -31,6 +54,8 @@ export interface InsPolicy {
   since: number;
   premiums: number;
   claims: number;
+  /** NPC 被保人（鍵是 npc-<天>）：名稱、每天保費、到期 tick */
+  npc?: { name: string; premium: number; until: number };
 }
 
 export interface InsDeep {

@@ -173,7 +173,7 @@ export interface LenderView {
 // ───────── NPC 虛擬借款人（⑦）：全部是 (放款事業鍵, 日, 序號) 的決定性函式 ─────────
 
 const NPC_NAMES = ["朝日屋商事", "浪花物產", "千鳥堂", "八幡青果", "鶴見倉庫", "花月百貨", "宵町興業", "城南運輸"];
-const hash01 = (s: string): number => {
+export const hash01 = (s: string): number => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return ((h >>> 0) % 1_000_000) / 1_000_000;
