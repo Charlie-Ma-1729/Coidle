@@ -73,6 +73,7 @@ import {
   DIVIDEND_MAX_CASH_PCT,
   DIVIDEND_MIN,
   FOUNDING_COST,
+  specOfKey,
   finRecordBlockers,
   type PersonaId,
   foundingFee,
@@ -2517,6 +2518,21 @@ export class MallService {
     } catch {
       return null;
     }
+  }
+
+  /** 管理用（唯讀）：每個集團本部旗下的事業現況 */
+  adminVentures(): { groupId: number; group: string; treasury: number; malls: number; ventures: { key: string; name: string; cash: number; profit: number; assets: number; revenue: number; cost: number }[] }[] {
+    return this.repo.allMallIds().flatMap((id) => {
+      const groupId = this.repo.groupOfHq(id);
+      if (groupId === null) return [];
+      const s = this.sync(id);
+      const ventures = Object.entries((s.ventures ?? {}) as Record<string, GState | undefined>).flatMap(([key, v]) =>
+        v
+          ? [{ key, name: v.name ?? specOfKey(key)?.name ?? key, cash: Math.floor(v.cash ?? 0), profit: Math.floor(v.profit ?? 0), assets: Object.values(v.assets ?? {}).reduce((a, n) => a + n, 0), revenue: v.last?.revenue ?? 0, cost: v.last?.cost ?? 0 }]
+          : [],
+      );
+      return [{ groupId, group: s.group?.name ?? `#${groupId}`, treasury: Math.floor(s.group?.treasury ?? 0), malls: s.hq?.malls ?? 0, ventures }];
+    });
   }
 
   /** 管理用：解散商場 */

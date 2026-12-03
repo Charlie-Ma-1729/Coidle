@@ -1614,6 +1614,10 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     note(req, "lending.view", "all", {});
     return { lenders: service.lending.adminView() };
   });
+  app.get("/api/admin/ventures", async (req) => {
+    note(req, "venture.view", "all", {});
+    return { groups: service.adminVentures() };
+  });
   app.get("/api/admin/balance", async (req) => {
     const rows = balanceRange(req.query as never).slice(-8000);
     const names = new Map(repo.allMalls().map((m) => [m.id, m]));

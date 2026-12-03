@@ -6,6 +6,7 @@ import { AiTab } from "./AiTab";
 import { AuditTab } from "./AuditTab";
 import { BalanceTab } from "./BalanceTab";
 import { EventsTab } from "./EventsTab";
+import { FinanceTab } from "./FinanceTab";
 import { LiveTab } from "./LiveTab";
 import { MallsTab } from "./MallsTab";
 import { MarketTab } from "./MarketTab";
@@ -15,7 +16,7 @@ import { DialogHost, Ico, type IconName } from "./kit";
 import { errMsg, logout, myMalls, openMall, toast, user } from "../store";
 import "./admin.css";
 
-type Tab = "live" | "balance" | "malls" | "users" | "npc" | "events" | "market" | "ai" | "audit";
+type Tab = "live" | "balance" | "malls" | "users" | "npc" | "events" | "market" | "finance" | "ai" | "audit";
 interface TabDef {
   id: Tab;
   label: string;
@@ -40,6 +41,7 @@ const GROUPS: { title: string; tabs: TabDef[] }[] = [
       { id: "npc", label: "NPC 商場", icon: "npc", title: "NPC 商場", desc: "玩家分不出誰是 NPC；在這裡調整、操控它們出手。" },
       { id: "events", label: "事件與天氣", icon: "event", title: "事件與天氣", desc: "寫隨機事件、立刻觸發、改天氣。" },
       { id: "market", label: "股市", icon: "market", title: "股市", desc: "臨時暫停交易、調整每日買進與持股上限（不動價格）。" },
+      { id: "finance", label: "金融與事業", icon: "market", title: "金融與事業", desc: "玩家保險公司與放款的稽核數字、各集團事業現況（唯讀）。" },
     ],
   },
   {
@@ -161,6 +163,7 @@ export function Console() {
           {tab === "npc" && (ov ? <NpcTab ov={ov} reload={reload} /> : loading)}
           {tab === "events" && (ov ? <EventsTab ov={ov} /> : loading)}
           {tab === "market" && <MarketTab />}
+          {tab === "finance" && <FinanceTab />}
           {tab === "ai" && <AiTab />}
           {tab === "balance" && <BalanceTab />}
           {tab === "audit" && <AuditTab />}

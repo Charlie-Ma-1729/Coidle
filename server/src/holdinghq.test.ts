@@ -73,6 +73,9 @@ describe("集團本部", () => {
     expect(s.reports.length).toBeGreaterThan(0);
     expect(s.funds).toBe(0);
     expect(s.today.groups).toBe(0);
+    const [g] = a.service.adminVentures();
+    expect(g).toMatchObject({ groupId: gid, group: "測試集團", malls: 1 });
+    expect(g!.ventures.map((v) => v.key)).toEqual(["staffing"]);
   });
 
   it("本部沒有客人：事業日結讀過半商場的來客與天氣；不良紀錄擋金融業門檻", async () => {
