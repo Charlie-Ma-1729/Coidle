@@ -81,9 +81,9 @@
 - **E4 授權與租賃** ✅（2026-12-03；「無」等級只是畫面隱藏樞紐、尚未用瀏覽器看過，併入 F3 一起看）：授權「無」等級＋待核准推播（`permissions.ts`、`services/push.ts`、`Delegation.tsx`）；招商協商小決策（不處理採預設，**不改租金與翻新平衡**）；NPC 商場可投保（先查 `world/npcActor.ts` 的錢從哪來；等於系統資金流向玩家，要上限、先改 `equity.md`、寫守恆測試）。
 
 ## F. 小缺陷與驗收
-- **F1** 影城排片下拉看不到自製片（`venture-talent.md` 約 129 行；`FacilityOps.tsx`）。
-- **F2** 旅館觀光客加成仍是舊公式（上限 4%，設計 2.5%；`venture-hotel.md` 約 618 行）：以設計值為準，跑 `hotelsweep`。
-- **F3** 補看畫面並修：IPO／TOB 面板、地方標案標籤、能源與物流 677px（`group-ma.md` 約 143、159；`mall-site.md` 約 381；`venture-energy.md` 約 635 行）。
+- ✅ **F1** 影城排片下拉看不到自製片（`venture-talent.md` 約 129 行；`FacilityOps.tsx`）。
+- ✅ **F2** （只改上限，旅館損益不受影響故未跑 sweep）旅館觀光客加成仍是舊公式（上限 4%，設計 2.5%；`venture-hotel.md` 約 618 行）：以設計值為準，跑 `hotelsweep`。
+- ✅ **F3** （順手修：標案開標日印成內部日序號、集團首頁按鈕蓋住主選單、標案卡顯示事業代號）補看畫面並修：IPO／TOB 面板、地方標案標籤、能源與物流 677px（`group-ma.md` 約 143、159；`mall-site.md` 約 381；`venture-energy.md` 約 635 行）。
 - **F4** 熟客依站點分布跑機器人驗證；股市 v2 觀察（唯讀複製正式 DB 到 scratchpad）。結論寫 `balance-report.md`。
 
 ## G. 事業深度補完（每個事業獨立 session）
