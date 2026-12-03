@@ -4,6 +4,7 @@ import type { DeepModule } from "./index";
 import { noiseTraffic, totalNoise, type AdsDeep } from "./adsData";
 
 export * from "./adsData";
+export * from "./adsExtra";
 export * from "./adsGrowth";
 
 export const ADS_DEEP: DeepModule = {
@@ -24,6 +25,9 @@ export const ADS_DEEP: DeepModule = {
     refresh: { label: "換版素材" },
     advance: { label: "升級媒體網階段（付升階費）" },
     research: { label: "研發媒體技術" },
+    hire: { label: "僱用／解僱人員" },
+    psa: { label: "公益檔面數" },
+    market: { label: "地區市場" },
   },
   /**
    * 嫌吵 → 在地客流：和規格本身的 fx（只算天吊屏超過 6 面）疊在一起會算兩次，

@@ -5,8 +5,8 @@ import { vScale } from "../economy";
 
 // ───────── 升階（花錢；媒體分與商場等級是門檻） ─────────
 /** 升到第 n 階的費用（第 1 階是開辦，不收） */
-export const STAGE_FEE: Record<number, number> = { 2: vScale(1_200_000), 3: vScale(3_200_000), 4: vScale(7_200_000), 5: vScale(16_000_000) };
-export const MAX_STAGE = 5;
+export const STAGE_FEE: Record<number, number> = { 2: vScale(1_200_000), 3: vScale(3_200_000), 4: vScale(7_200_000), 5: vScale(16_000_000), 6: vScale(32_000_000), 7: vScale(60_000_000) };
+export const MAX_STAGE = 7;
 
 // ───────── 媒體技術樹（12 項；成本從事業現金出，一次研發一項） ─────────
 export interface AdTech {

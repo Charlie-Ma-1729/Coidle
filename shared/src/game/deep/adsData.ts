@@ -110,6 +110,8 @@ export const AD_STAGES: AdsStage[] = [
   { n: 3, name: "數位媒體", score: 800, level: 6 },
   { n: 4, name: "精準投放", score: 2500, level: 7 },
   { n: 5, name: "全通路媒體", score: 7000, level: 8 },
+  { n: 6, name: "聯播網", score: 16000, level: 9 },
+  { n: 7, name: "媒體集團", score: 40000, level: 10 },
 ];
 export function stageOf(score: number, level: number): number {
   let n = 1;
@@ -309,6 +311,9 @@ export interface AdContract {
   /** 時段遮罩（1 早、2 午、4 晚；沒有＝全天 7）——第二期 */
   mask?: number;
   /** 素材（第二期）：種類、來源、品質、疲勞、審稿 */
+  /** 受眾定向、套餐 */
+  aud?: string;
+  bundle?: string;
   cr?: { kind: CreativeId; src: CreativeSource; q: number; fatigue: number; review: ReviewLevel; since: number };
 }
 
@@ -338,6 +343,12 @@ export interface AdsDeep {
   /** 累計交付曝光（成就用） */
   imps: number;
   nextId: number;
+  /** 各職人數、公益檔面數（占天吊屏）、年度廣告獎得獎日 */
+  staff?: Partial<Record<"sales" | "creative" | "legal" | "ops", number>>;
+  psa?: number;
+  awards?: number[];
+  /** 近畿以外的地區市場：看板面數與在地知名度 */
+  markets?: Record<string, { boards: number; fame: number }>;
   /** 上架的黃金檔競標（第二期）：某天的晚檔 */
   auction?: AdAuction[];
   /** 營運政策（第二期） */
@@ -539,6 +550,17 @@ export const AD_EVENTS: AdEventDef[] = [
     options: [
       { id: "take", label: "加價承接", hint: "營收 3 天 +15%", fx: [{ t: "slump", mult: 1.15, days: 3 }] },
       { id: "keep", label: "維持原價換好感", hint: "全體滿意 +4", fx: [{ t: "sat", scope: "all", v: 4 }] },
+    ] },
+  { id: "disaster", icon: "🚨", title: "災害發生：要不要切換成避難資訊", text: "大雨警報、交通中斷。館內外的螢幕可以改播避難與運行資訊。", defaultOption: "switch",
+    options: [
+      { id: "switch", label: "全部切換成避難資訊", hint: "營收 2 天 7 折、口碑 +4", fx: [{ t: "slump", mult: 0.7, days: 2 }, { t: "rep", v: 4 }] },
+      { id: "ticker", label: "只加跑馬燈", hint: "營收 2 天 9 折、口碑 +1", fx: [{ t: "slump", mult: 0.9, days: 2 }, { t: "rep", v: 1 }] },
+      { id: "keep", label: "照常播廣告", hint: "口碑 −8", fx: [{ t: "rep", v: -8 }] },
+    ] },
+  { id: "hack", icon: "🕶️", title: "看板被入侵，播出不明畫面", text: "聯網看板的帳號被盜用。", defaultOption: "reboot",
+    options: [
+      { id: "audit", label: "全面停播並請資安公司清查", hint: "花 1 天、營收 1 天 8 折", fx: [{ t: "pay", days: 1 }, { t: "slump", mult: 0.8, days: 1 }] },
+      { id: "reboot", label: "重開機換密碼", hint: "40% 再被入侵：罰 3 天成本、口碑 −6", fx: [], risk: { p: 0.4, fx: [{ t: "pay", days: 3 }, { t: "rep", v: -6 }], note: "又被入侵" } },
     ] },
 ];
 export const AD_EVENT_BY_ID: Record<string, AdEventDef> = Object.fromEntries(AD_EVENTS.map((e) => [e.id, e]));

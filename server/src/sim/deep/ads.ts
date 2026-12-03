@@ -19,6 +19,7 @@ import {
   type GState,
   type MallState,
 } from "@coidle/shared";
+import { AD_ROLES, AD_SALARY, AUDIENCE_BY_ID, AWARD, BUNDLE_BY_ID, BUNDLE_PRICE, BUNDLE_SAT, PSA_MAX, PSA_REP, PSA_SCORE, audienceSat, bundleFits, staffMax, type AdRole, AD_REGION_BY_ID, REGION_FAME_PER_DAY, REGION_MAX_BOARDS, REGION_REV, REGION_STAGE, regionEntry, regionFill, regionRemote, regionRent } from "../../../../shared/src/game/deep/adsExtra";
 import {
   AD_EVENT_BY_ID,
   AD_EVENT_DAYS,
@@ -148,7 +149,7 @@ function peakUse(a: AdsDeep, id: AdsPlacementId, from: number, to: number, ignor
       if (use > peak) peak = use;
     }
   }
-  return peak;
+  return peak + (id === "screens" ? a.psa ?? 0 : 0);
 }
 
 // ───────── 每日 ─────────
@@ -373,7 +374,8 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
   for (const p of PLACEMENTS) {
     const own = boardCount(a, v.assets, p.id);
     if (own <= 0) continue;
-    const used = slotUse[p.id] ?? [0, 0, 0];
+    const psaHere = p.id === "screens" ? a.psa ?? 0 : 0;
+    const used = (slotUse[p.id] ?? [0, 0, 0]).map((u) => u + psaHere);
     const free = used.reduce((t, u, i) => t + Math.max(0, own - u) * SLOTS[i]!.share, 0);
     freeUnits += free;
     if (rem?.on && a.stage >= CPM_MIN_STAGE) {
@@ -396,7 +398,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     const imp = impOf.get(x.id) ?? 0;
     let rev: number;
     if (x.billing === "cpm") {
-      rev = (Math.min(imp, x.guaranteed * ADS_TUNE.guaranteeCap) / 1000) * x.cpm * satf * fx.cpmRev;
+      rev = (Math.min(imp, x.guaranteed * ADS_TUNE.guaranteeCap) / 1000) * x.cpm * satf * fx.cpmRev * (a.stage >= 6 ? 1.08 : 1);
       x.owed = Math.max(0, x.owed + Math.max(0, x.guaranteed - imp) - Math.max(0, imp - x.guaranteed));
       guaranteedTotal += x.guaranteed;
     } else {
@@ -413,7 +415,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     let qBonus = 0;
     if (x.cr) {
       const kind = CREATIVE_BY_ID[x.cr.kind];
-      x.cr.fatigue = fatigueNext(x.cr.fatigue, visitors > 0 ? imp / visitors : 0, (kind?.fatigue ?? 1) * fx.fatigue);
+      x.cr.fatigue = fatigueNext(x.cr.fatigue, visitors > 0 ? imp / visitors : 0, (kind?.fatigue ?? 1) * fx.fatigue * (1 - 0.1 * (a.staff?.creative ?? 0)));
       fatDrag = 18 * fatigueEffect(x.cr.fatigue);
       qBonus = (x.cr.q + fx.qAdd - 1) * 40;
       if (day - x.cr.since > 14) fatDrag += 5;
@@ -423,21 +425,39 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
     // 滿意度：交付率、價格感、曝光飽和、素材
     const perf = x.expected > 0 ? imp / x.expected : 1;
     const target = Math.min(100, Math.max(0, 75 + (Math.min(perf, 1.1) - 1) * 80 - (1 - satf) * 40 - Math.max(0, (x.counter ?? 1) - 1.2) * 60 - fatDrag + qBonus + fx.satAdd));
-    x.sat += (target - x.sat) * 0.25;
+    const aud = x.aud ? AUDIENCE_BY_ID[x.aud] : undefined;
+    const audAdd = aud ? audienceSat(aud, ADVERTISER_BY_ENTITY[x.advertiser]?.aud ?? [], s.today.groupsByPersona as Record<string, number>, a.tech?.includes("privacy") ? 1.1 : 1) : 0;
+    const bonus = audAdd + (x.bundle ? BUNDLE_SAT : 0);
+    x.sat += (Math.min(100, Math.max(0, target + bonus)) - x.sat) * 0.25;
     x.lowDays = x.sat < LOW_SAT ? x.lowDays + 1 : 0;
     x.paid += rev;
   }
   const activeLines = [...lines];
+  // 2b. 地區市場：自己的看板網收入、場地租金與遠距維運費
+  let regionRev = 0;
+  let regionCost = 0;
+  const street = PLACEMENT_BY_ID.street!;
+  for (const [id, m] of Object.entries(a.markets ?? {})) {
+    const rg = AD_REGION_BY_ID[id];
+    if (!rg) continue;
+    regionCost += regionRent(rg) + m.boards * regionRemote(rg);
+    if (m.boards <= 0) continue;
+    const imp = m.boards * boardImpressions(street, groups, passers) * rg.flow * wm(street) * regionFill(rg, m.fame);
+    regionRev += (imp / 1000) * street.cpm * ADS_TUNE.cpmScale * rg.cpm * REGION_REV;
+    totalImps += imp;
+    m.fame = Math.min(100, m.fame + REGION_FAME_PER_DAY);
+  }
   const lm = (line: string): number => lineMult(v, line, activeLines);
-  const gross = retailGross * lm("retail") + imageGross * lm("premium") * fx.imageRev + aucRev + remRev;
+  const gross = retailGross * lm("retail") + imageGross * lm("premium") * fx.imageRev * (a.stage >= 7 ? 1.05 : 1) + aucRev + remRev + regionRev;
 
   // 3. 嫌吵、成本
   const noise = totalNoise(a, v.assets);
-  const opCost = PLACEMENTS.reduce((t, p) => t + boardCount(a, v.assets, p.id) * ADS_TUNE.opCost * p.opMult, 0) * fx.opCost;
+  const opCost = PLACEMENTS.reduce((t, p) => t + boardCount(a, v.assets, p.id) * ADS_TUNE.opCost * p.opMult, 0) * fx.opCost * (1 - 0.08 * (a.staff?.ops ?? 0));
+  const salary = AD_ROLES.reduce((n, role) => n + (a.staff?.[role.id] ?? 0), 0) * AD_SALARY;
   const carBoards = riders > 0 ? boardCount(a, v.assets, "railcar") : 0;
   const carRent = carBoards > 0 ? payRail(s, "ads", carBoards * (boardImpressions(PLACEMENT_BY_ID.railcar!, groups, passers, riders) / 1000) * PLACEMENT_BY_ID.railcar!.cpm * ADS_TUNE.cpmScale * SYN.carRentRate) : 0; // 車廂看板租金：付給同集團私鐵（鐵路下次結算入帳）
   a.railPaid = (a.railPaid ?? 0) + carRent;
-  const cost = opCost + carRent + (v.assets.studio ?? 0) * ADS_TUNE.studioCost + multiLineFee(activeLines, gross);
+  const cost = opCost + salary + regionCost + carRent + (v.assets.studio ?? 0) * ADS_TUNE.studioCost + multiLineFee(activeLines, gross);
 
   // 4. 媒體分、口碑、狀態
   a.imps += totalImps;
@@ -447,6 +467,22 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
   a.vis = visitors;
   a.pass = passers;
   a.rail = riders;
+
+  // 4b. 公益檔與年度廣告獎（只給口碑與媒體分）
+  const psa = Math.min(a.psa ?? 0, v.assets.screens ?? 0);
+  if (psa > 0) {
+    a.rep = Math.min(100, a.rep + psa * PSA_REP);
+    a.score += psa * PSA_SCORE;
+  }
+  if (day % AWARD.everyDays === 0 && a.stage >= AWARD.stage && a.rep >= AWARD.rep) {
+    const cs = (a.hist ?? []).filter((h) => h.csat > 0);
+    if (cs.length > 0 && cs.reduce((n, h) => n + h.csat, 0) / cs.length >= AWARD.csat) {
+      (a.awards ??= []).push(day);
+      a.rep = Math.min(100, a.rep + AWARD.giveRep);
+      a.score += AWARD.giveScore;
+      note(a, day, "🏆 拿下年度廣告獎！");
+    }
+  }
 
   // 5. 結案、撤檔、欠量補償（依 id 排序）
   for (const x of [...a.contracts].sort((p, q) => (p.id < q.id ? -1 : 1))) {
@@ -483,7 +519,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
       const tags = ADVERTISER_BY_ENTITY[x.advertiser]?.reg ?? [];
       if (tags.length === 0) continue;
       const kind = x.cr ? CREATIVE_BY_ID[x.cr.kind] : undefined;
-      const p = REG_BASE_RISK * (kind?.reg ?? 1) * (x.cr?.src === "studio" ? 0.6 : 1.3) * (1 - REVIEWS[x.cr?.review ?? "none"].catch);
+      const p = REG_BASE_RISK * (kind?.reg ?? 1) * (x.cr?.src === "studio" ? 0.6 : 1.3) * (1 - REVIEWS[x.cr?.review ?? "none"].catch) * (1 - 0.2 * (a.staff?.legal ?? 0)) * ((a.psa ?? 0) > 0 ? 0.8 : 1);
       if (evRng.next() < p) {
         const tag = tags[evRng.int(0, tags.length - 1)]!;
         a.event = { id: REG_EVENT[tag], deadline: day + AD_EVENT_DAYS, contractId: x.id };
@@ -496,6 +532,16 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
   if (!a.event && rem?.on && freeUnits > 0 && evRng.next() < 0.012) {
     a.event = { id: "brandsafety", deadline: day + AD_EVENT_DAYS };
     note(a, day, `🎯 ${AD_EVENT_BY_ID.brandsafety!.title}。`);
+  }
+  const xRng = createRng(hash32(hash32(s.seed ^ (ADS_SALT + 21), day), strHash(key))); // 新事件用自己的亂數流，不改舊事件的抽選
+  if (!a.event && storm >= 8 && xRng.next() < 0.5) {
+    a.event = { id: "disaster", deadline: day + AD_EVENT_DAYS };
+    note(a, day, `🚨 ${AD_EVENT_BY_ID.disaster!.title}。`);
+  }
+  const wired = PLACEMENTS.reduce((n, p) => n + boardCount(a, v.assets, p.id), 0);
+  if (!a.event && wired >= 10 && xRng.next() < 0.006 * (1 - 0.25 * (a.staff?.ops ?? 0))) {
+    a.event = { id: "hack", deadline: day + AD_EVENT_DAYS };
+    note(a, day, `🕶️ ${AD_EVENT_BY_ID.hack!.title}。`);
   }
   if (!a.event && evRng.next() * 100 < AD_EVENT_PCT) {
     const act = a.contracts.filter((x) => occupied(x, day)).sort((p, q) => (p.id < q.id ? -1 : 1));
@@ -516,7 +562,7 @@ function dailyDeep(s: MallState, v: GState, key: string, c: GCtx, a: AdsDeep): G
   // 6. 過期候選案、新候選案
   a.leads = a.leads.filter((l) => l.expireDay > day);
   const rng = createRng(hash32(hash32(s.seed ^ ADS_SALT, day), strHash(key)));
-  const lambda = 0.7 + 0.15 * a.stage + a.rep / 100;
+  const lambda = 0.7 + 0.15 * a.stage + a.rep / 100 + 0.35 * (a.staff?.sales ?? 0);
   const n = rng.poisson(lambda);
   const taken = new Set([...a.leads.map((l) => l.advertiser), ...a.contracts.map((x) => x.advertiser)]);
   for (let i = 0; i < n && a.leads.length < ADS_TUNE.leadMax; i++) {
@@ -688,6 +734,7 @@ export const adsSim: DeepSim = {
         if (!spec || n > MAX_STAGE) return "已經是最高階了";
         if (a.score < spec.score) return `媒體分要 ${spec.score}（現在 ${Math.floor(a.score)}）`;
         if (s.level < spec.level) return `商場要 Lv.${spec.level}`;
+        if (n === 6 && !a.tech?.includes("network")) return "要先研發「聯播傳輸與計費協定」";
         const fee = STAGE_FEE[n] ?? 0;
         if (walletOf(s, v) < fee) return `資金不足（升階費 ${money(fee)}）`;
         pay(s, v, fee);
@@ -708,6 +755,70 @@ export const adsSim: DeepSim = {
         v.profit -= t.cost;
         a.research = { id, doneDay: day + t.days };
         note(a, day, `${t.icon} 開始研發「${t.name}」（${t.days} 天，${money(t.cost)}）。`);
+        return null;
+      }
+      case "hire": {
+        const role = String(args.role) as AdRole;
+        if (!AD_ROLES.some((x) => x.id === role)) return "沒有這個職位";
+        const n = args.n;
+        if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > staffMax(a.stage)) return `人數 0–${staffMax(a.stage)}`;
+        (a.staff ??= {})[role] = n;
+        return null;
+      }
+      case "market": {
+        const rg = AD_REGION_BY_ID[String(args.region)];
+        if (!rg || (args.country !== undefined && args.country !== "JP")) return "沒有這個地區";
+        const cur = a.markets?.[rg.id];
+        const spend = (n: number): void => {
+          pay(s, v, n);
+          s.today.fixed += n;
+          v.profit -= n;
+        };
+        const unit = Math.round(PLACEMENT_BY_ID.street!.cost * (1 + 0.1 * rg.d));
+        if (args.op === "open") {
+          if (cur) return "已經開了";
+          if (a.stage < REGION_STAGE) return `地區市場要媒體網第 ${REGION_STAGE} 階`;
+          const fee = regionEntry(rg);
+          if (walletOf(s, v) < fee) return `資金不足（進入費 ${money(fee)}）`;
+          spend(fee);
+          (a.markets ??= {})[rg.id] = { boards: 0, fame: 0 };
+          return null;
+        }
+        if (!cur) return "還沒開這個市場";
+        if (args.op === "close") {
+          const out = regionRent(rg) * 15;
+          const back = Math.round(cur.boards * unit * 0.32);
+          if (walletOf(s, v) + back < out) return `資金不足（剩餘租約 ${money(out)}）`;
+          if (back > 0) {
+            credit(s, v, back);
+            v.profit += back;
+            s.today.repairs = Math.max(0, s.today.repairs - back);
+          }
+          spend(out);
+          delete a.markets![rg.id];
+          return null;
+        }
+        const n = args.n;
+        if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > REGION_MAX_BOARDS) return `面數 0–${REGION_MAX_BOARDS}`;
+        if (n > cur.boards) {
+          const cost = (n - cur.boards) * unit;
+          if (walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
+          spend(cost);
+        } else if (n < cur.boards) {
+          const back = Math.round((cur.boards - n) * unit * 0.32);
+          credit(s, v, back);
+          v.profit += back;
+          s.today.repairs = Math.max(0, s.today.repairs - back);
+        }
+        cur.boards = n;
+        return null;
+      }
+      case "psa": {
+        const n = args.n;
+        const cur = a.psa ?? 0;
+        if (typeof n !== "number" || !Number.isInteger(n) || n < 0 || n > PSA_MAX) return `公益檔 0–${PSA_MAX} 面`;
+        if (n > cur && peakUse(a, "screens", day, day + 60) + (n - cur) > (v.assets.screens ?? 0)) return "天吊屏不夠（要留給在檔合約）";
+        a.psa = n;
         return null;
       }
       case "setBoard": {
@@ -847,6 +958,13 @@ export const adsSim: DeepSim = {
           if (boardCount(a, v.assets, id) < n) return `${PLACEMENT_BY_ID[id]!.name}不夠（有 ${boardCount(a, v.assets, id)} 面）`;
           if (peakUse(a, id, start, end, undefined, mask) + n > boardCount(a, v.assets, id)) return `${PLACEMENT_BY_ID[id]!.name}在那段期間排不下`;
         }
+        const aud = args.aud ? AUDIENCE_BY_ID[String(args.aud)] : undefined;
+        if (args.aud && !aud) return "沒有這個受眾";
+        if (aud && a.stage < 4) return "受眾定向要媒體網第 4 階";
+        const bundle = args.bundle ? BUNDLE_BY_ID[String(args.bundle)] : undefined;
+        if (args.bundle && !bundle) return "沒有這個套餐";
+        if (bundle && a.stage < 4) return "套餐要媒體網第 4 階";
+        if (bundle && !bundleFits(bundle, alloc as Record<string, number>, mask)) return `排入的版位或時段湊不成「${bundle.name}」`;
         const upfront = (src === "studio" ? kind.cost : 0) + REVIEWS[review].cost;
         if (upfront > 0 && walletOf(s, v) < upfront) return `資金不足（素材與審稿要 ${money(upfront)}）`;
         const groups = Math.max(1, Math.round((a.vis ?? s.shops.length * 60 * ADS_TUNE.peoplePerGroup) / ADS_TUNE.peoplePerGroup));
@@ -854,14 +972,14 @@ export const adsSim: DeepSim = {
         const image = isImageObjective(l.objective);
         const mult = l.cpmMult ?? 1;
         const q = quoteAlloc(a, v, alloc, groups, passers, image, mult, a.sat ?? 1, mask, a.rail ?? 0);
-        const cap = Math.round(l.budget * priceFactor(q.rateAvg) * mult * Math.max(0.4, maskShare(mask) / 0.8));
-        const fee = Math.min(Math.round(q.flat), cap);
+        const cap = Math.round(l.budget * priceFactor(q.rateAvg) * mult * Math.max(0.4, maskShare(mask) / 0.8) * (bundle ? BUNDLE_PRICE : 1));
+        const fee = Math.min(Math.round(q.flat * (bundle ? BUNDLE_PRICE : 1)), cap);
         (a.st ??= {}).signDay = day;
         const id = `C${a.nextId++}`;
         const u = unit(hash32(hash32(s.seed ^ (ADS_SALT + 9), day), strHash(id)));
         const [q0, q1] = kind.q;
         const qMid = (q0 + q1) / 2;
-        const quality = src === "studio" ? qMid + u * (q1 - qMid) : q0 + u * (qMid - q0);
+        const quality = (src === "studio" ? qMid + u * (q1 - qMid) : q0 + u * (qMid - q0)) + Math.min(0.1, 0.05 * (a.staff?.creative ?? 0));
         if (upfront > 0) {
           pay(s, v, upfront);
           s.today.fixed += upfront;
@@ -888,6 +1006,8 @@ export const adsSim: DeepSim = {
           sat: 60,
           lowDays: 0,
           mask,
+          aud: aud?.id,
+          bundle: bundle?.id,
           cr: { kind: kind.id, src, q: Math.round(quality * 100) / 100, fatigue: 0, review, since: day },
         });
         a.leads = a.leads.filter((x) => x.id !== l.id);

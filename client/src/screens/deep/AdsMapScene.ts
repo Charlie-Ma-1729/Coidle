@@ -327,6 +327,33 @@ export class AdsMapScene {
       if (has("led_hi") && PLACEMENT_BY_ID[v.type]?.outdoor && v.content.kind === "contract") g.rect(x - 3, y - 3, w + 6, h + 6).stroke({ color: 0xfff1b0, width: 1, alpha: 0.25 + 0.2 * lamp });
       if (has("ar") && (v.type === "atrium" || v.type === "kiosk") && v.content.kind === "contract") g.rect(x - 1, y - 1, w + 2, h + 2).stroke({ color: 0xb78bff, width: 1, alpha: 0.3 + 0.5 * pulse });
     }
+    // 人員：街角站著穿各職顏色背心的員工
+    const colors = { sales: 0x4f8fe0, creative: 0xe879f9, legal: 0xf59e0b, ops: 0x34d399 } as const;
+    let k = 0;
+    for (const [role, num] of Object.entries(d.a.staff ?? {})) {
+      for (let i = 0; i < (num ?? 0); i++) {
+        const px = 8 + k++ * 7;
+        const py = 90 + Math.round(Math.sin(this.t * 3 + k) * 0.6);
+        g.rect(px, py, 4, 3).fill(0xf2c9a0).rect(px - 1, py + 3, 6, 6).fill(colors[role as keyof typeof colors]);
+      }
+    }
+    // 公益檔：天吊屏旁的綠色十字
+    for (let i = 0; i < (d.a.psa ?? 0); i++) {
+      const px = 150 + i * 9;
+      g.rect(px, 116, 7, 7).fill(0x15803d).rect(px + 3, 117, 1, 5).fill(0xffffff).rect(px + 1, 119, 5, 1).fill(0xffffff);
+    }
+    // 地區市場：左上角每個地區一支旗，旗下小方塊＝看板面數
+    Object.values(d.a.markets ?? {}).forEach((m, i) => {
+      const px = 6 + i * 16;
+      g.rect(px, 12, 1, 14).fill(0xdfe3ee).rect(px + 1, 12 + Math.round(Math.sin(this.t * 3 + i)), 9, 6).fill(0xe05a5a);
+      for (let b = 0; b < m.boards; b++) g.rect(px + 2 + (b % 3) * 4, 21 + Math.floor(b / 3) * 4, 3, 3).fill({ color: 0x7dd3fc, alpha: 0.6 + 0.4 * pulse });
+    });
+    // 聯播網：天上一條連線的訊號點；年度廣告獎：獎盃
+    if (d.a.stage >= 6) for (let i = 0; i < 12; i++) g.rect(Math.round((this.t * 30 + i * 27) % 320), 30, 2, 2).fill({ color: 0x7dd3fc, alpha: 0.8 });
+    for (let i = 0; i < (d.a.awards?.length ?? 0); i++) {
+      const px = 300 - i * 12;
+      g.rect(px, 8, 7, 5).fill(0xffd166).rect(px + 2, 13, 3, 3).fill(0xffd166).rect(px + 1, 16, 5, 2).fill(0xb45309);
+    }
     // 研發中：街角的小齒輪燈一閃一閃
     if (d.a.research) g.rect(262, 33, 5, 5).fill({ color: 0xffd166, alpha: 0.5 + 0.5 * pulse }).rect(264, 31, 1, 9).fill({ color: 0xffd166, alpha: 0.7 }).rect(260, 35, 9, 1).fill({ color: 0xffd166, alpha: 0.7 });
     // 成就：天上一排金星（每個成就一顆）

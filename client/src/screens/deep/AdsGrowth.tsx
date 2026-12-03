@@ -48,7 +48,7 @@ export function StageCard({ a, v, level, act }: { a: AdsDeep; v: GState; level: 
           </div>
         </>
       ) : (
-        <p class="dim">已是目前最高階（M{MAX_STAGE}）。M6 聯播網與 M7 媒體集團在之後的期數開放。</p>
+        <p class="dim">已是目前最高階（M{MAX_STAGE}）。</p>
       )}
     </Card>
   );

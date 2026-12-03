@@ -37,6 +37,8 @@ import { GoalsCard, ReportCard, ScheduleCard, StageCard, TechCard } from "./AdsG
 
 const nameOf = (entity: string): string => worldEntity(entity)?.name ?? entity;
 const LINE = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px";
+import { AUDIENCES, BUNDLES, bundleFits } from "../../../../shared/src/game/deep/adsExtra";
+import { AdsTeam } from "./AdsTeam";
 type Act = (action: string, args: Record<string, unknown>, ok: string) => void;
 
 /** 預設簽法：照廣告主想要的版位，用現在還有空的面數湊（和機器人一樣） */
@@ -67,12 +69,14 @@ function LeadCard({ a, v, l, day, act }: { a: AdsDeep; v: GState; l: AdLead; day
   const [src, setSrc] = useState<"client" | "studio">("client");
   const [review, setReview] = useState<ReviewLevel>("none");
   const [cpm, setCpm] = useState(false);
+  const [aud, setAud] = useState("");
+  const [bundle, setBundle] = useState("");
   const alloc = defaultAlloc(a, v.assets, l);
   const can = Object.keys(alloc).length > 0;
   const hasStudio = (v.assets.studio ?? 0) > 0;
   const kind = CREATIVE_BY_ID[creative];
   const upfront = (src === "studio" ? (kind?.cost ?? 0) : 0) + REVIEWS[review].cost;
-  const sign = () => act("sign", { leadId: l.id, alloc, mask, creative, src, review, billing: cpm && a.stage >= CPM_MIN_STAGE ? "cpm" : "flat" }, "已簽約");
+  const sign = () => act("sign", { leadId: l.id, alloc, mask, creative, src, review, billing: cpm && a.stage >= CPM_MIN_STAGE ? "cpm" : "flat", ...(aud ? { aud } : {}), ...(bundle ? { bundle } : {}) }, "已簽約");
   return (
     <div class="ads-lead" style="margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid rgba(128,128,128,.25)">
       <div>
@@ -109,6 +113,22 @@ function LeadCard({ a, v, l, day, act }: { a: AdsDeep; v: GState; l: AdLead; day
             </option>
           ))}
         </select>
+        {a.stage >= 4 && (
+          <>
+            <select aria-label="受眾定向" value={aud} onChange={(e) => setAud((e.target as HTMLSelectElement).value)}>
+              <option value="">不定向</option>
+              {AUDIENCES.map((x) => (
+                <option key={x.id} value={x.id}>受眾：{x.name}</option>
+              ))}
+            </select>
+            <select aria-label="套餐" value={bundle} onChange={(e) => setBundle((e.target as HTMLSelectElement).value)}>
+              <option value="">不用套餐</option>
+              {BUNDLES.filter((b) => bundleFits(b, alloc as Record<string, number>, mask)).map((b) => (
+                <option key={b.id} value={b.id}>{b.icon} {b.name}（+8%）</option>
+              ))}
+            </select>
+          </>
+        )}
         {a.stage >= CPM_MIN_STAGE && (
           <Btn small kind={cpm ? "primary" : "ghost"} onClick={() => setCpm(!cpm)}>
             {cpm ? "曝光保證" : "固定檔費"}
@@ -225,6 +245,7 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
         <>
           <StageCard a={a} v={v} level={s.level} act={act} />
           <TechCard a={a} v={v} day={day} act={act} />
+          <AdsTeam a={a} act={act} />
           <GoalsCard a={a} />
         </>
       )}
