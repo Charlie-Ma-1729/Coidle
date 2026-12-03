@@ -314,6 +314,15 @@ function resolveInvites(s: MallState, early: boolean): void {
   const L = s.leasing;
   if (!L.invites || L.invites.length === 0) return;
   for (const iv of L.invites.slice()) {
+    // 店面已經租掉或蓋滿：招商結束，邀約立刻撤掉並退費，不用掛到期限
+    const zone = CATEGORY_BY_ID[iv.category]?.zone;
+    if (zone && fitSlots(s, zone, (iv.span ?? 1) as Span).length === 0) {
+      L.invites = L.invites.filter((x) => x.id !== iv.id);
+      s.funds += iv.fee;
+      s.today.repairs -= iv.fee;
+      logLease(s, `${CATEGORY_BY_ID[iv.category]!.name}的區域已經沒有可用店面，邀約取消，洽談費 ${money(iv.fee)} 已退回。`);
+      continue;
+    }
     if (iv.readyTick > s.tick) {
       if (!early || s.tick < iv.createdTick + INVITE_MIN_DELAY) continue;
       if (createRng(hash32(s.seed ^ 0x3c11, s.tick + iv.id.length * 977)).next() >= INVITE_TICK_CHANCE) continue;

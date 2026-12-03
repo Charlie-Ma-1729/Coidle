@@ -26,7 +26,7 @@ import {
   type TenantCandidate,
 } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, migrateState, stepTick, type Command } from "./sim";
-import { leasingDaily } from "./sim/leasing";
+import { leasingDaily, leasingTick } from "./sim/leasing";
 import { dailyOverhead, dailyWages } from "./sim/tax";
 import { techDaily } from "./sim/tech";
 
@@ -467,6 +467,20 @@ describe("leasing: signing and living with tenants", () => {
     const e = apply(early, { type: "inviteTenant", category: "udon" });
     expect(early.funds - e.funds).toBe(inviteFee("udon", 1, 2));
     expect(inviteFee("udon", 1, 2)).toBeGreaterThan(inviteFee("udon"));
+  });
+
+  it("區域的店面都租掉或蓋滿後，邀約立刻取消並退費", () => {
+    const s = mk(7, 3);
+    s.leasing.candidates = [];
+    s.leasing.nextAt = Number.MAX_SAFE_INTEGER;
+    const t = apply(s, { type: "inviteTenant", category: "udon" });
+    const fee = t.leasing.invites![0]!.fee;
+    const zone = CATEGORY_BY_ID.udon!.zone;
+    for (const x of t.slots) if (x.zone === zone && !x.shopId) x.shopId = "taken";
+    const before = t.funds;
+    leasingTick(t);
+    expect(t.leasing.invites).toHaveLength(0);
+    expect(t.funds).toBe(before + fee);
   });
 
   it("an invite's reply can arrive at any moment (not only at the deadline), but never later than the deadline", () => {
