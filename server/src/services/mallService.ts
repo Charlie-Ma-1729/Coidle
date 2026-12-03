@@ -75,6 +75,8 @@ import {
   FOUNDING_COST,
   foundingFee,
   GROUP_HOLDING,
+  HOLDING,
+  exceedsHoldingCap,
   INITIAL_FUNDS,
   INITIAL_SHARES,
   MAX_TOTAL_SHARES,
@@ -676,9 +678,13 @@ export class MallService {
       log: (id, actor, text) => this.logActivity(id, actor, text),
     });
     this.ipo = new IpoService(repo, now, {
-      assertEquityMall: (id) => this.assertEquityMall(id),
+      assertEquityMall: (id) => {
+        this.assertEquityMall(id);
+        if (this.holding.controllingGroupOfMall(id) !== null) throw new ServiceError(409, "集團旗下的商場不能自己發行新股，請由集團發行");
+      },
       assertAuthority: (id, uid, what) => this.assertAuthority(id, uid, what),
       assertCanInteract: (id) => this.assertCanInteract(id),
+      assertCap: (id, uid, after, total) => this.assertHoldingCap(id, uid, after, total),
       quote: (id) => this.ipoQuote(id),
       issue: (id, buyers, issuerFee) => this.ipoIssue(id, buyers, issuerFee),
       mallName: (id) => this.mallNameOf(id),
@@ -700,6 +706,7 @@ export class MallService {
     });
     this.book = new BookService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
+      assertCap: (id, uid, after, total) => this.assertHoldingCap(id, uid, after, total),
       equityBlocker: (uid) => this.equityBlockerOf(uid),
       mallName: (id) => this.mallNameOf(id),
       listing: (id) => this.listingOf(id),
@@ -737,6 +744,7 @@ export class MallService {
     });
     this.tob = new TobService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
+      assertCap: (id, uid, after, total) => this.assertHoldingCap(id, uid, after, total),
       equityBlocker: (uid) => this.equityBlockerOf(uid),
       mallName: (id) => this.mallNameOf(id),
       userName: (uid) => this.repo.userById(uid)?.display_name ?? "收購方",
@@ -949,6 +957,7 @@ export class MallService {
     const nowMs = this.now();
     const id = this.repo.createMall(name, newInviteCode(), seed, nowMs);
     this.repo.setHq(id, groupId);
+    this.repo.setTotalShares(id, HOLDING.shares);
     this.repo.addMember(id, founderId, "gm", true, nowMs);
     const s = createInitialState(seed, this.repo.serverTick(nowMs), nowMs, { bare: true });
     s.hq = { groupId, malls: 0 };
@@ -998,6 +1007,19 @@ export class MallService {
   /** 聯名、貿易、搶客是商場的事 */
   assertNotHq(mallId: number): void {
     if (this.repo.groupOfHq(mallId) !== null) throw new ServiceError(409, "這是商場的事，請從商場操作");
+  }
+
+  /** 集團股份的持股上限：已掌權另一個集團的人最多 50%（商場股份不受限） */
+  private assertHoldingCap(mallId: number, userId: number, sharesAfter: number, totalAfter: number): void {
+    const gid = this.repo.groupOfHq(mallId);
+    if (gid === null) return;
+    const other = this.holding.db.groups().some((g) => g.id !== gid && this.holding.controllerOf(g.id) === userId);
+    if (exceedsHoldingCap(sharesAfter, totalAfter, other)) throw new ServiceError(409, "已經掌權另一個集團的人，在這個集團最多持股 50%");
+  }
+
+  /** 集團本部的股權變動走「集團」分頁（成立比例、鎖定與折價規則不同） */
+  private assertNotHqEquity(mallId: number): void {
+    if (this.repo.groupOfHq(mallId) !== null) throw new ServiceError(409, "集團股份請從「個人財務 → 集團」操作");
   }
 
   private addGroupTreasury(groupId: number, delta: number): void {
@@ -1599,6 +1621,8 @@ export class MallService {
    * 回購、注資換股、出價、持股價值都用它；股利與回購的「上限」仍以現金為準。不推進時間；傳 s 就用那份已同步的狀態。
    */
   private valueOf(mallId: number, s?: MallState): number {
+    const gid = this.repo.groupOfHq(mallId);
+    if (gid !== null) return this.holding.valueOf(gid); // 集團股份的價值＝旗下商場持股＋事業（本部）＋集團庫
     try {
       const st = s ?? this.load(mallId);
       return Math.round(clampToAnchor(mallBookValue(st), st.valuationAnchor) * marketConfidence(this.market.marketTrend()));
@@ -1609,6 +1633,8 @@ export class MallService {
 
   /** 商場淨資產（不含獲利溢價、不夾浮動帶）：撤資價的上限用它。傳 s 就用那份已同步的狀態 */
   private navOf(mallId: number, s?: MallState): number {
+    const gid = this.repo.groupOfHq(mallId);
+    if (gid !== null) return this.holding.valueOf(gid, "nav");
     try {
       return Math.max(0, Math.round(netAssets(s ?? this.load(mallId))));
     } catch {
@@ -1623,7 +1649,7 @@ export class MallService {
 
   private assertEquityMall(mallId: number): void {
     if (!this.repo.mallById(mallId)) throw new ServiceError(404, "找不到這座商場");
-    if (this.repo.isSandbox(mallId)) throw new ServiceError(403, "測試商場沒有股權");
+    if (this.repo.isSandbox(mallId) && this.repo.groupOfHq(mallId) === null) throw new ServiceError(403, "測試商場沒有股權");
   }
 
   private static wholeShares(n: unknown, what = "股數"): number {
@@ -1673,6 +1699,7 @@ export class MallService {
 
   /** 把自己的股份無償轉給這座商場的現任成員（整數股，不能轉給自己、不能超過持有） */
   transferShares(mallId: number, fromId: number, toId: number, shares: number): HoldingsView {
+    this.assertNotHqEquity(mallId);
     this.assertEquityMall(mallId);
     MallService.wholeShares(shares);
     if (fromId === toId) throw new ServiceError(400, "不能轉給自己");
@@ -1713,6 +1740,7 @@ export class MallService {
 
   // ── 賣給其他股東（出價 → 對方同意且付得起才成交，照出價當下的帳面價值）
   offerShares(mallId: number, fromId: number, toId: number, shares: number): ShareOfferView[] {
+    this.assertNotHqEquity(mallId);
     this.assertEquityMall(mallId);
     MallService.wholeShares(shares);
     if (fromId === toId) throw new ServiceError(400, "不能賣給自己");
@@ -1786,6 +1814,7 @@ export class MallService {
 
   // ── 商場回購：股份變成庫藏股，錢從商場進個人錢包（帳面價值 9 折、一次最多動用商場現金的一半）
   buybackShares(mallId: number, userId: number, shares: number): HoldingsView {
+    this.assertNotHqEquity(mallId);
     this.assertEquityMall(mallId);
     MallService.wholeShares(shares);
     const held = this.repo.sharesOf(mallId, userId);
@@ -1829,6 +1858,7 @@ export class MallService {
 
   // ── 股利：管事的人宣布，按持股分給每位股東，收到時扣所得稅；支出＝各股東稅前加總（先扣集團庫、再扣商場現金）
   declareDividend(mallId: number, userId: number, amount: number, byVote = false): { view: HoldingsView; paid: number; tax: number } {
+    this.assertNotHqEquity(mallId);
     this.assertEquityMall(mallId);
     if (!byVote) this.assertAuthority(mallId, userId, "宣布發股利"); // 股東會決議通過的股利由提案人名義發，不需要管事的權限（上限與冷卻照舊）
     if (typeof amount !== "number" || !Number.isInteger(amount) || amount < DIVIDEND_MIN) throw new ServiceError(400, `股利一次至少 ${DIVIDEND_MIN.toLocaleString()}（整數）`);
@@ -1892,6 +1922,7 @@ export class MallService {
 
   /** 申請注資；申請人自己就是管事的人，就直接成交。回傳是否已成交 */
   requestCapital(mallId: number, userId: number, amount: number): { applied: boolean; shares: number } {
+    this.assertNotHqEquity(mallId);
     this.assertEquityMall(mallId);
     if (!this.repo.member(mallId, userId)) throw new ServiceError(403, "只有商場成員可以注資");
     if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1) throw new ServiceError(400, "金額要是 1 以上的整數");
@@ -1936,7 +1967,10 @@ export class MallService {
     const st = this.sync(mallId);
     const outstanding = this.outstanding(mallId);
     const price = Math.round(issuePrice(this.entryValueOf(mallId, st), outstanding) * 100) / 100;
-    const recent = st.reports.slice(-7);
+    // 集團：全集團最近 7 個營業日＝本部（事業）加上過半商場的日損益
+    const gid = this.repo.groupOfHq(mallId);
+    const others = gid === null ? [] : this.holding.db.mallsOfGroup(gid).filter((x) => x.shares * 2 > this.outstanding(x.mall_id)).map((x) => this.load(x.mall_id));
+    const recent = st.reports.slice(-7).map((r) => ({ profit: r.profit + others.reduce((a, o) => a + (o.reports.find((x) => x.day === r.day)?.profit ?? 0), 0) }));
     return {
       price,
       outstanding,
@@ -1944,7 +1978,7 @@ export class MallService {
         hasGroup: !!st.group,
         totalRevenue: st.totalRevenue ?? 0,
         groupDays: st.group ? (st.tick - st.group.foundedTick) / TICKS_PER_DAY : 0,
-        ventureCount: st.group ? 1 + Object.values(st.ventures ?? {}).filter(Boolean).length : 0, // 商場本身算一個
+        ventureCount: st.group ? (st.hq ? st.hq.malls : 1) + Object.values(st.ventures ?? {}).filter(Boolean).length : 0, // 商場本身算一個
         profitDays: recent.filter((r) => r.profit > 0).length,
         outstanding,
       },
@@ -2112,7 +2146,7 @@ export class MallService {
 
   /** 一位玩家的持股與帳面價值：持股比例 × 商場帳上現金，加上個人錢包（不推進時間，只看目前存檔／快取） */
   wealth(userId: number): WealthView {
-    const stakes = this.repo.holdingsOfUser(userId).map((h) => {
+    const stakes = this.repo.holdingsOfUser(userId).filter((h) => this.repo.groupOfHq(h.mallId) === null).map((h) => {
       const cash = this.cashOf(h.mallId);
       const total = this.outstanding(h.mallId);
       return { mallId: h.mallId, mallName: h.mallName, shares: h.shares, pct: sharePct(h.shares, total), mallCash: cash, value: stakeValue(h.shares, this.valueOf(h.mallId), total), isMember: h.isMember };

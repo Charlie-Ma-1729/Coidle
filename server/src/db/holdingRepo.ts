@@ -42,17 +42,20 @@ export interface HPermRow {
 export class HoldingRepo {
   constructor(private readonly db: Db) {}
 
+  /** 流通股數以集團本部的股權表為準（上市後市場成交、增發都記在那裡） */
+  private static readonly SELECT = "SELECT g.id, g.name, g.founder_id, COALESCE((SELECT total_shares - treasury_shares FROM malls WHERE hq_group = g.id), g.total_shares) AS total_shares, g.cash, g.founded_at, g.last_dividend_at FROM hgroups g";
   groups(): HGroupRow[] {
-    return this.db.prepare("SELECT * FROM hgroups ORDER BY id").all() as unknown as HGroupRow[];
+    return this.db.prepare(`${HoldingRepo.SELECT} ORDER BY g.id`).all() as unknown as HGroupRow[];
   }
   group(id: number): HGroupRow | undefined {
-    return this.db.prepare("SELECT * FROM hgroups WHERE id = ?").get(id) as HGroupRow | undefined;
+    return this.db.prepare(`${HoldingRepo.SELECT} WHERE g.id = ?`).get(id) as HGroupRow | undefined;
   }
   addGroup(name: string, founderId: number, totalShares: number, now: number): number {
     return Number(this.db.prepare("INSERT INTO hgroups (name, founder_id, total_shares, founded_at) VALUES (?, ?, ?, ?)").run(name, founderId, totalShares, now).lastInsertRowid);
   }
   setTotal(id: number, total: number): void {
     this.db.prepare("UPDATE hgroups SET total_shares = ? WHERE id = ?").run(total, id);
+    this.db.prepare("UPDATE malls SET total_shares = ? + treasury_shares WHERE hq_group = ?").run(total, id);
   }
   setLastDividend(id: number, now: number): void {
     this.db.prepare("UPDATE hgroups SET last_dividend_at = ? WHERE id = ?").run(now, id);
@@ -60,20 +63,37 @@ export class HoldingRepo {
 
   holders(groupId: number): HHolderRow[] {
     return this.db
-      .prepare("SELECT h.user_id, u.display_name AS name, h.shares, h.acquired_at, h.last_withdraw_at FROM hgroup_holdings h JOIN users u ON u.id = h.user_id WHERE h.group_id = ? AND h.shares > 0 ORDER BY h.shares DESC, h.user_id")
+      .prepare(
+        "SELECT h.user_id, u.display_name AS name, h.shares, g.acquired_at, g.last_withdraw_at FROM holdings h JOIN malls m ON m.id = h.mall_id JOIN users u ON u.id = h.user_id LEFT JOIN hgroup_holdings g ON g.group_id = m.hq_group AND g.user_id = h.user_id WHERE m.hq_group = ? AND h.shares > 0 ORDER BY h.shares DESC, h.user_id",
+      )
       .all(groupId) as unknown as HHolderRow[];
   }
   holder(groupId: number, userId: number): HHolderRow | undefined {
     return this.holders(groupId).find((h) => h.user_id === userId);
   }
   groupIdsOfUser(userId: number): number[] {
-    return (this.db.prepare("SELECT group_id AS id FROM hgroup_holdings WHERE user_id = ? AND shares > 0 ORDER BY group_id").all(userId) as { id: number }[]).map((r) => r.id);
+    return (this.db.prepare("SELECT m.hq_group AS id FROM holdings h JOIN malls m ON m.id = h.mall_id WHERE h.user_id = ? AND h.shares > 0 AND m.hq_group IS NOT NULL ORDER BY m.hq_group").all(userId) as { id: number }[]).map((r) => r.id);
+  }
+  /** 市場上買進的股份（沒經過 setHolder）：比上次看到的多，就記一次取得時間（鎖定期從這裡起算） */
+  reconcile(groupId: number, now: number): void {
+    for (const h of this.holders(groupId)) {
+      const seen = this.db.prepare("SELECT shares FROM hgroup_holdings WHERE group_id = ? AND user_id = ?").get(groupId, h.user_id) as { shares: number } | undefined;
+      if (seen?.shares === h.shares) continue;
+      this.track(groupId, h.user_id, h.shares, !seen || h.shares > seen.shares ? now : null);
+    }
+  }
+  private track(groupId: number, userId: number, shares: number, acquiredAt: number | null): void {
+    this.db
+      .prepare("INSERT INTO hgroup_holdings (group_id, user_id, shares, acquired_at) VALUES (?, ?, ?, ?) ON CONFLICT(group_id, user_id) DO UPDATE SET shares = excluded.shares, acquired_at = COALESCE(excluded.acquired_at, acquired_at)")
+      .run(groupId, userId, Math.max(0, shares), acquiredAt);
   }
   /** 設定持股；acquiredAt 有給才更新取得時間。0 股也保留列（撤資冷卻要看） */
   setHolder(groupId: number, userId: number, shares: number, acquiredAt?: number): void {
-    this.db
-      .prepare("INSERT INTO hgroup_holdings (group_id, user_id, shares, acquired_at) VALUES (?, ?, ?, ?) ON CONFLICT(group_id, user_id) DO UPDATE SET shares = excluded.shares, acquired_at = COALESCE(excluded.acquired_at, acquired_at)")
-      .run(groupId, userId, Math.max(0, shares), acquiredAt ?? null);
+    const hq = this.db.prepare("SELECT id FROM malls WHERE hq_group = ?").get(groupId) as { id: number } | undefined;
+    if (!hq) throw new Error("集團沒有本部");
+    if (shares <= 0) this.db.prepare("DELETE FROM holdings WHERE mall_id = ? AND user_id = ?").run(hq.id, userId);
+    else this.db.prepare("INSERT INTO holdings (mall_id, user_id, shares) VALUES (?, ?, ?) ON CONFLICT(mall_id, user_id) DO UPDATE SET shares = excluded.shares").run(hq.id, userId, shares);
+    this.track(groupId, userId, shares, acquiredAt ?? null);
   }
   lastWithdrawAt(groupId: number, userId: number): number | null {
     const r = this.db.prepare("SELECT last_withdraw_at AS t FROM hgroup_holdings WHERE group_id = ? AND user_id = ?").get(groupId, userId) as { t: number | null } | undefined;

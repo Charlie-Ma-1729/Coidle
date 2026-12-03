@@ -9,6 +9,7 @@ import { ServiceError } from "../services/errors";
 
 export interface TobHost {
   assertEquityMall(mallId: number): void;
+  assertCap?(mallId: number, userId: number, sharesAfter: number, totalAfter: number): void;
   equityBlocker(userId: number): string | null;
   mallName(mallId: number): string;
   userName(userId: number): string;
@@ -100,6 +101,7 @@ export class TobService {
   /** 宣告收購：預扣（價 × 上限股數 ＋ 手續費）從個人錢包進託管 */
   create(userId: number, mallId: number, kind: TenderKind, price: number, maxShares: number, minShares: number): TobView {
     this.host.assertEquityMall(mallId);
+    this.host.assertCap?.(mallId, userId, this.repo.sharesOf(mallId, userId) + maxShares, this.host.outstanding(mallId));
     if (this.repo.lastIpoPrice(mallId) === null) throw new ServiceError(404, "只有完成公開發行的商場才能被收購");
     if (kind !== "friendly" && kind !== "hostile") throw new ServiceError(400, "收購種類要是友好或敵意");
     const why = this.host.equityBlocker(userId);

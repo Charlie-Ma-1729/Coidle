@@ -131,7 +131,7 @@ export function GroupHome() {
       <CrossGroupCard s={s} />
       <GuildCard s={s} />
       <FundsCard s={s} />
-      {!hq && <IpoCard />}
+      <IpoCard />
       {!hq && <MeetingCard />}
       <OpenNew s={s} />
     </div>

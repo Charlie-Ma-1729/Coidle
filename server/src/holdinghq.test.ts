@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { GROUP_HOLDING, HOLDING, STARTER_QUESTS, STATIONS, WORLD_EPOCH_MS, hqRent, type MallState } from "@coidle/shared";
+import { GROUP_HOLDING, HOLDING, IPO, STARTER_QUESTS, STATIONS, WORLD_EPOCH_MS, hqRent, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -130,5 +130,35 @@ describe("集團本部", () => {
     expect(h.tax.monthPayroll).toBe(0);
     expect(h.tax.bills.filter((b) => b.kind === "property" || b.kind === "site_rent")).toEqual([]);
     expect(h.funds).toBe(0);
+  });
+
+  it("集團上市：發行的是集團股份，股款進集團庫；旗下商場不能自己發行；集團股份不能走商場股權操作", async () => {
+    const { a, uid, A, gid, hq, run } = await world();
+    a.service.holding.requestCapital(gid, uid, 3_000_000_000);
+    expect(run({ type: "foundVenture", kind: "staffing" }).ok).toBe(true);
+    expect(() => a.service.ipo.open(A, uid, 500)).toThrow(/由集團發行/);
+    expect(() => a.service.declareDividend(hq, uid, 1000)).toThrow(/集團/);
+    const bob = await a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "bob", password: "password123", displayName: "bob" } });
+    const bobId = a.repo.userByName("bob")!.id;
+    expect(bob.statusCode).toBe(200);
+    calm(a.service, a.service.createMall(bobId, "鮑伯商場").mallId);
+    a.repo.vouchAllMembers();
+    a.repo.addCash(bobId, 10_000_000_000);
+    const s = structuredClone(a.service.sync(hq));
+    s.group!.foundedTick = s.tick - 40 * 288;
+    const day = s.today.day;
+    s.reports = Array.from({ length: 7 }, (_, i) => ({ day: day - 7 + i, profit: 1_000_000_000 })) as never;
+    (a.service as unknown as { cache: Map<number, MallState> }).cache.set(hq, s);
+    const total = a.service.holding.view(gid, uid).total; // 注資已經增發過
+    const offer = a.service.ipo.open(hq, uid, 500);
+    a.service.ipo.order(bobId, offer.id, 200);
+    const cash = a.service.holding.view(gid, uid).cash;
+    clock.t += IPO.windowMs + 1;
+    a.service.ipo.tick();
+    const v = a.service.holding.view(gid, uid);
+    expect(v.holders.find((x) => x.userId === bobId)?.shares).toBe(200);
+    expect(v.total).toBe(total + 200);
+    expect(v.cash).toBeGreaterThan(cash);
+    expect(() => a.service.holding.buyback(gid, bobId, 10)).toThrow(/鎖定期/);
   });
 });

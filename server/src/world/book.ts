@@ -65,6 +65,7 @@ export interface CorpHost {
 export interface BookHost {
   corp: CorpHost;
   assertEquityMall(mallId: number): void;
+  assertCap?(mallId: number, userId: number, sharesAfter: number, totalAfter: number): void;
   equityBlocker(userId: number): string | null;
   mallName(mallId: number): string;
   /** 掛牌用的名稱與主力事業（集團名優先；不推進時間） */
@@ -256,6 +257,7 @@ export class BookService {
       if (free < shares) throw new ServiceError(400, `可賣的股數只有 ${Math.max(0, free).toLocaleString()}（已掛賣的不能重複賣）`);
     } else {
       // 持股要超過 33.4% 就只能走公開收購
+      this.host.assertCap?.(mallId, userId, this.repo.sharesOf(mallId, userId) + shares, this.host.outstanding(mallId));
       if (crossesTenderLine(this.repo.sharesOf(mallId, userId), shares, this.host.outstanding(mallId))) throw new ServiceError(403, "持股要超過 33.4% 必須走公開收購，不能在二級市場一路買上去");
       reserved = buyReserve(price, shares);
       if (this.repo.walletOf(userId) < reserved) throw new ServiceError(402, `錢包不夠：這張買單要預扣 ${reserved.toLocaleString()}（含手續費）`);

@@ -10,6 +10,8 @@ export interface IpoHost {
   assertEquityMall(mallId: number): void;
   assertAuthority(mallId: number, userId: number, what: string): void;
   assertCanInteract(mallId: number): void;
+  /** 集團股份的 50% 上限 */
+  assertCap(mallId: number, userId: number, sharesAfter: number, totalAfter: number): void;
   /** 目前的發行價、資格事實、商場落後的 tick 數 */
   quote(mallId: number): { price: number; outstanding: number; facts: IpoFacts; lagTicks: number };
   /** 把配到的股份與股款記進商場（錢包已預扣、不在這裡動） */
@@ -95,11 +97,12 @@ export class IpoService {
     if (!o || o.status !== "open") throw new ServiceError(404, "這檔發行不存在或已經結束");
     if (this.now() >= o.closes_at) throw new ServiceError(409, "認購期間已經結束，等待配售");
     if (!Number.isInteger(shares) || shares < 1) throw new ServiceError(400, "股數要是 1 以上的整數");
-    if (this.repo.isSandbox(o.mall_id)) throw new ServiceError(403, "測試商場不能發行新股");
+    if (this.repo.isSandbox(o.mall_id) && this.repo.groupOfHq(o.mall_id) === null) throw new ServiceError(403, "測試商場不能發行新股");
     if (this.isInsider(o.mall_id, userId)) throw new ServiceError(403, "自家商場的成員、離開的人與持股 20% 以上的股東不能認購自己的新股");
     const why = this.host.equityBlocker(userId);
     if (why) throw new ServiceError(403, why);
     if (crossesTenderLine(this.repo.sharesOf(o.mall_id, userId), shares, this.host.outstanding(o.mall_id) + o.offered)) throw new ServiceError(403, "持股要超過 33.4% 必須走公開收購");
+    this.host.assertCap(o.mall_id, userId, this.repo.sharesOf(o.mall_id, userId) + shares, this.host.outstanding(o.mall_id) + o.offered);
     const cap = ipoInvestorCap(o.offered);
     if (shares > cap) throw new ServiceError(409, `單一投資人最多認購 ${cap.toLocaleString()} 股`);
     const need = corporateCost(shares, o.price).total;

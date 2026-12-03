@@ -332,13 +332,13 @@ export class HoldingService {
     const { shares } = this.split(founderId, data)!;
     const id = this.repo.tx(() => {
       const gid = this.db.addGroup(data.name, founderId, HOLDING.shares, this.now());
+      this.host.createHq(gid, data.name, founderId); // 股權表掛在本部上，要先建
       for (const p of data.mallPay) this.host.payFromMall(p.mallId, p.amount, `支付集團「${data.name}」設立費 ${yen(p.amount)}`);
       data.members.forEach((m, i) => {
         this.db.setHolder(gid, m.userId, shares[i]!);
         for (const c of m.contributions) this.moveIntoGroup(gid, m.userId, c);
       });
       this.db.deleteApp(appId);
-      this.host.createHq(gid, data.name, founderId);
       return gid;
     });
     this.syncMembers(id);
@@ -386,7 +386,13 @@ export class HoldingService {
   /** 定時呼叫：過期的申請作廢退款（總開關關掉後也照樣退） */
   tick(): void {
     for (const a of this.db.apps()) if (a.expires_at <= this.now()) this.dropApp(a.id);
-    if (GROUP_HOLDING.enabled) this.host.tickHqs(this.db.groups().map((g) => g.id));
+    if (GROUP_HOLDING.enabled) {
+      for (const g of this.db.groups()) {
+        this.db.reconcile(g.id, this.now());
+        this.syncMembers(g.id); // 市場成交換了股東
+      }
+      this.host.tickHqs(this.db.groups().map((g) => g.id));
+    }
   }
 
   appsOfUser(userId: number): HoldingAppView[] {
@@ -555,6 +561,7 @@ export class HoldingService {
 
   // ───────── 退出與股利 ─────────
   buyback(groupId: number, userId: number, shares: number): number {
+    this.db.reconcile(groupId, this.now());
     this.assertOn();
     const g = this.mustGroup(groupId);
     this.gate(userId);
