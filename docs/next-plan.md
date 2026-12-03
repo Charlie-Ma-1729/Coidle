@@ -115,10 +115,9 @@
 - 上線由使用者做（Ubuntu：`npm run build:client`＋`sudo systemctl restart coidle`）。
 
 ## 交接（2026-12-03）
-已完成並 commit：A–F、股市 9.1–9.4、G10、G6、G7、G8（核對早已做好）、G5、G4-1（商務型平衡）、G4-2（旅館科技 12 項）。
+已完成並 commit：A–F、股市 9.1–9.4、G10、G6、G7、G8（核對早已做好）、G5、G4（G4-1～G4-3 全部）。
 剩下，照順序：
-1. G4 其餘：H 連動（`venture-hotel.md` 的 H 節）、回覆評價、OTA 7 日應收款（做法可仿 `settleReceivables`）、月財報部門損益；科技的回本天數沒量（`hotelsweep` 的機器人不研發）。
-2. G2 能源畫面、G3 能源後期（`groupSupply` 要動框架）。
-3. G1 廣告（最大）。
-4. G9 跨商場事業互動（先寫設計進文件）。
+1. G2 能源畫面、G3 能源後期（`groupSupply` 要動框架）。
+2. G1 廣告（最大）。
+3. G9 跨商場事業互動（先寫設計進文件）。
 注意：工作區的 `ShopSheet.tsx`、`step.ts`、`data.ts`、`ledger.ts`、`shopUpgrade.test.ts` 是別的 session 未提交的修改，不要動、不要 add。

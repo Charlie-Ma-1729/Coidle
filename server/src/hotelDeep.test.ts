@@ -78,7 +78,7 @@ describe("hotel deep, phase 1", () => {
       const v = vOf(s);
       const h = hx(s);
       expect(h.escrow).toBeGreaterThanOrEqual(-0.5);
-      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
+      expect(Math.abs((v.cash ?? 0) + (h.ar ?? []).reduce((n, x) => n + x.amount, 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
     }
   });
 
@@ -169,7 +169,7 @@ describe("hotel deep, phase 1", () => {
       s = advanceTo(s, START + i * DAY);
       const v = vOf(s);
       const h = hx(s);
-      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
+      expect(Math.abs((v.cash ?? 0) + (h.ar ?? []).reduce((n, x) => n + x.amount, 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
       if (h.ev) s = act(s, "resolveEvent", { option: "b" });
     }
     const h = hx(s);
@@ -243,7 +243,7 @@ describe("hotel deep, phase 1", () => {
         expect(h.prospects!["arima:0"]!.result!.flow).toBeGreaterThan(0);
       }
       const v = vOf(s);
-      expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
+      expect(Math.abs((v.cash ?? 0) + (h.ar ?? []).reduce((n, x) => n + x.amount, 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
     }
     expect([...outcomes].some((x) => x === "done")).toBe(true); // 12 顆種子裡至少有一次成功
     // 外售：任何溫泉地都行，進 wells 並每日有收入
@@ -314,7 +314,7 @@ describe("hotel deep, phase 3", () => {
     expect(h.points!).toBeGreaterThanOrEqual(0);
     // 資金守恆不受目標點數影響
     const v = vOf(s);
-    expect(Math.abs((v.cash ?? 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
+    expect(Math.abs((v.cash ?? 0) + (h.ar ?? []).reduce((n, x) => n + x.amount, 0) - h.escrow - (TRANSFER + v.profit + ALL_VENTURE_BY_KIND.hotel!.cost))).toBeLessThan(2);
   });
 
   it("new events apply temporary demand or cancel modifiers and count toward achievements", () => {

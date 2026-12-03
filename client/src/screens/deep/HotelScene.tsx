@@ -1,5 +1,6 @@
 // hotel 的專屬畫面（第一期：收益管理）。設計見 docs/venture-hotel.md；框架見 docs/venture-deep-framework.md。歸「hotel」那個子對話所有。
 // 沒有深度狀態的舊飯店不顯示（回到共用面板）。送動作：run({ type: "ventureAct", kind: vkey, action, args }, "已…")。
+import { HOTEL_LINK_LABEL } from "../../../../shared/src/game/deep/hotelLinks";
 import { SYN, calendarDay, dayOfTick, dayWeather, hotelPref, ESTATE_HOTEL, estateHotelByPref, railSummary, timeInfo, type GState } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { Btn, Card, Chip, Field } from "../../components/ui";
@@ -86,7 +87,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const pkgPref = hotelPref(h.site);
   const pkgStationsHere = pkgPref ? railSummary(s.ventures as Record<string, GState | undefined>).byPref[pkgPref] ?? 0 : 0;
   const estateHere = pkgPref ? estateHotelByPref(s.ventures as Record<string, GState | undefined>)[pkgPref] : undefined;
-  const input = { ...buildInput(h, today, clock.hour * 60 + clock.minute, { kind: wx.kind, temp: wx.temp }, calendarDay(today).m, (r) => ratePrice(h, r, today)), pkgStations: h.pkg ? pkgStationsHere : 0, estateTowers: estateHere?.buildings ?? 0, tech: h.tech };
+  const input = { ...buildInput(h, today, clock.hour * 60 + clock.minute, { kind: wx.kind, temp: wx.temp }, calendarDay(today).m, (r) => ratePrice(h, r, today)), pkgStations: h.pkg ? pkgStationsHere : 0, estateTowers: estateHere?.buildings ?? 0, tech: h.tech, links: Object.values(h.syn ?? {}).filter(Boolean).length, bad: Math.floor(h.bad ?? 0) };
   const evDef = h.ev ? HOTEL_EVENTS.find((e) => e.id === h.ev!.id) : undefined;
   const tabs = (
     <div class="row">
@@ -232,6 +233,11 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
                 ? `「${site.pref}」有 ${pkgStationsHere} 座同集團私鐵車站：休閒客的訂房需求 +${(Math.min(SYN.pkgCap, SYN.pkgPerStation * pkgStationsHere) * 100).toFixed(1)}%（最多 +${SYN.pkgCap * 100}%），分 ${SYN.pkgFeeRate * 100}% 休閒客房費給鐵路`
                 : `「${site.pref}」還沒有同集團的私鐵車站，沒有套票可賣（到私鐵事業在那一縣蓋車站）`}
             </span>
+          </div>
+          <div class="small dim">
+            {HOTEL_LINK_LABEL.map((l) => (
+              <div key={l.id}>{l.icon} {h.syn?.[l.id] ? l.on : `（未生效）${l.off}`}</div>
+            ))}
           </div>
           <p class="small dim">
             🏢 出差客：{estateHere ? `「${site.pref}」有 ${estateHere.buildings} 棟同集團的駅前／住宅街大樓，商務客訂房需求 +${(estateHere.lift * 100).toFixed(1)}%（最多 +${ESTATE_HOTEL.cap * 100}%）` : `同集團的不動產在「${site.pref}」蓋好駅前／住宅街大樓後，這裡的商務客會變多`}

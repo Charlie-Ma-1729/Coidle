@@ -166,6 +166,17 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
       c.coldChain = all.some(([k, x]) => k.split("#")[0] === "logistics" && (x?.assets.cold ?? 0) > 0);
       c.medIns = all.some(([k, x]) => k.split("#")[0] === "finance" && !!x && insView(x).open);
     }
+    if (spec.kind === "hotel") {
+      const all = Object.entries((s.ventures ?? {}) as Record<string, GState | undefined>);
+      const has = (kind: string, ok: (x: GState) => boolean = () => true): boolean => all.some(([k, x]) => k.split("#")[0] === kind && !!x && ok(x));
+      c.hotelSyn = {
+        travel: s.shops.some((x) => x.category === "travel_agency"),
+        cold: has("logistics", (x) => (x.assets.cold ?? 0) > 0),
+        power: has("energy"),
+        ads: has("ads", (x) => (x.assets.screens ?? 0) > 0),
+        staffing: has("staffing"),
+      };
+    }
     if (spec.kind === "hotel") c.hotelEstate = estateHotelByPref(s.ventures as Record<string, GState | undefined>);
     if (spec.kind === "talent") c.merchShops = s.shops.filter((x) => x.category === "claw" || x.category === "anime_goods").length; // 周邊聯名：商場的夾娃娃機與動漫周邊店
     if (spec.kind === "ads" || spec.kind === "rail") {

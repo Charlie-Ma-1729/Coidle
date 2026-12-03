@@ -177,6 +177,17 @@ export class HotelStage {
 
   /** 已建置的科技：左下角一排設備牌（建一項亮一塊），太陽熱給湯另外在屋頂放集熱板 */
   private techFx(g: Graphics, inp: StageInput): void {
+    // 集團連動：右下角一面一面的旗子；未回覆差評：屋頂左邊冒紅色對話框
+    for (let i = 0; i < (inp.links ?? 0); i++) {
+      g.rect(300 - i * 13, GROUND + 5, 1, 12).fill(0xdfe3ee);
+      g.rect(301 - i * 13, GROUND + 5 + Math.round(Math.sin(this.t * 3 + i)), 8, 5).fill(0x4f8fe0);
+    }
+    for (let i = 0; i < Math.min(5, inp.bad ?? 0); i++) {
+      const y = GROUND - 52 - this.layout.floors * FLOOR_H - Math.round(Math.sin(this.t * 2 + i) * 2);
+      g.roundRect(40 + i * 14, y, 11, 8, 2).fill(0xe05a5a);
+      g.rect(45 + i * 14, y + 2, 1, 3).fill(0xffffff);
+      g.rect(45 + i * 14, y + 6, 1, 1).fill(0xffffff);
+    }
     const tech = inp.tech ?? [];
     tech.forEach((id, i) => {
       const x = 6 + i * 9;

@@ -119,3 +119,5 @@ export interface HealthResponse {
   name: string;
   time: string;
 }
+
+export * from "./game/deep/hotelLinks";

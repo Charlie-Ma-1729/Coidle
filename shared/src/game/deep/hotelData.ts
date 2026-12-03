@@ -287,6 +287,8 @@ export interface HotelDay {
 
 /** 飯店的深度狀態（`GState.deep.hotel`）。全部可選：舊事業沒有也能算 */
 export interface MonthRep {
+  /** 部門損益（USALI 簡化）：客房、餐飲、溫泉的部門利益與未分配費用 */
+  dept?: { rooms: number; meal: number; spa: number; other: number };
   /** 年*12+月（0 起算） */
   m: number;
   days: number;
@@ -328,6 +330,15 @@ export interface HotelDeep {
   /** 已完成的旅館科技、建置中的一項 */
   tech?: string[];
   techUntil?: { id: string; at: number };
+  /** 還沒回覆的差評則數、今天回覆了幾則 */
+  bad?: number;
+  replied?: { day: number; n: number };
+  /** 買好評之後的風險期限 */
+  fakeUntil?: number;
+  /** OTA 房費應收款 */
+  ar?: { due: number; amount: number }[];
+  /** 昨日生效中的集團連動 */
+  syn?: import("./hotelLinks").HotelSyn;
   stat: HotelStats;
   today?: HotelDay;
   /** 源泉開發的候補點（key＝溫泉地:0–2）與外售的源泉 */

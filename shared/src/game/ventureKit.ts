@@ -81,6 +81,8 @@ export interface GCtx {
   coldChain?: boolean;
   /** 同集團金融業有開保險公司（藥妝診所用） */
   medIns?: boolean;
+  /** 旅館的集團連動（飯店用） */
+  hotelSyn?: import("./deep/hotelLinks").HotelSyn;
   /** 商場裡賣周邊／夾娃娃機的店數（藝人經紀的周邊授權加成用；其他事業不給） */
   merchShops?: number;
 }

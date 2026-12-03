@@ -1,8 +1,9 @@
 // 飯店的每日模擬（第一期：預約管線與收益管理）。設計見 docs/venture-hotel.md §2-D。
 // 決定性：亂數只用 (seed, 實例, 日) 的雜湊，依階段分流（取消、滿意度、需求各自一條，改一段不影響別段）。
 // 錢：預約金進事業現金並記 escrow 負債；入住或取消時轉成營收（營收由框架統一入帳，所以這裡要把已收的預約金沖回去）。
+import { HOTEL_LINK, OTA_AR_DAYS, HOTEL_REVIEW } from "../../../../shared/src/game/deep/hotelLinks";
 import { hasHotelTech, staffTechMult, utilTechMult } from "../../../../shared/src/game/deep/hotelTech";
-import { SYN, vScale, hotelPref, pkgBoost, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
+import { SYN, vScale, ventureRevMult, hotelPref, pkgBoost, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
 import { payRail } from "../synergy";
 import { CHANNELS, MEALS, ROOM_IDS, ROOM_TYPES, SEGMENTS, SEG_IDS, SHIFTS, TUNE, type HotelDeep, type PipeEntry, type RoomId, type SegId } from "../../../../shared/src/game/deep/hotelData";
 import {
@@ -41,7 +42,8 @@ import { ensureP3, stepGrowth, type DayMetrics } from "./hotelGrowthSim";
 import { gradeExpect } from "../../../../shared/src/game/deep/hotelGrowth";
 import { applyHotelOption, eventDef, newEvent, rollEvent } from "./hotelEventSim";
 import { createRng, hash32, type Rng } from "../rng";
-import { credit, pay } from "../wallet";
+import { credit, pay, walletOf } from "../wallet";
+import { addLog } from "../state";
 
 const clamp = (n: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, n));
 
@@ -83,6 +85,17 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   if (h.ev && h.ev.deadline <= day) applyHotelOption(s, v, h, eventDef(h.ev.id)?.defaultOption ?? "", day, seed, true);
   const wellRev = stepGeo(s, v, h, day, seed, h.lic?.compliance ?? 90);
   const shutNow = (h.shut ?? 0) > day;
+  const syn = c.hotelSyn ?? {};
+  h.syn = syn;
+  // OTA 應收款到期入帳
+  for (const x of h.ar ?? []) if (x.due <= day) credit(s, v, x.amount);
+  h.ar = (h.ar ?? []).filter((x) => x.due > day);
+  // 買好評被查到
+  if ((h.fakeUntil ?? 0) > day && (hash32(seed, 0xfa4e) % 10_000) / 10_000 < HOTEL_REVIEW.fakeCatchPerDay) {
+    delete h.fakeUntil;
+    h.rep.rating = Math.max(1, h.rep.rating - HOTEL_REVIEW.fakePenalty);
+    addLog(s, "info", "♨️ 旅館：買好評被查到（ステマ規制），評價大跌。");
+  }
   if (h.techUntil && h.techUntil.at <= day) {
     (h.tech ??= []).push(h.techUntil.id);
     delete h.techUntil;
@@ -164,6 +177,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   let leisureRev = 0;
   let mealRev = 0;
   let bizNights = 0;
+  let otaDue = 0;
   const reviews: { w: number; r: number }[] = [];
   const shift = SHIFTS[h.shift];
   let mealGuests = 0;
@@ -232,9 +246,10 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
     const meal = MEALS[e.m];
     const guests = e.k * seg.guests;
     roomRev += e.p * e.k;
+    if (e.c === "ota") otaDue += e.p * e.k * (1 - TUNE.DEPOSIT);
     if (e.s !== "biz") leisureRev += e.p * e.k;
     mealRev += guests * meal.price;
-    addCost("food", guests * meal.price * meal.foodRate * foodMult * (hasHotelTech(h, "haccp") ? 0.97 : 1));
+    addCost("food", guests * meal.price * meal.foodRate * foodMult * (hasHotelTech(h, "haccp") ? 0.97 : 1) * (syn.cold ? HOTEL_LINK.coldFood : 1));
     if (!h.staff) addCost("kitchen", guests * meal.labor);
     addCost("commission", e.p * e.k * CHANNELS[e.c].fee * (e.c === "ota" && hasHotelTech(h, "web") ? 0.9 : 1));
     if (e.s === "biz") bizNights += e.k;
@@ -261,6 +276,8 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
       reviews.push({ w: e.k * TUNE.REVIEW_RATE, r: 1 + 4 * Math.pow(sat / 100, 1.4) });
     }
   }
+  // 差評累積（等玩家回覆；放著慢慢被洗掉）
+  h.bad = Math.min(30, (h.bad ?? 0) * 0.9 + reviews.filter((x) => x.r < 3).reduce((a, x) => a + x.w, 0) / TUNE.REVIEW_RATE);
   if (walkPenalty.w > 0) reviews.push({ w: walkPenalty.w * 0.5, r: 1.3 });
   h.stat.nights += soldRooms;
   h.stat.roomRev += roomRev;
@@ -286,7 +303,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   h.pipe = h.pipe.filter((e) => e.a + e.n > day + 1);
 
   // 4. 新預約：未來 1–21 天抵達
-  bookNew(s, v, h, day, stream(3), pkgBoost(pkgStations) * (hasHotelTech(h, "app") ? 1.03 : 1), 1 + ((pkgPref && c.hotelEstate?.[pkgPref]?.lift) || 0), h.rate.mode === "demand" && !h.manager && (h.staff?.sales?.n ?? 0) === 0 && !hasHotelTech(h, "rms"));
+  bookNew(s, v, h, day, stream(3), pkgBoost(pkgStations) * (hasHotelTech(h, "app") ? 1.03 : 1) * (syn.ads ? HOTEL_LINK.adsDemand : 1), 1 + ((pkgPref && c.hotelEstate?.[pkgPref]?.lift) || 0), h.rate.mode === "demand" && !h.manager && (h.staff?.sales?.n ?? 0) === 0 && !hasHotelTech(h, "rms"), syn.travel ? HOTEL_LINK.travelGroup : 1);
 
   // 4b. 水質、源泉磨耗、合規、溫泉魅力（明天的需求用）
   const circ = circFraction(h);
@@ -311,7 +328,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   }
   addCost("maintain", maint);
   addCost("fixed", fixedCostDay(h));
-  addCost("variable", (TUNE.VAR_NIGHT2 + TUNE.UTIL_NIGHT * utilTechMult(h)) * soldRooms);
+  addCost("variable", (TUNE.VAR_NIGHT2 + TUNE.UTIL_NIGHT * utilTechMult(h) * (syn.power ? HOTEL_LINK.powerUtil : 1)) * soldRooms);
   if (h.rate.mode === "demand" && !h.manager) addCost("rms", TUNE.RMS_DAY * (hasHotelTech(h, "rms") ? 0.5 : 1));
   const revenue = roomRev + mealRev + feeRev + dayVisitRev + privRev + wellRev;
   h.stat.revenue += 0;
@@ -376,6 +393,24 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
     newEvent: evToday,
   };
   stepGrowth(s, v, h, day, seed, dm);
+  // 部門損益累到本月報表
+  if (h.acc) {
+    const cst = (k: string): number => costs[k] ?? 0;
+    const dRooms = roomRev + feeRev - cst("commission") - cst("variable") - cst("walk");
+    const dMeal = mealRev - cst("food") - cst("kitchen");
+    const dSpa = dayVisitRev + privRev + wellRev;
+    const d = (h.acc.dept ??= { rooms: 0, meal: 0, spa: 0, other: 0 });
+    d.rooms += dRooms;
+    d.meal += dMeal;
+    d.spa += dSpa;
+    d.other += dRooms + dMeal + dSpa - (revenue - cost);
+  }
+  // OTA 房費 7 天後才收到：框架照常入帳整天營收，這裡先扣回
+  const hold = Math.min(Math.round(otaDue * ventureRevMult("hotel")), Math.max(0, Math.floor(walletOf(s, v) - h.escrow)));
+  if (hold > 0) {
+    pay(s, v, hold);
+    h.ar.push({ due: day + OTA_AR_DAYS, amount: hold });
+  }
   return {
     day,
     revenue: Math.round(revenue),
@@ -397,7 +432,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
 }
 
 /** 新預約：對未來 21 天的每個抵達日、每個客群、每個房型抽預約數，檢查容量與價格，收預約金 */
-function bookNew(s: MallState, v: GState, h: HotelDeep, day: number, rng: Rng, boost: number, bizBoost: number, noSales = false): void {
+function bookNew(s: MallState, v: GState, h: HotelDeep, day: number, rng: Rng, boost: number, bizBoost: number, noSales = false, groupBoost = 1): void {
   const rooms = totalRooms(h);
   if (rooms === 0) return;
   const span = TUNE.LEAD_MAX + 6;
@@ -418,7 +453,7 @@ function bookNew(s: MallState, v: GState, h: HotelDeep, day: number, rng: Rng, b
       const seg = SEGMENTS[sid];
       const [lo, hi] = [Math.max(1, seg.lead[0]), Math.min(TUNE.LEAD_MAX, seg.lead[1])];
       if (L < lo || L > hi) continue;
-      const lam0 = (sid === "biz" ? bizBoost : boost) * (segDemand(h, sid, a, ctx) / (hi - lo + 1)) / ((seg.nights[0] + seg.nights[1]) / 2) / ((seg.party[0] + seg.party[1]) / 2);
+      const lam0 = (sid === "biz" ? bizBoost : boost) * (sid === "group" ? groupBoost : 1) * (segDemand(h, sid, a, ctx) / (hi - lo + 1)) / ((seg.nights[0] + seg.nights[1]) / 2) / ((seg.party[0] + seg.party[1]) / 2);
       const cw = channelWeights(h, sid);
       const cwTot = Object.values(cw).reduce((x, y) => x + y, 0);
       const rw = roomWeights(sid, h.rooms);

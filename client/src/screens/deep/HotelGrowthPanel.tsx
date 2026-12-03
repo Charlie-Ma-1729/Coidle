@@ -1,4 +1,5 @@
 // 飯店第三期畫面：旅館格、季節企劃、每日／每週目標、成就、月財報與同地區競爭旅館行情。
+import { OTA_AR_DAYS, HOTEL_REVIEW } from "../../../../shared/src/game/deep/hotelLinks";
 import { HOTEL_TECH, hasHotelTech } from "../../../../shared/src/game/deep/hotelTech";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
@@ -69,6 +70,47 @@ function TechCard({ h, act, day, cash }: { h: HotelDeep; act: Act; day: number; 
           );
         })}
       </div>
+    </Card>
+  );
+}
+
+function ReviewCard({ h, act, day }: { h: HotelDeep; act: Act; day: number }) {
+  const bad = Math.floor(h.bad ?? 0);
+  const used = h.replied?.day === day ? h.replied.n : 0;
+  return (
+    <Card title="💬 評價回覆" right={<Chip tone={bad >= 5 ? "red" : "dim"}>{`未回覆差評 ${bad}`}</Chip>}>
+      <div class="stack">
+        <div class="row" style={{ flexWrap: "wrap", gap: 6 }}>
+          <Btn small kind="ghost" disabled={bad < 1} onClick={() => act("replyReview", { mode: "apology" }, "已道歉回覆")}>道歉回覆（+{HOTEL_REVIEW.apology}★）</Btn>
+          <Btn small kind="ghost" disabled={bad < 1} onClick={() => act("replyReview", { mode: "coupon" }, "已附補償券回覆")}>附補償券 {money(HOTEL_REVIEW.couponCost)}（+{HOTEL_REVIEW.coupon}★）</Btn>
+          <Btn small kind="ghost" disabled={(h.fakeUntil ?? 0) > day} onClick={() => act("replyReview", { mode: "fake" }, "已安排好評")}>買好評 {money(HOTEL_REVIEW.fakeCost)}（違法）</Btn>
+        </div>
+        <p class="small dim">今天已回 {used} 則（免費 {HOTEL_REVIEW.freePerDay} 則，有營業職員可到 {HOTEL_REVIEW.freePerDay * 3} 則）。買好評違反ステマ規制，{HOTEL_REVIEW.fakeDays} 天內可能被查到，扣 {HOTEL_REVIEW.fakePenalty}★。</p>
+        <p class="small dim">OTA 房費應收款：{money((h.ar ?? []).reduce((n, x) => n + x.amount, 0))}（{OTA_AR_DAYS} 天後入帳）</p>
+      </div>
+    </Card>
+  );
+}
+
+function DeptCard({ h }: { h: HotelDeep }) {
+  const rows = [h.acc, ...[...(h.months ?? [])].reverse()].filter((r) => r?.dept).slice(0, 4);
+  return (
+    <Card title="📒 部門損益">
+      <table class="small" style="border-collapse:collapse;width:100%">
+        <thead><tr><th style="text-align:left">月份</th><th>客房部</th><th>餐飲部</th><th>溫泉部</th><th>未分配費用</th><th>GOP</th></tr></thead>
+        <tbody>
+          {rows.map((r) => {
+            const d = r!.dept!;
+            return (
+              <tr key={r!.m}>
+                <td>{r === h.acc ? "本月" : r!.m}</td>
+                {[d.rooms, d.meal, d.spa, -d.other, d.rooms + d.meal + d.spa - d.other].map((n, i) => <td key={i} style="text-align:right">{money(Math.round(n))}</td>)}
+              </tr>
+            );
+          })}
+          {rows.length === 0 && <tr><td colSpan={6} class="dim">還沒有資料</td></tr>}
+        </tbody>
+      </table>
     </Card>
   );
 }
@@ -209,6 +251,9 @@ export function HotelGrowthPanel({ h, act, day, level, cash }: { h: HotelDeep; a
         </div>
         <p class="small dim">本月（第一列）累計到昨天；GOP＝營收減各項成本（含固定費）。</p>
       </Card>
+      <DeptCard h={h} />
+      <ReviewCard h={h} act={act} day={day} />
+      <TechCard h={h} act={act} day={day} cash={cash} />
     </>
   );
 }

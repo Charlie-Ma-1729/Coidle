@@ -1,6 +1,7 @@
 // hotel 的深度模擬（server 端）。設計見 docs/venture-hotel.md；框架見 docs/venture-deep-framework.md。
 // 這個檔案歸「hotel」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 狀態全在 v.deep.hotel（可選欄位、不遷移）：沒有這份狀態的舊飯店 daily 原樣放行，act 只接受 chooseSite（升級為新版）。
+import { HOTEL_LINK, HOTEL_REVIEW } from "../../../../shared/src/game/deep/hotelLinks";
 import type { GState, MallState } from "@coidle/shared";
 import { HOTEL_TECH_BY_ID, hasHotelTech, baseKind, homePrefOf, hotelPref, railSummary } from "@coidle/shared";
 import {
@@ -232,7 +233,8 @@ export const hotelSim: DeepSim = {
         if (st.done?.includes(course.id)) return "這門課修過了";
         const e = spend(s, v, course.cost);
         if (e) return e;
-        st.train = { course: course.id, until: day + course.days };
+        const quick = Object.keys(s.ventures ?? {}).some((k) => k.split("#")[0] === "staffing");
+        st.train = { course: course.id, until: day + Math.max(1, Math.round(course.days * (quick ? HOTEL_LINK.staffingDays : 1))) };
         return null;
       }
       case "renewLicense": {
@@ -371,6 +373,30 @@ export const hotelSim: DeepSim = {
         const e = spend(s, v, def.cost);
         if (e) return e;
         h.techUntil = { id: def.id, at: day + def.days };
+        return null;
+      }
+      case "replyReview": {
+        const mode = String(args.mode ?? "");
+        if (mode === "fake") {
+          if ((h.fakeUntil ?? 0) > day) return "上一批好評的風頭還沒過";
+          const e = spend(s, v, HOTEL_REVIEW.fakeCost);
+          if (e) return e;
+          h.fakeUntil = day + HOTEL_REVIEW.fakeDays;
+          h.rep.rating = Math.min(5, h.rep.rating + HOTEL_REVIEW.fake);
+          return null;
+        }
+        if (mode !== "apology" && mode !== "coupon") return "沒有這種回覆方式";
+        if ((h.bad ?? 0) < 1) return "目前沒有需要回覆的差評";
+        const used = h.replied?.day === day ? h.replied.n : 0;
+        if (used >= HOTEL_REVIEW.freePerDay && (h.staff?.sales?.n ?? 0) === 0) return `今天的 ${HOTEL_REVIEW.freePerDay} 則回覆完了（有營業職員才能再回）`;
+        if (used >= HOTEL_REVIEW.freePerDay * 3) return "今天回得夠多了";
+        if (mode === "coupon") {
+          const e = spend(s, v, HOTEL_REVIEW.couponCost);
+          if (e) return e;
+        }
+        h.bad = (h.bad ?? 0) - 1;
+        h.replied = { day, n: used + 1 };
+        h.rep.rating = Math.min(5, h.rep.rating + HOTEL_REVIEW[mode]);
         return null;
       }
       case "startCampaign": {

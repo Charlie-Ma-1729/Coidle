@@ -90,6 +90,9 @@ export interface StageInput {
   estateTowers?: number;
   /** 已建置的旅館科技（屋頂太陽熱板、門口自助機等） */
   tech?: string[];
+  /** 生效中的集團連動數（門口的旗子）、未回覆差評數（櫃台上方的對話框） */
+  links?: number;
+  bad?: number;
 }
 
 /** 由飯店狀態換算場景輸入 */
