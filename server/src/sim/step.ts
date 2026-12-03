@@ -666,6 +666,17 @@ function hqRollover(s: MallState, time: TimeInfo): void {
     }
     hq.rentMonth = time.month;
   }
+  // 本部沒有客人和天氣：事業日結前填入旗下過半商場的合計
+  const crowd = hq.crowd;
+  if (crowd) {
+    s.today.groups = crowd.groups;
+    s.today.groupsByPersona = { ...s.today.groupsByPersona, ...crowd.byPersona };
+    const w = crowd.weather;
+    if (w) {
+      s.today.wx = { clear: w.hours.clear * TICKS_PER_HOUR, cloudy: w.hours.cloudy * TICKS_PER_HOUR, rain: w.hours.rain * TICKS_PER_HOUR, storm: w.hours.storm * TICKS_PER_HOUR };
+      s.today.temp = w.temp;
+    }
+  }
   venturesDaily(s, time);
   s.reports.push(buildReport(s));
   if (s.reports.length > MAX_REPORTS) s.reports.splice(0, s.reports.length - MAX_REPORTS);

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FOUNDING_COST, GROUP_HOLDING, foundingFee, HOLDING, IPO, STARTER_QUESTS, STATIONS, WORLD_EPOCH_MS, hqRent, type MallState } from "@coidle/shared";
+import { finBizGateOf, FOUNDING_COST, GROUP_HOLDING, foundingFee, HOLDING, IPO, STARTER_QUESTS, STATIONS, WORLD_EPOCH_MS, hqRent, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -73,6 +73,49 @@ describe("集團本部", () => {
     expect(s.reports.length).toBeGreaterThan(0);
     expect(s.funds).toBe(0);
     expect(s.today.groups).toBe(0);
+  });
+
+  it("本部沒有客人：事業日結讀過半商場的來客與天氣；不良紀錄擋金融業門檻", async () => {
+    const { a, A, hq } = await world();
+    a.service.sync(A);
+    clock.t += DAY;
+    const mall = a.service.sync(A);
+    const last = mall.reports.at(-1)!;
+    expect(last.groupsByPersona).toBeDefined();
+    const h = a.service.sync(hq);
+    expect(h.hq!.crowd!.groups).toBe(last.groups);
+    expect(h.hq!.crowd!.weather).toEqual(last.weather);
+    expect(h.hq!.gate).toEqual([]);
+    clock.t += DAY;
+    const next = a.service.sync(hq);
+    expect(next.reports.at(-1)!.groups).toBeGreaterThan(0);
+    expect(next.reports.at(-1)!.weather).toBeDefined();
+    set(a, A, { finance: { loans: [], history: [], score: 60, nextId: 1, troubleTick: a.service.sync(A).tick } as never });
+    const gated = a.service.sync(hq);
+    expect(gated.hq!.gate!.join()).toContain("「甲商場」");
+    expect(finBizGateOf(gated).join()).toContain("逾期");
+  });
+
+  it("本部買賣持股 100% 商場的地：地記在商場上、錢守恆、重新同步不會被蓋掉", async () => {
+    const { a, uid, A, gid, hq, run } = await world();
+    a.service.holding.requestCapital(gid, uid, 4_000_000_000);
+    set(a, A, { site: { station: STATIONS[0]!.id, since: 0 }, level: 8 });
+    a.service.sync(hq);
+    const found = run({ type: "foundVenture", kind: "estate" });
+    expect(found.ok ? "" : found.error).toBe("");
+    const act = (action: string, args: object = {}) => run({ type: "ventureAct", kind: "estate", action, args });
+    const funded = run({ type: "groupTransfer", from: "treasury", to: "estate", amount: Math.floor(a.service.sync(hq).group!.treasury!) });
+    expect(funded.ok ? "" : funded.error).toBe("");
+    expect(act("buyMallLand").ok).toBe(false);
+    const before = a.service.sync(hq).ventures!.estate!.cash!;
+    const bought = act("buyMallLand", { mallId: A });
+    expect(bought.ok ? "" : bought.error).toBe("");
+    const price = a.service.sync(A).site!.landPrice!;
+    expect(a.service.sync(A).site!.owned).toBe(true);
+    expect(before - a.service.sync(hq).ventures!.estate!.cash!).toBe(price);
+    expect(act("buyMallLand", { mallId: A }).ok).toBe(false);
+    expect(act("sellMallLand", { mallId: A }).ok).toBe(true);
+    expect(a.service.sync(A).site!.owned).toBeUndefined();
   });
 
   it("沒有過半商場：不能開新事業；商場拿不到事業快照", async () => {

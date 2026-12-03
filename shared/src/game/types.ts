@@ -370,6 +370,8 @@ export interface DailyReport {
   guest?: { complaints: number; reviews: number; avgStars: number | null };
   /** 當天的天氣（舊日報沒有） */
   weather?: WeatherSummary;
+  /** 當天各客群的來客組數（集團本部彙整旗下商場用；舊日報沒有） */
+  groupsByPersona?: Record<PersonaId, number>;
 }
 
 /** 日報記錄的天氣：整天的主要天氣、氣溫，以及各種天氣各幾小時 */
@@ -1038,7 +1040,11 @@ export interface MallState {
     groupId: number;
     malls: number;
     /** 集團持股 100% 的商場（可以上繳／撥入）；free＝現在可上繳的金額，loss＝有未彌補的虧損 */
-    wholly?: { id: number; name: string; funds: number; free: number; loss: boolean }[];
+    wholly?: { id: number; name: string; funds: number; free: number; loss: boolean; site?: MallState["site"] }[];
+    /** 持股過半商場最近一份日報的合計來客與天氣（本部沒有客人，事業日結讀這份） */
+    crowd?: { groups: number; byPersona: Partial<Record<PersonaId, number>>; weather?: WeatherSummary };
+    /** 持股過半商場的不良紀錄（開辦金融業用） */
+    gate?: string[];
     /** 集團開下一座商場是第幾座 */
     openNo?: number;
     /** 持股過半的商場（集團首頁街景用） */

@@ -118,8 +118,24 @@ export function sellLot(s: MallState, v: GState, lotId: unknown, day: number): E
  * 買下自己商場所在地（階段 7.5d 自有地）：事業現金 → 系統（和稅金同類的離開遊戲現金，不是跨玩家路徑）。
  * 買下後商場免付地租；價款不計入事業資產（不虛增估值）。賣回退 SITE.landSellPct，差額留在系統。
  */
-export function buyMallLand(s: MallState, v: GState, day: number): Err {
+/** 集團本部買賣的是某座持股 100% 商場的地：回傳那一列（地的狀態寫回該商場由伺服器做） */
+const hqLandTarget = (s: MallState, mallId: unknown) => s.hq?.wholly?.find((w) => w.id === Number(mallId));
+
+export function buyMallLand(s: MallState, v: GState, day: number, mallId?: unknown): Err {
   if (!SITE_FEATURE.enabled) return "車站位置還沒開放";
+  if (s.hq) {
+    const t = hqLandTarget(s, mallId);
+    if (!t) return "要指定一座集團持股 100% 的商場";
+    const station = siteOf(t.site);
+    if (!station || !t.site) return "這座商場還沒有所在車站";
+    if (t.site.owned) return "這塊地已經是自己的了";
+    const cost = Math.round(siteLandPrice(station, day, t.site.crowd ?? 0));
+    if (walletOf(s, v) < cost) return `資金不足（地價 ${money(cost)}）`;
+    spendOut(s, v, cost);
+    t.site = { ...t.site, owned: true, landPrice: cost };
+    addLog(s, "info", `🏞️ 「${v.name ?? ALL_VENTURE_BY_KIND.estate!.name}」替「${t.name}」買下了 ${station.name} 站的商場用地（${money(cost)}），之後免付地租。`);
+    return null;
+  }
   const st = siteOf(s.site);
   if (!st || !s.site) return "商場還沒有所在車站";
   if (s.site.owned) return "這塊地已經是自己的了";
@@ -131,7 +147,18 @@ export function buyMallLand(s: MallState, v: GState, day: number): Err {
   return null;
 }
 
-export function sellMallLand(s: MallState, v: GState): Err {
+export function sellMallLand(s: MallState, v: GState, mallId?: unknown): Err {
+  if (s.hq) {
+    const t = hqLandTarget(s, mallId);
+    if (!t) return "要指定一座集團持股 100% 的商場";
+    if (!t.site?.owned) return "商場用地不是自己的";
+    const price = Math.round((t.site.landPrice ?? 0) * SITE.landSellPct);
+    takeBack(s, v, price);
+    const { owned: _o2, landPrice: _p2, ...left } = t.site;
+    t.site = left;
+    addLog(s, "info", `🏞️ 賣回「${t.name}」的商場用地，收回 ${money(price)}，之後要付地租。`);
+    return null;
+  }
   if (!s.site?.owned) return "商場用地不是自己的";
   const back = Math.round((s.site.landPrice ?? 0) * SITE.landSellPct);
   takeBack(s, v, back);
@@ -177,9 +204,9 @@ export const estateSim: DeepSim = {
       case "sellLot":
         return sellLot(s, v, args.lot, day);
       case "buyMallLand":
-        return buyMallLand(s, v, day);
+        return buyMallLand(s, v, day, args.mallId);
       case "sellMallLand":
-        return sellMallLand(s, v);
+        return sellMallLand(s, v, args.mallId);
       case "setTieUp": {
         const n = Number(args.tier);
         if (n !== 0 && n !== 1 && n !== 2) return "契約等級要是 0、1、2";

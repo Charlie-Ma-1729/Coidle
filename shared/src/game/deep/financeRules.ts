@@ -55,6 +55,8 @@ export interface GateInput {
   group?: unknown;
   finance?: { restructure: unknown; history: { tick: number; outcome: string }[]; troubleTick?: number } | undefined;
   inspections?: { log: { tick: number; outcome: string }[] };
+  /** 集團本部：紀錄看旗下過半商場（伺服器彙整在 gate） */
+  hq?: { gate?: string[] };
 }
 
 /** 最近一次「逾期、重整、違約」的 tick（沒有＝0） */
@@ -70,6 +72,13 @@ export function finBizGate(s: GateInput): string[] {
   const out: string[] = [];
   if (!s.group) out.push("要先設立集團");
   if (s.level < FIN.minLevel) out.push(`商場要 Lv.${FIN.minLevel}（現在 ${s.level}）`);
+  out.push(...(s.hq ? (s.hq.gate ?? []) : finRecordBlockers(s)));
+  return out;
+}
+
+/** 一座商場自己的不良紀錄（重整、逾期、稽查罰款） */
+export function finRecordBlockers(s: Pick<GateInput, "tick" | "finance" | "inspections">): string[] {
+  const out: string[] = [];
   if (s.finance?.restructure) out.push("商場正在重整中");
   const trouble = lastTroubleTick(s.finance);
   const cleanTicks = FIN.cleanDays * TICKS_PER_DAY;
@@ -79,7 +88,7 @@ export function finBizGate(s: GateInput): string[] {
   return out;
 }
 
-export const finBizGateOf = (s: Pick<MallState, "level" | "tick" | "group" | "finance" | "inspections">): string[] => finBizGate(s as GateInput);
+export const finBizGateOf = (s: Pick<MallState, "level" | "tick" | "group" | "finance" | "inspections" | "hq">): string[] => finBizGate(s as GateInput);
 
 /** 金融的季節：三月決算、七月與十二月獎金季，手續費、匯款、理財都多一些 */
 export const finSeason = (day: number): number => ({ 3: 1.15, 7: 1.1, 12: 1.2, 1: 0.95, 8: 0.95 } as Record<number, number>)[calendarDay(day).m] ?? 1;

@@ -110,5 +110,6 @@ export function buildReport(s: MallState): DailyReport {
     notes,
     guest: { complaints: d.complaints, reviews: d.reviews, avgStars: d.reviews > 0 ? d.starsSum / d.reviews : null },
     weather,
+    groupsByPersona: { ...d.groupsByPersona },
   };
 }

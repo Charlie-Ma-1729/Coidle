@@ -166,7 +166,30 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
             </div>
             <p class="small dim">要蓋了住宅、入居率過半才有效，兩棟以上拿滿，最多 +3%（和其他客流加成共用上限）。商場越大越划算。</p>
           </div>
-          {s.site && (
+          {s.hq && (
+            <div class="stack">
+              <b class="small">旗下商場用地（只列持股 100% 的商場）</b>
+              {(s.hq.wholly ?? []).filter((w) => w.site).map((w) => (
+                <div key={w.id} class="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+                  <span class="small">
+                    {w.name}（{w.site!.owned ? "自有地" : "租地"}）
+                  </span>
+                  {w.site!.owned ? (
+                    <Btn small kind="ghost" onClick={() => act("sellMallLand", { mallId: w.id }, "已賣回商場用地")}>
+                      賣回（退 {money(Math.round((w.site!.landPrice ?? 0) * SITE.landSellPct))}）
+                    </Btn>
+                  ) : (
+                    <Btn small onClick={() => act("buyMallLand", { mallId: w.id }, "已買下商場用地")}>
+                      買下所在地（{money(siteLandPrice(siteOf(w.site!), today, w.site!.crowd ?? 0))}）
+                    </Btn>
+                  )}
+                </div>
+              ))}
+              {!(s.hq.wholly ?? []).some((w) => w.site) && <p class="small dim">沒有持股 100% 又有車站的商場。</p>}
+              <p class="small dim">買下後那座商場不用再付地租；價款離開遊戲、不算事業資產。要搬遷得先賣回，只退 {Math.round(SITE.landSellPct * 100)}%。</p>
+            </div>
+          )}
+          {!s.hq && s.site && (
             <div class="stack">
               <b class="small">商場用地（{s.site.owned ? "自有地" : "租地"}）</b>
               <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>

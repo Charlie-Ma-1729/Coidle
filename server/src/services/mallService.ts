@@ -73,6 +73,8 @@ import {
   DIVIDEND_MAX_CASH_PCT,
   DIVIDEND_MIN,
   FOUNDING_COST,
+  finRecordBlockers,
+  type PersonaId,
   foundingFee,
   GROUP_HOLDING,
   HOLDING,
@@ -1115,10 +1117,11 @@ export class MallService {
   /** 本部每次推進前：過半商場合計（等級取最高、店面與營收加總）。沒有過半商場就保留上次的數字，只把座數歸零 */
   private refreshHq(s: MallState): MallState {
     const gid = s.hq!.groupId;
-    const malls = this.holding.db
+    const ids = this.holding.db
       .mallsOfGroup(gid)
       .filter((x) => x.shares * 2 > this.outstanding(x.mall_id))
-      .map((x) => this.load(x.mall_id));
+      .map((x) => x.mall_id);
+    const malls = ids.map((id) => this.load(id));
     const next = structuredClone(s);
     next.hq = { ...s.hq!, groupId: gid, malls: malls.length };
     next.hq.openNo = this.holding.db.mallsFounded(gid) + 1;
@@ -1127,7 +1130,7 @@ export class MallService {
       .filter((x) => x.shares === this.outstanding(x.mall_id))
       .map((x) => {
         const m = this.load(x.mall_id);
-        return { id: x.mall_id, name: this.mallNameOf(x.mall_id), funds: Math.floor(m.funds), ...this.upstreamOf(m) };
+        return { id: x.mall_id, name: this.mallNameOf(x.mall_id), funds: Math.floor(m.funds), ...this.upstreamOf(m), ...(m.site ? { site: structuredClone(m.site) } : {}) };
       });
     next.hq.list = this.holding.db
       .mallsOfGroup(gid)
@@ -1157,6 +1160,18 @@ export class MallService {
       if (next.members) next.members.count = malls.reduce((a, x) => a + (x.members?.count ?? 0), 0);
       else if (top.members) next.members = structuredClone(top.members);
       for (const id of Object.keys(top.flags)) next.flags[id] = top.flags[id]!;
+      // 事業日結要用的來客、天氣與不良紀錄（本部自己沒有）
+      const byPersona: Partial<Record<PersonaId, number>> = {};
+      let groups = 0;
+      for (const m of malls) {
+        const last = m.reports.at(-1);
+        groups += last?.groups ?? 0;
+        for (const [p, n] of Object.entries(last?.groupsByPersona ?? {})) byPersona[p as PersonaId] = (byPersona[p as PersonaId] ?? 0) + n;
+      }
+      const head = hqMall && malls.some((m) => m.seed === hqMall.seed) ? hqMall : top;
+      const weather = head.reports.at(-1)?.weather;
+      next.hq.crowd = { groups, byPersona, ...(weather ? { weather } : {}) };
+      next.hq.gate = malls.flatMap((m, i) => finRecordBlockers(m).map((why) => `「${this.mallNameOf(ids[i]!)}」${why}`));
     }
     // 合併申報：把持股 100% 商場併出來的損益，按差額認到本部的會計年度
     const seen = { ...(s.hq!.taxSeen ?? {}) };
@@ -2788,6 +2803,9 @@ export class MallService {
     if ((cmd.type === "tenderBid" || cmd.type === "tenderWithdraw") && this.serverFor(mallId) && this.serverTick() - current.tick > TENDER.maxLagTicks) {
       return { ok: false, error: "標案是全服一起競爭的：商場時間要追上伺服器（落後不到 1 個遊戲日）才能投標或撤標" }; // 落後的商場看不到別人的投標，開標會對不起來
     }
+    // 本部買賣某座商場的地：那座商場要追得上伺服器時間（地租從現在起算）
+    const land = current.hq && cmd.type === "ventureAct" && (cmd.action === "buyMallLand" || cmd.action === "sellMallLand") ? Number(cmd.args?.mallId) : null;
+    if (land !== null && current.hq!.wholly?.some((w) => w.id === land)) this.assertCanInteract(land);
     const result = applyCommand(current, cmd, { id: String(user.id), name: user.displayName });
     if (!result.ok) return result;
     const after = result.state;
@@ -2803,6 +2821,18 @@ export class MallService {
     if (isPaused(current.clock) && !isPaused(after.clock)) reanchor(after.clock, after.tick, this.now());
     this.cache.set(mallId, after);
     this.persist(mallId, after);
+    // 地的所有權記在商場上（本部的 wholly 只是快照）
+    const site = land === null ? undefined : after.hq?.wholly?.find((w) => w.id === land)?.site;
+    if (land !== null && site) {
+      this.mutate(land, (m) => {
+        if (!m.site || m.site.station !== site.station) throw new ServiceError(409, "商場剛搬過站，請重新整理再試");
+        if (site.owned) m.site = { ...m.site, owned: true, landPrice: site.landPrice };
+        else {
+          delete m.site.owned;
+          delete m.site.landPrice;
+        }
+      });
+    }
     this.emit(mallId, { type: "state", mallId, state: this.pub(mallId, after) });
     // 開放保險業務：登記進保險公司名錄（被保人才選得到）
     if (cmd.type === "ventureAct" && cmd.kind.startsWith("finance") && cmd.action === "setIns") this.insurance.register(mallId);
