@@ -67,6 +67,8 @@
 ## D. 股市階段 9.1–9.4
 規格與預設值：`docs/roadmap-phases.md` 514–557 行（採預設 1、2、3、4、7）。
 入口：`shared/src/game/market.ts`、`market/{engine,stocks}.ts`、`server/src/world/{market,book,ipo,reit}.ts`、`shared/src/game/{securities,tax}.ts`、`client/src/components/finance/Market.tsx`、`components/IpoPanels.tsx`。
+> **停在這裡等決定（2026-12-03）**：D1 動工前發現，玩家集團／商場總股數只有 10,000，每股價值常在數十萬到數百萬圓（實測一個 480 億的集團每股約 480 萬圓）；一手 100 股＝總股數 1%、數億圓，玩家股幾乎無法交易。40 檔虛構股沒有這個問題（每股約 740–5,200 圓）。待使用者決定：(1) 100 股單位只套 40 檔（建議；推翻 roadmap「要涵蓋玩家集團」）；(2) 玩家股一併分割 100 倍再套單位（要遷移所有持股、掛單、IPO、TOB、股利，風險高）；(3) 不做 9.1，直接做 9.2。
+
 - **D1 100 股單位＋呼値**（一個以上 session）：先 Grep 出所有股數與進位點（含 `book_orders`／`book_trades`、`corpBook`、REIT、IPO）。IPO `minOffered` 50→100；配售取 100 倍數、餘額退款。三步上線（旗標關→遷移→開，寫回滾）；零股只能整批賣、預約單取消並通知。驗收：遷移不遺失持倉、價格序列回歸、守恆。
 - **D2 虧損扣抵**：`tax.ts` 年度決算與損失結轉；證券所得稅現在在 `shareholder.ts`。
 - **D3 ETF**：兩檔、年費 0.5%（新資金路徑先改 `equity.md` 原則 4）；只含 40 檔；機器人驗證不穩賺。
