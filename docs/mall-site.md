@@ -378,6 +378,6 @@ DB（MIGRATIONS 尾端追加）：mall_sites(mall_id PK, station TEXT, since INT
 - 地方案是另外加碼的公告：每事業每天 60%（`REGIONAL_TENDER_PCT`）另擲一道骰子，7 區平均分配、區內隨機挑發案方；編號 `T<日>-<事業>-r0`，`tenderById` 接受 `r0`。近畿案（編號 -0／-1）與舊版逐件相同；一般標案類型的內容（標題、預算、履約天數）沿用該事業的類型表。每個地方每個事業約每 16 天一件。
 - 物流的入札資格（`tender/hooks.ts`）：發案方所在縣依地理區域對應物流區域（沖繩算九州）；沒有該區據點＝D 級，要先設營業所並通過區域審查。通用的 `gradeFor`（各府縣履約實績）對其他事業不變。
 - 標案卡片（`TenderCard.tsx`）加一個距離／在地加成標籤：同縣「在地案 信用 +8」、同氣候區「同地區 信用 +4」、其餘顯示離你約幾 km（沿用 7.5h 的 `tenderLocalBonus`）。
-- 沒做：選舉案（`ELECTION_ISSUERS` 仍只有近畿五府縣）、共同企業體標案（`joint.ts` 仍用 `ISSUERS`）。標案卡片的距離／在地標籤 2026-12-03 瀏覽器看過（677px）。
+- 選舉案與共同企業體標案的地方案已做（`REGIONAL_ELECTION_ISSUERS`、`REGIONAL_JOINT_TYPES`，編號帶 `r`，不動近畿案抽選；2026-12-03 核對）。標案卡片的距離／在地標籤 2026-12-03 瀏覽器看過（677px）。
 
 > **2026-12-02**：§17／§18 的「連鎖對手」已移除（`rivalMult`、`RIVAL_DIST`、`rivalsDist.test.ts`），商戰分頁只剩「各客群吸引力」與「附近的商場」。
