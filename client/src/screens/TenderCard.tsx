@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import {
+  TICKS_PER_DAY,
   homePrefOf,
   prefKm,
   tenderLocalBonus,
@@ -33,7 +34,7 @@ import {
   type Tender,
 } from "@coidle/shared";
 import { Btn, Card, Chip } from "../components/ui";
-import { money } from "../format";
+import { dateText, money } from "../format";
 import { groupPage, run } from "../store";
 
 const SIZE_LABEL = { S: "小型", M: "中型", L: "大型" } as const;
@@ -98,7 +99,7 @@ export function TenderPanel({ s, v, vkey, kind }: { s: PublicMallState; v: GStat
               return (
                 <div key={b.tenderId} class="row" style={{ justifyContent: "space-between", gap: 8 }}>
                   <span class="small">
-                    {t ? `${t.issuer.name}「${t.title}」` : b.tenderId}　報價 {money(b.price)}／日　{t ? `${t.closes} 日開標` : ""}
+                    {t ? `${t.issuer.name}「${t.title}」` : b.tenderId}　報價 {money(b.price)}／日　{t ? `${dateText(t.closes * TICKS_PER_DAY)} 開標` : ""}
                   </span>
                   {t && day < t.closes && (
                     <Btn small kind="ghost" onClick={() => run({ type: "tenderWithdraw", kind: vkey, tenderId: b.tenderId }, "已撤標（扣 20% 保證金）")}>
@@ -170,7 +171,7 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
         </span>
       </div>
       <p class="small dim">
-        {t.period} 天・預算上限 {money(t.budget)}／日・{t.closes} 日開標・對手 {t.rivals.length} 家・評分 價格 {Math.round(t.weights.price * 100)}％／品質 {Math.round(t.weights.quality * 100)}％／信用 {Math.round(t.weights.credit * 100)}％
+        {t.period} 天・預算上限 {money(t.budget)}／日・{dateText(t.closes * TICKS_PER_DAY)} 開標・對手 {t.rivals.length} 家・評分 價格 {Math.round(t.weights.price * 100)}％／品質 {Math.round(t.weights.quality * 100)}％／信用 {Math.round(t.weights.credit * 100)}％
       </p>
       {players.length > 0 && (
         <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>

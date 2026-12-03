@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import {
+  TICKS_PER_DAY,
   JOINT,
   checkJointBid,
   creditOf,
@@ -18,7 +19,7 @@ import {
   type PublicMallState,
 } from "@coidle/shared";
 import { Btn, Card, Chip } from "../components/ui";
-import { money } from "../format";
+import { dateText, money } from "../format";
 import { run } from "../store";
 
 const nameOf = (key: string, v?: GState): string => v?.name ?? specOfKey(key)?.name ?? key;
@@ -56,7 +57,7 @@ export function JointTenderCard({ s }: { s: PublicMallState }) {
           return (
             <div key={b.tenderId} class="row" style={{ justifyContent: "space-between", gap: 8 }}>
               <span class="small">
-                {t ? `${t.issuer.name}「${t.title}」` : b.tenderId}　全案 {money(b.price)}／日　{Object.entries(b.shares).map(([k, x]) => `${nameOf(k, (s.ventures as Record<string, GState>)[k])} ${Math.round(x * 100)}%`).join("・")}　{t ? `${t.closes} 日開標` : ""}
+                {t ? `${t.issuer.name}「${t.title}」` : b.tenderId}　全案 {money(b.price)}／日　{Object.entries(b.shares).map(([k, x]) => `${nameOf(k, (s.ventures as Record<string, GState>)[k])} ${Math.round(x * 100)}%`).join("・")}　{t ? `${dateText(t.closes * TICKS_PER_DAY)} 開標` : ""}
               </span>
               {t && day < t.closes && (
                 <Btn small kind="ghost" onClick={() => run({ type: "tenderWithdraw", kind: "joint", tenderId: b.tenderId }, "已撤標（扣 20% 保證金）")}>
@@ -107,7 +108,7 @@ function JointRow({ s, t, vents, day }: { s: PublicMallState; t: JointTender; ve
         </span>
       </div>
       <p class="small dim">
-        {t.period} 天・預算上限 {money(t.budget)}／日・{t.closes} 日開標・對手 {t.rivals.length} 家・可參加的事業：{t.kinds.map((k) => nameOf(k + "")).join("、")}
+        {t.period} 天・預算上限 {money(t.budget)}／日・{dateText(t.closes * TICKS_PER_DAY)} 開標・對手 {t.rivals.length} 家・可參加的事業：{t.kinds.map((k) => nameOf(k + "")).join("、")}
       </p>
       {eligible.length < 2 ? (
         <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>
