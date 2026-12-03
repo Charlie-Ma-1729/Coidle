@@ -1354,6 +1354,8 @@ export interface Tenant {
   own?: boolean;
   /** 連續幾天客人超過容量（租戶自己升級店面的觸發；舊存檔沒有） */
   overDays?: number;
+  /** 最近的負面紀錄（累積到一定程度可無償解約；舊存檔沒有）。見 lease.ts */
+  strikes?: { tick: number; kind: "complaint" | "review" | "lawsuit" }[];
   /** 簽約鎖定期結束的 tick：之前玩家不能提前解約（沒有＝舊租約，沒有鎖定） */
   lockEndTick?: number;
 }

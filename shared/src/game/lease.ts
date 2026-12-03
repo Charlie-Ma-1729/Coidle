@@ -1,6 +1,6 @@
 import { CATEGORY_BY_ID, TICKS_PER_DAY, freshnessUpkeepPerDay } from "./data";
 import { spanDraw, spanFactor, type Span } from "./floor";
-import type { CategoryGroup, MallState } from "./types";
+import type { CategoryGroup, MallState, Tenant } from "./types";
 
 // 出租招商：品牌洽談 → 簽約 → 租戶自己裝修與營運 → 每日收租金與營業額抽成。
 // 租戶有滿意度：太貴、沒客人、館內髒亂都會讓他們想走；租約到期時可以續約。
@@ -181,4 +181,20 @@ export function brandName(group: CategoryGroup, a: number, b: number): string {
 
 export function leaseRemainingRent(rent: number, endTick: number, tick: number): number {
   return Math.max(0, Math.ceil((endTick - tick) / TICKS_PER_DAY)) * rent;
+}
+
+// ───────── 租戶違約：負評太多或出事，房東可以無償提前解約 ─────────
+/** 看最近幾天的紀錄 */
+export const BREACH_WINDOW_DAYS = 7;
+/** 視窗內累積幾點就算違約 */
+export const BREACH_POINTS = 4;
+export type TenantStrikeKind = "complaint" | "review" | "lawsuit";
+/** 一件客訴／一則差評 1 點；惹上法律糾紛直接達標 */
+export const STRIKE_POINTS: Record<TenantStrikeKind, number> = { complaint: 1, review: 1, lawsuit: BREACH_POINTS };
+
+export function tenantStrikes(t: Pick<Tenant, "strikes">, tick: number) {
+  const recent = (t.strikes ?? []).filter((x) => tick - x.tick < BREACH_WINDOW_DAYS * TICKS_PER_DAY);
+  const count = (k: TenantStrikeKind) => recent.filter((x) => x.kind === k).length;
+  const points = recent.reduce((a, x) => a + STRIKE_POINTS[x.kind], 0);
+  return { complaints: count("complaint"), reviews: count("review"), lawsuits: count("lawsuit"), points, breach: points >= BREACH_POINTS };
 }

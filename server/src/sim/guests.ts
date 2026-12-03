@@ -1,3 +1,4 @@
+import { noteTenantStrike } from "./strikes";
 import {
   CATEGORY_BY_ID,
   COMPLAINT_CAUSES,
@@ -87,6 +88,8 @@ function createComplaint(s: MallState, rng: Rng, shop: Shop, persona: PersonaId,
     tone,
   });
   s.today.complaints++;
+  // 髒亂與設備是房東的責任；等太久／客滿是生意好，都不算租戶的負面紀錄
+  if (cause !== "dirty" && cause !== "facility" && cause !== "wait") noteTenantStrike(s, shop, "complaint");
   addLog(s, "warn", `📣 「${shop.name}」收到一則客訴（${COMPLAINT_CAUSES[cause].label}）`);
 }
 
@@ -203,6 +206,7 @@ export function generateDailyReviews(s: MallState): void {
       text,
       stars,
     });
+    if (stars <= 2) noteTenantStrike(s, shop ?? undefined, "review");
     d.reviews++;
     d.starsSum += stars;
   }

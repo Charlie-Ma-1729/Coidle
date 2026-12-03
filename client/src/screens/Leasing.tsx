@@ -8,6 +8,9 @@ import {
   leaseEnabled,
   leaseLockDays,
   leaseRemainingRent,
+  tenantStrikes,
+  BREACH_POINTS,
+  BREACH_WINDOW_DAYS,
   marketRent,
   directDailyEstimate,
   leaseDailyEstimate,
@@ -103,6 +106,8 @@ function TenantRow({ s, shop }: { s: PublicMallState; shop: Shop }) {
   const penalty = Math.round(leaseRemainingRent(t.rent, t.endTick, s.tick) * TERMINATE_PENALTY);
   const fitting = t.startTick > s.tick;
   const lockLeft = t.lockEndTick !== undefined ? t.lockEndTick - s.tick : 0;
+  const bad = tenantStrikes(t, s.tick);
+  const badText = `近 ${BREACH_WINDOW_DAYS} 天：客訴 ${bad.complaints}、差評 ${bad.reviews}、法律糾紛 ${bad.lawsuits}`;
   return (
     <div class="tenant">
       <div class="row between">
@@ -116,10 +121,22 @@ function TenantRow({ s, shop }: { s: PublicMallState; shop: Shop }) {
         每日租金 {money(t.rent)} ＋ 抽成 {Math.round(t.commission * 100)}%・品質 {Math.round(t.quality * 100)}・知名度 {t.fame}・
         {left > 0 ? `租約剩 ${Math.ceil(left / TICKS_PER_DAY)} 天（到 ${dateText(t.endTick)}）` : "租約已到期，等待續約"}
       </p>
+      {bad.points > 0 && (
+        <p class={bad.breach ? "small neg" : "small dim"}>
+          {badText}
+          {bad.breach ? "。已達違約標準，可以無償解約。" : `（累積 ${bad.points}/${BREACH_POINTS} 點可無償解約）`}
+        </p>
+      )}
       <div class="row">
+        {bad.breach ? (
+          <Btn small kind="danger" onClick={() => confirmThen(`${badText}。無償解除與「${t.brand}」的租約，確定嗎？`, () => run({ type: "terminateLease", shopId: shop.id }, "已解約"))}>
+            無償解約
+          </Btn>
+        ) : (
         <Btn small kind="danger" disabled={lockLeft > 0} title={lockLeft > 0 ? "簽約鎖定期內不能解約" : ""} onClick={() => confirmThen(`提前解約要付違約金 ${money(penalty)}，確定嗎？`, () => run({ type: "terminateLease", shopId: shop.id }, "已解約"))}>
           {lockLeft > 0 ? `鎖定期內不能解約（還 ${Math.ceil(lockLeft / TICKS_PER_DAY)} 天）` : `提前解約（違約金 ${money(penalty)}）`}
         </Btn>
+        )}
       </div>
     </div>
   );

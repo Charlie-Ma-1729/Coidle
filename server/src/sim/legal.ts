@@ -1,3 +1,4 @@
+import { noteTenantStrike } from "./strikes";
 import {
   INSURANCE,
   LATE_DAMAGES_RATE,
@@ -121,6 +122,7 @@ export function openCase(s: MallState, rng: Rng, shop: Shop, kind: LegalKind, to
     c.history.push({ tick: s.tick, text: "幾位老主顧聽說了這件事，表示願意為店裡說句話（證據力提高）。" });
   }
   lg.cases.push(c);
+  noteTenantStrike(s, shop, "lawsuit");
   lg.nextAt = s.tick + LEGAL_COOLDOWN_DAYS * TICKS_PER_DAY;
   const text = `⚖️ 「${shop.name}」收到${plaintiff}的請求書：${def.label}，請求 ${money(claim)}。要在 ${LEGAL_STAGES.demand.days} 天內回應。`;
   addLog(s, "warn", text);

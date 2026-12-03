@@ -38,6 +38,7 @@ import {
   isZoneUnlocked,
   leaseEnabled,
   leaseRemainingRent,
+  tenantStrikes,
   marketRent,
   techFx,
   type CategoryDef,
@@ -261,16 +262,18 @@ export function terminateLease(s: MallState, shopId: string): GuestResult {
   const shop = s.shops.find((x) => x.id === shopId);
   if (!shop || shop.mode !== "lease") return { ok: false, error: "這間店不是出租中的店" };
   const t = shop.tenant;
-  if (t && !t.own && t.lockEndTick !== undefined && s.tick < t.lockEndTick) {
+  // 租戶負評太多或出事：不受鎖定期限制，也不用付違約金
+  const breach = !!t && !t.own && tenantStrikes(t, s.tick).breach;
+  if (t && !t.own && !breach && t.lockEndTick !== undefined && s.tick < t.lockEndTick) {
     return { ok: false, error: `簽約鎖定期內不能解約，還要 ${Math.ceil((t.lockEndTick - s.tick) / TICKS_PER_DAY)} 天` };
   }
-  const penalty = t ? Math.round(leaseRemainingRent(t.rent, t.endTick, s.tick) * TERMINATE_PENALTY) : 0;
+  const penalty = t && !breach ? Math.round(leaseRemainingRent(t.rent, t.endTick, s.tick) * TERMINATE_PENALTY) : 0;
   if (s.funds < penalty) return { ok: false, error: `資金不足（違約金 ${money(penalty)}）` };
   s.funds -= penalty;
   s.today.repairs += penalty;
   s.leasing.renewals = s.leasing.renewals.filter((r) => r.shopId !== shopId);
   vacate(s, shop);
-  logLease(s, `提前解除與「${t?.brand ?? shop.name}」的租約${penalty > 0 ? `，付違約金 ${money(penalty)}` : ""}，店面空出來了。`);
+  logLease(s, `提前解除與「${t?.brand ?? shop.name}」的租約${breach ? "（對方負評／糾紛過多，免付違約金）" : ""}${penalty > 0 ? `，付違約金 ${money(penalty)}` : ""}，店面空出來了。`);
   return { ok: true, note: "已解約" };
 }
 
