@@ -37,6 +37,8 @@ const mix = (a: number, b: number, t: number): number => {
   return (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
 };
 
+const TECH_COLOR: Record<string, number> = { pms: 0x8fb8ff, rms: 0x7fe0a0, selfin: 0xffd66b, multi: 0xff8fb0, web: 0x66d9e8, eco: 0x6fbf73, iot: 0xff9f5a, barrier: 0xb89cff, haccp: 0xffffff, solar: 0xf0b429, roomiot: 0xa0c4ff, app: 0xe05fa2 };
+
 export class HotelStage {
   private app!: Application;
   private world = new Container();
@@ -168,8 +170,26 @@ export class HotelStage {
     this.pool(g, inp, day);
     this.actors(g, inp);
     this.windows(g, inp, day);
+    this.techFx(g, inp);
     this.weather(g, inp);
     this.eventFx(g, inp);
+  }
+
+  /** 已建置的科技：左下角一排設備牌（建一項亮一塊），太陽熱給湯另外在屋頂放集熱板 */
+  private techFx(g: Graphics, inp: StageInput): void {
+    const tech = inp.tech ?? [];
+    tech.forEach((id, i) => {
+      const x = 6 + i * 9;
+      g.rect(x, GROUND + 6, 7, 7).fill(0x2b3350);
+      g.rect(x + 1, GROUND + 7, 5, 5).fill({ color: TECH_COLOR[id] ?? 0xdfe3ee, alpha: 0.75 + 0.25 * Math.sin(this.t * 2 + i) });
+    });
+    if (tech.includes("solar")) {
+      const topY = GROUND - 36 - this.layout.floors * FLOOR_H;
+      for (let i = 0; i < 4; i++) {
+        g.rect(112 + i * 16, topY - 7, 13, 5).fill(0x2f5e9e);
+        g.rect(112 + i * 16, topY - 5, 13, 1).fill(0xbfe3f5);
+      }
+    }
   }
 
   /** 同縣有同集團不動產大樓時的遠景：山腰上亮燈的辦公大樓（最多 5 棟） */

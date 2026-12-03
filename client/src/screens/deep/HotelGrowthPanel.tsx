@@ -1,4 +1,5 @@
 // 飯店第三期畫面：旅館格、季節企劃、每日／每週目標、成就、月財報與同地區競爭旅館行情。
+import { HOTEL_TECH, hasHotelTech } from "../../../../shared/src/game/deep/hotelTech";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import type { HotelDeep, MonthRep } from "../../../../shared/src/game/deep/hotelData";
@@ -40,6 +41,35 @@ function MonthRow({ r }: { r: MonthRep }) {
       <td style="text-align:right">{r.avail > 0 ? pct(r.sold / r.avail) : "—"}</td>
       <td style="text-align:right">{rgi > 0 ? Math.round(rgi) : "—"}</td>
     </tr>
+  );
+}
+
+function TechCard({ h, act, day, cash }: { h: HotelDeep; act: Act; day: number; cash: number }) {
+  const busy = h.techUntil && h.techUntil.at > day ? h.techUntil : undefined;
+  return (
+    <Card title="🔧 旅館科技" right={<Chip tone="dim">{`${h.tech?.length ?? 0}／${HOTEL_TECH.length}`}</Chip>}>
+      <div class="stack">
+        {HOTEL_TECH.map((t) => {
+          const done = hasHotelTech(h, t.id);
+          return (
+            <div key={t.id} class="row" style={{ gap: 8, alignItems: "center" }}>
+              <span class="small" style="flex:1">
+                {t.icon} <b>{t.name}</b> <span class="dim">{t.desc}</span>
+              </span>
+              {done ? (
+                <Chip tone="green">已建置</Chip>
+              ) : busy?.id === t.id ? (
+                <Chip tone="amber">{`還要 ${busy.at - day} 天`}</Chip>
+              ) : (
+                <Btn small kind="ghost" disabled={!!busy || cash < t.cost} onClick={() => act("research", { id: t.id }, `開始建置${t.name}`)}>
+                  {money(t.cost)}・{t.days} 天
+                </Btn>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
 

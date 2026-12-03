@@ -1,6 +1,7 @@
 // 飯店的每日模擬（第一期：預約管線與收益管理）。設計見 docs/venture-hotel.md §2-D。
 // 決定性：亂數只用 (seed, 實例, 日) 的雜湊，依階段分流（取消、滿意度、需求各自一條，改一段不影響別段）。
 // 錢：預約金進事業現金並記 escrow 負債；入住或取消時轉成營收（營收由框架統一入帳，所以這裡要把已收的預約金沖回去）。
+import { hasHotelTech, staffTechMult, utilTechMult } from "../../../../shared/src/game/deep/hotelTech";
 import { SYN, vScale, hotelPref, pkgBoost, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
 import { payRail } from "../synergy";
 import { CHANNELS, MEALS, ROOM_IDS, ROOM_TYPES, SEGMENTS, SEG_IDS, SHIFTS, TUNE, type HotelDeep, type PipeEntry, type RoomId, type SegId } from "../../../../shared/src/game/deep/hotelData";
@@ -82,6 +83,10 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   if (h.ev && h.ev.deadline <= day) applyHotelOption(s, v, h, eventDef(h.ev.id)?.defaultOption ?? "", day, seed, true);
   const wellRev = stepGeo(s, v, h, day, seed, h.lic?.compliance ?? 90);
   const shutNow = (h.shut ?? 0) > day;
+  if (h.techUntil && h.techUntil.at <= day) {
+    (h.tech ??= []).push(h.techUntil.id);
+    delete h.techUntil;
+  }
   for (const r of Object.keys(h.staff ?? {}) as RoleId[]) {
     const st = h.staff![r]!;
     if (st.train && st.train.until <= day) {
@@ -172,6 +177,8 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
     if (tier >= 2) dinnerRooms += e.k;
   }
   const need = staffNeed({ rooms, soldRooms, dinnerRooms, mealGuests, fancyGuests, wetBaths: wetBaths(h) });
+  need.front *= staffTechMult(h, "front");
+  need.house *= staffTechMult(h, "house");
   const staff = h.staff!;
   if (h.manager) {
     // 委任支配人會依需求自動補人（不會自己裁員）
@@ -227,9 +234,9 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
     roomRev += e.p * e.k;
     if (e.s !== "biz") leisureRev += e.p * e.k;
     mealRev += guests * meal.price;
-    addCost("food", guests * meal.price * meal.foodRate * foodMult);
+    addCost("food", guests * meal.price * meal.foodRate * foodMult * (hasHotelTech(h, "haccp") ? 0.97 : 1));
     if (!h.staff) addCost("kitchen", guests * meal.labor);
-    addCost("commission", e.p * e.k * CHANNELS[e.c].fee);
+    addCost("commission", e.p * e.k * CHANNELS[e.c].fee * (e.c === "ota" && hasHotelTech(h, "web") ? 0.9 : 1));
     if (e.s === "biz") bizNights += e.k;
     if (e.a === day) {
       // 抵達日：預約金轉為營收的一部分（現金早收了，營收由框架入帳，這裡沖回去）
@@ -246,7 +253,9 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
         clamp(clean, 0, 100),
         clamp(60 + 40 * (1 - e.p / CHANNELS[e.c].disc / ref), 0, 100),
       ];
-      let sat = 0;
+      if (hasHotelTech(h, "roomiot")) comp[0] = clamp(comp[0]! + 4, 0, 100);
+      if (hasHotelTech(h, "iot") && bathsOpen) comp[3] = clamp(comp[3]! + 4, 0, 100);
+      let sat = (e.s === "inbound" && hasHotelTech(h, "multi") ? 5 : 0) + ((e.s === "senior" || e.s === "family") && hasHotelTech(h, "barrier") ? 4 : 0);
       for (let i = 0; i < 6; i++) sat += seg.w[i]! * comp[i]!;
       sat = clamp(sat + rngS.gauss() * 6 - gradeExpect(h), 0, 100);
       reviews.push({ w: e.k * TUNE.REVIEW_RATE, r: 1 + 4 * Math.pow(sat / 100, 1.4) });
@@ -277,7 +286,7 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   h.pipe = h.pipe.filter((e) => e.a + e.n > day + 1);
 
   // 4. 新預約：未來 1–21 天抵達
-  bookNew(s, v, h, day, stream(3), pkgBoost(pkgStations), 1 + ((pkgPref && c.hotelEstate?.[pkgPref]?.lift) || 0), h.rate.mode === "demand" && !h.manager && (h.staff?.sales?.n ?? 0) === 0);
+  bookNew(s, v, h, day, stream(3), pkgBoost(pkgStations) * (hasHotelTech(h, "app") ? 1.03 : 1), 1 + ((pkgPref && c.hotelEstate?.[pkgPref]?.lift) || 0), h.rate.mode === "demand" && !h.manager && (h.staff?.sales?.n ?? 0) === 0 && !hasHotelTech(h, "rms"));
 
   // 4b. 水質、源泉磨耗、合規、溫泉魅力（明天的需求用）
   const circ = circFraction(h);
@@ -302,8 +311,8 @@ export function hotelDay(s: MallState, v: GState, key: string, c: GCtx, base: GD
   }
   addCost("maintain", maint);
   addCost("fixed", fixedCostDay(h));
-  addCost("variable", (TUNE.VAR_NIGHT2 + TUNE.UTIL_NIGHT) * soldRooms);
-  if (h.rate.mode === "demand" && !h.manager) addCost("rms", TUNE.RMS_DAY);
+  addCost("variable", (TUNE.VAR_NIGHT2 + TUNE.UTIL_NIGHT * utilTechMult(h)) * soldRooms);
+  if (h.rate.mode === "demand" && !h.manager) addCost("rms", TUNE.RMS_DAY * (hasHotelTech(h, "rms") ? 0.5 : 1));
   const revenue = roomRev + mealRev + feeRev + dayVisitRev + privRev + wellRev;
   h.stat.revenue += 0;
   if (h.manager) addCost("manager", revenue * TUNE.MANAGER_FEE);

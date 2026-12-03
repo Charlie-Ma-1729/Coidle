@@ -30,6 +30,7 @@ export const HOTEL_DEEP: DeepModule = {
     resolveEvent: { label: "處理飯店事件" },
     stageUp: { label: "申請旅館格升級（審查 7 天）", scope: "authority" },
     startCampaign: { label: "開始季節企劃" },
+    research: { label: "建置旅館科技", scope: "fin" },
     redeem: { label: "兌換おもてなしポイント" },
     setPackage: { label: "旅客套票（與同縣私鐵合作）", scope: "fin" },
     chooseSite: { label: "選定溫泉地（開張前）", scope: "authority" },

@@ -2,7 +2,7 @@
 // 這個檔案歸「hotel」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 狀態全在 v.deep.hotel（可選欄位、不遷移）：沒有這份狀態的舊飯店 daily 原樣放行，act 只接受 chooseSite（升級為新版）。
 import type { GState, MallState } from "@coidle/shared";
-import { baseKind, homePrefOf, hotelPref, railSummary } from "@coidle/shared";
+import { HOTEL_TECH_BY_ID, hasHotelTech, baseKind, homePrefOf, hotelPref, railSummary } from "@coidle/shared";
 import {
   BUILDABLE,
   CHANNEL_IDS,
@@ -361,6 +361,16 @@ export const hotelSim: DeepSim = {
         const e = spend(s, v, chk.def.cost);
         if (e) return e;
         h.up = { to: chk.to, at: day + REVIEW_DAYS, cost: chk.def.cost, from: gradeOf(h) };
+        return null;
+      }
+      case "research": {
+        const def = HOTEL_TECH_BY_ID[String(args.id ?? "")];
+        if (!def) return "沒有這項科技";
+        if (hasHotelTech(h, def.id)) return "已經建置好了";
+        if (h.techUntil && h.techUntil.at > day) return "一次只能建置一項";
+        const e = spend(s, v, def.cost);
+        if (e) return e;
+        h.techUntil = { id: def.id, at: day + def.days };
         return null;
       }
       case "startCampaign": {

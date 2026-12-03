@@ -325,6 +325,9 @@ export interface HotelDeep {
   pkg?: boolean;
   /** 套票累計付給鐵路的分潤 */
   pkgPaid?: number;
+  /** 已完成的旅館科技、建置中的一項 */
+  tech?: string[];
+  techUntil?: { id: string; at: number };
   stat: HotelStats;
   today?: HotelDay;
   /** 源泉開發的候補點（key＝溫泉地:0–2）與外售的源泉 */
