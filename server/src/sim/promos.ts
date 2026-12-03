@@ -8,9 +8,10 @@ import {
   PROMO_FATIGUE_DECAY_PER_DAY,
   promoEffectFactor,
   type MallState,
-  type PersonaId,
   type Shop,
 } from "@coidle/shared";
+
+export { promoTraffic } from "@coidle/shared";
 import { applyIndexDelta } from "./events";
 import type { GuestResult } from "./guests";
 import { addLog, nextId } from "./state";
@@ -22,18 +23,6 @@ function note(s: MallState, text: string): void {
 }
 
 // ───────── 活動對模擬的影響 ─────────
-
-/** 這位客人類型的客流倍率（疲勞會讓加成的部分打折） */
-export function promoTraffic(s: MallState, persona: PersonaId): number {
-  let m = 1;
-  for (const a of s.promos.active) {
-    const def = PROMO_BY_ID[a.defId];
-    if (!def) continue;
-    const mult = def.traffic[persona] ?? def.traffic.all ?? 1;
-    m *= 1 + (mult - 1) * a.factor;
-  }
-  return m;
-}
 
 /** 客人實際少付的比例（多個活動相乘） */
 export function promoDiscount(s: MallState): number {

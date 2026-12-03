@@ -100,6 +100,18 @@ export function Reports() {
         </div>
       </Card>
 
+      {r.groupsByPersona && r.groups > 0 && (
+        <Card title="當日客群比例" right={<span class="small dim">依接待組數</span>}>
+          <div class="stack">
+            {PERSONAS.map((p) => {
+              const n = r.groupsByPersona?.[p.id] ?? 0;
+              const pct = (n / r.groups) * 100;
+              return <Meter key={p.id} label={`${PERSONA_ICONS[p.id]} ${p.name}`} value={pct} hint={`${Math.round(pct)}%（${num(n)} 組）`} tone="cyan" />;
+            })}
+          </div>
+        </Card>
+      )}
+
       <div class="grid two">
         <Card title="各類客人滿意度">
           <div class="stack">
