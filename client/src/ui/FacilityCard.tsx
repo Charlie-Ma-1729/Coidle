@@ -4,6 +4,7 @@ import { Btn, Card, Chip } from "../components/ui";
 import { money, moneyShort } from "../format";
 import { run, state } from "../store";
 import { FacilityOpsPanel } from "./FacilityOps";
+import { CancelBuild } from "./CancelBuild";
 
 /** 營運頁的「大型設施」卡；傳 kind 時只畫那一種（設施樓層的面板用），from/to 是這層放的單位。 */
 export function FacilityCard({ kind, from, to }: { kind?: string; from?: number; to?: number } = {}) {
@@ -94,6 +95,7 @@ function FacilityBlock({ d, from, to }: { d: FacilityDef; from?: number; to?: nu
           施工中：第 {done + 1} {d.unit}，約 {Math.ceil(left / TICKS_PER_HOUR)} 遊戲小時後落成。
         </p>
       )}
+      {f?.building && <CancelBuild facility={d.kind} />}
       {next.def && !f?.building && (
         <div class="row between">
           <span class="small dim">

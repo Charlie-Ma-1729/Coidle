@@ -45,7 +45,7 @@ export const isPermLevel = (v: unknown): v is PermLevel => v === "view" || v ===
 export type CommandScope = "authority" | "fin" | "ops" | "free";
 
 const AUTHORITY = new Set([
-  "buildShop", "closeShop", "moveShop", "expandZone", "buildFacility", "endFacilityLease", "setConcept",
+  "buildShop", "cancelBuild", "closeShop", "moveShop", "expandZone", "buildFacility", "endFacilityLease", "setConcept",
   "foundGroup", "renameGroup", "foundVenture", "renameVenture", "upgradeGroupFunds", "reviewChoice", "withdrawVenture",
 ]);
 const FIN = new Set(["takeLoan", "repayLoan", "setInsurance", "setBizInsurance", "payBill", "groupTransfer", "tenderBid", "tenderWithdraw"]);

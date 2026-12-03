@@ -258,6 +258,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 把設備維護等級調到 ${cmd.level}`;
     case "buildShop":
       return `${actor} 開始興建「${CATEGORY_BY_ID[cmd.category]?.name ?? "新店"}」`;
+    case "cancelBuild":
+      return `${actor} 取消了一項施工`;
     case "expandZone":
       return `${actor} 擴建了「${ZONE_BY_ID[cmd.zone]?.name ?? "區域"}」`;
     case "buildFacility":

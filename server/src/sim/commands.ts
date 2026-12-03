@@ -1,5 +1,9 @@
 import {
   CATEGORY_BY_ID,
+  FACILITY_BY_KIND,
+  buildCancelQuote,
+  canCancelBuild,
+  facilityCancelQuote,
   PRICE_MIN,
   validHours,
   PRICE_HARD_MAX,
@@ -260,6 +264,37 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
       });
       addLog(s, "build", `開始興建「${cat.name}」。${lic ? `（同步辦理：${lic.name}）` : ""}`);
       if (instantBuildEnabled(s)) finishBuildsNow(s);
+      break;
+    }
+
+    case "cancelBuild": {
+      let q;
+      let name: string;
+      if (cmd.facility !== undefined) {
+        q = facilityCancelQuote(s, cmd.facility);
+        const f = s.facilities?.find((x) => x.kind === cmd.facility);
+        if (!q || !f) return err("沒有施工中的設施");
+        delete f.building;
+        name = FACILITY_BY_KIND[f.kind]?.name ?? "設施";
+      } else {
+        const b = s.builds.find((x) => x.id === cmd.buildId);
+        if (!b) return err("找不到這項工程（可能已經完工）");
+        if (!canCancelBuild(b)) return err("租戶的工程不能取消");
+        q = buildCancelQuote(s, b);
+        const shop = b.shopId ? findShop(b.shopId) : undefined;
+        name = shop?.name ?? b.name ?? CATEGORY_BY_ID[b.category ?? ""]?.name ?? "新店";
+        s.builds = s.builds.filter((x) => x.id !== b.id);
+        if (b.kind === "open" && slotSpan(s.slots[b.slot]!) > 1) {
+          const rp = planResize(s, b.slot, 1);
+          if (rp.ok) applyResize(s, b.slot, 1, rp); // 把先留下的格子還給樓板
+        }
+        if (b.kind === "move") {
+          if (shop && shop.closedUntilTick <= b.completeTick) shop.closedUntilTick = s.tick; // 留在原店面，恢復營業
+          s.today.repairs -= q.refund; // 搬遷費記在修繕支出，退款沖回
+        }
+      }
+      s.funds += q.refund;
+      addLog(s, "build", `「${name}」的工程取消了（進度 ${Math.floor(q.progress * 100)}%，退回 ¥${q.refund.toLocaleString("en-US")}）。`);
       break;
     }
 

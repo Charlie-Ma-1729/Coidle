@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { CATEGORY_BY_ID, MAX_SHOP_LEVEL, PRICE_TOLERANCE, refreshCostOf, PRICE_MIN, PRICE_HARD_MAX, upgradeCostOf, UPGRADE_TICKS, categoryHasStock, currentUnitCost, leaseRemainingRent, TERMINATE_PENALTY, BIG_UNLOCK, PERSONA_BY_ID } from "@coidle/shared";
 import { gameDeadline, gameDuration, money, num } from "../format";
+import { CancelBuild } from "./CancelBuild";
 import { workshopFocus } from "../screens/Workshop";
 import type { HubId, StageFloor } from "../stage/model";
 import { busy, run, state } from "../store";
@@ -84,6 +85,7 @@ export function RealShopPanel(props: {
         <div class="st-side-body">
           <Meter value={(stage.progress ?? 0) * 100} label="施工進度" hint={`${Math.round((stage.progress ?? 0) * 100)}%`} />
           {task && <p class="st-hint">預計{gameDeadline(task.completeTick, s.tick)}完工。施工期間不會有客人，也不需要你做任何事。</p>}
+          {task && <CancelBuild build={task} />}
         </div>
       </aside>
     );
@@ -242,6 +244,9 @@ export function RealShopPanel(props: {
               {shop.level >= MAX_SHOP_LEVEL ? "已達最高等級" : upgrading ? "翻新中…" : `升級到 Lv.${shop.level + 1}（${money(upgradeCost)}）`}
             </button>
           )}
+          {s.builds.filter((b) => b.shopId === shop.id).map((b) => (
+            <CancelBuild key={b.id} build={b} />
+          ))}
           <div class="st-row">
             <button class="st-btn" onClick={() => props.openSheet(shop.id)}>
               補貨規則與更多設定

@@ -29,6 +29,8 @@ export type Command =
   | { type: "renameShop"; shopId: string; name: string }
   /** 自營店歇業：店面空出來，庫存與工坊進度作廢，不退費 */
   | { type: "closeShop"; shopId: string }
+  /** 取消施工中的店面工程（buildId）或大型設施工程（facility）；退費規則見 cancelBuild.ts */
+  | { type: "cancelBuild"; buildId?: string; facility?: string }
   | { type: "upgradeShop"; shopId: string }
   /** 搬遷：把店搬到同商場另一個空店面，要花錢也要工期（期間歇業） */
   | { type: "moveShop"; shopId: string; toSlot: number }
