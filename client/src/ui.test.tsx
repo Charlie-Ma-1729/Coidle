@@ -2,7 +2,7 @@
 // 在網路磁碟上載入 happy-dom 要將近 1 分鐘，會撞到 vitest 寫死的 60 秒 worker 啟動逾時。
 import { render } from "preact";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { TICKS_PER_DAY, TICK_MINUTES, type PublicMallState } from "@coidle/shared";
+import { GROUP_HOLDING, TICKS_PER_DAY, TICK_MINUTES, type PublicMallState } from "@coidle/shared";
 import { advanceTo, createInitialState } from "../../server/src/sim";
 
 const START = (Date.UTC(2026, 2, 2) - 9 * 3_600_000) / (TICK_MINUTES * 60_000);
@@ -1832,6 +1832,10 @@ describe("stage UI panels with real state", () => {
     });
     const { Group } = await import("./screens/Group");
     await mount(<Group />);
+    expect(container.textContent).toContain("個人財務 → 集團"); // 總開關開著：改由集團控股公司成立
+    GROUP_HOLDING.enabled = false; // 以下是關掉開關時的舊畫面（緊急回滾用）
+    store.state.value = { ...store.state.value! };
+    await mount(<Group />);
     expect(container.textContent).toContain("設立集團");
     expect(container.textContent).toContain("Lv.5");
     const found = Array.from(container.querySelectorAll("button")).find((b) => b.textContent?.includes("設立集團（"))!;
@@ -1847,6 +1851,7 @@ describe("stage UI panels with real state", () => {
     expect(container.textContent).toContain("人力派遣・教育");
     expect(container.textContent).toContain("12 人");
     expect(container.textContent).toContain("專攻派遣");
+    GROUP_HOLDING.enabled = true;
   });
 
   it("Delegation: the controller sees members and pending approvals; others see only their own grant", async () => {

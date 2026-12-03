@@ -3,8 +3,8 @@ import { STATIONS } from "./site/stations";
 // 集團控股公司（docs/group-holding.md）第 2 期的純規則：總開關、股份分配、設立費分攤、掌權者、持股上限。
 // 沒有 I/O；伺服器在 server/src/world/holding.ts。
 
-/** 總開關（第 5 期驗收完才打開）。關閉時：伺服器拒絕所有集團指令、集團身分沒有任何權限、介面不出現。測試要用時暫時設成 true */
-export const GROUP_HOLDING = { enabled: false };
+/** 總開關（2026-12-03 打開）。關閉時：伺服器拒絕所有集團指令、集團身分沒有任何權限、介面不出現。測試要測舊流程時暫時設成 false */
+export const GROUP_HOLDING = { enabled: true };
 
 export const HOLDING = {
   shares: 10_000,

@@ -60,6 +60,7 @@ export function Overview(props: { wealth: WealthView | null; equity: PersonalEqu
   const parts = [
     { id: "cash", label: "個人錢包", value: w.cash, tone: "" },
     { id: "stakes", label: "商場持股（估值）", value: stakes, tone: "amber" },
+    ...(w.groups?.length ? [{ id: "group", label: "集團股份（估值）", value: w.groups.reduce((a, g) => a + g.value, 0), tone: "amber" }] : []),
     { id: "stock", label: "股票市值", value: w.portfolio, tone: "red" },
     ...(w.corporate > 0 ? [{ id: "corp", label: "法人投資（商場持有的股票）", value: w.corporate, tone: "amber" }] : []),
   ];

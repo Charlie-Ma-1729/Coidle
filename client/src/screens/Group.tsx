@@ -3,6 +3,7 @@ import {
   CLASS_OPEN_COST,
   CLASS_SEATS,
   GROUP_FEE,
+  GROUP_HOLDING,
   GROUP_MIN_LEVEL,
   GROUP_MIN_REVENUE,
   GROUP_NAME_MAX,
@@ -29,14 +30,24 @@ import {
 } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
-import { run, state } from "../store";
+import { leaveMall, run, state } from "../store";
 import { VenturePanel } from "./VenturePanel";
 
 /** 集團：設立、命名、開辦事業；第一個事業是人力派遣・教育 */
 export function Group() {
   const s = state.value;
   if (!s) return null;
-  return s.group ? <Founded s={s} /> : <Found s={s} />;
+  if (s.group) return <Founded s={s} />;
+  if (GROUP_HOLDING.enabled)
+    return (
+      <Card title="🏢 集團控股公司">
+        <p class="small">集團是獨立的公司，商場是它旗下的事業。到「個人財務 → 集團」成立集團、進入集團本部開辦事業。</p>
+        <Btn small kind="primary" onClick={() => leaveMall()}>
+          回大廳（開「我的財務」）
+        </Btn>
+      </Card>
+    );
+  return <Found s={s} />;
 }
 
 function Found({ s }: { s: PublicMallState }) {

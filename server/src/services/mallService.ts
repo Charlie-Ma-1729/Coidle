@@ -728,7 +728,8 @@ export class MallService {
       outstanding: (id) => this.outstanding(id),
     });
     this.resolutions = new ResolutionService(repo, now, {
-      assertEquityMall: (id) => this.assertEquityMall(id),
+      // 集團本部的股份就是集團股份：商場的股東會（含解散集團）不能用在它身上
+      assertEquityMall: (id) => (this.assertNotHqEquity(id), this.assertEquityMall(id)),
       hasGroup: (id) => !!this.sync(id).group,
       outstanding: (id) => this.outstanding(id),
       votingShares: (id, uid) => this.votingShares(id, uid),
@@ -1151,6 +1152,7 @@ export class MallService {
       created = true;
     }
     const id = mallId;
+    if (this.repo.groupOfHq(id) !== null || this.holding.db.groupsOfMall(id).length > 0) throw new ServiceError(409, "集團本部與集團持股的商場不能轉成測試商場");
     // 先同步到現在，再把速度改成 1×、錨點移到現在（時間不跳動；測試商場一樣受伺服器時鐘夾限，會自己追趕）
     this.mutate(id, (s) => {
       s.clock.speed = 1;
@@ -1566,8 +1568,16 @@ export class MallService {
   }
 
   /** 刪除帳號：自己是唯一成員的商場一併解散；還有別人的商場要先轉讓 */
-  deleteAccount(userId: number): void {
+  /** 刪帳號前先整批檢查，避免刪到一半才被擋下 */
+  private assertLeavable(userId: number): void {
     if (this.holding.db.groupIdsOfUser(userId).length > 0) throw new ServiceError(409, "你還持有集團股份，請先賣掉或讓集團回購");
+    for (const m of this.repo.mallsOfUser(userId)) {
+      if (this.repo.memberCount(m.id) <= 1 && this.holding.db.groupsOfMall(m.id).length > 0) throw new ServiceError(409, `集團持有「${m.name}」的股份，不能解散`);
+    }
+  }
+
+  deleteAccount(userId: number): void {
+    this.assertLeavable(userId);
     for (const m of this.repo.mallsOfUser(userId)) {
       const count = this.repo.memberCount(m.id);
       if (m.is_owner === 1 && count > 1) throw new ServiceError(409, `「${m.name}」還有其他成員，請先轉讓創辦人或離開商場`);
@@ -2419,6 +2429,8 @@ export class MallService {
 
   /** 管理用：解散商場 */
   dissolveMall(mallId: number): void {
+    if (this.repo.groupOfHq(mallId) !== null) throw new ServiceError(409, "這是集團本部，不能解散");
+    if (this.holding.db.groupsOfMall(mallId).length > 0) throw new ServiceError(409, "集團持有這座商場的股份，不能解散");
     this.alliances.dropMall(mallId);
       this.repo.deleteMall(mallId);
     this.forget(mallId);
@@ -2426,6 +2438,7 @@ export class MallService {
 
   /** 管理用：強制刪除使用者；他創辦且還有別人的商場，先把創辦人轉給最早加入的其他成員 */
   adminDeleteUser(userId: number): void {
+    this.assertLeavable(userId);
     this.handOverShares(userId);
     for (const m of this.repo.mallsOfUser(userId)) {
       if (m.is_owner === 1) {

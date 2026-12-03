@@ -161,4 +161,14 @@ describe("集團本部", () => {
     expect(v.cash).toBeGreaterThan(cash);
     expect(() => a.service.holding.buyback(gid, bobId, 10)).toThrow(/鎖定期/);
   });
+
+  it("本部不能被股東會解散；本部與集團持股商場不能被管理操作刪掉或轉測試；持股人刪帳號整批擋下", async () => {
+    const { a, uid, A, hq } = await world();
+    expect(() => a.service.resolutions.propose(uid, hq, "dissolve", {})).toThrow(/個人財務/);
+    expect(() => a.service.dissolveMall(hq)).toThrow(/不能解散/);
+    expect(() => a.service.dissolveMall(A)).toThrow(/不能解散/);
+    expect(() => a.service.adminMakeSandbox(uid, A)).toThrow(/不能轉成測試商場/);
+    expect(() => a.service.adminDeleteUser(uid)).toThrow(/集團股份/);
+    expect(a.service.holding.groupsOfUser(uid).length).toBe(1);
+  });
 });
