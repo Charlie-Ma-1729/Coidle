@@ -282,9 +282,9 @@ export const HOTEL: VentureSpec = {
     const cost = rooms * 5_000 + onsen * 55_000 + multiLineFee(active, gross);
     return { day: c.day, revenue: r(gross), cost: r(cost), m: { soldBiz: r1(soldBiz), soldResort: r1(soldResort), occ: rooms > 0 ? Math.min(1, (soldBiz + soldResort) / rooms) : 0, travel: Math.round(travel * 100) / 100 } };
   },
-  fx: (v) => ({ touristTraffic: 1 + Math.min(0.04, 0.05 * (v.last?.m.occ ?? 0) * Math.min(1, assetOf(v, "rooms") / 40)) }),
+  fx: (v) => ({ touristTraffic: 1 + Math.min(0.025, 0.05 * (v.last?.m.occ ?? 0) * Math.min(1, assetOf(v, "rooms") / 40)) }),
   season: (day) => ({ 5: "黃金週：度假旺", 8: "盂蘭盆：全館滿房", 12: "年末年始：溫泉旺季", 1: "冬季：溫泉主場", 6: "梅雨：住房淡季", 10: "紅葉季：度假回升" } as Record<number, string>)[monthOf(day)] ?? "平常月份",
-  tips: ["房間比需求多就是空著燒錢；溫泉讓旺季多賺，也讓淡季固定成本更重。", "住房率高時，商場的觀光客會多一點（最多 +4%，和其他觀光加成共用上限）。"],
+  tips: ["房間比需求多就是空著燒錢；溫泉讓旺季多賺，也讓淡季固定成本更重。", "住房率高時，商場的觀光客會多一點（旅館最多 +2.5%；和其他觀光加成合計最多 +4%）。"],
 };
 
 // ───────── 4.4 電力與再生能源 ─────────
