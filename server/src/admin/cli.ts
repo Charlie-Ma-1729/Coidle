@@ -10,6 +10,7 @@
 //   npm run admin -- delete-user <帳號>           刪除使用者（他創辦的商場會轉給其他成員，沒人了就解散）
 //   npm run admin -- settle-grants <商場編號> --service-stopped
 //                                                把營運中的商場補成「每位成員一份起始資金」並均分股份（只跑一次；要先停服務，見 docs/equity.md）
+//   npm run admin -- holding-check                打開集團控股總開關前的檢查：有沒有舊制集團、已上市商場
 import { randomBytes } from "node:crypto";
 import { createOverseer, OVERSEER_USERNAME, rotateOverseerKey } from "../auth/overseer";
 import { hashPassword } from "../auth/password";
@@ -141,6 +142,19 @@ switch (cmd) {
     console.log(`已補上 ${r.grantees.length} 位成員（${r.grantees.join("、")}）各一份起始資金，共 ${r.topUp.toLocaleString()}；${r.grantees.length + 1} 人均分股份（每位成員 ${r.each.toLocaleString()} 股，創辦人拿其餘）。現在可以 sudo systemctl start coidle。`);
     break;
   }
+  case "holding-check": {
+    // 打開 GROUP_HOLDING 之前先看：舊制集團（掛在商場上）與已上市商場。只讀存檔，不推進時間、不改資料。
+    const old: string[] = [];
+    for (const m of repo.allMalls()) {
+      const json = repo.loadState(m.id);
+      const s = json ? (JSON.parse(json) as { group?: { name: string }; hq?: unknown }) : null;
+      if (s?.group && !s.hq) old.push(`#${m.id} ${m.name}（集團「${s.group.name}」）`);
+    }
+    const listed = repo.listedMalls().map((id) => `#${id} ${repo.mallById(id)?.name ?? ""}`);
+    console.log(`舊制集團：${old.length ? old.join("、") : "沒有"}
+已上市商場：${listed.length ? listed.join("、") : "沒有"}`);
+    break;
+  }
   default:
-    console.log("指令：users | malls | create-overseer [帳號] | rotate-overseer-key [帳號] | reset-password <帳號> | test-mall <帳號> [名稱] | sandbox-mall <overseer帳號> [商場編號] | delete-user <帳號> | settle-grants <商場編號> --service-stopped");
+    console.log("指令：users | malls | create-overseer [帳號] | rotate-overseer-key [帳號] | reset-password <帳號> | test-mall <帳號> [名稱] | sandbox-mall <overseer帳號> [商場編號] | delete-user <帳號> | settle-grants <商場編號> --service-stopped | holding-check");
 }
