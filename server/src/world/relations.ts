@@ -15,9 +15,12 @@ export class RelationService {
     private readonly now: () => number,
   ) {}
 
+  /** 一個對象在關係上代表哪些 key（集團本部＝它自己和旗下過半商場） */
+  expand: (key: string) => string[] = (k) => [k];
+
   /** 兩個對象（內部 key）之間的關係值 */
   value(a: string, b: string): number {
-    return relationValue(this.repo.relationEvents(a, b), this.now());
+    return Math.max(...this.expand(a).flatMap((x) => this.expand(b).map((y) => relationValue(this.repo.relationEvents(x, y), this.now()))));
   }
 
   /** 合資等資格：關係值是否夠高 */
@@ -27,8 +30,8 @@ export class RelationService {
 
   /** 和某個對象有過往來的所有對象與關係值，由高到低 */
   partners(key: string): RelationRow[] {
-    return this.repo
-      .relationPartners(key)
+    return [...new Set(this.expand(key).flatMap((k) => this.repo.relationPartners(k)))]
+      .filter((k) => !this.expand(key).includes(k))
       .map((k) => {
         const value = this.value(key, k);
         return { key: k, value, label: relationLabel(value) };

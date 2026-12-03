@@ -752,6 +752,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const mallId = mallIdOf(params);
     const { user } = write ? requireOperator(req, mallId) : requireReader(req, mallId);
     if (write) service.assertInWorld(mallId);
+    if (write && /\/world\/(alliance|attack|scout|trade)/.test(req.url)) service.assertNotHq(mallId);
     return { user, mallId };
   };
   app.get("/api/malls/:id/world/alliances", async (req) => {
@@ -882,7 +883,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.post("/api/malls/:id/world/jv", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
     const b = body(req);
-    const d = service.jv.propose(mallId, service.world.resolve(str(b.target, "target", 3, 40)), str(b.kind, "kind", 2, 20), Number(b.sharePct), Number(b.total));
+    const d = service.jv.propose(mallId, service.groupTarget(service.world.resolve(str(b.target, "target", 3, 40))), str(b.kind, "kind", 2, 20), Number(b.sharePct), Number(b.total));
     service.logWorld(mallId, user.display_name, `向「${d.otherName}」提出合資邀請（${d.kindName}）`);
     return { deal: d, deals: service.jv.list(mallId) };
   });
@@ -921,7 +922,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.post("/api/malls/:id/world/sales", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
     const b = body(req);
-    const d = service.sales.propose(mallId, service.world.resolve(str(b.target, "target", 3, 40)), str(b.vkey, "vkey", 2, 30), Number(b.price));
+    const d = service.sales.propose(mallId, service.groupTarget(service.world.resolve(str(b.target, "target", 3, 40))), str(b.vkey, "vkey", 2, 30), Number(b.price));
     service.logWorld(mallId, user.display_name, `向「${d.otherName}」提出事業出售邀請（${d.kindName}）`);
     return { deal: d, deals: service.sales.list(mallId) };
   });
@@ -948,14 +949,14 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.post("/api/malls/:id/world/deals/commission", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
     const b = body(req);
-    const d = service.deals.proposeCommission(mallId, service.world.resolve(str(b.target, "target", 3, 40)), str(b.kind, "kind", 2, 20), Number(b.rate), Number(b.days));
+    const d = service.deals.proposeCommission(mallId, service.groupTarget(service.world.resolve(str(b.target, "target", 3, 40))), str(b.kind, "kind", 2, 20), Number(b.rate), Number(b.days));
     service.logWorld(mallId, user.display_name, `向「${d.otherName}」提出事業委託（${d.commission?.kindName}）`);
     return { deal: d, deals: service.deals.list(mallId) };
   });
   app.post("/api/malls/:id/world/deals/joint", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
     const b = body(req);
-    const d = service.deals.proposeJoint(mallId, service.world.resolve(str(b.target, "target", 3, 40)), str(b.tenderId, "tenderId", 3, 40), Number(b.price), str(b.ownKey, "ownKey", 2, 30), Number(b.ownPct));
+    const d = service.deals.proposeJoint(mallId, service.groupTarget(service.world.resolve(str(b.target, "target", 3, 40))), str(b.tenderId, "tenderId", 3, 40), Number(b.price), str(b.ownKey, "ownKey", 2, 30), Number(b.ownPct));
     service.logWorld(mallId, user.display_name, `邀請「${d.otherName}」聯合投標「${d.joint?.title}」`);
     return { deal: d, deals: service.deals.list(mallId) };
   });

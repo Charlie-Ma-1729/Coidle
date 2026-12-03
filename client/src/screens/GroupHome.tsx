@@ -121,24 +121,18 @@ export function GroupHome() {
       </div>
       {hq && <HqCard hq={hq} />}
       {hq?.malls === 0 && <p class="small">目前沒有持股過半的商場：現有事業照常營運，但不能開新事業。</p>}
-      {hq ? (
-        <FundsCard s={s} from="treasury" />
-      ) : (
-        <>
-          <TenderSummary s={s} />
-          <JointTenderCard s={s} />
-          <ElectionCard s={s} />
-          <IndustryCard s={s} />
-          <RelationCard />
-          <GroupMgmtCard s={s} />
-          <JvCard s={s} />
-          <CrossGroupCard s={s} />
-          <GuildCard s={s} />
-          <FundsCard s={s} />
-          <IpoCard />
-          <MeetingCard />
-        </>
-      )}
+      <TenderSummary s={s} />
+      <JointTenderCard s={s} />
+      <ElectionCard s={s} />
+      <IndustryCard s={s} />
+      <RelationCard />
+      <GroupMgmtCard s={s} />
+      <JvCard s={s} />
+      <CrossGroupCard s={s} />
+      <GuildCard s={s} />
+      <FundsCard s={s} />
+      {!hq && <IpoCard />}
+      {!hq && <MeetingCard />}
       <OpenNew s={s} />
     </div>
   );

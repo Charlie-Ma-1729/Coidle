@@ -105,4 +105,14 @@ describe("集團本部", () => {
     const r = run({ type: "foundVenture", kind: "logistics" });
     expect(r.ok ? "" : r.error).toContain("重選總部");
   });
+
+  it("本部在世界裡代表集團：關係看旗下商場、指向旗下商場的事業往來改指本部、不能做商場的事", async () => {
+    const { a, uid, A, hq } = await world();
+    const B = a.service.createMall(uid, "路人商場").mallId;
+    expect(() => a.service.assertInWorld(hq)).not.toThrow();
+    expect(() => a.service.assertNotHq(hq)).toThrow(/商場的事/);
+    expect(a.service.groupTarget(`m:${A}`)).toBe(`m:${hq}`);
+    expect(a.service.groupTarget(`m:${B}`)).toBe(`m:${B}`);
+    expect(a.service.relations.value(`m:${hq}`, `m:${B}`)).toBe(a.service.relations.value(`m:${A}`, `m:${B}`));
+  });
 });

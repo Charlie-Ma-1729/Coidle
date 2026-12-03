@@ -552,6 +552,7 @@ export class MallService {
     });
     this.npcActor.nearby = this.nearby;
     this.relations = new RelationService(repo, now);
+    this.relations.expand = (key) => this.groupKeys(key);
     this.npcActor.relationOf = (a, b) => this.relations.value(a, b);
     this.jv = new JvService(
       repo,
@@ -977,6 +978,26 @@ export class MallService {
       s.hq!.needPref = false;
     });
     this.sync(hq);
+  }
+
+  private groupKeys(key: string): string[] {
+    const id = /^m:(\d+)$/.exec(key)?.[1];
+    const gid = id === undefined ? null : this.repo.groupOfHq(Number(id));
+    if (gid === null) return [key];
+    return [key, ...this.holding.db.mallsOfGroup(gid).filter((x) => x.shares * 2 > this.outstanding(x.mall_id)).map((x) => `m:${x.mall_id}`)];
+  }
+
+  /** 事業類的跨集團往來：指到集團過半的商場時，對象是那個集團（本部） */
+  groupTarget(key: string): string {
+    const id = /^m:(\d+)$/.exec(key)?.[1];
+    const gid = id === undefined ? null : this.holding.controllingGroupOfMall(Number(id));
+    const hq = gid === null ? null : this.repo.hqOfGroup(gid);
+    return hq === null ? key : `m:${hq}`;
+  }
+
+  /** 聯名、貿易、搶客是商場的事 */
+  assertNotHq(mallId: number): void {
+    if (this.repo.groupOfHq(mallId) !== null) throw new ServiceError(409, "這是商場的事，請從商場操作");
   }
 
   private addGroupTreasury(groupId: number, delta: number): void {
@@ -2890,6 +2911,7 @@ export class MallService {
 
   /** 世界功能（聯名、貿易、搶客）：測試商場不參與 */
   assertInWorld(mallId: number): void {
+    if (this.repo.groupOfHq(mallId) !== null) return; // 集團本部代表集團做標案、合資、出售、保險與放款
     if (this.repo.isSandbox(mallId)) throw new ServiceError(403, "測試商場獨立於世界之外，不能聯名、貿易或搶客");
   }
 
@@ -2910,7 +2932,7 @@ export class MallService {
     const rows: { group: string; venture: string; avgProfit: number; mine?: boolean }[] = [];
     let members = 0;
     for (const m of this.repo.allMalls()) {
-      if (m.sandbox) continue;
+      if (m.sandbox && this.repo.groupOfHq(m.id) === null) continue;
       const s = m.id === mallId ? mine : this.load(m.id);
       if (!s.group?.guild) continue;
       const sc = guildScore(s.group, s.ventures as Record<string, GState> | undefined, kind);
