@@ -3,7 +3,9 @@ import {
   MAX_ACTIVE_PROMOS,
   PROMOS,
   PROMO_BY_ID,
+  PROMO_FATIGUE_DECAY_PER_DAY,
   promoEffectFactor,
+  promoRecoveryDays,
   type PersonaId,
   type PromoDef,
   type PublicMallState,
@@ -29,6 +31,9 @@ function effects(def: PromoDef, factor: number) {
   if (def.freshness) chips.push({ text: "店家更有新意", tone: "green" });
   return chips;
 }
+
+/** 0–1 → 百分比（超過 1 封頂） */
+const pct = (v: number) => `${Math.round(Math.min(1, v) * 100)}%`;
 
 function PromoCard({ s, def }: { s: PublicMallState; def: PromoDef }) {
   const [when, setWhen] = useState("now");
@@ -72,6 +77,10 @@ function PromoCard({ s, def }: { s: PublicMallState; def: PromoDef }) {
           </Chip>
         ))}
       </div>
+      <p class="small dim">
+        開辦後疲勞 {pct(s.promos.fatigue)} → {pct(s.promos.fatigue + def.fatigue)}（之後的新活動效果約 {pct(promoEffectFactor(s.promos.fatigue + def.fatigue))}）
+        {def.discount > 0 && factor < 0.7 ? "・客人看膩時折扣仍照全額打，容易賠" : ""}
+      </p>
       <div class="row">
         <select style={{ width: "auto" }} value={when} onChange={(e) => setWhen((e.target as HTMLSelectElement).value)}>
           {startOptions.map((o) => (
@@ -98,8 +107,16 @@ export function Marketing() {
       <Card title="😮‍💨 促銷疲勞" right={<span class="small dim">辦太勤，客人會看膩</span>}>
         <Meter label={fatigue < 0.15 ? "客人還很期待" : fatigue < 0.5 ? "有點熟悉了" : "客人看膩了"} value={fatigue * 100} hint={`新活動效果約 ${Math.round(promoEffectFactor(fatigue) * 100)}%`} tone={fatigue < 0.3 ? "green" : fatigue < 0.6 ? "amber" : "red"} />
         <p class="small dim" style={{ marginTop: "6px" }}>
-          每個遊戲日自然消退一點。活動可以預先排程：先排好、放心離線，時間到了自己開跑。
+          每個遊戲日自然消退 {pct(PROMO_FATIGUE_DECAY_PER_DAY)}。活動可以預先排程：先排好、放心離線，時間到了自己開跑。
         </p>
+        {fatigue >= 0.15 && (
+          <p class="small" data-testid="promo-recovery">
+            不再辦活動的話：{fatigue >= 0.5 ? `約 ${promoRecoveryDays(fatigue, 0.5)} 遊戲日後效果回到 70%，` : ""}約 {promoRecoveryDays(fatigue, 0.15)} 遊戲日後客人重新期待。
+          </p>
+        )}
+        {s.promos.scheduled.length > 0 && (
+          <p class="small dim">排程中的活動開跑時才會再累積疲勞，合計 +{Math.round(s.promos.scheduled.reduce((a, x) => a + (PROMO_BY_ID[x.defId]?.fatigue ?? 0), 0) * 100)}%。</p>
+        )}
       </Card>
 
       <Card title="🎪 進行中與排程">

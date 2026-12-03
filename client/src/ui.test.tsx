@@ -934,7 +934,7 @@ describe("screens render with real simulated state", () => {
 
   it("Marketing lists the catalog, active and scheduled promos, fatigue and history", async () => {
     store.state.value = publicState(0, (s) => {
-      s.promos.fatigue = 0.5;
+      s.promos.fatigue = 0.88;
       s.promos.active.push({ uid: "pr1", defId: "discount_day", startTick: s.tick - 20, endTick: s.tick + 100, factor: 0.7, groups: 42, revenue: 123_000 });
       s.promos.scheduled.push({ uid: "pr2", defId: "collab", startTick: s.tick + 300, cost: 120_000 });
       s.promos.history.push({ defId: "tasting", startTick: 1, endTick: 80, groups: 30, revenue: 90_000, cost: 15_000 });
@@ -942,7 +942,10 @@ describe("screens render with real simulated state", () => {
     const { Marketing } = await import("./screens/Marketing");
     await mount(<Marketing />);
     expect(container.textContent).toContain("促銷疲勞");
-    expect(container.textContent).toContain("新活動效果約 70%");
+    expect(container.textContent).toContain("新活動效果約 47%");
+    expect(container.textContent).toContain("約 10 遊戲日後效果回到 70%，約 19 遊戲日後客人重新期待");
+    expect(container.textContent).toContain("開辦後疲勞 88% → 100%");
+    expect(container.textContent).toContain("合計 +15%");
     expect(container.textContent).toContain("進行中・到遊戲時間");
     expect(container.textContent).toContain("至今接待 42 組客人");
     expect(container.textContent).toContain("排程中");

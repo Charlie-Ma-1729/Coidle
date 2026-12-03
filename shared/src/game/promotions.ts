@@ -118,6 +118,11 @@ export function promoEffectFactor(fatigue: number): number {
   return 1 - 0.6 * Math.min(1, Math.max(0, fatigue));
 }
 
+/** 完全不辦活動的話，幾個遊戲日後疲勞降到 target 以下（已經在以下＝0） */
+export function promoRecoveryDays(fatigue: number, target: number): number {
+  return Math.max(0, Math.ceil((fatigue - target) / PROMO_FATIGUE_DECAY_PER_DAY - 1e-9));
+}
+
 // ───────── 稽查 ─────────
 
 export interface InspectionDef {
