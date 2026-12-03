@@ -1,0 +1,47 @@
+# 現行設定速查（2026-12-04）
+
+只列「現在是什麼」與在哪裡改。細節看 `INDEX.md` 指到的文件。
+
+## 時間與模擬
+- 1 tick＝5 遊戲分；1 日＝288 tick；`TIME_SCALE=6`（真實 4 小時＝1 遊戲日）；遊戲時鐘固定 UTC+9。常數在 `shared/src/game/data.ts`。
+- 引擎只認 tick、同 `(seed, tick)` 同結果。落後的商場以 1/2/3/6× 追趕；暫停＝落後。跨商場效果用信件 `at_tick`。
+
+## 總開關（目前都開）
+| 開關 | 位置 | 關閉時 |
+|---|---|---|
+| `SITE_FEATURE.enabled` | `shared/src/game/site/assign.ts` | 不能選站／搬遷，清掉位置與地租 |
+| `GROUP_HOLDING.enabled` | `shared/src/game/holding.ts` | 集團控股公司不出現、指令拒絕 |
+
+## 成長與經濟
+- 升級門檻 `LEVELS`（`data.ts`）：累計營收 L2 7,000 萬、L3 2.2 億、L4 5.2 億、L5 13 億、L6 26 億、L7 45 億、L8 75 億；人氣均值 48→60。
+- 勤勞機器人實測（2026-12-04，150 天 2 種子）：L2 d24、L3 d44、L4 d68、L5 d107。比原目標（d26／48／80／135）快，使用者決定維持。
+- 商場成本旋鈕 `ECON`（`economy.ts`）：起始資金 400 萬、每日固定開銷 12 萬起。
+- 標價超過參考價 ×1.2 客人嫌貴（`PRICE_TOLERANCE`）；最佳倍率就是 ×1.2。
+- 地租 `SITE.rentBase`＝1.8M、`rentExp`＝1.8（`site/site.ts`）。
+
+## 事業
+- 12 種：staffing、logistics、hotel、ads、energy、rail、estate、talent、pharma、tech、food、finance。深度模擬在 `server/src/sim/deep/<kind>*.ts`，規則在 `shared/src/game/deep/`。
+- 規模旋鈕 `VENTURE`：單位價值 ×12、資產上限 ×3、開辦費 ×2.5。金額一律用 `vScale`／`vCap`。
+- 收入係數 `VENTURE_REV`（調賺錢速度優先動這裡）：物流 0.9、飯店 1.4、電力 1.8、廣告 3.0、私鐵 1.7、不動產 2.0、藝人 1.0、藥妝 1.12、科技 1.45、食品 1.3、金融 2.3。
+- 目標：起步回收 150–250 遊戲日；滿規模日利潤約 L5 商場的 120–200%。
+- 每個事業要有自己的決策、事件與風險、成長線、與商場互動、取捨、報表、**Pixi 動態場景（附瀏覽器截圖才算完成）**。
+
+## 集團
+- 集團是獨立公司（股東、集團庫、總部、時鐘）；事業跑在不對外的「本部」資料上（`malls.hq_group`），商場只是旗下事業。規格 `group-holding.md`。
+- 個人與集團第 5 座起開辦費遞增。
+
+## 金流與守恆
+- 錢進出商場的合法路徑清單在 `equity.md` 原則 4；新增路徑要先改清單並寫守恆測試。
+- 股市交易單位 1 股、呼値見 `tickSize.ts`；指數基金 `market/etf.ts`；價格衝擊 ±0.5% `market/impact.ts`。
+
+## 權限
+- 掌權者：持股過半的實際控制人 → 股東會選任者 → 創辦人（`authorityOf`）。
+- 經營商場需持股 ≥1 或集團身分。被授權限制的成員：遊戲指令走 `permGate`，跨商場 API 走 `assertDelegated`（`routes.ts`）。
+
+## 安全（改 API 時必守）
+- 權限與路由判斷用 `req.routeOptions.url`，**不可用 `req.url`**（百分比編碼可繞過）。管理 API 一律放在 `/api/admin/` 底下。
+- 外部輸入經 `shared/src/game/inputGuard.ts`（HTTP `preValidation` 與 `applyCommand`）：原型鏈鍵名與非有限數字拒收。用玩家字串查物件表時仍要確認查到的是自己的項目。
+- 字串轉數字後用 `Number.isInteger` 或 `!(x >= min)` 檢查（`NaN` 會通過 `x < min`）。
+- `trustProxy` 只信任本機 nginx（`app.ts`）。
+- 撤退／清算／出售／估值的設施價值一律走 `ventureAssetValue`（`jvValue.ts`），回收價值不可高於實際花費。
+- 回歸測試：`server/src/{admin.bypass,inputGuard,ventureResale}.test.ts`。

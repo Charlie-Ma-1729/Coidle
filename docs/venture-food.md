@@ -1,6 +1,6 @@
 # 外食・食品（food，階段 7.4）
 
-規格定案見 `roadmap-phases.md` §7.4。程式：`shared/src/game/deep/foodRules.ts`（常數 `FOOD`、`foodDay` 每日純函式）、`foodSpec.ts`、`food.ts`（玩家動作）；伺服器 `server/src/sim/deep/food.ts`；畫面 `client/src/screens/deep/Food{Scene.tsx,Stage.ts,Stage.sim.ts,StageView.tsx}`；機器人 `server/src/bots/foodsweep.ts`。
+規格定案見 `next-plan.md` §7.4。程式：`shared/src/game/deep/foodRules.ts`（常數 `FOOD`、`foodDay` 每日純函式）、`foodSpec.ts`、`food.ts`（玩家動作）；伺服器 `server/src/sim/deep/food.ts`；畫面 `client/src/screens/deep/Food{Scene.tsx,Stage.ts,Stage.sim.ts,StageView.tsx}`；機器人 `server/src/bots/foodsweep.ts`。
 
 ## 玩法（7.4a／b／c 一次完成）
 - **開辦**：商場 Lv.5、開辦費 9M×（`vScale`／`openMult`）。收入係數 `VENTURE_REV.food = 1.3`。

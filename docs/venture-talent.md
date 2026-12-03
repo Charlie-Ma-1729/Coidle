@@ -1,7 +1,7 @@
 # 藝人經紀事務所（talent）：階段 7.1 第 1 步
 
 > 狀態（2026-12-01）：**第 1 步完成**——通用層＋歌手＋聲優（專攻槽 1）。第 2–6 步見文末「交接」。
-> 路線圖：`roadmap-phases.md` 階段 7.1；名冊內容：`talent-roster.md`；畫面風格：`venture-style.md`；掛點：`venture-deep-framework.md`。
+> 名冊內容：`talent-roster.md`；畫面風格：`venture-style.md`；掛點：`venture-deep-framework.md`。
 
 ## 定案的設計
 - 開辦 Lv6；開辦費基準 ¥6M（登記時 ×scale×openMult ＝ ¥180M）；開辦後送 1 間練習室。

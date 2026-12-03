@@ -1,7 +1,7 @@
 # 科技・電商支付（tech）— 階段 7.3
 
 > 狀態（2026-12-02）：**7.3a／b／c 全部完成**（電商＋自家支付＋點數＋資安；通信基地台＋館內網路＋大數據客流分析；採購中心＋商場研發費折扣；Pixi 街景含鐵塔訊號環、Wi-Fi 燈柱、機器手臂貨櫃、分析小螢幕）。標案已補（見 `group-interaction.md`）。
-> 規格依據 `roadmap-phases.md` 的「7.3 ⑪ 科技」（使用者 2026-12-01 已定案）；事業框架與畫面規則看 `venture-deep-framework.md`、`venture-style.md`。
+> 規格依據 `next-plan.md` 的「7.3 ⑪ 科技」（使用者 2026-12-01 已定案）；事業框架與畫面規則看 `venture-deep-framework.md`、`venture-style.md`。
 
 ## 檔案地圖
 | 層 | 檔案 |
