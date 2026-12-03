@@ -723,6 +723,58 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE users ADD COLUMN malls_founded INTEGER NOT NULL DEFAULT 0;
   UPDATE users SET malls_founded = (SELECT COUNT(*) FROM memberships m JOIN malls x ON x.id = m.mall_id WHERE m.user_id = users.id AND m.is_owner = 1 AND x.sandbox = 0);
   `,
+  // 集團控股公司（docs/group-holding.md）：集團、股東、旗下商場持股、成立申請（預扣記在 data_json）、加入申請與出價、授權
+  `
+  CREATE TABLE hgroups (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    founder_id INTEGER NOT NULL,
+    total_shares INTEGER NOT NULL,
+    cash INTEGER NOT NULL DEFAULT 0 CHECK (cash >= 0),
+    founded_at INTEGER NOT NULL,
+    last_dividend_at INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE hgroup_holdings (
+    group_id INTEGER NOT NULL REFERENCES hgroups(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    shares INTEGER NOT NULL CHECK (shares >= 0),
+    acquired_at INTEGER,
+    last_withdraw_at INTEGER,
+    PRIMARY KEY (group_id, user_id)
+  );
+  CREATE TABLE hgroup_malls (
+    group_id INTEGER NOT NULL REFERENCES hgroups(id) ON DELETE CASCADE,
+    mall_id INTEGER NOT NULL REFERENCES malls(id) ON DELETE CASCADE,
+    shares INTEGER NOT NULL CHECK (shares >= 0),
+    PRIMARY KEY (group_id, mall_id)
+  );
+  CREATE TABLE hgroup_apps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    founder_id INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    data_json TEXT NOT NULL
+  );
+  CREATE TABLE hgroup_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    group_id INTEGER NOT NULL REFERENCES hgroups(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    data_json TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE hgroup_perms (
+    group_id INTEGER NOT NULL REFERENCES hgroups(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    ops TEXT NOT NULL,
+    fin TEXT NOT NULL,
+    ops_limit INTEGER NOT NULL,
+    fin_limit INTEGER NOT NULL,
+    spent_day INTEGER NOT NULL DEFAULT 0,
+    ops_spent INTEGER NOT NULL DEFAULT 0,
+    fin_spent INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (group_id, user_id)
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {

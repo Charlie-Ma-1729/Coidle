@@ -107,7 +107,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
    */
   const requireOperator = (req: Parameters<typeof requireUser>[0], mallId: number) => {
     const r = requireMember(req, mallId);
-    if (repo.sharesOf(mallId, r.user.id) < 1) throw new ServiceError(403, "你在這座商場還沒有股份，至少要持有 1 股才能經營（可向股東購買，或申請注資）");
+    if (repo.sharesOf(mallId, r.user.id) < 1 && service.groupAccess(mallId, r.user.id) === null) throw new ServiceError(403, "你在這座商場還沒有股份，至少要持有 1 股才能經營（可向股東購買，或申請注資）");
     return r;
   };
 
@@ -132,6 +132,64 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     repo.createSession(hashToken(token), userId, now() + SESSION_TTL_MS);
     setSessionCookie(reply, token, config.production);
   };
+
+  // ── 集團控股公司（總開關在 shared/src/game/holding.ts；關閉時服務層一律拒絕）
+  const gid = (req: { params: unknown }) => Number((req.params as { gid: string }).gid);
+  const contribList = (v: unknown) => (Array.isArray(v) ? (v as { mallId: number; shares: number }[]) : []);
+  const holdingUser = (req: Parameters<typeof requireUser>[0]) => requireUser(req, repo, now());
+  const holdingOverview = (userId: number) => ({ groups: service.holding.groupsOfUser(userId), apps: service.holding.appsOfUser(userId), sales: service.holding.db.salesTo(userId, now()).map((r) => ({ id: r.id, groupName: service.holding.db.group(r.group_id)?.name ?? "集團", ...(JSON.parse(r.data_json) as object) })) });
+  app.get("/api/groups", async (req) => holdingOverview(holdingUser(req).id));
+  app.post("/api/groups/apps", async (req) => {
+    const user = holdingUser(req);
+    const b = body(req);
+    const names = Array.isArray(b.invite) ? (b.invite as unknown[]).map(String) : [];
+    const ids = names.map((n) => {
+      const u = repo.userByName(n.trim());
+      if (!u) throw new ServiceError(404, `找不到玩家「${n}」`);
+      return u.id;
+    });
+    service.holding.createApp(user.id, str(b.name, "集團名稱", 1, 16), ids);
+    return holdingOverview(user.id);
+  });
+  app.post("/api/groups/apps/:gid/:action", async (req) => {
+    const user = holdingUser(req);
+    const b = body(req);
+    const id = gid(req);
+    const action = (req.params as { action: string }).action;
+    if (action === "contributions") service.holding.setContributions(id, user.id, contribList(b.contributions));
+    else if (action === "mallpay") service.holding.setMallPay(id, user.id, Number(b.mallId), Number(b.amount));
+    else if (action === "consent") service.holding.consentMallPay(id, user.id, Number(b.mallId));
+    else if (action === "confirm") service.holding.confirm(id, user.id);
+    else if (action === "decline") service.holding.decline(id, user.id);
+    else throw new ServiceError(404, "沒有這個操作");
+    return holdingOverview(user.id);
+  });
+  app.get("/api/groups/:gid/requests", async (req) => ({ requests: service.holding.requests(gid(req), holdingUser(req).id) }));
+  app.post("/api/groups/:gid/:action", async (req) => {
+    const user = holdingUser(req);
+    const b = body(req);
+    const id = gid(req);
+    const action = (req.params as { action: string }).action;
+    if (action === "sale") {
+      const to = repo.userByName(String(b.to ?? "").trim());
+      if (!to) throw new ServiceError(404, "找不到這位玩家");
+      service.holding.offerSale(id, user.id, to.id, Number(b.shares), Number(b.price));
+    } else if (action === "capital") service.holding.requestCapital(id, user.id, Number(b.amount));
+    else if (action === "contribute") service.holding.requestContribute(id, user.id, contribList(b.contributions));
+    else if (action === "buyback") service.holding.buyback(id, user.id, Number(b.shares));
+    else if (action === "dividend") service.holding.declareDividend(id, user.id, Number(b.amount));
+    else if (action === "perm") service.holding.setPerm(id, user.id, Number(b.userId), (b.perm ?? null) as never);
+    else throw new ServiceError(404, "沒有這個操作");
+    return holdingOverview(user.id);
+  });
+  app.post("/api/group-requests/:gid/:action", async (req) => {
+    const user = holdingUser(req);
+    const action = (req.params as { action: string }).action;
+    if (action === "accept") service.holding.acceptSale(gid(req), user.id);
+    else if (action === "approve" || action === "reject") service.holding.approve(gid(req), user.id, action === "approve");
+    else throw new ServiceError(404, "沒有這個操作");
+    return holdingOverview(user.id);
+  });
 
   // ── 認證
   app.post("/api/auth/register", async (req, reply) => {

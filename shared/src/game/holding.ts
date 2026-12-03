@@ -1,0 +1,100 @@
+// 集團控股公司（docs/group-holding.md）第 2 期的純規則：總開關、股份分配、設立費分攤、掌權者、持股上限。
+// 沒有 I/O；伺服器在 server/src/world/holding.ts。
+
+/** 總開關（第 5 期驗收完才打開）。關閉時：伺服器拒絕所有集團指令、集團身分沒有任何權限、介面不出現。測試要用時暫時設成 true */
+export const GROUP_HOLDING = { enabled: false };
+
+export const HOLDING = {
+  shares: 10_000,
+  /** 設立費 */
+  fee: 600_000_000,
+  /** 成立申請、持股出價、加入申請的有效期限（真實時間） */
+  appTtlMs: 12 * 3_600_000,
+  minLevel: 5,
+  minRevenue: 2_000_000_000,
+  nameMax: 16,
+};
+
+/** 一座商場放進集團的持股 */
+export interface Contribution {
+  mallId: number;
+  shares: number;
+}
+
+/** 依價值比例把 total 股分給各人（整數）；除不盡的零頭給 first。價值總和 ≤ 0 回 null */
+export function splitByValue(values: number[], total: number, first = 0): number[] | null {
+  const sum = values.reduce((a, v) => a + Math.max(0, v), 0);
+  if (sum <= 0) return null;
+  const out = values.map((v) => Math.floor((total * Math.max(0, v)) / sum));
+  out[first] = (out[first] ?? 0) + total - out.reduce((a, b) => a + b, 0);
+  return out;
+}
+
+/** 掌權者：持股過半的股東；沒有就是發起人（發起人已經不持股時＝持股最多的人） */
+export function holdingController(holders: { userId: number; shares: number }[], total: number, founderId: number): number | null {
+  const major = holders.find((h) => h.shares * 2 > total);
+  if (major) return major.userId;
+  if (holders.some((h) => h.userId === founderId && h.shares > 0)) return founderId;
+  return [...holders].sort((a, b) => b.shares - a.shares || a.userId - b.userId)[0]?.userId ?? null;
+}
+
+/** 已經掌權別的集團的人，在這個集團最多持股 50%（不能過半） */
+export function exceedsHoldingCap(sharesAfter: number, totalAfter: number, controlsOther: boolean): boolean {
+  return controlsOther && sharesAfter * 2 > totalAfter;
+}
+
+export interface HoldingHolderView {
+  userId: number;
+  name: string;
+  shares: number;
+  pct: number;
+  isController: boolean;
+}
+
+export interface HoldingMallView {
+  mallId: number;
+  mallName: string;
+  shares: number;
+  pct: number;
+  /** 這份持股的估值 */
+  value: number;
+  /** 集團在這座商場過半（掌權者是這座商場的管事者） */
+  controlled: boolean;
+}
+
+export interface HoldingView {
+  id: number;
+  name: string;
+  total: number;
+  cash: number;
+  /** 各商場持股估值＋集團庫 */
+  value: number;
+  controllerId: number | null;
+  holders: HoldingHolderView[];
+  malls: HoldingMallView[];
+  myShares: number;
+  dividendReadyAt: number;
+}
+
+export interface HoldingAppMemberView {
+  userId: number;
+  name: string;
+  contributions: (Contribution & { mallName: string })[];
+  value: number;
+  groupShares: number;
+  /** 這個人要從個人錢包付的設立費 */
+  fee: number;
+  confirmed: boolean;
+}
+
+export interface HoldingAppView {
+  id: number;
+  name: string;
+  founderId: number;
+  expiresAt: number;
+  members: HoldingAppMemberView[];
+  /** 用商場資金付的部分；consent＝還沒同意的股東名字（空＝已全體同意） */
+  mallPay: { mallId: number; mallName: string; amount: number; waiting: string[] }[];
+  /** 現在不能成立的原因（空＝大家確認後就會成立） */
+  blocker: string | null;
+}

@@ -186,6 +186,8 @@ export interface HolderInfo {
 }
 
 export interface HoldingsView {
+  /** 持有這座商場的集團控股公司（沒有就沒這欄） */
+  holdingGroups?: { groupId: number; name: string; shares: number; pct: number }[];
   /** 流通在外的股數（已發行 − 庫藏股）；比例、控制權、價格都用它算，注資換股會讓它增加 */
   total: number;
   /** 達到這個股數就視同經手（總股數的 20%） */
@@ -232,6 +234,8 @@ export interface WealthView {
   foundCost: number;
   /** 下一座是自己實際開的第幾座（加入別人的商場不算） */
   foundNo?: number;
+  /** 集團控股持股（總開關開著才有；價值已含在 totalValue） */
+  groups?: { groupId: number; name: string; shares: number; pct: number; value: number }[];
   /** 個人錢包的現金（賣股份、被商場回購、領股利的錢進這裡；可以拿去注資換股、買股票） */
   cash: number;
   /** 股票市場的持股市值（用現在的股價算） */
@@ -266,7 +270,7 @@ export interface StockSummaryView {
 }
 
 /** 錢包流水的種類 */
-export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend" | "ipo_buy" | "ipo_refund" | "book_buy" | "book_sell" | "book_refund" | "tob_escrow" | "tob_pay" | "tob_refund" | "reit_buy" | "reit_rent" | "reit_redeem" | "reit_sell" | "gift_tax" | "liquidation";
+export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend" | "ipo_buy" | "ipo_refund" | "book_buy" | "book_sell" | "book_refund" | "tob_escrow" | "tob_pay" | "tob_refund" | "reit_buy" | "reit_rent" | "reit_redeem" | "reit_sell" | "gift_tax" | "liquidation" | "group_fee" | "group_refund" | "group_capital";
 
 export const LEDGER_LABEL: Record<LedgerKind, string> = {
   dividend: "收到股利",
@@ -292,6 +296,9 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   reit_sell: "賣出 REIT",
   gift_tax: "贈與稅",
   liquidation: "集團解散清算分配（稅後）",
+  group_fee: "集團設立費",
+  group_refund: "集團設立費退回",
+  group_capital: "注資集團",
 };
 
 /** 錢包的一筆流水（正＝進、負＝出） */

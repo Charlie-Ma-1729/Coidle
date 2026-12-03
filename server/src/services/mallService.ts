@@ -74,6 +74,7 @@ import {
   DIVIDEND_MIN,
   FOUNDING_COST,
   foundingFee,
+  GROUP_HOLDING,
   INITIAL_FUNDS,
   INITIAL_SHARES,
   MAX_TOTAL_SHARES,
@@ -192,6 +193,7 @@ import { TenderRivalService } from "../world/tenderRivals";
 import { NearbyEventService } from "../world/nearbyEvents";
 import { GroupDealService } from "../world/groupDeals";
 import { IpoService } from "../world/ipo";
+import { HoldingService } from "../world/holding";
 import type { CorpHost } from "../world/book";
 import { ReitService } from "../world/reit";
 import { BookService } from "../world/book";
@@ -466,6 +468,7 @@ export class MallService {
   readonly tenderRivals: TenderRivalService;
   readonly deals: GroupDealService;
   readonly ipo: IpoService;
+  readonly holding: HoldingService;
   readonly reit: ReitService;
   readonly book: BookService;
   readonly resolutions: ResolutionService;
@@ -630,6 +633,32 @@ export class MallService {
       this.tenderRivals,
       () => dayOfTick(this.serverTick()),
     );
+    this.holding = new HoldingService(repo, now, {
+      mallName: (id) => this.mallNameOf(id),
+      outstanding: (id) => this.outstanding(id),
+      facts: (id) => {
+        const s = this.sync(id);
+        return { level: s.level, totalRevenue: s.totalRevenue ?? 0, funds: Math.floor(s.funds) };
+      },
+      value: (id) => this.valueOf(id),
+      entryValue: (id) => this.entryValueOf(id),
+      nav: (id) => this.navOf(id),
+      payFromMall: (id, amount, text) => {
+        this.mutate(id, (s) => {
+          if (s.funds < amount) throw new ServiceError(409, "商場現金不足");
+          s.funds -= amount;
+          s.today.fixed += amount;
+        });
+        this.logActivity(id, "股權", text);
+      },
+      changing: (id, fn) => {
+        const before = this.controllerOf(id);
+        fn();
+        this.noteControl(id, before);
+      },
+      equityBlocker: (uid) => this.equityBlockerOf(uid),
+      log: (id, actor, text) => this.logActivity(id, actor, text),
+    });
     this.ipo = new IpoService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
       assertAuthority: (id, uid, what) => this.assertAuthority(id, uid, what),
@@ -677,6 +706,7 @@ export class MallService {
       assertEquityMall: (id) => this.assertEquityMall(id),
       hasGroup: (id) => !!this.sync(id).group,
       outstanding: (id) => this.outstanding(id),
+      votingShares: (id, uid) => this.votingShares(id, uid),
       controllerOf: (id) => this.controllerOf(id),
       isMember: (id, uid) => !!this.repo.member(id, uid),
       userName: (uid) => this.repo.userById(uid)?.display_name ?? "股東",
@@ -1000,6 +1030,7 @@ export class MallService {
     const count = this.repo.memberCount(mallId);
     if (m.is_owner && count > 1) throw new ServiceError(409, "你是創辦人，請先把創辦人轉讓給其他成員");
     if (count <= 1) {
+      if (this.holding.db.groupsOfMall(mallId).length > 0) throw new ServiceError(409, "集團持有這座商場的股份，不能解散");
       this.alliances.dropMall(mallId);
       this.repo.deleteMall(mallId);
       this.forget(mallId);
@@ -1020,6 +1051,9 @@ export class MallService {
    * 請成員離開、轉讓創辦人頭銜、改名、換邀請碼、發股利、核准注資都歸他。
    */
   authorityOf(mallId: number): number | null {
+    // 持股過半的集團：它的掌權者就是這座商場的管事者（docs/group-holding.md 第 4 節）
+    const gid = this.holding.controllingGroupOfMall(mallId);
+    if (gid !== null) return this.holding.controllerOf(gid);
     return authorityMember(this.repo.members(mallId))?.userId ?? null; // 實際控制人 → 股東會選任的管事者（必須還是現任成員）→ 創辦人
   }
 
@@ -1343,6 +1377,7 @@ export class MallService {
 
   /** 刪除帳號：自己是唯一成員的商場一併解散；還有別人的商場要先轉讓 */
   deleteAccount(userId: number): void {
+    if (this.holding.db.groupIdsOfUser(userId).length > 0) throw new ServiceError(409, "你還持有集團股份，請先賣掉或讓集團回購");
     for (const m of this.repo.mallsOfUser(userId)) {
       const count = this.repo.memberCount(m.id);
       if (m.is_owner === 1 && count > 1) throw new ServiceError(409, `「${m.name}」還有其他成員，請先轉讓創辦人或離開商場`);
@@ -1456,6 +1491,9 @@ export class MallService {
       people: [...people.values()],
       treasury: this.repo.treasuryOf(mallId),
       ...(this.repo.mallHoldersOf(`m:${mallId}`).length > 0 ? { corporate: this.repo.mallHoldersOf(`m:${mallId}`).map((c) => ({ mallId: c.mallId, mallName: this.mallNameOf(c.mallId), shares: c.shares, pct: sharePct(c.shares, total) })) } : {}),
+      ...(this.holding.db.groupsOfMall(mallId).length > 0
+        ? { holdingGroups: this.holding.db.groupsOfMall(mallId).map((g) => ({ groupId: g.group_id, name: this.holding.db.group(g.group_id)?.name ?? "集團", shares: g.shares, pct: sharePct(g.shares, total) })) }
+        : {}),
       mallCash: cash,
       equityValue: value,
       netAssetsValue: this.navOf(mallId),
@@ -1602,7 +1640,7 @@ export class MallService {
     if (blocked) throw new ServiceError(409, blocked);
     const total = this.outstanding(mallId);
     const holders = this.repo.holdingsOfMall(mallId);
-    if (!holders.some((h) => (h.userId === userId ? held - shares : h.shares) > 0)) throw new ServiceError(409, "商場至少要留一位股東，不能把股份全部回購");
+    if (!holders.some((h) => (h.userId === userId ? held - shares : h.shares) > 0) && this.holding.db.groupsOfMall(mallId).length === 0) throw new ServiceError(409, "商場至少要留一位股東，不能把股份全部回購");
     const st = this.sync(mallId);
     const funds = Math.floor(st.funds);
     const price = Math.floor((buybackPrice(shares, this.valueOf(mallId, st), total, Math.max(0, netAssets(st))) * withdrawDiscount(acquiredAt, this.now())) / BUYBACK_DISCOUNT);
@@ -1647,7 +1685,11 @@ export class MallService {
       .mallHoldersOf(`m:${mallId}`)
       .map((c) => ({ mallId: c.mallId, shares: c.shares, gross: corpDividendGross(amount, c.shares, total) }))
       .filter((c) => c.gross > 0);
-    const paidAll = split.paid + corpLines.reduce((a, c) => a + c.gross, 0);
+    const groupLines = this.holding.db
+      .groupsOfMall(mallId)
+      .map((g) => ({ groupId: g.group_id, gross: corpDividendGross(amount, g.shares, total) }))
+      .filter((g) => g.gross > 0);
+    const paidAll = split.paid + corpLines.reduce((a, c) => a + c.gross, 0) + groupLines.reduce((a, g) => a + g.gross, 0);
     if (paidAll <= 0) throw new ServiceError(409, "金額太小，分不到任何一位股東");
     this.mutate(mallId, (s) => {
       if (this.dividendPoolOf(s) < paidAll) throw new ServiceError(409, "可分配現金不足");
@@ -1665,6 +1707,7 @@ export class MallService {
       });
       this.logActivity(c.mallId, "投資", `收到 ${this.listingOf(mallId).name} 的股利 ¥${c.gross.toLocaleString()}（持股 ${c.shares.toLocaleString()} 股；不當場扣稅，併入年度所得決算）`);
     }
+    for (const g of groupLines) this.holding.db.addGroupCash(g.groupId, g.gross);
     const mallName = this.mallNameOf(mallId);
     for (const l of split.lines) this.repo.addCash(l.userId, l.net, this.ledger("dividend", `${mallName}（稅前 ${l.gross.toLocaleString()}，扣稅 ${l.tax.toLocaleString()}）`));
     this.repo.setLastDividendAt(mallId, this.now());
@@ -1922,14 +1965,16 @@ export class MallService {
     const corporate = this.repo
       .holdingsOfUser(userId)
       .reduce((a, h) => a + (this.repo.isSandbox(h.mallId) ? 0 : stakeValue(h.shares, this.corporateValueOf(h.mallId), this.outstanding(h.mallId))), 0);
+    const groups = GROUP_HOLDING.enabled ? this.holding.stakesOfUser(userId) : [];
     return {
       stakes,
+      ...(groups.length > 0 ? { groups } : {}),
       foundCost: this.repo.foundedCount(userId) === 0 ? 0 : foundingFee(this.repo.mallsFounded(userId) + 1),
       foundNo: this.repo.mallsFounded(userId) + 1,
       cash,
       portfolio,
       corporate,
-      totalValue: stakes.reduce((a, x) => a + x.value, 0) + portfolio + cash,
+      totalValue: stakes.reduce((a, x) => a + x.value, 0) + groups.reduce((a, x) => a + x.value, 0) + portfolio + cash,
     };
   }
 
@@ -2449,7 +2494,11 @@ export class MallService {
     if (!result.ok) return result;
     const after = result.state;
     const rivalNotes = cmd.type === "tenderBid" || cmd.type === "tenderWithdraw" ? drainRivalNotes(after) : [];
-    if (gate.kind === "pass" && gate.spend) this.repo.addPermSpend(mallId, user.id, gate.spend.domain, gate.spend.day, gate.spend.cost);
+    if (gate.kind === "pass" && gate.spend) {
+      const viaGroup = this.repo.sharesOf(mallId, user.id) < 1 ? this.groupAccess(mallId, user.id) : null;
+      if (viaGroup !== null) this.holding.db.addPermSpend(viaGroup, user.id, gate.spend.domain, gate.spend.day, gate.spend.cost);
+      else this.repo.addPermSpend(mallId, user.id, gate.spend.domain, gate.spend.day, gate.spend.cost);
+    }
     // 股權變現門檻的「活躍遊戲日」：用伺服器時間的遊戲日，同一天只算一次（狂點沒用）
     this.repo.recordActiveDay(mallId, user.id, dayOfTick(this.serverTick()));
     // 處理完重要事件、時鐘從暫停回到運轉：錨點移到現在，暫停期間不補算
@@ -2478,7 +2527,9 @@ export class MallService {
   /** 這個成員能不能下這道指令。pass（附這筆要記的額度花費）、deny（403）、queued（超過額度，已送待核准） */
   private permGate(mallId: number, user: { id: number; displayName: string }, current: MallState, cmd: Command): PermGate {
     if (this.authorityOf(mallId) === user.id) return { kind: "pass" };
-    const perm = this.repo.memberPerm(mallId, user.id);
+    // 沒有個人股份、靠集團身分管商場的人：看集團給的授權，沒有設定就只能看
+    const viaGroup = this.repo.sharesOf(mallId, user.id) < 1 ? this.groupAccess(mallId, user.id) : null;
+    const perm = viaGroup !== null ? this.groupPerm(viaGroup, user.id) : this.repo.memberPerm(mallId, user.id);
     if (!perm) return { kind: "pass" }; // 沒有被授權＝維持現狀
     const scope = cmd.type === "ventureAct" ? ((deepOf(baseKind(String(cmd.kind)))?.actions[String(cmd.action)]?.scope as CommandScope | undefined) ?? "ops") : scopeOf(cmd.type);
     if (scope === "free") return { kind: "pass" };
@@ -2503,6 +2554,26 @@ export class MallService {
       return { kind: "queued", error: `金額約 ${yen(cost)}，超過你的${PERM_DOMAIN_NAME[scope]}核決額度（單筆 ${yen(limit)}、一天 ${yen(limit * DAILY_LIMIT_MULT)}），已送${CONTROLLER_TITLE}核准` };
     }
     return { kind: "pass", spend: cost > 0 ? { domain: scope, cost, day } : undefined };
+  }
+
+  /** 這個人能不能靠集團身分管這座商場：回傳集團 id（集團在商場過半、他是集團股東） */
+  groupAccess(mallId: number, userId: number): number | null {
+    const gid = this.holding.controllingGroupOfMall(mallId);
+    return gid !== null && this.holding.db.holder(gid, userId) ? gid : null;
+  }
+
+  private groupPerm(groupId: number, userId: number): { ops: PermLevel; fin: PermLevel; opsLimit: number; finLimit: number; spentDay: number; opsSpent: number; finSpent: number } {
+    const p = this.holding.db.perms(groupId).find((x) => x.user_id === userId);
+    return p
+      ? { ops: p.ops, fin: p.fin, opsLimit: p.ops_limit, finLimit: p.fin_limit, spentDay: p.spent_day, opsSpent: p.ops_spent, finSpent: p.fin_spent }
+      : { ops: "view", fin: "view", opsLimit: 0, finLimit: 0, spentDay: 0, opsSpent: 0, finSpent: 0 };
+  }
+
+  /** 股東會的表決權：個人持股＋自己掌權的集團持股 */
+  votingShares(mallId: number, userId: number): number {
+    const own = this.repo.sharesOf(mallId, userId);
+    if (!GROUP_HOLDING.enabled) return own;
+    return own + this.holding.db.groupsOfMall(mallId).reduce((a, g) => a + (this.holding.controllerOf(g.group_id) === userId ? g.shares : 0), 0);
   }
 
   /** 掌權者替一位成員設定授權；perm 為 null＝取消授權（回到維持現狀） */
@@ -2801,6 +2872,7 @@ export class MallService {
       this.sales.tick();
       this.deals.tick();
       this.ipo.tick();
+      this.holding.tick();
       this.book.tick();
       this.resolutions.tick();
       this.reit.tick();

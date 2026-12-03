@@ -9,6 +9,8 @@ export interface ResolutionHost {
   assertEquityMall(mallId: number): void;
   hasGroup(mallId: number): boolean;
   outstanding(mallId: number): number;
+  /** 表決權：個人持股＋自己掌權的集團持股 */
+  votingShares(mallId: number, userId: number): number;
   controllerOf(mallId: number): number | null;
   isMember(mallId: number, userId: number): boolean;
   userName(userId: number): string;
@@ -45,7 +47,7 @@ export class ResolutionService {
     let yes = 0;
     let no = 0;
     for (const v of this.repo.votesOf(r.id)) {
-      const w = this.repo.sharesOf(r.mall_id, v.userId);
+      const w = this.host.votingShares(r.mall_id, v.userId);
       if (v.yes) yes += w;
       else no += w;
     }
@@ -54,7 +56,7 @@ export class ResolutionService {
 
   private blockerFor(mallId: number, userId: number): string | null {
     if (!this.host.hasGroup(mallId)) return "這座商場還沒有設立集團，沒有股東會";
-    const mine = this.repo.sharesOf(mallId, userId);
+    const mine = this.host.votingShares(mallId, userId);
     if (mine <= 0) return "你不是這座商場的股東";
     if (!canPropose(mine, this.eligible(mallId))) return `提案要持股至少 ${RESOLUTION.proposePct}%`;
     if (this.repo.openResolutions(mallId).length >= RESOLUTION.maxOpen) return "已經有一件議案在投票中，等它結束";
@@ -87,7 +89,7 @@ export class ResolutionService {
         no: c.no,
         eligible: this.eligible(mallId),
         mine: mineVote ? mineVote.yes : null,
-        myShares: this.repo.sharesOf(mallId, userId),
+        myShares: this.host.votingShares(mallId, userId),
         mineProposal: r.proposer === userId,
       };
     });
@@ -122,7 +124,7 @@ export class ResolutionService {
     const r = this.repo.resolutionById(resolutionId);
     if (!r || r.status !== "open") throw new ServiceError(404, "這件議案已經結束了");
     this.host.assertEquityMall(r.mall_id);
-    if (this.repo.sharesOf(r.mall_id, userId) <= 0) throw new ServiceError(403, "只有股東可以投票");
+    if (this.host.votingShares(r.mall_id, userId) <= 0) throw new ServiceError(403, "只有股東可以投票");
     const why = this.host.equityBlocker(userId);
     if (why) throw new ServiceError(403, why);
     this.repo.putVote(resolutionId, userId, yes, this.now());
