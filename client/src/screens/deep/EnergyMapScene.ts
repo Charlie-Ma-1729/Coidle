@@ -53,6 +53,10 @@ export interface MapInput {
   ev?: string;
   /** 目前這個場址停機中 */
   down?: boolean;
+  /** ESG A 級以上掛綠旗、VPP 運作時變電所放訊號波、集團內供電時往小鎮送綠色光點 */
+  esg?: boolean;
+  vpp?: boolean;
+  supply?: boolean;
   /** 點到設備時回呼 */
   onPick?: (o: SceneObject) => void;
 }
@@ -693,6 +697,24 @@ export class EnergyMapScene {
         g.rect(x - 11, y - 8, 22, 15).fill(this.input.ev === "green" || this.input.ev === "subsidy" ? 0x86efac : 0xfde68a);
         g.moveTo(x - 11, y - 8).lineTo(x, y + 1).lineTo(x + 11, y - 8).stroke({ color: 0x6b5a2a, width: 1 });
         break;
+      }
+    }
+    if (this.input.esg) {
+      const x = YARD.x + 2;
+      g.rect(x, YARD.y - 18, 1, 18).fill(0xdfe3ee);
+      g.rect(x + 1, YARD.y - 18 + Math.round(Math.sin(t * 3)), 12, 7).fill(0x22c55e);
+      g.circle(x + 7, YARD.y - 14, 2).fill(0xffffff);
+    }
+    if (this.input.vpp) {
+      for (let i = 0; i < 3; i++) {
+        const k = (t * 0.7 + i / 3) % 1;
+        g.circle(SUBST.x + 18, SUBST.y, 4 + k * 22).stroke({ color: 0x7dd3fc, width: 1, alpha: 1 - k });
+      }
+    }
+    if (this.input.supply) {
+      for (let i = 0; i < 6; i++) {
+        const k = (t * 0.35 + i / 6) % 1;
+        g.rect(Math.round(SUBST.x + 36 + (300 - SUBST.x - 36) * k), Math.round(SUBST.y + 24 - 44 * k), 3, 3).fill(0x4ade80);
       }
     }
     if (this.input.down) {

@@ -7,6 +7,14 @@ export const ENERGY_DEEP: DeepModule = {
   kind: "energy",
   /** 有深度狀態的實例不能再用 ventureOps 買舊資產（框架：ventureKit.ts） */
   lockLegacyAssets: true,
+  /** ESG A 級以上：商場觀光客略增；集團內供電：商場水電費 −5%（都受 mergeFx 上限夾限；這裡只讀欄位，不能 import 核心） */
+  fx: (v) => {
+    const e = v.deep?.energy as { retired?: number; supply?: boolean; stats?: { genKWh: number }; sites?: { units: unknown[] }[] } | undefined;
+    if (!e) return {};
+    const r = e.stats && e.stats.genKWh > 0 ? (e.retired ?? 0) / e.stats.genKWh : 0;
+    const running = e.sites?.some((x) => x.units.length > 0) ?? false;
+    return { touristTraffic: r >= 0.2 ? 1.015 : r >= 0.1 ? 1.01 : 1, utilityMult: e.supply && running ? 0.95 : 1 };
+  },
   actions: {
     siteApply: { label: "申請場址", scope: "ops" },
     unitBuild: { label: "蓋機組／蓄電", scope: "ops" },
@@ -17,6 +25,8 @@ export const ENERGY_DEEP: DeepModule = {
     ppaSign: { label: "簽 PPA", scope: "fin" },
     bidSet: { label: "日前競標", scope: "ops" },
     certSell: { label: "賣出証書", scope: "fin" },
+    certRetire: { label: "註銷証書", scope: "fin" },
+    setSupply: { label: "集團內供電", scope: "fin" },
     setDest: { label: "跨區送電", scope: "fin" },
     rankUp: { label: "升級資格", scope: "fin" },
     researchStart: { label: "研發", scope: "ops" },

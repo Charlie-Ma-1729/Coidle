@@ -3,7 +3,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { EnergyMapView } from "./EnergyMapView";
 import { batteryDay, viewOf, type SceneObject } from "./EnergyMapModel";
-import { isDown } from "../../../../shared/src/game/deep/energyExt";
+import { esgGrade, isDown, vppActive } from "../../../../shared/src/game/deep/energyExt";
 import { EnergyGridMap } from "./EnergyGridMap";
 import { EnergyEventCard, EnergyOps } from "./EnergyOps";
 import { BUYERS, SITES, SITE_BY_ID, DEFAULT_BRAND, brandOf } from "../../../../shared/src/game/deep/energyPool";
@@ -158,7 +158,7 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
             ))}
           </div>
         )}
-        <EnergyMapView sites={st.sites} siteIndex={siteIdx} last={st.last} today={day} hourF={hourF} ev={st.ev?.id} down={shown ? isDown(st, shown, day) : false} onPick={setObj} />
+        <EnergyMapView sites={st.sites} siteIndex={siteIdx} last={st.last} today={day} hourF={hourF} ev={st.ev?.id} down={shown ? isDown(st, shown, day) : false} onPick={setObj} esg={esgGrade(st) === "A" || esgGrade(st) === "AA"} vpp={vppActive(st)} supply={!!st.supply} />
         {objPanel()}
         <div class="row">
           <Btn small kind="ghost" onClick={() => setPlaying(!playing)}>{playing ? "⏸ 暫停" : "▶ 播放"}</Btn>

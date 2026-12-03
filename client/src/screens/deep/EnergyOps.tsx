@@ -1,7 +1,7 @@
 // 電力事業的「營運與成長」：事件、研發、維護與地方關係、避險、容量拍賣、補助、目標與成就、月報。
 // 全部是對 ventureAct 的表單；狀態都在 v.deep.energy。設計見 docs/venture-energy.md（A、C2、E、F）。
 import { SITE_BY_ID } from "../../../../shared/src/game/deep/energyPool";
-import { ACHIEVEMENTS, DAILY_GOALS, EVENT_BY_ID, EXT, RP_VALUE, TECHS, WEEKLY_GOALS, capClear, dispatchableKw, isDown, localOf, wearOf } from "../../../../shared/src/game/deep/energyExt";
+import { esgGrade, peerLcoe, vppActive, ACHIEVEMENTS, DAILY_GOALS, EVENT_BY_ID, EXT, RP_VALUE, TECHS, WEEKLY_GOALS, capClear, dispatchableKw, isDown, localOf, wearOf } from "../../../../shared/src/game/deep/energyExt";
 import type { EnergyDeep } from "../../../../shared/src/game/deep/energyTypes";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
@@ -44,6 +44,7 @@ export function EnergyOps({ st, day, cash, act }: { st: EnergyDeep; day: number;
   const kw = dispatchableKw(st);
   const cap = st.cap && st.cap.q === q ? st.cap : undefined;
   const lastReport = st.reports?.at(-1);
+  const esg = esgGrade(st);
   return (
     <>
       <Card title="🔬 研發" right={<Chip tone="cyan">研發點 {Math.floor(tech.rp * 10) / 10}（1 點折抵 {money(RP_VALUE)}，最多一半）</Chip>}>
@@ -146,6 +147,21 @@ export function EnergyOps({ st, day, cash, act }: { st: EnergyDeep; day: number;
               return <Chip key={a.id} tone={got ? "green" : "dim"} title={a.text}>{a.icon} {a.name}{got ? " ✓" : ""}</Chip>;
             })}
           </div>
+        </div>
+      </Card>
+
+      <Card title="🌍 ESG・零售・同業" right={<Chip tone={esg === "A" || esg === "AA" ? "green" : "dim"}>ESG {esg}</Chip>}>
+        <div class="stack" data-testid="energy-esg">
+          <div class="row">
+            <small class="dim" style="flex:1">已註銷証書 {Math.round(st.retired ?? 0).toLocaleString("en-US")} 度（占累計發電 {st.stats.genKWh > 0 ? (((st.retired ?? 0) / st.stats.genKWh) * 100).toFixed(1) : "0"}%；1%／5%／10%／20% ＝ C／B／A／AA）。持有 {Math.round(st.certs?.held ?? 0).toLocaleString("en-US")} 度。A 級以上讓商場觀光客略增。</small>
+            <Btn small kind="ghost" disabled={st.rank < 3 || (st.certs?.held ?? 0) <= 0} onClick={() => act("certRetire", {}, "已註銷証書")}>全部註銷（不賣）</Btn>
+          </div>
+          <div class="row">
+            <small class="dim" style="flex:1">集團內供電：商場水電費 −5%（不另收付錢；和其他事業合計最多 −20%）。需 rank 6。</small>
+            <Btn small kind={st.supply ? "primary" : "ghost"} disabled={st.rank < 6} onClick={() => act("setSupply", { on: !st.supply }, st.supply ? "已停止集團內供電" : "開始集團內供電")}>{st.supply ? "供電中" : "開始供電"}</Btn>
+          </div>
+          <small class="dim">虛擬電廠（VPP）：{vppActive(st) ? "運作中" : "研發「虛擬電廠聚合」且有 3 個以上運轉場址後啟用"}</small>
+          <small class="dim">同業比較：昨日度電成本 {st.last ? `¥${st.last.lcoe.toFixed(1)}` : "—"}，ひかり再生エネルギー本月平均 ¥{peerLcoe(day).toFixed(1)}。</small>
         </div>
       </Card>
 

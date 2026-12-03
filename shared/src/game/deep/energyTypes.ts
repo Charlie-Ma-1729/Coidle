@@ -177,6 +177,10 @@ export interface EnergyDeep {
   acc30?: MonthAcc;
   /** 測試與平衡掃描用：不抽事件 */
   noEvents?: boolean;
+  /** 註銷（不賣）的非化石証書度數：ESG 評級用 */
+  retired?: number;
+  /** 集團內供電（rank 6） */
+  supply?: boolean;
   /** 今日賣出証書（目標用） */
   soldCertDay?: number;
 }

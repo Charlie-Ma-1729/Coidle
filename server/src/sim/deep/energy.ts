@@ -2,7 +2,7 @@
 // 這個檔案歸「energy」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 有深度狀態（v.deep.energy）的實例走逐小時模擬，沒有的（舊事業）維持原本的 spec.day 結果。
 import { homePrefOf, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
-import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setRoute, setDispatch, unitSell, ppaSign, bidSet, certSell, rankUp, setDest, researchStart, maintDo, localDeal, hedgeOpen, hedgeClose, capBid, eventPick, type EnergyEnv } from "../../../../shared/src/game/deep/energyCore";
+import { energyDaily, initEnergyDeep, siteApply, unitBuild, gridApply, setRoute, setDispatch, unitSell, ppaSign, bidSet, certSell, certRetire, setSupply, rankUp, setDest, researchStart, maintDo, localDeal, hedgeOpen, hedgeClose, capBid, eventPick, type EnergyEnv } from "../../../../shared/src/game/deep/energyCore";
 import type { EnergyDeep } from "../../../../shared/src/game/deep/energyTypes";
 import type { DeepSim } from "./index";
 import { credit, pay, walletOf } from "../wallet";
@@ -65,6 +65,8 @@ export const energySim: DeepSim = {
       case "ppaSign": err = ppaSign(e, args, day); break;
       case "bidSet": err = bidSet(e, args); break;
       case "certSell": err = certSell(e, env, args, day); break;
+      case "certRetire": err = certRetire(e); break;
+      case "setSupply": err = setSupply(e, args); break;
       case "setDest": err = setDest(e, args, day); break;
       case "rankUp": err = rankUp(e, env, day); break;
       case "researchStart": err = researchStart(e, env, args, day); break;

@@ -73,8 +73,23 @@ export const TECHS: TechDef[] = [
   { id: "r_cell", name: "電池化學升級", desc: "蓄電循環劣化 −25%、往返效率 +3 點", cost: vScale(15_000_000), days: 24, rank: 3 },
   { id: "r_turbine", name: "小水力水車效率", desc: "小水力出力 +6%", cost: vScale(9_000_000), days: 14, rank: 1 },
   { id: "r_reinject", name: "地熱還原井", desc: "地熱出力 +4%、結垢事件機率 ×0.4", cost: vScale(18_000_000), days: 28, rank: 5 },
+  { id: "r_vpp", name: "虛擬電廠聚合", desc: `${3} 個以上場址聚合賣需給調整力，每天多領近 7 日平均營收 4%`, cost: vScale(20_000_000), days: 30, rank: 6 },
 ];
 export const TECH_BY_ID: Record<string, TechDef> = Object.fromEntries(TECHS.map((t) => [t.id, t]));
+/** VPP：研發完成且 ≥3 個有機組的場址，每天多領近 7 日平均營收的 4% */
+export const VPP = { rate: 0.04, sites: 3 };
+export const vppActive = (e: EnergyDeep): boolean => has(e, "r_vpp") && e.sites.filter((s) => s.units.length > 0).length >= VPP.sites;
+
+export type EsgGrade = "D" | "C" | "B" | "A" | "AA";
+/** ESG 評級＝註銷的証書度數占累計發電的比例 */
+export function esgGrade(e: EnergyDeep): EsgGrade {
+  const r = e.stats.genKWh > 0 ? (e.retired ?? 0) / e.stats.genKWh : 0;
+  return r >= 0.2 ? "AA" : r >= 0.1 ? "A" : r >= 0.05 ? "B" : r >= 0.01 ? "C" : "D";
+}
+
+/** 同業標竿「ひかり再生エネルギー」本月的平均度電成本（決定性；只供比較） */
+export const peerLcoe = (day: number): number => 14 + ((Math.floor(day / 30) * 7919) % 100) / 25;
+
 export const RP_VALUE = vScale(200_000); // 1 點研發點折抵的研發費
 
 const has = (e: EnergyDeep, id: string): boolean => e.tech?.done.includes(id) ?? false;
@@ -735,6 +750,7 @@ export function extExtras(e: EnergyDeep, env: ExtEnv, day: number, spotAvg: numb
     cost += penalty;
   }
   for (const s of e.sites) if (s.fund) cost += EXT.fundDaily;
+  if (vppActive(e) && e.rev7?.length) revenue += (e.rev7.reduce((p, x) => p + x, 0) / e.rev7.length) * VPP.rate;
   return { revenue, cost, hedge, capacity, penalty };
 }
 

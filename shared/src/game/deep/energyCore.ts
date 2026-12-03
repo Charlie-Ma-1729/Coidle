@@ -5,7 +5,7 @@ import { BRAND_BY_ENTITY, BUYER_BY_ENTITY, DEFAULT_BRAND, NODE_CURTAIL, SITE_BY_
 import { powerPrice } from "../ventureSpecs";
 import { DEST_COOLDOWN, TIER_RULES, areaOfSite, deliverAdjust, distTier, entryFeeOf, gridDay, pathBetween, prefOfSite, type PowerAreaId } from "./energyGrid";
 import { POWER_AREA_IDS } from "../geo/prefectures";
-import { extExtras, extPost, extPre, fxOut, isDown, outWear, subDiscount, techBatLife, techImbalance, techOpex, techOut, techRte } from "./energyExt";
+import { esgGrade, extExtras, extPost, extPre, fxOut, isDown, outWear, subDiscount, techBatLife, techImbalance, techOpex, techOut, techRte } from "./energyExt";
 import { avgPublic30, certPrice, curtailKeep, fuelPrice, genHourly, priceCurves, u01 } from "./energyPrice";
 import {
   BALANCE,
@@ -755,6 +755,21 @@ export function certSell(e: EnergyDeep, env: EnergyEnv, args: Record<string, unk
   return null;
 }
 
+export function certRetire(e: EnergyDeep): Err {
+  if (e.rank < 3) return "證書交易需要 rank 3";
+  const c = (e.certs ??= { held: 0, sold: 0 });
+  if (c.held <= 0) return "沒有可註銷的証書";
+  e.retired = (e.retired ?? 0) + c.held;
+  c.held = 0;
+  return null;
+}
+
+export function setSupply(e: EnergyDeep, args: Record<string, unknown>): Err {
+  if (e.rank < 6) return "集團內供電需要小売電気事業者登録（rank 6）";
+  e.supply = args.on === true;
+  return null;
+}
+
 /** 升級條件（暫定；第三期會把「研發完成」「集團資格」等接進來） */
 export const RANK_UP: { name: string; cost: number; need: string; ok: (e: EnergyDeep, day: number) => boolean }[] = [
   { name: "發電事業者登錄", cost: vScale(3_000_000), need: "累計發電 15 萬度、能源信用 ≥ 20", ok: (e) => e.stats.genKWh >= 150_000 && e.rep >= 20 },
@@ -762,6 +777,7 @@ export const RANK_UP: { name: string; cost: number; need: string; ok: (e: Energy
   { name: "蓄電・需給調整者", cost: vScale(18_000_000), need: "累計淨利（損益基礎）≥ ¥20M", ok: (e) => e.accProfit >= vScale(20_000_000) },
   { name: "FIP・避險資格", cost: vScale(30_000_000), need: "能源信用 ≥ 45", ok: (e) => e.rep >= 45 },
   { name: "先進電源許可", cost: vScale(55_000_000), need: "累計發電 2,000 萬度、三種以上電源曾運轉", ok: (e) => e.stats.genKWh >= 20_000_000 && new Set(e.sites.flatMap((s) => s.units.map((u) => u.type))).size >= 3 },
+  { name: "小売電気事業者登録", cost: vScale(90_000_000), need: "取得先進電源許可滿 120 天、ESG 評級 A 以上", ok: (e, d) => d - (e.rankAt?.[5] ?? d) >= 120 && (esgGrade(e) === "A" || esgGrade(e) === "AA") },
 ];
 export const MAX_RANK = RANK_UP.length;
 
