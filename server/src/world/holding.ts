@@ -38,6 +38,8 @@ export interface HoldingHost {
   syncHqMembers(groupId: number, holderIds: number[]): void;
   /** 集團庫（放在本部） */
   cash(groupId: number): number;
+  /** 本部事業的帳面價值合計（可能因負債小於 0） */
+  venturesValue(groupId: number): number;
   addCash(groupId: number, delta: number): void;
   /** 推進各集團本部的時間 */
   tickHqs(groupIds: number[]): void;
@@ -125,11 +127,11 @@ export class HoldingService {
     return this.db.groupsOfMall(mallId).find((x) => x.shares * 2 > total)?.group_id ?? null;
   }
 
-  /** 各商場持股估值＋集團庫 */
+  /** 各商場持股估值＋事業＋集團庫 */
   valueOf(groupId: number, how: "value" | "entry" | "nav" = "value"): number {
     const g = this.mustGroup(groupId);
     const per = (mallId: number) => (how === "value" ? this.host.value(mallId) : how === "entry" ? this.host.entryValue(mallId) : this.host.nav(mallId));
-    return this.host.cash(g.id) + this.db.mallsOfGroup(groupId).reduce((a, m) => a + Math.floor((per(m.mall_id) * m.shares) / this.host.outstanding(m.mall_id)), 0);
+    return this.host.cash(g.id) + this.host.venturesValue(g.id) + this.db.mallsOfGroup(groupId).reduce((a, m) => a + Math.floor((per(m.mall_id) * m.shares) / this.host.outstanding(m.mall_id)), 0);
   }
 
   view(groupId: number, userId: number): HoldingView {

@@ -3,7 +3,12 @@
 import { vScale } from "./economy";
 import { APPRAISAL_RATE, askOf, type TalentDeep } from "./deep/talentRules";
 import { qualityMult, type FoodDeep } from "./deep/foodRules";
+import type { CardState } from "./deep/financeCard";
+import type { InsDeep } from "./deep/financeIns";
+import { lendOutstanding, type LendDeep } from "./deep/financeLend";
+import { jvAssetValue } from "./jv";
 import type { GState } from "./ventureKit";
+import { specOfKey } from "./ventureKit";
 
 /** 每個食品品牌的基準價值、每個藥妝研發成品、每位科技會員（都 ×vScale，隨單位價值放大） */
 export const JV_DEEP = {
@@ -37,4 +42,16 @@ export function jvDeepValue(kind: string, v: GState): number {
     default:
       return 0;
   }
+}
+
+/**
+ * 集團估值裡的一個事業：事業現金（含鎖定準備金）＋資產清算價值＋設施以外的價值；
+ * 金融業再加放出去的款、扣掉未兌換點數與系統墊付（都是欠人的錢）。合資事業只算自己的那一份。
+ */
+export function ventureBookValue(v: GState, key: string): number {
+  const spec = specOfKey(key);
+  let n = (v.cash ?? 0) + (spec ? jvAssetValue(spec.assets, v.assets ?? {}) : 0) + jvDeepValue(key, v);
+  const fin = (v.deep as { finance?: { card?: CardState; ins?: InsDeep; lend?: LendDeep } } | undefined)?.finance;
+  if (fin) n += (fin.lend ? lendOutstanding(fin.lend) : 0) - (fin.card?.liab ?? 0) - (fin.ins?.advance ?? 0);
+  return Math.round(n * (1 - (v.jv?.share ?? 0)));
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { finBizGateOf, FOUNDING_COST, GROUP_HOLDING, foundingFee, HOLDING, IPO, STARTER_QUESTS, STATIONS, WORLD_EPOCH_MS, hqRent, type MallState } from "@coidle/shared";
+import { finBizGateOf, ventureBookValue, FOUNDING_COST, GROUP_HOLDING, foundingFee, HOLDING, IPO, STARTER_QUESTS, STATIONS, WORLD_EPOCH_MS, hqRent, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -119,6 +119,20 @@ describe("集團本部", () => {
     expect(act("buyMallLand", { mallId: A }).ok).toBe(false);
     expect(act("sellMallLand", { mallId: A }).ok).toBe(true);
     expect(a.service.sync(A).site!.owned).toBeUndefined();
+  });
+
+  it("集團估值含事業：把集團庫撥去開事業，估值不會憑空少掉整筆錢；點數負債要扣", async () => {
+    const { a, uid, gid, hq, run } = await world();
+    a.service.holding.requestCapital(gid, uid, 3_000_000_000);
+    const before = a.service.holding.valueOf(gid);
+    expect(run({ type: "foundVenture", kind: "staffing" }).ok).toBe(true);
+    expect(run({ type: "groupTransfer", from: "treasury", to: "staffing", amount: 500_000_000 }).ok).toBe(true);
+    const v = a.service.sync(hq).ventures!.staffing!;
+    const spent = before - a.service.holding.valueOf(gid);
+    expect(spent).toBeLessThan(500_000_000);
+    expect(ventureBookValue(v as never, "staffing")).toBe(500_000_000);
+    const fin = { cash: 100, assets: {}, deep: { finance: { reserve: 50, card: { liab: 30 } } } };
+    expect(ventureBookValue(fin as never, "finance")).toBe(70);
   });
 
   it("沒有過半商場：不能開新事業；商場拿不到事業快照", async () => {

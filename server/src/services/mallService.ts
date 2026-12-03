@@ -73,6 +73,7 @@ import {
   DIVIDEND_MAX_CASH_PCT,
   DIVIDEND_MIN,
   FOUNDING_COST,
+  ventureBookValue,
   specOfKey,
   finRecordBlockers,
   type PersonaId,
@@ -646,6 +647,11 @@ export class MallService {
       hqId: (gid) => this.repo.hqOfGroup(gid),
       createHq: (gid, name, founderId) => this.createHq(gid, name, founderId),
       syncHqMembers: (gid, ids) => this.syncHqMembers(gid, ids),
+      venturesValue: (gid) => {
+        const hq = this.repo.hqOfGroup(gid);
+        if (hq === null) return 0;
+        return Object.entries((this.sync(hq).ventures ?? {}) as Record<string, GState | undefined>).reduce((a, [key, v]) => a + (v ? ventureBookValue(v, key) : 0), 0);
+      },
       cash: (gid) => {
         const hq = this.repo.hqOfGroup(gid);
         return hq === null ? 0 : Math.floor(this.sync(hq).group?.treasury ?? 0);
