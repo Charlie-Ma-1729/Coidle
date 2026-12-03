@@ -406,9 +406,11 @@ export function World() {
                         {i + 1}. 🏬 {e.name}
                       </b>
                       <span>
-                        {isMine && <Chip tone="pink">你</Chip>} {related.includes(e.key) && <Chip tone="dim">🔗 關係企業</Chip>} {(view?.shields[e.key] ?? 0) > Date.now() && <Chip tone="dim">🛡 保護中</Chip>} {e.stockouts > 0 && <Chip tone="amber">⚠️ {e.stockouts} 間缺貨{e.stockoutCats?.length ? `：${e.stockoutCats.join("、")}` : ""}</Chip>}
+                        {isMine && <Chip tone="pink">你</Chip>} {related.includes(e.key) && <Chip tone="dim">🔗 關係企業</Chip>} {(view?.shields[e.key] ?? 0) > Date.now() && <Chip tone="dim">🛡 保護中</Chip>} {e.stockouts > 0 && <Chip tone="amber">⚠️ {e.stockouts} 間缺貨</Chip>}
                       </span>
                     </div>
+                    {/* 業態清單可能很長：另起一行讓它換行，放在不換行的標籤裡會把整頁撐寬 */}
+                    {e.stockouts > 0 && !!e.stockoutCats?.length && <div class="small dim">缺：{e.stockoutCats.join("、")}</div>}
                     {e.group && <div class="small dim">{e.group}</div>}
                     {siteOf(e) && (
                       <div class="small dim" data-testid="world-site">
