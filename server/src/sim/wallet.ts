@@ -27,6 +27,13 @@ export function balanceOf(s: MallState, node: string): number | null {
   return v && v.cash !== undefined ? v.cash - lockedOf(v) : null;
 }
 
+/** 集團本部只有集團庫一個母公司口袋：任何進出 funds 的錢（稅等）都掃進集團庫 */
+export function sweepHqFunds(s: MallState): void {
+  if (!s.hq || !s.group || s.funds === 0) return;
+  s.group.treasury = (s.group.treasury ?? 0) + s.funds;
+  s.funds = 0;
+}
+
 export function addTo(s: MallState, node: string, delta: number): void {
   if (node === "mall") s.funds += delta;
   else if (node === "treasury") s.group!.treasury = (s.group!.treasury ?? 0) + delta;

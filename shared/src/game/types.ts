@@ -1035,6 +1035,10 @@ export interface MallState {
   facilities?: Facility[];
   /** 集團（商場成為母公司；舊存檔沒有）。見 ventures.ts */
   group?: GroupState;
+  /** 集團本部（集團控股公司的事業與集團庫放在這裡，不是真的商場）。malls＝目前持股過半的商場數 */
+  hq?: { groupId: number; malls: number };
+  /** 持股過半的集團的事業快照：事業帶給商場的好處讀這裡（本部才是事業的正本） */
+  groupVentures?: VenturesState;
   /** 事業（人力派遣・教育…；舊存檔沒有）。見 ventures.ts */
   ventures?: VenturesState;
   walk: { nextTick: number; voices: WalkVoice[] };

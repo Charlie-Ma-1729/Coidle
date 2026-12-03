@@ -157,7 +157,7 @@ describe("加入、退出、股利", () => {
     calm(a.service, C);
     a.repo.vouchAllMembers();
     a.repo.addCash(carol.id, 500_000_000);
-    const money = () => [w.alice.id, w.bob.id, carol.id].reduce((x, u) => x + a.repo.walletOf(u), 0) + h.db.group(id)!.cash;
+    const money = () => [w.alice.id, w.bob.id, carol.id].reduce((x, u) => x + a.repo.walletOf(u), 0) + h.view(id, w.alice.id).cash;
     const start = money();
     h.requestCapital(id, carol.id, 400_000_000);
     expect(a.repo.walletOf(carol.id)).toBe(500_000_000); // 還沒核准
@@ -200,7 +200,7 @@ describe("加入、退出、股利", () => {
     const id = h.confirm(app, w.alice.id)!;
     const before = funds(a, w.A);
     const r = a.service.declareDividend(w.A, w.alice.id, 1_000_000);
-    expect(h.db.group(id)!.cash).toBe(600_000);
+    expect(h.view(id, w.alice.id).cash).toBe(600_000);
     expect(r.paid).toBe(1_000_000);
     expect(funds(a, w.A)).toBe(before - 1_000_000);
   });

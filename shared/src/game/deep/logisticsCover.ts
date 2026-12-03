@@ -30,10 +30,10 @@ export interface LogiCover {
 }
 const NONE: LogiCover = { cover: 0, price: 1, lead: 1, fill: 0 };
 
-export function logisticsCover(s: Pick<MallState, "ventures" | "site">): LogiCover {
+export function logisticsCover(s: Pick<MallState, "ventures" | "groupVentures" | "site">): LogiCover {
   const st0 = stationById(s.site?.station);
   const zone = st0 ? ZONE_OF_PREF[st0.pref] : undefined;
-  const vs = s.ventures as Record<string, GState> | undefined;
+  const vs = (s.groupVentures ?? s.ventures) as Record<string, GState> | undefined;
   if (!zone || !vs) return NONE;
   const here = LOGI_ZONE_OF_SITE[zone];
   let total = 0;

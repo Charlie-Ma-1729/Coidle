@@ -244,7 +244,7 @@ export function trafficMult(s: MallState, persona: PersonaId, tick: number): num
     if (mod.kind === "traffic" && mod.endTick > tick && (mod.persona === "all" || mod.persona === persona)) m *= mod.mult;
   }
   let fx = 1;
-  if (s.ventures) {
+  if (s.ventures || s.groupVentures) {
     const f = ventureFx(s); // 飯店帶進觀光客、廣告看板太多讓在地客嫌吵、私鐵的站前導流（都有上限）
     fx = (persona === "tourist" ? f.touristTraffic : persona === "local" ? f.localTraffic : 1) * f.stationTraffic;
   }

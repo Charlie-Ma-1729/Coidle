@@ -1,0 +1,90 @@
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { GROUP_HOLDING, HOLDING, STARTER_QUESTS, WORLD_EPOCH_MS, type MallState } from "@coidle/shared";
+import { buildApp } from "./app";
+import { calm } from "./testutil";
+
+// 集團控股公司第 3 期：事業與集團庫在「集團本部」；本部讀過半商場合計，過半商場吃事業的好處。
+
+const DAY = 86_400_000;
+const clock = { t: WORLD_EPOCH_MS + DAY };
+const opened: ReturnType<typeof buildApp>[] = [];
+beforeEach(() => {
+  GROUP_HOLDING.enabled = true;
+});
+afterEach(async () => {
+  GROUP_HOLDING.enabled = false;
+  while (opened.length) await opened.pop()!.app.close();
+});
+
+function set(a: ReturnType<typeof buildApp>, id: number, patch: Partial<MallState>) {
+  const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+  const s = Object.assign(structuredClone(a.service.sync(id)), patch);
+  for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
+  cache.set(id, s);
+}
+
+async function world() {
+  clock.t = WORLD_EPOCH_MS + DAY;
+  const a = buildApp({ config: { dbPath: ":memory:" }, now: () => clock.t });
+  opened.push(a);
+  const res = await a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "alice", password: "password123", displayName: "alice" } });
+  const cookie = `coidle_sid=${res.cookies.find((x) => x.name === "coidle_sid")!.value}`;
+  const uid = (await a.app.inject({ method: "GET", url: "/api/me", headers: { cookie } })).json().user.id as number;
+  const A = a.service.createMall(uid, "甲商場").mallId;
+  calm(a.service, A);
+  set(a, A, { funds: 900_000_000, level: HOLDING.minLevel, totalRevenue: HOLDING.minRevenue });
+  a.repo.vouchAllMembers();
+  a.repo.addCash(uid, HOLDING.fee + 5_000_000_000);
+  const h = a.service.holding;
+  const app = h.createApp(uid, "測試集團", []);
+  h.setContributions(app, uid, [{ mallId: A, shares: 10_000 }]);
+  const gid = h.confirm(app, uid)!;
+  const hq = a.repo.hqOfGroup(gid)!;
+  const run = (cmd: object) => a.service.runCommand(hq, { id: uid, displayName: "alice" }, cmd as never);
+  return { a, uid, A, gid, hq, run };
+}
+
+describe("集團本部", () => {
+  it("成立時開本部：不進商場清單、讀過半商場合計、不能做商場的事", async () => {
+    const { a, uid, A, hq, run } = await world();
+    const s = a.service.sync(hq);
+    expect(s.hq?.malls).toBe(1);
+    expect(s.level).toBe(HOLDING.minLevel);
+    expect(s.shops.length).toBe(a.service.sync(A).shops.length);
+    expect(a.repo.mallsOfUser(uid).map((m) => m.id)).toEqual([A]);
+    expect(a.service.authorityOf(hq)).toBe(uid);
+    expect(run({ type: "setHours", open: 10, close: 22 }).ok).toBe(false);
+    expect(() => a.service.leaveMall(hq, uid)).toThrow(/集團本部/);
+  });
+
+  it("注資進集團庫、撥款開事業、事業日結；沒有開客人與固定開銷", async () => {
+    const { a, uid, gid, hq, run } = await world();
+    a.service.holding.requestCapital(gid, uid, 3_000_000_000);
+    const cash = a.service.holding.view(gid, uid).cash; // 注資按整數股計價，零頭留在錢包
+    expect(cash).toBeGreaterThan(2_999_000_000);
+    expect(cash + a.repo.walletOf(uid)).toBe(5_000_000_000);
+    const r = run({ type: "foundVenture", kind: "staffing" });
+    expect(r.ok ? "" : r.error).toBe("");
+    const spent = cash - a.service.sync(hq).group!.treasury!;
+    expect(spent).toBeGreaterThan(0);
+    expect(a.service.sync(hq).funds).toBe(0);
+    clock.t += DAY;
+    const s = a.service.sync(hq);
+    expect(s.reports.length).toBeGreaterThan(0);
+    expect(s.funds).toBe(0);
+    expect(s.today.groups).toBe(0);
+  });
+
+  it("沒有過半商場：不能開新事業；商場拿不到事業快照", async () => {
+    const { a, uid, A, gid, hq, run } = await world();
+    a.service.holding.requestCapital(gid, uid, 3_000_000_000);
+    expect(run({ type: "foundVenture", kind: "staffing" }).ok).toBe(true);
+    expect(Object.keys(a.service.sync(A).groupVentures ?? {})).toEqual(["staffing"]);
+    a.repo.db.prepare("DELETE FROM hgroup_malls WHERE group_id = ?").run(gid);
+    expect(a.service.sync(hq).hq?.malls).toBe(0);
+    expect(a.service.sync(hq).ventures?.staffing).toBeDefined();
+    const r = run({ type: "foundVenture", kind: "logistics" });
+    expect(r.ok ? "" : r.error).toContain("沒有持股過半的商場");
+    expect(a.service.sync(A).groupVentures).toBeUndefined();
+  });
+});

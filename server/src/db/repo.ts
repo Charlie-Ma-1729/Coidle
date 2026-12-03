@@ -273,8 +273,19 @@ export class Repo {
   allSites(): { mallId: number; station: string }[] {
     return (this.db.prepare("SELECT s.mall_id AS mallId, s.station AS station FROM mall_sites s JOIN malls m ON m.id = s.mall_id WHERE m.sandbox = 0").all() as { mallId: number; station: string }[]);
   }
+  /** 集團本部 */
+  setHq(mallId: number, groupId: number): void {
+    this.db.prepare("UPDATE malls SET hq_group = ?, sandbox = 1 WHERE id = ?").run(groupId, mallId);
+  }
+  hqOfGroup(groupId: number): number | null {
+    return (this.db.prepare("SELECT id FROM malls WHERE hq_group = ?").get(groupId) as { id: number } | undefined)?.id ?? null;
+  }
+  groupOfHq(mallId: number): number | null {
+    return (this.db.prepare("SELECT hq_group AS g FROM malls WHERE id = ?").get(mallId) as { g: number | null } | undefined)?.g ?? null;
+  }
+
   sandboxIds(): number[] {
-    return (this.db.prepare("SELECT id FROM malls WHERE sandbox = 1 ORDER BY id").all() as { id: number }[]).map((r) => r.id);
+    return (this.db.prepare("SELECT id FROM malls WHERE sandbox = 1 AND hq_group IS NULL ORDER BY id").all() as { id: number }[]).map((r) => r.id);
   }
 
   allMallIds(): number[] {
@@ -360,7 +371,7 @@ export class Repo {
   }
   mallsOfUser(userId: number): { id: number; name: string; role: RoleId; is_owner: number }[] {
     return this.db
-      .prepare("SELECT ma.id, ma.name, m.role, m.is_owner FROM memberships m JOIN malls ma ON ma.id = m.mall_id WHERE m.user_id = ? ORDER BY m.joined_at")
+      .prepare("SELECT ma.id, ma.name, m.role, m.is_owner FROM memberships m JOIN malls ma ON ma.id = m.mall_id WHERE m.user_id = ? AND ma.hq_group IS NULL ORDER BY m.joined_at")
       .all(userId) as { id: number; name: string; role: RoleId; is_owner: number }[];
   }
 

@@ -775,6 +775,10 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (group_id, user_id)
   );
   `,
+  // 集團本部：每個集團一份放事業與集團庫的資料（也標 sandbox，不進名錄與世界）
+  `
+  ALTER TABLE malls ADD COLUMN hq_group INTEGER;
+  `,
 ];
 
 export function openDb(path: string): Db {

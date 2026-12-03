@@ -68,6 +68,7 @@ import { inspectionAtRisk, maybeSpawnInspection, runDueInspections } from "./ins
 import { effectivePrice, endPromos, noteSale, promoFatigueDaily, promoSatBonus, promoTraffic, startDuePromos } from "./promos";
 import { regularsDaily, runRegulars } from "./regulars";
 import { venturesDaily } from "./ventures";
+import { sweepHqFunds } from "./wallet";
 import { inventoryDaily } from "./inventory";
 import { legalDaily, resolveLegalDeadlines } from "./legal";
 import { earnPoints, membersDaily } from "./members";
@@ -127,6 +128,13 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
   const time = timeInfo(t);
   const rng = rngForTick(s.seed, t);
 
+  if (s.hq) {
+    // 集團本部：沒有客人、店面、稽查，只做事業日結與報稅
+    if (s.today.day !== time.day) hqRollover(s, time);
+    s.tick = t + 1;
+    sweepHqFunds(s);
+    return false;
+  }
   if (s.today.day !== time.day) rollover(s, time);
 
   completeBuilds(s);
@@ -251,10 +259,10 @@ function buyFrom(s: MallState, shop: Shop, quote: Quote, qty: number, rush: bool
   if (d.qty <= 0) return 0;
   const unit0 = (rush ? Math.ceil(quote.unit * RUSH_PREMIUM) : quote.unit) * ventureFx(s).purchaseMult * logisticsCover(s).price; // 物流事業的進貨運費折扣（有上限；配送圈折扣見 7.5f）
   // 藥妝・醫療事業的自家供貨（7.2b）：健康／美容類店進貨折扣；折扣金額記在事業上（事業負擔 70%，隔天結算）
-  const pharmaDeep = (s.ventures as { pharma?: { deep?: Record<string, unknown> } } | undefined)?.pharma?.deep?.pharma as { supply?: number; rnd?: unknown; supplySaved?: number } | undefined;
+  const pharmaDeep = ((s.groupVentures ?? s.ventures) as { pharma?: { deep?: Record<string, unknown> } } | undefined)?.pharma?.deep?.pharma as { supply?: number; rnd?: unknown; supplySaved?: number } | undefined;
   const supply = healthSupplyMult(pharmaDeep as never, shop.category);
   // 外食・食品事業的自有品牌供貨（7.4）：食品類店進貨折扣；折扣金額記在事業上（事業負擔 70%，隔天結算）
-  const foodDeep = (s.ventures as { food?: { deep?: Record<string, unknown> } } | undefined)?.food?.deep?.food as FoodDeep | undefined;
+  const foodDeep = ((s.groupVentures ?? s.ventures) as { food?: { deep?: Record<string, unknown> } } | undefined)?.food?.deep?.food as FoodDeep | undefined;
   const foodM = foodSupplyMult(foodDeep, groupOfCategory(shop.category) === "food");
   const unit = unit0 * supply * foodM;
   if (supply < 1 && pharmaDeep) pharmaDeep.supplySaved = (pharmaDeep.supplySaved ?? 0) + (unit0 - unit0 * supply) * d.qty;
@@ -646,6 +654,15 @@ function expansionStrainDaily(s: MallState): void {
 }
 
 // ───────── 日結算 ─────────
+function hqRollover(s: MallState, time: TimeInfo): void {
+  venturesDaily(s, time);
+  s.reports.push(buildReport(s));
+  if (s.reports.length > MAX_REPORTS) s.reports.splice(0, s.reports.length - MAX_REPORTS);
+  const closedDay = s.today;
+  s.today = newDayStats(time.day, { localRep: s.localRep, touristHeat: s.touristHeat });
+  taxDaily(s, time, closedDay);
+}
+
 function rollover(s: MallState, time: TimeInfo): void {
   // 出租店的租金每日結算
   for (const shop of s.shops) {

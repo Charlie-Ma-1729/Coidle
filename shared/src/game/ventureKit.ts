@@ -262,11 +262,11 @@ export const instanceCost = (baseCost: number, existing: number): number => base
 
 export const instanceName = (spec: VentureSpec, key: string, v?: { name?: string }): string => v?.name ?? (key.includes("#") ? `${spec.name} ${key.split("#")[1]}` : spec.name);
 
-type WithVentures = Partial<Pick<MallState, "ventures" | "group" | "tick">> & { level?: number };
+type WithVentures = Partial<Pick<MallState, "ventures" | "groupVentures" | "group" | "tick">> & { level?: number };
 
 /** 這座商場所有事業合起來的影響（每次呼叫都重算，量很小；沒有事業＝全部 1） */
 export function ventureFx(s: WithVentures): Required<MallFx> {
-  const vs = s.ventures as Record<string, unknown> | undefined;
+  const vs = (s.groupVentures ?? s.ventures) as Record<string, unknown> | undefined;
   const cm = s.group?.cmOut;
   if (!vs && !cm?.length) return NO_FX;
   const list: MallFx[] = cm?.length ? commissionFx(cm, dayOfTick(s.tick ?? 0)) : []; // 發包出去的事業間委託：商場的好處

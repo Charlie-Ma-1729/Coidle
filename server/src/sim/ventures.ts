@@ -84,6 +84,7 @@ export function foundVenture(s: MallState, kind: string, time: { day: number }, 
   const def = ALL_VENTURE_BY_KIND[kind];
   if (!def) return "沒有這種事業";
   if (!s.group) return "要先設立集團才能開辦事業";
+  if (s.hq && s.hq.malls === 0) return "集團目前沒有持股過半的商場，不能開新事業";
   if (s.level < def.minLevel) return `商場要達到 Lv.${def.minLevel} 才能開辦「${def.name}」`;
   const spec = SPECS[def.kind];
   const have = instanceKeys(s.ventures, def.kind);
@@ -116,7 +117,7 @@ export function foundVenture(s: MallState, kind: string, time: { day: number }, 
   }
   // 開辦費誰出：分配制可以選集團庫或商場（預設集團庫夠就用集團庫）；舊集團一律商場
   const mode = groupMode(s);
-  const from = !mode ? "mall" : (opts.from ?? ((s.group.treasury ?? 0) >= cost ? "treasury" : "mall"));
+  const from = !mode ? "mall" : s.hq ? "treasury" : (opts.from ?? ((s.group.treasury ?? 0) >= cost ? "treasury" : "mall"));
   if (from !== "mall" && from !== "treasury") return "開辦費的出資方無效";
   if ((balanceOf(s, from) ?? 0) < cost + reserve) return `${from === "treasury" ? "集團庫" : "商場"}資金不足（開辦費 ${money(cost)}${reserve > 0 ? `＋鎖定準備金 ${money(reserve)}` : ""}）`;
   if (mode) addTo(s, from, -(cost + reserve));
@@ -154,6 +155,7 @@ export function renameVenture(s: MallState, key: string, rawName: string): Err {
  * 來源要有足夠的錢（事業現金為負＝欠集團，不能再撥出）；商場撥出後自己的現金不能低於 0。
  */
 export function groupTransfer(s: MallState, from: string, to: string, amount: number): Err {
+  if (s.hq && (from === "mall" || to === "mall")) return "集團本部沒有商場現金，只能在集團庫和事業之間撥款";
   if (!s.group) return "還沒有設立集團";
   if (!groupMode(s)) return "這個集團還沒啟用資金分配（掌權者要先「升級成資金分配制」）";
   if (typeof amount !== "number" || !Number.isInteger(amount) || amount < 1 || amount > 100_000_000_000) return "金額要是正整數";

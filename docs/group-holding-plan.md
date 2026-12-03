@@ -28,14 +28,17 @@
 6. 測試：成立前後錢與股份守恆、逾時全退、50% 上限、權限。
 
 ## 第 3 期：事業與集團庫搬到集團（第 8 節資金部分）
-狀態：2026-12-03 盤點完，**等使用者決定下面三件事才開工**。
+狀態：2026-12-03 三項決定已定，實作中。
 
-盤點：事業模擬碼讀寫商場的欄位有 `today`、`ventures`、`site`、`level`、`seed`、`shops`、`group`、`tick`、`totalRevenue`、`funds`、`workshop`、`members`。事業以外還讀 `ventures` 的有：`sim/{commands,commission,groupReview,state,step,synergy,tender,tenderJoint,wallet,workshop}.ts`、`world/{groupDeals,insurance,jv,railLines,ventureSale}.ts`、`mallService.ts`、`shared` 的估值與帳本。
+決定：
+1. 事業帶給商場的好處，給集團持股過半的商場。
+2. 事業要讀商場的等級、店面、營收時，看過半商場合計：等級取最高，店面和營收加總。
+3. 集團沒有任何過半商場時，現有事業照常營運，但不能開新事業。
 
-待決定（建議值）：
-1. 事業給商場的好處（導流、供貨折扣、客流分析、研發費折扣等）給哪些商場：建議只給集團持股過半的商場；有地區性的事業只給同一都道府縣的商場，沒有地區性的給全部過半商場。
-2. 事業需要讀商場資料（等級、店面、工坊、營收）時看哪座：建議看集團持股過半的商場合計（等級取最高、店面與營收加總）。
-3. 集團還沒有任何過半商場時：建議事業照常營運，但不能開新事業。
+做法：每個集團有一份不對外的「集團本部」資料（malls.hq_group＝集團 id，同時標 sandbox，所以不進名錄與世界），事業程式與指令直接跑在上面；它不跑商場的客人、店面、稽查等流程。集團庫＝本部的 `group.treasury`。分三步：3a 本部與集團庫、3b 過半商場合計與事業好處、3c 畫面入口。
+
+進度（2026-12-03）：3a、3b 已實作（`MallState.hq`／`groupVentures`、`mallService` 的 `createHq`／`refreshHq`／`refreshGroupVentures`、`holdinghq.test.ts`）。
+未完成：3c 畫面入口。本部目前不算「世界裡的商場」，所以跨集團功能（標案開標、合資、事業出售、保險與放款業務）在本部還不能用，打開總開關前要接上。
 
 1. 集團狀態與集團時鐘（伺服器時間推進、離線照常）。
 2. `sim/ventures.ts`、`sim/ventureKit.ts` 改成吃集團狀態；12 個事業逐一接上。

@@ -425,7 +425,7 @@ const lot = (n: number) => Math.max(SUPPLY_LOT, Math.ceil(n / SUPPLY_LOT) * SUPP
  * 這間店現在實際用的補貨規則。固定規則＝玩家設定的下限與目標；
  * 智慧補貨＝日均銷量 ×（供應商交期 + 安全天數），再依供應狀況與預告調整。
  */
-export function restockPlan(s: Pick<MallState, "supply" | "tick"> & Partial<Pick<MallState, "site" | "ventures">>, shop: Shop): RestockPlan {
+export function restockPlan(s: Pick<MallState, "supply" | "tick"> & Partial<Pick<MallState, "site" | "ventures" | "groupVentures">>, shop: Shop): RestockPlan {
   const rule = shop.restock;
   if (!rule.smart) return { min: rule.min, target: rule.target, notes: [] };
   const notes: string[] = [];
@@ -433,7 +433,7 @@ export function restockPlan(s: Pick<MallState, "supply" | "tick"> & Partial<Pick
   const avg = Math.max(shop.avgDaily ?? 0, 20);
   const fam = familyOf(shop.category);
   const main = fam ? chosenSupplier(s, fam) : null;
-  const leadTicks = SUPPLY_LEAD_TICKS * (main?.def.lead ?? 1) * (main ? supplyReach(s.site, main.def.id).lead * logisticsCover({ ventures: s.ventures, site: s.site }).lead : 1) * (main && (main.st.status === "shortage" || liveShock(main.st, s.tick)) ? 1.6 : 1);
+  const leadTicks = SUPPLY_LEAD_TICKS * (main?.def.lead ?? 1) * (main ? supplyReach(s.site, main.def.id).lead * logisticsCover({ ventures: s.ventures, groupVentures: s.groupVentures, site: s.site }).lead : 1) * (main && (main.st.status === "shortage" || liveShock(main.st, s.tick)) ? 1.6 : 1);
   const leadDays = leadTicks / TICKS_PER_DAY;
   const cover = Math.min(6, Math.max(1, rule.coverDays ?? SMART_COVER_DAYS));
   let min = avg * (leadDays + SMART_SAFETY_DAYS);

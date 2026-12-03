@@ -439,6 +439,9 @@ export interface ClockPatch {
  * 商場服務：把「真實時間 → 這座商場的 tick」「模擬引擎」「資料庫」「即時推播」串起來。
  * 所有操作都是同步的（node:sqlite），所以同一座商場不會有交錯的競態。
  */
+/** 集團本部能下的指令：事業、集團庫、標案 */
+const HQ_COMMANDS = new Set<Command["type"]>(["renameGroup", "foundVenture", "renameVenture", "reviewChoice", "withdrawVenture", "groupTransfer", "staffingOps", "ventureOps", "resolveVentureEvent", "ventureAct", "tenderBid", "tenderWithdraw", "resolveStaffingEvent"]);
+
 export class MallService {
   private cache = new Map<number, MallState>();
   private lastEmittedTick = new Map<number, number>();
@@ -634,6 +637,19 @@ export class MallService {
       () => dayOfTick(this.serverTick()),
     );
     this.holding = new HoldingService(repo, now, {
+      createHq: (gid, name, founderId) => this.createHq(gid, name, founderId),
+      syncHqMembers: (gid, ids) => this.syncHqMembers(gid, ids),
+      cash: (gid) => {
+        const hq = this.repo.hqOfGroup(gid);
+        return hq === null ? 0 : Math.floor(this.sync(hq).group?.treasury ?? 0);
+      },
+      addCash: (gid, delta) => this.addGroupTreasury(gid, delta),
+      tickHqs: (gids) => {
+        for (const gid of gids) {
+          const hq = this.repo.hqOfGroup(gid);
+          if (hq !== null) this.sync(hq);
+        }
+      },
       mallName: (id) => this.mallNameOf(id),
       outstanding: (id) => this.outstanding(id),
       facts: (id) => {
@@ -927,6 +943,84 @@ export class MallService {
     return { mallId, inviteCode: code };
   }
 
+  // ── 集團本部：事業與集團庫放在一份不對外的資料裡，沿用商場的時鐘、存檔、指令（docs/group-holding-plan.md 第 3 期）
+  private createHq(groupId: number, name: string, founderId: number): void {
+    const seed = randomInt(1, 2 ** 31);
+    const nowMs = this.now();
+    const id = this.repo.createMall(name, newInviteCode(), seed, nowMs);
+    this.repo.setHq(id, groupId);
+    this.repo.addMember(id, founderId, "gm", true, nowMs);
+    const s = createInitialState(seed, this.repo.serverTick(nowMs), nowMs, { bare: true });
+    s.hq = { groupId, malls: 0 };
+    s.group = { name, foundedTick: s.tick, treasury: 0 };
+    s.funds = 0;
+    s.totalRevenue = 0;
+    s.shops = [];
+    for (const slot of s.slots) slot.shopId = null;
+    delete s.site;
+    s.clock.speed = DEFAULT_CATCHUP_SPEED;
+    s.clock.lag = 0;
+    s.clock.idlePauseDays = null;
+    s.clock.pauseOnEvents = false;
+    this.cache.set(id, s);
+    this.persist(id, s);
+  }
+
+  private addGroupTreasury(groupId: number, delta: number): void {
+    const hq = this.repo.hqOfGroup(groupId);
+    if (hq === null) throw new ServiceError(409, "找不到集團本部");
+    this.mutate(hq, (s) => {
+      const next = (s.group!.treasury ?? 0) + delta;
+      if (delta < 0 && next < 0) throw new ServiceError(409, "集團庫不足");
+      s.group!.treasury = next;
+    });
+  }
+
+  private syncHqMembers(groupId: number, holderIds: number[]): void {
+    const hq = this.repo.hqOfGroup(groupId);
+    if (hq === null) return;
+    const keep = new Set(holderIds);
+    for (const m of this.repo.members(hq)) if (!keep.has(m.userId)) this.repo.removeMember(hq, m.userId, this.now());
+    for (const id of keep) if (!this.repo.member(hq, id)) this.repo.addMember(hq, id, "ops", false, this.now());
+  }
+
+  /** 本部每次推進前：過半商場合計（等級取最高、店面與營收加總）。沒有過半商場就保留上次的數字，只把座數歸零 */
+  private refreshHq(s: MallState): MallState {
+    const gid = s.hq!.groupId;
+    const malls = this.holding.db
+      .mallsOfGroup(gid)
+      .filter((x) => x.shares * 2 > this.outstanding(x.mall_id))
+      .map((x) => this.load(x.mall_id));
+    const next = structuredClone(s);
+    next.hq = { groupId: gid, malls: malls.length };
+    if (malls.length > 0) {
+      const top = [...malls].sort((a, b) => b.level - a.level)[0]!;
+      next.level = top.level;
+      next.totalRevenue = malls.reduce((a, x) => a + (x.totalRevenue ?? 0), 0);
+      next.shops = structuredClone(malls.flatMap((x) => x.shops));
+      next.workshop.dishes = structuredClone(malls.flatMap((x) => x.workshop.dishes));
+      if (next.members) next.members.count = malls.reduce((a, x) => a + (x.members?.count ?? 0), 0);
+      else if (top.members) next.members = structuredClone(top.members);
+      if (top.site) next.site = structuredClone(top.site);
+      for (const id of Object.keys(top.flags)) next.flags[id] = top.flags[id]!;
+    }
+    // 沒變化就沿用原物件，避免每次同步都寫資料庫
+    const sig = (x: MallState) => JSON.stringify([x.hq, x.level, x.totalRevenue, x.shops.length, x.workshop.dishes.length, x.members?.count, x.site]);
+    return sig(next) === sig(s) ? s : next;
+  }
+
+  /** 持股過半的集團的事業快照（一個遊戲日更新一次）；不再過半就拿掉 */
+  private refreshGroupVentures(mallId: number, s: MallState): MallState {
+    const gid = this.holding.controllingGroupOfMall(mallId);
+    const hq = gid === null ? null : this.repo.hqOfGroup(gid);
+    const src = hq === null ? undefined : this.load(hq).ventures;
+    if (JSON.stringify(src) === JSON.stringify(s.groupVentures)) return s;
+    const next = structuredClone(s);
+    if (src) next.groupVentures = structuredClone(src);
+    else delete next.groupVentures;
+    return next;
+  }
+
   /**
    * 管理指令用：替某位使用者開一座「全開」的測試商場——最高等級、所有區域與功能旗標開放、
    * 所有科技完成、新手任務全部完成、資金充足。是一座全新的商場（伺服器的快取裡還沒有它），
@@ -1025,6 +1119,7 @@ export class MallService {
 
   /** 離開商場：創辦人要先轉讓；最後一個人離開＝解散商場 */
   leaveMall(mallId: number, userId: number): { dissolved: boolean } {
+    if (this.repo.groupOfHq(mallId) !== null) throw new ServiceError(409, "集團本部的成員跟著集團股份走，不能自己退出");
     const m = this.repo.member(mallId, userId);
     if (!m) throw new ServiceError(404, "你不在這座商場裡");
     const count = this.repo.memberCount(mallId);
@@ -1051,6 +1146,9 @@ export class MallService {
    * 請成員離開、轉讓創辦人頭銜、改名、換邀請碼、發股利、核准注資都歸他。
    */
   authorityOf(mallId: number): number | null {
+    // 集團本部：管事的是集團掌權者
+    const hqGroup = this.repo.groupOfHq(mallId);
+    if (hqGroup !== null) return this.holding.controllerOf(hqGroup);
     // 持股過半的集團：它的掌權者就是這座商場的管事者（docs/group-holding.md 第 4 節）
     const gid = this.holding.controllingGroupOfMall(mallId);
     if (gid !== null) return this.holding.controllerOf(gid);
@@ -1707,7 +1805,7 @@ export class MallService {
       });
       this.logActivity(c.mallId, "投資", `收到 ${this.listingOf(mallId).name} 的股利 ¥${c.gross.toLocaleString()}（持股 ${c.shares.toLocaleString()} 股；不當場扣稅，併入年度所得決算）`);
     }
-    for (const g of groupLines) this.holding.db.addGroupCash(g.groupId, g.gross);
+    for (const g of groupLines) this.addGroupTreasury(g.groupId, g.gross);
     const mallName = this.mallNameOf(mallId);
     for (const l of split.lines) this.repo.addCash(l.userId, l.net, this.ledger("dividend", `${mallName}（稅前 ${l.gross.toLocaleString()}，扣稅 ${l.tax.toLocaleString()}）`));
     this.repo.setLastDividendAt(mallId, this.now());
@@ -2313,6 +2411,10 @@ export class MallService {
       this.repo.markMailDelivered(due.map((m) => m.id));
     }
 
+    // 集團本部讀過半商場的合計；過半商場讀本部事業的快照
+    if (s.hq) s = this.refreshHq(s);
+    else if (GROUP_HOLDING.enabled || s.groupVentures) s = this.refreshGroupVentures(mallId, s);
+
     // 久未上線：在「最後一次造訪 + N 天」那個精確時間點暫停
     const days = s.clock.idlePauseDays;
     if (days !== null && !isPaused(s.clock) && (this.connections.get(mallId) ?? 0) === 0) {
@@ -2467,6 +2569,8 @@ export class MallService {
 
   runCommand(mallId: number, user: { id: number; displayName: string }, cmd: Command, opts: { skipPerm?: boolean } = {}): CommandResult & { publicState?: PublicMallState } {
     let current = this.sync(mallId);
+    if (current.hq && !HQ_COMMANDS.has(cmd.type)) return { ok: false, error: "集團本部只能操作事業與集團庫" };
+    if (GROUP_HOLDING.enabled && !current.hq && (cmd.type === "foundGroup" || cmd.type === "foundVenture")) return { ok: false, error: "事業改由集團控股公司開辦（個人財務的「集團」分頁）" };
     current = this.visit(mallId, current);
     // 集團內授權：被授權的成員只能在自己的職能與額度內行動（沒被授權的維持現狀）
     const gate: PermGate = opts.skipPerm ? { kind: "pass" } : this.permGate(mallId, user, current, cmd);
@@ -2529,6 +2633,7 @@ export class MallService {
     if (this.authorityOf(mallId) === user.id) return { kind: "pass" };
     // 沒有個人股份、靠集團身分管商場的人：看集團給的授權，沒有設定就只能看
     const viaGroup = this.repo.sharesOf(mallId, user.id) < 1 ? this.groupAccess(mallId, user.id) : null;
+    // 本部沒有個人股份：沒被授權的股東一律只能看（groupPerm 的預設）
     const perm = viaGroup !== null ? this.groupPerm(viaGroup, user.id) : this.repo.memberPerm(mallId, user.id);
     if (!perm) return { kind: "pass" }; // 沒有被授權＝維持現狀
     const scope = cmd.type === "ventureAct" ? ((deepOf(baseKind(String(cmd.kind)))?.actions[String(cmd.action)]?.scope as CommandScope | undefined) ?? "ops") : scopeOf(cmd.type);
@@ -2558,7 +2663,7 @@ export class MallService {
 
   /** 這個人能不能靠集團身分管這座商場：回傳集團 id（集團在商場過半、他是集團股東） */
   groupAccess(mallId: number, userId: number): number | null {
-    const gid = this.holding.controllingGroupOfMall(mallId);
+    const gid = this.repo.groupOfHq(mallId) ?? this.holding.controllingGroupOfMall(mallId);
     return gid !== null && this.holding.db.holder(gid, userId) ? gid : null;
   }
 
@@ -2647,6 +2752,7 @@ export class MallService {
   /** 調整時間流速、暫停、遇事暫停、久未上線暫停（任何成員都可以） */
   setClock(mallId: number, user: { id: number; displayName: string }, patch: ClockPatch): PublicMallState {
     let s = this.sync(mallId);
+    if (s.hq) throw new ServiceError(409, "集團本部固定跟著伺服器時間走");
     s = this.visit(mallId, s);
     const nowMs = this.now();
     const next = structuredClone(s);

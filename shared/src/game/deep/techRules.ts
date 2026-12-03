@@ -178,7 +178,7 @@ export const rdDiscount = (buys: number, logisticsSaving: number): number => Mat
  * 物流採購折扣（1 − purchaseMult）先占掉共用上限的一部分。
  */
 export function rdCostMult(s: Parameters<typeof ventureFx>[0]): number {
-  const buys = (s.ventures as Record<string, { assets?: Record<string, number> } | undefined> | undefined)?.tech?.assets?.buy ?? 0;
+  const buys = ((s.groupVentures ?? s.ventures) as Record<string, { assets?: Record<string, number> } | undefined> | undefined)?.tech?.assets?.buy ?? 0;
   if (buys <= 0) return 1;
   return 1 - rdDiscount(buys, 1 - ventureFx(s).purchaseMult);
 }

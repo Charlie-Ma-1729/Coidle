@@ -31,6 +31,15 @@ import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 
 export interface HoldingHost {
+  /** 開集團本部（成立時） */
+  createHq(groupId: number, name: string, founderId: number): void;
+  /** 本部成員＝目前的集團股東 */
+  syncHqMembers(groupId: number, holderIds: number[]): void;
+  /** 集團庫（放在本部） */
+  cash(groupId: number): number;
+  addCash(groupId: number, delta: number): void;
+  /** 推進各集團本部的時間 */
+  tickHqs(groupIds: number[]): void;
   mallName(mallId: number): string;
   outstanding(mallId: number): number;
   /** 同步後的商場資料（成立資格與付費用） */
@@ -119,7 +128,7 @@ export class HoldingService {
   valueOf(groupId: number, how: "value" | "entry" | "nav" = "value"): number {
     const g = this.mustGroup(groupId);
     const per = (mallId: number) => (how === "value" ? this.host.value(mallId) : how === "entry" ? this.host.entryValue(mallId) : this.host.nav(mallId));
-    return g.cash + this.db.mallsOfGroup(groupId).reduce((a, m) => a + Math.floor((per(m.mall_id) * m.shares) / this.host.outstanding(m.mall_id)), 0);
+    return this.host.cash(g.id) + this.db.mallsOfGroup(groupId).reduce((a, m) => a + Math.floor((per(m.mall_id) * m.shares) / this.host.outstanding(m.mall_id)), 0);
   }
 
   view(groupId: number, userId: number): HoldingView {
@@ -134,8 +143,8 @@ export class HoldingService {
       id: g.id,
       name: g.name,
       total: g.total_shares,
-      cash: g.cash,
-      value: g.cash + malls.reduce((a, m) => a + m.value, 0),
+      cash: this.host.cash(g.id),
+      value: this.host.cash(g.id) + malls.reduce((a, m) => a + m.value, 0),
       controllerId: ctrl,
       holders: holders.map((h) => ({ userId: h.user_id, name: h.name, shares: h.shares, pct: sharePct(h.shares, g.total_shares), isController: h.user_id === ctrl })),
       malls,
@@ -327,6 +336,7 @@ export class HoldingService {
         for (const c of m.contributions) this.moveIntoGroup(gid, m.userId, c);
       });
       this.db.deleteApp(appId);
+      this.host.createHq(gid, data.name, founderId);
       return gid;
     });
     this.syncMembers(id);
@@ -346,6 +356,7 @@ export class HoldingService {
   syncMembers(groupId: number): void {
     const ctrl = this.controllerOf(groupId);
     const holders = this.db.holders(groupId);
+    this.host.syncHqMembers(groupId, holders.map((h) => h.user_id));
     for (const m of this.db.mallsOfGroup(groupId)) {
       const controlled = m.shares * 2 > this.host.outstanding(m.mall_id);
       for (const h of holders) {
@@ -373,6 +384,7 @@ export class HoldingService {
   /** 定時呼叫：過期的申請作廢退款（總開關關掉後也照樣退） */
   tick(): void {
     for (const a of this.db.apps()) if (a.expires_at <= this.now()) this.dropApp(a.id);
+    if (GROUP_HOLDING.enabled) this.host.tickHqs(this.db.groups().map((g) => g.id));
   }
 
   appsOfUser(userId: number): HoldingAppView[] {
@@ -491,7 +503,7 @@ export class HoldingService {
       this.assertCap(g.id, r.user_id, have + shares, g.total_shares + shares);
       this.repo.tx(() => {
         this.repo.addCash(r.user_id, -cost, this.ledger("group_capital", `注資集團「${g.name}」換 ${shares} 股`));
-        this.db.addGroupCash(g.id, cost);
+        this.host.addCash(g.id, cost);
         this.db.setTotal(g.id, g.total_shares + shares);
         this.db.setHolder(g.id, r.user_id, have + shares, this.now());
         this.db.deleteRequest(r.id);
@@ -553,11 +565,11 @@ export class HoldingService {
     if (shares >= g.total_shares) fail(409, "集團至少要留一位股東");
     const price = Math.floor((buybackPrice(shares, this.valueOf(groupId), g.total_shares, this.valueOf(groupId, "nav")) * withdrawDiscount(acquired, this.now())) / BUYBACK_DISCOUNT);
     if (price <= 0) fail(409, "集團估值不足，沒辦法回購");
-    if (price > g.cash * BUYBACK_MAX_CASH_PCT) fail(409, `一次回購最多只能動用集團庫的一半（約 ${yen(Math.floor(g.cash * BUYBACK_MAX_CASH_PCT))}）`);
+    if (price > this.host.cash(groupId) * BUYBACK_MAX_CASH_PCT) fail(409, `一次回購最多只能動用集團庫的一半（約 ${yen(Math.floor(this.host.cash(groupId) * BUYBACK_MAX_CASH_PCT))}）`);
     const totalAfter = g.total_shares - shares;
     for (const h of this.db.holders(groupId)) if (h.user_id !== userId) this.assertCap(groupId, h.user_id, h.shares, totalAfter);
     this.repo.tx(() => {
-      this.db.addGroupCash(groupId, -price);
+      this.host.addCash(groupId, -price);
       this.repo.addCash(userId, price, this.ledger("buyback", `集團「${g.name}」回購 ${shares} 股`));
       this.db.setHolder(groupId, userId, me!.shares - shares);
       this.db.setLastWithdraw(groupId, userId, this.now());
@@ -573,12 +585,12 @@ export class HoldingService {
     this.isController(groupId, userId);
     if (whole(amount, "金額") < DIVIDEND_MIN) fail(400, `股利一次至少 ${yen(DIVIDEND_MIN)}`);
     if (g.last_dividend_at > 0 && this.now() < g.last_dividend_at + DIVIDEND_COOLDOWN_MS) fail(409, "還在冷卻中，兩次股利之間要隔 2 天（真實時間）");
-    const cap = Math.floor(g.cash * DIVIDEND_MAX_CASH_PCT);
+    const cap = Math.floor(this.host.cash(groupId) * DIVIDEND_MAX_CASH_PCT);
     if (amount > cap) fail(409, `一次最多發集團庫的 30%（目前 ${yen(cap)}）`);
     const split = splitDividend(amount, g.total_shares, this.db.holders(groupId).map((h) => ({ userId: h.user_id, shares: h.shares })));
     if (split.paid <= 0) fail(409, "金額太小，分不到任何一位股東");
     this.repo.tx(() => {
-      this.db.addGroupCash(groupId, -split.paid);
+      this.host.addCash(groupId, -split.paid);
       for (const l of split.lines) this.repo.addCash(l.userId, l.net, this.ledger("dividend", `集團「${g.name}」（稅前 ${l.gross.toLocaleString()}，扣稅 ${l.tax.toLocaleString()}）`));
       this.db.setLastDividend(groupId, this.now());
     });

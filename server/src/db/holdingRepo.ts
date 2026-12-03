@@ -7,6 +7,7 @@ export interface HGroupRow {
   name: string;
   founder_id: number;
   total_shares: number;
+  /** 舊欄位，不再使用：集團庫放在集團本部的 group.treasury */
   cash: number;
   founded_at: number;
   last_dividend_at: number;
@@ -52,10 +53,6 @@ export class HoldingRepo {
   }
   setTotal(id: number, total: number): void {
     this.db.prepare("UPDATE hgroups SET total_shares = ? WHERE id = ?").run(total, id);
-  }
-  addGroupCash(id: number, delta: number): void {
-    // CHECK (cash >= 0) 會擋掉扣到負數
-    this.db.prepare("UPDATE hgroups SET cash = cash + ? WHERE id = ?").run(delta, id);
   }
   setLastDividend(id: number, now: number): void {
     this.db.prepare("UPDATE hgroups SET last_dividend_at = ? WHERE id = ?").run(now, id);
