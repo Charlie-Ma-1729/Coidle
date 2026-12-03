@@ -1130,6 +1130,21 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const v = service.tob.accept(user.id, tidOf(req.params));
     return { tob: v, tobs: service.tob.list(user.id) };
   });
+  app.post("/api/tob/:tid/extend", async (req) => {
+    const user = requireUser(req, repo, now());
+    const v = service.tob.extend(user.id, tidOf(req.params));
+    return { tob: v, tobs: service.tob.list(user.id) };
+  });
+  app.post("/api/tob/:tid/raise", async (req) => {
+    const user = requireUser(req, repo, now());
+    const v = service.tob.raise(user.id, tidOf(req.params), Number(body(req).price));
+    return { tob: v, tobs: service.tob.list(user.id) };
+  });
+  app.post("/api/tob/:tid/pill", async (req) => {
+    const user = requireUser(req, repo, now());
+    const v = service.tob.pill(user.id, tidOf(req.params));
+    return { tob: v, tobs: service.tob.list(user.id) };
+  });
   app.post("/api/tob/:tid/withdraw", async (req) => {
     const user = requireUser(req, repo, now());
     const v = service.tob.withdraw(user.id, tidOf(req.params));

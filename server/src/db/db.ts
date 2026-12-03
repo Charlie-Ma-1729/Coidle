@@ -800,6 +800,11 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (company, day)
   );
   `,
+  // 公開收購的防衛與加碼：延長次數、毒藥丸發動時間（0＝沒有）
+  `
+  ALTER TABLE tob_offers ADD COLUMN extensions INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE tob_offers ADD COLUMN pill_at INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDb(path: string): Db {

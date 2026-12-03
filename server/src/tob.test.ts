@@ -232,4 +232,59 @@ describe("公開收購（TOB）", () => {
     expect(TOB.announceMs).toBe(4 * 3_600_000);
     expect(TOB.openMs).toBe(28 * 3_600_000);
   });
+
+  it("提價補預扣、延長最多兩次；總資金守恆", async () => {
+    const { a, eve, target, total, price } = await setup();
+    const before = total();
+    const tob = a.service.tob.create(eve.id, target, "hostile", price(0.2), 400, 250);
+    const row = () => a.repo.tobById(tob.id)!;
+    expect(() => a.service.tob.extend(eve.id, tob.id)).toThrow(/收購期間/);
+    expect(() => a.service.tob.raise(eve.id, tob.id, price(0.15))).toThrow(/高於/);
+    expect(() => a.service.tob.raise(eve.id, tob.id, price(0.6))).toThrow(/不超過/);
+    a.service.tob.raise(eve.id, tob.id, price(0.3));
+    expect(row().escrow).toBe(corporateCost(400, price(0.3)).total);
+    expect(total()).toBe(before);
+    a.service.tob.advance(row(), row().opens_at);
+    const end = row().closes_at;
+    a.service.tob.extend(eve.id, tob.id);
+    a.service.tob.extend(eve.id, tob.id);
+    expect(row().closes_at).toBe(end + 2 * TOB.extendMs);
+    expect(() => a.service.tob.extend(eve.id, tob.id)).toThrow(/最多/);
+    a.service.tob.advance(row(), row().closes_at); // 沒人應賣 → 失敗退回
+    expect(row().status).toBe("failed");
+    expect(row().escrow).toBe(0);
+    expect(total()).toBe(before);
+  });
+
+  it("毒藥丸：收購方以外的股東配股、只能發動一次、費用離開遊戲", async () => {
+    const { a, issuer, inv, eve, target, total, price } = await setup();
+    const tob = a.service.tob.create(eve.id, target, "hostile", price(0.2), 400, 250);
+    const before = total();
+    const shares0 = a.repo.totalSharesOf(target);
+    expect(() => a.service.tob.pill(inv[0]!.id, tob.id)).toThrow(/管事/);
+    const cost = a.service.tob.list(issuer.id)[0]!.pillCost!;
+    expect(cost).toBeGreaterThan(0);
+    a.service.tob.pill(issuer.id, tob.id);
+    expect(a.repo.sharesOf(target, inv[0]!.id)).toBe(125);
+    expect(a.repo.sharesOf(target, eve.id)).toBe(0);
+    expect(a.repo.totalSharesOf(target)).toBe(shares0 + 75 + 2500);
+    expect(total()).toBe(before);
+    expect(() => a.service.tob.pill(issuer.id, tob.id)).toThrow(/發動過/);
+  });
+
+  it("白衣騎士：敵意收購中別人可出更高價的友好收購；同一股只能應賣一檔", async () => {
+    const { a, inv, eve, target, total, price } = await setup();
+    const knight = inv[0]!;
+    a.repo.addCash(knight.id, 5_000_000_000);
+    const before = total();
+    const bad = a.service.tob.create(eve.id, target, "hostile", price(0.2), 400, 100);
+    expect(() => a.service.tob.create(knight.id, target, "friendly", price(0.1), 100, 50)).toThrow(/高於/);
+    const good = a.service.tob.create(knight.id, target, "friendly", price(0.3), 100, 50);
+    a.repo.setTob(good.id, { status: "open" });
+    a.service.tob.advance(a.repo.tobById(bad.id)!, a.repo.tobById(bad.id)!.opens_at);
+    a.service.tob.tender(inv[1]!.id, bad.id, 60);
+    expect(() => a.service.tob.tender(inv[1]!.id, good.id, 50)).toThrow(/只有 40/);
+    a.service.tob.tender(inv[1]!.id, good.id, 40);
+    expect(total()).toBe(before);
+  });
 });

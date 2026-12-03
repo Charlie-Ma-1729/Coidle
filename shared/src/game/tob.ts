@@ -17,6 +17,15 @@ export const TOB = {
   /** 持股跨過這個比例（超過）就只能走公開收購，不能在二級市場或認購一路買上去 */
   mustTenderPct: VETO_PCT,
   squeezePct: SQUEEZE_OUT_PCT,
+  /** 延長收購期間：每次 3 遊戲日、最多 2 次（收購方才能延長） */
+  extendMs: 12 * 3_600_000,
+  maxExtensions: 2,
+  /** 毒藥丸：收購方以外的股東每 4 股無償配 1 股 */
+  pillRatio: 0.25,
+  /** 發動費用＝目標市值（參考價 × 流通股）的這個比例，由目標商場現金支付、離開遊戲 */
+  pillCostRate: 0.005,
+  /** 同一座商場兩次毒藥丸至少間隔 2 遊戲日 */
+  pillCooldownMs: 8 * 3_600_000,
 };
 
 export const premiumRange = (kind: TenderKind): { min: number; max: number } => ({ min: kind === "friendly" ? TOB.premiumMinFriendly : TOB.premiumMinHostile, max: TOB.premiumMax });
@@ -44,6 +53,12 @@ export function tobBlocker(f: TobFacts): string | null {
   if (f.maxShares > f.outstanding - f.held) return `上限超過其他股東持有的股數（${Math.max(0, f.outstanding - f.held).toLocaleString()}）`;
   return null;
 }
+
+/** 收購價上限（參考價 × 最高溢價） */
+export const tobMaxPrice = (ref: number): number => Math.floor(ref * (1 + TOB.premiumMax) * 100) / 100;
+
+/** 毒藥丸配給一位股東的股數 */
+export const pillBonus = (held: number): number => Math.floor(held * TOB.pillRatio);
 
 /** 持股比例會不會超過「一定要走公開收購」的門檻 */
 export const crossesTenderLine = (held: number, add: number, outstanding: number): boolean => outstanding > 0 && (held + add) / outstanding > TOB.mustTenderPct;
@@ -73,6 +88,14 @@ export interface TobView {
   /** 我能不能同意（友好、尚未同意、我是目標商場管事的人） */
   canAccept: boolean;
   mine?: { tendered: number; free: number };
+  /** 已延長幾次；毒藥丸是否發動過 */
+  extensions: number;
+  pilled: boolean;
+  /** 我是收購方時：還能不能延長、能加價到多少（不能再加就沒有） */
+  canExtend?: boolean;
+  raiseMax?: number;
+  /** 我是目標商場管事的人時：發動毒藥丸要花的錢 */
+  pillCost?: number;
   /** 結束後 */
   bought?: number;
   paid?: number;

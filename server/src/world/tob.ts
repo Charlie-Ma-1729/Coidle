@@ -2,8 +2,9 @@
 // 規則：shared/src/game/tob.ts（時程、溢價、資格）、ma.ts（狀態機 nextTenderState）、securities.ts（預扣、配售、結算、擠出的金額）。
 // 流程：宣告（預扣＝價×上限股數＋手續費，進託管）→ 公告期 → 收購期（股東應賣，鎖住那些股）→ 期滿：達最低股數就按比例收、
 // 否則失敗退回 → 持股 ≥ 90% 擠出剩下的少數股東。所有狀態轉移都走 nextTenderState，回 null 就是錯誤。
-// 這一版沒有：反壟斷審查（要商場層級的市占）、防禦手段（毒藥丸、白衣騎士）、延長收購期間、提高價格。
-import { BURN, SQUEEZE_OUT_PCT, TOB, TOB_ACTIVE, escrowAccount, nextTenderState, squeezeOut, tobBlocker, tobReserve, tobSettle, type Move, type TenderEvent, type TenderKind, type TenderState, type TobTerms, type TobView } from "@coidle/shared";
+// 收購方：可延長（最多 2 次）、可提價（補預扣）。目標方：毒藥丸（敵意收購時無償配股給收購方以外的股東）、
+// 白衣騎士（敵意收購進行中，另一人可以出更高價的友好收購；同一股只能應賣其中一檔）。
+import { BURN, SQUEEZE_OUT_PCT, TOB, TOB_ACTIVE, escrowAccount, nextTenderState, squeezeOut, tobBlocker, tobMaxPrice, tobReserve, tobSettle, type Move, type TenderEvent, type TenderKind, type TenderState, type TobTerms, type TobView } from "@coidle/shared";
 import type { Repo, TobOfferRow } from "../db/repo";
 import { ServiceError } from "../services/errors";
 
@@ -21,6 +22,10 @@ export interface TobHost {
   move(mallId: number, fromId: number, toId: number, shares: number): void;
   /** 應賣／擠出的賣方證券所得稅（負數＝損益通算退稅）；要在股份移轉前呼叫 */
   saleTax(mallId: number, seller: number, buyer: number, shares: number, proceeds: number): number;
+  /** 毒藥丸能不能用（不能回原因）與費用 */
+  pillQuote(mallId: number): { blocker: string | null; cost: number };
+  /** 配股並扣目標商場現金，回傳增發股數與費用；在交易內呼叫 */
+  poisonPill(mallId: number, bidder: number, by: number): { added: number; cost: number };
 }
 
 const led = (now: number, kind: "tob_escrow" | "tob_pay" | "tob_refund", note: string) => ({ kind, note, at: now });
@@ -83,11 +88,28 @@ export class TobService {
     this.host.move(o.mall_id, seller, o.bidder, shares);
   }
 
+  /** 這個人還能放進這一檔的股數：持股 − 掛賣 − 已應賣到別檔的 */
+  private freeFor(o: TobOfferRow, uid: number): number {
+    const selling = this.repo.bookOpenOfUser(uid).filter((b) => b.mall_id === o.mall_id && b.side === "sell" && !b.owner_mall).reduce((a, b) => a + b.remaining, 0);
+    const elsewhere = this.repo.tobLocked(o.mall_id, uid) - (TOB_ACTIVE.includes(o.status as TenderState) ? this.repo.tobTenderOf(o.id, uid) : 0);
+    return Math.max(0, this.repo.sharesOf(o.mall_id, uid) - selling - elsewhere);
+  }
+
+  private pillBlocker(o: TobOfferRow): string | null {
+    if (o.kind !== "hostile" || (o.status !== "announced" && o.status !== "open")) return "只有進行中的敵意收購可以發動毒藥丸";
+    if (o.pill_at > 0) return "這檔收購已經發動過毒藥丸";
+    const last = this.repo.lastPillAt(o.mall_id);
+    if (last > 0 && this.now() < last + TOB.pillCooldownMs) return "毒藥丸剛用過，要隔 2 個遊戲日";
+    return null;
+  }
+
   private view(o: TobOfferRow, userId?: number): TobView {
     const tenders = this.repo.tobTenders(o.id);
     const authority = this.host.authorityOf(o.mall_id);
     const mineShares = userId === undefined ? 0 : this.repo.tobTenderOf(o.id, userId);
-    const freeFor = (uid: number) => this.repo.sharesOf(o.mall_id, uid) - this.repo.bookOpenOfUser(uid).filter((b) => b.mall_id === o.mall_id && b.side === "sell").reduce((a, b) => a + b.remaining, 0);
+    const running = o.status === "announced" || o.status === "open";
+    const max = tobMaxPrice(o.ref_price);
+    const quote = userId !== undefined && authority === userId && userId !== o.bidder && !this.pillBlocker(o) ? this.host.pillQuote(o.mall_id) : null;
     return {
       id: o.id,
       mallId: o.mall_id,
@@ -105,7 +127,12 @@ export class TobService {
       accepted: o.accepted === 1,
       isBidder: userId === o.bidder,
       canAccept: userId !== undefined && o.kind === "friendly" && o.accepted === 0 && o.status === "announced" && authority === userId,
-      ...(userId !== undefined && o.status === "open" && userId !== o.bidder ? { mine: { tendered: mineShares, free: Math.max(0, freeFor(userId)) } } : {}),
+      ...(userId !== undefined && o.status === "open" && userId !== o.bidder ? { mine: { tendered: mineShares, free: this.freeFor(o, userId) } } : {}),
+      extensions: o.extensions,
+      pilled: o.pill_at > 0,
+      ...(userId === o.bidder && o.status === "open" && o.extensions < TOB.maxExtensions ? { canExtend: true } : {}),
+      ...(userId === o.bidder && running && o.price < max ? { raiseMax: max } : {}),
+      ...(quote && !quote.blocker ? { pillCost: quote.cost } : {}),
       ...(o.status === "completed" || o.status === "failed" || o.status === "withdrawn" ? { bought: o.bought, paid: o.paid } : {}),
     };
   }
@@ -122,13 +149,17 @@ export class TobService {
     if (kind !== "friendly" && kind !== "hostile") throw new ServiceError(400, "收購種類要是友好或敵意");
     const why = this.host.equityBlocker(userId);
     if (why) throw new ServiceError(403, why);
-    if (this.repo.tobActive(mallId).length > 0) throw new ServiceError(409, "這座商場已經有一檔收購在進行");
+    // 同一座商場只能有一檔；例外是白衣騎士：只有敵意收購在進行時，別人可以出更高價的友好收購
+    const rivals = this.repo.tobActive(mallId);
+    const knight = rivals.length === 1 && rivals[0]!.kind === "hostile" && kind === "friendly" && rivals[0]!.bidder !== userId;
+    if (rivals.length > 0 && !knight) throw new ServiceError(409, "這座商場已經有一檔收購在進行");
     if (this.repo.tobActiveOfBidder(userId).length >= TOB.maxActivePerBidder) throw new ServiceError(409, "你同時只能有一檔收購在進行");
     const ref = this.host.refPrice(mallId);
     const p = Math.round(Number(price) * 100) / 100;
     const bad = tobBlocker({ kind, price: p, ref, maxShares, minShares, outstanding: this.host.outstanding(mallId), held: this.repo.sharesOf(mallId, userId) });
     if (bad) throw new ServiceError(409, bad);
     const t = this.now();
+    if (knight && !(p > rivals[0]!.price)) throw new ServiceError(409, `白衣騎士的收購價要高於敵意收購的 ${rivals[0]!.price.toLocaleString()}`);
     const terms: TobTerms = { offerId: "pending", bidder: `w:${userId}`, price: p, maxShares, minShares, kind };
     const need = tobReserve(terms).total;
     if (this.repo.walletOf(userId) < need) throw new ServiceError(402, `錢包不夠：收購要預扣 ${need.toLocaleString()}（價 × 上限股數 ＋ 手續費）`);
@@ -168,11 +199,54 @@ export class TobService {
     if (!o || o.status !== "open") throw new ServiceError(404, "這檔收購不在收購期間");
     if (o.bidder === userId) throw new ServiceError(400, "收購方不能應賣自己的收購");
     if (!Number.isInteger(shares) || shares < 0) throw new ServiceError(400, "股數要是 0 以上的整數");
-    const held = this.repo.sharesOf(o.mall_id, userId);
-    const selling = this.repo.bookOpenOfUser(userId).filter((b) => b.mall_id === o.mall_id && b.side === "sell").reduce((a, b) => a + b.remaining, 0);
-    if (shares > held - selling) throw new ServiceError(409, `可應賣的股數只有 ${Math.max(0, held - selling).toLocaleString()}（已掛賣的先取消）`);
+    const free = this.freeFor(o, userId);
+    if (shares > free) throw new ServiceError(409, `可應賣的股數只有 ${free.toLocaleString()}（已掛賣或已應賣到另一檔的先取消）`);
     this.repo.setTobTender(o.id, userId, shares);
     return this.view(o, userId);
+  }
+
+  /** 收購方延長收購期間 */
+  extend(userId: number, tobId: number): TobView {
+    const o = this.repo.tobById(tobId);
+    if (!o || o.bidder !== userId) throw new ServiceError(404, "找不到你的收購");
+    if (o.status !== "open") throw new ServiceError(409, "只有收購期間內可以延長");
+    if (o.extensions >= TOB.maxExtensions) throw new ServiceError(409, `最多只能延長 ${TOB.maxExtensions} 次`);
+    this.repo.tx(() => {
+      this.go(o, "extend");
+      this.repo.setTobTerms(o.id, { closesAt: o.closes_at + TOB.extendMs, extensions: o.extensions + 1 });
+    });
+    return this.view(this.repo.tobById(o.id)!, userId);
+  }
+
+  /** 收購方提價（只能加不能減，仍受最高溢價限制）：差額補進託管 */
+  raise(userId: number, tobId: number, price: number): TobView {
+    const o = this.repo.tobById(tobId);
+    if (!o || o.bidder !== userId) throw new ServiceError(404, "找不到你的收購");
+    if (o.status !== "announced" && o.status !== "open") throw new ServiceError(409, "這檔收購不能再改價");
+    const p = Math.round(Number(price) * 100) / 100;
+    if (!(p > o.price) || p > tobMaxPrice(o.ref_price)) throw new ServiceError(409, `新價格要高於目前的 ${o.price.toLocaleString()}、不超過 ${tobMaxPrice(o.ref_price).toLocaleString()}`);
+    const diff = tobReserve({ ...this.terms(o), price: p }).total - tobReserve(this.terms(o)).total;
+    if (this.repo.walletOf(userId) < diff) throw new ServiceError(402, `錢包不夠：提價要再預扣 ${diff.toLocaleString()}`);
+    this.repo.tx(() => {
+      if (diff > 0) this.apply(o, [{ from: `w:${userId}`, to: escrowAccount(`T${o.id}`), amount: diff, why: "tob_escrow" }]);
+      this.repo.setTobTerms(o.id, { price: p });
+    });
+    return this.view(this.repo.tobById(o.id)!, userId);
+  }
+
+  /** 目標商場管事的人發動毒藥丸；費用離開遊戲（記進這檔的 fees） */
+  pill(userId: number, tobId: number): TobView {
+    const o = this.repo.tobById(tobId);
+    if (!o) throw new ServiceError(404, "找不到這檔收購");
+    if (this.host.authorityOf(o.mall_id) !== userId || userId === o.bidder) throw new ServiceError(403, "只有目標商場管事的人可以發動毒藥丸");
+    const why = this.pillBlocker(o) ?? this.host.pillQuote(o.mall_id).blocker;
+    if (why) throw new ServiceError(409, why);
+    this.repo.tx(() => {
+      const r = this.host.poisonPill(o.mall_id, o.bidder, userId);
+      this.repo.setTob(o.id, { fees: o.fees + r.cost });
+      this.repo.setTobTerms(o.id, { pillAt: this.now() });
+    });
+    return this.view(this.repo.tobById(o.id)!, userId);
   }
 
   /** 定時呼叫：公告期滿開始收購、收購期滿結算 */

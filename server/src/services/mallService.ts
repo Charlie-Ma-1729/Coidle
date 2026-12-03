@@ -175,7 +175,7 @@ import {
   authorityMember,
   BUYBACK_DISCOUNT,
   basisFor,
-  bookSaleTax,
+  bookSaleTax, pillBonus, TOB,
   gameYearAt,
   giftTax,
   withdrawBlocker,
@@ -772,6 +772,8 @@ export class MallService {
         this.repo.basisAdd(id, buyer, shares, proceeds, this.now());
         return this.repo.settleInvTax(seller, gameYearAt(this.now(), this.serverClock), bookSaleTax(proceeds, 0, basis).gain);
       },
+      pillQuote: (id) => this.pillQuote(id),
+      poisonPill: (id, bidder, by) => this.poisonPill(id, bidder, by),
     });
     this.railLines = new RailLineService(
       repo,
@@ -1873,6 +1875,42 @@ export class MallService {
     const kind = disclosureCrossing(before, after, total);
     if (!kind) return;
     this.repo.addDisclosure({ company: `m:${mallId}`, holder: this.repo.userById(userId)?.display_name ?? "股東", pct: (after / total) * 100, kind: kind === "up" ? "cross" : "drop", at: this.now() });
+  }
+
+  private pillQuote(mallId: number): { blocker: string | null; cost: number } {
+    const cost = Math.ceil(this.book.refPrice(mallId) * this.outstanding(mallId) * TOB.pillCostRate);
+    if (this.repo.groupOfHq(mallId) !== null) return { blocker: "集團本部沒有毒藥丸", cost };
+    if (this.repo.ipoOffers("open").some((o) => o.mall_id === mallId)) return { blocker: "公開發行進行中，不能配股", cost };
+    if (this.sync(mallId).funds < cost) return { blocker: `商場現金不夠付發動費用 ¥${cost.toLocaleString()}`, cost };
+    return { blocker: null, cost };
+  }
+
+  /** 毒藥丸：收購方（以及收購方管事的公司帳戶）以外的股東每 4 股無償配 1 股。呼叫端在交易內 */
+  private poisonPill(mallId: number, bidder: number, by: number): { added: number; cost: number } {
+    const { cost } = this.pillQuote(mallId);
+    const before = this.controllerOf(mallId);
+    let added = 0;
+    for (const h of this.repo.holdingsOfMall(mallId)) {
+      const n = pillBonus(h.shares);
+      if (h.userId === bidder || n < 1) continue;
+      this.repo.basisBonus(mallId, h.userId, n);
+      this.repo.setShares(mallId, h.userId, h.shares + n);
+      added += n;
+    }
+    const key = `m:${mallId}`;
+    for (const c of this.repo.mallHoldersOf(key)) {
+      const n = pillBonus(c.shares);
+      if (this.authorityOf(c.mallId) === bidder || n < 1) continue;
+      this.repo.setMallPosition(c.mallId, key, c.shares + n, this.repo.mallPositionOf(c.mallId, key).costTotal);
+      added += n;
+    }
+    this.repo.setTotalShares(mallId, this.repo.totalSharesOf(mallId) + added);
+    this.noteControl(mallId, before);
+    this.mutate(mallId, (s) => {
+      s.funds -= cost;
+    });
+    this.logActivity(mallId, "股權", `發動毒藥丸：無償配股 ${added.toLocaleString()} 股（費用 ¥${cost.toLocaleString()}，${this.repo.userById(by)?.display_name ?? "管事者"}）`);
+    return { added, cost };
   }
 
   /** 公開收購進行中：應賣的股份鎖住；友好邀請的目標方內部人不能出脫自家股票 */
