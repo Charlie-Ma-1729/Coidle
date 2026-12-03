@@ -6,6 +6,7 @@ import {
   CORP_BOOK,
   basisFor,
   bookSaleTax,
+  gameYearAt,
   buyReserve,
   corpBookDailyBlocker,
   corpBookPriceBlocker,
@@ -18,6 +19,7 @@ import {
   matchOrder,
   priceBand,
   roundPrice,
+  limitTick,
   type BookCorpAccount,
   type BookLevel,
   type BookOrder,
@@ -209,7 +211,7 @@ export class BookService {
     const corp = asMall !== undefined && asMall !== null;
     if (corp && (!Number.isInteger(asMall) || asMall < 1)) throw new ServiceError(400, "公司資金帳戶不正確");
     const owner = corp ? asMall : null;
-    const price = roundPrice(rawPrice);
+    const price = limitTick(side, roundPrice(rawPrice));
     const why = this.host.equityBlocker(userId);
     if (why) throw new ServiceError(403, why);
     const band = priceBand(this.refPrice(mallId));
@@ -219,7 +221,7 @@ export class BookService {
     if (mine.length >= BOOK.maxOpenTotal) throw new ServiceError(429, `最多同時掛 ${BOOK.maxOpenTotal} 張單`);
     // 公開收購期間：收購方不能在二級市場買賣目標股票（內線禁止期）；用公司資金下單的管事的人也算
     if (this.repo.tobActive(mallId).some((t) => t.bidder === userId)) throw new ServiceError(403, "你正在收購這座商場，收購期間不能在二級市場買賣它的股票");
-    const open = this.repo.bookOpen(mallId);
+    const open = this.snapOpen(mallId);
     const me = { side, price, userId: corp ? -owner! : userId };
     if (crossesOwn(me, open.map(asOrder))) throw new ServiceError(409, "這張單會和你自己的掛單成交，先取消對面的單");
     let reserved = 0;
@@ -279,9 +281,9 @@ export class BookService {
    * 依掛單編號（時間）由舊到新，每張單只和比它早掛的對面單成交、成交價是先掛的那張的價格（和平常掛單的規則一樣）。
    */
   tick(): void {
+    const open0 = this.repo.listedMalls().map((id) => [id, this.snapOpen(id)] as const);
     if (!this.host.market().open) return;
-    for (const mallId of this.repo.listedMalls()) {
-      const open = this.repo.bookOpen(mallId);
+    for (const [mallId, open] of open0) {
       const bestBid = Math.max(0, ...open.filter((o) => o.side === "buy").map((o) => o.price));
       const bestAsk = Math.min(Infinity, ...open.filter((o) => o.side === "sell").map((o) => o.price));
       if (bestBid < bestAsk) continue; // 沒有交叉
@@ -296,6 +298,21 @@ export class BookService {
         // 單一商場出問題不影響其他檔；下次 tick 再試（交易整筆回滾，沒有任何資金移動）
       }
     }
+  }
+
+  /**
+   * 未成交單對齊呼値（呼値上線前掛的兩位小數價格）：買單往下、賣單往上。
+   * 預扣不動——買價只會變低，多的在完成或取消時退回。
+   */
+  private snapOpen(mallId: number): BookOrderRow[] {
+    const rows = this.repo.bookOpen(mallId);
+    for (const o of rows) {
+      const p = limitTick(o.side, o.price);
+      if (p === o.price) continue;
+      this.repo.setBookOrderPrice(o.id, p);
+      o.price = p;
+    }
+    return rows;
   }
 
   /** 這兩張單不能互相成交（關係人）：公司單不和公司的關係企業、也不和公司的關係人（成員、離開者、≥ 20% 股東）的個人單成交 */
@@ -350,12 +367,12 @@ export class BookService {
       if (sellOrd.owner_mall) this.host.corp.sellFill(sellOrd.owner_mall, target, f.shares, a.amount - a.sellFee);
       else {
         const basis = basisFor(this.repo.basisOf(target, sellerId), sellerHeld, f.shares, this.repo.lastIpoPrice(target) ?? f.price);
-        saleTax = bookSaleTax(a.amount, a.sellFee, basis).tax;
+        saleTax = this.repo.settleInvTax(sellerId, gameYearAt(this.now(), this.host.clock()), bookSaleTax(a.amount, a.sellFee, basis).gain);
         this.repo.basisReduce(target, sellerId, f.shares);
         this.repo.addCash(
           sellerId,
           a.amount - a.sellFee - saleTax,
-          led(this.now(), "book_sell", `${name} 賣出 ${f.shares.toLocaleString()} 股 @ ${f.price}（扣手續費 ${a.sellFee.toLocaleString()}${saleTax > 0 ? `、證券所得稅 ${saleTax.toLocaleString()}` : ""}）`),
+          led(this.now(), "book_sell", `${name} 賣出 ${f.shares.toLocaleString()} 股 @ ${f.price}（扣手續費 ${a.sellFee.toLocaleString()}${saleTax > 0 ? `、證券所得稅 ${saleTax.toLocaleString()}` : saleTax < 0 ? `、退稅 ${(-saleTax).toLocaleString()}` : ""}）`),
         );
       }
       if (!buyOrd.owner_mall) this.repo.basisAdd(target, buyerId, f.shares, buyerSpend, this.now());

@@ -1,3 +1,4 @@
+import { invTaxStep, type InvTaxYear } from "@coidle/shared";
 import { DEFAULT_SERVER_CLOCK, INITIAL_SHARES, normalizeNotifyPrefs, serverTickAt, type ActivityEntry, type EquityStanding, type LedgerEntry, type LedgerKind, type MemberInfo, type MemberPerm, type NotifyPrefs, type PermDomain, type PermLevel, type RoleId, type ServerClock } from "@coidle/shared";
 import type { Db } from "./db";
 
@@ -861,6 +862,21 @@ export class Repo {
   }
   updateBookOrder(id: number, remaining: number, reserved: number, status: "open" | "filled" | "cancelled"): void {
     this.db.prepare("UPDATE book_orders SET remaining = ?, reserved = ?, status = ? WHERE id = ?").run(remaining, reserved, status, id);
+  }
+  invTaxYear(userId: number, year: number): InvTaxYear {
+    const r = this.db.prepare("SELECT net, withheld FROM inv_tax_years WHERE user_id = ? AND year = ?").get(userId, year) as { net: number; withheld: number } | undefined;
+    return r ? { net: Number(r.net), withheld: Number(r.withheld) } : { net: 0, withheld: 0 };
+  }
+  /** 記一筆投資損益，回傳這筆要扣的稅（負數＝退稅）。呼叫端要在同一個交易裡收付款。 */
+  settleInvTax(userId: number, year: number, gain: number): number {
+    const r = invTaxStep(this.invTaxYear(userId, year), gain);
+    this.db
+      .prepare("INSERT INTO inv_tax_years (user_id, year, net, withheld) VALUES (?, ?, ?, ?) ON CONFLICT (user_id, year) DO UPDATE SET net = excluded.net, withheld = excluded.withheld")
+      .run(userId, year, r.next.net, r.next.withheld);
+    return r.tax;
+  }
+  setBookOrderPrice(id: number, price: number): void {
+    this.db.prepare("UPDATE book_orders SET price = ? WHERE id = ?").run(price, id);
   }
   addBookTrade(t: { mallId: number; price: number; shares: number; buyer: number; seller: number; fees: number; at: number; buyerMall?: number | null; sellerMall?: number | null; tax?: number }): void {
     // fees＝離開遊戲的總額（手續費＋證券所得稅，守恆測試用）；tax 另存只給畫面顯示

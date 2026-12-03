@@ -205,10 +205,12 @@ describe("trading", () => {
     const q = sellQuote(price, 100, { shares: 100, costTotal: price * 100 - 50_000 });
     expect(r.gain).toBe(q.gain);
     expect(q.gain).toBeGreaterThan(40_000);
-    expect(r.tax).toBe(Math.floor(q.gain * MARKET_TAX_RATE));
-    expect(a.repo.walletOf(u.id) - before).toBe(q.net);
+    // 同一年度通算（含剛發的配息），進位最多差 1 圓
+    expect(Math.abs(r.tax - Math.floor(q.gain * MARKET_TAX_RATE))).toBeLessThanOrEqual(1);
+    const net = q.net + q.tax - r.tax;
+    expect(a.repo.walletOf(u.id) - before).toBe(net);
     const [entry] = a.repo.ledgerOfUser(u.id, 5);
-    expect(entry).toMatchObject({ kind: "stock_sell", amount: q.net, balanceAfter: a.repo.walletOf(u.id) });
+    expect(entry).toMatchObject({ kind: "stock_sell", amount: net, balanceAfter: a.repo.walletOf(u.id) });
   });
 
   it("refuses bad orders with the right status", async () => {

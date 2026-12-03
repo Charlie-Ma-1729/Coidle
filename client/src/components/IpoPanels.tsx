@@ -1,5 +1,5 @@
 // 玩家商場 IPO（一級市場）的畫面：發行方（管事的人）開檔與取消、投資人認購與撤回。規則見 shared/src/game/ipo.ts、docs/group-ma.md。
-import { BOOK, CORP_BOOK, IPO, buyReserve, corporateCost, ipoDilutionFactor, ipoMaxOffered, type BookSide, type BookView, type IpoOfferView, type MarketHistory, type MarketRange, type TobView, premiumRange, TOB } from "@coidle/shared";
+import { BOOK, CORP_BOOK, IPO, buyReserve, corporateCost, ipoDilutionFactor, ipoMaxOffered, type BookSide, type BookView, type IpoOfferView, type MarketHistory, type MarketRange, type TobView, premiumRange, TOB, tickOf } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api";
 import { Btn, Chip } from "./ui";
@@ -230,7 +230,7 @@ export function BookMarketSection(props: { reload?: () => Promise<unknown> }) {
                 <span class="grow">
                   <b>{b.mallName}</b> <span class="st-tag">{b.tier}</span> {b.mainBusiness && <span class="st-tag">主力：{b.mainBusiness}</span>}
                   <small>
-                    參考價 {price(b.ref)}{b.last !== null ? `（最近成交 ${price(b.last)}，${b.change >= 0 ? "+" : ""}${b.change}%）` : "（IPO 發行價）"}・限價區間 {price(b.bandMin)}–{price(b.bandMax)}・24 小時成交 {b.volume.toLocaleString()} 股
+                    參考價 {price(b.ref)}{b.last !== null ? `（最近成交 ${price(b.last)}，${b.change >= 0 ? "+" : ""}${b.change}%）` : "（IPO 發行價）"}・限價區間 {price(b.bandMin)}–{price(b.bandMax)}・呼値 {price(tickOf(b.ref))}・24 小時成交 {b.volume.toLocaleString()} 股
                   </small>
                   <small>
                     買盤 {b.bids.length ? b.bids.slice(0, 3).map((l) => `${price(l.price)}×${l.shares.toLocaleString()}`).join("　") : "—"}　賣盤 {b.asks.length ? b.asks.slice(0, 3).map((l) => `${price(l.price)}×${l.shares.toLocaleString()}`).join("　") : "—"}
@@ -259,7 +259,7 @@ export function BookMarketSection(props: { reload?: () => Promise<unknown> }) {
                   <option value="sell">賣</option>
                 </select>
                 <input type="number" min={1} step={1} placeholder="股數" style={{ width: "90px" }} value={f.shares} onInput={(e) => set({ shares: (e.target as HTMLInputElement).value })} />
-                <input type="number" min={0.01} step={0.01} placeholder="限價" style={{ width: "110px" }} value={f.price} onInput={(e) => set({ price: (e.target as HTMLInputElement).value })} />
+                <input type="number" min={b.bandMin} step={tickOf(b.ref)} placeholder="限價" style={{ width: "110px" }} value={f.price} onInput={(e) => set({ price: (e.target as HTMLInputElement).value })} />
                 <span class="small dim">{need > 0 ? `預扣 ${moneyShort(need)}${acct ? "（公司現金）" : ""}` : ""}</span>
                 <Btn small disabled={busy || n < 1 || !(p > 0) || (!!acct && f.side === "buy" && !!acct.blocked)} onClick={() => run(() => api.bookPlace(b.mallId, f.side, n, p, f.acct), b.marketOpen ? "已掛單" : "已掛單（休市中，開盤後才會成交）")}>
                   掛單

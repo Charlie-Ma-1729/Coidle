@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { BOOK, IPO, WORLD_EPOCH_MS, fillAmounts, marketStatus, matchOrder, priceBand, buyReserve, crossesOwn, type BookOrder, type MallState } from "@coidle/shared";
+import { BOOK, IPO, WORLD_EPOCH_MS, fillAmounts, marketStatus, matchOrder, priceBand, buyReserve, crossesOwn, roundTick, tickOf, floorTick, type BookOrder, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -79,7 +79,7 @@ async function setup() {
     }
     return sum;
   };
-  return { a, issuer, inv, target, total, ref: a.service.book.refPrice(target) };
+  return { a, issuer, inv, target, total, ref: roundTick(a.service.book.refPrice(target)) };
 }
 
 describe("撮合規則（純函式）", () => {
@@ -127,7 +127,7 @@ describe("二級市場（含錢包與持股）", () => {
     expect(ref).toBeGreaterThan(0);
     const before = total();
     const [bob, carol] = inv;
-    const price = Math.round(ref * 100) / 100;
+    const price = roundTick(ref);
     a.service.book.place(bob!.id, target, "sell", 40, price);
     expect(total()).toBe(before);
     const wBob = a.repo.walletOf(bob!.id);
@@ -148,8 +148,8 @@ describe("二級市場（含錢包與持股）", () => {
     const { a, inv, target, total, ref } = await setup();
     const before = total();
     const [bob, carol, dave] = inv;
-    const ask = Math.round(ref * 1.02 * 100) / 100;
-    const bidHigh = Math.round(ref * 1.08 * 100) / 100;
+    const ask = roundTick(ref * 1.02);
+    const bidHigh = roundTick(ref * 1.08);
     a.service.book.place(bob!.id, target, "sell", 30, ask);
     a.service.book.place(dave!.id, target, "buy", 50, bidHigh); // 先吃 30，剩 20 掛著
     expect(a.repo.sharesOf(target, dave!.id)).toBe(130);
@@ -173,7 +173,7 @@ describe("二級市場（含錢包與持股）", () => {
     clock.t = close + 60_000; // 收盤後
     expect(marketStatus(clock.t).open).toBe(false);
     a.service.book.place(bob!.id, target, "sell", 40, ref);
-    const v = a.service.book.place(carol!.id, target, "buy", 40, ref + 1); // 價格交叉，但休市不成交
+    const v = a.service.book.place(carol!.id, target, "buy", 40, ref + tickOf(ref)); // 價格交叉，但休市不成交
     expect(v.marketOpen).toBe(false);
     expect(v.tier).toBe("グロース");
     expect(a.repo.sharesOf(target, bob!.id)).toBe(100);
@@ -197,7 +197,7 @@ describe("二級市場（含錢包與持股）", () => {
     a.service.book.place(carol!.id, target, "buy", 10, ref); // 今天成交一筆
     clock.t = marketStatus(marketStatus(clock.t).nextOpenAt + 60_000).open ? marketStatus(clock.t).nextOpenAt + 60_000 : clock.t;
     const band = priceBand(a.service.book.refPrice(target));
-    expect(band.max).toBeCloseTo(a.service.book.refPrice(target) * 1.15, 1);
+    expect(band.max).toBe(floorTick(a.service.book.refPrice(target) * 1.15));
     expect(BOOK.bandPct).toBe(0.15);
   });
 
@@ -206,15 +206,15 @@ describe("二級市場（含錢包與持股）", () => {
     const [bob, carol] = inv;
     a.service.book.place(bob!.id, target, "sell", 10, ref);
     a.service.book.place(carol!.id, target, "buy", 10, ref);
-    a.service.book.place(bob!.id, target, "sell", 10, ref + 1);
-    a.service.book.place(carol!.id, target, "buy", 10, ref + 1);
+    a.service.book.place(bob!.id, target, "sell", 10, ref + tickOf(ref));
+    a.service.book.place(carol!.id, target, "buy", 10, ref + tickOf(ref));
     const d1 = a.service.book.history(target, "1d");
     expect(d1.kind).toBe("intraday");
-    expect(d1.points.map((p) => p.price)).toEqual([ref, ref + 1]);
+    expect(d1.points.map((p) => p.price)).toEqual([ref, ref + tickOf(ref)]);
     const m1 = a.service.book.history(target, "1m");
     expect(m1.kind).toBe("daily");
     expect(m1.points).toHaveLength(1);
-    expect(m1.points[0]).toMatchObject({ open: ref, high: ref + 1, low: ref, price: ref + 1 });
+    expect(m1.points[0]).toMatchObject({ open: ref, high: ref + tickOf(ref), low: ref, price: ref + tickOf(ref) });
     expect(() => a.service.book.history(99999, "1d")).toThrow(/還沒有上市/);
   });
 
@@ -223,7 +223,7 @@ describe("二級市場（含錢包與持股）", () => {
     const [bob, carol] = inv;
     const band = priceBand(ref);
     expect(() => a.service.book.place(bob!.id, 99999, "buy", 1, ref)).toThrow();
-    expect(() => a.service.book.place(bob!.id, target, "buy", 1, band.max + 1)).toThrow(/參考價/);
+    expect(() => a.service.book.place(bob!.id, target, "buy", 1, band.max + tickOf(band.max))).toThrow(/參考價/);
     expect(() => a.service.book.place(bob!.id, target, "sell", 101, ref)).toThrow(/可賣的股數/);
     a.service.book.place(bob!.id, target, "sell", 60, ref);
     expect(() => a.service.book.place(bob!.id, target, "sell", 41, ref)).toThrow(/可賣的股數/); // 已掛賣 60，只剩 40

@@ -162,6 +162,20 @@ export class PriceEngine {
 /** 手續費（無條件進位到整數元） */
 export const marketFee = (amount: number): number => Math.ceil(amount * MARKET_FEE_RATE);
 
+// ───────── 損益通算：同一遊戲年度內，個人的投資損益（賣股、配息）相抵；仿日本「源泉徴収あり特定口座」當下多退少補 ─────────
+export interface InvTaxYear {
+  /** 今年累計的投資損益（獲利＋配息−虧損） */
+  net: number;
+  /** 今年已扣（淨）的稅 */
+  withheld: number;
+}
+/** 記一筆損益：回傳這筆要扣的稅（負數＝退稅，最多退回今年已扣的）與新的累計。虧損不跨年。 */
+export function invTaxStep(prev: InvTaxYear, gain: number): { tax: number; next: InvTaxYear } {
+  const net = prev.net + gain;
+  const due = net > 0 ? Math.floor(net * MARKET_TAX_RATE) : 0;
+  return { tax: due - prev.withheld, next: { net, withheld: due } };
+}
+
 export interface BuyQuote {
   cost: number;
   fee: number;
@@ -334,6 +348,8 @@ export interface PortfolioView {
   /** 成本合計 */
   cost: number;
   pnl: number;
+  /** 今年度（遊戲曆年）的投資損益與已扣稅 */
+  taxYear?: InvTaxYear & { year: number };
 }
 
 export interface TradeResult {

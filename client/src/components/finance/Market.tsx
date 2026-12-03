@@ -9,6 +9,7 @@ import {
   corporateCap,
   localGameMs,
   sellQuote,
+  invTaxStep,
   stockGroupOf,
   ymdOfDay,
   type CorporateAccount,
@@ -183,6 +184,7 @@ export function Market(props: { onChanged: () => Promise<unknown> | unknown }) {
       {sum && sum.trades > 0 && (
         <p class="st-hint">
           已實現損益 <b class={tone(sum.realized)}>{moneySigned(sum.realized)}</b>・配息（稅後）{moneySigned(sum.dividends)}・手續費 {money(sum.fees)}・證券所得稅 {money(sum.tax)}
+          {pf.taxYear && `・今年投資損益 ${moneySigned(pf.taxYear.net)}（已扣稅 ${money(pf.taxYear.withheld)}，同一年盈虧相抵）`}
         </p>
       )}
 
@@ -435,6 +437,8 @@ function Detail(props: { initialAcct?: number | null; row: MarketRow; view: Mark
   );
   const bq = valid ? buyQuote(row.price, shares) : null;
   const sq = valid && pos ? sellQuote(row.price, Math.min(shares, held), { shares: held, costTotal: pos.costTotal }) : null;
+  // 損益通算後這筆實際要扣（或退）的稅
+  const sellTax = sq ? (pf.taxYear ? invTaxStep(pf.taxYear, sq.gain).tax : sq.tax) : 0;
   const buyProblem = !valid ? "" : shares > maxBuy ? "超過目前能買的上限（錢包、今天的額度或持股上限）" : "";
   const sellProblem = !valid ? "" : shares > held ? `你只有 ${held.toLocaleString()} 股` : "";
   const pending = view.orders.filter((o) => o.status === "open" && o.key === row.key && o.side === "sell").reduce((a, o) => a + o.shares, 0);
@@ -615,9 +619,9 @@ function Detail(props: { initialAcct?: number | null; row: MarketRow; view: Mark
             {sq && held > 0 && (
               <div class="st-li">
                 <span class="grow">
-                  {open ? "賣出" : "預約賣出"} {Math.min(shares, held).toLocaleString()} 股：進錢包 <b>{money(sq.net)}</b>
+                  {open ? "賣出" : "預約賣出"} {Math.min(shares, held).toLocaleString()} 股：進錢包 <b>{money(sq.net + sq.tax - sellTax)}</b>
                   <small>
-                    {sq.gain >= 0 ? `獲利 ${money(sq.gain)}，稅 ${money(sq.tax)}` : `虧損 ${money(-sq.gain)}（不退稅）`}・手續費 {money(sq.fee)}
+                    {sq.gain >= 0 ? `獲利 ${money(sq.gain)}` : `虧損 ${money(-sq.gain)}`}・{sellTax >= 0 ? `稅 ${money(sellTax)}` : `退稅 ${money(-sellTax)}`}・手續費 {money(sq.fee)}
                     {sellProblem ? `・${sellProblem}` : ""}
                   </small>
                 </span>

@@ -368,7 +368,7 @@ NPC 股東是否應賣：由 `hash(seed, offerId, holderId)` 與溢價決定的*
 規則在 `shared/src/game/shareholder.ts`（純函式，測試 `shareholder.test.ts`）；議案服務 `server/src/world/resolutions.ts`；成本／撤資／贈與／清算在 `MallService`；整合與守恆測試 `server/src/shareholder.test.ts`；畫面 `client/src/components/ShareholderMeeting.tsx`（股市頁玩家集團每檔下方的「股東會」按鈕，以及集團首頁的「🗳️ 股東會」卡）。
 
 ### 11.1 6.3 證券所得稅（玩家集團股票）
-- **二級市場賣出**：個人賣家的已實現獲利（成交金額 − 賣方手續費 − 成本）課 **20.315%**（`MARKET_TAX_RATE`，和 40 檔股市同稅率；虧損不退稅、不相抵）。稅離開遊戲，記在 `book_trades.fees`（守恆測試 `total + fees = before` 不用改）並另存 `book_trades.tax` 給畫面。
+- **二級市場賣出**：個人賣家的已實現獲利（成交金額 − 賣方手續費 − 成本）課 **20.315%**（`MARKET_TAX_RATE`，和 40 檔股市同稅率；虧損不退稅、不相抵）。（2026-12-03 起：虧損與同一年的投資獲利、配息相抵，見 `stock-market.md`。）稅離開遊戲，記在 `book_trades.fees`（守恆測試 `total + fees = before` 不用改）並另存 `book_trades.tax` 給畫面。
 - **成本**（表 `holding_basis`）：IPO 認購與二級市場買進記錄「股數、成本（含手續費）、最近取得時間」，賣出時用平均成本；**沒有紀錄的股份（創辦、注資、舊持股）用最近一次發行價當成本**（みなし取得費），所以創辦人以發行價賣不課稅、不會被當成全額獲利。
 - **公司賣出**不在這裡課：損益併入當天 `today.invest`、年度決算課法人稅（§10.4）。
 - **股東間議價成交**（`respondOffer`）：已上市的集團同樣課，沒上市的商場維持原樣不課。

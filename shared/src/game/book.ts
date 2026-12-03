@@ -2,6 +2,7 @@
 // 沒有造市者、沒有系統出錢——每一筆成交都是一位玩家付、另一位玩家收（兩邊各付 0.5% 手續費，離開遊戲），所以全服資金只會因手續費變少。
 // 這裡只有純規則：撮合與結算金額；錢包、持股與資料表在 server/src/world/book.ts。
 import { CORPORATE_FEE_RATE } from "./ma";
+import { ceilTick, floorTick } from "./tickSize";
 
 export const BOOK = {
   /** 限價相對參考價（前一交易日收盤；當天還沒開盤就用最近成交價；都沒有用最近一次 IPO 發行價）最多偏離多少，和 40 檔的制限值幅（PRICE_LIMIT）一致 */
@@ -19,7 +20,7 @@ export interface BookOrder {
   id: number;
   userId: number;
   side: BookSide;
-  /** 限價（每股，兩位小數） */
+  /** 限價（每股，落在呼値上；舊單在撮合前就近調整） */
   price: number;
   remaining: number;
 }
@@ -35,9 +36,13 @@ export interface BookFill {
 /** 價格取兩位小數（避免浮點尾數累積） */
 export const roundPrice = (p: number): number => Math.round(p * 100) / 100;
 
-/** 限價允許的區間 */
+/** 限價進到呼値：買單往下、賣單往上，不會比下單的人指定的價格差 */
+export const limitTick = (side: BookSide, p: number): number => (side === "buy" ? floorTick(p) : ceilTick(p));
+
+/** 限價允許的區間（兩端都落在呼値上） */
 export function priceBand(ref: number): { min: number; max: number } {
-  return { min: roundPrice(Math.max(0.01, ref * (1 - BOOK.bandPct))), max: roundPrice(ref * (1 + BOOK.bandPct)) };
+  const min = ceilTick(ref * (1 - BOOK.bandPct));
+  return { min, max: Math.max(min, floorTick(ref * (1 + BOOK.bandPct))) };
 }
 
 /** 一筆成交雙方的金額：股款（進位）、買方手續費、賣方手續費（各自進位、離開遊戲） */

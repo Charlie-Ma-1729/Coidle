@@ -9,6 +9,10 @@ import {
   MARKET_FEE_RATE,
   MARKET_HOLD_CAP,
   MARKET_MIN_PRICE,
+  ceilTick,
+  floorTick,
+  gameYearAt,
+  roundTick,
   MARKET_TAX_RATE,
   PRICE_LIMIT,
   PriceEngine,
@@ -208,7 +212,7 @@ export class MarketService {
     const t = b.n + j;
     if (t < 0) return [];
     const f = Math.exp((b.adj.get(key) ?? 0) * ((t + 1) / b.n));
-    return b.engine.intradaySeries(key, t).map((s) => ({ at: s.at, price: Math.max(MARKET_MIN_PRICE, Math.round(s.price * f)) }));
+    return b.engine.intradaySeries(key, t).map((s) => ({ at: s.at, price: Math.max(MARKET_MIN_PRICE, roundTick(s.price * f)) }));
   }
 
   /** 第 j 個交易日的收盤（j 為負＝往回推算的日子）；超出範圍回傳 null */
@@ -218,7 +222,7 @@ export class MarketService {
     const t = b.n + j;
     if (t < 0) return null;
     const c = b.engine.candle(key, t);
-    return c ? Math.max(MARKET_MIN_PRICE, Math.round(c.close * Math.exp((b.adj.get(key) ?? 0) * ((t + 1) / b.n)))) : null;
+    return c ? Math.max(MARKET_MIN_PRICE, roundTick(c.close * Math.exp((b.adj.get(key) ?? 0) * ((t + 1) / b.n)))) : null;
   }
 
   private dayOfJ(j: number): number {
@@ -466,8 +470,8 @@ export class MarketService {
         open,
         high,
         low,
-        limitUp: Math.floor(prevClose * (1 + PRICE_LIMIT)),
-        limitDown: Math.max(MARKET_MIN_PRICE, Math.ceil(prevClose * (1 - PRICE_LIMIT))),
+        limitUp: floorTick(prevClose * (1 + PRICE_LIMIT)),
+        limitDown: Math.max(MARKET_MIN_PRICE, ceilTick(prevClose * (1 - PRICE_LIMIT))),
         cap: q.price * g.shares,
         divYield: g.divYield,
         spark,
@@ -597,7 +601,8 @@ export class MarketService {
     });
     const value = positions.reduce((a, p) => a + p.value, 0);
     const cost = positions.reduce((a, p) => a + p.costTotal, 0);
-    return { positions, value, cost, pnl: value - cost };
+    const year = gameYearAt(this.now(), this.clock());
+    return { positions, value, cost, pnl: value - cost, taxYear: { year, ...this.repo.invTaxYear(userId, year) } };
   }
 
   // ───────── 買賣 ─────────
@@ -652,16 +657,21 @@ export class MarketService {
     if (pos.shares < shares) throw new ServiceError(409, pos.shares > 0 ? `你只有 ${pos.shares.toLocaleString()} 股` : "你沒有這檔股票");
     const q = sellQuote(price, shares, pos);
     const name = stockGroupOf(key)!.name;
+    let tax = 0;
+    let cash = 0;
     this.repo.tx(() => {
-      this.repo.addCash(userId, q.net, {
+      // 損益通算：虧損先抵今年的獲利與配息，已扣的稅當下退回
+      tax = this.repo.settleInvTax(userId, gameYearAt(at, this.clock()), q.gain);
+      cash = q.net + q.tax - tax;
+      this.repo.addCash(userId, cash, {
         kind: "stock_sell",
-        note: `${name} ${shares.toLocaleString()} 股 @ ${price.toLocaleString()}（手續費 ${q.fee.toLocaleString()}，${q.gain >= 0 ? `獲利 ${q.gain.toLocaleString()}，稅 ${q.tax.toLocaleString()}` : `虧損 ${(-q.gain).toLocaleString()}`}）`,
+        note: `${name} ${shares.toLocaleString()} 股 @ ${price.toLocaleString()}（手續費 ${q.fee.toLocaleString()}，${q.gain >= 0 ? `獲利 ${q.gain.toLocaleString()}` : `虧損 ${(-q.gain).toLocaleString()}`}${tax > 0 ? `，稅 ${tax.toLocaleString()}` : tax < 0 ? `，退稅 ${(-tax).toLocaleString()}` : ""}）`,
         at,
       });
       this.repo.setPosition(userId, key, pos.shares - shares, pos.costTotal - q.costBasis);
-      this.repo.addStockTrade({ userId, company: key, side: "sell", shares, price, fee: q.fee, tax: q.tax, day, at, gain: q.gain });
+      this.repo.addStockTrade({ userId, company: key, side: "sell", shares, price, fee: q.fee, tax, day, at, gain: q.gain });
     });
-    return { key, side: "sell", shares, price, fee: q.fee, tax: q.tax, cash: q.net, gain: q.gain };
+    return { key, side: "sell", shares, price, fee: q.fee, tax, cash, gain: q.gain };
   }
 
   buy(userId: number, key: string, sharesIn: unknown): TradeResult {
@@ -762,7 +772,7 @@ export class MarketService {
           let tax = 0;
           for (const h of holders) {
             const amount = h.shares * per;
-            const t = Math.floor(amount * MARKET_TAX_RATE);
+            const t = this.repo.settleInvTax(h.userId, gameYearAt(at, sc), amount);
             gross += amount;
             tax += t;
             this.repo.addCash(h.userId, amount - t, { kind: "stock_dividend", note: `${g.name} 配息 ${per.toLocaleString()}／股 × ${h.shares.toLocaleString()} 股（稅 ${t.toLocaleString()}）`, at });

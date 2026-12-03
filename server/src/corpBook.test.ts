@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CORP_BOOK, IPO, WORLD_EPOCH_MS, fillAmounts, marketStatus, type MallState } from "@coidle/shared";
+import { CORP_BOOK, IPO, WORLD_EPOCH_MS, ceilTick, fillAmounts, floorTick, marketStatus, roundTick, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -62,7 +62,9 @@ async function setup() {
   for (const u of inv) a.service.ipo.order(u.id, offer.id, 100);
   a.service.ipo.settle(a.repo.ipoOfferById(offer.id)!);
   const mallIds = [target, ...others];
-  const fair = () => (a.service as unknown as { fairOf(id: number): { price: number; outstanding: number } }).fairOf(target);
+  const rawFair = () => (a.service as unknown as { fairOf(id: number): { price: number; outstanding: number } }).fairOf(target);
+  /** 公允價就近對齊呼値（限價單的價格要落在呼値上） */
+  const fair = () => ({ ...rawFair(), price: roundTick(rawFair().price) });
   /** 全服總資金：錢包＋商場現金（含集團庫）＋買單預扣（個人與公司）＋已離開遊戲的手續費 */
   const total = () => {
     let sum = a.repo.bookReservedTotal() + a.repo.bookFeesTotal() + a.repo.ipoOfferById(offer.id)!.fees;
@@ -74,7 +76,7 @@ async function setup() {
     return sum;
   };
   const funds = (id: number) => a.service.sync(id).funds;
-  return { a, issuer, inv, target, bobMall, others, made, total, fair, funds };
+  return { a, issuer, inv, target, bobMall, others, made, total, fair, rawFair, funds };
 }
 
 const outstandingOf = (a: App, id: number) => a.repo.totalSharesOf(id) - a.repo.treasuryOf(id);
@@ -114,8 +116,8 @@ describe("公司資金買賣玩家集團", () => {
     // 不是這座商場管事的人
     expect(() => a.service.book.place(carol!.id, target, "buy", 1, fp, bobMall)).toThrow();
     // 價格超出公允價帶（買單太高、賣單太低）
-    a.service.book.place(carol!.id, target, "sell", 5, Math.round(fp * 1.1 * 100) / 100);
-    expect(() => a.service.book.place(bob!.id, target, "buy", 1, Math.round(fp * 1.06 * 100) / 100, bobMall)).toThrow(/公允價/);
+    a.service.book.place(carol!.id, target, "sell", 5, roundTick(fp * 1.1));
+    expect(() => a.service.book.place(bob!.id, target, "buy", 1, ceilTick(fp * 1.06), bobMall)).toThrow(/公允價/);
     // 每日額度：公司現金 5 億的 2% ＝ 1000 萬；買 300 股 × 約 3.8 萬 ＞ 1000 萬
     expect(() => a.service.book.place(bob!.id, target, "buy", 300, fp, bobMall)).toThrow(/每個遊戲日/);
     // 10% 上限：流通股約 1 萬股 → 最多約 1000 股（額度先擋，改成直接用 corporateCap 的訊息驗：把現金調到 1000 億讓額度不是瓶頸）
@@ -156,7 +158,7 @@ describe("公司資金買賣玩家集團", () => {
     const before = total();
     const f0 = funds(bobMall);
     // 低價掛買不成交 → 預扣
-    const low = Math.round(fp * 0.9 * 100) / 100;
+    const low = roundTick(fp * 0.9);
     const v = a.service.book.place(bob!.id, target, "buy", 10, low, bobMall);
     const mine = v.mine!.find((o) => o.ownerMall === bobMall)!;
     expect(f0 - funds(bobMall)).toBeGreaterThan(0);
@@ -198,18 +200,18 @@ describe("公司資金買賣玩家集團", () => {
   });
 
   it("保守估值：持股市價用成交價與公允價較低者，拉抬成交價不會墊高公司估值", async () => {
-    const { a, inv, target, bobMall, fair } = await setup();
+    const { a, inv, target, bobMall, fair, rawFair } = await setup();
     const [bob, carol] = inv;
     const fp = fair().price;
     // 公司以公允價買 50 股；之後把最近成交價拉到 +12%（個人之間成交）
     a.service.book.place(carol!.id, target, "sell", 50, fp);
     a.service.book.place(bob!.id, target, "buy", 50, fp, bobMall);
-    const hi = Math.round(fp * 1.12 * 100) / 100;
+    const hi = roundTick(fp * 1.12);
     a.service.book.place(carol!.id, target, "sell", 5, hi);
     a.service.book.place(inv[2]!.id, target, "buy", 5, hi);
     expect(a.repo.lastBookPrice(target)).toBe(hi);
     const mark = (a.service as unknown as { groupMarkPrice(id: number): number }).groupMarkPrice(target);
-    expect(mark).toBeLessThanOrEqual(fp + 0.01);
+    expect(mark).toBeLessThanOrEqual(rawFair().price + 0.01);
     expect(CORP_BOOK.fairBandPct).toBe(0.05);
     expect(a.service.sync(bobMall).holdMark ?? 0).toBeGreaterThan(0);
   });
@@ -217,11 +219,11 @@ describe("公司資金買賣玩家集團", () => {
 
 describe("串通抽錢的最壞情境", () => {
   it("夥伴賣給公司再買回：每一輪只漏約 9% 名目金額、每日額度擋在 2% 現金、總資金仍守恆，比走股利慢得多", async () => {
-    const { a, inv, target, bobMall, total, fair, funds } = await setup();
+    const { a, inv, target, bobMall, total, fair, rawFair, funds } = await setup();
     const [bob, carol] = inv;
     const fp = fair().price;
-    const buyPx = Math.floor(fp * 1.05 * 100) / 100; // 公司買單的最高限價
-    const sellPx = Math.ceil(fp * 0.95 * 100) / 100; // 公司賣單的最低限價
+    const buyPx = floorTick(rawFair().price * 1.05); // 公司買單的最高限價
+    const sellPx = ceilTick(rawFair().price * 0.95); // 公司賣單的最低限價
     const n = 100;
     const before = total();
     const f0 = funds(bobMall);

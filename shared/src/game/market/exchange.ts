@@ -98,6 +98,9 @@ export function localGameMs(realMs: number, clock: ServerClock = DEFAULT_SERVER_
   return clock.anchorTick * TICK_MS + (realMs - clock.anchorRealMs) * TIME_SCALE + OFFSET_MS;
 }
 
+/** 真實時間 → 遊戲曆年（投資損益通算的年度） */
+export const gameYearAt = (realMs: number, clock: ServerClock = DEFAULT_SERVER_CLOCK): number => new Date(localGameMs(realMs, clock)).getUTCFullYear();
+
 /** 遊戲本地毫秒 → 真實時間 */
 export function realMsOfLocal(localMs: number, clock: ServerClock = DEFAULT_SERVER_CLOCK): number {
   return clock.anchorRealMs + (localMs - OFFSET_MS - clock.anchorTick * TICK_MS) / TIME_SCALE;

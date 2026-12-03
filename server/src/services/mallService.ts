@@ -176,6 +176,7 @@ import {
   BUYBACK_DISCOUNT,
   basisFor,
   bookSaleTax,
+  gameYearAt,
   giftTax,
   withdrawBlocker,
   withdrawDiscount,
@@ -1915,12 +1916,13 @@ export class MallService {
     const issuePx = this.repo.lastIpoPrice(mallId);
     let saleTax = 0;
     if (issuePx !== null) {
-      saleTax = bookSaleTax(o.price, 0, basisFor(this.repo.basisOf(mallId, o.from_id), this.repo.sharesOf(mallId, o.from_id), o.shares, issuePx)).tax;
+      const gain = bookSaleTax(o.price, 0, basisFor(this.repo.basisOf(mallId, o.from_id), this.repo.sharesOf(mallId, o.from_id), o.shares, issuePx)).gain;
+      saleTax = this.repo.settleInvTax(o.from_id, gameYearAt(this.now(), this.serverClock), gain);
       this.repo.basisReduce(mallId, o.from_id, o.shares);
       this.repo.basisAdd(mallId, userId, o.shares, o.price, this.now());
     }
     this.repo.addCash(userId, -o.price, this.ledger("share_buy", `${mallName} ${o.shares.toLocaleString()} 股`));
-    this.repo.addCash(o.from_id, o.price - saleTax, this.ledger("share_sale", `${mallName} ${o.shares.toLocaleString()} 股${saleTax > 0 ? `（證券所得稅 ${saleTax.toLocaleString()}）` : ""}`));
+    this.repo.addCash(o.from_id, o.price - saleTax, this.ledger("share_sale", `${mallName} ${o.shares.toLocaleString()} 股${saleTax > 0 ? `（證券所得稅 ${saleTax.toLocaleString()}）` : saleTax < 0 ? `（退稅 ${(-saleTax).toLocaleString()}）` : ""}`));
     this.moveShares(mallId, o.from_id, userId, o.shares, total);
     this.repo.deleteOffer(offerId);
     const seller = this.repo.userById(o.from_id)?.display_name ?? "股東";

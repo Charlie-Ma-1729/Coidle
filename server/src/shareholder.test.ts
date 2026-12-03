@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { IPO, WITHDRAW, WORLD_EPOCH_MS, MARKET_TAX_RATE, fillAmounts, marketStatus, type MallState } from "@coidle/shared";
+import { IPO, WITHDRAW, WORLD_EPOCH_MS, MARKET_TAX_RATE, fillAmounts, floorTick, roundTick, marketStatus, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -81,7 +81,7 @@ describe("6.3 玩家集團二級市場的證券所得稅", () => {
     const walletBob = a.repo.walletOf(bob!.id);
     const walletCarol = a.repo.walletOf(carol!.id);
     const ref = a.service.book.refPrice(target);
-    const px = Math.round(ref * 1.1 * 100) / 100;
+    const px = roundTick(ref * 1.1);
     a.service.book.place(bob!.id, target, "sell", 50, px);
     a.service.book.place(carol!.id, target, "buy", 50, px);
     const { amount, sellFee } = fillAmounts(px, 50);
@@ -99,13 +99,13 @@ describe("6.3 玩家集團二級市場的證券所得稅", () => {
     expect(a.repo.basisOf(target, bob!.id)!.shares).toBe(50);
   });
 
-  it("虧損不退稅", async () => {
+  it("今年沒有可抵的獲利時，虧損不退稅", async () => {
     const { a, inv, target, total } = await setup();
     const [bob, carol] = inv;
     const before = total();
     const walletBob = a.repo.walletOf(bob!.id);
     const ref = a.service.book.refPrice(target);
-    const px = Math.round(ref * 0.9 * 100) / 100;
+    const px = roundTick(ref * 0.9);
     a.service.book.place(bob!.id, target, "sell", 20, px);
     a.service.book.place(carol!.id, target, "buy", 20, px);
     const { amount, sellFee } = fillAmounts(px, 20);
@@ -113,11 +113,31 @@ describe("6.3 玩家集團二級市場的證券所得稅", () => {
     expect(total()).toBe(before);
   });
 
+  it("同一年先賺後賠：退回已扣的稅，總資金仍守恆（稅記在 book_trades.fees，退稅是負數）", async () => {
+    const { a, inv, target, total } = await setup();
+    const [bob, carol] = inv;
+    const before = total();
+    const ref = a.service.book.refPrice(target);
+    const sell = (px: number, n: number) => {
+      const w = a.repo.walletOf(bob!.id);
+      a.service.book.place(bob!.id, target, "sell", n, px);
+      a.service.book.place(carol!.id, target, "buy", n, px);
+      const { amount, sellFee } = fillAmounts(px, n);
+      return a.repo.walletOf(bob!.id) - w - (amount - sellFee); // 負＝扣稅、正＝退稅
+    };
+    const paid = -sell(roundTick(ref * 1.1), 30);
+    expect(paid).toBeGreaterThan(0);
+    const back = sell(roundTick(ref * 0.96), 60);
+    expect(back).toBeGreaterThan(0);
+    expect(back).toBeLessThanOrEqual(paid);
+    expect(total()).toBe(before);
+  });
+
   it("沒有成本紀錄的股份（創辦人）用發行價當成本：以發行價賣出不課稅", async () => {
     const { a, issuer, inv, target } = await setup();
     expect(a.repo.basisOf(target, issuer.id)).toBeNull();
     const walletIssuer = a.repo.walletOf(issuer.id);
-    const ref = a.service.book.refPrice(target);
+    const ref = floorTick(a.service.book.refPrice(target));
     a.service.book.place(issuer.id, target, "sell", 10, ref);
     a.service.book.place(inv[0]!.id, target, "buy", 10, ref);
     const { amount, sellFee: fee } = fillAmounts(ref, 10);

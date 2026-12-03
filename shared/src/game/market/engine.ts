@@ -7,6 +7,7 @@
 import { dayOfYmd, ymdOfDay } from "../calendar";
 import { DEFAULT_SERVER_CLOCK, type ServerClock } from "../time";
 import { MARKET_MIN_PRICE } from "../market";
+import { ceilTick, floorTick, roundTick } from "../tickSize";
 import {
   AM_END,
   AM_OPEN,
@@ -160,8 +161,8 @@ export class PriceEngineV2 {
     const gapOwn = sigD * Math.sqrt(1 - INTRADAY_SHARE) * gapScale;
     const gapMkt = mktD * Math.sqrt(1 - INTRADAY_SHARE) * gapScale;
 
-    const lo = Math.max(MARKET_MIN_PRICE, Math.ceil(prevClose * (1 - PRICE_LIMIT)));
-    const hi = Math.max(lo, Math.floor(prevClose * (1 + PRICE_LIMIT)));
+    const lo = Math.max(MARKET_MIN_PRICE, ceilTick(prevClose * (1 - PRICE_LIMIT)));
+    const hi = Math.max(lo, floorTick(prevClose * (1 + PRICE_LIMIT)));
     const prices = new Int32Array(TRADING_STEPS_PER_DAY);
 
     let x = xPrev;
@@ -175,7 +176,7 @@ export class PriceEngineV2 {
         x = x * (1 - KAPPA_STEP);
       }
       x = Math.max(-X_LIMIT, Math.min(X_LIMIT, x));
-      let p = Math.max(MARKET_MIN_PRICE, Math.round(g.base * Math.exp(x + level)));
+      let p = Math.max(MARKET_MIN_PRICE, roundTick(g.base * Math.exp(x + level)));
       if (p < lo || p > hi) {
         p = p < lo ? lo : hi;
         x = Math.log(p / g.base) - level; // 讓隨機遊走狀態與被夾限的價格一致

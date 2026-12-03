@@ -781,6 +781,16 @@ export const MIGRATIONS: string[] = [
   `,
   // 集團實際開過幾座商場（開辦費遞增用；併入的既有商場不算）
   `ALTER TABLE hgroups ADD COLUMN malls_founded INTEGER NOT NULL DEFAULT 0;`,
+  // 個人投資損益通算（遊戲曆年）
+  `
+  CREATE TABLE inv_tax_years (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    year INTEGER NOT NULL,
+    net INTEGER NOT NULL,
+    withheld INTEGER NOT NULL,
+    PRIMARY KEY (user_id, year)
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {
