@@ -1,6 +1,6 @@
 # 集團與第一個事業：人力派遣・教育（階段 3 第一批）
 
-> 狀態（2026-11-29）：已實作並 commit，**尚未部署**。規則在 `shared/src/game/ventures.ts`，結算在 `server/src/sim/ventures.ts`，畫面在 `client/src/screens/Group.tsx`（開發樞紐的「集團」分頁，商場 Lv.5 以上顯示）。測試 `server/src/ventures.test.ts`、`client/src/ui.test.tsx` 的 Group 一項；掃描 `server/src/bots/ventsweep.ts`（純函式全年損益）與 `ventrun.ts`（機器人開／關對照）。
+> 狀態（2026-11-29）：已實作並 commit，**已部署**。規則在 `shared/src/game/ventures.ts`，結算在 `server/src/sim/ventures.ts`，畫面在 `client/src/screens/Group.tsx`（開發樞紐的「集團」分頁，商場 Lv.5 以上顯示）。測試 `server/src/ventures.test.ts`、`client/src/ui.test.tsx` 的 Group 一項；掃描 `server/src/bots/ventsweep.ts`（純函式全年損益）與 `ventrun.ts`（機器人開／關對照）。
 
 ## 集團
 - `MallState.group?: { name, foundedTick }`（可選欄位，舊存檔沒有、不升版）。指令 `foundGroup { name }`、`renameGroup { name }`。
@@ -32,6 +32,8 @@
 - 目標回收 150–250 天是計畫書給的暫定值；調整旋鈕：`STAFF_RATE`、`TUITION`、`TRAIN_BASE_POOL`、`CLASS_UPKEEP`、`SPEC_MAX`。
 
 ## 還沒做（階段 3 其餘）
+
+> 2026-12-03：授權已做；管理室事業細項排在 `next-plan.md` C1；事業的 NPC 版本與公開價派遣**不做**。
 - ~~集團內授權~~：已完成，見 `docs/delegation.md`。
 - **集團名稱公開**（`group-ma.md` §2.1）：新增選擇加入的公開欄位與白名單測試；**集團閉包**只算、不公開。
 - 事業的公開價派遣給關係企業、與其他商場的互動；事業的 NPC 版本；事業的管理室工具（目前管理室看不到事業細項）。

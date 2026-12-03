@@ -1,6 +1,6 @@
 # 集團內授權（階段 3 的 0b）
 
-> 狀態（2026-11-29）：已實作並 commit，**尚未部署**。規則 `shared/src/game/permissions.ts`；DB `member_perms`、`approvals`（`db.ts` MIGRATIONS 最後一項）；服務 `MallService.permGate／setMemberPerm／permsView／decideApproval`；API `GET /api/malls/:id/perms`、`POST /api/malls/:id/perms/:uid`、`POST /api/malls/:id/approvals/:aid`；畫面 `client/src/components/Delegation.tsx`（團隊頁，股權卡下面）；測試 `server/src/permissions.test.ts`、`client/src/ui.test.tsx`。
+> 狀態（2026-11-29）：已實作並 commit，**已部署**。規則 `shared/src/game/permissions.ts`；DB `member_perms`、`approvals`（`db.ts` MIGRATIONS 最後一項）；服務 `MallService.permGate／setMemberPerm／permsView／decideApproval`；API `GET /api/malls/:id/perms`、`POST /api/malls/:id/perms/:uid`、`POST /api/malls/:id/approvals/:aid`；畫面 `client/src/components/Delegation.tsx`（團隊頁，股權卡下面）；測試 `server/src/permissions.test.ts`、`client/src/ui.test.tsx`。
 
 ## 設計
 現實：公司裡「做決定」和「執行」分開——股東（掌權者）決定規模與方向、任命經營者；被任命的人在自己的職能內執行日常業務，大額支出要稟議。遊戲簡化成：
@@ -22,5 +22,7 @@
 - 同一個人同時是營運與財務的「決裁」，畫面提示建議分開（不強制）。
 
 ## 還沒做
+
+> 2026-12-03：「無」等級與核准推播排在 `next-plan.md` E4；依事業分別授權、股東聯盟掌權**不做**。
 - 「無」等級（隱藏畫面）、依事業分別授權（現在只有營運／財務兩個職能，事業的日常經營算營運）、核准通知（待核准只在團隊頁與動態裡看到，沒有推播或待辦中心項目）、管理室的授權總覽。
 - 階段 6 的股東聯盟合計掌權：目前掌權者仍是 `authorityOf`（單一控制人），聯盟代表之後再接。

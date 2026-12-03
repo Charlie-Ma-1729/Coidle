@@ -46,7 +46,7 @@
 
 已核對沒問題：本部和旗下商場算關係企業（不能互保互貸）；本部可通過 `assertInWorld`。
 
-## B. 文件與記憶對齊
+## B. 文件與記憶對齊 ✅ 2026-12-03
 - `docs/group-holding.md` 標頭改「已實作並部署」。
 - 全 `docs/` 的「尚未部署」改已部署（2026-12-03）：roadmap-phases（約 20、26、117、144、154、215、234、376、575 行）、delegation、group-world、fiction-world、venture-jv、floor-open-plan。
 - roadmap-phases：約 288 行「6.2、6.3、6.6 未做」刪；約 522 行「6.3 未做」改已做；資金路徑「十條」改現況（數 `equity.md`，應為十二條）。

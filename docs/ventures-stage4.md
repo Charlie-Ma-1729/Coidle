@@ -1,6 +1,6 @@
 # 階段 4：資金出口事業（物流、廣告、飯店溫泉、電力）
 
-> 狀態（2026-11-29）：已實作並 commit，**尚未部署**。通用框架 `shared/src/game/ventureKit.ts`（狀態、指令、專攻、事件、對商場的影響）＋四份規格 `ventureSpecs.ts`；結算 `server/src/sim/ventureKit.ts`；畫面 `client/src/screens/VenturePanel.tsx`（開發樞紐「集團」分頁裡，四個事業共用同一個面板）；測試 `server/src/ventureKit.test.ts`；掃描 `server/src/bots/ventsweep2.ts`。新增事業＝新增一份規格，不改框架。
+> 狀態（2026-11-29）：已實作並 commit，**已部署**。通用框架 `shared/src/game/ventureKit.ts`（狀態、指令、專攻、事件、對商場的影響）＋四份規格 `ventureSpecs.ts`；結算 `server/src/sim/ventureKit.ts`；畫面 `client/src/screens/VenturePanel.tsx`（開發樞紐「集團」分頁裡，四個事業共用同一個面板）；測試 `server/src/ventureKit.test.ts`；掃描 `server/src/bots/ventsweep2.ts`。新增事業＝新增一份規格，不改框架。
 > **每個事業都要有深度與可玩性**（使用者要求，見 `future-industries.md` 第 0 節）：下面逐項對照那七項。
 
 ## 共通框架
