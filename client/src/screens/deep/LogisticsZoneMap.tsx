@@ -1,8 +1,8 @@
-// 物流的分區管理地圖：全日本主視角（共用 GeoMapView），八大地方當分區，起步近畿。
+// 物流的分區管理地圖：全日本主視角（共用 GeoMapView），八大地方當分區，起步在總部所在地方。
 // choropleth＝各地方的貨量／成交率／缺車；圖釘＝營業所、倉庫、港口、機場貨站；連線＝幹線，上面有貨車跑；
 // 點分區看營業所、車隊與貨量，並在這裡開／關營業所、設營運重心、調派優先度、申請許可（動作走 ventureAct）。
 import { useState } from "preact/hooks";
-import { PERMITS, ROUTES, ROUTE_BY_ID, VEHICLES, ZONES, ZONE_BY_ID, zoneOfRoute, type ZoneDef } from "../../../../shared/src/game/deep/logisticsData";
+import { PERMITS, ROUTES, ROUTE_BY_ID, VEHICLES, ZONES, ZONE_BY_ID, zoneOfRoute, zonePinName, type ZoneDef } from "../../../../shared/src/game/deep/logisticsData";
 import { fleetCount, routeUnlocked, whCount } from "../../../../shared/src/game/deep/logisticsSim";
 import type { LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
 import { GRADE_CAP, GRADE_REQ, GRADE_SHARE, REVIEW_DAYS, fleetAt, nextGrade, qualOf, transferQuote, zoneFleetTotal } from "../../../../shared/src/game/deep/logisticsQual";
@@ -21,7 +21,7 @@ export interface ZoneStat {
   rev: number;
 }
 
-/** 各地方今日的需求、成交與營收（幹線不屬於任何地方，歸出發地近畿） */
+/** 各地方今日的需求、成交與營收（幹線不屬於任何地方，歸總部所在地方） */
 export function zoneStats(st: LogisticsExt): Record<string, ZoneStat> {
   const out: Record<string, ZoneStat> = {};
   for (const z of ZONES) out[z.id] = { demand: 0, placed: 0, rev: 0 };
@@ -97,7 +97,7 @@ export function LogisticsZoneMap(props: {
       lat: z.hub.lat,
       icon: "warehouse" as const,
       color: st.region === z.id ? 0xffc857 : isBase ? 0x59d6a0 : 0x8a93a8,
-      label: z.hub.name,
+      label: zonePinName(z, st.hq),
       sub: isBase ? `${Math.round(x.placed)} 趟／日` : undefined,
       size: z.id === (st.hq ?? "kinki") ? 1.4 : 1.1,
       ring: isBase ? Math.min(1, x.demand > 0 ? x.placed / x.demand : 0) : undefined,
@@ -202,7 +202,7 @@ function ZonePanel(props: { zone: ZoneDef; v: GState; st: LogisticsExt; stat: Zo
         {q && <Chip tone={q.grade === "A" || q.grade === "B" ? "green" : undefined}>入札資格 {q.grade} 級</Chip>}
         <Btn small onClick={props.onClose}>關閉</Btn>
       </div>
-      <p class="small dim">今日：需求 {stat.demand.toFixed(1)} 趟、成交 {stat.placed.toFixed(1)} 趟、營收 {money(stat.rev)}。距離係數 ×{z.dist}。{z.id === "kinki" ? "總部所在，起步免開辦費；全國車隊共用，下方的優先度決定缺車時先派去哪裡。" : ""}</p>
+      <p class="small dim">今日：需求 {stat.demand.toFixed(1)} 趟、成交 {stat.placed.toFixed(1)} 趟、營收 {money(stat.rev)}。距離係數 ×{z.dist}。{z.id === (st.hq ?? "kinki") ? "總部所在，起步免開辦費；全國車隊共用，下方的優先度決定缺車時先派去哪裡。" : ""}</p>
       {!isBase && (
         <div class="stack">
           {z.permit === 0 ? <p class="small dim">這個地方目前沒有可跑的路線。</p> : z.permit > st.permit ? <p class="small">要先取得許可 P{z.permit} 才能在這裡設營業所（現在 P{st.permit}）。到上方申請。</p> : (

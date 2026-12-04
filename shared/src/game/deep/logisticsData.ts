@@ -325,7 +325,7 @@ export interface ZoneDef {
   hub: { name: string; lon: number; lat: number };
 }
 export const ZONES: ZoneDef[] = [
-  { id: "kinki", name: "近畿", permit: 1, fee: vScale(0), daily: vScale(0), dist: 1, hub: { name: "大阪總部", lon: 135.5, lat: 34.7 } },
+  { id: "kinki", name: "近畿", permit: 1, fee: vScale(0), daily: vScale(0), dist: 1, hub: { name: "大阪營業所", lon: 135.5, lat: 34.7 } },
   { id: "chubu", name: "中部", permit: 2, fee: vScale(3_000_000), daily: vScale(6000), dist: 1.3, hub: { name: "名古屋營業所", lon: 136.9, lat: 35.18 } },
   { id: "kanto", name: "關東", permit: 4, fee: vScale(4_000_000), daily: vScale(6000), dist: 1.6, hub: { name: "東京營業所", lon: 139.7, lat: 35.7 } },
   { id: "tohoku", name: "東北", permit: 5, fee: vScale(4_000_000), daily: vScale(6000), dist: 1.9, hub: { name: "仙台營業所", lon: 140.87, lat: 38.27 } },
@@ -335,6 +335,8 @@ export const ZONES: ZoneDef[] = [
   { id: "shikoku", name: "四國", permit: 0, fee: vScale(0), daily: vScale(0), dist: 1.5, hub: { name: "高松", lon: 134.05, lat: 34.34 } },
 ];
 export const ZONE_BY_ID: Record<string, ZoneDef> = Object.fromEntries(ZONES.map((z) => [z.id, z]));
+/** 地圖圖釘名稱：總部所在地方標「某某總部」（沒寫 hq＝近畿） */
+export const zonePinName = (z: ZoneDef, hq: string | undefined): string => (z.id === (hq ?? "kinki") ? `${z.name}總部` : z.hub.name);
 /** 路線群（RouteGroup）對應的地方：幹線不屬於任何地方 */
 export const zoneOfRoute = (r: RouteDef): string | undefined => (r.group === "trunk" ? undefined : r.group);
 
