@@ -1,6 +1,7 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
 import { HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
 import { useState } from "preact/hooks";
+import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -65,6 +66,7 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      <BrandEntryCard venture={vkey} />
 
       {!area && (
         <Card title="🎯 選定專攻領域">

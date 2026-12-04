@@ -1,7 +1,7 @@
 // 藝人經紀動態場景的 Preact 外殼：進到事業頁才載入 Pixi；輸入變動時更新場景。
 import { useEffect, useRef } from "preact/hooks";
 import type { TalentStage } from "./TalentStage";
-import type { StageInput } from "./TalentStage.sim";
+import { W, sceneHeight, type StageInput } from "./TalentStage.sim";
 
 export function TalentStageView({ input }: { input: StageInput }) {
   const host = useRef<HTMLDivElement>(null);
@@ -29,5 +29,5 @@ export function TalentStageView({ input }: { input: StageInput }) {
     stage.current?.setInput(input);
   }, [input]);
 
-  return <div class="st-facmap" ref={host} style="aspect-ratio:360/170;max-height:420px;min-height:200px;width:100%" aria-label="藝人經紀事務所場景" />;
+  return <div class="st-facmap" ref={host} style={`aspect-ratio:${W}/${sceneHeight(input.entry)};max-height:${input.entry?.length ? 520 : 420}px;min-height:200px;width:100%`} aria-label="藝人經紀事務所場景" />;
 }

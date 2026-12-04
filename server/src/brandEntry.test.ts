@@ -301,3 +301,32 @@ describe("自有品牌進駐：設施營運商（飯店）", () => {
     expect(x.svc.list(x.w.mall).entries.find((e) => e.id === id)!.status).toBe("ended");
   });
 });
+
+describe("自有品牌進駐：活動場地與會議中心", () => {
+  it("藝人與派遣事業接手設施；上限跟藝人數與班數", async () => {
+    const a = world();
+    const w = await solo(a);
+    const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+    const s = structuredClone(a.service.sync(w.mall));
+    const base = { since: 0, assets: {}, prices: {}, xp: {}, hist: [], log: [], profit: 0, revenue: 0, cost: 0, cash: 100_000_000 };
+    const artist = (id: string) => ({ id, area: "singer", skill: 60, pop: 50, stamina: 100, morale: 80 });
+    Object.assign(s.ventures as unknown as Record<string, unknown>, {
+      talent: { ...base, deep: { talent: { artists: [artist("a"), artist("b"), artist("c")] } } },
+      staffing: { ...base, classes: 3, workers: 0, xp: { dispatch: 0, training: 100 } },
+    });
+    s.level = 11;
+    s.flags["feature:lease"] = true;
+    s.facilities = [{ kind: "event_space", units: 1 }, { kind: "conference", units: 1 }];
+    cache.set(w.mall, s);
+    const svc = a.service.brandEntries;
+    for (const [vkey, cat, name] of [["talent", "event_space", "星屑舞台"], ["staffing", "conference", "研修之森"]] as const) {
+      svc.nameBrand(w.mall, w.u.id, vkey, cat, name);
+      const list = svc.list(w.mall);
+      const o = list.options.find((x) => x.vkey === vkey && x.cat === cat)!;
+      expect(o.max).toBe(1);
+      const q = entryFacilityQuote(list.targets.find((t) => t.mallId === w.mall)!.facility![cat]!.base!, o.fame);
+      svc.accept(w.mall, w.u.id, svc.propose(w.mall, w.u.id, vkey, cat, w.mall, { ...q, termDays: 60 }));
+      expect(cache.get(w.mall)!.facilities!.find((f) => f.kind === cat)!.ops!.operator).toMatchObject({ brand: name, chain: { vkey } });
+    }
+  });
+});

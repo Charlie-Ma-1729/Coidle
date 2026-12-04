@@ -4,6 +4,9 @@ import { JOB_BY_ID, artistsOf, fansOf, roomsOf, studiosOf, talentOf, troupesOf, 
 
 export const W = 360;
 export const H = 170;
+/** 有進駐商場時多出來的街景高度 */
+export const STREET_H = 52;
+export const sceneHeight = (entry: boolean[] | undefined): number => (entry?.length ? H + STREET_H : H);
 /** 場景最多畫 16 位（遊戲上限） */
 export const MAX_ARTISTS = 16;
 
@@ -57,6 +60,8 @@ export interface StageInput {
   offers: number;
   /** 自製電影：拍攝中（場記板）、上映中（海報） */
   film?: "shooting" | "showing";
+  /** 自有品牌營運中的商場活動場地（true＝沒虧損）；有的話場景下方多一條街景 */
+  entry?: boolean[];
 }
 
 export function poseOf(a: TalentArtist, day: number): { zone: Zone; pose: Pose } {
@@ -82,7 +87,7 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number }, even
       const p = poseOf(a, ctx.day);
       return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6, poach: !!a.poach, troupe: troupeIdx(a.id), ext: !!(a.job && JOB_BY_ID[a.job.id]?.ext), special: a.job ? JOB_BY_ID[a.job.id]?.special : undefined };
     });
-  return { day: ctx.day, minute: ctx.minute, area: talentOf(v).area ?? null, artists, fans: artistsOf(v).reduce((s, a) => s + fansOf(a), 0), rooms: roomsOf(v), studios: studiosOf(v), event: eventPending,
+  return { day: ctx.day, minute: ctx.minute, entry: ((v as { entry?: { stores?: { net?: number }[] } }).entry?.stores ?? []).map((x) => (x.net ?? 0) >= 0), area: talentOf(v).area ?? null, artists, fans: artistsOf(v).reduce((s, a) => s + fansOf(a), 0), rooms: roomsOf(v), studios: studiosOf(v), event: eventPending,
     offers: (talentOf(v).offers ?? []).length,
     film: talentOf(v).film ? "shooting" : (talentOf(v).screening?.until ?? -1) >= ctx.day ? "showing" : undefined,
     troupes: troupeList.map((g) => ({

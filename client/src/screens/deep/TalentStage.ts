@@ -1,11 +1,12 @@
 // 藝人經紀的動態場景（Pixi）：三個區——練習室（鏡牆、窗光、上課的人對著鏡子練）、舞台（聚光燈、LED 牆、粉絲人潮揮螢光棒）、
 // 錄音室（玻璃隔間、ON AIR 紅燈、VU 表跳動），底下是休息室（沙發、休養的人冒 z、倒下的人有紅十字）。
 // 每位藝人頭上有體力條與士氣小圖示；粉絲數換算成人潮大小。沿用不動產場景的做法（整數倍放大、ResizeObserver、retireApp）。
+import { drawEntryMall } from "./entryMall";
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
-import { H, W, crowdSize, daylight, spotOf, type ArtistView, type StageInput } from "./TalentStage.sim";
+import { H, W, crowdSize, daylight, spotOf, type ArtistView, type StageInput, STREET_H, sceneHeight } from "./TalentStage.sim";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -73,6 +74,7 @@ export class TalentStage {
     const resync = !this.input || Math.abs(inp.minute - this.minute) > 3 || inp.day !== this.input.day;
     this.input = inp;
     if (resync) this.minute = inp.minute;
+    this.fit();
   }
 
   destroy(): void {
@@ -85,10 +87,11 @@ export class TalentStage {
     if (!this.app) return;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
-    const raw = Math.min(sw / W, sh / H);
+    const h = sceneHeight(this.input?.entry);
+    const raw = Math.min(sw / W, sh / h);
     const sc = raw >= 1 ? Math.floor(raw * 4) / 4 : raw;
     this.world.scale.set(sc);
-    this.world.position.set(Math.round((sw - W * sc) / 2), Math.round((sh - H * sc) / 2));
+    this.world.position.set(Math.round((sw - W * sc) / 2), Math.round((sh - h * sc) / 2));
   }
 
   private tick(dt: number): void {
@@ -301,6 +304,8 @@ export class TalentStage {
     for (const a of inp.artists) this.drawArtist(g, a, t);
     this.drawLinks(g, inp, t);
 
+    if (inp.entry?.length) this.drawStreet(g, inp, t, light);
+
     // 事件閃燈
     if (inp.event) {
       const on = Math.floor(t * 3) % 2 === 0;
@@ -375,6 +380,26 @@ export class TalentStage {
   }
 
   /** 同團成員之間的默契線：越亮默契越高，高默契時中間飄愛心 */
+  /** 事務所外的街景：進駐的商場、排隊入場的粉絲、載藝人過去的保母車 */
+  private drawStreet(g: Graphics, inp: StageInput, t: number, light: number): void {
+    const ground = H + STREET_H - 12;
+    g.rect(0, H, W, STREET_H).fill(mix(0x0b1030, 0x8fc3e8, light));
+    g.rect(0, H, W, 2).fill(0x4a4470);
+    g.rect(0, ground, W, 12).fill(0x3a3f4c);
+    for (let x = 0; x < W; x += 22) g.rect(x, ground + 6, 10, 1).fill(0xd8d8e0);
+    drawEntryMall(g, inp.entry, { x: 20, bottom: ground, night: light < 0.5, t });
+    for (let i = 0; i < 10; i++) {
+      const x = 70 + i * 9 + (Math.sin(t * 2 + i) > 0.7 ? -1 : 0);
+      g.rect(x, ground - 7, 3, 3).fill(0xf0d5b5);
+      g.rect(x, ground - 4, 3, 4).fill(STICK[i % STICK.length]!);
+    }
+    const vx = W + 20 - ((t * 36) % (W + 80));
+    g.rect(vx, ground - 2, 34, 11).fill(0xe8e8f0);
+    for (let i = 0; i < 3; i++) g.rect(vx + 6 + i * 8, ground, 6, 4).fill(0x2c4a7a);
+    g.circle(vx + 7, ground + 9, 3).fill(0x111318);
+    g.circle(vx + 27, ground + 9, 3).fill(0x111318);
+  }
+
   private drawLinks(g: Graphics, inp: StageInput, t: number): void {
     inp.troupes.forEach((tr, ti) => {
       const ms = inp.artists.filter((a) => a.troupe === ti && a.pose !== "rest" && a.pose !== "hurt");
