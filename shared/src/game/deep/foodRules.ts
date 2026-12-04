@@ -9,13 +9,13 @@ import { SIGNALS } from "../market/signals";
 import { stationById, type Station } from "../site/stations";
 import { lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
 
-export type FoodAssetId = "plant" | "shelf" | "outlet";
+export type FoodAssetId = "plant" | "shelf" | "outlet" | "lab";
 
 export const FOOD = {
   openCost: 9_000_000,
   minLevel: 5,
   /** 資產單價基準（registerSpec 會 ×scale）；外食分店實際單價再乘站分級 */
-  assetCost: { plant: 12_000_000, shelf: 4_000_000, outlet: 10_000_000 } as Record<FoodAssetId, number>,
+  assetCost: { plant: 12_000_000, shelf: 4_000_000, outlet: 10_000_000, lab: 3_000_000 } as Record<FoodAssetId, number>,
   /** 外食分店上限（每個集團 12 家、每站最多 1 家） */
   outletCap: 12,
   outletTierCost: { xl: 1.5, l: 1.2, m: 1, s: 0.8 } as Record<Station["tier"], number>,
@@ -32,13 +32,25 @@ export const FOOD = {
   runCost: [1, 1, 1.2] as number[],
   /** 品牌：最多同時幾個、價值倍率（品質 0–100 → 0.7–1.3；稀有度 0–100 → 0.7–1.2） */
   brandSlots: 3,
+  /** 研發中心：每級品牌上限 +1（3 → 10）、每天固定費；每 3 級多一條研發線 */
+  labMax: 7,
+  labDay: vScale(8_000),
+  /** 研發新品牌／改良品牌：費用、工期（天）。改良費用每次 +25%（最多算到 8 次）；保存、限定改良各最多 3 級 */
+  devCost: vScale(1_500_000),
+  devDays: 20,
+  improveCost: vScale(600_000),
+  improveDays: 10,
+  improveStep: 0.25,
+  improveStepCap: 8,
+  impMax: 3,
+  tasteGain: 2,
   /** 稀有度：標準生產下一座工廠專供一個品牌，每天掉 0.67 點（30 天≈一級＝20 點）；每級 20 點（普通<40、優良<60、稀有<80、傳說） */
   rarityLossPerDay: 0.67,
   rarityTier: 20,
   rarityFloor: 5,
-  /** 工坊再研發（精進）讓稀有度恢復的點數 */
+  /** 研發室改良一次讓稀有度恢復的點數 */
   restoreGain: 20,
-  /** 工坊「保存改良」每級讓稀有度流失 −20%（最少剩 40%）；「限定改良」每級補稀有度時多補 10 點 */
+  /** 「保存改良」每級讓稀有度流失 −20%（最少剩 40%）；「限定改良」每升一級，那次多補 10 點 */
   shelfCut: 0.2,
   limitedGain: 10,
   /** 通路：每個櫃位一天的需求（份）；旅館供貨（有客房）每天的需求；供貨給自家商場：每間食品類店的折扣、事業負擔比例 */
@@ -98,8 +110,10 @@ export const foodSeason = (day: number): number => FOOD_SEASON[calendarDay(day).
 export const ingIndex = (day: number): number => 1 + FOOD.ingWave * Math.sin((2 * Math.PI * day) / FOOD.ingPeriod);
 
 export interface FoodBrand {
-  /** 來源工坊作品（Dish.id）、名稱、圖示、品質、是否為招牌、啟用時作品的精進次數、目前稀有度 0–100、累計生產份數 */
+  /** 品牌 id（舊資料＝來源工坊作品的 Dish.id）、名稱、圖示、品質、是否為招牌、改良次數、目前稀有度 0–100、累計生產份數 */
   dish: string;
+  /** 餐飲業態（進駐商場時開這個業態）。舊的工坊品牌沒有，玩家補選一次 */
+  cat?: string;
   name: string;
   icon: string;
   q: number;
@@ -107,8 +121,23 @@ export interface FoodBrand {
   ver: number;
   rarity: number;
   made: number;
-  /** 已收進品牌的工坊改良題目（保存／限定的累計級數；口味改良直接反映在品質） */
+  /** 改良累計級數（保存／限定；口味改良直接反映在品質） */
   imp?: { shelf?: number; limited?: number };
+}
+export type FoodTopic = "taste" | "shelf" | "limited";
+export const FOOD_TOPICS: { id: FoodTopic; name: string; hint: string }[] = [
+  { id: "taste", name: "口味改良", hint: "品質 +2" },
+  { id: "shelf", name: "保存改良", hint: "稀有度掉得慢（每級 −20%）" },
+  { id: "limited", name: "限定改良", hint: "這次稀有度多補 10" },
+];
+/** 研發室進行中的案子：沒有 topic＝研發新品牌（brand＝新品牌 id）；有 topic＝改良 */
+export interface FoodRnd {
+  brand: string;
+  name: string;
+  cat?: string;
+  topic?: FoodTopic;
+  start: number;
+  done: number;
 }
 export interface FoodOutlet {
   st: string;
@@ -117,6 +146,10 @@ export interface FoodOutlet {
 }
 export interface FoodDeep {
   brands?: FoodBrand[];
+  /** 研發中的案子（舊存檔沒有） */
+  rnd?: FoodRnd[];
+  /** 研發序號（組新品牌 id 用） */
+  rndSeq?: number;
   outlets?: FoodOutlet[];
   /** 外部通路合約（chain＝FOOD.channels 的 key；end＝到期的遊戲日序）。舊存檔沒有 */
   contracts?: { chain: string; end: number }[];
@@ -158,6 +191,45 @@ export const foodOf = (v: GState): FoodDeep => {
 export const plantsOf = (v: GState): number => v.assets.plant ?? 0;
 export const shelvesOf = (v: GState): number => v.assets.shelf ?? 0;
 export const outletsOf = (v: GState): FoodOutlet[] => foodOf(v).outlets ?? [];
+export const labOf = (v: GState): number => v.assets.lab ?? 0;
+export const brandCap = (v: GState): number => FOOD.brandSlots + Math.min(FOOD.labMax, labOf(v));
+export const rndLines = (v: GState): number => 1 + Math.floor(labOf(v) / 3);
+export const improveCostOf = (b: FoodBrand): number => Math.round(FOOD.improveCost * (1 + FOOD.improveStep * Math.min(FOOD.improveStepCap, b.ver)));
+
+const hashStr = (s: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+
+/** 到期的研發案落地（決定性：只看案子本身與研發中心級數） */
+function finishRnd(v: GState, day: number): void {
+  const d = foodOf(v);
+  if (!d.rnd?.length) return;
+  const lab = Math.min(FOOD.labMax, labOf(v));
+  for (const r of d.rnd.filter((x) => day >= x.done)) {
+    if (!r.topic) {
+      const h = hashStr(`${r.brand}|${r.name}|${r.start}`);
+      const q = Math.min(100, 45 + lab * 4 + (h % 21));
+      const sig = (h >>> 8) % 100 < 5 + lab * 3;
+      (d.brands ??= []).push({ dish: r.brand, cat: r.cat, name: r.name, icon: "🍱", q, sig, ver: 0, rarity: startRarity(q, sig, 0), made: 0, imp: {} });
+      continue;
+    }
+    const b = d.brands?.find((x) => x.dish === r.brand);
+    if (!b) continue;
+    const imp = (b.imp ??= {});
+    b.ver += 1;
+    let gain: number = FOOD.restoreGain;
+    if (r.topic === "taste") b.q = Math.min(100, b.q + FOOD.tasteGain);
+    else if (r.topic === "shelf") imp.shelf = (imp.shelf ?? 0) + 1;
+    else {
+      imp.limited = (imp.limited ?? 0) + 1;
+      gain += FOOD.limitedGain;
+    }
+    b.rarity = Math.min(100, b.rarity + gain);
+  }
+  d.rnd = d.rnd.filter((x) => day < x.done);
+}
 
 export const rarityTierName = (r: number): string => (r >= 80 ? "傳說" : r >= 60 ? "稀有" : r >= 40 ? "優良" : "普通");
 export const rarityTierIndex = (r: number): number => (r >= 80 ? 3 : r >= 60 ? 2 : r >= 40 ? 1 : 0);
@@ -167,7 +239,7 @@ export const foodRepMult = (rep: number): number => 0.85 + 0.3 * (Math.min(100, 
 export function foodPriceEff(p: number): number {
   return p >= 1 ? Math.max(0, 1 - FOOD.priceDown * (p - 1)) : 1 + FOOD.priceUp * (1 - p);
 }
-/** 工坊作品變成自有品牌的起始稀有度：基底 30＋品質×0.4＋招牌 20＋精進每次 4（上限 100） */
+/** 品牌的起始稀有度：基底 30＋品質×0.4＋招牌 20＋精進每次 4（上限 100） */
 export const startRarity = (q: number, signature: boolean, version: number): number => Math.min(100, Math.round(30 + q * 0.4 + (signature ? 20 : 0) + version * 4));
 /** 外食分店的實際單價（依站分級） */
 export const outletCostOf = (baseAssetCost: number, st: Station | undefined): number => Math.round(baseAssetCost * (st ? FOOD.outletTierCost[st.tier] : 1));
@@ -202,6 +274,7 @@ export interface FoodDayOut extends GDay {
 export function foodDay(v: GState, c: GCtx): FoodDayOut {
   const d = foodOf(v);
   if (d.brands === undefined) initFood(v);
+  finishRnd(v, c.day);
   const brands = d.brands!;
   const outlets = d.outlets!;
   const plants = plantsOf(v);
@@ -278,8 +351,9 @@ export function foodDay(v: GState, c: GCtx): FoodDayOut {
   const varRaw = produced * unitCost + outRevRaw * FOOD.outletVar;
   const supplyCost = (d.supplySaved ?? 0) * FOOD.supplyBear;
   d.supplySaved = 0;
-  const anyAsset = plants + shelves + outlets.length > 0;
-  const fixed = anyAsset ? FOOD.fixedDay + plants * FOOD.plantDay + shelves * FOOD.shelfDay + vScale(rentRaw) + FOOD.qaDay[qa]! + FOOD.mktDay[mkt]! : 0;
+  const lab = labOf(v);
+  const anyAsset = plants + shelves + outlets.length + lab > 0;
+  const fixed = anyAsset ? FOOD.fixedDay + plants * FOOD.plantDay + shelves * FOOD.shelfDay + lab * FOOD.labDay + vScale(rentRaw) + FOOD.qaDay[qa]! + FOOD.mktDay[mkt]! : 0;
   const cost = fixed + vScale(varRaw) + supplyCost + vScale(conPenaltyRaw) + multiLineFee(active, grossS);
 
   // ───── 狀態更新 ─────

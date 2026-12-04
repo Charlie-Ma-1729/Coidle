@@ -1,12 +1,12 @@
-// food（外食・食品）的深度模擬：蓋工廠／通路櫃位、在車站前開外食分店、把工坊作品做成自有品牌（稀有度消耗與恢復）、生產／品管／行銷方案；每日結算。
+// food（外食・食品）的深度模擬：蓋工廠／通路櫃位、在車站前開外食分店、研發與改良自有品牌（稀有度消耗與恢復）、生產／品管／行銷方案；每日結算。
 // 規則在 shared/src/game/deep/foodRules.ts。錢一律走 wallet（和 ventureOps 同樣的記帳）。
-import { FOOD, vScale, foodIngOf, foodOf, groupOfCategory, initFood, foodDay, outletCostOf, specOfKey, startRarity, stationById, type GCtx, type GDay, type GState, type MallState, type FoodAssetId, type CategoryId } from "@coidle/shared";
+import { CATEGORY_BY_ID, FOOD, FOOD_TOPICS, brandCap, cleanShopName, improveCostOf, rndLines, type FoodTopic, vScale, foodIngOf, foodOf, groupOfCategory, initFood, foodDay, outletCostOf, specOfKey, stationById, type GCtx, type GDay, type GState, type MallState, type FoodAssetId, type CategoryId } from "@coidle/shared";
 import { credit, walletOf } from "../wallet";
 import type { DeepSim } from "./index";
 
 type Err = string | null;
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
-const ASSETS: FoodAssetId[] = ["plant", "shelf"];
+const ASSETS: FoodAssetId[] = ["plant", "shelf", "lab"];
 
 const sumAsset = (s: MallState, kind: string, asset: string): number => {
   let n = 0;
@@ -49,6 +49,7 @@ export function sell(s: MallState, v: GState, key: string, id: unknown): Err {
   const a = specOfKey(key)?.assets.find((x) => x.id === asset);
   const cur = v.assets[asset] ?? 0;
   if (!a || cur <= 0) return "沒有可以收掉的";
+  if (asset === "lab" && brandsInUse(v) > brandCap(v) - 1) return "品牌數超過降級後的上限，要先停掉一個品牌";
   const refund = a.cost * a.refund;
   credit(s, v, refund);
   s.today.repairs = Math.max(0, s.today.repairs - refund);
@@ -97,33 +98,60 @@ function closeOutlet(s: MallState, v: GState, key: string, station: unknown): Er
   return null;
 }
 
-function launchBrand(s: MallState, v: GState, dishId: unknown): Err {
-  const d = foodOf(v);
-  const brands = (d.brands ??= []);
-  const dish = s.workshop?.dishes.find((x) => x.id === String(dishId));
-  if (!dish) return "工坊的食譜本裡找不到這道作品";
-  if (dish.group !== "food") return "只有餐飲類作品能做成食品品牌";
-  if (brands.some((b) => b.dish === dish.id)) return "這道作品已經是自有品牌了";
-  if (brands.length >= FOOD.brandSlots) return `自有品牌最多同時 ${FOOD.brandSlots} 個`;
-  const ver = dish.version ?? 0;
-  brands.push({ dish: dish.id, name: dish.name, icon: dish.icon, q: dish.quality, sig: dish.signature, ver, rarity: Math.min(100, startRarity(dish.quality, dish.signature, ver) + FOOD.limitedGain * (dish.imp?.limited ?? 0)), made: 0, imp: { shelf: dish.imp?.shelf ?? 0, limited: dish.imp?.limited ?? 0 } });
+/** 已佔用的品牌名額：現有品牌＋研發中的新品牌 */
+const brandsInUse = (v: GState): number => (foodOf(v).brands?.length ?? 0) + (foodOf(v).rnd?.filter((r) => !r.topic).length ?? 0);
+
+const foodCategory = (id: unknown): string | null => {
+  const c = CATEGORY_BY_ID[String(id)];
+  return c && c.group === "food" && !c.facility ? c.id : null;
+};
+
+function pay(s: MallState, v: GState, cost: number): Err {
+  if (walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
+  credit(s, v, -cost);
+  s.today.fixed += cost;
+  v.profit -= cost;
   return null;
 }
 
-function restoreBrand(s: MallState, v: GState, dishId: unknown): Err {
-  const b = foodOf(v).brands?.find((x) => x.dish === String(dishId));
+function developBrand(s: MallState, v: GState, catId: unknown, rawName: unknown, day: number): Err {
+  const d = foodOf(v);
+  const cat = foodCategory(catId);
+  if (!cat) return "只能做餐飲業態的品牌";
+  const name = cleanShopName(rawName);
+  if (!name) return "品牌名要 1–12 個字";
+  if ([...(d.brands ?? []), ...(d.rnd ?? []).filter((r) => !r.topic)].some((b) => b.name === name)) return "已經有同名的品牌了";
+  if (brandsInUse(v) >= brandCap(v)) return `自有品牌最多同時 ${brandCap(v)} 個（蓋研發中心可增加）`;
+  if ((d.rnd?.length ?? 0) >= rndLines(v)) return "研發線都在忙";
+  const err = pay(s, v, FOOD.devCost);
+  if (err) return err;
+  d.rndSeq = (d.rndSeq ?? 0) + 1;
+  (d.rnd ??= []).push({ brand: `fb${day}-${d.rndSeq}`, name, cat, start: day, done: day + FOOD.devDays });
+  return null;
+}
+
+function improveBrand(s: MallState, v: GState, brandId: unknown, topic: unknown, day: number): Err {
+  const d = foodOf(v);
+  const b = d.brands?.find((x) => x.dish === String(brandId));
   if (!b) return "沒有這個品牌";
-  const dish = s.workshop?.dishes.find((x) => x.id === b.dish);
-  if (!dish) return "工坊的食譜本裡已經沒有這道作品";
-  const ver = dish.version ?? 0;
-  if (ver <= b.ver) return "這道作品還沒有在工坊再精進；回商場工坊精進後才補得回稀有度";
-  const gained = ver - b.ver;
-  b.ver = ver;
-  b.q = Math.max(b.q, dish.quality);
-  const impL = dish.imp?.limited ?? 0;
-  const newLimited = Math.max(0, impL - (b.imp?.limited ?? 0));
-  b.rarity = Math.min(100, b.rarity + FOOD.restoreGain * gained + FOOD.limitedGain * newLimited);
-  b.imp = { shelf: dish.imp?.shelf ?? 0, limited: impL };
+  const t = FOOD_TOPICS.find((x) => x.id === topic)?.id as FoodTopic | undefined;
+  if (!t) return "沒有這個改良題目";
+  if (t !== "taste" && (b.imp?.[t] ?? 0) >= FOOD.impMax) return `這個題目最多 ${FOOD.impMax} 級`;
+  if (d.rnd?.some((r) => r.brand === b.dish)) return "這個品牌正在改良中";
+  if ((d.rnd?.length ?? 0) >= rndLines(v)) return "研發線都在忙";
+  const err = pay(s, v, improveCostOf(b));
+  if (err) return err;
+  (d.rnd ??= []).push({ brand: b.dish, name: b.name, topic: t, start: day, done: day + FOOD.improveDays });
+  return null;
+}
+
+function setBrandCat(v: GState, brandId: unknown, catId: unknown): Err {
+  const b = foodOf(v).brands?.find((x) => x.dish === String(brandId));
+  if (!b) return "沒有這個品牌";
+  if (b.cat) return "這個品牌的業態已經定了";
+  const cat = foodCategory(catId);
+  if (!cat) return "只能選餐飲業態";
+  b.cat = cat;
   return null;
 }
 
@@ -198,17 +226,20 @@ export const foodSim: DeepSim = {
         return signContract(s, v, args.chain, day);
       case "cancelContract":
         return cancelContract(s, v, args.chain, day);
-      case "launchBrand":
-        return launchBrand(s, v, args.dish);
+      case "developBrand":
+        return developBrand(s, v, args.cat, args.name, day);
+      case "improveBrand":
+        return improveBrand(s, v, args.dish, args.topic, day);
+      case "setBrandCat":
+        return setBrandCat(v, args.dish, args.cat);
       case "retireBrand": {
         const brands = (d.brands ??= []);
         const i = brands.findIndex((b) => b.dish === String(args.dish));
         if (i < 0) return "沒有這個品牌";
         brands.splice(i, 1);
+        if (d.rnd) d.rnd = d.rnd.filter((r) => r.brand !== String(args.dish));
         return null;
       }
-      case "restoreBrand":
-        return restoreBrand(s, v, args.dish);
       case "setRun": {
         const n = tier(args.tier, 2);
         if (n === null) return "生產強度要是 0–2";

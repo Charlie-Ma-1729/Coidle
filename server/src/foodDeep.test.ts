@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, STARTER_QUESTS, STATIONS, foodOf, type Dish, type GState, type MallState } from "@coidle/shared";
+import { FOOD, GROUP_MIN_REVENUE, STARTER_QUESTS, STATIONS, foodOf, improveCostOf, type GState, type MallState } from "@coidle/shared";
 import { applyCommand, createInitialState, type Command } from "./sim";
 import { genericVenturesDaily } from "./sim/ventureKit";
 
@@ -13,20 +13,21 @@ const fails = (s: MallState, c: Command): string => {
   const r = applyCommand(s, c);
   return r.ok ? "" : r.error;
 };
-const dish = (id: string, over: Partial<Dish> = {}): Dish =>
-  ({ id, name: `作品${id}`, icon: "🍜", group: "food", recipeId: null, signature: true, quality: 75, appeal: {}, tags: [], desc: "", madeTick: 0, madeAt: "", picks: {}, novelty: 100, listedCount: 0, version: 0, ...over }) as Dish;
 function base(): MallState {
   let s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 9;
   s.funds = 100_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
-  s.workshop.dishes.push(dish("a"), dish("b"), dish("c"), dish("d"), dish("x", { group: "retail" }));
   s = apply(s, { type: "foundGroup", name: "測試集團" });
   s = apply(s, { type: "foundVenture", kind: "food" });
   return apply(s, { type: "groupTransfer", from: "mall", to: "food", amount: 30_000_000_000 });
 }
 const v = (s: MallState): GState => (s.ventures as Record<string, GState>).food!;
+/** 直接放一個現成品牌（等同舊的工坊品牌資料） */
+const addBrand = (s: MallState, id: string): void => {
+  (foodOf(v(s)).brands ??= []).push({ dish: id, cat: "ramen", name: `作品${id}`, icon: "🍜", q: 75, sig: true, ver: 0, rarity: 80, made: 0, imp: {} });
+};
 const actCmd = (action: string, args: Record<string, unknown> = {}): Command => ({ type: "ventureAct", kind: "food", action, args });
 const act = (s: MallState, action: string, args: Record<string, unknown> = {}): MallState => apply(s, actCmd(action, args));
 
@@ -46,56 +47,54 @@ describe("外食・食品：設施、品牌與分店", () => {
     s = act(s, "sell", { asset: "shelf" });
     expect(v(s).cash!).toBeGreaterThan(c2);
   });
-  it("品牌：只能從食譜本的餐飲作品；最多 3 個；不能重複；停掉後釋出名額", () => {
+  it("研發：只能做餐飲業態、不吃工坊；上限 3，研發中心每級 +1；工期到才有品牌", () => {
     let s = base();
-    expect(fails(s, actCmd("launchBrand", { dish: "nope" }))).toMatch(/找不到/);
-    expect(fails(s, actCmd("launchBrand", { dish: "x" }))).toMatch(/餐飲/);
-    s = act(s, "launchBrand", { dish: "a" });
-    expect(fails(s, actCmd("launchBrand", { dish: "a" }))).toMatch(/已經是/);
-    s = act(s, "launchBrand", { dish: "b" });
-    s = act(s, "launchBrand", { dish: "c" });
-    expect(fails(s, actCmd("launchBrand", { dish: "d" }))).toMatch(/最多/);
-    s = act(s, "retireBrand", { dish: "b" });
-    s = act(s, "launchBrand", { dish: "d" });
-    expect(foodOf(v(s)).brands!.map((b) => b.dish)).toEqual(["a", "c", "d"]);
+    expect(fails(s, actCmd("developBrand", { cat: "nope", name: "甲" }))).toMatch(/餐飲/);
+    expect(fails(s, actCmd("developBrand", { cat: "ramen", name: "  " }))).toMatch(/品牌名/);
+    const c0 = v(s).cash!;
+    s = act(s, "developBrand", { cat: "ramen", name: "甲" });
+    expect(c0 - v(s).cash!).toBe(FOOD.devCost);
+    expect(foodOf(v(s)).brands).toHaveLength(0);
+    expect(fails(s, actCmd("developBrand", { cat: "ramen", name: "乙" }))).toMatch(/研發線/);
+    const done = foodOf(v(s)).rnd![0]!.done;
+    genericVenturesDaily(s, { day: done } as never);
+    expect(foodOf(v(s)).brands![0]).toMatchObject({ name: "甲", cat: "ramen" });
+    addBrand(s, "b");
+    addBrand(s, "c");
+    expect(fails(s, actCmd("developBrand", { cat: "ramen", name: "丁" }))).toMatch(/最多/);
+    s = act(s, "build", { asset: "lab" });
+    s = act(s, "developBrand", { cat: "ramen", name: "丁" });
+    expect(fails(s, actCmd("sell", { asset: "lab" }))).toMatch(/停掉/);
+    expect(fails(s, actCmd("build", { asset: "lab", n: 7 }))).toMatch(/最多/);
   });
-  it("稀有度恢復：要工坊再精進（作品 version 增加）才補得回；補一次只算一次", () => {
-    let s = base();
-    s = act(s, "launchBrand", { dish: "a" });
-    s = act(s, "build", { asset: "plant", n: 3 });
-    s = act(s, "build", { asset: "shelf", n: 3 });
-    for (let i = 0; i < 40; i++) genericVenturesDaily(s, { day: 20000 + i } as never);
-    const low = foodOf(v(s)).brands![0]!.rarity;
-    expect(fails(s, actCmd("restoreBrand", { dish: "a" }))).toMatch(/精進/);
-    s.workshop.dishes.find((d) => d.id === "a")!.version = 1;
-    s = act(s, "restoreBrand", { dish: "a" });
-    expect(foodOf(v(s)).brands![0]!.rarity).toBeGreaterThan(low + 15);
-    expect(fails(s, actCmd("restoreBrand", { dish: "a" }))).toMatch(/精進/);
-  });
-  it("工坊改良題目：保存改良讓稀有度掉得慢；限定改良在補稀有度時多補 10 點", () => {
-    const run = (imp: { shelf?: number; limited?: number }) => {
+  it("改良：稀有度補回、越改越貴、保存讓稀有度掉得慢、限定多補 10", () => {
+    const go = (topic: string) => {
       let s = base();
-      s = act(s, "launchBrand", { dish: "a" });
-      s.workshop.dishes.find((d) => d.id === "a")!.imp = imp;
-      foodOf(v(s)).brands![0]!.imp = { shelf: imp.shelf ?? 0 };
-      s = act(s, "build", { asset: "plant", n: 3 });
-      s = act(s, "build", { asset: "shelf", n: 3 });
-      for (let i = 0; i < 40; i++) genericVenturesDaily(s, { day: 20000 + i } as never);
-      const low = foodOf(v(s)).brands![0]!.rarity;
-      s.workshop.dishes.find((d) => d.id === "a")!.version = 1;
-      s = act(s, "restoreBrand", { dish: "a" });
-      return { low, after: foodOf(v(s)).brands![0]!.rarity };
+      addBrand(s, "a");
+      foodOf(v(s)).brands![0]!.rarity = 20;
+      const cost0 = improveCostOf(foodOf(v(s)).brands![0]!);
+      s = act(s, "improveBrand", { dish: "a", topic });
+      expect(fails(s, actCmd("improveBrand", { dish: "a", topic }))).toMatch(/改良中/);
+      genericVenturesDaily(s, { day: foodOf(v(s)).rnd![0]!.done } as never);
+      const b = foodOf(v(s)).brands![0]!;
+      expect(improveCostOf(b)).toBeGreaterThan(cost0);
+      return b;
     };
-    const plain = run({});
-    const shelf = run({ shelf: 2 });
-    const ltd = run({ limited: 1 });
-    expect(shelf.low).toBeGreaterThan(plain.low);
-    expect(ltd.after - ltd.low).toBeCloseTo(plain.after - plain.low + 10, 0);
+    expect(go("taste").rarity).toBeCloseTo(40, 0);
+    expect(go("limited").rarity).toBeCloseTo(50, 0);
+    expect(go("shelf").imp!.shelf).toBe(1);
+  });
+  it("舊的工坊品牌保留，只能補選一次業態", () => {
+    let s = base();
+    addBrand(s, "a");
+    delete foodOf(v(s)).brands![0]!.cat;
+    s = act(s, "setBrandCat", { dish: "a", cat: "ramen" });
+    expect(fails(s, actCmd("setBrandCat", { dish: "a", cat: "udon" }))).toMatch(/定了/);
   });
   it("外食分店：要有品牌、每站 1 間、上限 12、單價依站分級、關閉退部分", () => {
     let s = base();
     expect(fails(s, actCmd("openOutlet", { station: "tokyo" }))).toMatch(/品牌/);
-    s = act(s, "launchBrand", { dish: "a" });
+    addBrand(s, "a");
     expect(fails(s, actCmd("openOutlet", { station: "nowhere" }))).toMatch(/車站/);
     const c0 = v(s).cash!;
     s = act(s, "openOutlet", { station: "tokyo" });
@@ -131,7 +130,7 @@ describe("外食・食品：外部通路合約", () => {
   it("簽約條件（知名度、稀有度、冷鏈）、簽約金、上限、解約賠款；錢只走事業錢包", () => {
     let s = base();
     expect(fails(s, actCmd("signContract", { chain: "cvs" }))).toMatch(/品牌/);
-    s = act(s, "launchBrand", { dish: "a" });
+    addBrand(s, "a");
     expect(fails(s, actCmd("signContract", { chain: "cvs" }))).toMatch(/工廠/);
     s = act(s, "build", { asset: "plant", n: 2 });
     expect(fails(s, actCmd("signContract", { chain: "cvs" }))).toMatch(/知名度/);
@@ -157,7 +156,7 @@ describe("外食・食品：外部通路合約", () => {
 describe("外食・食品：每日", () => {
   it("跑 120 天：現金變化＝利潤變化（收支只走事業自己的錢包）；有產量", () => {
     let s = base();
-    s = act(s, "launchBrand", { dish: "a" });
+    addBrand(s, "a");
     s = act(s, "build", { asset: "plant", n: 1 });
     s = act(s, "build", { asset: "shelf", n: 2 });
     const cash0 = v(s).cash!;

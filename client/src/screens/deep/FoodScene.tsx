@@ -1,7 +1,7 @@
 // 外食・食品（food）的專屬畫面：街景動態場景＋營運報表＋設施＋自有品牌（稀有度）＋外食分店（依車站）＋方案＋與商場／其他事業的連動。
 // 規則見 shared/src/game/deep/foodRules.ts；設計見 docs/venture-food.md。
 import { useState } from "preact/hooks";
-import { FOOD, SPECS, vScale, foodNews, STATIONS, dayOfTick, dayWeather, foodOf, foodSeason, ingIndex, outletCostOf, outletsOf, plantsOf, rarityTierName, recallScore, shelvesOf, stationById, timeInfo } from "@coidle/shared";
+import { CATEGORIES, FOOD, FOOD_TOPICS, SPECS, brandCap, improveCostOf, labOf, rndLines, vScale, foodNews, STATIONS, dayOfTick, dayWeather, foodOf, foodSeason, ingIndex, outletCostOf, outletsOf, plantsOf, rarityTierName, recallScore, shelvesOf, stationById, timeInfo } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -29,9 +29,14 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
   const rep = Math.round(d.rep ?? 50);
   const aw = Math.round(d.aw ?? 0);
   const link = d.link ?? 0;
-  const dishes = ((s as unknown as { workshop?: { dishes?: { id: string; name: string; icon: string; group: string; quality: number; version?: number }[] } }).workshop?.dishes ?? []).filter((x) => x.group === "food");
-  const usedIds = new Set(brands.map((b) => b.dish));
-  const free = dishes.filter((x) => !usedIds.has(x.id));
+  const [newCat, setNewCat] = useState("");
+  const [newName, setNewName] = useState("");
+  const rnd = d.rnd ?? [];
+  const cap = brandCap(v);
+  const inUse = brands.length + rnd.filter((r) => !r.topic).length;
+  const lineFree = rnd.length < rndLines(v);
+  const foodCats = CATEGORIES.filter((c) => c.group === "food" && !c.facility);
+  const labAsset = spec.assets.find((a) => a.id === "lab")!;
   const used = new Set(outlets.map((o) => o.st));
   const outletBase = spec.assets.find((a) => a.id === "outlet")!.cost;
   const stations = STATIONS.filter((st) => !used.has(st.id)).sort((a, b) => a.name.localeCompare(b.name, "ja"));
@@ -102,7 +107,7 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
       <Card title="🏭 設施" right={<Chip tone="dim">{`${plants} 工廠・${shelves} 櫃位・${outlets.length} 分店`}</Chip>}>
         <div class="stack">
           {spec.assets
-            .filter((a) => a.id !== "outlet")
+            .filter((a) => a.id !== "outlet" && a.id !== "lab")
             .map((a) => {
               const max = a.max(s.level);
               const n = a.id === "plant" ? plants : shelves;
@@ -127,43 +132,82 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
             })}
         </div>
       </Card>
-      <Card title="🏷️ 自有品牌" right={<Chip tone="dim">{`${brands.length}／${FOOD.brandSlots}`}</Chip>}>
+      <Card title="🔬 研發室與自有品牌" right={<Chip tone="dim">{`品牌 ${inUse}／${cap}`}</Chip>}>
         <div class="stack">
-          {brands.length === 0 ? <p class="small dim">還沒有品牌。到商場的「工坊」做出餐飲作品，再回來選一個量產。</p> : null}
+          <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+            <span class="small">
+              <b>
+                {labAsset.icon} {labAsset.name}　{labOf(v)}／{FOOD.labMax} 級
+              </b>
+              　研發線 {rnd.length}／{rndLines(v)}　<span class="dim">{labAsset.hint}</span>
+            </span>
+            <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              <Btn small kind="primary" disabled={labOf(v) >= FOOD.labMax} onClick={() => act("build", { asset: "lab", n: 1 }, "研發中心升級")}>
+                {labOf(v) >= FOOD.labMax ? "已滿級" : `升級 ${money(labAsset.cost)}`}
+              </Btn>
+              <Btn small kind="ghost" disabled={labOf(v) <= 0} onClick={() => act("sell", { asset: "lab" }, "研發中心降一級")}>
+                降級（退 {Math.round(labAsset.refund * 100)}%）
+              </Btn>
+            </div>
+          </div>
+          {rnd.map((r) => (
+            <p key={`${r.brand}-${r.start}`} class="small">
+              🧪 {r.topic ? FOOD_TOPICS.find((t) => t.id === r.topic)?.name : "研發中"}「{r.name}」　還要 {Math.max(0, r.done - today)} 天
+            </p>
+          ))}
+          {brands.length === 0 && rnd.length === 0 ? <p class="small dim">還沒有品牌。選一個餐飲業態、取個名字，研發第一個。</p> : null}
           {brands.map((b) => {
-            const dish = dishes.find((x) => x.id === b.dish);
-            const canRestore = !!dish && (dish.version ?? 0) > b.ver;
+            const busy = rnd.some((r) => r.brand === b.dish);
+            const cost = improveCostOf(b);
             return (
               <div key={b.dish} class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
                 <span class="small">
                   <b>
                     {b.icon} {b.name}
                   </b>
-                  　品質 {b.q}　<Chip tone={b.rarity >= 60 ? "green" : b.rarity >= 40 ? "amber" : "dim"}>{`${rarityTierName(b.rarity)} ${Math.round(b.rarity)}`}</Chip>　累計 {Math.round(b.made).toLocaleString()} 份
+                  　{foodCats.find((c) => c.id === b.cat)?.name ?? "未指定業態"}　品質 {b.q}　<Chip tone={b.rarity >= 60 ? "green" : b.rarity >= 40 ? "amber" : "dim"}>{`${rarityTierName(b.rarity)} ${Math.round(b.rarity)}`}</Chip>　累計 {Math.round(b.made).toLocaleString()} 份
                 </span>
                 <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                  <Btn small kind="primary" disabled={!canRestore} onClick={() => act("restoreBrand", { dish: b.dish }, "稀有度已恢復")}>
-                    {canRestore ? `恢復稀有度 +${FOOD.restoreGain}` : "到工坊精進後可恢復"}
-                  </Btn>
+                  {!b.cat ? (
+                    <select value="" onChange={(e) => act("setBrandCat", { dish: b.dish, cat: (e.currentTarget as HTMLSelectElement).value }, "已指定業態")}>
+                      <option value="">指定業態…</option>
+                      {foodCats.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  ) : null}
+                  {FOOD_TOPICS.map((t) => (
+                    <Btn key={t.id} small kind="ghost" disabled={busy || !lineFree || (t.id !== "taste" && (b.imp?.[t.id] ?? 0) >= FOOD.impMax)} title={`${t.hint}；稀有度 +${FOOD.restoreGain}、${FOOD.improveDays} 天`} onClick={() => act("improveBrand", { dish: b.dish, topic: t.id }, `開始${t.name}`)}>
+                      {t.name}
+                    </Btn>
+                  ))}
                   <Btn small kind="ghost" onClick={() => act("retireBrand", { dish: b.dish }, "已停掉品牌")}>
                     停掉
                   </Btn>
                 </div>
+                <small class="dim">改良一次 {money(cost)}</small>
               </div>
             );
           })}
-          {brands.length < FOOD.brandSlots && free.length > 0 ? (
+          {inUse < cap ? (
             <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-              {free.map((x) => (
-                <Btn key={x.id} small kind="ghost" onClick={() => act("launchBrand", { dish: x.id }, `已量產「${x.name}」`)}>
-                  {x.icon} 量產「{x.name}」（品質 {x.quality}）
-                </Btn>
-              ))}
+              <select value={newCat} onChange={(e) => setNewCat((e.currentTarget as HTMLSelectElement).value)}>
+                <option value="">選擇業態…</option>
+                {foodCats.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+              <input value={newName} maxLength={12} placeholder="品牌名" onInput={(e) => setNewName((e.currentTarget as HTMLInputElement).value)} />
+              <Btn small kind="primary" disabled={!newCat || !newName.trim() || !lineFree} onClick={() => act("developBrand", { cat: newCat, name: newName }, "開始研發")}>
+                研發（{money(FOOD.devCost)}、{FOOD.devDays} 天）
+              </Btn>
             </div>
           ) : null}
-          <p class="small dim">
-            量產越多，稀有度掉得越快（一座工廠專供一個品牌，約 30 天掉一級）；品牌價值隨稀有度與品質浮動。只有商場工坊把同一道菜再「精進」，才能把稀有度補回來；精進時可選改良題目——口味（品質再 +2）、保存（稀有度流失 −20%／級）、限定（補稀有度時再多 +10）。品牌分散到多個，掉得比較慢。
-          </p>
+          <p class="small dim">量產越多，稀有度掉得越快；品牌價值隨稀有度與品質浮動。研發室改良可以把稀有度補回來，越改越貴。品牌分散到多個，掉得比較慢。</p>
         </div>
       </Card>
       <Card title="🍜 外食分店" right={<Chip tone="dim">{`${outlets.length}／${FOOD.outletCap}（每站最多 1 間）`}</Chip>}>

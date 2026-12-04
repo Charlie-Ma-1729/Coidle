@@ -451,8 +451,8 @@ function BookEntry({ s, d }: { s: PublicMallState; d: Dish }) {
           {open ? "收起" : "上架到…"}
         </Btn>
         {refineShop && (d.version ?? 0) < REFINE_MAX && d.group === "food" &&
-          REFINE_TOPICS.map((tp) => (
-            <Btn key={tp.id} small disabled={!!s.workshop.jobs.some((j) => j.shopId === refineShop.id) || s.funds < refineCost} title={`精進題目「${tp.name}」：${tp.hint}（同時品質＋、新鮮度回升）。花 ${money(refineCost)}、${gameDuration(REFINE_TICKS)}。外食・食品事業的品牌也會因此補回稀有度`} onClick={() => run({ type: "refineDish", shopId: refineShop.id, dishId: d.id, topic: tp.id }, `開始${tp.name}！`)}>
+          REFINE_TOPICS.filter((tp) => tp.id === "taste").map((tp) => (
+            <Btn key={tp.id} small disabled={!!s.workshop.jobs.some((j) => j.shopId === refineShop.id) || s.funds < refineCost} title={`精進題目「${tp.name}」：${tp.hint}（同時品質＋、新鮮度回升）。花 ${money(refineCost)}、${gameDuration(REFINE_TICKS)}`} onClick={() => run({ type: "refineDish", shopId: refineShop.id, dishId: d.id, topic: tp.id }, `開始${tp.name}！`)}>
               🔧 {tp.name}（{d.version ?? 0}／{REFINE_MAX}）
             </Btn>
           ))}
