@@ -1,6 +1,6 @@
 // 藝人經紀第 6 步：商場場地演出（FacilityBooking.kind="artist" 掛點）與影城自製電影（`h:` 片 id 掛點）
 import { describe, expect, it } from "vitest";
-import { AVERAGE_FILM, GROUP_MIN_REVENUE, HOUSE, HOUSE_FILM_PREFIX, JOB_BY_ID, STARTER_QUESTS, artistsOf, dayOfTick, facilityOf, houseFilmOf, jobBlocker, screeningFilms, talentOf, type GState, type MallState, type TalentArtist, type TalentDeep } from "@coidle/shared";
+import { AVERAGE_FILM, BOOKING_FEE, GROUP_MIN_REVENUE, HOUSE, HOUSE_FILM_PREFIX, JOB_BY_ID, STARTER_QUESTS, artistsOf, dayOfTick, facilityOf, houseFilmOf, jobBlocker, screeningFilms, talentOf, type GState, type MallState, type TalentArtist, type TalentDeep } from "@coidle/shared";
 import { applyCommand, createInitialState, type Command } from "./sim";
 import { talentSim } from "./sim/deep/talent";
 
@@ -54,8 +54,8 @@ describe("商場場地演出", () => {
     expect(list).toHaveLength(1);
     expect(list[0]).toMatchObject({ day: d + 1, unit: 0, kind: "artist" });
     const fee = list[0]!.fee;
-    expect(fee).toBeGreaterThan(45_000);
-    expect(fee).toBeLessThanOrEqual(45_000 * (1 + HOUSE.venueCap) + 100);
+    expect(fee).toBeGreaterThan(BOOKING_FEE.event_space!);
+    expect(fee).toBeLessThanOrEqual(BOOKING_FEE.event_space! * (1 + HOUSE.venueCap) + 100);
     expect(artistsOf(v(s))[0]!.job).toMatchObject({ id: "xvenue" });
     expect(talentOf(v(s)).venues).toBe(1);
     expect(v(s).cash).toBe(cash); // 事務所沒付場租

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORY_BY_ID, FACILITY_BY_KIND, facilityAmount, facilityFloors, facilityUnits, isCategoryAvailable, parkingLinkMult, parkingTrafficMult, type MallState } from "@coidle/shared";
+import { CATEGORY_BY_ID, ECON, FACILITY_BY_KIND, facilityAmount, facilityFloors, facilityUnits, isCategoryAvailable, parkingLinkMult, parkingTrafficMult, type MallState } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
 import { makeShop } from "./sim/state";
 
@@ -36,7 +36,7 @@ describe("大型設施：地下停車場", () => {
     expect(fails(r.state, { type: "buildFacility", kind: "parking" })).toContain("正在興建");
     const done = advanceTo(r.state, r.state.tick + FACILITY_BY_KIND.parking!.units[0]!.ticks + 2);
     expect(facilityUnits(done, "parking")).toBe(1);
-    expect(facilityAmount(done, "parking")).toBe(30);
+    expect(facilityAmount(done, "parking")).toBe(30 * ECON.facilityScale);
     expect(done.facilities?.[0]?.building).toBeUndefined();
   });
 

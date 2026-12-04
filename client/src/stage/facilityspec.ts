@@ -1,4 +1,4 @@
-import { CINEMA_HOUR_WEIGHT, CINEMA_SHOWS_PER_DAY, FACILITY_BY_KIND, cinemaBaseViewers, facilityOf, venueDailyVisitors, type PublicMallState } from "@coidle/shared";
+import { ECON, CINEMA_HOUR_WEIGHT, CINEMA_SHOWS_PER_DAY, FACILITY_BY_KIND, cinemaBaseViewers, facilityOf, venueDailyVisitors, type PublicMallState } from "@coidle/shared";
 import type { StageFloor } from "./model";
 
 /** 這幾種設施共用「單位清單」的規格（保齡球館、旅館、膠囊旅館、會議中心、活動場地） */
@@ -33,18 +33,18 @@ export function facilitySpec(s: Pick<PublicMallState, "facilities" | "level">, f
   if (fc.kind === "parking") {
     const u = def.units[fc.from];
     if (!u) return null;
-    return { kind: "parking", spaces: u.amount, built: fc.from < units };
+    return { kind: "parking", spaces: u.amount / ECON.facilityScale, built: fc.from < units };
   }
   const rooms: { amount: number; built: boolean }[] = [];
   for (let i = fc.from; i < fc.to; i++) {
     const u = def.units[i];
     if (!u) continue;
-    if (i < units || (i === units && f?.building)) rooms.push({ amount: u.amount, built: i < units });
+    if (i < units || (i === units && f?.building)) rooms.push({ amount: u.amount / ECON.facilityScale, built: i < units });
   }
   if (rooms.length === 0) return null;
   const built = Math.max(1, units);
-  if (fc.kind === "cinema") return { kind: "cinema", rooms: rooms.map((r) => ({ seats: r.amount, built: r.built })), showBase: cinemaBaseViewers(built, s.level) / (built * CINEMA_SHOWS_PER_DAY) };
-  if ((VENUE_KINDS as string[]).includes(fc.kind)) return { kind: fc.kind as VenueKind, ...(fc.part ? { part: fc.part } : {}), units: rooms, daily: venueDailyVisitors(fc.kind, units, s.level), ...(f?.ops?.operator?.chain ? { sign: f.ops.operator.brand } : {}) };
+  if (fc.kind === "cinema") return { kind: "cinema", rooms: rooms.map((r) => ({ seats: r.amount, built: r.built })), showBase: cinemaBaseViewers(built, s.level) / ECON.facilityScale / (built * CINEMA_SHOWS_PER_DAY) };
+  if ((VENUE_KINDS as string[]).includes(fc.kind)) return { kind: fc.kind as VenueKind, ...(fc.part ? { part: fc.part } : {}), units: rooms, daily: venueDailyVisitors(fc.kind, units, s.level) / ECON.facilityScale, ...(f?.ops?.operator?.chain ? { sign: f.ops.operator.brand } : {}) };
   return null;
 }
 

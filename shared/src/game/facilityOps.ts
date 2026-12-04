@@ -1,3 +1,4 @@
+import { ECON } from "./economy";
 import { CINEMA_TICKET, cinemaBaseViewers, facilityAmount, facilityOf, parkingPolicy, type FacilityDef } from "./facilities";
 import { venueDailyVisitors } from "./venues";
 import type { Facility, FacilityOps, MallState } from "./types";
@@ -164,12 +165,12 @@ export interface ExtraDef {
 }
 
 export const EXTRA_DEFS: Record<string, ExtraDef> = {
-  cinema: { label: "賣品（爆米花與飲料）", desc: "每位觀眾再賣一份賣品；多請櫃台人力。", gain: 0, cost: 0, upkeepPerUnit: CINEMA_CONCESSION_UPKEEP },
-  bowling: { label: "聯賽夜", desc: "固定的聯賽之夜：球道更滿、多賣酒水，但要付裁判與獎品。", gain: 0.2, cost: 0.05, upkeepPerUnit: 2_500 },
-  hotel: { label: "早餐與行李寄放", desc: "加收早餐與行李寄放費；多請人手。", gain: 0.1, cost: 0.05, upkeepPerUnit: 1_200 },
-  capsule_hotel: { label: "大浴場與置物服務", desc: "加收大浴場使用與置物費；多請人手。", gain: 0.1, cost: 0.05, upkeepPerUnit: 700 },
-  conference: { label: "茶歇與設備租借", desc: "會議附帶茶點與投影音響租借。", gain: 0.2, cost: 0.06, upkeepPerUnit: 3_000 },
-  event_space: { label: "宣傳協力", desc: "幫活動主辦宣傳與票務，抽票務分潤。", gain: 0.2, cost: 0.06, upkeepPerUnit: 3_000 },
+  cinema: { label: "賣品（爆米花與飲料）", desc: "每位觀眾再賣一份賣品；多請櫃台人力。", gain: 0, cost: 0, upkeepPerUnit: CINEMA_CONCESSION_UPKEEP * ECON.facilityScale },
+  bowling: { label: "聯賽夜", desc: "固定的聯賽之夜：球道更滿、多賣酒水，但要付裁判與獎品。", gain: 0.2, cost: 0.05, upkeepPerUnit: 2_500 * ECON.facilityScale },
+  hotel: { label: "早餐與行李寄放", desc: "加收早餐與行李寄放費；多請人手。", gain: 0.1, cost: 0.05, upkeepPerUnit: 1_200 * ECON.facilityScale },
+  capsule_hotel: { label: "大浴場與置物服務", desc: "加收大浴場使用與置物費；多請人手。", gain: 0.1, cost: 0.05, upkeepPerUnit: 700 * ECON.facilityScale },
+  conference: { label: "茶歇與設備租借", desc: "會議附帶茶點與投影音響租借。", gain: 0.2, cost: 0.06, upkeepPerUnit: 3_000 * ECON.facilityScale },
+  event_space: { label: "宣傳協力", desc: "幫活動主辦宣傳與票務，抽票務分潤。", gain: 0.2, cost: 0.06, upkeepPerUnit: 3_000 * ECON.facilityScale },
 };
 
 export const BOOKING_POLICIES: Record<string, { label: string; desc: string }> = {
@@ -190,7 +191,7 @@ export function bookingPolicy(f: Facility | undefined): "fcfs" | "reserve" {
  */
 export const BOOKING_SLOT_HOURS: Record<string, number[]> = { conference: [9, 11, 13, 15], event_space: [13, 18] };
 /** 一場的標準場租（乘價格倍率） */
-export const BOOKING_FEE: Record<string, number> = { conference: 34_000, event_space: 45_000 };
+export const BOOKING_FEE: Record<string, number> = { conference: 34_000 * ECON.facilityScale, event_space: 45_000 * ECON.facilityScale };
 /** 預約的基準填滿率（Lv.1；每級 +4%），再乘日曆／天氣需求、價格接受度與設備狀態 */
 export const BOOKING_BASE_FILL = 0.5;
 export const BOOKING_HORIZON = 7;

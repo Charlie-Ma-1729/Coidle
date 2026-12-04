@@ -1,3 +1,4 @@
+import { ECON } from "./economy";
 import type { FacilityDef } from "./facilities";
 
 // 其他大型設施的定義：保齡球館、旅館、膠囊旅館、會議中心、活動場地。
@@ -25,7 +26,7 @@ export interface VenueEcon {
 const hours = (f: (h: number) => number): number[] => Array.from({ length: 24 }, (_, h) => f(h));
 const inRange = (h: number, a: number, b: number): boolean => h >= a && h <= b;
 
-export const VENUE_ECON: Record<string, VenueEcon> = {
+const BASE_ECON: Record<string, VenueEcon> = {
   bowling: {
     category: "bowling",
     price: 1600,
@@ -78,6 +79,11 @@ export const VENUE_ECON: Record<string, VenueEcon> = {
   },
 };
 
+/** 基準客量與固定成本照設施規模放大 */
+export const VENUE_ECON: Record<string, VenueEcon> = Object.fromEntries(
+  Object.entries(BASE_ECON).map(([k, e]) => [k, { ...e, base: e.base * ECON.facilityScale, upkeepPerUnitDay: e.upkeepPerUnitDay * ECON.facilityScale }]),
+);
+
 /** 這一整天預期的人次（未乘日曆／天氣／事件需求）：單位越多遞增但遞減，商場等級越高越多 */
 export function venueDailyVisitors(kind: string, units: number, level: number): number {
   const e = VENUE_ECON[kind];
@@ -113,7 +119,7 @@ export const VENUE_DEFS: FacilityDef[] = [
     kind: "hotel",
     name: "旅館",
     unit: "客房層",
-    desc: "旅館是一整棟，一層一層往上加客房（每層 10 間，最多 6 層）。畫面有一樓大廳（櫃台辦理入住與退房）和一個標準客房層（旅客走到房間、退房離開）。住房量隨觀光客、連假與天氣起伏，之後可進駐旅館品牌。",
+    desc: "旅館是一整棟，一層一層往上加客房（每層 80 間，最多 6 層）。畫面有一樓大廳（櫃台辦理入住與退房）和一個標準客房層（旅客走到房間、退房離開）。住房量隨觀光客、連假與天氣起伏，之後可進駐旅館品牌。",
     legacyCategory: "hotel",
     perFloor: 6,
     floorLabel: noop("旅館"),
@@ -133,7 +139,7 @@ export const VENUE_DEFS: FacilityDef[] = [
     kind: "capsule_hotel",
     name: "膠囊旅館",
     unit: "艙位層",
-    desc: "一層一層往上加艙位（每層 24 個，最多 3 層）。便宜、周轉快，通勤族與背包客最愛。畫面有一樓大廳（櫃台辦理入住與退房）和一個標準艙位層。",
+    desc: "一層一層往上加艙位（每層 192 個，最多 3 層）。便宜、周轉快，通勤族與背包客最愛。畫面有一樓大廳（櫃台辦理入住與退房）和一個標準艙位層。",
     legacyCategory: "capsule_hotel",
     perFloor: 3,
     floorLabel: noop("膠囊"),
@@ -150,7 +156,7 @@ export const VENUE_DEFS: FacilityDef[] = [
     kind: "conference",
     name: "會議中心",
     unit: "會議廳",
-    desc: "專屬的會議樓層，一間一間往上加會議廳（每間 60 席，最多 6 間）。上班時段最忙：報到、入座、聽簡報、茶歇。尾牙與新年會的旺季更熱鬧，之後可接企業客戶與活動檔期。",
+    desc: "專屬的會議樓層，一間一間往上加會議廳（每間 480 席，最多 6 間）。上班時段最忙：報到、入座、聽簡報、茶歇。尾牙與新年會的旺季更熱鬧，之後可接企業客戶與活動檔期。",
     legacyCategory: "conference",
     perFloor: 6,
     floorLabel: noop("會議"),
@@ -169,7 +175,7 @@ export const VENUE_DEFS: FacilityDef[] = [
     kind: "event_space",
     name: "活動場地",
     unit: "活動區",
-    desc: "專屬的活動廣場，一個活動區一個活動區往上加（每區可容 200 人，最多 4 區）。有舞台、觀眾區與攤位；傍晚與假日辦活動最熱。之後可接藝人活動與檔期。",
+    desc: "專屬的活動廣場，一個活動區一個活動區往上加（每區可容 1,600 人，最多 4 區）。有舞台、觀眾區與攤位；傍晚與假日辦活動最熱。之後可接藝人活動與檔期。",
     legacyCategory: "event_space",
     perFloor: 4,
     floorLabel: noop("活動"),

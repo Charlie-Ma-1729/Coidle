@@ -28,6 +28,8 @@ export const ECON = {
   techMult: 3,
   /** 大型設施每個單位的建造費倍率 */
   facilityMult: 2,
+  /** 大型設施規模：容量、基準客量、固定成本、建造費同乘（回收期不變，只是整座設施變大；畫面仍畫原本的代表量） */
+  facilityScale: 8,
   /** 起始資金 */
   initialFunds: 4_000_000,
 } as const;

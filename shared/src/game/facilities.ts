@@ -79,7 +79,7 @@ const BASE_DEFS: FacilityDef[] = [
 ];
 
 /** 每個單位的建造費依經濟倍率放大（ECON.facilityMult） */
-export const FACILITY_DEFS: FacilityDef[] = [...BASE_DEFS, ...VENUE_DEFS].map((d) => ({ ...d, units: d.units.map((u) => ({ ...u, cost: Math.round((u.cost * ECON.facilityMult) / 10_000) * 10_000 })) }));
+export const FACILITY_DEFS: FacilityDef[] = [...BASE_DEFS, ...VENUE_DEFS].map((d) => ({ ...d, units: d.units.map((u) => ({ ...u, amount: u.amount * ECON.facilityScale, cost: Math.round((u.cost * ECON.facilityMult * ECON.facilityScale) / 10_000) * 10_000 })) }));
 
 export const FACILITY_BY_KIND: Record<string, FacilityDef> = Object.fromEntries(FACILITY_DEFS.map((d) => [d.kind, d]));
 
@@ -88,7 +88,7 @@ export const DRIVE_SHARE: Partial<Record<PersonaId, number>> = { family: 0.7, co
 
 /** 停車場最多讓自駕客增加的比例（以開車比例 0.7 的客群為準） */
 export const PARKING_MAX_BOOST = 0.05;
-export const PARKING_SPACES_SCALE = 80;
+export const PARKING_SPACES_SCALE = 80 * ECON.facilityScale;
 
 export function facilityOf(s: Pick<MallState, "facilities">, kind: string): Facility | undefined {
   return s.facilities?.find((f) => f.kind === kind);
@@ -188,11 +188,11 @@ export function facilityFloors(s: Pick<MallState, "facilities">): FacilityFloor[
 export const CINEMA_TICKET = 1900;
 export const CINEMA_VAR_COST = 0.35;
 /** 每廳每日固定成本（放映師、清潔、授權） */
-export const CINEMA_UPKEEP_PER_SCREEN_DAY = 6_000;
+export const CINEMA_UPKEEP_PER_SCREEN_DAY = 6_000 * ECON.facilityScale;
 /** 每廳每日場次 */
 export const CINEMA_SHOWS_PER_DAY = 4;
 /** 第 1 廳的基準日觀影人次；廳數增加時以 n^0.7 遞增 */
-export const CINEMA_BASE_VIEWERS = 15;
+export const CINEMA_BASE_VIEWERS = 15 * ECON.facilityScale;
 
 /** 一天的基準觀影人次（未乘日曆／天氣／事件需求）：廳越多遞增但遞減，商場等級越高越多 */
 export function cinemaBaseViewers(screens: number, level: number): number {
