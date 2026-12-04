@@ -1,6 +1,6 @@
 // 外食自有品牌進駐商場：申請與雙方議價（規則在 shared/src/game/brandEntry.ts）。握手在 brand_entries 表。
 // owner＝持有外食事業的那一份商場狀態（集團本部，或沒有集團時玩家自己的商場）。
-import { BRAND_ENTRY, ENTRY, ENTRY_LOSS_DAYS, ENTRY_RENEW_DAYS, TICKS_PER_DAY, type FoodStore, checkTerms, entryCatName, entryFitout, entryQuality, entryQuote, foodOf, isCategoryAvailable, type BrandEntryView, type EntrySide, type EntryTerms, type GState, type MallState } from "@coidle/shared";
+import { BRAND_ENTRY, ENTRY, ENTRY_LOSS_DAYS, ENTRY_RENEW_DAYS, TICKS_PER_DAY, type EntryOption, type FoodStore, type EntryVenture, ENTRY_TARGETS, checkTerms, cleanShopName, entryCatName, entryFitout, entryKindOf, entryOptions, entryQuality, entryQuote, entryStores, foodOf, isCategoryAvailable, setEntryStores, type BrandEntryView, type EntrySide, type EntryTerms, type GState, type MallState } from "@coidle/shared";
 import type { BrandEntryRow, Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 import { chainBuild, chainShop, chainWithdrawPenalty, drainChainNotes, openChainStore } from "../sim/chainStore";
@@ -48,11 +48,36 @@ export class BrandEntryService {
     return (this.host.peek(ownerId).ventures ?? {}) as Record<string, GState>;
   }
 
-  private brandOfEntry(ownerId: number, vkey: string, brandId: string) {
-    const v = vkey.split("#")[0] === "food" ? this.ventures(ownerId)[vkey] : undefined;
+  /** 有開放進駐的事業 */
+  private entryVentures(ownerId: number): [string, GState][] {
+    return Object.entries(this.ventures(ownerId)).filter(([k, v]) => !!v && BRAND_ENTRY.kinds[entryKindOf(k)]);
+  }
+
+  private brandOfEntry(ownerId: number, vkey: string, brandId: string): { v: GState; b: EntryOption } | undefined {
+    const v = this.entryVentures(ownerId).find(([k]) => k === vkey)?.[1];
     if (!v) return undefined;
-    const b = foodOf(v).brands?.find((x) => x.dish === brandId);
+    const b = entryOptions(vkey, v as EntryVenture).find((x) => x.brand === brandId && x.name);
     return b ? { v, b } : undefined;
+  }
+
+  /** 幫某個業態的自有品牌取名（外食的品牌名在研發室決定，不走這裡） */
+  nameBrand(ownerId: number, userId: number, vkey: string, cat: string, raw: unknown): void {
+    this.assertOpen();
+    this.host.assertBoss(ownerId, userId, "替品牌取名");
+    const kind = entryKindOf(vkey);
+    if (!this.entryVentures(ownerId).some(([k]) => k === vkey) || !ENTRY_TARGETS[kind]?.includes(cat)) throw new ServiceError(404, "這個事業沒有這種品牌");
+    const name = cleanShopName(raw);
+    if (!name) throw new ServiceError(400, "品牌名要 1–12 個字");
+    this.expire();
+    if (this.repo.brandEntriesOf(ownerId).some((r) => r.owner_mall === ownerId && r.vkey === vkey && r.brand === cat && (r.status === "open" || r.status === "agreed"))) throw new ServiceError(409, "這個品牌正在議價或已經進駐，不能改名");
+    this.host.mutate(ownerId, (s) => {
+      const v = (s.ventures as unknown as Record<string, EntryVenture>)[vkey]!;
+      ((v.entry ??= {}).names ??= {})[cat] = name;
+    });
+  }
+
+  private assertCapacity(vkey: string, o: EntryOption): void {
+    if (o.max !== null && o.used >= o.max) throw new ServiceError(409, o.max === 0 ? `事業規模還不夠，不能進駐${entryCatName(o.cat)}` : `以事業現在的規模，${entryCatName(o.cat)}最多進駐 ${o.max} 間`);
   }
 
   private expire(): void {
@@ -66,7 +91,6 @@ export class BrandEntryService {
     const found = this.brandOfEntry(ownerId, vkey, brandId);
     if (!found) throw new ServiceError(404, "找不到這個品牌");
     const cat = found.b.cat;
-    if (!cat) throw new ServiceError(409, "這個品牌還沒指定業態");
     if (!this.host.eligibleMalls(ownerId).includes(mallId)) throw new ServiceError(403, "集團沒有持有這座商場的股份");
     if (mallId !== ownerId) {
       this.host.assertInWorld(ownerId);
@@ -78,7 +102,8 @@ export class BrandEntryService {
     if (rows.some((r) => r.status === "open")) throw new ServiceError(409, "這個品牌和這座商場已經在談了");
     if (rows.some((r) => r.status === "agreed" && !this.renewable(r))) throw new ServiceError(409, "這個品牌已經進駐這座商場了（租約快到期才能重新議價）");
     if (rows.some((r) => r.status === "left" && (r.done_at ?? 0) + ENTRY.cooldownMs > this.now())) throw new ServiceError(409, "剛沒談成，過一天再申請");
-    const fame = Math.round(foodOf(found.v).aw ?? 0);
+    if (!rows.some((r) => r.status === "agreed")) this.assertCapacity(vkey, found.b);
+    const fame = found.b.fame;
     const quote = entryQuote(cat, fame);
     const err = checkTerms(quote, terms);
     if (err) throw new ServiceError(400, err);
@@ -114,8 +139,8 @@ export class BrandEntryService {
     const { row, data, side } = this.table(viewer, userId, id);
     if (data.turn !== side) throw new ServiceError(409, "只能接受對方開的條件");
     if (!this.host.eligibleMalls(row.owner_mall).includes(row.mall_id)) throw new ServiceError(409, "集團已經沒有這座商場的股份了");
-    if (!this.brandOfEntry(row.owner_mall, row.vkey, row.brand)) throw new ServiceError(409, "這個品牌已經停掉了");
-    const found = this.brandOfEntry(row.owner_mall, row.vkey, row.brand)!;
+    const found = this.brandOfEntry(row.owner_mall, row.vkey, row.brand);
+    if (!found) throw new ServiceError(409, "這個品牌已經停掉了");
     const live = this.repo.brandEntriesOf(row.owner_mall).find((r) => r.id !== id && r.status === "agreed" && r.owner_mall === row.owner_mall && r.vkey === row.vkey && r.brand === row.brand && r.mall_id === row.mall_id);
     if (live) {
       // 續約：新條件在原租期結束後生效，這份申請併回原本那一份
@@ -127,9 +152,10 @@ export class BrandEntryService {
       this.repo.setBrandEntry(id, "ended", this.now(), data);
       return;
     }
+    this.assertCapacity(row.vkey, found.b);
     const fitout = entryFitout(data.cat);
     if (fitout > walletOf(this.host.peek(row.owner_mall), found.v)) throw new ServiceError(402, `事業資金不足（開店裝潢費 ¥${fitout.toLocaleString("en-US")}）`);
-    const fame = Math.round(foodOf(found.v).aw ?? 0);
+    const fame = found.b.fame;
     this.host.mutate(row.mall_id, (s) => {
       const err = openChainStore(s, { chain: { entry: id, owner: row.owner_mall, vkey: row.vkey, brand: row.brand }, name: data.name, cat: data.cat, ...data.offer, quality: entryQuality(found.b.q), fame });
       if (err) throw new ServiceError(409, err);
@@ -139,8 +165,7 @@ export class BrandEntryService {
       credit(s, v, -fitout);
       v.profit -= fitout;
       s.today.fixed += fitout;
-      const d = foodOf(v);
-      (d.stores ??= []).push({ entry: id, mall: row.mall_id, mallName: this.host.nameOf(row.mall_id), brand: row.brand });
+      setEntryStores(row.vkey, v as EntryVenture, [...entryStores(row.vkey, v as EntryVenture), { entry: id, mall: row.mall_id, mallName: this.host.nameOf(row.mall_id), brand: row.brand }]);
     });
     this.repo.setBrandEntry(id, "agreed", this.now(), data);
   }
@@ -181,8 +206,8 @@ export class BrandEntryService {
         v.profit -= penalty;
         s.today.fixed += penalty;
       }
-      const d = foodOf(v);
-      if (d.stores) d.stores = d.stores.filter((x) => x.entry !== row.id);
+      const list = entryStores(row.vkey, v as EntryVenture);
+      if (list.length) setEntryStores(row.vkey, v as EntryVenture, list.filter((x) => x.entry !== row.id));
     });
     this.repo.setBrandEntry(row.id, "ended", this.now(), JSON.parse(row.data));
   }
@@ -209,16 +234,18 @@ export class BrandEntryService {
         const s = this.host.peek(row.mall_id);
         const shop = chainShop(s, row.id);
         const found = this.brandOfEntry(row.owner_mall, row.vkey, row.brand);
-        const store: FoodStore | undefined = found && foodOf(found.v).stores?.find((x) => x.entry === row.id);
+        const store: FoodStore | undefined = found && entryStores(row.vkey, found.v as EntryVenture).find((x) => x.entry === row.id);
         // 店不在了（解約、到期、撤櫃），或事業／品牌不在了，或事業長期付不出虧損
         if ((!shop && !chainBuild(s, row.id)) || !found || (store?.lossDays ?? 0) >= ENTRY_LOSS_DAYS) {
           this.close(row, 0);
           continue;
         }
         if (!shop?.tenant) continue;
-        const fill = foodOf(found.v).storeFill ?? 1;
-        const quality = Math.round(Math.max(0.5, entryQuality(found.b.q) * (0.7 + 0.3 * fill) * (found.v.slump ? 0.85 : 1)) * 100) / 100;
-        const fame = Math.round(foodOf(found.v).aw ?? 0);
+        const fill = entryKindOf(row.vkey) === "food" ? foodOf(found.v).storeFill ?? 1 : 1;
+        // 事業縮小到撐不起這麼多間時，品質打折
+        const stretched = found.b.max !== null && found.b.used > found.b.max;
+        const quality = Math.round(Math.max(0.5, entryQuality(found.b.q) * (0.7 + 0.3 * fill) * (found.v.slump ? 0.85 : 1) * (stretched ? 0.7 : 1)) * 100) / 100;
+        const fame = found.b.fame;
         if (shop.tenant.quality !== quality || shop.tenant.fame !== fame) {
           this.host.mutate(row.mall_id, (m) => {
             const t = chainShop(m, row.id)!.tenant!;
@@ -238,14 +265,16 @@ export class BrandEntryService {
     this.repo.setBrandEntry(id, "left", this.now(), data);
   }
 
-  list(viewer: number): { enabled: boolean; entries: BrandEntryView[]; targets: { mallId: number; name: string }[] } {
-    if (!BRAND_ENTRY.enabled) return { enabled: false, entries: [], targets: [] };
+  list(viewer: number): { enabled: boolean; entries: BrandEntryView[]; targets: { mallId: number; name: string }[]; options: EntryOption[] } {
+    if (!BRAND_ENTRY.enabled) return { enabled: false, entries: [], targets: [], options: [] };
     this.expire();
     const entries = this.repo.brandEntriesOf(viewer).map((r) => {
       const d = JSON.parse(r.data) as Data;
       const side: EntrySide = r.owner_mall === r.mall_id ? d.turn : viewer === r.owner_mall ? "brand" : "mall";
       return {
         id: r.id,
+        vkey: r.vkey,
+        ...(r.owner_mall === viewer && r.status === "agreed" ? { store: this.storeView(r) } : {}),
         status: r.status,
         turn: d.turn,
         side,
@@ -265,8 +294,14 @@ export class BrandEntryService {
         ...(r.status === "agreed" && this.renewable(r) ? { renewable: true } : {}),
       };
     });
-    const hasFood = Object.keys(this.ventures(viewer)).some((k) => k.split("#")[0] === "food");
-    const targets = hasFood ? this.host.eligibleMalls(viewer).map((mallId) => ({ mallId, name: this.host.nameOf(mallId) })) : [];
-    return { enabled: true, entries, targets };
+    const mine = this.entryVentures(viewer);
+    const targets = mine.length ? this.host.eligibleMalls(viewer).map((mallId) => ({ mallId, name: this.host.nameOf(mallId) })) : [];
+    return { enabled: true, entries, targets, options: mine.flatMap(([k, v]) => entryOptions(k, v as EntryVenture)) };
+  }
+
+  private storeView(r: BrandEntryRow): { units?: number; revenue?: number; net?: number } | undefined {
+    const v = this.ventures(r.owner_mall)[r.vkey];
+    const st = v ? entryStores(r.vkey, v as EntryVenture).find((x) => x.entry === r.id) : undefined;
+    return st && st.revenue !== undefined ? { units: st.units, revenue: st.revenue, net: st.net } : undefined;
   }
 }

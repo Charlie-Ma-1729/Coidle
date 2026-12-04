@@ -1,5 +1,6 @@
 import type {
   BrandEntryView,
+  EntryOption,
   EntryTerms,
   ActivityEntry,
   ResolutionKind,
@@ -120,6 +121,7 @@ export interface BrandEntryList {
   enabled: boolean;
   entries: BrandEntryView[];
   targets: { mallId: number; name: string }[];
+  options: EntryOption[];
 }
 
 export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -210,6 +212,7 @@ export const api = {
   saleCancel: (id: number, sid: number) => request<{ deals: SaleView[] }>("POST", `/api/malls/${id}/world/sales/${sid}/cancel`, {}),
   brandEntries: (id: number) => request<BrandEntryList>("GET", `/api/malls/${id}/brand-entries`),
   brandPropose: (id: number, target: number, vkey: string, brand: string, terms: EntryTerms) => request<BrandEntryList>("POST", `/api/malls/${id}/brand-entries`, { target, vkey, brand, ...terms }),
+  brandName: (id: number, vkey: string, cat: string, name: string) => request<BrandEntryList>("POST", `/api/malls/${id}/brand-names`, { vkey, cat, name }),
   brandAct: (id: number, eid: number, action: "counter" | "accept" | "leave" | "withdraw", terms?: EntryTerms) => request<BrandEntryList>("POST", `/api/malls/${id}/brand-entries/${eid}/${action}`, terms ?? {}),
   groupDeals: (id: number) => request<{ deals: GroupDealView[] }>("GET", `/api/malls/${id}/world/deals`),
   dealCommission: (id: number, target: string, kind: string, rate: number, days: number) => request<{ deals: GroupDealView[] }>("POST", `/api/malls/${id}/world/deals/commission`, { target, kind, rate, days }),

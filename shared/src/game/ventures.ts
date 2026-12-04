@@ -127,6 +127,8 @@ export interface StaffingState {
   cash?: number;
   /** 開辦的遊戲日序 */
   since: number;
+  /** 自有品牌進駐商場（補習班、研修中心）。見 entryProviders.ts */
+  entry?: import("./entryProviders").VentureEntry;
   workers: number;
   classes: number;
   priceMult?: number;

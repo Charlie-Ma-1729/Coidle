@@ -4,7 +4,11 @@ import { CATEGORY_BY_ID, freshnessUpkeepPerDay } from "./data";
 import { LEASE_TERMS, TENANT_BOOST, marketRent } from "./lease";
 
 /** 總開關：關閉時不能申請、不顯示議價桌 */
-export const BRAND_ENTRY = { enabled: true };
+export const BRAND_ENTRY = {
+  enabled: true,
+  /** 各事業分開開放（畫面與數字看過一個開一個） */
+  kinds: { food: true, pharma: false, tech: false, staffing: false, hotel: false, talent: false } as Record<string, boolean>,
+};
 
 export const ENTRY = {
   /** 出價相對行情的上下限 */
@@ -38,6 +42,9 @@ export interface BrandEntryView {
   /** 看這份資料的人在哪一邊（同一座商場兩邊都是自己時＝輪到的那一邊） */
   side: EntrySide;
   ownerName: string;
+  vkey: string;
+  /** 品牌方看得到：昨天的營業結果 */
+  store?: { units?: number; revenue?: number; net?: number };
   /** 品牌所屬集團；沒有集團的玩家就沒有 */
   groupName?: string;
   mallId: number;

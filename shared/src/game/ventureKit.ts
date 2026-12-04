@@ -119,6 +119,8 @@ export interface GState {
   event?: { id: string; deadline: number };
   /** 深度模組的專屬狀態（鍵是事業種類，內容由各模組自己定；沒有就用預設，舊存檔不用遷移） */
   deep?: Record<string, unknown>;
+  /** 自有品牌進駐商場（外食以外的事業；外食放在 deep.food）。見 entryProviders.ts */
+  entry?: import("./entryProviders").VentureEntry;
   /** 政府標案的帳（投標、合約、實績；沒有就是空的，舊存檔不用遷移）。見 tender/index.ts */
   tn?: TenderBook;
   /** 承包別的集團的委託（收款與履約成本；沒有就是空的）。見 groupDeals.ts */

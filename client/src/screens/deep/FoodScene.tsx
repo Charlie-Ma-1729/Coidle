@@ -211,7 +211,7 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">量產越多，稀有度掉得越快；品牌價值隨稀有度與品質浮動。研發室改良可以把稀有度補回來，越改越貴。品牌分散到多個，掉得比較慢。</p>
         </div>
       </Card>
-      <BrandEntryCard foods={{ vkey, brands, fame: aw, stores: d.stores }} />
+      <BrandEntryCard venture={vkey} />
       <Card title="🍜 外食分店" right={<Chip tone="dim">{`${outlets.length}／${FOOD.outletCap}（每站最多 1 間）`}</Chip>}>
         <div class="stack">
           {outlets.map((o) => {

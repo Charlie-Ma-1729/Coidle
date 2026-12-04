@@ -8,7 +8,7 @@ import {
   TERMINATE_PENALTY,
   TICKS_PER_DAY,
   entryDayCost,
-  foodOf,
+  entryStores,
   leaseEnabled,
   leaseLockDays,
   leaseRemainingRent,
@@ -60,7 +60,7 @@ export function openChainStore(s: MallState, o: ChainOpen): string | null {
     chain: o.chain,
   };
   s.builds.push({ id: nextId(s, "bld"), kind: "open", slot, category: cat.id, completeTick: start, startTick: s.tick, cost: 0, tenant });
-  addLog(s, "build", `自家集團品牌「${o.name}」簽約進駐，開始裝修。`);
+  addLog(s, "build", `品牌「${o.name}」簽約進駐，開始裝修。`);
   return null;
 }
 
@@ -92,7 +92,7 @@ export function applyChainSettle(s: MallState, n: ChainNote): void {
   s.totalRevenue += n.revenue;
   s.today.fixed += n.cost + n.rent + n.commission;
   s.today.outTax += taxPortion(n.revenue, CONSUMPTION_STANDARD);
-  const st = foodOf(v).stores?.find((x) => x.entry === n.entry);
+  const st = entryStores(n.vkey, v).find((x) => x.entry === n.entry);
   if (!st) return;
   st.units = n.units;
   st.revenue = n.revenue;
