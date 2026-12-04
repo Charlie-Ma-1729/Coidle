@@ -13,23 +13,18 @@ import {
   synergyIdsOf,
   synergyTrafficMult,
   type FacilityKind,
-  CLEANING_COST_PER_DAY,
   CONSUMPTION_STANDARD,
   techFx,
   isHourOpen,
   techTrafficMult,
-  cleaningCrew,
-  extraCleaningCostPerTick,
   weatherNow,
   weatherZoneFactor,
   emptyWeatherTicks,
-  wetDirt,
   ROYALTY_CATEGORIES,
   consumptionRate,
   purchaseRate,
   supplierCreditRate,
   taxPortion,
-  CLEANING_RESTORE_PER_TICK,
   FRESHNESS_DECAY_PER_DAY,
   FRESHNESS_FLOOR,
   MENU_APPEAL_WEIGHT,
@@ -37,15 +32,12 @@ import {
   INDEX_FLOOR_RATIO,
   INDEX_MAX_DAILY_DROP,
   LEVELS,
-  MAINTENANCE_COST_PER_DAY,
-  MAINTENANCE_RESTORE_PER_TICK,
   MAX_REPORTS,
   PERSONAS,
   PERSONA_BY_ID,
   SHOP_QUALITY,
   SHOP_LEVEL_DRAW,
   SUPPLY_FAMILIES,
-  facilityScale,
   familyOf,
   menuAppeal,
   coopMult,
@@ -68,6 +60,9 @@ import {
   type MallState,
   type PersonaDef,
   type Shop,
+  UPKEEP,
+  upkeepCostPerDay,
+  upkeepTarget,
 } from "@coidle/shared";
 import { TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, hqRent, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
@@ -176,7 +171,7 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
   runVenues(s, time, open);
   runParking(s, time, open);
   if (open) facilitySpill(s, time, rng, seen);
-  upkeep(s, units, rng, open);
+  upkeep(s, rng, open);
 
   s.tick = t + 1;
 
@@ -672,32 +667,26 @@ function dailyFixedCost(s: MallState): number {
   return c;
 }
 
-function upkeep(s: MallState, units: number, rng: Rng, open: boolean): void {
+function upkeep(s: MallState, rng: Rng, open: boolean): void {
   const fixed = dailyFixedCost(s) / TICKS_PER_DAY;
   s.funds -= fixed;
   s.today.fixed += fixed;
   if (!open) s.today.fixedClosed = (s.today.fixedClosed ?? 0) + fixed; // 打烊時段照常支出的固定成本（讓玩家看得到它花在哪）
   s.today.fixedCredit += taxPortion(dailyOverhead(s) / TICKS_PER_DAY, CONSUMPTION_STANDARD); // 水電與清潔維護的進項稅
 
-  const scale = facilityScale(s);
   const fx = techFx(s.tech.done);
-  // 雨天館內更髒（泥水、滲漏）；有簽清潔就加派清潔員，打掃更快但要付加班費
-  const weather = weatherNow(s);
-  const dirt = wetDirt(weather);
-  const crew = cleaningCrew(s.cleaningLevel, weather);
-  const extra = extraCleaningCostPerTick(s.cleaningLevel, weather);
+  // 下雨清潔需求變多：自動模式臨時加派（多付人事費），指定人數的就吃緊
+  const weather = weatherNow(s).kind;
+  const extra = Math.max(0, upkeepCostPerDay(s, "cleaning", weather) - upkeepCostPerDay(s, "cleaning")) / TICKS_PER_DAY;
   if (extra > 0) {
     s.funds -= extra;
     s.today.fixed += extra;
     if (!open) s.today.fixedClosed = (s.today.fixedClosed ?? 0) + extra;
     s.today.fixedCredit += taxPortion(extra, CONSUMPTION_STANDARD);
   }
-  s.cleanliness = clamp(
-    s.cleanliness + CLEANING_RESTORE_PER_TICK[s.cleaningLevel] * scale * fx.cleaningRestoreMult * crew.restoreMult - units * 0.009 * (1 + dirt.tracked) - dirt.leak * scale,
-    0,
-    100,
-  );
-  s.equipment = clamp(s.equipment + MAINTENANCE_RESTORE_PER_TICK[s.maintenanceLevel] * scale * fx.equipmentRestoreMult - units * 0.007, 0, 100);
+  const drift = (v: number, target: number) => clamp(v + clamp(target - v, -UPKEEP.fallPerDay / TICKS_PER_DAY, UPKEEP.risePerDay / TICKS_PER_DAY), 0, 100);
+  s.cleanliness = drift(s.cleanliness, upkeepTarget(s, "cleaning", weather));
+  s.equipment = drift(s.equipment, upkeepTarget(s, "maintenance"));
 
   const breakdownP = (s.equipment < 10 ? 0.012 : s.equipment < 30 ? 0.004 : 0) * fx.breakdownMult;
   if (breakdownP > 0 && s.shops.length > 0 && rng.chance(breakdownP)) {

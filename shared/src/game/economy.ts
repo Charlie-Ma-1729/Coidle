@@ -16,8 +16,9 @@ export const ECON = {
   expandBase: 5_000_000,
   /** 每日固定開銷 */
   utilitiesPerDay: 120_000,
-  cleaningPerDay: [0, 40_000, 100_000] as const,
-  maintenancePerDay: [0, 35_000, 90_000] as const,
+  /** 清潔員／維修技師每人每天（見 upkeep.ts） */
+  cleanerWage: 30_000,
+  techWage: 35_000,
   /** 薪資倍率（乘在各業態的 wage 上） */
   wageMult: 1.3,
   /** 新鮮活動費（×店面等級） */

@@ -56,7 +56,7 @@ export function buildReport(s: MallState): DailyReport {
   const notes: string[] = [];
   // 天氣放在最前面：解釋今天客流為什麼特別多或少
   const weather = summarizeWeatherDay(d.wx, d.temp);
-  const weatherNote = weather ? weatherReportNote(weather, s.cleaningLevel) : null;
+  const weatherNote = weather ? weatherReportNote(weather, s.crew?.cleaners === undefined ? s.cleaningLevel : 0) : null;
   if (weatherNote) notes.push(weatherNote);
   // 冠軍店比營業額；出租店的營業額是租戶的，要寫清楚
   const best = shops.slice().sort((a, b) => b.revenue - a.revenue)[0];

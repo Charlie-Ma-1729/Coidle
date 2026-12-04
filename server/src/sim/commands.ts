@@ -50,6 +50,7 @@ import {
   type RestockRule,
   type Shop,
   unsafeInput,
+  UPKEEP,
 } from "@coidle/shared";
 import { counterFacilityOffer, resolveFacilityRenewal, acceptFacilityOffer, declineFacilityOffer, endFacilityLease, maintainFacility, setFacilityOps, startFacilityBuild } from "./facilities";
 import { resolveChoice, resolveSupplierSwitched } from "./events";
@@ -227,11 +228,18 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
     case "setCleaning":
       if (![0, 1, 2].includes(cmd.level)) return err("等級無效");
       s.cleaningLevel = cmd.level;
+      delete s.crew?.cleaners; // 選等級＝回到自動
       break;
 
     case "setMaintenance":
       if (![0, 1, 2].includes(cmd.level)) return err("等級無效");
       s.maintenanceLevel = cmd.level;
+      delete s.crew?.techs;
+      break;
+
+    case "setCrew":
+      if ((cmd.kind !== "cleaning" && cmd.kind !== "maintenance") || !Number.isInteger(cmd.staff) || cmd.staff < 0 || cmd.staff > UPKEEP.maxStaff) return err("人數無效");
+      (s.crew ??= {})[cmd.kind === "cleaning" ? "cleaners" : "techs"] = cmd.staff;
       break;
 
     case "buildShop": {

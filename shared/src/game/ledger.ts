@@ -1,14 +1,14 @@
 import { ventureFx } from "./ventureKit";
-import { CATEGORY_BY_ID, CLEANING_COST_PER_DAY, MAINTENANCE_COST_PER_DAY, UTILITIES_PER_DAY } from "./data";
+import { CATEGORY_BY_ID, UTILITIES_PER_DAY } from "./data";
+import { upkeepCostPerDay } from "./upkeep";
 import { spanWageFactor } from "./floor";
-import { facilityScale } from "./helpers";
 import { isHourOpen } from "./hours";
 import { RESERVE_UPKEEP_PER_DAY } from "./regulars";
 import { laborCostFactor } from "./tax";
 import { techFx } from "./tech";
 import type { MallState, Shop } from "./types";
 
-type CostInput = Pick<MallState, "shops" | "hours" | "tech" | "cleaningLevel" | "maintenanceLevel">;
+type CostInput = Pick<MallState, "shops" | "hours" | "tech" | "cleaningLevel" | "maintenanceLevel"> & Partial<Pick<MallState, "reports" | "crew">>;
 
 /** 店面等級對薪資的倍數：每升一級加 0.15（加太多的話，客源有限的店升級反而少賺） */
 export const wageLevelFactor = (level: number): number => 1 + 0.15 * (level - 1);
@@ -28,8 +28,8 @@ export function dailyWages(s: Pick<MallState, "shops" | "hours" | "tech">): numb
 }
 
 /** 一天的營運支出（水電、清潔、維護）：可扣抵進項稅 */
-export function dailyOverhead(s: Pick<MallState, "shops" | "tech" | "cleaningLevel" | "maintenanceLevel"> & Partial<Pick<MallState, "ventures">>): number {
-  return (UTILITIES_PER_DAY * ventureFx(s).utilityMult + (CLEANING_COST_PER_DAY[s.cleaningLevel] + MAINTENANCE_COST_PER_DAY[s.maintenanceLevel]) * facilityScale(s)) * techFx(s.tech.done).overheadMult;
+export function dailyOverhead(s: Pick<MallState, "shops" | "tech" | "cleaningLevel" | "maintenanceLevel"> & Partial<Pick<MallState, "ventures" | "reports" | "crew">>): number {
+  return (UTILITIES_PER_DAY * ventureFx(s).utilityMult + upkeepCostPerDay(s, "cleaning") + upkeepCostPerDay(s, "maintenance")) * techFx(s.tech.done).overheadMult;
 }
 
 export interface FixedCostBreakdown {

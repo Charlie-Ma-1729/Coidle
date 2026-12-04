@@ -14,6 +14,7 @@ export type Command =
   | { type: "orderStock"; shopId: string; qty: number; /** 急件：貴三成、交期縮短 */ rush?: boolean }
   | { type: "setCleaning"; level: 0 | 1 | 2 }
   | { type: "setMaintenance"; level: 0 | 1 | 2 }
+  | { type: "setCrew"; kind: "cleaning" | "maintenance"; staff: number }
   | {
       type: "buildShop";
       slot: number;

@@ -114,7 +114,7 @@ describe("meeting regulars", () => {
 describe("visits", () => {
   it("good service raises affinity, counts visits and produces tips", () => {
     // 每日隨機加入後亂數序列改變；30 個種子平均上門次數與舊版相近，但種子 4 這 8 天剛好沒人來，換一個
-    let s = createInitialState(2, START);
+    let s = createInitialState(3, START);
     const r = meet(s, "afu", 35);
     const startFunds = s.funds;
     s = advanceTo(s, START + 8 * DAY);

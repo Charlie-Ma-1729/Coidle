@@ -261,6 +261,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 為「${shopName(cmd.shopId)}」${cmd.rush ? "急件" : "手動"}進貨 ${cmd.qty} 份`;
     case "setCleaning":
       return `${actor} 把清潔等級調到 ${cmd.level}`;
+    case "setCrew":
+      return `${actor} 把${cmd.kind === "cleaning" ? "清潔員" : "維修技師"}調成 ${cmd.staff} 人`;
     case "setMaintenance":
       return `${actor} 把設備維護等級調到 ${cmd.level}`;
     case "buildShop":

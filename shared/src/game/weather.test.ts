@@ -3,14 +3,11 @@ import { PERSONAS } from "./data";
 import {
   COLD_TEMP,
   HOT_TEMP,
-  cleanCrewSize,
-  cleaningCrew,
+  cleanCrewSize,
   dayWeather,
-  emptyWeatherTicks,
-  extraCleaningCostPerTick,
+  emptyWeatherTicks,
   summarizeWeatherDay,
-  weatherReportNote,
-  wetDirt,
+  weatherReportNote,
   weatherAt,
   weatherDemand,
   weatherNow,
@@ -168,25 +165,6 @@ describe("颱風會跨日", () => {
 
 describe("雨天髒污與清潔員", () => {
   const w = (kind: Weather["kind"]): Weather => ({ kind, temp: 20 });
-
-  it("雨天更髒、颱風更髒；晴陰沒有額外髒污", () => {
-    expect(wetDirt(w("clear"))).toEqual({ tracked: 0, leak: 0 });
-    expect(wetDirt(w("cloudy"))).toEqual({ tracked: 0, leak: 0 });
-    expect(wetDirt(w("rain")).leak).toBeGreaterThan(0);
-    expect(wetDirt(w("storm")).leak).toBeGreaterThan(wetDirt(w("rain")).leak);
-    expect(wetDirt(w("storm")).tracked).toBeGreaterThan(wetDirt(w("rain")).tracked);
-  });
-
-  it("有簽清潔才會加派：打掃變快、要多付錢；選「不做」沒人加派", () => {
-    expect(cleaningCrew(0, w("storm"))).toEqual({ restoreMult: 1, costFrac: 0 });
-    expect(cleaningCrew(1, w("clear"))).toEqual({ restoreMult: 1, costFrac: 0 });
-    expect(cleaningCrew(1, w("rain")).restoreMult).toBeGreaterThan(1);
-    expect(cleaningCrew(1, w("storm")).restoreMult).toBeGreaterThan(cleaningCrew(1, w("rain")).restoreMult);
-    expect(extraCleaningCostPerTick(0, w("storm"))).toBe(0);
-    expect(extraCleaningCostPerTick(1, w("clear"))).toBe(0);
-    expect(extraCleaningCostPerTick(2, w("rain"))).toBeGreaterThan(extraCleaningCostPerTick(1, w("rain")));
-    expect(extraCleaningCostPerTick(1, w("storm"))).toBeGreaterThan(extraCleaningCostPerTick(1, w("rain")));
-  });
 
   it("畫面上的清潔員人數：客訴 1 位；下雨加 1、颱風加 2、加強再加 1；最多 3 位", () => {
     expect(cleanCrewSize(1, w("clear"), false)).toBe(0);

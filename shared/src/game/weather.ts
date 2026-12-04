@@ -6,7 +6,7 @@
  * 天氣會影響：各客群的客流、各業態的需求（冷熱、雨天）、B1／1F 兩個對外樓層的相對人潮。
  * 伺服器模擬與前端（畫面、預報）共用這裡的規則。
  */
-import { CLEANING_COST_PER_DAY, PERSONAS, TICKS_PER_DAY, TICKS_PER_HOUR } from "./data";
+import { PERSONAS, TICKS_PER_DAY, TICKS_PER_HOUR } from "./data";
 import { timeInfo } from "./time";
 import { SITE_ZONES, zoneOfSite, type SiteZoneId } from "./site/zones";
 import type { EventDef, MallState, PersonaId, WeatherKind, WeatherSummary } from "./types";
@@ -255,31 +255,6 @@ export function weatherSummary(w: Weather): string {
 
 // ───────── 雨天的髒污與清潔員 ─────────
 
-/**
- * 雨天館內變髒：客人鞋底帶進來的泥水（讓每份銷售的髒污變多 tracked 倍），
- * 加上雨水從門口、電梯與屋頂滲進來的固定髒污（每個 tick 的 leak，乘上商場規模）。
- * 颱風天更嚴重。
- */
-export function wetDirt(w: Weather): { tracked: number; leak: number } {
-  if (w.kind === "storm") return { tracked: 1.2, leak: 0.07 };
-  if (w.kind === "rain") return { tracked: 0.6, leak: 0.025 };
-  return { tracked: 0, leak: 0 };
-}
-
-/**
- * 雨天加派清潔員：有簽清潔（標準／加強）才有；打掃速度變快，但要多付一筆加班費
- * （costFrac 是「當天清潔費」的比例，只在下雨的時候計）。選「不做」就沒人加派，館內只會越來越髒。
- */
-export function cleaningCrew(level: 0 | 1 | 2, w: Weather): { restoreMult: number; costFrac: number } {
-  if (level === 0 || !isWet(w)) return { restoreMult: 1, costFrac: 0 };
-  return w.kind === "storm" ? { restoreMult: 1.5, costFrac: 0.8 } : { restoreMult: 1.3, costFrac: 0.4 };
-}
-
-/** 雨天加派清潔員每個 tick 的額外支出 */
-export function extraCleaningCostPerTick(level: 0 | 1 | 2, w: Weather): number {
-  return (CLEANING_COST_PER_DAY[level] / TICKS_PER_DAY) * cleaningCrew(level, w).costFrac;
-}
-
 /** 畫面上同時在巡邏的清潔員人數：有客訴 1 位；簽了清潔的話，下雨再加 1 位、颱風加 2 位，「加強」再多 1 位（最多 3 位） */
 export function cleanCrewSize(level: 0 | 1 | 2, w: Weather, complaint: boolean): number {
   let n = complaint ? 1 : 0;
@@ -315,7 +290,7 @@ export function summarizeWeatherDay(ticks: Record<WeatherKind, number> | undefin
 /** 日報裡的天氣短句（一般的晴陰天回傳 null，不佔版面） */
 export function weatherReportNote(w: WeatherSummary, cleaningLevel: 0 | 1 | 2): string | null {
   const wet = w.hours.rain + w.hours.storm;
-  const crew = cleaningLevel > 0 ? "，加派了清潔員" : "，沒簽清潔所以沒人加派，地板越來越濕滑";
+  const crew = cleaningLevel > 0 ? "，加派了清潔員" : "，清潔不是自動調度所以沒人加派，地板越來越濕滑";
   if (w.kind === "storm") return `🌀 颱風天（風雨約 ${wet} 小時，${w.temp}°）：客流大減，雨水帶進館內的髒污多了一倍以上${crew}。`;
   if (w.kind === "rain") return `☔ 下了約 ${wet} 小時的雨（${w.temp}°）：家庭與觀光客變少，咖啡與室內娛樂變好，館內濕滑髒污變多${crew}。`;
   if (isHot({ kind: w.kind, temp: w.temp })) return `☀️ 酷暑（${w.temp}°）：大家往有冷氣的商場躲，冷飲與甜點熱賣。`;

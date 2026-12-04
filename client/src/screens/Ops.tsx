@@ -1,17 +1,22 @@
 import { useEffect, useState } from "preact/hooks";
 import {
   CATEGORY_BY_ID,
-  CLEANING_COST_PER_DAY,
+  upkeepCostPerDay,
+  upkeepLevel,
+  upkeepManual,
+  upkeepNeed,
+  upkeepStaff,
+  upkeepTarget,
+  UPKEEP,
+  type UpkeepKind,
   INSPECTIONS,
   INTERACT_MAX_LAG_TICKS,
-  MAINTENANCE_COST_PER_DAY,
   OUTCOME_INFO,
   REAL_HOURS_PER_GAME_DAY,
   RESERVE_UPKEEP_PER_DAY,
   SPEED_PRESETS,
   TICKS_PER_DAY,
   UTILITIES_PER_DAY,
-  facilityScale,
   hourlyTraffic,
   hourLabel,
   inspectionScore,
@@ -45,7 +50,6 @@ import { lagText, money } from "../format";
 import { run, setClock, state } from "../store";
 import { fullTimeText, lagDetail, lagNow, serverExtraMinutes, serverTickNow, shownSpeed, speedLocked, useLiveExtra, useTicker } from "../serverTime";
 
-const LEVEL_NAMES = ["不做", "標準", "加強"] as const;
 
 
 /** 時間與自動暫停設定（HUD 只放暫停／繼續，其餘進階項目收在設定視窗） */
@@ -234,6 +238,54 @@ export function HoursCards() {
   );
 }
 
+/** 清潔員／維修技師：需要幾人、現在幾人、分數會往哪裡走 */
+function CrewCard({ kind }: { kind: UpkeepKind }) {
+  const s = state.value;
+  if (!s) return null;
+  const clean = kind === "cleaning";
+  const weather = weatherNow(s).kind;
+  const need = Math.ceil(upkeepNeed(s, kind, weather));
+  const staff = upkeepStaff(s, kind, weather);
+  const manual = upkeepManual(s, kind);
+  const now = Math.round(clean ? s.cleanliness : s.equipment);
+  const target = Math.round(upkeepTarget(s, kind, weather));
+  const level = upkeepLevel(s, kind);
+  const who = clean ? "清潔員" : "維修技師";
+  const setLevel = (lv: 0 | 1 | 2) => run({ type: clean ? "setCleaning" : "setMaintenance", level: lv });
+  const setStaff = (n: number) => run({ type: "setCrew", kind, staff: Math.max(0, Math.min(UPKEEP.maxStaff, n)) });
+  return (
+    <Card title={clean ? "🧹 清潔" : "🔧 設備維護"} right={<span class="small dim">目前{clean ? "整潔度" : "狀態"} {now}</span>}>
+      <p class="small" data-testid={`crew-${kind}`}>
+        需要 <b>{need}</b> 位{who}、目前 <b class={staff < need ? "neg" : ""}>{staff}</b> 位。分數會慢慢{target > now ? "升" : target < now ? "降" : "維持"}到 {target}。
+        {clean && (weather === "rain" || weather === "storm") ? "（下雨，需求變多）" : ""}
+      </p>
+      <div class="seg">
+        {(["不做", "自動・省錢", "自動・補足"] as const).map((label, lv) => (
+          <button key={label} class={manual === undefined && level === lv ? "active" : ""} onClick={() => setLevel(lv as 0 | 1 | 2)}>
+            <b>{label}</b>
+          </button>
+        ))}
+      </div>
+      <div class="row between" style={{ marginTop: "8px" }}>
+        <span class="small">
+          {manual === undefined ? "人數自動調整" : "固定人數"}・{money(upkeepCostPerDay(s, kind))}/日
+        </span>
+        <span class="row">
+          <Btn small disabled={staff <= 0} onClick={() => setStaff(staff - 1)}>
+            −
+          </Btn>
+          <Btn small onClick={() => setStaff(staff + 1)}>
+            ＋
+          </Btn>
+        </span>
+      </div>
+      <p class="small dim">
+        {clean ? "越髒客人越不滿意。" : "設備老舊會故障：店家被迫停業並付維修費。"}需要的人數看近三天賣出的份數；巡店問題與事件另外扣分。
+      </p>
+    </Card>
+  );
+}
+
 /** 清潔、設備維護、稽查與每日固定成本。 */
 export function FacilityCards() {
   const s = state.value;
@@ -241,37 +293,13 @@ export function FacilityCards() {
   let wages = 0;
   for (const sh of s.shops) if (sh.mode === "direct") wages += (CATEGORY_BY_ID[sh.category]?.wage ?? 0) * sh.level;
   const reservedSeats = s.regulars.filter((r) => r.reserved).length * RESERVE_UPKEEP_PER_DAY;
-  const fixed = UTILITIES_PER_DAY + (CLEANING_COST_PER_DAY[s.cleaningLevel] + MAINTENANCE_COST_PER_DAY[s.maintenanceLevel]) * facilityScale(s) + wages * laborCostFactor(s.hours.open, s.hours.close) + reservedSeats;
+  const fixed = UTILITIES_PER_DAY + upkeepCostPerDay(s, "cleaning") + upkeepCostPerDay(s, "maintenance") + wages * laborCostFactor(s.hours.open, s.hours.close) + reservedSeats;
   return (
     <>
       <FacilityCard />
       <div class="grid two">
-        <Card title="🧹 清潔等級" right={<span class="small dim">目前整潔度 {Math.round(s.cleanliness)}</span>}>
-          <div class="seg">
-            {([0, 1, 2] as const).map((lv) => (
-              <button key={lv} class={s.cleaningLevel === lv ? "active" : ""} onClick={() => run({ type: "setCleaning", level: lv })}>
-                <b>{LEVEL_NAMES[lv]}</b>
-                <small>{money(CLEANING_COST_PER_DAY[lv])}/日</small>
-              </button>
-            ))}
-          </div>
-          <p class="small dim" style={{ marginTop: "8px" }}>
-            越髒客人越不滿意。「標準」大致能維持；人多的時候要加強。
-          </p>
-        </Card>
-        <Card title="🔧 設備維護" right={<span class="small dim">目前狀態 {Math.round(s.equipment)}</span>}>
-          <div class="seg">
-            {([0, 1, 2] as const).map((lv) => (
-              <button key={lv} class={s.maintenanceLevel === lv ? "active" : ""} onClick={() => run({ type: "setMaintenance", level: lv })}>
-                <b>{LEVEL_NAMES[lv]}</b>
-                <small>{money(MAINTENANCE_COST_PER_DAY[lv])}/日</small>
-              </button>
-            ))}
-          </div>
-          <p class="small dim" style={{ marginTop: "8px" }}>
-            設備老舊會故障：店家被迫停業並付維修費。
-          </p>
-        </Card>
+        <CrewCard kind="cleaning" />
+        <CrewCard kind="maintenance" />
       </div>
 
       <Card title="🧾 稽查與合規" right={<Chip tone={s.inspections.compliance >= 60 ? "green" : s.inspections.compliance >= 40 ? "amber" : "red"}>合規 {Math.round(s.inspections.compliance)}</Chip>}>
@@ -320,7 +348,7 @@ export function FacilityCards() {
           </div>
           <div class="row between">
             <span class="dim">清潔 ＋ 維護</span>
-            <b>{money(CLEANING_COST_PER_DAY[s.cleaningLevel] + MAINTENANCE_COST_PER_DAY[s.maintenanceLevel])}</b>
+            <b>{money(upkeepCostPerDay(s, "cleaning") + upkeepCostPerDay(s, "maintenance"))}</b>
           </div>
           <div class="row between">
             <span class="dim">直營店人事（{s.shops.filter((x) => x.mode === "direct").length} 間）</span>

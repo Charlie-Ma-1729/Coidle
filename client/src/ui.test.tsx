@@ -589,7 +589,7 @@ describe("screens render with real simulated state", () => {
     await mount(<Ops />);
     expect(container.textContent).toContain("營業時間");
     expect(container.querySelectorAll(".hours-chart .h").length).toBe(24);
-    expect(container.textContent).toContain("清潔等級");
+    expect(container.textContent).toContain("位清潔員");
     expect(container.textContent).toContain("每日固定成本");
   });
 
@@ -1691,7 +1691,7 @@ describe("stage UI panels with real state", () => {
     const tabs = Array.from(container.querySelectorAll(".st-tabs button")).map((b) => b.textContent);
     expect(tabs).toEqual(["營業時間", "補貨與供應", "新鮮度", "行銷", "設備與稽查 (2)"]);
     expect(container.querySelector(".st-tabs button.on")?.textContent).toContain("設備與稽查");
-    expect(container.textContent).toContain("清潔等級");
+    expect(container.textContent).toContain("位清潔員");
     expect(container.querySelector(".st-win-sum")?.textContent).toContain("營業");
   });
 

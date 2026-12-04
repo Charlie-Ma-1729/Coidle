@@ -1010,6 +1010,8 @@ export interface MallState {
   equipment: number;
   cleaningLevel: 0 | 1 | 2;
   maintenanceLevel: 0 | 1 | 2;
+  /** 玩家指定的清潔員／技師人數（缺＝依等級自動補足）。見 upkeep.ts */
+  crew?: { cleaners?: number; techs?: number };
   slots: Slot[];
   shops: Shop[];
   builds: BuildTask[];

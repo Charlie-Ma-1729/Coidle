@@ -119,6 +119,7 @@ export * from "./game/world";
 export * from "./game/meta";
 export * from "./game/weather";
 export * from "./game/ledger";
+export * from "./game/upkeep";
 
 export interface HealthResponse {
   ok: true;

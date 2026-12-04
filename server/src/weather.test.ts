@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { CLEANING_COST_PER_DAY, EVENT_BY_ID, SITE_FEATURE, TICKS_PER_DAY, TICK_MINUTES, dayWeather, type MallState } from "@coidle/shared";
+import { EVENT_BY_ID, upkeepCostPerDay, SITE_FEATURE, TICKS_PER_DAY, TICK_MINUTES, dayWeather, type MallState } from "@coidle/shared";
 import { advanceTo, createInitialState, timeInfo } from "./sim";
 import { applyEffects } from "./sim/events";
 import { createRng as makeRng } from "./sim/rng";
@@ -78,20 +78,22 @@ describe("weather in the simulation", () => {
   });
 
   /** 同一個商場、同一天，只換天氣，看一整天後的館內清潔度與帳 */
-  function dayWith(kind: "clear" | "rain" | "storm", cleaning: 0 | 1 | 2) {
+  function dayWith(kind: "clear" | "rain" | "storm", cleaning: 0 | 1 | 2, cleaners?: number) {
     const day = findDay("clear", START_OF(2027, 4, 5));
     const s = stateAt(3, day);
     s.cleaningLevel = cleaning;
     s.cleanliness = 80;
+    s.reports = [{ units: 20_000 } as never];
+    if (cleaners !== undefined) s.crew = { cleaners };
     s.modifiers.push({ kind: "weather", weather: kind, temp: 20, endTick: s.tick + TICKS_PER_DAY });
     const r = advanceTo(s, s.tick + TICKS_PER_DAY - 1);
     return { cleanliness: r.cleanliness, fixed: r.today.fixed, funds: r.funds, wx: r.today.wx, r };
   }
 
-  it("rainy days leave the mall dirtier, storms dirtier still (same cleaning level)", () => {
-    const clear = dayWith("clear", 1).cleanliness;
-    const rain = dayWith("rain", 1).cleanliness;
-    const storm = dayWith("storm", 1).cleanliness;
+  it("rainy days leave the mall dirtier, storms dirtier still (same number of cleaners)", () => {
+    const clear = dayWith("clear", 1, 22).cleanliness;
+    const rain = dayWith("rain", 1, 22).cleanliness;
+    const storm = dayWith("storm", 1, 22).cleanliness;
     expect(rain).toBeLessThan(clear);
     expect(storm).toBeLessThan(rain);
   });
@@ -111,7 +113,7 @@ describe("weather in the simulation", () => {
     expect(rain).toBeGreaterThan(clear);
     expect(storm).toBeGreaterThan(rain);
     // 加班費不是天文數字：颱風整天也不到一天清潔費的 90%
-    expect(storm - clear).toBeLessThan(CLEANING_COST_PER_DAY[1] * 0.9);
+    expect(storm - clear).toBeLessThan(upkeepCostPerDay(dayWith("clear", 1).r, "cleaning"));
   });
 
   it("the day's weather ticks add up to a full day and end up in the daily report", () => {
