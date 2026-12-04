@@ -6,7 +6,7 @@ import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
-import { H, W, crowdSize, daylight, spotOf, type ArtistView, type StageInput, STREET_H, sceneHeight } from "./TalentStage.sim";
+import { H, W, crowdSize, daylight, spotOf, type ArtistView, type StageInput, STREET_H, POSTER_H, sceneHeight } from "./TalentStage.sim";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -87,7 +87,7 @@ export class TalentStage {
     if (!this.app) return;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
-    const h = sceneHeight(this.input?.entry);
+    const h = sceneHeight(this.input?.entry, this.input?.posters?.length);
     const raw = Math.min(sw / W, sh / h);
     const sc = raw >= 1 ? Math.floor(raw * 4) / 4 : raw;
     this.world.scale.set(sc);
@@ -305,6 +305,7 @@ export class TalentStage {
     this.drawLinks(g, inp, t);
 
     if (inp.entry?.length) this.drawStreet(g, inp, t, light);
+    if (inp.posters?.length) this.drawPosters(g, inp.posters, sceneHeight(inp.entry), t);
 
     // 事件閃燈
     if (inp.event) {
@@ -398,6 +399,24 @@ export class TalentStage {
     for (let i = 0; i < 3; i++) g.rect(vx + 6 + i * 8, ground, 6, 4).fill(0x2c4a7a);
     g.circle(vx + 7, ground + 9, 3).fill(0x111318);
     g.circle(vx + 27, ground + 9, 3).fill(0x111318);
+  }
+
+  /** 海報牆：首發中＝金框打聚光燈；上架期下面一排燈＝全國上架的商場數 */
+  private drawPosters(g: Graphics, posters: NonNullable<StageInput["posters"]>, top: number, t: number): void {
+    g.rect(0, top, W, POSTER_H).fill(0x241c3d);
+    g.rect(0, top, W, 1).fill(0x4a3f78);
+    posters.slice(0, 6).forEach((p, i) => {
+      const x = 10 + i * 58;
+      const y = top + 4;
+      if (p.live) g.poly([x + 16, top, x + 2, y + 32, x + 30, y + 32]).fill({ color: 0xfff2b0, alpha: 0.12 + 0.06 * Math.sin(t * 3) });
+      g.rect(x, y, 32, 32).fill(NEON[i % 3]!);
+      g.rect(x, y, 32, 32).stroke({ width: p.live ? 2 : 1, color: p.live ? 0xffd45a : 0x9a93c4 });
+      g.circle(x + 16, y + 12, 6).fill(0x1a1230); // 人像剪影
+      g.rect(x + 8, y + 19, 16, 11).fill(0x1a1230);
+      g.rect(x + 4, y + 27, 24, 2).fill(0xffffff, 0.8);
+      const lit = Math.min(24, p.malls);
+      for (let k = 0; k < lit; k++) g.rect(x + (k % 12) * 3.4 - 4, y + 34 + Math.floor(k / 12) * 3, 2, 2).fill((k + Math.floor(t * 5)) % 6 === 0 ? 0xffffff : 0x7ef0a8);
+    });
   }
 
   private drawLinks(g: Graphics, inp: StageInput, t: number): void {

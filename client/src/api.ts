@@ -1,4 +1,5 @@
 import type {
+  MediaView,
   BrandEntryView,
   BrandTarget,
   EntryOption,
@@ -211,6 +212,9 @@ export const api = {
   salePropose: (id: number, target: string, vkey: string, price: number) => request<{ deals: SaleView[] }>("POST", `/api/malls/${id}/world/sales`, { target, vkey, price }),
   saleRespond: (id: number, sid: number, accept: boolean) => request<{ deals: SaleView[] }>("POST", `/api/malls/${id}/world/sales/${sid}/respond`, { accept }),
   saleCancel: (id: number, sid: number) => request<{ deals: SaleView[] }>("POST", `/api/malls/${id}/world/sales/${sid}/cancel`, {}),
+  media: (id: number) => request<MediaView>("GET", `/api/malls/${id}/media`),
+  mediaOffer: (id: number, vkey: string, work: number, kind: string, target: number) => request<MediaView>("POST", `/api/malls/${id}/media`, { vkey, work, kind, target }),
+  mediaAct: (id: number, mid: number, action: "accept" | "decline" | "list" | "delist") => request<MediaView>("POST", `/api/malls/${id}/media/${mid}/${action}`, {}),
   brandEntries: (id: number) => request<BrandEntryList>("GET", `/api/malls/${id}/brand-entries`),
   brandPropose: (id: number, target: number, vkey: string, brand: string, terms: EntryTerms) => request<BrandEntryList>("POST", `/api/malls/${id}/brand-entries`, { target, vkey, brand, ...terms }),
   brandName: (id: number, vkey: string, cat: string, name: string) => request<BrandEntryList>("POST", `/api/malls/${id}/brand-names`, { vkey, cat, name }),

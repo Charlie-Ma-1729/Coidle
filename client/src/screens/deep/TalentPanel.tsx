@@ -1,7 +1,8 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { MEDIA_KINDS, HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { BrandEntryCard } from "../../components/BrandEntryCard";
+import { MediaCard } from "../../components/MediaCard";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -34,6 +35,7 @@ function stateText(a: TalentArtist, day: number): string {
 }
 
 export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
+  const [posters, setPosters] = useState<{ icon: string; live: boolean; malls: number }[]>([]);
   const day = dayOfTick(s.tick);
   const clock = timeInfo(s.tick);
   const t = talentOf(v);
@@ -59,13 +61,14 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
     <>
       <Card title="🎤 事務所實景" right={<Chip tone={area ? "pink" : "dim"}>{area ? `專攻：${SPECIALTY_NAME[area]}` : "尚未選專攻"}</Chip>}>
         <div class="stack">
-          <TalentStageView input={input} />
+          <TalentStageView input={posters.length ? { ...input, posters } : input} />
           <p class="small dim">
             左邊練習室（鏡牆前上課）、中間舞台（聚光燈、LED 牆、粉絲揮螢光棒）、右邊錄音室（ON AIR 紅燈亮＝有人在錄）、左下休息室（休養的人冒 z、倒下的有紅十字）。
             每位藝人頭上是體力條與士氣圖示（愛心＝開心、烏雲＝低落）；粉絲 {fans.toLocaleString("en-US")} 人，人潮大小隨粉絲數長大。
           </p>
         </div>
       </Card>
+      <MediaCard venture={vkey} onData={(d) => setPosters(d.deals.filter((x) => x.mine && x.vkey === vkey && (x.status === "live" || x.status === "listing")).map((x) => ({ icon: MEDIA_KINDS[x.kind].icon, live: x.status === "live", malls: x.listedMalls })))} />
       <BrandEntryCard venture={vkey} />
 
       {!area && (

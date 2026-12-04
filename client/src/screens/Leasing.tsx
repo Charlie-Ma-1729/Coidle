@@ -24,6 +24,7 @@ import {
 } from "@coidle/shared";
 import { Btn, Card, Chip, Empty, Meter } from "../components/ui";
 import { BrandEntryCard } from "../components/BrandEntryCard";
+import { MediaCard } from "../components/MediaCard";
 import { dateText, gameDeadline, money } from "../format";
 import { categoryIcon } from "../icons";
 import { FLOOR_LABELS } from "../stage/adapter";
@@ -213,6 +214,7 @@ export function Leasing() {
       <p class="small dim">租金加抽成超過租戶營收的 {Math.round(LEASE_BURDEN_OK * 100)}% 開始扣滿意度，連續 4 天低於 30 就撤櫃。</p>
 
       <BrandEntryCard />
+      <MediaCard />
       <Card title="🤝 洽談中的品牌" right={<span class="small dim">{s.leasing.candidates.length} 個</span>}>
         {s.leasing.candidates.length === 0 ? (
           <Empty>目前沒有品牌來洽談。有空店面、區域也開放的話，品牌會陸續上門；也可以點場景裡的空地，到「招商」分頁付洽談費主動邀約。升級與口碑越好，來的品牌越好。</Empty>
