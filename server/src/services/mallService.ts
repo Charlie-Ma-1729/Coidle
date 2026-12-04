@@ -643,6 +643,10 @@ export class MallService {
         return gid === null ? [owner] : this.holding.db.mallsOfGroup(gid).filter((x) => x.shares > 0).map((x) => x.mall_id);
       },
       nameOf: (id) => this.mallNameOf(id),
+      groupNameOf: (owner) => {
+        const gid = this.repo.groupOfHq(owner);
+        return gid === null ? undefined : this.holding.db.group(gid)?.name;
+      },
       mutate: (id, fn) => this.mutate(id, fn),
       mail: (id, kind, payload) => {
         const t = this.now();

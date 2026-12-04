@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { BRAND_ENTRY, ENTRY, STARTER_QUESTS, WORLD_EPOCH_MS, entryBand, entryQuote, foodOf, type GState, type MallState } from "@coidle/shared";
+import { BRAND_ENTRY, ENTRY, GROUP_HOLDING, HOLDING, STARTER_QUESTS, WORLD_EPOCH_MS, entryBand, entryQuote, foodOf, type GState, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 import { applyCommand, createInitialState } from "./sim";
@@ -82,6 +82,20 @@ describe("自有品牌進駐：議價", () => {
     expect(svc.list(w.mall).entries[0]).toMatchObject({ status: "agreed", offer: { rent: entryBand(quote).rent[1] } });
     expect(() => svc.leave(w.mall, w.u.id, id)).toThrow(/結束/);
   });
+  it("不限輪次，期限從提出申請起算、還價不延長", async () => {
+    const a = world();
+    const w = await solo(a);
+    const svc = a.service.brandEntries;
+    const id = svc.propose(w.mall, w.u.id, "food", "b1", w.mall, terms);
+    const due = svc.list(w.mall).entries[0]!.expiresAt;
+    for (let i = 0; i < 8; i++) {
+      clock.t += 3_600_000;
+      svc.counter(w.mall, w.u.id, id, terms);
+    }
+    expect(svc.list(w.mall).entries[0]).toMatchObject({ status: "open", expiresAt: due });
+    clock.t = due + 1;
+    expect(() => svc.accept(w.mall, w.u.id, id)).toThrow(/結束/);
+  });
   it("隨時離桌、冷卻、逾期作廢", async () => {
     const a = world();
     const w = await solo(a);
@@ -93,6 +107,33 @@ describe("自有品牌進駐：議價", () => {
     svc.propose(w.mall, w.u.id, "food", "b1", w.mall, terms);
     clock.t += ENTRY.ttlMs + 1;
     expect(svc.list(w.mall).entries[0]!.status).toBe("expired");
+  });
+  it("集團的品牌：商場端看得到來自哪個集團", async () => {
+    GROUP_HOLDING.enabled = true;
+    try {
+      const a = world();
+      const w = await solo(a);
+      const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+      cache.set(w.mall, { ...structuredClone(a.service.sync(w.mall)), funds: 900_000_000, level: HOLDING.minLevel, totalRevenue: HOLDING.minRevenue });
+      const food = structuredClone((a.service.sync(w.mall).ventures as Record<string, GState>).food!);
+      a.repo.vouchAllMembers();
+      a.repo.addCash(w.u.id, HOLDING.fee);
+      a.repo.addCash(w.other.id, HOLDING.fee);
+      const h = a.service.holding;
+      const app = h.createApp(w.u.id, "朝日", [w.other.id]);
+      h.setContributions(app, w.u.id, [{ mallId: w.mall, shares: 10_000 }]);
+      h.setContributions(app, w.other.id, [{ mallId: w.B, shares: 10_000 }]);
+      h.confirm(app, w.u.id);
+      const gid = h.confirm(app, w.other.id)!;
+      let hq = 0;
+      for (let id = 1; id < 20 && !hq; id++) if (a.repo.groupOfHq(id) === gid) hq = id;
+      cache.set(hq, { ...structuredClone(a.service.sync(hq)), ventures: { food } } as MallState);
+      const boss = h.controllerOf(gid)!;
+      a.service.brandEntries.propose(hq, boss, "food", "b1", w.mall, terms);
+      expect(a.service.brandEntries.list(w.mall).entries[0]).toMatchObject({ groupName: "朝日", side: "mall" });
+    } finally {
+      GROUP_HOLDING.enabled = false;
+    }
   });
   it("API：成員讀得到清單", async () => {
     const a = world();

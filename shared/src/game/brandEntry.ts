@@ -1,5 +1,5 @@
 // 外食自有品牌進駐商場（第 2 步：申請與雙方議價）。純規則。
-// 集團只要持有那座商場 ≥1 股就能申請；商場經營者要同意；租金與抽成以招商公式為行情，雙方都只能在行情 ±30% 內出價，任一方隨時可離桌。
+// 集團只要持有那座商場 ≥1 股就能申請；商場經營者要同意；租金與抽成以招商公式為行情，雙方都只能在行情 ±30% 內出價；不限輪次、只限時間，任一方隨時可以拒絕（商場「不接受」／事業「取消進駐」）。
 import { CATEGORY_BY_ID, freshnessUpkeepPerDay } from "./data";
 import { LEASE_TERMS, TENANT_BOOST, marketRent } from "./lease";
 
@@ -12,7 +12,7 @@ export const ENTRY = {
   commission: 0.11,
   /** 進駐店的營運費（配送、水電、廣告、總部管理），占營業額；另付開店裝潢費＝該業態蓋店費 */
   opex: 0.25,
-  /** 一次議價的有效期限、離桌後同品牌同商場的冷卻（真實時間，毫秒；6 與 6 遊戲日） */
+  /** 整場議價的期限（從提出申請起算，還價不重算）、沒談成後同品牌同商場的冷卻（真實時間，毫秒；6 與 6 遊戲日） */
   ttlMs: 24 * 3_600_000,
   cooldownMs: 24 * 3_600_000,
 } as const;
@@ -38,6 +38,8 @@ export interface BrandEntryView {
   /** 看這份資料的人在哪一邊（同一座商場兩邊都是自己時＝輪到的那一邊） */
   side: EntrySide;
   ownerName: string;
+  /** 品牌所屬集團；沒有集團的玩家就沒有 */
+  groupName?: string;
   mallId: number;
   mallName: string;
   brand: string;

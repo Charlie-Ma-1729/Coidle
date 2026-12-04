@@ -16,6 +16,8 @@ export interface BrandEntryHost {
   /** owner 可以申請進駐的商場（集團持股 ≥1 股；沒有集團＝自己） */
   eligibleMalls(ownerId: number): number[];
   nameOf(mallId: number): string;
+  /** 這一份狀態是集團本部時的集團名稱 */
+  groupNameOf(ownerId: number): string | undefined;
   mutate(mallId: number, fn: (s: MallState) => void): void;
   /** 寄一封在現在伺服器 tick 生效的信並讓對方收下 */
   mail(mallId: number, kind: string, payload: unknown): void;
@@ -75,7 +77,7 @@ export class BrandEntryService {
     const rows = this.repo.brandEntriesOf(ownerId).filter((r) => r.owner_mall === ownerId && r.vkey === vkey && r.brand === brandId && r.mall_id === mallId);
     if (rows.some((r) => r.status === "open")) throw new ServiceError(409, "這個品牌和這座商場已經在談了");
     if (rows.some((r) => r.status === "agreed" && !this.renewable(r))) throw new ServiceError(409, "這個品牌已經進駐這座商場了（租約快到期才能重新議價）");
-    if (rows.some((r) => r.status === "left" && (r.done_at ?? 0) + ENTRY.cooldownMs > this.now())) throw new ServiceError(409, "剛離開談判桌，過一天再申請");
+    if (rows.some((r) => r.status === "left" && (r.done_at ?? 0) + ENTRY.cooldownMs > this.now())) throw new ServiceError(409, "剛沒談成，過一天再申請");
     const fame = Math.round(foodOf(found.v).aw ?? 0);
     const quote = entryQuote(cat, fame);
     const err = checkTerms(quote, terms);
@@ -98,14 +100,14 @@ export class BrandEntryService {
   }
 
   counter(viewer: number, userId: number, id: number, terms: EntryTerms): void {
-    const { row, data, side } = this.table(viewer, userId, id);
+    const { data, side } = this.table(viewer, userId, id);
     if (data.turn !== side) throw new ServiceError(409, "還沒輪到你，等對方回應");
     const err = checkTerms(data.quote, terms);
     if (err) throw new ServiceError(400, err);
     data.offer = terms;
     data.turn = side === "mall" ? "brand" : "mall";
-    this.repo.setBrandEntry(id, "open", null, data, this.now() + ENTRY.ttlMs);
-    void row;
+    // 期限從提出申請起算，還價不延長
+    this.repo.setBrandEntry(id, "open", null, data);
   }
 
   accept(viewer: number, userId: number, id: number): void {
@@ -230,7 +232,7 @@ export class BrandEntryService {
     }
   }
 
-  /** 任一方隨時可以離開談判桌（不用輪到自己） */
+  /** 商場「不接受」／事業「取消進駐」：任一方隨時可以結束議價（不用輪到自己） */
   leave(viewer: number, userId: number, id: number): void {
     const { data } = this.table(viewer, userId, id);
     this.repo.setBrandEntry(id, "left", this.now(), data);
@@ -248,6 +250,7 @@ export class BrandEntryService {
         turn: d.turn,
         side,
         ownerName: this.host.nameOf(r.owner_mall),
+        groupName: this.host.groupNameOf(r.owner_mall),
         mallId: r.mall_id,
         mallName: this.host.nameOf(r.mall_id),
         brand: r.brand,

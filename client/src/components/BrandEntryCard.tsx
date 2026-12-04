@@ -6,7 +6,11 @@ import { errMsg, mallId, spectating, toast } from "../store";
 import { money } from "../format";
 import { Btn, Card, Chip } from "./ui";
 
-const STATUS: Record<string, string> = { open: "議價中", agreed: "已進駐", left: "已離桌", expired: "逾期作廢", ended: "已結束" };
+const STATUS: Record<string, string> = { open: "議價中", agreed: "已進駐", left: "沒談成", expired: "逾期作廢", ended: "已結束" };
+const timeLeft = (at: number) => {
+  const m = Math.max(0, Math.floor((at - Date.now()) / 60_000));
+  return `剩 ${Math.floor(m / 60)} 小時 ${m % 60} 分`;
+};
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 function TermsForm({ quote, init, label, onSubmit }: { quote: { rent: number; commission: number }; init: EntryTerms; label: string; onSubmit: (t: EntryTerms) => void }) {
@@ -63,32 +67,33 @@ export function BrandEntryCard({ foods }: { foods?: { vkey: string; brands: Food
     );
   const picked = foods?.brands.find((b) => b.dish === brand);
   const row = (e: BrandEntryView) => {
-    const mine = e.status === "open" && e.turn === e.side;
+    // 沒有集團時兩邊是同一個人：看是哪張卡，才知道有沒有輪到這一邊
+    const mine = e.status === "open" && e.turn === e.side && e.turn === side;
     return (
       <div key={e.id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
         <span class="small">
           <b>
             「{e.brandName}」（{e.catName}）
           </b>
-          　{foods ? `→ ${e.mallName}` : `自家集團・${e.ownerName}`}　知名度 {e.fame}・品質 {Math.round(e.quality * 100)}　<Chip tone={e.status === "agreed" ? "green" : e.status === "open" ? "amber" : "dim"}>{STATUS[e.status] ?? e.status}</Chip>
+          　{foods ? `→ ${e.mallName}` : e.groupName ? `來自集團「${e.groupName}」` : `來自「${e.ownerName}」`}　知名度 {e.fame}・品質 {Math.round(e.quality * 100)}　<Chip tone={e.status === "agreed" ? "green" : e.status === "open" ? "amber" : "dim"}>{STATUS[e.status] ?? e.status}</Chip>
         </span>
         <span class="small">
-          目前條件：每日租金 {money(e.offer.rent)}、抽成 {pct(e.offer.commission)}、{e.offer.termDays} 天{e.status === "open" ? (mine ? "（等你回應）" : "（等對方回應）") : ""}
+          目前條件：每日租金 {money(e.offer.rent)}、抽成 {pct(e.offer.commission)}、{e.offer.termDays} 天{e.status === "open" ? `（${mine ? "等你回應" : "等對方回應"}，${timeLeft(e.expiresAt)}）` : ""}
         </span>
         {e.status === "open" && !spectating.value ? (
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {mine ? (
               <>
-                <Btn small kind="primary" onClick={() => go(api.brandAct(id, e.id, "accept"), "接受條件")}>
-                  接受
+                <Btn small kind="primary" onClick={() => go(api.brandAct(id, e.id, "accept"), foods ? "已進駐" : "已接受")}>
+                  {foods ? "進駐" : "接受"}
                 </Btn>
                 <Btn small onClick={() => setCountering(countering === e.id ? null : e.id)}>
                   還價
                 </Btn>
               </>
             ) : null}
-            <Btn small kind="ghost" onClick={() => go(api.brandAct(id, e.id, "leave"), "已離開談判桌")}>
-              離開談判桌
+            <Btn small kind="ghost" onClick={() => go(api.brandAct(id, e.id, "leave"), foods ? "已取消進駐" : "已回覆不接受")}>
+              {foods ? "取消進駐" : "不接受"}
             </Btn>
           </div>
         ) : null}
@@ -114,7 +119,7 @@ export function BrandEntryCard({ foods }: { foods?: { vkey: string; brands: Food
   };
   const quote = picked?.cat && CATEGORY_BY_ID[picked.cat] ? entryQuote(picked.cat, foods!.fame) : null;
   return (
-    <Card title={foods ? "🏬 進駐商場" : "🤝 自家集團品牌申請進駐"} right={<Chip tone="dim">{`${entries.filter((e) => e.status === "open").length} 件議價中`}</Chip>}>
+    <Card title={foods ? "🏬 進駐商場" : "🤝 品牌申請進駐"} right={<Chip tone="dim">{`${entries.filter((e) => e.status === "open").length} 件議價中`}</Chip>}>
       <div class="stack">
         {foods && !spectating.value ? (
           <>
@@ -139,7 +144,7 @@ export function BrandEntryCard({ foods }: { foods?: { vkey: string; brands: Food
               </select>
             </div>
             {quote && target ? <TermsForm key={`${brand}-${target}`} quote={quote} init={{ ...quote, termDays: 60 }} label="提出申請" onSubmit={(t) => go(api.brandPropose(id, Number(target), foods.vkey, brand, t), "已送出申請")} /> : null}
-            <p class="small dim">集團持有商場任何股份就能申請，商場經營者同意後才進駐。雙方都能還價（行情 ±30%）或隨時離桌。簽約時事業付裝潢費（該業態蓋店費），營業後每天扣食材、店員、營運費（營業額 25%）、租金與抽成。</p>
+            <p class="small dim">集團持有商場任何股份就能申請，商場經營者同意後才進駐。雙方可以來回還價（行情 ±30%，不限次數），從提出申請起 24 小時內要談定；商場可以隨時不接受，事業可以隨時取消進駐。簽約時事業付裝潢費（該業態蓋店費），營業後每天扣食材、店員、營運費（營業額 25%）、租金與抽成。</p>
           </>
         ) : null}
         {entries.map(row)}
