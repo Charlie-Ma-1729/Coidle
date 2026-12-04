@@ -12,7 +12,7 @@ import { makeShop } from "./sim/state";
 const clock = { t: WORLD_EPOCH_MS + 86_400_000 };
 const opened: ReturnType<typeof buildApp>[] = [];
 afterEach(async () => {
-  TALENT_MEDIA.enabled = false;
+  TALENT_MEDIA.enabled = true;
   while (opened.length) await opened.pop()!.app.close();
 });
 

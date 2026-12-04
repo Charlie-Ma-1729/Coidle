@@ -5,7 +5,7 @@ import type { EventDef } from "../types";
 import { EVENT_BY_ID, TICKS_PER_DAY } from "../data";
 
 export const TALENT_MEDIA = {
-  enabled: false,
+  enabled: true,
   /** 作品沒首發保留幾遊戲日、最多留幾件 */
   keepDays: 10,
   maxWorks: 6,
@@ -15,8 +15,8 @@ export const TALENT_MEDIA = {
   offerMs: 24 * 3_600_000,
   /** 宣傳費＝作品總報酬的幾成 */
   fee: 0.25,
-  debutShare: 0.4,
-  listShare: 0.8,
+  debutShare: 0.3,
+  listShare: 0.4,
   /** 上架分成的飽和點：全部上架商場的對應店數 N 取 N/(N+half) */
   half: 12,
   listDays: 15,

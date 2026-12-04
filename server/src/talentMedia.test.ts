@@ -4,7 +4,7 @@ import { TALENT_MEDIA, debutHeat, debutRoyalty, listHeat, listRoyalty, mediaBoos
 // 藝人作品首發與上架（docs/talent-media.md）。
 
 afterEach(() => {
-  TALENT_MEDIA.enabled = false;
+  TALENT_MEDIA.enabled = true;
 });
 
 const venture = (): GState => ({ since: 0, assets: {}, prices: {}, xp: {}, hist: [], log: [], profit: 0, revenue: 0, cost: 0, cash: 10_000_000, deep: { talent: { area: "singer", artists: [{ id: "singer-001", area: "singer", pop: 60, skill: 60, pot: 80, stamina: 100, morale: 80, loyalty: 80, since: 0, end: 999, job: { id: "album", start: 0, due: 11, q: 1 } }] } } }) as unknown as GState;
@@ -24,6 +24,7 @@ describe("作品規則", () => {
     expect(mediaKindsOfJob("album")).toEqual(["record", "song"]);
   });
   it("完成案子得到作品，過期作廢；關閉時不產生", () => {
+    TALENT_MEDIA.enabled = false;
     const off = venture();
     talentDay(off, ctx(10), 1);
     expect(talentOf(off).works).toBeUndefined();

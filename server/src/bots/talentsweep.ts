@@ -1,6 +1,6 @@
 // 藝人經紀（talent）平衡掃描：不同規模（人數、練習室、錄音室）× 玩法（懶人自動排檔／勤勞自動排檔＋上課）× 報酬倍率 × 專攻，跑 2 年看日利潤與回本。
 // 純規則（talentDay），不跑整個商場。用法：npx tsx --tsconfig tsconfig.json server/src/bots/talentsweep.ts [singer|voice]
-import { LESSON_FIT, SPECS, TALENT, artistsOf, isGroupArea, talentDay, troupesOf, ventureRevMult, canLesson, type GState, type Specialty, type TalentArtist, type TalentDeep } from "@coidle/shared";
+import { MEDIA_KINDS, TALENT_MEDIA, debutRoyalty, listRoyalty, mediaFee, mediaKindsOfJob, talentOf, LESSON_FIT, SPECS, TALENT, artistsOf, isGroupArea, talentDay, troupesOf, ventureRevMult, canLesson, type GState, type Specialty, type TalentArtist, type TalentDeep } from "@coidle/shared";
 import { askOf, balanceOf, candOf, nextGroupId, poolOf } from "../../../shared/src/game/talent/pool";
 
 const START = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
@@ -53,6 +53,9 @@ function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: numbe
   let last = 0;
   let popSum = 0;
   let busySum = 0;
+  let busyDebut: number[] = [];
+  let mediaSum = 0;
+  let baseSum = 0;
   for (let i = 0; i < DAYS; i++) {
     const day = START + i;
     // 續約與補人（花費算進營運）
@@ -72,16 +75,33 @@ function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: numbe
       }
     }
     const r = talentDay(v, { day, shops: 20, level: 8, groups: 5000, merchShops: p.merchShops ?? 2 }, SEED);
-    const net = r.revenue * ventureRevMult("talent") - r.cost - spend;
+    // 作品首發（MEDIA=1）：首發商場 3 間對應店、上架合計 12 間；同時最多 2 檔首發
+    let media = 0;
+    for (const w of talentOf(v).works ?? []) {
+      busyDebut = busyDebut.filter((d) => d > day);
+      if (busyDebut.length >= TALENT_MEDIA.maxActive) break;
+      const kind = mediaKindsOfJob(w.job)[0]!;
+      const days = MEDIA_KINDS[kind].debutDays;
+      let got = -mediaFee(w);
+      for (let d = 0; d < days; d++) got += debutRoyalty(w, kind, 3, d);
+      for (let d = 0; d < TALENT_MEDIA.listDays; d++) got += listRoyalty(w, 12, d);
+      media += got * ventureRevMult("talent");
+      busyDebut.push(day + days);
+      talentOf(v).works = talentOf(v).works!.filter((x) => x.id !== w.id);
+    }
+    if (i >= 360) { mediaSum += media; baseSum += r.revenue * ventureRevMult("talent") - r.cost; }
+    const net = r.revenue * ventureRevMult("talent") + media - r.cost - spend;
     years[Math.floor(i / 360)]! += net;
     cum += net;
     if (payback < 0 && cum >= 0) payback = i;
     if (i >= 360) { popSum += r.m.pop ?? 0; busySum += r.m.busy ?? 0; }
     last = net;
   }
+  if (TALENT_MEDIA.enabled) console.log(`  ${area} ${p.name}${p.diligent ? "（勤）" : ""}：作品首發第 2 年淨增 ${Math.round(mediaSum / 360 / 1000)}k/日，原本收支 ${Math.round(baseSum / 360 / 1000)}k/日（${((mediaSum / Math.max(1, baseSum)) * 100).toFixed(1)}%）`);
   return { upfront, y1: years[0]!, y2: years[1]!, payback, pop: popSum / (DAYS - 360), busy: busySum / (DAYS - 360), day720: last };
 }
 
+if (process.env.MEDIA) TALENT_MEDIA.enabled = true;
 const areas: Specialty[] = process.argv[2] ? [process.argv[2] as Specialty] : ["singer", "voice", "idol", "band", "comedian", "model", "stage", "host"];
 const plans: Plan[] = [];
 for (const diligent of [false, true]) {

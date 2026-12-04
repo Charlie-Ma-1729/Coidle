@@ -11,6 +11,7 @@
 |---|---|---|
 | `SITE_FEATURE.enabled` | `shared/src/game/site/assign.ts` | 不能選站／搬遷，清掉位置與地租 |
 | `GROUP_HOLDING.enabled` | `shared/src/game/holding.ts` | 集團控股公司不出現、指令拒絕 |
+| `TALENT_MEDIA.enabled` | `shared/src/game/deep/talentMedia.ts` | 藝人作品不產生、不能首發或上架（`talent-media.md`） |
 | `BRAND_ENTRY.enabled` | `shared/src/game/brandEntry.ts` | 事業的自有品牌不能申請進駐商場（各事業另有 `BRAND_ENTRY.kinds`） |
 
 ## 成長與經濟
