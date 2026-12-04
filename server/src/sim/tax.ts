@@ -8,6 +8,7 @@ import {
   OBLIGATION_NAMES,
   PROPERTY_MONTHS,
   PROPERTY_TAX_RATE,
+  SPECIAL_BUSINESS_RATE,
   ROYALTY_RATE,
   assessedValue,
   billOutstanding,
@@ -34,6 +35,7 @@ const MAX_HISTORY = 40;
 
 export function newTaxState(): TaxState {
   return {
+    rev: 2,
     quarter: { outputTax: 0, inputTax: 0 },
     fy: { profit: 0, interimPaid: 0 },
     lossCarry: 0,
@@ -71,9 +73,63 @@ function addBill(s: MallState, kind: ObligationKind, label: string, amount: numb
   return b;
 }
 
+/** 稅費、社保、獎金、地租等帳單都是可列的費用：開立時從稅前所得扣掉（合併申報的併給本部） */
+function deduct(s: MallState, bill: Obligation): void {
+  if (s.consolidated) s.consolidatedProfit = (s.consolidatedProfit ?? 0) - bill.amount;
+  else s.tax.fy.profit -= bill.amount;
+}
+
+const DEDUCTIBLE: ObligationKind[] = ["property", "social", "bonus", "royalty"];
+
+/** 修正前的稅額（事業稅沒含特別法人事業稅）反推當年課稅所得 */
+function oldTaxableIncome(total: number): number {
+  const old = (i: number) => {
+    const c = corporateTax(i);
+    return c.total - (c.business * SPECIAL_BUSINESS_RATE) / (1 + SPECIAL_BUSINESS_RATE);
+  };
+  if (total <= old(0) + 1) return 0;
+  let lo = 0;
+  let hi = 1e13;
+  for (let k = 0; k < 60; k++) {
+    const mid = (lo + hi) / 2;
+    if (old(mid) < total) lo = mid;
+    else hi = mid;
+  }
+  return Math.round(hi);
+}
+
+/**
+ * 2026-12-05 稅務修正：舊存檔只做一次。未繳的決算帳單依「該年度可列費用＋新事業稅」重算；
+ * 其他未繳的稅費、社保、獎金帳單補列為本年度費用。
+ */
+export function reviseOpenBills(s: MallState): void {
+  const t = s.tax;
+  if (t.rev) return;
+  t.rev = 2;
+  const corp = t.bills.find((b) => b.kind === "corporate");
+  const open = t.bills.filter((b) => DEDUCTIBLE.includes(b.kind));
+  for (const b of open) if (!corp || b.createdTick > corp.createdTick) deduct(s, b);
+  if (!corp) return;
+  const from = corp.createdTick - 365 * TICKS_PER_DAY;
+  const inYear = (tick: number) => tick > from && tick <= corp.createdTick;
+  const spent =
+    t.history.filter((h) => DEDUCTIBLE.includes(h.kind) && inYear(h.tick)).reduce((a, h) => a + h.amount, 0) +
+    open.filter((b) => inYear(b.createdTick)).reduce((a, b) => a + b.amount, 0);
+  const oldTotal = t.lastYearCorporate;
+  const income = oldTaxableIncome(oldTotal);
+  const ct = corporateTax(Math.max(0, income - spent));
+  t.lossCarry += Math.max(0, spent - income);
+  const interim = Math.max(0, oldTotal - corp.amount);
+  const next = Math.max(corp.paid, ct.total - interim, 0);
+  if (next !== corp.amount) addLog(s, "info", `🏛 稅務計算修正：${corp.label} ${money(corp.amount)} → ${money(next)}。`);
+  corp.amount = next;
+  t.lastYearCorporate = ct.total;
+}
+
 /** 每日結算：累積稅前損益，並依日曆產生帳單、處理到期的扣款。closed 是剛結束的那一天。 */
 export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
   const t = s.tax;
+  reviseOpenBills(s);
   // 集團本部上面的店面只是過半商場的合計（給事業讀），薪資、固定資產稅、地租都由商場自己付
   const wages = s.hq ? 0 : dailyWages(s);
   const pretax = closed.revenue + closed.rentIncome - closed.outTax - (closed.purchases - closed.inTax) - (closed.fixed - closed.fixedCredit) - closed.repairs + (closed.invest ?? 0) - (closed.investExempt ?? 0);
@@ -91,7 +147,7 @@ export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
     if (rent > 0) {
       const b = addBill(s, "site_rent", `${prevMonthLabel(m)}商場地租`, rent, 10 * TICKS_PER_DAY);
       if (b) {
-        t.fy.profit -= b.amount;
+        deduct(s, b);
         note(s, `📍 ${b.label} ${money(b.amount)} 已開立`);
       }
     }
@@ -99,18 +155,22 @@ export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
     t.lastMonthPayroll = t.monthPayroll;
     const social = addBill(s, "social", `${prevMonthLabel(m)}社會保險`, t.monthPayroll * EMPLOYER_SOCIAL_RATE, 25 * TICKS_PER_DAY);
     t.monthPayroll = 0;
+    if (social) deduct(s, social);
     if (social) note(s, `🧑‍💼 ${social.label}帳單 ${money(social.amount)} 已開立`);
     // 著作權使用費
-    if (t.monthRoyaltyBase > 0) addBill(s, "royalty", `${prevMonthLabel(m)}著作權使用費`, t.monthRoyaltyBase * ROYALTY_RATE, 25 * TICKS_PER_DAY);
+    const royalty = addBill(s, "royalty", `${prevMonthLabel(m)}著作權使用費`, t.monthRoyaltyBase * ROYALTY_RATE, 25 * TICKS_PER_DAY);
+    if (royalty) deduct(s, royalty);
     t.monthRoyaltyBase = 0;
     // 固定資產稅（6、9、12、2 月，各四分之一）
     if (!s.hq && (PROPERTY_MONTHS as readonly number[]).includes(m)) {
       const p = addBill(s, "property", `${m} 月固定資產稅・都市計畫稅（第 ${PROPERTY_MONTHS.indexOf(m as never) + 1} 期）`, (assessedValue(s) * PROPERTY_TAX_RATE) / 4, 28 * TICKS_PER_DAY);
+      if (p) deduct(s, p);
       if (p) note(s, `🏢 ${p.label} ${money(p.amount)}`);
     }
     // 夏冬獎金（以上個月薪資為基準，含社會保險負擔）
     if ((BONUS_MONTHS as readonly number[]).includes(m)) {
       const b = addBill(s, "bonus", `${m === 6 ? "夏季" : "冬季"}獎金`, t.lastMonthPayroll * BONUS_FACTOR * (1 + EMPLOYER_SOCIAL_RATE), 7 * TICKS_PER_DAY);
+      if (b) deduct(s, b);
       if (b) note(s, `🎁 ${b.label} ${money(b.amount)} 將於本週發放`);
     }
     // 消費稅：每季（1、4、7、10 月）結算上一季，下個月底前繳；進項大於銷項就是還付
@@ -199,6 +259,7 @@ export function settleBills(s: MallState): void {
 
 /** 玩家手動提前繳清一張帳單（含已累積的延滯稅）；資金不足就不動，避免半繳又把帳弄亂 */
 export function payBillNow(s: MallState, uid: string): { ok: true } | { ok: false; error: string } {
+  reviseOpenBills(s);
   const b = s.tax.bills.find((x) => x.uid === uid);
   if (!b) return { ok: false, error: "找不到這張帳單（可能已經繳過了）" };
   const owe = billOutstanding(b);

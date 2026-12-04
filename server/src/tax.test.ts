@@ -1,3 +1,5 @@
+import { reviseOpenBills } from "./sim/tax";
+import { taxDaily } from "./sim/tax";
 import { describe, expect, it } from "vitest";
 import {
   STARTER_QUESTS,
@@ -70,7 +72,7 @@ describe("tax math (Japan, simplified)", () => {
     const small = corporateTax(8_000_000);
     expect(small.national).toBe(1_200_000);
     expect(small.defense).toBe(0); // 法人稅額 120 萬 < 500 萬
-    expect(small.business).toBe(4_000_000 * 0.035 + 4_000_000 * 0.053);
+    expect(small.business).toBe(Math.round((4_000_000 * 0.035 + 4_000_000 * 0.053) * 1.37));
     const big = corporateTax(100_000_000);
     expect(big.national).toBe(Math.round(1_200_000 + 92_000_000 * 0.232));
     expect(big.defense).toBe(Math.round((big.national - 5_000_000) * 0.04));
@@ -257,5 +259,35 @@ describe("determinism and migration", () => {
     expect(m.version).toBe(13);
     expect(m.tax.bills).toEqual([]);
     expect(m.today.outTax).toBe(0);
+  });
+});
+
+describe("帳單可列費用", () => {
+  it("固定資產稅開立時從稅前所得扣掉", () => {
+    const s = createInitialState(1, 0, 0);
+    const day = { ...s.today, revenue: 0, rentIncome: 0, outTax: 0, purchases: 0, inTax: 0, fixed: 0, fixedCredit: 0, repairs: 0, invest: 0, investExempt: 0 };
+    s.funds = 1e12;
+    taxDaily(s, { date: "2026-06-01", month: 6 } as never, day);
+    const bills = s.tax.history.filter((h) => h.kind !== "consumption").reduce((a, h) => a + h.amount, 0) + s.tax.bills.reduce((a, b) => a + b.amount, 0);
+    expect(bills).toBeGreaterThan(0);
+    expect(s.tax.fy.profit).toBeCloseTo(-bills, 0);
+  });
+});
+
+describe("舊存檔未繳帳單重算", () => {
+  it("決算帳單扣掉當年費用、套新事業稅；只做一次", () => {
+    const s = createInitialState(1, 0, 0);
+    delete s.tax.rev;
+    const old = corporateTax(100_000_000);
+    const oldTotal = Math.round(old.total - (old.business * 0.37) / 1.37);
+    s.tick = 400 * TICKS_PER_DAY;
+    s.tax.lastYearCorporate = oldTotal;
+    s.tax.bills = [{ uid: "c", kind: "corporate", label: "決算", amount: oldTotal, createdTick: s.tick, dueTick: s.tick + 100, paid: 0, lateFee: 0 }];
+    s.tax.history = [{ tick: s.tick - 10, kind: "social", label: "社保", amount: 20_000_000, late: false }];
+    reviseOpenBills(s);
+    expect(Math.abs(s.tax.bills[0]!.amount - corporateTax(80_000_000).total)).toBeLessThan(10);
+    const once = s.tax.bills[0]!.amount;
+    reviseOpenBills(s);
+    expect(s.tax.bills[0]!.amount).toBe(once);
   });
 });

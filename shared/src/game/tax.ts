@@ -70,9 +70,12 @@ export interface CorporateTax {
   effective: number;
 }
 
-/** 事業稅（含特別法人事業稅）：年所得 400 萬以下 3.5%、～800 萬 5.3%、以上 7.0% */
+/** 特別法人事業稅：事業稅（所得割）的 37% */
+export const SPECIAL_BUSINESS_RATE = 0.37;
+/** 事業稅（年所得 400 萬以下 3.5%、～800 萬 5.3%、以上 7.0%）＋特別法人事業稅 */
 function businessTax(income: number): number {
-  return Math.min(income, 4_000_000) * 0.035 + Math.max(0, Math.min(income, 8_000_000) - 4_000_000) * 0.053 + Math.max(0, income - 8_000_000) * 0.07;
+  const base = Math.min(income, 4_000_000) * 0.035 + Math.max(0, Math.min(income, 8_000_000) - 4_000_000) * 0.053 + Math.max(0, income - 8_000_000) * 0.07;
+  return base * (1 + SPECIAL_BUSINESS_RATE);
 }
 
 export function corporateTax(income: number): CorporateTax {

@@ -1291,6 +1291,8 @@ export interface TaxPayment {
 }
 
 export interface TaxState {
+  /** 缺＝2026-12-05 稅務修正前的存檔，未繳帳單還沒重算 */
+  rev?: 2;
   /** 目前這一季累積的消費稅 */
   quarter: { outputTax: number; inputTax: number };
   /** 目前會計年度（4–3 月）累積的稅前損益、已預繳的中間申報 */
