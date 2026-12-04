@@ -1,4 +1,4 @@
-import { CATEGORY_BY_ID, EVENT_BY_ID, MID_BY_ID, INSPECTIONS, WORKSHOP_INFO, categoryHasStock, type MallState, type NotifyAlert } from "@coidle/shared";
+import { CATEGORY_BY_ID, EVENT_BY_ID, midEventView, INSPECTIONS, WORKSHOP_INFO, categoryHasStock, type MallState, type NotifyAlert } from "@coidle/shared";
 
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
 
@@ -49,8 +49,8 @@ export function deriveAlerts(before: MallState, after: MallState): NotifyAlert[]
   const hadMid = new Set(before.workshop.jobs.filter((j) => j.mid).map((j) => j.uid));
   for (const j of after.workshop.jobs) {
     if (!j.mid || j.mid.pick || hadMid.has(j.uid)) continue;
-    const ev = MID_BY_ID[j.mid.kind];
     const shop = after.shops.find((x) => x.id === j.shopId);
+    const ev = midEventView(j.mid.kind, CATEGORY_BY_ID[shop?.category ?? ""]?.group ?? "food");
     add({ cat: "rndevent", title: `${ev?.icon ?? "🧪"} 「${shop?.name ?? "工坊"}」研發出狀況：${ev?.title ?? "需要你決定"}`, body: "到研發完成前都可以處理，沒處理就照預設方式。" }, counts);
   }
 

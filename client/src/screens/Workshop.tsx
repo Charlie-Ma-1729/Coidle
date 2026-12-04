@@ -22,7 +22,7 @@ import {
   comboKey,
   dishFitsShop,
   ingredientFitsCategory,
-  MID_BY_ID,
+  midEventView,
   menuSlots,
   rndCostOf,
   type Dish,
@@ -239,6 +239,7 @@ function Research({ s, shop }: { s: PublicMallState; shop: Shop }) {
     const total = job.endTick - job.startTick;
     const done = Math.min(100, ((s.tick - job.startTick) / total) * 100);
     const refining = job.refine ? s.workshop.dishes.find((d) => d.id === job.refine) : undefined;
+    const midEv = job.mid ? midEventView(job.mid.kind, CATEGORY_BY_ID[shop.category]?.group ?? "food") : undefined;
     return (
       <Card title={`${info.icon} ${refining ? "精進" : info.name}進行中`}>
         <div class="stack">
@@ -253,22 +254,22 @@ function Research({ s, shop }: { s: PublicMallState; shop: Shop }) {
           {job.pace && <p class="small dim">節奏：{RND_PACE[job.pace].label}（{RND_PACE[job.pace].hint}）</p>}
           {job.brief && <p class="small">🎯 題目：{job.brief.title}</p>}
           <Meter label="進度" value={done} hint={`到${gameDeadline(job.endTick, s.tick)}（離線也會繼續）`} tone="cyan" />
-          {job.mid && MID_BY_ID[job.mid.kind] && (
+          {job.mid && midEv && (
             <div class="stack">
               <b>
-                {MID_BY_ID[job.mid.kind]!.icon} {MID_BY_ID[job.mid.kind]!.title}
+                {midEv.icon} {midEv.title}
               </b>
-              <p class="small dim">{MID_BY_ID[job.mid.kind]!.text}</p>
+              <p class="small dim">{midEv.text}</p>
               {job.mid.pick ? (
                 <p class="small">
                   {job.mid.auto ? "沒人處理，自動採預設：" : "已處理："}
-                  {MID_BY_ID[job.mid.kind]!.options.find((o) => o.id === job.mid!.pick)?.label}
+                  {midEv.options.find((o) => o.id === job.mid!.pick)?.label}
                 </p>
               ) : (
                 <div class="stack">
-                  {MID_BY_ID[job.mid.kind]!.options.map((o) => (
-                    <Btn key={o.id} small kind={o.id === MID_BY_ID[job.mid!.kind]!.defaultOption ? "ghost" : "primary"} onClick={() => run({ type: "resolveRndEvent", shopId: shop.id, optionId: o.id }, "已處理")}>
-                      {o.label}　<span class="small dim">{o.hint}{o.id === MID_BY_ID[job.mid!.kind]!.defaultOption ? "（預設）" : ""}</span>
+                  {midEv.options.map((o) => (
+                    <Btn key={o.id} small kind={o.id === midEv.defaultOption ? "ghost" : "primary"} onClick={() => run({ type: "resolveRndEvent", shopId: shop.id, optionId: o.id }, "已處理")}>
+                      {o.label}　<span class="small dim">{o.hint}{o.id === midEv.defaultOption ? "（預設）" : ""}</span>
                     </Btn>
                   ))}
                 </div>

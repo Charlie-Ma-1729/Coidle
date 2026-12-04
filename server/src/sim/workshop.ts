@@ -34,6 +34,7 @@ import {
   dayOfTick,
   MID_BY_ID,
   midEventFor,
+  midEventView,
   PERSONA_IDS,
   REGULAR_BY_ID,
   REGULAR_SIGNATURE_BONUS,
@@ -354,9 +355,9 @@ export function evaluate(category: string, picks: Picks, skill: number, discover
   // 接近某個還沒發現的配方：給方向
   const near = scored.filter((x) => !discovered.includes(x.r.id) && x.m.score >= 0.6 && x.m.score < 0.999).sort((a, b) => b.m.score - a.m.score)[0];
   let clue: string | null = null;
-  if (near?.m.weakest) clue = `隱約有種接近某個隱藏風味的感覺——${tagDefs[near.m.weakest]?.lack ?? "還差一點"}。`;
-  else if (near?.m.excess) clue = `隱約有種接近某個隱藏風味的感覺——但${tagDefs[near.m.excess]?.much ?? "有個特性太過頭了"}。`;
-  else if (near && near.m.broken) clue = "隱約有種接近某個隱藏風味的感覺——也許換一種手法？";
+  if (near?.m.weakest) clue = `隱約有種接近某個隱藏${group === "food" ? "風味" : "招牌"}的感覺——${tagDefs[near.m.weakest]?.lack ?? "還差一點"}。`;
+  else if (near?.m.excess) clue = `隱約有種接近某個隱藏${group === "food" ? "風味" : "招牌"}的感覺——但${tagDefs[near.m.excess]?.much ?? "有個特性太過頭了"}。`;
+  else if (near && near.m.broken) clue = `隱約有種接近某個隱藏${group === "food" ? "風味" : "招牌"}的感覺——也許換一種${WORKSHOP_INFO[group].slots.method}？`;
   if (scored.some((x) => discovered.includes(x.r.id) && x.m.score >= 0.999 && !x.m.broken)) feedback.push(`${WORKSHOP_INFO[group].taste}和你的招牌很像，沒什麼新意。`);
   return { ...base, outcome: "original", quality, appeal: withBrief(appeal), tags: top.slice(0, 3), feedback, clue, tips: improvementTips({ group, picks, totals, top, skill, pace: opts.pace ?? "std", brief: opts.brief, ratio, auto: !!opts.auto, quality }) };
 }
@@ -380,13 +381,13 @@ function improvementTips(c: { group: CategoryGroup; picks: Picks; totals: Record
   }
   const weak = SLOT_KINDS.map((k) => ({ k, d: c.picks[k] ? INGREDIENT_BY_ID[c.picks[k]!] : undefined })).filter((x) => x.d && (x.d.grade ?? 1) <= 1);
   if (weak.length > 0) tips.push(`「${weak.slice(0, 2).map((x) => x.d!.name).join("」「")}」是基本款素材，換成更高級的素材，每一格品質 +3。`);
-  if (c.top.length < 3) tips.push(`突出的特性只有 ${c.top.length} 種：讓兩三樣素材偏同一個方向（同一特性加到 3 以上），風味才會明確、品質更高。`);
+  if (c.top.length < 3) tips.push(`突出的特性只有 ${c.top.length} 種：讓兩三樣素材偏同一個方向（同一特性加到 3 以上），${c.group === "food" ? "風味" : "風格"}才會明確、品質更高。`);
   const near = Object.entries(c.totals).filter(([, v]) => v >= EXCESS_TAG - 2 && v <= EXCESS_TAG);
   if (near.length > 0) tips.push(`「${tagDefs[near[0]![0]]?.name ?? near[0]![0]}」已經偏多，再加就會搭配失衡，要加料的話換別的特性。`);
   if (c.pace !== "fine") tips.push("改用「精工」節奏：時間 +25%、費用 +20%，品質 +4。");
   if (c.auto) tips.push("一鍵研發的素材是隨機搭的，自己挑素材通常會更好。");
   if (c.skill < 4) tips.push("店員手藝越高，品質越好（店面升級、做更多次研發都會累積）。");
-  tips.push("想做出隱藏的招牌風味？看看「筆記」分頁裡的線索簿，或參考上面的 💡 提示。");
+  tips.push(`想做出隱藏的招牌${c.group === "food" ? "風味" : "作品"}？看看「筆記」分頁裡的線索簿，或參考上面的 💡 提示。`);
   return tips.slice(0, 4);
 }
 
@@ -536,22 +537,25 @@ function resolveRefine(s: MallState, job: RndJob): void {
   note(s, `「${dish.name}」精進完成`);
 }
 
+const groupOf = (shop?: Pick<Shop, "category">) => CATEGORY_BY_ID[shop?.category ?? ""]?.group ?? "food";
+
 /** 研發過半時出中途事件（只看研發編號與種子；不暫停時間、不用小遊戲，沒人理就採預設） */
 function maybeStartMid(s: MallState, job: RndJob): void {
   if (job.mid) return;
   const total = job.endTick - job.startTick;
   if (total < 8 || s.tick < job.startTick + Math.floor(total * MID_AT)) return;
   const h = hash32(s.seed ^ 0x3b1d, [...job.uid].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7));
-  const ev = midEventFor(h);
-  job.mid = { kind: ev.id, skill: 0 };
   const shop = s.shops.find((x) => x.id === job.shopId);
+  const ev = midEventView(midEventFor(h).id, groupOf(shop))!;
+  job.mid = { kind: ev.id, skill: 0 };
   addLog(s, "info", `${ev.icon} 「${shop?.name ?? "工坊"}」的研發出了狀況：${ev.title}。到完成前都可以處理，沒處理就照預設。`);
 }
 
 /** 把選項套用在研發上：扣費、加減廚藝經驗；風險用雜湊決定（重放結果相同） */
 function applyMid(s: MallState, job: RndJob, optionId: string, auto: boolean): GuestResult {
   const mid = job.mid;
-  const ev = mid && MID_BY_ID[mid.kind];
+  const shop = s.shops.find((x) => x.id === job.shopId);
+  const ev = mid && midEventView(mid.kind, groupOf(shop));
   const opt = ev?.options.find((o) => o.id === optionId);
   if (!mid || !ev || !opt) return { ok: false, error: "沒有這個選項" };
   if (mid.pick) return { ok: false, error: "這件事已經處理過了" };
@@ -569,7 +573,6 @@ function applyMid(s: MallState, job: RndJob, optionId: string, auto: boolean): G
   mid.pick = opt.id;
   mid.skill = skill;
   if (auto) mid.auto = true;
-  const shop = s.shops.find((x) => x.id === job.shopId);
   addLog(s, "info", `${ev.icon} 「${shop?.name ?? "工坊"}」：${ev.title}→${opt.label}${skill > 0 ? "，進展順利" : skill < 0 ? "，不太順" : ""}。`);
   return { ok: true, note: `${opt.label}${cost > 0 ? `（花 ¥${cost.toLocaleString("en-US")}）` : ""}` };
 }
@@ -648,7 +651,7 @@ function resolveJob(s: MallState, job: RndJob, rng: Rng): void {
       addLog(s, "info", `🧪 「${shop.name}」的研發完成：${dish.name}（普通創作）。`);
     }
   } else {
-    addLog(s, "info", `🧪 「${shop.name}」的研發結果：${res.outcome === "flop" ? "搭配失衡，失敗了" : res.outcome === "burnt" ? "手滑報銷了" : "配方對了、火候差一點"}。`);
+    addLog(s, "info", `🧪 「${shop.name}」的研發結果：${res.outcome === "flop" ? "搭配失衡，失敗了" : res.outcome === "burnt" ? "手滑報銷了" : cat.group === "food" ? "配方對了、火候差一點" : "方向對了、完成度差一點"}。`);
   }
 
   ws.tastings.push({

@@ -425,11 +425,11 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
     case "resolveRndEvent":
       return `${actor} 處理了「${shopName(cmd.shopId)}」研發途中的狀況`;
     case "tastingAction":
-      return `${actor} 處理了一份試吃結果`;
+      return `${actor} 處理了一份研發成果`;
     case "listDish":
-      return `${actor} 把新作品上架到「${shopName(cmd.shopId)}」的菜單`;
+      return `${actor} 把新作品上架到「${shopName(cmd.shopId)}」`;
     case "unlistDish":
-      return `${actor} 調整了「${shopName(cmd.shopId)}」的菜單`;
+      return `${actor} 調整了「${shopName(cmd.shopId)}」的上架作品`;
     case "discardDish":
       return null;
     case "regularAction": {

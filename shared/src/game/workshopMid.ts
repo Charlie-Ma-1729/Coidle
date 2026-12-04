@@ -1,7 +1,10 @@
 // 研發等待期的中途事件：進度過半時，工坊出狀況（設備、食材、靈感、試味意見），玩家可以處理，也可以不管。
 // 不管＝自動採預設選項（不付費；有風險的選項照風險結算）。事件不會暫停時間，也不需要小遊戲；
-// 影響只有「這次研發的有效廚藝經驗」±1，所以不是必選、也不改變效果本身的上限。
+// 影響只有「這次研發的有效研發熟練度」±1，所以不是必選、也不改變效果本身的上限。
 // 全部是資料，結算在 server/src/sim/workshop.ts，風險用 (研發編號, 選項) 的雜湊決定，重放結果相同。
+
+import type { CategoryGroup } from "./types";
+import { WORKSHOP_INFO } from "./workshop";
 
 export interface MidOption {
   id: string;
@@ -10,7 +13,7 @@ export interface MidOption {
   hint: string;
   /** 費用＝這次研發費用的比例（先扣款；資金不足不能選） */
   costPct: number;
-  /** 廚藝經驗的調整（必定生效） */
+  /** 研發熟練度的調整（必定生效） */
   skill: number;
   /** 另有 risk.p 的機率再調整 risk.skill（用雜湊決定，不抽引擎亂數） */
   risk?: { p: number; skill: number };
@@ -24,6 +27,40 @@ export interface MidEvent {
   options: MidOption[];
   /** 逾時或沒處理時採用的選項 */
   defaultOption: string;
+}
+
+/** 非餐飲業態的說法（機制與選項 id 相同）：[事件文字, 各選項的 [標籤, 說明]] */
+type Words = Record<string, { title?: string; text?: string; options?: Record<string, { label?: string; hint?: string }> }>;
+const MID_WORDS: Record<Exclude<CategoryGroup, "food">, Words> = {
+  retail: {
+    equipment: { text: "打樣用的設備發出怪聲，尺寸與上色開始不穩。" },
+    supplier: { title: "樣品材料狀況不佳", text: "供應商送來的材料有幾批色差、瑕疵不少。" },
+    feedback: { title: "同事試用後有意見", text: "店裡的同事試用了打樣品，給了一些中肯的建議。", options: { adopt: { hint: "花研發費的 10%，更貼近客人喜好" } } },
+  },
+  entertainment: {
+    equipment: { text: "製作用的器材發出怪聲，音響與燈光開始不穩。" },
+    supplier: { title: "道具到貨狀況不佳", text: "廠商送來的道具與素材有幾件缺漏、損傷。" },
+    feedback: { title: "同事試玩後有意見", text: "店裡的同事先試玩了半成品，給了一些中肯的建議。", options: { adopt: { hint: "花研發費的 10%，更貼近客人喜好" } } },
+  },
+  service: {
+    equipment: { text: "施作用的儀器發出怪聲，溫度與計時開始不穩。" },
+    supplier: { title: "耗材到貨狀況不佳", text: "供應商送來的耗材有幾批品質參差。" },
+    feedback: { title: "同事體驗後有意見", text: "店裡的同事先體驗了一次，給了一些中肯的建議。", options: { adopt: { hint: "花研發費的 10%，更貼近客人感受" } } },
+  },
+};
+
+/** 依業態換說法後的事件（畫面、通知、紀錄都用這個，不要直接讀 MID_BY_ID 的文字） */
+export function midEventView(kind: string, group: CategoryGroup): MidEvent | undefined {
+  const ev = MID_BY_ID[kind];
+  if (!ev) return undefined;
+  const w = group === "food" ? undefined : MID_WORDS[group][kind];
+  const skill = WORKSHOP_INFO[group].skill;
+  return {
+    ...ev,
+    title: w?.title ?? ev.title,
+    text: w?.text ?? ev.text,
+    options: ev.options.map((o) => ({ ...o, label: w?.options?.[o.id]?.label ?? o.label, hint: (w?.options?.[o.id]?.hint ? o.hint.replace(/^[^（]*/, w.options[o.id]!.hint!) : o.hint).replace("廚藝", skill) })),
+  };
 }
 
 /** 進度到這個比例時出事件 */
