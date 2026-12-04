@@ -197,3 +197,38 @@ describe("自有品牌進駐：開店與金流", () => {
     expect(foodOf(food(a, w.mall)).stores).toEqual([]);
   });
 });
+
+describe("自有品牌進駐：其他事業", () => {
+  const pharmaState = (): GState => ({ since: 0, assets: { store: 1, clinic: 0 }, prices: {}, xp: {}, hist: [], log: [], profit: 0, revenue: 0, cost: 0, cash: 50_000_000, deep: { pharma: { rep: 70 } } }) as unknown as GState;
+  async function setup(a: App) {
+    const w = await solo(a);
+    const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+    const s = cache.get(w.mall)!;
+    s.level = 11;
+    (s.ventures as Record<string, GState>).pharma = pharmaState();
+    (s.ventures as Record<string, GState>).tech = { ...pharmaState(), assets: { locker: 1 }, deep: { tech: { rep: 60, users: 4000 } } } as GState;
+    return w;
+  }
+  const t = (cat: string) => ({ ...entryQuote(cat, 55), termDays: 60 });
+  it("要先取名；知名度與品質跟著事業；不能開事業不做的業態", async () => {
+    const a = world();
+    const w = await setup(a);
+    const svc = a.service.brandEntries;
+    const opts = svc.list(w.mall).options.filter((o) => o.vkey === "pharma");
+    expect(opts.map((o) => o.cat)).toEqual(["drugstore", "cosmetics", "clinic"]);
+    expect(opts[0]).toMatchObject({ name: "", q: 70, max: 1 });
+    expect(opts[2]).toMatchObject({ max: 0 });
+    expect(() => svc.propose(w.mall, w.u.id, "pharma", "drugstore", w.mall, t("drugstore"))).toThrow(/找不到/);
+    expect(() => svc.nameBrand(w.mall, w.u.id, "pharma", "ramen", "甲")).toThrow();
+    expect(() => svc.nameBrand(w.mall, w.other.id, "pharma", "drugstore", "甲藥妝")).toThrow();
+    svc.nameBrand(w.mall, w.u.id, "pharma", "clinic", "甲診所");
+    expect(() => svc.propose(w.mall, w.u.id, "pharma", "clinic", w.mall, t("clinic"))).toThrow(/規模/);
+  });
+  it("科技取貨門市：對應影印・郵務，上限＝取貨櫃站數", async () => {
+    const a = world();
+    const w = await setup(a);
+    const svc = a.service.brandEntries;
+    svc.nameBrand(w.mall, w.u.id, "tech", "print_shop", "甲取貨");
+    expect(svc.list(w.mall).options.find((o) => o.vkey === "tech")).toMatchObject({ cat: "print_shop", name: "甲取貨", max: 1 });
+  });
+});

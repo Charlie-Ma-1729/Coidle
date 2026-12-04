@@ -16,6 +16,8 @@ export const LAB_W = 40;
 export type WeatherKind = "clear" | "cloudy" | "rain" | "storm";
 
 export interface StageInput {
+  /** 進駐商場的店（true＝沒虧損） */
+  entry?: boolean[];
   day: number;
   minute: number;
   weather: WeatherKind;
@@ -59,6 +61,7 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
   }
   const pat = (d.patients ?? 0) + (d.turnedAway ?? 0);
   return {
+    entry: (v.entry?.stores ?? []).map((x) => (x.net ?? 0) >= 0),
     day: ctx.day,
     minute: ctx.minute,
     weather: ctx.weather,

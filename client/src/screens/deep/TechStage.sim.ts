@@ -20,6 +20,8 @@ export const HUB_W = 40;
 export type WeatherKind = "clear" | "cloudy" | "rain" | "storm";
 
 export interface StageInput {
+  /** 進駐商場的店（true＝沒虧損） */
+  entry?: boolean[];
   day: number;
   minute: number;
   weather: WeatherKind;
@@ -60,6 +62,7 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
   const maxP = Math.max(1, ...hist.map((x) => x.pay));
   const orders = d.orders ?? 0;
   return {
+    entry: (v.entry?.stores ?? []).map((x) => (x.net ?? 0) >= 0),
     day: ctx.day,
     minute: ctx.minute,
     weather: ctx.weather,

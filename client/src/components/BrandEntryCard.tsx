@@ -161,7 +161,7 @@ export function BrandEntryCard({ venture }: { venture?: string }) {
               </select>
             </div>
             {quote && target ? <TermsForm key={`${brand}-${target}`} quote={quote} init={{ ...quote, termDays: 60 }} label="提出申請" onSubmit={(t) => go(api.brandPropose(id, Number(target), venture, brand, t), "已送出申請")} /> : null}
-            <p class="small dim">集團持有商場任何股份就能申請，商場經營者同意後才進駐。雙方可以來回還價（行情 ±30%，不限次數），從提出申請起 24 小時內要談定；商場可以隨時不接受，事業可以隨時取消進駐。簽約時事業付裝潢費（該業態蓋店費），營業後每天扣食材、店員、營運費（營業額 25%）、租金與抽成。</p>
+            <p class="small dim">集團持有商場任何股份就能申請，商場經營者同意後才進駐。雙方可以來回還價（行情 ±30%，不限次數），從提出申請起 24 小時內要談定；商場可以隨時不接受，事業可以隨時取消進駐。簽約時事業付裝潢費（該業態蓋店費），營業後每天扣商品成本、店員、營運費（營業額 25%）、租金與抽成。</p>
           </>
         ) : null}
         {entries.map(row)}

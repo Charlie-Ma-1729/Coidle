@@ -5,6 +5,7 @@
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
+import { drawEntryMall } from "./entryMall";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { daylight } from "./PharmaStage.sim";
 import { FC_W, GROUND_Y, H, HUB_W, LOCKER_W, MAX_BUY, MAX_TOWER, MAX_WIFI, W, layoutOf, trafficOf, type Slot, type StageInput } from "./TechStage.sim";
@@ -156,6 +157,7 @@ export class TechStage {
     this.drawTowers(g, inp, night, day);
     const lay = layoutOf(inp);
     const ox = Math.max(0, Math.round((W - lay.width) / 2));
+    drawEntryMall(g, inp.entry, { x: 6, bottom: GROUND_Y, night, t: this.t });
     for (const sl of lay.slots) {
       if (sl.kind === "fc") this.drawFc(g, sl, ox, inp, night, day, dt);
       else if (sl.kind === "locker") this.drawLocker(g, sl, ox, inp, night, day);

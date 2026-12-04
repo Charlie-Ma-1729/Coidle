@@ -5,6 +5,7 @@ import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
+import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { PharmaStageView } from "./PharmaStageView";
 import { snapshotOf } from "./PharmaStage.sim";
 
@@ -49,6 +50,7 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      <BrandEntryCard venture={vkey} />
       <Card title="📡 訊號（只看得到已發生的）" right={<Chip tone="dim">{`${month} 月・${zoneName(d.zone)}`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">

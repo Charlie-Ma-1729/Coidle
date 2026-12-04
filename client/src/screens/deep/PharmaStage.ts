@@ -4,6 +4,7 @@
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
+import { drawEntryMall } from "./entryMall";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { CAT_IDS } from "@coidle/shared";
 import { CLINIC_W, DEPOT_W, LAB_W, GROUND_Y, H, STORE_W, W, daylight, fluLevel, layoutOf, pollenLevel, trafficOf, type Slot, type StageInput } from "./PharmaStage.sim";
@@ -136,6 +137,7 @@ export class PharmaStage {
 
     const lay = layoutOf(inp);
     const ox = Math.max(0, Math.round((W - lay.width) / 2));
+    drawEntryMall(g, inp.entry, { x: 6, bottom: GROUND_Y, night, t: this.t });
     for (const sl of lay.slots) {
       if (sl.kind === "store") this.drawStore(g, sl, ox, inp, night, day);
       else if (sl.kind === "clinic") this.drawClinic(g, sl, ox, inp, night, day);

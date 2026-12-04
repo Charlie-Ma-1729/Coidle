@@ -49,8 +49,10 @@ function refreshOffers(s: MallState, v: GState, day: number): void {
 function refreshLinks(s: MallState, v: GState): void {
   const d = pharmaOf(v);
   d.zone = zoneOfSite(s.site);
-  d.link = s.shops.filter((x) => LINK_CATEGORIES.includes(x.category)).length;
-  d.clinical = s.shops.filter((x) => x.category === "clinic" || x.category === "dental").length;
+  // 自己進駐的店不算「商場的健康／美容店」，避免自己幫自己加客流
+  const others = s.shops.filter((x) => !x.tenant?.chain?.vkey.startsWith("pharma"));
+  d.link = others.filter((x) => LINK_CATEGORIES.includes(x.category)).length;
+  d.clinical = others.filter((x) => x.category === "clinic" || x.category === "dental").length;
 }
 
 export function build(s: MallState, v: GState, key: string, id: unknown, n: unknown): Err {

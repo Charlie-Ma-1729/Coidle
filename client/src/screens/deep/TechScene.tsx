@@ -5,6 +5,7 @@ import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
+import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { TechStageView } from "./TechStageView";
 import { snapshotOf } from "./TechStage.sim";
 
@@ -51,6 +52,7 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      <BrandEntryCard venture={vkey} />
       <Card title="📊 營運報表" right={<Chip tone="dim">{`今天旺季係數 ×${season.toFixed(2)}`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">

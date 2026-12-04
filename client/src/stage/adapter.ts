@@ -60,8 +60,8 @@ function toStageShop(s: PublicMallState, shop: Shop, flags: Set<ShopFlag>): Stag
   return {
     id: shop.id,
     slot: shop.slot,
-    // 自家集團的自有品牌店：金色招牌＋便當記號
-    name: shop.tenant?.chain ? `🍱${shop.name}` : shop.name,
+    // 事業的自有品牌進駐店：金色招牌＋菱形記號
+    name: shop.tenant?.chain ? `◆${shop.name}` : shop.name,
     category: cat?.name ?? shop.category,
     archetype: cat ? archetypeOf(cat) : "shelf",
     color: shop.tenant?.chain ? CHAIN_SIGN : colorOfCategory(shop.category),
