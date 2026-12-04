@@ -1,11 +1,11 @@
-import { NEARBY_EVENT, NEARBY_EVENTS, type NearbyEventKind, NPC_BY_ID, PERSONAS, relationAcceptMod, afterFee, categoryHasStock, CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, internalKey, npcAcceptsAlliance, npcIdFromNumeric, npcNumericId, publicKey, type DirectoryEntry, type MallState } from "@coidle/shared";
+import { NEARBY_EVENT, PROMOS, PROMO_BY_ID, PROMO_FATIGUE_DECAY_PER_DAY, promoEffectFactor, NPC_BY_ID, PERSONAS, relationAcceptMod, TICKS_PER_DAY, afterFee, categoryHasStock, CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, internalKey, npcAcceptsAlliance, npcIdFromNumeric, npcNumericId, publicKey, type DirectoryEntry, type MallState } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 import { createRng, hash32, type Rng } from "../sim/rng";
 import type { AllianceService } from "./alliances";
 import type { CompeteService } from "./compete";
 import type { WorldService } from "./world";
-import type { NearbyEventService } from "./nearbyEvents";
+import { REAL_MS_PER_TICK, type NearbyEventService } from "./nearbyEvents";
 
 // NPC 商場的自動出手。NPC 是名錄裡的商場，所以做的事和玩家一樣、守一樣的規則：
 // 搶客（對方可以反擊）、邀請聯名、辦聯名活動、對缺貨的商場送貨救援、結束舊協議，
@@ -161,16 +161,13 @@ export class NpcActor {
       const p = NPC_BASE_P * pressure * this.world.npc.activity() * (this.world.npc.overrides()[id]?.activity ?? 1);
       if (p <= 0) continue;
       const rng = createRng(hash32(strHash(id), bucket));
-      // 辦活動：附近的商場會被吸走一些客人（和一般出手分開擲骰）
+      // 辦行銷活動：附近的商場會被吸走一些客人（和一般出手分開擲骰）
       if (this.nearby) {
         const evRng = createRng(hash32(strHash(id) ^ 0xe7e7, bucket));
         const pe = NEARBY_EVENT.npcP * this.world.npc.activity() * (this.world.npc.overrides()[id]?.activity ?? 1);
         if (evRng.chance(Math.min(1, pe))) {
-          const kinds = Object.keys(NEARBY_EVENTS) as NearbyEventKind[];
-          const kind = kinds[evRng.int(0, kinds.length - 1)]!;
           try {
-            const n = this.nearby.hold(npc.key, npc.name, kind);
-            if (n > 0) this.log(id, "event", npc.key, `辦${NEARBY_EVENTS[kind].name}，波及 ${n} 座商場`, false);
+            this.holdPromo(id, npc, evRng);
           } catch (e) {
             console.error("npc nearby event failed", e);
           }
@@ -179,6 +176,24 @@ export class NpcActor {
       if (!rng.chance(Math.min(1, p))) continue;
       this.autoAct(npc, rng);
     }
+  }
+
+  /** NPC 照真人商場的規矩辦行銷活動：同一套活動、同樣的冷卻與疲勞（疲勞高就先休息） */
+  private holdPromo(id: string, npc: DirectoryEntry, rng: Rng): void {
+    const t = this.now();
+    const metaKey = `npc_promo:${id}`;
+    const dayMs = REAL_MS_PER_TICK * TICKS_PER_DAY;
+    const m = JSON.parse(this.repo.getMeta(metaKey) ?? "null") as { fatigue: number; at: number; end: Record<string, number> } | null;
+    const end = m?.end ?? {};
+    const fatigue = m ? Math.max(0, m.fatigue - ((t - m.at) / dayMs) * PROMO_FATIGUE_DECAY_PER_DAY) : 0;
+    if (fatigue >= 0.3 || Object.values(end).some((v) => v > t)) return; // 太累，或上一檔還沒辦完
+    const open = PROMOS.filter((d) => (end[d.id] ?? -Infinity) + d.cooldownTicks * REAL_MS_PER_TICK <= t);
+    if (open.length === 0) return;
+    const def = PROMO_BY_ID[open[rng.int(0, open.length - 1)]!.id]!;
+    end[def.id] = t + def.durationTicks * REAL_MS_PER_TICK;
+    this.repo.setMeta(metaKey, JSON.stringify({ fatigue: Math.min(1, fatigue + def.fatigue), at: t, end }));
+    const n = this.nearby!.hold(npc.key, npc.name, { defId: def.id, factor: promoEffectFactor(fatigue) });
+    if (n > 0) this.log(id, "event", npc.key, `辦${def.name}，波及 ${n} 座商場`, false);
   }
 
   private autoAct(npc: DirectoryEntry, rng: Rng): void {

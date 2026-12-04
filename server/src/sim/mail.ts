@@ -1,4 +1,4 @@
-import { ALLIANCE_MAX_ACTIVE, NEARBY_EVENTS, nearbyEventMult, type NearbyEventKind, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, type MallState, type ShockKind } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, type MallState, type ShockKind } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
@@ -108,17 +108,19 @@ export function applyMail(s: MallState, mail: Mail): void {
     }
     // 附近的商場辦活動：依距離係數吸走一小部分客人（暫時的）；影響期間不疊加
     case "nearby_event": {
-      const kind = str(p.kind, 20) as NearbyEventKind;
-      const def = NEARBY_EVENTS[kind];
+      const defId = str(p.defId, 20);
+      const def = Object.hasOwn(PROMO_BY_ID, defId) ? PROMO_BY_ID[defId] : undefined;
       if (!def) break;
       if ((s.world.nearbyUntil ?? 0) > s.tick) break;
       const c = num(p.c, 0, 1);
       if (c <= 0) break;
-      const effects = (Object.keys(def.weight) as (keyof typeof def.weight)[]).map((persona) => ({ t: "traffic" as const, persona: persona as never, mult: nearbyEventMult(kind, persona as never, c), ticks: def.ticks }));
+      const factor = p.factor === undefined ? 1 : num(p.factor, 0, 1);
+      const ticks = Math.round(Math.min(def.durationTicks, Math.max(1, num(p.ticks, 0, 10_000) || def.durationTicks)));
+      const effects = nearbyEventPersonas(defId).map((persona) => ({ t: "traffic" as const, persona: persona as never, mult: nearbyEventMult(defId, persona, c, factor), ticks }));
       const rng = createRng(hash32(s.seed ^ 0x6e3a, s.tick));
       applyEffects(s, effects, rng);
-      s.world.nearbyUntil = s.tick + def.ticks;
-      notice(s, `附近的「${str(p.who, 30) || "商場"}」辦起了${def.icon}${def.name}，一部分客人被吸過去了（暫時的）。`);
+      s.world.nearbyUntil = s.tick + ticks;
+      notice(s, `附近的「${str(p.who, 30) || "商場"}」辦起了${def.icon}「${def.name}」，一部分客人被吸過去了（暫時的）。`);
       break;
     }
     // 其他玩家集團對同一份標案投了標（D3 互搶）：記下它的評分，開標時一起比；撤標就移除

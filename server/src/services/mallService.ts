@@ -39,7 +39,6 @@ import {
   INSPECTIONS,
   PRESENCE_WINDOW_MS,
   PROMO_BY_ID,
-  promoEventKind,
   REGULAR_BY_ID,
   SUPPLIER_BY_ID,
   LEVELS,
@@ -2791,8 +2790,20 @@ export class MallService {
         this.lastEmittedTick.set(mallId, s.tick);
         this.emit(mallId, { type: "state", mallId, state: this.pub(mallId, s) });
       }
+      this.broadcastPromos(mallId, s);
     }
-    return s;
+    // 對外送活動時別座商場可能回寄信件給我們，回傳最新的那份
+    return this.cache.get(mallId) ?? s;
+  }
+
+  /** 行銷活動開始了（立即、排程或 AI 副手辦的）：附近的商場會被吸走一些客人 */
+  private broadcastPromos(mallId: number, s: MallState): void {
+    if (s.promos.active.length === 0 || this.repo.isSandbox(mallId)) return;
+    try {
+      this.nearby.fromPlayer(mallId, this.repo.mallById(mallId)?.name ?? "對面的商場", s);
+    } catch (e) {
+      console.error("nearby event failed", e);
+    }
   }
 
   /** 更新這座商場在公開名錄裡的資料（最多每分鐘一次）；只寫公開欄位 */
@@ -2951,14 +2962,7 @@ export class MallService {
     // 開放保險業務：登記進保險公司名錄（被保人才選得到）
     if (cmd.type === "ventureAct" && cmd.kind.startsWith("finance") && cmd.action === "setIns") this.insurance.register(mallId);
     if (cmd.type === "ventureAct" && cmd.kind.startsWith("finance") && cmd.action === "setLend") this.lending.register(mallId);
-    // 開了促銷：附近的商場會感覺到客人被吸走一些（同一座商場一段時間只觸發一次）
-    if (cmd.type === "schedulePromo" && (cmd.startTick === undefined || cmd.startTick <= current.tick)) {
-      try {
-        this.nearby.fromPlayerPromo(mallId, this.repo.mallById(mallId)?.name ?? "對面的商場", promoEventKind(cmd.defId));
-      } catch (e) {
-        console.error("nearby event failed", e);
-      }
-    }
+    this.broadcastPromos(mallId, after);
     if (rivalNotes.length > 0) this.tenderRivals.publish(mallId, rivalNotes); // 通知其他玩家集團（D3 互搶）
     const text = describeCommand(current, cmd, user.displayName);
     if (text) this.logActivity(mallId, user.displayName, text);

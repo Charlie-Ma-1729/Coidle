@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { NEARBY_EVENT, NEARBY_EVENTS, SITE_FEATURE, STATIONS, npcOccupancy, siteDistance, stationById, stationCapacity, WORLD_EPOCH_MS, nearbyEventMult, type MallState } from "@coidle/shared";
+import { NEARBY_EVENT, PROMO_BY_ID, SITE_FEATURE, STATIONS, npcOccupancy, siteDistance, stationById, stationCapacity, WORLD_EPOCH_MS, nearbyEventMult, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { createInitialState } from "./sim";
 import { applyMail } from "./sim/mail";
@@ -28,41 +28,45 @@ async function reg(a: App, username: string) {
 }
 const trafficMods = (s: MallState) => s.modifiers.filter((m) => m.kind === "traffic") as unknown as { persona: string; mult: number; endTick: number }[];
 
+const mail = (s: MallState, id: number, payload: Record<string, unknown>) => applyMail(s, { id, kind: "nearby_event", payload });
+
 describe("nearby_event 信件", () => {
-  it("只動權重內的客群、幅度不超過 maxCut、依距離係數縮放", () => {
+  it("照實際活動內容：吸引誰就吸走誰、拉力與距離與疲勞都有縮放、不超過 maxCut", () => {
     const s = createInitialState(1, 1000, 0);
-    applyMail(s, { id: 1, kind: "nearby_event", payload: { kind: "price_war", c: 1, who: "某商場" } });
+    mail(s, 1, { defId: "ads", c: 1, who: "某商場" }); // 觀光廣告只拉觀光客
     const mods = trafficMods(s);
-    expect(mods.length).toBe(Object.keys(NEARBY_EVENTS.price_war.weight).length);
-    const local = mods.find((m) => m.persona === "local")!;
-    expect(local.mult).toBeCloseTo(1 - NEARBY_EVENT.maxCut, 6);
-    expect(mods.find((m) => m.persona === "tourist")).toBeUndefined();
-    expect(Math.min(...mods.map((m) => m.mult))).toBeGreaterThanOrEqual(1 - NEARBY_EVENT.maxCut - 1e-9);
-    expect(s.world.notices[0]!.text).toContain("某商場");
+    expect(mods.map((m) => m.persona)).toEqual(["tourist"]);
+    expect(mods[0]!.mult).toBeCloseTo(nearbyEventMult("ads", "tourist", 1), 6);
+    expect(mods[0]!.mult).toBeGreaterThanOrEqual(1 - NEARBY_EVENT.maxCut - 1e-9);
+    expect(s.world.notices[0]!.text).toContain("觀光廣告投放");
+    expect(nearbyEventMult("anniversary", "local", 1)).toBeCloseTo(1 - NEARBY_EVENT.maxCut, 6);
+    expect(nearbyEventMult("tasting", "local", 1)).toBeGreaterThan(nearbyEventMult("bogo", "local", 1));
     const s2 = createInitialState(1, 1000, 0);
-    applyMail(s2, { id: 1, kind: "nearby_event", payload: { kind: "price_war", c: 0.5, who: "某商場" } });
-    expect(trafficMods(s2).find((m) => m.persona === "local")!.mult).toBeCloseTo(nearbyEventMult("price_war", "local", 0.5), 6);
+    mail(s2, 1, { defId: "ads", c: 0.5, factor: 0.5, ticks: 100, who: "某商場" });
+    expect(trafficMods(s2)[0]!.mult).toBeCloseTo(nearbyEventMult("ads", "tourist", 0.5, 0.5), 6);
+    expect(trafficMods(s2)[0]!.endTick).toBe(s2.tick + 100);
   });
 
-  it("影響期間不疊加；不認得的種類與 c=0 都忽略；c 超過 1 夾成 1", () => {
+  it("影響期間不疊加；不認得的活動與 c=0 都忽略；c、時間超過上限就夾住", () => {
     const s = createInitialState(1, 1000, 0);
-    applyMail(s, { id: 1, kind: "nearby_event", payload: { kind: "price_war", c: 5, who: "甲" } });
+    mail(s, 1, { defId: "bogo", c: 5, ticks: 9999, who: "甲" });
     const n = trafficMods(s).length;
-    expect(trafficMods(s).find((m) => m.persona === "local")!.mult).toBeCloseTo(1 - NEARBY_EVENT.maxCut, 6);
-    applyMail(s, { id: 2, kind: "nearby_event", payload: { kind: "food_fest", c: 1, who: "乙" } });
+    expect(trafficMods(s)[0]!.mult).toBeGreaterThanOrEqual(1 - NEARBY_EVENT.maxCut - 1e-9);
+    expect(trafficMods(s)[0]!.endTick).toBe(s.tick + PROMO_BY_ID.bogo!.durationTicks);
+    mail(s, 2, { defId: "anniversary", c: 1, who: "乙" });
     expect(trafficMods(s).length).toBe(n); // 還在影響期間
     const t = createInitialState(1, 1000, 0);
-    applyMail(t, { id: 1, kind: "nearby_event", payload: { kind: "nope", c: 1 } });
-    applyMail(t, { id: 2, kind: "nearby_event", payload: { kind: "price_war", c: 0 } });
+    mail(t, 1, { defId: "constructor", c: 1 });
+    mail(t, 2, { defId: "bogo", c: 0 });
     expect(trafficMods(t)).toHaveLength(0);
   });
 
   it("影響期間過了就可以再受影響", () => {
     const s = createInitialState(1, 1000, 0);
-    applyMail(s, { id: 1, kind: "nearby_event", payload: { kind: "price_war", c: 1, who: "甲" } });
-    s.tick += NEARBY_EVENTS.price_war.ticks + 1;
+    mail(s, 1, { defId: "bogo", c: 1, who: "甲" });
+    s.tick += PROMO_BY_ID.bogo!.durationTicks + 1;
     s.modifiers = [];
-    applyMail(s, { id: 2, kind: "nearby_event", payload: { kind: "tourist_blitz", c: 1, who: "乙" } });
+    mail(s, 2, { defId: "ads", c: 1, who: "乙" });
     expect(trafficMods(s).find((m) => m.persona === "tourist")).toBeTruthy();
   });
 });
@@ -82,20 +86,18 @@ describe("附近商場活動服務", () => {
     clock.t += 61_000;
     const before = (id: number) => trafficMods(a.service.sync(id)).length;
     const [b1, b2, b3] = [before(m1), before(m2), before(m3)];
-    const n = a.service.nearby.hold(`m:${m1}`, "甲", "price_war");
+    const n = a.service.nearby.hold(`m:${m1}`, "甲", { defId: "bogo" });
     expect(n).toBe(1);
     expect(trafficMods(a.service.sync(m2)).length).toBeGreaterThan(b2);
     expect(trafficMods(a.service.sync(m1)).length).toBe(b1);
     expect(trafficMods(a.service.sync(m3)).length).toBe(b3);
     const pub = a.service.nearby.publicActive();
-    expect(pub[`m:${m1}`]?.kind).toBe("price_war");
-    // 還在辦的時候不重複觸發
-    expect(a.service.nearby.hold(`m:${m1}`, "甲", "food_fest")).toBe(0);
+    expect(pub[`m:${m1}`]?.kind).toBe("bogo");
     clock.t += 2 * DAY;
     expect(a.service.nearby.publicActive()[`m:${m1}`]).toBeUndefined();
   });
 
-  it("真人商場開促銷會觸發，同一座商場有冷卻", async () => {
+  it("真人商場的每一檔活動只對外送一次，排程到之後才開始的也算", async () => {
     const a = setup();
     const [u1, u2] = [await reg(a, "alice"), await reg(a, "bob")];
     const m1 = a.service.createMall(u1.id, "甲").mallId;
@@ -103,9 +105,10 @@ describe("附近商場活動服務", () => {
     a.service.chooseSite(m1, u1.id, "tokyo");
     a.service.chooseSite(m2, u2.id, "tokyo");
     clock.t += 61_000;
-    expect(a.service.nearby.fromPlayerPromo(m1, "甲", "price_war")).toBe(1);
-    clock.t += 3 * DAY; // 活動已結束，但對外觸發仍要過冷卻（這裡已超過）
-    expect(a.service.nearby.fromPlayerPromo(m1, "甲", "grand_opening")).toBe(1);
-    expect(a.service.nearby.fromPlayerPromo(m1, "甲", "food_fest")).toBe(0); // 還在辦＋冷卻
+    const promo = { uid: "pr1", defId: "ads", startTick: 0, endTick: 500, factor: 1, groups: 0, revenue: 0 };
+    const s = { tick: 100, promos: { ...createInitialState(1, 1000, 0).promos, active: [promo] } };
+    expect(a.service.nearby.fromPlayer(m1, "甲", s)).toBe(1);
+    expect(a.service.nearby.fromPlayer(m1, "甲", s)).toBe(0);
+    expect(a.service.nearby.fromPlayer(m1, "甲", { ...s, promos: { ...s.promos, active: [promo, { ...promo, uid: "pr2", defId: "bogo" }] } })).toBe(1);
   });
 });
