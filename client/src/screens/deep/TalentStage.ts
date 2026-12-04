@@ -3,7 +3,7 @@
 // 每位藝人頭上有體力條與士氣小圖示；粉絲數換算成人潮大小。沿用不動產場景的做法（整數倍放大、ResizeObserver、retireApp）。
 import { drawEntryMall } from "./entryMall";
 import "pixi.js/unsafe-eval";
-import { Application, Container, Graphics } from "pixi.js";
+import { Application, Container, Graphics, Text } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { H, W, crowdSize, daylight, spotOf, type ArtistView, type StageInput, STREET_H, POSTER_H, sceneHeight } from "./TalentStage.sim";
@@ -24,6 +24,8 @@ export class TalentStage {
   private app!: Application;
   private world = new Container();
   private g = new Graphics();
+  /** 海報牆下的文字（首發中／上架座數） */
+  private labels: Text[] = [];
   private input: StageInput | null = null;
   private minute = 12 * 60;
   private t = 0;
@@ -306,6 +308,7 @@ export class TalentStage {
 
     if (inp.entry?.length) this.drawStreet(g, inp, t, light);
     if (inp.posters?.length) this.drawPosters(g, inp.posters, sceneHeight(inp.entry), t);
+    for (let i = inp.posters?.length ?? 0; i < this.labels.length; i++) this.labels[i]!.visible = false;
 
     // 事件閃燈
     if (inp.event) {
@@ -414,9 +417,31 @@ export class TalentStage {
       g.circle(x + 16, y + 12, 6).fill(0x1a1230); // 人像剪影
       g.rect(x + 8, y + 19, 16, 11).fill(0x1a1230);
       g.rect(x + 4, y + 27, 24, 2).fill(0xffffff, 0.8);
-      const lit = Math.min(24, p.malls);
-      for (let k = 0; k < lit; k++) g.rect(x + (k % 12) * 3.4 - 4, y + 34 + Math.floor(k / 12) * 3, 2, 2).fill((k + Math.floor(t * 5)) % 6 === 0 ? 0xffffff : 0x7ef0a8);
+      this.posterLabel(i, p.live ? "首發中" : `上架 ${p.malls} 座`, x + 16, y + 40, p.live ? 0xffd45a : 0x7ef0a8);
+      // 一盞燈＝一座上架中的商場（最多畫 16 盞，實際座數看上面的字）
+      const lit = Math.min(16, p.malls);
+      for (let k = 0; k < lit; k++) {
+        const lx = x - 7 + (k % 8) * 6;
+        const ly = y + 49 + Math.floor(k / 8) * 7;
+        const on = (k + Math.floor(t * 5)) % 6 === 0;
+        g.circle(lx + 2.5, ly + 2.5, 4).fill({ color: 0x7ef0a8, alpha: on ? 0.35 : 0.15 });
+        g.circle(lx + 2.5, ly + 2.5, 2.5).fill(on ? 0xffffff : 0x7ef0a8);
+      }
     });
+  }
+
+  private posterLabel(i: number, text: string, x: number, y: number, fill: number): void {
+    let l = this.labels[i];
+    if (!l) {
+      l = new Text({ text, style: { fontFamily: '"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif', fontSize: 8, fontWeight: "bold", fill }, resolution: 4 });
+      l.anchor.set(0.5);
+      this.labels[i] = l;
+      this.world.addChild(l);
+    }
+    if (l.text !== text) l.text = text;
+    l.style.fill = fill;
+    l.position.set(x, y);
+    l.visible = true;
   }
 
   private drawLinks(g: Graphics, inp: StageInput, t: number): void {

@@ -7,7 +7,7 @@ export const H = 170;
 /** 有進駐商場時多出來的街景高度 */
 export const STREET_H = 52;
 /** 有發行中的作品時多出來的海報牆高度 */
-export const POSTER_H = 46;
+export const POSTER_H = 70;
 export const sceneHeight = (entry: boolean[] | undefined, posters = 0): number => H + (entry?.length ? STREET_H : 0) + (posters ? POSTER_H : 0);
 /** 場景最多畫 16 位（遊戲上限） */
 export const MAX_ARTISTS = 16;
