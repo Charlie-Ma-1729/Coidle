@@ -1,9 +1,10 @@
-import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, type MallState, type ShockKind } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
 import { applyCmPay } from "./commission";
 import { applyChainSettle } from "./chainStore";
+import { credit } from "./wallet";
 
 // 跨商場的信件：伺服器層把「寄給這座商場、已到期」的信交給商場，由這裡轉成這座商場自己的變化。
 // 信件的內容全部經過伺服器驗證與夾限；模擬本身不知道對方是誰、也讀不到對方的狀態。
@@ -142,6 +143,18 @@ export function applyMail(s: MallState, mail: Mail): void {
       if (p.withdraw !== true) list.push({ name: str(p.name, 30) || "其他集團", score: num(p.score, 0, 100), nonce });
       if (list.length > 0) book[id] = list;
       else delete book[id];
+      break;
+    }
+    // 藝人作品的銷售分成（系統發放）
+    case "media_settle": {
+      const v = ((s.ventures ?? {}) as Record<string, GState | undefined>)[str(p.vkey, 30)];
+      const amount = Math.round(num(p.amount, 0, 1e10));
+      if (!v) break;
+      credit(s, v, amount);
+      v.profit += amount;
+      s.today.revenue += amount;
+      s.totalRevenue += amount;
+      s.today.outTax += taxPortion(amount, CONSUMPTION_STANDARD);
       break;
     }
     // 自有品牌進駐店的每日結算（寄給品牌方；淨額可以是負的）

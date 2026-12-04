@@ -1009,6 +1009,28 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     else throw new ServiceError(404, "沒有這個動作");
     return service.brandEntries.list(mallId);
   });
+  // ── 藝人作品首發。:id 是呼叫者那一邊
+  app.get("/api/malls/:id/media", async (req) => {
+    const mallId = mallIdOf(req.params);
+    requireReader(req, mallId);
+    return service.media.list(mallId);
+  });
+  app.post("/api/malls/:id/media", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireOperator(req, mallId);
+    const b = body(req);
+    service.media.offer(mallId, user.id, str(b.vkey, "vkey", 2, 30), Number(b.work), str(b.kind, "kind", 1, 20), Number(b.target));
+    return service.media.list(mallId);
+  });
+  app.post("/api/malls/:id/media/:mid/:action", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireOperator(req, mallId);
+    const { mid, action } = req.params as { mid: string; action: string };
+    if (action === "accept") service.media.accept(mallId, user.id, Number(mid));
+    else if (action === "decline") service.media.decline(mallId, user.id, Number(mid));
+    else throw new ServiceError(404, "沒有這個動作");
+    return service.media.list(mallId);
+  });
   // ── 集團之間的往來（D3）：事業間委託、集團間聯合投標
   const didOf = (params: unknown): number => Number((params as { did: string }).did);
   app.get("/api/malls/:id/world/deals", async (req) => {

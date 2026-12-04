@@ -83,3 +83,37 @@ export function listRoyalty(w: { pay: number; pop: number }, n: number, i: numbe
   if (n <= 0) return 0;
   return Math.round((w.pay * TALENT_MEDIA.listShare * popFactor(w.pop) * (n / (n + TALENT_MEDIA.half)) * listHeat(i)) / TALENT_MEDIA.listDays);
 }
+
+/** open＝等商場回覆；live＝首發中；listing＝上架期 */
+export type MediaStatus = "open" | "live" | "listing" | "done" | "declined" | "expired";
+
+export interface MediaDealView {
+  id: number;
+  status: MediaStatus;
+  vkey: string;
+  /** 看的人是不是被申請的那座商場 */
+  side: "mall" | "agency";
+  /** 事業是不是看的人的 */
+  mine: boolean;
+  mallId: number;
+  mallName: string;
+  ownerName: string;
+  groupName?: string;
+  artist: string;
+  pop: number;
+  kind: MediaKind;
+  shops: number;
+  boost: number;
+  fee: number;
+  day: number;
+  days: number;
+  earned: number;
+  expiresAt: number;
+}
+
+export interface MediaView {
+  enabled: boolean;
+  works: (TalentWork & { vkey: string; kinds: MediaKind[]; fee: number })[];
+  deals: MediaDealView[];
+  targets: { mallId: number; name: string; shops: Record<string, number> }[];
+}

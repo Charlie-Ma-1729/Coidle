@@ -198,7 +198,8 @@ import { VentureSaleService, valueOfVenture } from "../world/ventureSale";
 import { TenderRivalService } from "../world/tenderRivals";
 import { NearbyEventService } from "../world/nearbyEvents";
 import { GroupDealService } from "../world/groupDeals";
-import { BrandEntryService } from "../world/brandEntry";
+import { BrandEntryService, type BrandEntryHost } from "../world/brandEntry";
+import { MediaService } from "../world/media";
 import { IpoService } from "../world/ipo";
 import { HoldingService } from "../world/holding";
 import type { CorpHost } from "../world/book";
@@ -480,6 +481,7 @@ export class MallService {
   readonly tenderRivals: TenderRivalService;
   readonly deals: GroupDealService;
   readonly brandEntries: BrandEntryService;
+  readonly media: MediaService;
   readonly ipo: IpoService;
   readonly holding: HoldingService;
   readonly reit: ReitService;
@@ -629,7 +631,7 @@ export class MallService {
       { related: (a, b) => this.related(a, b), assertInWorld: (id) => this.assertInWorld(id) },
       (id) => this.repo.mallById(id)?.name ?? "其他集團",
     );
-    this.brandEntries = new BrandEntryService(repo, now, {
+    const entryHost: BrandEntryHost = {
       peek: (id) => this.sync(id),
       assertInWorld: (id) => this.assertInWorld(id),
       assertCanInteract: (id) => this.assertCanInteract(id),
@@ -653,7 +655,9 @@ export class MallService {
         this.repo.addMail(id, kind, payload, t, t, this.repo.serverTick(t));
         this.sync(id);
       },
-    });
+    };
+    this.brandEntries = new BrandEntryService(repo, now, entryHost);
+    this.media = new MediaService(repo, now, entryHost);
     this.deals = new GroupDealService(
       repo,
       now,
@@ -3366,6 +3370,7 @@ export class MallService {
       this.sales.tick();
       this.deals.tick();
       this.brandEntries.tick();
+      this.media.tick();
       this.ipo.tick();
       this.holding.tick();
       this.book.tick();

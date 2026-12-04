@@ -1,0 +1,205 @@
+// 藝人作品首發（docs/talent-media.md）：事業提申請 → 商場主同意（付宣傳費）→ 首發期每天發分成、店的需求加成。
+// 握手在 media_deals 表。owner＝持有藝人事業的那一份商場狀態。「一遊戲日」用伺服器時間算。
+import { MEDIA_KINDS, TALENT_MEDIA, TICKS_PER_DAY, debutHeat, debutRoyalty, entryKindOf, mediaBoost, mediaFee, mediaKindsOfJob, talentOf, ventureRevMult, type GState, type MallState, type MediaDealView, type MediaKind, type MediaStatus, type MediaView, type TalentWork } from "@coidle/shared";
+import type { MediaDealRow, Repo } from "../db/repo";
+import { ServiceError } from "../services/errors";
+import { credit, walletOf } from "../sim/wallet";
+import type { BrandEntryHost } from "./brandEntry";
+import { REAL_MS_PER_TICK } from "./nearbyEvents";
+
+export const MEDIA_DAY_MS = TICKS_PER_DAY * REAL_MS_PER_TICK;
+
+interface Data {
+  work: TalentWork;
+  kind: MediaKind;
+  /** 首發開始（伺服器時間） */
+  start?: number;
+  /** 已經發過幾天分成 */
+  paid: number;
+  /** 累計分成 */
+  earned: number;
+}
+
+export class MediaService {
+  constructor(
+    private readonly repo: Repo,
+    private readonly now: () => number,
+    private readonly host: BrandEntryHost,
+  ) {}
+
+  private assertOpen(): void {
+    if (!TALENT_MEDIA.enabled) throw new ServiceError(403, "作品首發還沒有開放");
+  }
+
+  private agencies(ownerId: number): [string, GState][] {
+    const all = (this.host.peek(ownerId).ventures ?? {}) as Record<string, GState | undefined>;
+    return Object.entries(all).filter((e): e is [string, GState] => !!e[1] && entryKindOf(e[0]) === "talent");
+  }
+
+  private shopCount(mallId: number, kind: MediaKind): number {
+    const cats = MEDIA_KINDS[kind].categories;
+    return this.host.peek(mallId).shops.filter((x) => cats.includes(x.category)).length;
+  }
+
+  private expire(): void {
+    this.repo.expireMediaDeals(this.now());
+  }
+
+  /** 事業對一座商場提首發申請 */
+  offer(ownerId: number, userId: number, vkey: string, workId: number, kind: string, mallId: number): number {
+    this.assertOpen();
+    this.expire();
+    this.host.assertBoss(ownerId, userId, "安排作品首發");
+    const v = this.agencies(ownerId).find(([k]) => k === vkey)?.[1];
+    const work = v && talentOf(v).works?.find((w) => w.id === workId);
+    if (!work) throw new ServiceError(404, "找不到這件作品（可能過期了）");
+    if (!mediaKindsOfJob(work.job).includes(kind as MediaKind)) throw new ServiceError(400, "這件作品不能做成這種商品");
+    if (!this.host.eligibleMalls(ownerId).includes(mallId)) throw new ServiceError(403, "集團沒有持有這座商場的股份");
+    if (mallId !== ownerId) {
+      this.host.assertInWorld(ownerId);
+      this.host.assertInWorld(mallId);
+      this.host.assertCanInteract(mallId);
+    }
+    if (!this.shopCount(mallId, kind as MediaKind)) throw new ServiceError(409, "那座商場沒有對應的店");
+    if (this.repo.mediaDealsOf(ownerId).some((r) => r.owner_mall === ownerId && r.vkey === vkey && r.work_id === workId && r.status === "open")) throw new ServiceError(409, "這件作品已經在等一座商場回覆了");
+    const data: Data = { work, kind: kind as MediaKind, paid: 0, earned: 0 };
+    return this.repo.addMediaDeal(ownerId, vkey, workId, mallId, data, this.now(), this.now() + TALENT_MEDIA.offerMs);
+  }
+
+  private open(viewer: number, userId: number, id: number): { row: MediaDealRow; data: Data } {
+    this.assertOpen();
+    this.expire();
+    const row = Number.isInteger(id) ? this.repo.mediaDealById(id) : undefined;
+    if (!row || (row.owner_mall !== viewer && row.mall_id !== viewer)) throw new ServiceError(404, "找不到這份申請");
+    if (row.status !== "open") throw new ServiceError(409, "這份申請已經結束了");
+    this.host.assertBoss(viewer, userId, "回覆首發申請");
+    return { row, data: JSON.parse(row.data) as Data };
+  }
+
+  /** 商場主同意：事業付宣傳費，首發開始 */
+  accept(viewer: number, userId: number, id: number): void {
+    const { row, data } = this.open(viewer, userId, id);
+    if (row.mall_id !== viewer) throw new ServiceError(403, "要由商場主同意");
+    if (!this.host.eligibleMalls(row.owner_mall).includes(row.mall_id)) throw new ServiceError(409, "集團已經沒有這座商場的股份了");
+    const v = this.agencies(row.owner_mall).find(([k]) => k === row.vkey)?.[1];
+    const work = v && talentOf(v).works?.find((w) => w.id === row.work_id);
+    if (!v || !work) throw new ServiceError(409, "這件作品已經過期了");
+    const live = this.repo.mediaDealsByStatus("live");
+    if (live.some((r) => r.mall_id === row.mall_id)) throw new ServiceError(409, "這座商場已經有一檔首發了");
+    if (live.filter((r) => r.owner_mall === row.owner_mall && r.vkey === row.vkey).length >= TALENT_MEDIA.maxActive) throw new ServiceError(409, `這家事務所同時最多 ${TALENT_MEDIA.maxActive} 檔首發`);
+    if (!this.shopCount(row.mall_id, data.kind)) throw new ServiceError(409, "商場裡已經沒有對應的店了");
+    const fee = Math.round(mediaFee(work) * ventureRevMult("talent"));
+    if (fee > walletOf(this.host.peek(row.owner_mall), v)) throw new ServiceError(402, `事業資金不足（宣傳費 ¥${fee.toLocaleString("en-US")}）`);
+    this.host.mutate(row.owner_mall, (s) => {
+      const mine = ((s.ventures ?? {}) as Record<string, GState>)[row.vkey]!;
+      credit(s, mine, -fee);
+      mine.profit -= fee;
+      s.today.fixed += fee;
+      const t = talentOf(mine);
+      t.works = (t.works ?? []).filter((w) => w.id !== row.work_id);
+    });
+    this.repo.setMediaDeal(id, "live", { ...data, work, start: this.now() });
+    this.syncMall(row.mall_id);
+  }
+
+  /** 商場婉拒，或事業收回申請 */
+  decline(viewer: number, userId: number, id: number): void {
+    const { data } = this.open(viewer, userId, id);
+    this.repo.setMediaDeal(id, "declined", data);
+  }
+
+  /** 定期：發分成、結束首發、更新各商場的需求加成 */
+  tick(): void {
+    if (!TALENT_MEDIA.enabled) return;
+    this.expire();
+    const malls = new Set<number>();
+    for (const row of this.repo.mediaDealsByStatus("live")) {
+      try {
+        malls.add(row.mall_id);
+        this.settle(row);
+      } catch (e) {
+        console.error("media settle failed", e);
+      }
+    }
+    for (const id of malls) {
+      try {
+        this.syncMall(id);
+      } catch (e) {
+        console.error("media boost sync failed", e);
+      }
+    }
+  }
+
+  private settle(row: MediaDealRow): void {
+    const data = JSON.parse(row.data) as Data;
+    const days = MEDIA_KINDS[data.kind].debutDays;
+    const elapsed = Math.floor((this.now() - data.start!) / MEDIA_DAY_MS);
+    const due = Math.min(days, elapsed);
+    if (due <= data.paid) return;
+    const shops = this.shopCount(row.mall_id, data.kind);
+    let amount = 0;
+    for (let i = data.paid; i < due; i++) amount += Math.round(debutRoyalty(data.work, data.kind, shops, i) * ventureRevMult("talent"));
+    // 先記帳再寄信：寄信失敗頂多少發，不會重複發
+    this.repo.setMediaDeal(row.id, due >= days ? "listing" : "live", { ...data, paid: due, earned: data.earned + amount });
+    if (amount > 0) this.host.mail(row.owner_mall, "media_settle", { vkey: row.vkey, amount });
+  }
+
+  /** 把這座商場的藝人加成重寫成現在該有的樣子（同一業態只留最高的一檔） */
+  private syncMall(mallId: number): void {
+    const want = new Map<string, number>();
+    for (const row of this.repo.mediaDealsByStatus("live")) {
+      if (row.mall_id !== mallId) continue;
+      const d = JSON.parse(row.data) as Data;
+      const i = Math.floor((this.now() - d.start!) / MEDIA_DAY_MS);
+      const heat = debutHeat(d.kind, i);
+      if (heat <= 0) continue;
+      const mult = mediaBoost(d.kind, heat, false);
+      for (const c of MEDIA_KINDS[d.kind].categories) want.set(c, Math.max(want.get(c) ?? 1, mult));
+    }
+    const s = this.host.peek(mallId);
+    const have = s.modifiers.filter((m) => m.kind === "demand" && m.tag === "media" && m.endTick > s.tick);
+    const same = have.length === want.size && have.every((m) => m.kind === "demand" && want.get(m.category) === m.mult && m.endTick - s.tick > TICKS_PER_DAY / 2);
+    if (same) return;
+    this.host.mutate(mallId, (m) => {
+      m.modifiers = m.modifiers.filter((x) => !(x.kind === "demand" && x.tag === "media"));
+      for (const [category, mult] of want) m.modifiers.push({ kind: "demand", category: category as never, mult, endTick: m.tick + TICKS_PER_DAY, tag: "media" });
+    });
+  }
+
+  list(viewer: number): MediaView {
+    if (!TALENT_MEDIA.enabled) return { enabled: false, works: [], deals: [], targets: [] };
+    this.expire();
+    const mine = this.agencies(viewer);
+    const works = mine.flatMap(([vkey, v]) => (talentOf(v).works ?? []).map((w) => ({ ...w, vkey, kinds: mediaKindsOfJob(w.job), fee: Math.round(mediaFee(w) * ventureRevMult("talent")) })));
+    const kinds = [...new Set(works.flatMap((w) => w.kinds))];
+    const targets = works.length
+      ? this.host.eligibleMalls(viewer).map((mallId) => ({ mallId, name: this.host.nameOf(mallId), shops: Object.fromEntries(kinds.map((k) => [k, this.shopCount(mallId, k)])) }))
+      : [];
+    const deals: MediaDealView[] = this.repo.mediaDealsOf(viewer).map((r) => {
+      const d = JSON.parse(r.data) as Data;
+      const days = MEDIA_KINDS[d.kind].debutDays;
+      return {
+        id: r.id,
+        status: r.status,
+        vkey: r.vkey,
+        side: r.mall_id === viewer ? "mall" : "agency",
+        mine: r.owner_mall === viewer,
+        mallId: r.mall_id,
+        mallName: this.host.nameOf(r.mall_id),
+        ownerName: this.host.nameOf(r.owner_mall),
+        groupName: this.host.groupNameOf(r.owner_mall),
+        artist: d.work.artist,
+        pop: d.work.pop,
+        kind: d.kind,
+        shops: this.shopCount(r.mall_id, d.kind),
+        boost: mediaBoost(d.kind, 1, false),
+        fee: Math.round(mediaFee(d.work) * ventureRevMult("talent")),
+        day: d.paid,
+        days,
+        earned: d.earned,
+        expiresAt: r.expires_at,
+      };
+    });
+    return { enabled: true, works, deals, targets };
+  }
+}

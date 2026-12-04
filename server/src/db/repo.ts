@@ -87,6 +87,18 @@ export interface IpoOrderRow {
   created_at: number;
 }
 
+export interface MediaDealRow {
+  id: number;
+  owner_mall: number;
+  vkey: string;
+  work_id: number;
+  mall_id: number;
+  status: "open" | "live" | "listing" | "done" | "declined" | "expired";
+  created_at: number;
+  expires_at: number;
+  data: string;
+}
+
 export interface BrandEntryRow {
   id: number;
   owner_mall: number;
@@ -1582,6 +1594,26 @@ export class Repo {
     this.db.prepare("UPDATE venture_sales SET status = ?, done_at = ? WHERE id = ?").run(status, doneAt, id);
   }
 
+  // ── 藝人作品首發（media_deals）
+  addMediaDeal(owner: number, vkey: string, workId: number, mallId: number, data: unknown, now: number, expiresAt: number): number {
+    const r = this.db.prepare("INSERT INTO media_deals (owner_mall, vkey, work_id, mall_id, created_at, expires_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)").run(owner, vkey, workId, mallId, now, expiresAt, JSON.stringify(data));
+    return Number(r.lastInsertRowid);
+  }
+  mediaDealById(id: number): MediaDealRow | undefined {
+    return this.db.prepare("SELECT * FROM media_deals WHERE id = ?").get(id) as MediaDealRow | undefined;
+  }
+  mediaDealsOf(mallId: number, limit = 40): MediaDealRow[] {
+    return this.db.prepare("SELECT * FROM media_deals WHERE owner_mall = ? OR mall_id = ? ORDER BY id DESC LIMIT ?").all(mallId, mallId, limit) as unknown as MediaDealRow[];
+  }
+  mediaDealsByStatus(status: MediaDealRow["status"]): MediaDealRow[] {
+    return this.db.prepare("SELECT * FROM media_deals WHERE status = ? ORDER BY id").all(status) as unknown as MediaDealRow[];
+  }
+  setMediaDeal(id: number, status: MediaDealRow["status"], data: unknown): void {
+    this.db.prepare("UPDATE media_deals SET status = ?, data = ? WHERE id = ?").run(status, JSON.stringify(data), id);
+  }
+  expireMediaDeals(now: number): void {
+    this.db.prepare("UPDATE media_deals SET status = 'expired' WHERE status = 'open' AND expires_at <= ?").run(now);
+  }
   // ── 自有品牌進駐（brand_entries）
   addBrandEntry(owner: number, vkey: string, brand: string, mallId: number, data: unknown, now: number, expiresAt: number): number {
     const r = this.db.prepare("INSERT INTO brand_entries (owner_mall, vkey, brand, mall_id, created_at, expires_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)").run(owner, vkey, brand, mallId, now, expiresAt, JSON.stringify(data));

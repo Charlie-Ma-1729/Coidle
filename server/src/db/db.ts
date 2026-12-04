@@ -822,6 +822,22 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX idx_brand_entry_owner ON brand_entries (owner_mall, status);
   CREATE INDEX idx_brand_entry_mall ON brand_entries (mall_id, status);
   `,
+  // 藝人作品首發：申請、首發、上架
+  `
+  CREATE TABLE media_deals (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_mall INTEGER NOT NULL,
+    vkey TEXT NOT NULL,
+    work_id INTEGER NOT NULL,
+    mall_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    data TEXT NOT NULL
+  );
+  CREATE INDEX idx_media_deal_owner ON media_deals (owner_mall, status);
+  CREATE INDEX idx_media_deal_mall ON media_deals (mall_id, status);
+  `,
 ];
 
 export function openDb(path: string): Db {
