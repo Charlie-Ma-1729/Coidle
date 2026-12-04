@@ -1,5 +1,6 @@
 // 伺服器的 CSP 是 script-src 'self'（不允許 eval）。Pixi 預設會用 new Function 產生著色器同步程式，
 // 在正式環境會直接壞掉（畫面全黑）；這個模組換成不用 eval 的實作。一定要比 Application 先載入。
+import { CHAIN_SIGN } from "./adapter";
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics, Sprite, Text } from "pixi.js";
 import { lifeBegin, lifeEnd, retireApp } from "../ui/pixiLife";
@@ -670,7 +671,7 @@ export class StageScene {
         mk(shop.name, cx, ry + 11, { size: 12 });
         mk(`施工中 ${Math.round((shop.progress ?? 0) * 100)}%`, cx, ry + 52, { size: 12, fill: 0xffc857 });
       } else {
-        mk(shop.name, cx, ry + 11, { size: 12 });
+        mk(shop.name, cx, ry + 11, { size: 12, ...(shop.chain ? { fill: CHAIN_SIGN } : {}) });
         if (shop.state === "closed") mk("暫停營業", cx, ry + 62, { size: 13, fill: 0xff8a8a });
       }
     }

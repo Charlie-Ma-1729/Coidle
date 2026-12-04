@@ -1,12 +1,13 @@
 // 自有品牌進駐店的模擬端（規則見 shared/src/game/brandEntry.ts）。
 // 商場端：開店、每日把營業結果放進 outbox（伺服器寄給品牌方）、退櫃。品牌端：收結算信入帳。
-// 錢：客人付的營業額 − 食材 − 店員薪資 − 租金 − 抽成＝品牌方淨額（可以是負的）；租金與抽成就是商場照常收到的那一份。
+// 錢：客人付的營業額 − 食材、店員、鮮度與營運費 − 租金 − 抽成＝品牌方淨額（可以是負的）；租金與抽成就是商場照常收到的那一份。
 import {
   CATEGORY_BY_ID,
   CONSUMPTION_STANDARD,
   FITOUT_TICKS,
   TERMINATE_PENALTY,
   TICKS_PER_DAY,
+  entryDayCost,
   foodOf,
   leaseEnabled,
   leaseLockDays,
@@ -70,8 +71,7 @@ export function noteChainDay(s: MallState, shop: Shop, t: Tenant): void {
   if (!cat) return;
   const revenue = Math.round(shop.day.revenue);
   const units = shop.day.units;
-  const goods = Math.round(units * cat.refPrice * cat.costRatio);
-  const note: ChainNote = { ...t.chain, revenue, units, cost: goods + cat.wage, rent: shop.rent, commission: Math.round(shop.day.revenue * shop.commission) };
+  const note: ChainNote = { ...t.chain, revenue, units, cost: entryDayCost(shop.category, units, revenue), rent: shop.rent, commission: Math.round(shop.day.revenue * shop.commission) };
   (s.leasing.chainOutbox ??= []).push(note);
 }
 

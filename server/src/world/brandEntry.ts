@@ -1,6 +1,6 @@
 // 外食自有品牌進駐商場：申請與雙方議價（規則在 shared/src/game/brandEntry.ts）。握手在 brand_entries 表。
 // owner＝持有外食事業的那一份商場狀態（集團本部，或沒有集團時玩家自己的商場）。
-import { BRAND_ENTRY, ENTRY, ENTRY_LOSS_DAYS, ENTRY_RENEW_DAYS, TICKS_PER_DAY, type FoodStore, checkTerms, entryCatName, entryQuality, entryQuote, foodOf, isCategoryAvailable, type BrandEntryView, type EntrySide, type EntryTerms, type GState, type MallState } from "@coidle/shared";
+import { BRAND_ENTRY, ENTRY, ENTRY_LOSS_DAYS, ENTRY_RENEW_DAYS, TICKS_PER_DAY, type FoodStore, checkTerms, entryCatName, entryFitout, entryQuality, entryQuote, foodOf, isCategoryAvailable, type BrandEntryView, type EntrySide, type EntryTerms, type GState, type MallState } from "@coidle/shared";
 import type { BrandEntryRow, Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 import { chainBuild, chainShop, chainWithdrawPenalty, drainChainNotes, openChainStore } from "../sim/chainStore";
@@ -125,13 +125,19 @@ export class BrandEntryService {
       this.repo.setBrandEntry(id, "ended", this.now(), data);
       return;
     }
+    const fitout = entryFitout(data.cat);
+    if (fitout > walletOf(this.host.peek(row.owner_mall), found.v)) throw new ServiceError(402, `事業資金不足（開店裝潢費 ¥${fitout.toLocaleString("en-US")}）`);
     const fame = Math.round(foodOf(found.v).aw ?? 0);
     this.host.mutate(row.mall_id, (s) => {
       const err = openChainStore(s, { chain: { entry: id, owner: row.owner_mall, vkey: row.vkey, brand: row.brand }, name: data.name, cat: data.cat, ...data.offer, quality: entryQuality(found.b.q), fame });
       if (err) throw new ServiceError(409, err);
     });
     this.host.mutate(row.owner_mall, (s) => {
-      const d = foodOf(((s.ventures ?? {}) as Record<string, GState>)[row.vkey]!);
+      const v = ((s.ventures ?? {}) as Record<string, GState>)[row.vkey]!;
+      credit(s, v, -fitout);
+      v.profit -= fitout;
+      s.today.fixed += fitout;
+      const d = foodOf(v);
       (d.stores ??= []).push({ entry: id, mall: row.mall_id, mallName: this.host.nameOf(row.mall_id), brand: row.brand });
     });
     this.repo.setBrandEntry(id, "agreed", this.now(), data);

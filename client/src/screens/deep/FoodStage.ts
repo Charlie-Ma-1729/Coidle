@@ -165,6 +165,8 @@ export class FoodStage {
     }
     for (let i = 0; i < Math.min(8, lay.extra.plants); i++) g.circle(10 + i * 6, GROUND_Y + 28, 2).fill(BLUE);
     for (let i = 0; i < Math.min(8, lay.extra.shelves); i++) g.circle(W - 10 - i * 6, GROUND_Y + 28, 2).fill(0x5fbf7f);
+    this.drawLab(g, inp, night, day);
+    this.drawStores(g, inp, night, day);
     this.drawTrucks(g, lay.slots, inp, night, dt);
     this.drawOutlets(g, inp, night, day);
     if (rainy) {
@@ -280,6 +282,38 @@ export class FoodStage {
     }
   }
 
+  /** 研發室：白色小樓，樓層高度＝級數；有案子在跑時燒瓶冒泡、窗戶閃藍光 */
+  private drawLab(g: Graphics, inp: StageInput, night: boolean, day: number): void {
+    const x = 170;
+    const h = 20 + Math.min(7, inp.lab ?? 0) * 3;
+    const top = GROUND_Y - h;
+    const busy = (inp.rnd ?? 0) > 0;
+    g.rect(x, top, 28, h).fill(mix(0x28324a, 0xeef3f8, day));
+    g.rect(x - 1, top - 3, 30, 3).fill(0x5aa9f0);
+    for (let row = top + 5; row < GROUND_Y - 10; row += 7) for (let k = 0; k < 3; k++) g.rect(x + 4 + k * 8, row, 5, 4).fill(busy && (Math.floor(this.t * 3) + k) % 3 === 0 ? 0x7fe3ff : night ? 0xffe9a3 : 0x8fb4d6);
+    // 屋頂的燒瓶
+    g.rect(x + 12, top - 11, 4, 4).fill(0xdfe8f2);
+    g.poly([x + 12, top - 7, x + 16, top - 7, x + 20, top - 3, x + 8, top - 3]).fill(busy ? 0x7fe3ff : 0xdfe8f2);
+    if (busy) for (let k = 0; k < 3; k++) g.circle(x + 14 + (k - 1) * 2, top - 13 - ((this.t * 7 + k * 4) % 12), 1.2).fill(0x7fe3ff, 0.7);
+  }
+
+  /** 進駐商場的店：中間的商場大樓，每間店一個金色招牌櫥窗（虧損的閃紅） */
+  private drawStores(g: Graphics, inp: StageInput, night: boolean, day: number): void {
+    const stores = inp.stores ?? [];
+    if (stores.length === 0) return;
+    const x = 204;
+    g.rect(x, GROUND_Y - 46, 46, 46).fill(mix(0x1f2942, 0xc9d6e6, day));
+    g.rect(x - 1, GROUND_Y - 49, 48, 4).fill(mix(0x3a4666, 0x7c8ca6, day));
+    stores.slice(0, 8).forEach((ok, i) => {
+      const sx = x + 3 + (i % 2) * 22;
+      const sy = GROUND_Y - 43 + Math.floor(i / 2) * 10;
+      g.rect(sx, sy, 18, 3).fill(ok || Math.floor(this.t * 2) % 2 === 0 ? 0xf2c94c : 0xff4b4b);
+      g.rect(sx, sy + 3, 18, 5).fill(night ? 0xffd78a : 0xfff4d0, 0.9);
+      const walk = (this.t * 4 + i * 5) % 14;
+      g.rect(sx + 2 + walk, sy + 4, 2, 4).fill(CLOTH[i % CLOTH.length]!);
+    });
+  }
+
   /** 外食分店：路旁最多 6 間，暖簾顏色＝站分級；亮燈、客人進門；供貨不足掛閃紅牌、沒有品牌掛灰牌 */
   private drawOutlets(g: Graphics, inp: StageInput, night: boolean, day: number): void {
     const n = Math.min(MAX_OUTLET, inp.outlets.length);
@@ -320,7 +354,7 @@ export class FoodStage {
   private drawHud(g: Graphics, inp: StageInput): void {
     const stars = Math.max(0, Math.min(5, Math.round(inp.rep / 20)));
     for (let i = 0; i < 5; i++) g.rect(8 + i * 7, 8, 5, 5).fill(i < stars ? 0xf2c94c : 0x2a3350);
-    inp.brands.slice(0, 3).forEach((r, i) => {
+    inp.brands.slice(0, 10).forEach((r, i) => {
       const x = 8 + i * 17;
       g.rect(x, 18, 15, 15).fill(0x0e1626, 0.85);
       g.rect(x, 18, 15, 15).stroke({ width: 1, color: rarityColor(r), alpha: 0.95 });

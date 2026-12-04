@@ -24,6 +24,8 @@ export interface StageShop {
   archetype: Archetype;
   /** 招牌主色（0xRRGGBB） */
   color: number;
+  /** 自家集團的自有品牌店（店名用金色） */
+  chain?: boolean;
   level: number;
   mode: "direct" | "lease";
   state: LotState;

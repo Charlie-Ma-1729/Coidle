@@ -36,6 +36,11 @@ export interface StageInput {
   /** 最近 14 天的產量與營收（正規化到 0–1，最舊在前） */
   trend: { units: number; rev: number }[];
   event: boolean;
+  /** 研發中心級數、研發中的案子數 */
+  lab?: number;
+  rnd?: number;
+  /** 進駐商場的店：昨天是否賺錢 */
+  stores?: boolean[];
 }
 
 export function snapshotOf(v: GState, ctx: { day: number; minute: number; weather: WeatherKind }, eventPending: boolean): StageInput {
@@ -59,6 +64,9 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
     hasBrand: (d.brands?.length ?? 0) > 0,
     trend: hist.map((x) => ({ units: x.units / maxU, rev: x.rev / maxR })),
     event: eventPending,
+    lab: v.assets.lab ?? 0,
+    rnd: d.rnd?.length ?? 0,
+    stores: (d.stores ?? []).map((x) => (x.net ?? 0) >= 0),
   };
 }
 

@@ -38,7 +38,7 @@ async function solo(a: App) {
   const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
   const s = structuredClone(a.service.sync(mall));
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
-  const food: GState = { since: 0, assets: {}, prices: {}, xp: {}, hist: [], log: [], profit: 0, revenue: 0, cost: 0, cash: 0, deep: { food: { brands: [{ dish: "b1", cat: "ramen", name: "麵屋甲", icon: "🍱", q: 70, sig: false, ver: 0, rarity: 60, made: 0 }], outlets: [], aw: 40 } } } as unknown as GState;
+  const food: GState = { since: 0, assets: {}, prices: {}, xp: {}, hist: [], log: [], profit: 0, revenue: 0, cost: 0, cash: 50_000_000, deep: { food: { brands: [{ dish: "b1", cat: "ramen", name: "麵屋甲", icon: "🍱", q: 70, sig: false, ver: 0, rarity: 60, made: 0 }], outlets: [], aw: 40 } } } as unknown as GState;
   (s as { ventures?: unknown }).ventures = { food };
   cache.set(mall, s);
   expect(foodOf(food).brands).toHaveLength(1);

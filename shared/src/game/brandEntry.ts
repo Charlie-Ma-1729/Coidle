@@ -1,15 +1,17 @@
 // 外食自有品牌進駐商場（第 2 步：申請與雙方議價）。純規則。
 // 集團只要持有那座商場 ≥1 股就能申請；商場經營者要同意；租金與抽成以招商公式為行情，雙方都只能在行情 ±30% 內出價，任一方隨時可離桌。
-import { CATEGORY_BY_ID } from "./data";
-import { LEASE_TERMS, marketRent } from "./lease";
+import { CATEGORY_BY_ID, freshnessUpkeepPerDay } from "./data";
+import { LEASE_TERMS, TENANT_BOOST, marketRent } from "./lease";
 
-/** 總開關：進駐的營運與金流（第 3 步）做完之前保持關閉 */
-export const BRAND_ENTRY = { enabled: false };
+/** 總開關：關閉時不能申請、不顯示議價桌 */
+export const BRAND_ENTRY = { enabled: true };
 
 export const ENTRY = {
   /** 出價相對行情的上下限 */
   band: 0.3,
   commission: 0.11,
+  /** 進駐店的營運費（配送、水電、廣告、總部管理），占營業額；另付開店裝潢費＝該業態蓋店費 */
+  opex: 0.25,
   /** 一次議價的有效期限、離桌後同品牌同商場的冷卻（真實時間，毫秒；6 與 6 遊戲日） */
   ttlMs: 24 * 3_600_000,
   cooldownMs: 24 * 3_600_000,
@@ -78,5 +80,14 @@ export function checkTerms(quote: { rent: number; commission: number }, t: Entry
   if (!(LEASE_TERMS as readonly number[]).includes(t.termDays)) return `租期只能是 ${LEASE_TERMS.join("／")} 天`;
   return null;
 }
+
+/** 開店裝潢費（品牌方付，不退） */
+export const entryFitout = (cat: string): number => CATEGORY_BY_ID[cat]?.buildCost ?? 0;
+/** 進駐店一天的成本：食材＋店員（容量加大，薪資也加）＋鮮度維護＋營運費 */
+export const entryDayCost = (cat: string, units: number, revenue: number): number => {
+  const c = CATEGORY_BY_ID[cat];
+  if (!c) return 0;
+  return Math.round(units * c.refPrice * c.costRatio + c.wage * TENANT_BOOST.capacity + freshnessUpkeepPerDay(1) + revenue * ENTRY.opex);
+};
 
 export const entryCatName = (cat: string): string => CATEGORY_BY_ID[cat]?.name ?? cat;

@@ -139,7 +139,7 @@ export function BrandEntryCard({ foods }: { foods?: { vkey: string; brands: Food
               </select>
             </div>
             {quote && target ? <TermsForm key={`${brand}-${target}`} quote={quote} init={{ ...quote, termDays: 60 }} label="提出申請" onSubmit={(t) => go(api.brandPropose(id, Number(target), foods.vkey, brand, t), "已送出申請")} /> : null}
-            <p class="small dim">集團持有商場任何股份就能申請，商場經營者同意後才進駐。雙方都能還價（行情 ±30%）或隨時離桌。</p>
+            <p class="small dim">集團持有商場任何股份就能申請，商場經營者同意後才進駐。雙方都能還價（行情 ±30%）或隨時離桌。簽約時事業付裝潢費（該業態蓋店費），營業後每天扣食材、店員、營運費（營業額 25%）、租金與抽成。</p>
           </>
         ) : null}
         {entries.map(row)}

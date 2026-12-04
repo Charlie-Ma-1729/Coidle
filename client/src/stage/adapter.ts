@@ -45,6 +45,8 @@ export function archetypeOf(cat: Pick<CategoryDef, "name" | "group">): Archetype
 
 const SIGN_COLORS = [0xd9534f, 0xf0a030, 0x52b788, 0x4f8fe3, 0xe05fa2, 0x8a5ff0, 0x3a8fb0, 0xb07a4a, 0xf0c040, 0x6fae5e, 0xc0504d, 0xe8a0c0];
 
+export const CHAIN_SIGN = 0xf2c94c;
+
 /** 同一種業態永遠同一個招牌色 */
 export function colorOfCategory(id: string): number {
   let h = 0;
@@ -58,10 +60,12 @@ function toStageShop(s: PublicMallState, shop: Shop, flags: Set<ShopFlag>): Stag
   return {
     id: shop.id,
     slot: shop.slot,
-    name: shop.name,
+    // 自家集團的自有品牌店：金色招牌＋便當記號
+    name: shop.tenant?.chain ? `🍱${shop.name}` : shop.name,
     category: cat?.name ?? shop.category,
     archetype: cat ? archetypeOf(cat) : "shelf",
-    color: colorOfCategory(shop.category),
+    color: shop.tenant?.chain ? CHAIN_SIGN : colorOfCategory(shop.category),
+    ...(shop.tenant?.chain ? { chain: true } : {}),
     level: shop.level,
     mode: shop.mode,
     state: closed ? "closed" : "open",
