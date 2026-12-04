@@ -1,8 +1,11 @@
 // 外食自有品牌進駐商場：申請與雙方議價（規則在 shared/src/game/brandEntry.ts）。握手在 brand_entries 表。
 // owner＝持有外食事業的那一份商場狀態（集團本部，或沒有集團時玩家自己的商場）。
-import { BRAND_ENTRY, ENTRY, checkTerms, entryCatName, entryQuality, entryQuote, foodOf, isCategoryAvailable, type BrandEntryView, type EntrySide, type EntryTerms, type GState, type MallState } from "@coidle/shared";
+import { BRAND_ENTRY, ENTRY, ENTRY_LOSS_DAYS, ENTRY_RENEW_DAYS, TICKS_PER_DAY, type FoodStore, checkTerms, entryCatName, entryQuality, entryQuote, foodOf, isCategoryAvailable, type BrandEntryView, type EntrySide, type EntryTerms, type GState, type MallState } from "@coidle/shared";
 import type { BrandEntryRow, Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
+import { chainBuild, chainShop, chainWithdrawPenalty, drainChainNotes, openChainStore } from "../sim/chainStore";
+import { vacate } from "../sim/leasing";
+import { credit, walletOf } from "../sim/wallet";
 
 export interface BrandEntryHost {
   peek(mallId: number): MallState;
@@ -13,6 +16,9 @@ export interface BrandEntryHost {
   /** owner 可以申請進駐的商場（集團持股 ≥1 股；沒有集團＝自己） */
   eligibleMalls(ownerId: number): number[];
   nameOf(mallId: number): string;
+  mutate(mallId: number, fn: (s: MallState) => void): void;
+  /** 寄一封在現在伺服器 tick 生效的信並讓對方收下 */
+  mail(mallId: number, kind: string, payload: unknown): void;
 }
 
 interface Data {
@@ -67,7 +73,8 @@ export class BrandEntryService {
     }
     if (!isCategoryAvailable(this.host.peek(mallId), cat as never)) throw new ServiceError(409, `那座商場還不能開${entryCatName(cat)}`);
     const rows = this.repo.brandEntriesOf(ownerId).filter((r) => r.owner_mall === ownerId && r.vkey === vkey && r.brand === brandId && r.mall_id === mallId);
-    if (rows.some((r) => r.status === "open" || r.status === "agreed")) throw new ServiceError(409, "這個品牌和這座商場已經在談了");
+    if (rows.some((r) => r.status === "open")) throw new ServiceError(409, "這個品牌和這座商場已經在談了");
+    if (rows.some((r) => r.status === "agreed" && !this.renewable(r))) throw new ServiceError(409, "這個品牌已經進駐這座商場了（租約快到期才能重新議價）");
     if (rows.some((r) => r.status === "left" && (r.done_at ?? 0) + ENTRY.cooldownMs > this.now())) throw new ServiceError(409, "剛離開談判桌，過一天再申請");
     const fame = Math.round(foodOf(found.v).aw ?? 0);
     const quote = entryQuote(cat, fame);
@@ -106,7 +113,115 @@ export class BrandEntryService {
     if (data.turn !== side) throw new ServiceError(409, "只能接受對方開的條件");
     if (!this.host.eligibleMalls(row.owner_mall).includes(row.mall_id)) throw new ServiceError(409, "集團已經沒有這座商場的股份了");
     if (!this.brandOfEntry(row.owner_mall, row.vkey, row.brand)) throw new ServiceError(409, "這個品牌已經停掉了");
+    const found = this.brandOfEntry(row.owner_mall, row.vkey, row.brand)!;
+    const live = this.repo.brandEntriesOf(row.owner_mall).find((r) => r.id !== id && r.status === "agreed" && r.owner_mall === row.owner_mall && r.vkey === row.vkey && r.brand === row.brand && r.mall_id === row.mall_id);
+    if (live) {
+      // 續約：新條件在原租期結束後生效，這份申請併回原本那一份
+      this.host.mutate(row.mall_id, (s) => {
+        const t = chainShop(s, live.id)?.tenant;
+        if (!t) throw new ServiceError(409, "原本的店已經收掉了");
+        t.next = { rent: data.offer.rent, commission: data.offer.commission, termDays: data.offer.termDays };
+      });
+      this.repo.setBrandEntry(id, "ended", this.now(), data);
+      return;
+    }
+    const fame = Math.round(foodOf(found.v).aw ?? 0);
+    this.host.mutate(row.mall_id, (s) => {
+      const err = openChainStore(s, { chain: { entry: id, owner: row.owner_mall, vkey: row.vkey, brand: row.brand }, name: data.name, cat: data.cat, ...data.offer, quality: entryQuality(found.b.q), fame });
+      if (err) throw new ServiceError(409, err);
+    });
+    this.host.mutate(row.owner_mall, (s) => {
+      const d = foodOf(((s.ventures ?? {}) as Record<string, GState>)[row.vkey]!);
+      (d.stores ??= []).push({ entry: id, mall: row.mall_id, mallName: this.host.nameOf(row.mall_id), brand: row.brand });
+    });
     this.repo.setBrandEntry(id, "agreed", this.now(), data);
+  }
+
+  private renewable(r: BrandEntryRow): boolean {
+    const s = this.host.peek(r.mall_id);
+    const t = chainShop(s, r.id)?.tenant;
+    return !!t && !t.next && t.endTick - s.tick <= ENTRY_RENEW_DAYS * TICKS_PER_DAY;
+  }
+
+  /** 品牌方主動撤櫃：鎖定期後賠違約金給商場 */
+  withdraw(viewer: number, userId: number, id: number): void {
+    this.assertOpen();
+    const row = Number.isInteger(id) ? this.repo.brandEntryById(id) : undefined;
+    if (!row || row.owner_mall !== viewer || row.status !== "agreed") throw new ServiceError(404, "找不到這間進駐店");
+    this.host.assertBoss(viewer, userId, "撤櫃");
+    const q = chainWithdrawPenalty(this.host.peek(row.mall_id), id);
+    if ("error" in q) throw new ServiceError(409, q.error);
+    const v = this.ventures(viewer)[row.vkey];
+    if (v && q.penalty > walletOf(this.host.peek(viewer), v)) throw new ServiceError(402, `事業資金不足（違約金 ¥${q.penalty.toLocaleString("en-US")}）`);
+    this.close(row, q.penalty);
+  }
+
+  /** 收掉一間進駐店：penalty 由品牌方付給商場 */
+  private close(row: BrandEntryRow, penalty: number): void {
+    this.host.mutate(row.mall_id, (s) => {
+      const shop = chainShop(s, row.id);
+      if (shop) vacate(s, shop);
+      s.builds = s.builds.filter((b) => b.tenant?.chain?.entry !== row.id);
+      s.funds += penalty;
+      s.today.rentIncome += penalty;
+    });
+    this.host.mutate(row.owner_mall, (s) => {
+      const v = ((s.ventures ?? {}) as Record<string, GState | undefined>)[row.vkey];
+      if (!v) return;
+      if (penalty > 0) {
+        credit(s, v, -penalty);
+        v.profit -= penalty;
+        s.today.fixed += penalty;
+      }
+      const d = foodOf(v);
+      if (d.stores) d.stores = d.stores.filter((x) => x.entry !== row.id);
+    });
+    this.repo.setBrandEntry(row.id, "ended", this.now(), JSON.parse(row.data));
+  }
+
+  /** 定期：寄結算、同步知名度與品質、收掉撐不下去或已經不在的店 */
+  tick(): void {
+    if (!BRAND_ENTRY.enabled) return;
+    this.expire();
+    const rows = this.repo.brandEntriesByStatus("agreed");
+    for (const mallId of new Set(rows.map((r) => r.mall_id))) {
+      try {
+        if (!this.host.peek(mallId).leasing.chainOutbox?.length) continue;
+        let notes: ReturnType<typeof drainChainNotes> = [];
+        this.host.mutate(mallId, (s) => {
+          notes = drainChainNotes(s);
+        });
+        for (const n of notes) this.host.mail(n.owner, "brand_settle", n);
+      } catch (e) {
+        console.error("brand settle failed", e);
+      }
+    }
+    for (const row of rows) {
+      try {
+        const s = this.host.peek(row.mall_id);
+        const shop = chainShop(s, row.id);
+        const found = this.brandOfEntry(row.owner_mall, row.vkey, row.brand);
+        const store: FoodStore | undefined = found && foodOf(found.v).stores?.find((x) => x.entry === row.id);
+        // 店不在了（解約、到期、撤櫃），或事業／品牌不在了，或事業長期付不出虧損
+        if ((!shop && !chainBuild(s, row.id)) || !found || (store?.lossDays ?? 0) >= ENTRY_LOSS_DAYS) {
+          this.close(row, 0);
+          continue;
+        }
+        if (!shop?.tenant) continue;
+        const fill = foodOf(found.v).storeFill ?? 1;
+        const quality = Math.round(Math.max(0.5, entryQuality(found.b.q) * (0.7 + 0.3 * fill) * (found.v.slump ? 0.85 : 1)) * 100) / 100;
+        const fame = Math.round(foodOf(found.v).aw ?? 0);
+        if (shop.tenant.quality !== quality || shop.tenant.fame !== fame) {
+          this.host.mutate(row.mall_id, (m) => {
+            const t = chainShop(m, row.id)!.tenant!;
+            t.quality = quality;
+            t.fame = fame;
+          });
+        }
+      } catch (e) {
+        console.error("brand store sync failed", e);
+      }
+    }
   }
 
   /** 任一方隨時可以離開談判桌（不用輪到自己） */
@@ -138,6 +253,7 @@ export class BrandEntryService {
         quote: d.quote,
         offer: d.offer,
         expiresAt: r.expires_at,
+        ...(r.status === "agreed" && this.renewable(r) ? { renewable: true } : {}),
       };
     });
     const hasFood = Object.keys(this.ventures(viewer)).some((k) => k.split("#")[0] === "food");

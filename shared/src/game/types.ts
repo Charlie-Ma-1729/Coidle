@@ -1375,7 +1375,26 @@ export interface Tenant {
   /** 簽約鎖定期結束的 tick：之前玩家不能提前解約（沒有＝舊租約，沒有鎖定） */
   lockEndTick?: number;
   /** 提前續約的結果，原租期到了才生效（leave＝做到期滿就搬走） */
-  next?: { rent: number; termDays: number; leave?: boolean };
+  next?: { rent: number; termDays: number; leave?: boolean; commission?: number };
+  /** 自家集團的自有品牌進駐店（由外食事業管理；舊存檔沒有） */
+  chain?: ChainRef;
+}
+
+/** 進駐店指向哪一份申請與哪個品牌（owner＝持有外食事業的狀態） */
+export interface ChainRef {
+  entry: number;
+  owner: number;
+  vkey: string;
+  brand: string;
+}
+/** 進駐店一天的營業結果（商場寄給品牌方） */
+export interface ChainNote extends ChainRef {
+  revenue: number;
+  units: number;
+  /** 食材＋店員薪資 */
+  cost: number;
+  rent: number;
+  commission: number;
 }
 
 export interface TenantCandidate {
@@ -1443,6 +1462,8 @@ export interface LeasingState {
   /** 主動招商：等待品牌回覆的邀約（沒有＝空） */
   invites?: LeaseInvite[];
   asks?: LeaseAsk[];
+  /** 進駐店待寄給品牌方的結算 */
+  chainOutbox?: ChainNote[];
 }
 
 // ───────── 目標、團隊事件、成就與線索 ─────────

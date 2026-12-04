@@ -236,6 +236,7 @@ export const foodSim: DeepSim = {
         const brands = (d.brands ??= []);
         const i = brands.findIndex((b) => b.dish === String(args.dish));
         if (i < 0) return "沒有這個品牌";
+        if (d.stores?.some((x) => x.brand === String(args.dish))) return "這個品牌還有進駐商場的店，要先撤櫃";
         brands.splice(i, 1);
         if (d.rnd) d.rnd = d.rnd.filter((r) => r.brand !== String(args.dish));
         return null;

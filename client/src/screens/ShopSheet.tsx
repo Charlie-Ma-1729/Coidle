@@ -350,6 +350,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
 
       {shop.mode === "direct" && (shop.span ?? 1) === 1 && <MoveCard shop={shop} />}
 
+      {shop.tenant?.chain && <p class="small">🍱 自家集團的自有品牌店，由外食事業管理（條件與撤櫃在外食事業頁）。</p>}
       {shop.tenant && !shop.tenant.own && (
         <Card title={`🤝 租戶：${shop.tenant.brand}`}>
           <p class="small">

@@ -144,7 +144,22 @@ export interface FoodOutlet {
   /** 開幕日（遊戲日序） */
   day: number;
 }
+/** 進駐商場的店（昨天的份數、營業額、淨額；lossDays＝事業沒錢又虧損的連續天數） */
+export interface FoodStore {
+  entry: number;
+  mall: number;
+  mallName: string;
+  brand: string;
+  units?: number;
+  revenue?: number;
+  net?: number;
+  lossDays?: number;
+}
 export interface FoodDeep {
+  stores?: FoodStore[];
+  /** 昨天供給進駐店的份數與滿足率 */
+  toStores?: number;
+  storeFill?: number;
   brands?: FoodBrand[];
   /** 研發中的案子（舊存檔沒有） */
   rnd?: FoodRnd[];
@@ -301,6 +316,9 @@ export function foodDay(v: GState, c: GCtx): FoodDayOut {
   // ───── 需求（份）─────
   const nO = nB > 0 ? outlets.length : 0;
   const needOut = nO * FOOD.outletUnits;
+  // 進駐店：照昨天實際賣掉的份數吃工廠產能（食材成本已在店的結算裡算過，這裡只占產能）
+  const stores = nB > 0 ? d.stores ?? [] : [];
+  const storeD = stores.reduce((a, x) => a + (x.units ?? 0), 0);
   const shelfD = nB > 0 ? shelves * FOOD.shelfDemand * awMult * repM * priceM * (1 + 0.35 * yearend + 0.15 * holiday) * season : 0;
   const contracts = (d.contracts ??= []).filter((x) => x.end > c.day && FOOD.channels[x.chain]);
   if (contracts.length !== d.contracts!.length) d.contracts = contracts;
@@ -310,18 +328,19 @@ export function foodDay(v: GState, c: GCtx): FoodDayOut {
   const conD = nB > 0 ? live.reduce((a, x) => a + FOOD.channels[x.chain]!.units * season, 0) : 0;
   const hotelD = nB > 0 && (d.synRooms ?? 0) > 0 ? FOOD.hotelDemand * repM * priceM * season : 0;
   const cap = plants * FOOD.plantCap * FOOD.runMult[run]!;
-  const produced = nB > 0 ? Math.min(cap, needOut + conD + shelfD + hotelD) : 0;
-  const toOutlets = Math.min(produced, needOut);
-  const toCon = Math.min(produced - toOutlets, conD);
-  const toShelf = Math.min(produced - toOutlets - toCon, shelfD);
-  const toHotel = Math.min(produced - toOutlets - toCon - toShelf, hotelD);
+  const produced = nB > 0 ? Math.min(cap, storeD + needOut + conD + shelfD + hotelD) : 0;
+  const toStores = Math.min(produced, storeD);
+  const toOutlets = Math.min(produced - toStores, needOut);
+  const toCon = Math.min(produced - toStores - toOutlets, conD);
+  const toShelf = Math.min(produced - toStores - toOutlets - toCon, shelfD);
+  const toHotel = Math.min(produced - toStores - toOutlets - toCon - toShelf, hotelD);
   const conFill = conD > 0 ? toCon / conD : 1;
   const fill = needOut > 0 ? toOutlets / needOut : 1;
 
   // ───── 外食分店 ─────
   let outRevRaw = 0;
   let rentRaw = 0;
-  const dil = Math.max(FOOD.diluteMin, 1 - FOOD.dilute * Math.max(0, outlets.length - 1));
+  const dil = Math.max(FOOD.diluteMin, 1 - FOOD.dilute * Math.max(0, outlets.length + stores.length - 1));
   const railBoost = 1 + ((Object.values(c.railStations ?? {}) as (number | undefined)[]).reduce<number>((a, b) => a + (b ?? 0), 0) > 0 ? FOOD.synRail : 0);
   for (const o of outlets) {
     const st = stationById(o.st);
@@ -348,7 +367,7 @@ export function foodDay(v: GState, c: GCtx): FoodDayOut {
   if (outlets.length > 0) active.push("chain");
   const grossRaw = chanRevRaw * lineMult(v, "brand", active) + outRevRaw * lineMult(v, "chain", active);
   const grossS = vScale(grossRaw);
-  const varRaw = produced * unitCost + outRevRaw * FOOD.outletVar;
+  const varRaw = (produced - toStores) * unitCost + outRevRaw * FOOD.outletVar;
   const supplyCost = (d.supplySaved ?? 0) * FOOD.supplyBear;
   d.supplySaved = 0;
   const lab = labOf(v);
@@ -365,13 +384,15 @@ export function foodDay(v: GState, c: GCtx): FoodDayOut {
       b.made += unitsB;
     }
   }
-  const sold = toShelf + toHotel + toOutlets + toCon;
+  const sold = toShelf + toHotel + toOutlets + toCon + toStores;
   const mallShops = nB > 0 ? d.link ?? 0 : 0;
   const gain = (FOOD.awGain * sold) / FOOD.awUnits + FOOD.mktGain[mkt]! + FOOD.awMall * mallShops;
   d.aw = Math.max(0, Math.min(100, aw + gain * ((d.synAds ?? 0) > 0 ? FOOD.synAds : 1) - aw * FOOD.awDecay));
   const target = Math.max(0, Math.min(100, 55 + 35 * (fill - 0.8) + FOOD.qaRep[qa]! + (avgQ - 60) * 0.25 - (conFill < 0.9 ? FOOD.contractRepHit : 0)));
   d.rep = Math.max(0, Math.min(100, rep + Math.max(-FOOD.repStep, Math.min(FOOD.repStep, (nB > 0 ? target : 50) - rep))));
   d.produced = produced;
+  d.toStores = toStores;
+  d.storeFill = storeD > 0 ? toStores / storeD : 1;
   d.toOutlets = toOutlets;
   d.toShelf = toShelf;
   d.toContracts = toCon;

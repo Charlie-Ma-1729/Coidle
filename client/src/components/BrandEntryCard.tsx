@@ -1,12 +1,12 @@
 // 自有品牌進駐的議價桌。外食事業頁（傳 foods）是品牌端；招商頁（不傳）是商場端。總開關關閉時整張卡不出現。
 import { useEffect, useState } from "preact/hooks";
-import { CATEGORY_BY_ID, LEASE_TERMS, entryBand, entryQuote, type BrandEntryView, type EntryTerms, type FoodBrand } from "@coidle/shared";
+import { CATEGORY_BY_ID, LEASE_TERMS, entryBand, entryQuote, type BrandEntryView, type EntryTerms, type FoodBrand, type FoodStore } from "@coidle/shared";
 import { api, type BrandEntryList } from "../api";
 import { errMsg, mallId, spectating, toast } from "../store";
 import { money } from "../format";
 import { Btn, Card, Chip } from "./ui";
 
-const STATUS: Record<string, string> = { open: "議價中", agreed: "條件談妥", left: "已離桌", expired: "逾期作廢" };
+const STATUS: Record<string, string> = { open: "議價中", agreed: "已進駐", left: "已離桌", expired: "逾期作廢", ended: "已結束" };
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 function TermsForm({ quote, init, label, onSubmit }: { quote: { rent: number; commission: number }; init: EntryTerms; label: string; onSubmit: (t: EntryTerms) => void }) {
@@ -39,7 +39,7 @@ function TermsForm({ quote, init, label, onSubmit }: { quote: { rent: number; co
   );
 }
 
-export function BrandEntryCard({ foods }: { foods?: { vkey: string; brands: FoodBrand[]; fame: number } }) {
+export function BrandEntryCard({ foods }: { foods?: { vkey: string; brands: FoodBrand[]; fame: number; stores?: FoodStore[] } }) {
   const id = mallId.value;
   const [data, setData] = useState<BrandEntryList | null>(null);
   const [brand, setBrand] = useState("");
@@ -92,6 +92,22 @@ export function BrandEntryCard({ foods }: { foods?: { vkey: string; brands: Food
             </Btn>
           </div>
         ) : null}
+        {e.status === "agreed" && foods && !spectating.value ? (
+          <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            <Btn small kind="ghost" onClick={() => go(api.brandAct(id, e.id, "withdraw"), "已撤櫃")}>
+              撤櫃
+            </Btn>
+            {e.renewable ? <small class="dim">租約快到期：用上面的表單重新提出申請即可續約。</small> : null}
+          </div>
+        ) : null}
+        {(() => {
+          const st = foods?.stores?.find((x) => x.entry === e.id);
+          return st ? (
+            <small class="dim">
+              昨天：{st.units ?? 0} 份、營業額 {money(st.revenue ?? 0)}、淨利 {money(st.net ?? 0)}
+            </small>
+          ) : null;
+        })()}
         {countering === e.id && mine ? <TermsForm quote={e.quote} init={e.offer} label="送出還價" onSubmit={(t) => go(api.brandAct(id, e.id, "counter", t), "已還價")} /> : null}
       </div>
     );

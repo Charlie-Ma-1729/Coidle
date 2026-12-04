@@ -998,6 +998,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     if (action === "counter") service.brandEntries.counter(mallId, user.id, eidOf(req.params), entryTerms(body(req)));
     else if (action === "accept") service.brandEntries.accept(mallId, user.id, eidOf(req.params));
     else if (action === "leave") service.brandEntries.leave(mallId, user.id, eidOf(req.params));
+    else if (action === "withdraw") service.brandEntries.withdraw(mallId, user.id, eidOf(req.params));
     else throw new ServiceError(404, "沒有這個動作");
     return service.brandEntries.list(mallId);
   });

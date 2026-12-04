@@ -93,7 +93,7 @@ export interface BrandEntryRow {
   vkey: string;
   brand: string;
   mall_id: number;
-  status: "open" | "agreed" | "left" | "expired";
+  status: "open" | "agreed" | "left" | "expired" | "ended";
   created_at: number;
   expires_at: number;
   done_at: number | null;
@@ -1595,6 +1595,9 @@ export class Repo {
   }
   setBrandEntry(id: number, status: BrandEntryRow["status"], doneAt: number | null, data: unknown, expiresAt?: number): void {
     this.db.prepare("UPDATE brand_entries SET status = ?, done_at = ?, data = ?, expires_at = COALESCE(?, expires_at) WHERE id = ?").run(status, doneAt, JSON.stringify(data), expiresAt ?? null, id);
+  }
+  brandEntriesByStatus(status: BrandEntryRow["status"]): BrandEntryRow[] {
+    return this.db.prepare("SELECT * FROM brand_entries WHERE status = ? ORDER BY id").all(status) as unknown as BrandEntryRow[];
   }
   expireBrandEntries(now: number): void {
     this.db.prepare("UPDATE brand_entries SET status = 'expired', done_at = ? WHERE status = 'open' AND expires_at <= ?").run(now, now);

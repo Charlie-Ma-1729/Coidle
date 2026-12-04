@@ -1,3 +1,4 @@
+import { noteChainDay } from "./chainStore";
 import {
   CANDIDATE_MAX,
   CANDIDATE_TTL,
@@ -69,7 +70,7 @@ function logLease(s: MallState, text: string): void {
 }
 
 /** 這個大小放得下的空店面（1 格＝所有空店面；大店要同區有相鄰空格） */
-function fitSlots(s: MallState, zone: string, span: Span): number[] {
+export function fitSlots(s: MallState, zone: string, span: Span): number[] {
   const free = emptySlots(s, zone);
   return span === 1 ? free : free.filter((id) => planResize(s, id, span).ok);
 }
@@ -428,12 +429,13 @@ export function leasingDaily(s: MallState): void {
   let fameIdx = 0;
   for (const shop of s.shops.slice()) {
     const t = shop.tenant;
+    if (shop.mode === "lease" && t?.chain) noteChainDay(s, shop, t);
     if (shop.mode === "lease" && t?.own) tenantSelfUpgrade(s, shop, t);
     if (shop.mode !== "lease" || !t || t.own || t.startTick > s.tick) continue;
     t.satisfaction = Math.round((t.satisfaction * 0.8 + tenantTarget(s, shop, t) * 0.2) * 10) / 10;
     t.lowDays = t.satisfaction < LOW_SAT ? t.lowDays + 1 : Math.max(0, t.lowDays - 1);
     fameIdx += (t.fame / 100) * 0.02;
-    tenantSelfUpgrade(s, shop, t);
+    if (!t.chain) tenantSelfUpgrade(s, shop, t); // 進駐店的條件只能重新議價
     if (t.lowDays >= LOW_SAT_DAYS) {
       vacate(s, shop);
       applyIndexDelta(s, "localRep", -0.3);
@@ -455,7 +457,16 @@ export function leasingDaily(s: MallState): void {
       t.endTick += next.termDays * TICKS_PER_DAY;
       t.rent = next.rent;
       shop.rent = next.rent;
+      if (next.commission !== undefined) shop.commission = t.commission = next.commission;
       logLease(s, `「${t.brand}」的新租期開始，每日租金 ${money(next.rent)}。`);
+    }
+    // 進駐店不走一般續約洽談：到期前沒有重新議價成功就退場
+    if (t.chain) {
+      if (t.endTick <= s.tick) {
+        vacate(s, shop);
+        logLease(s, `「${t.brand}」租約到期，退櫃了。`);
+      }
+      continue;
     }
     // 快到期：先給一份續約洽談
     if (!t.next && t.endTick - s.tick <= RENEW_EARLY_DAYS * TICKS_PER_DAY && !L.renewals.some((r) => r.shopId === shop.id)) {

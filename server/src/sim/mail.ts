@@ -3,6 +3,7 @@ import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
 import { applyCmPay } from "./commission";
+import { applyChainSettle } from "./chainStore";
 
 // 跨商場的信件：伺服器層把「寄給這座商場、已到期」的信交給商場，由這裡轉成這座商場自己的變化。
 // 信件的內容全部經過伺服器驗證與夾限；模擬本身不知道對方是誰、也讀不到對方的狀態。
@@ -143,6 +144,20 @@ export function applyMail(s: MallState, mail: Mail): void {
       else delete book[id];
       break;
     }
+    // 自有品牌進駐店的每日結算（寄給品牌方；淨額可以是負的）
+    case "brand_settle":
+      applyChainSettle(s, {
+        entry: Math.round(num(p.entry, 0, 1e9)),
+        owner: Math.round(num(p.owner, 0, 1e9)),
+        vkey: str(p.vkey, 30),
+        brand: str(p.brand, 40),
+        revenue: Math.round(num(p.revenue, 0, 1e11)),
+        units: Math.round(num(p.units, 0, 1e7)),
+        cost: Math.round(num(p.cost, 0, 1e11)),
+        rent: Math.round(num(p.rent, 0, 1e11)),
+        commission: Math.round(num(p.commission, 0, 1e11)),
+      });
+      break;
     // 事業間委託：發包方的付款通知（款進承包事業；ended＝委託終止）
     case "cm_pay":
       applyCmPay(s, Math.round(num(p.dealId, 0, 1e9)), Math.round(num(p.amount, 0, 1e12)), p.ended === true);

@@ -21,7 +21,12 @@ export interface EntryTerms {
   termDays: number;
 }
 export type EntrySide = "brand" | "mall";
-export type EntryStatus = "open" | "agreed" | "left" | "expired";
+/** agreed＝已簽約（店在裝修或營業中）；ended＝店收掉了 */
+export type EntryStatus = "open" | "agreed" | "left" | "expired" | "ended";
+/** 租約剩幾天內可以重新議價續約 */
+export const ENTRY_RENEW_DAYS = 10;
+/** 品牌方沒錢又虧損幾天就撤櫃 */
+export const ENTRY_LOSS_DAYS = 5;
 
 export interface BrandEntryView {
   id: number;
@@ -43,6 +48,8 @@ export interface BrandEntryView {
   quote: { rent: number; commission: number };
   offer: EntryTerms;
   expiresAt: number;
+  /** 已簽約：租約快到期、可以重新議價 */
+  renewable?: boolean;
 }
 
 export const entryQuality = (q: number): number => Math.round(Math.min(0.95, Math.max(0.5, 0.5 + (0.45 * q) / 100)) * 100) / 100;

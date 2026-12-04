@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { BRAND_ENTRY, ENTRY, STARTER_QUESTS, WORLD_EPOCH_MS, entryBand, entryQuote, foodOf, type GState, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
+import { applyCommand, createInitialState } from "./sim";
+import { applyChainSettle } from "./sim/chainStore";
 
 // 自有品牌進駐：資格（集團持股）、行情 ±30%、輪流議價、隨時離桌、冷卻與逾期。
 
@@ -98,5 +100,59 @@ describe("自有品牌進駐：議價", () => {
     const res = await a.app.inject({ method: "GET", url: `/api/malls/${w.mall}/brand-entries`, headers: { cookie: w.u.cookie } });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ enabled: true, targets: [{ mallId: w.mall }] });
+  });
+});
+
+describe("自有品牌進駐：開店與金流", () => {
+  type Cache = { cache: Map<number, MallState> };
+  const raw = (a: App, id: number) => (a.service as unknown as Cache).cache.get(id)!;
+  const food = (a: App, id: number) => (a.service.sync(id).ventures as Record<string, GState>).food!;
+  async function open(a: App) {
+    const w = await solo(a);
+    const s = raw(a, w.mall);
+    s.level = Math.max(s.level, 3);
+    s.funds = 1_000_000_000;
+    s.flags["feature:lease"] = true;
+    for (const sh of [...s.shops].slice(0, 2)) {
+      s.slots[sh.slot]!.shopId = null;
+      s.shops = s.shops.filter((x) => x.id !== sh.id);
+    }
+    food(a, w.mall).cash = 50_000_000;
+    const id = a.service.brandEntries.propose(w.mall, w.u.id, "food", "b1", w.mall, terms);
+    a.service.brandEntries.accept(w.mall, w.u.id, id);
+    return { ...w, id };
+  }
+  it("接受後開始裝修、事業記下進駐店；不能停掉品牌", async () => {
+    const a = world();
+    const w = await open(a);
+    expect(raw(a, w.mall).builds.some((b) => b.tenant?.chain?.entry === w.id)).toBe(true);
+    expect(foodOf(food(a, w.mall)).stores).toMatchObject([{ entry: w.id, brand: "b1" }]);
+    const r = applyCommand(a.service.sync(w.mall), { type: "ventureAct", kind: "food", action: "retireBrand", args: { dish: "b1" } });
+    expect(r.ok).toBe(false);
+  });
+  it("結算守恆：品牌方現金變化＝營業額−成本−租金−抽成", () => {
+    const s = createInitialState(7, 6_000_000, 0);
+    (s as { ventures?: unknown }).ventures = { food: { since: 0, assets: {}, prices: {}, xp: {}, hist: [], log: [], profit: 0, revenue: 0, cost: 0, cash: 1000, deep: { food: { brands: [], outlets: [], stores: [{ entry: 1, mall: 1, mallName: "甲", brand: "b1" }] } } } };
+    applyChainSettle(s, { entry: 1, owner: 1, vkey: "food", brand: "b1", revenue: 900, units: 3, cost: 300, rent: 500, commission: 99 });
+    const v = (s.ventures as Record<string, GState>).food!;
+    expect(v.cash).toBe(1001);
+    expect(v.profit).toBe(1);
+    expect(foodOf(v).stores![0]).toMatchObject({ units: 3, revenue: 900, net: 1 });
+  });
+  it("開幕後每天結算寄到品牌方；店被收掉後申請結束", async () => {
+    const a = world();
+    const w = await open(a);
+    for (let i = 0; i < 4; i++) {
+      clock.t += 4 * 3_600_000;
+      a.service.sync(w.mall);
+      a.service.brandEntries.tick();
+    }
+    expect(a.service.sync(w.mall).shops.some((x) => x.tenant?.chain?.entry === w.id)).toBe(true);
+    expect(foodOf(food(a, w.mall)).stores![0]!.revenue).toBeDefined();
+    const s = raw(a, w.mall);
+    s.shops = s.shops.filter((x) => x.tenant?.chain?.entry !== w.id);
+    a.service.brandEntries.tick();
+    expect(a.service.brandEntries.list(w.mall).entries[0]!.status).toBe("ended");
+    expect(foodOf(food(a, w.mall)).stores).toEqual([]);
   });
 });
