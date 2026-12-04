@@ -1,6 +1,7 @@
 // 藝人經紀事務所（talent，階段 7.1 第 1 步）的規則：藝人屬性、案子目錄、課程、每日模擬。純函式、決定性（只看 seed 與日期）。
 // 專攻槽 1：歌手或聲優擇一（約定 13，不全包）；第 2 專攻槽、多角化成本、簽約洽談等在後續步驟（見 docs/venture-talent.md）。
 // 金額一律 vScale；收入係數在 economy.ts 的 VENTURE_REV.talent。名冊（名字、人設）在 talent/pool.ts，這裡完全不碰。
+import { TALENT_MEDIA, mediaKindsOfJob, type TalentWork } from "./talentMedia";
 import { calendarDay } from "../calendar";
 import { vScale } from "../economy";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
@@ -132,6 +133,9 @@ export interface TalentDeep {
   auto?: boolean;
   seq?: number;
   gigs?: number;
+  /** 還沒首發的作品（talentMedia.ts） */
+  works?: TalentWork[];
+  wseq?: number;
 }
 export const talentOf = (v: { deep?: Record<string, unknown> }): TalentDeep => (v.deep?.talent as TalentDeep | undefined) ?? {};
 export const artistsOf = (v: { deep?: Record<string, unknown> }): TalentArtist[] => talentOf(v).artists ?? [];
@@ -533,6 +537,8 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
   const feeM = feeEffect(priceOf(v, "fee"));
   const mult = (a: TalentArtist): number => feeM * lineMult(v, a.area, active);
   const studios = studiosOf(v);
+  const worked = new Set<string>(); // 這次已經出過作品的團體
+  if (t.works) t.works = t.works.filter((w) => day - w.made < TALENT_MEDIA.keepDays);
   let revenue = 0;
   let salary = 0;
   let working = 0;
@@ -607,6 +613,13 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
         a.done = (a.done ?? 0) + 1;
         if (job.ext) t.extDone = (t.extDone ?? 0) + 1;
         t.gigs = (t.gigs ?? 0) + 1;
+        // 團體案子一次只出一件作品
+        if (TALENT_MEDIA.enabled && mediaKindsOfJob(job.id).length && !(job.group && grp && worked.has(grp.id))) {
+          if (job.group && grp) worked.add(grp.id);
+          t.wseq = (t.wseq ?? 0) + 1;
+          t.works = [...(t.works ?? []), { id: t.wseq, job: job.id, artist: a.id, pay: Math.round(earnedToday * job.days), pop: Math.round(a.pop), made: day }].slice(-TALENT_MEDIA.maxWorks);
+          logs.push(`💽 ${a.id} 的新作品完成了，可以找商場首發。`);
+        }
         delete a.job;
       }
     } else if (a.lesson) {
