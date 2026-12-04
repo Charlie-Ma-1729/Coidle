@@ -838,6 +838,16 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX idx_media_deal_owner ON media_deals (owner_mall, status);
   CREATE INDEX idx_media_deal_mall ON media_deals (mall_id, status);
   `,
+  // 藝人作品上架：哪座商場上架了哪件作品（下架保留紀錄，同一件只能上架一次）
+  `
+  CREATE TABLE media_listings (
+    deal_id INTEGER NOT NULL,
+    mall_id INTEGER NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (deal_id, mall_id)
+  );
+  CREATE INDEX idx_media_listing_mall ON media_listings (mall_id, active);
+  `,
 ];
 
 export function openDb(path: string): Db {

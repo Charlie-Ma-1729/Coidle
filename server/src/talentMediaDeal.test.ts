@@ -62,7 +62,7 @@ describe("作品首發", () => {
     expect(svc.list(mall).deals[0]!.earned).toBe(mid.earned);
     clock.t += MEDIA_DAY_MS * 20;
     svc.tick();
-    expect(svc.list(mall).deals[0]).toMatchObject({ status: "listing", day: 10 });
+    expect(svc.list(mall).deals[0]).toMatchObject({ status: "done", day: 10 });
     expect(venture(a.service.sync(mall)).profit).toBe(svc.list(mall).deals[0]!.earned - fee);
   });
   it("同意後跳出簽售會事件；大型宣傳付活動費、加成更高；沒回應＝照常舉辦", async () => {
@@ -82,6 +82,39 @@ describe("作品首發", () => {
     expect(Object.values(a.service.nearby.active()).map((x) => x.kind)).toEqual(["media_signing_big"]);
     expect(nearbyEventMult("media_signing_big", "local", 1)).toBeCloseTo(0.94);
     expect(nearbyEventMult("media_signing", "local", 1)).toBeCloseTo(0.97);
+  });
+  it("首發後別人的商場可以上架：加成減半、分成遞減入帳、下架後不能再上、期滿結束", async () => {
+    const { a, uid, mall, cache } = await world();
+    const svc = a.service.media;
+    const id = svc.offer(mall, uid, "talent", 1, "record", mall);
+    svc.accept(mall, uid, id);
+    expect(() => svc.shelve(mall, uid, id)).toThrow(/上架期/);
+    const res = await a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "bob", password: "password123", displayName: "bob" } });
+    const cookie = `coidle_sid=${res.cookies.find((x) => x.name === "coidle_sid")!.value}`;
+    const bob = (await a.app.inject({ method: "GET", url: "/api/me", headers: { cookie } })).json().user.id as number;
+    const B = a.service.createMall(bob, "乙商場").mallId;
+    calm(a.service, B);
+    clock.t += MEDIA_DAY_MS * 10;
+    svc.tick();
+    expect(() => svc.shelve(B, bob, id)).toThrow(/沒有對應/);
+    const s = structuredClone(a.service.sync(B));
+    s.shops.push(makeShop(s, "vinyl", "唱片行", 5));
+    s.totalRevenue = Math.max(1, s.totalRevenue);
+    cache.set(B, s);
+    svc.shelve(B, bob, id);
+    expect(a.service.sync(B).modifiers.find((m) => m.kind === "demand" && m.tag === "media")).toMatchObject({ mult: 1.125 });
+    const before = svc.list(mall).deals[0]!.earned;
+    clock.t += MEDIA_DAY_MS * 3;
+    svc.tick();
+    expect(svc.list(mall).deals[0]!.earned).toBeGreaterThan(before);
+    expect(svc.list(B).shelf[0]).toMatchObject({ listed: true, daysLeft: 12 });
+    svc.unshelve(B, bob, id);
+    expect(a.service.sync(B).modifiers.filter((m) => m.kind === "demand" && m.tag === "media")).toHaveLength(0);
+    expect(() => svc.shelve(B, bob, id)).toThrow(/過了|上架過/);
+    clock.t += MEDIA_DAY_MS * 20;
+    svc.tick();
+    expect(svc.list(mall).deals[0]!.status).toBe("done");
+    expect(svc.list(B).shelf).toHaveLength(0);
   });
   it("婉拒與逾期不收費；沒有對應的店不能申請", async () => {
     const { a, uid, mall, cache } = await world();

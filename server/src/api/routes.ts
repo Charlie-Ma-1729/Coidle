@@ -1028,6 +1028,8 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const { mid, action } = req.params as { mid: string; action: string };
     if (action === "accept") service.media.accept(mallId, user.id, Number(mid));
     else if (action === "decline") service.media.decline(mallId, user.id, Number(mid));
+    else if (action === "list") service.media.shelve(mallId, user.id, Number(mid));
+    else if (action === "delist") service.media.unshelve(mallId, user.id, Number(mid));
     else throw new ServiceError(404, "沒有這個動作");
     return service.media.list(mallId);
   });

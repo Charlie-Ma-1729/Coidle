@@ -1614,6 +1614,23 @@ export class Repo {
   expireMediaDeals(now: number): void {
     this.db.prepare("UPDATE media_deals SET status = 'expired' WHERE status = 'open' AND expires_at <= ?").run(now);
   }
+  addMediaListing(dealId: number, mallId: number): void {
+    this.db.prepare("INSERT INTO media_listings (deal_id, mall_id) VALUES (?, ?)").run(dealId, mallId);
+  }
+  mediaListing(dealId: number, mallId: number): { active: number } | undefined {
+    return this.db.prepare("SELECT active FROM media_listings WHERE deal_id = ? AND mall_id = ?").get(dealId, mallId) as { active: number } | undefined;
+  }
+  /** 上架中的商場 */
+  mediaListingMalls(dealId: number): number[] {
+    return (this.db.prepare("SELECT mall_id FROM media_listings WHERE deal_id = ? AND active = 1 ORDER BY mall_id").all(dealId) as { mall_id: number }[]).map((r) => r.mall_id);
+  }
+  /** 這座商場目前上架中、還在上架期的作品 */
+  mediaListedDeals(mallId: number): MediaDealRow[] {
+    return this.db.prepare("SELECT d.* FROM media_deals d JOIN media_listings l ON l.deal_id = d.id WHERE l.mall_id = ? AND l.active = 1 AND d.status = 'listing' ORDER BY d.id").all(mallId) as unknown as MediaDealRow[];
+  }
+  removeMediaListing(dealId: number, mallId: number): void {
+    this.db.prepare("UPDATE media_listings SET active = 0 WHERE deal_id = ? AND mall_id = ?").run(dealId, mallId);
+  }
   // ── 自有品牌進駐（brand_entries）
   addBrandEntry(owner: number, vkey: string, brand: string, mallId: number, data: unknown, now: number, expiresAt: number): number {
     const r = this.db.prepare("INSERT INTO brand_entries (owner_mall, vkey, brand, mall_id, created_at, expires_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)").run(owner, vkey, brand, mallId, now, expiresAt, JSON.stringify(data));

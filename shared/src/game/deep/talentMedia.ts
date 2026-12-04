@@ -112,6 +112,23 @@ export interface MediaDealView {
   days: number;
   earned: number;
   expiresAt: number;
+  /** 上架期：上架中的商場數、已經過幾天 */
+  listedMalls: number;
+  listDay: number;
+}
+
+export interface MediaShelfItem {
+  id: number;
+  artist: string;
+  kind: MediaKind;
+  ownerName: string;
+  daysLeft: number;
+  boost: number;
+  /** 看的人的商場裡對應的店數 */
+  shops: number;
+  listed: boolean;
+  /** 上架過（下架後不能再上） */
+  used: boolean;
 }
 
 export interface MediaView {
@@ -119,6 +136,7 @@ export interface MediaView {
   works: (TalentWork & { vkey: string; kinds: MediaKind[]; fee: number })[];
   deals: MediaDealView[];
   targets: { mallId: number; name: string; shops: Record<string, number> }[];
+  shelf: MediaShelfItem[];
 }
 
 /** 簽售會的做法（沒回應＝照常舉辦） */

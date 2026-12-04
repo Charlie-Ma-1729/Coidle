@@ -200,6 +200,7 @@ import { NearbyEventService } from "../world/nearbyEvents";
 import { GroupDealService } from "../world/groupDeals";
 import { BrandEntryService, type BrandEntryHost } from "../world/brandEntry";
 import { MediaService } from "../world/media";
+import { hash32 } from "../sim/rng";
 import { IpoService } from "../world/ipo";
 import { HoldingService } from "../world/holding";
 import type { CorpHost } from "../world/book";
@@ -657,8 +658,17 @@ export class MallService {
       },
     };
     this.brandEntries = new BrandEntryService(repo, now, entryHost);
-    this.media = new MediaService(repo, now, entryHost, (id, defId) => {
-      this.nearby.hold(`m:${id}`, this.mallNameOf(id), { defId });
+    this.media = new MediaService(repo, now, entryHost, {
+      rivals: (id, defId) => {
+        this.nearby.hold(`m:${id}`, this.mallNameOf(id), { defId });
+      },
+      related: (a, b) => this.related(a, b),
+      // NPC 商場：主力業態對得上的上架（2 間），大型的另有四分之一會進貨（1 間）
+      npcShelf: (dealId, cats) =>
+        this.world.npc.entries(this.now()).flatMap((e) => {
+          if (cats.includes(e.topCategory)) return [2];
+          return e.level >= 6 && hash32(dealId, [...e.key].reduce((a, c) => hash32(a, c.charCodeAt(0)), 0)) % 4 === 0 ? [1] : [];
+        }),
     });
     this.deals = new GroupDealService(
       repo,
