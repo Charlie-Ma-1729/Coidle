@@ -2,6 +2,8 @@ import { useState } from "preact/hooks";
 import {
   CLASS_OPEN_COST,
   CLASS_SEATS,
+  timeInfo,
+  dayWeather,
   GROUP_FEE,
   GROUP_HOLDING,
   GROUP_MIN_LEVEL,
@@ -32,6 +34,8 @@ import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { leaveMall, run, state } from "../store";
 import { VenturePanel } from "./VenturePanel";
+import { BrandEntryCard } from "../components/BrandEntryCard";
+import { StaffingStageView } from "./deep/StaffingStageView";
 
 /** 集團：設立、命名、開辦事業；第一個事業是人力派遣・教育 */
 export function Group() {
@@ -151,6 +155,21 @@ export function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
           </div>
         </Card>
       )}
+      <Card title="🏫 補習班與派遣事務所">
+        <StaffingStageView
+          input={{
+            minute: timeInfo(s.tick).hour * 60 + timeInfo(s.tick).minute,
+            rain: ["rain", "storm"].includes(dayWeather(day).kind),
+            classes: v.classes,
+            fill: v.classes > 0 ? Math.min(1, (last?.students ?? 0) / (v.classes * CLASS_SEATS)) : 0,
+            workers: v.workers,
+            placed: v.workers > 0 ? Math.min(1, (last?.placed ?? 0) / v.workers) : 0,
+            entry: (v.entry?.stores ?? []).map((x) => (x.net ?? 0) >= 0),
+          }}
+        />
+        <p class="small dim">一扇亮窗＝一班（9–21 點上課，學生多寡跟著昨天人數）；巴士接走派出去的人；左邊是進駐商場的補習班與研修中心。</p>
+      </Card>
+      <BrandEntryCard venture="staffing" />
       <Card title="🧑‍🏫 人力派遣・教育" right={<Chip tone={month30 >= 0 ? "green" : "red"}>近 {v.hist.length} 天 {money(month30)}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
