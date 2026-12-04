@@ -236,7 +236,7 @@ export class MediaService {
 
   /** 把這座商場的藝人加成重寫成現在該有的樣子（同一業態只留最高的一檔） */
   private syncMall(mallId: number): void {
-    const want = new Map<string, number>();
+    const want = new Map<string, { mult: number; poster: "gold" | "small"; queue?: SigningStyle }>();
     for (const row of this.repo.mediaDealsByStatus("live")) {
       if (row.mall_id !== mallId) continue;
       const d = JSON.parse(row.data) as Data;
@@ -244,22 +244,32 @@ export class MediaService {
       const heat = debutHeat(d.kind, i);
       if (heat <= 0) continue;
       const mult = mediaBoost(d.kind, heat * SIGNING_BOOST[d.style ?? "normal"], false);
-      for (const c of MEDIA_KINDS[d.kind].categories) want.set(c, Math.max(want.get(c) ?? 1, mult));
+      // 首發第一天店門口有簽售隊伍
+      for (const c of MEDIA_KINDS[d.kind].categories) want.set(c, { mult: Math.max(want.get(c)?.mult ?? 1, mult), poster: "gold", ...(i === 0 ? { queue: d.style ?? "normal" } : {}) });
     }
     for (const row of this.repo.mediaListedDeals(mallId)) {
       const d = JSON.parse(row.data) as Data;
       const heat = listHeat(Math.floor((this.now() - d.listStart!) / MEDIA_DAY_MS));
       if (heat <= 0) continue;
       const mult = mediaBoost(d.kind, heat, true);
-      for (const c of MEDIA_KINDS[d.kind].categories) want.set(c, Math.max(want.get(c) ?? 1, mult));
+      for (const c of MEDIA_KINDS[d.kind].categories) {
+        const cur = want.get(c);
+        want.set(c, cur ? { ...cur, mult: Math.max(cur.mult, mult) } : { mult, poster: "small" });
+      }
     }
     const s = this.host.peek(mallId);
     const have = s.modifiers.filter((m) => m.kind === "demand" && m.tag === "media" && m.endTick > s.tick);
-    const same = have.length === want.size && have.every((m) => m.kind === "demand" && want.get(m.category) === m.mult && m.endTick - s.tick > TICKS_PER_DAY / 2);
+    const same =
+      have.length === want.size &&
+      have.every((m) => {
+        if (m.kind !== "demand") return false;
+        const w = want.get(m.category);
+        return !!w && w.mult === m.mult && w.poster === m.poster && w.queue === m.queue && m.endTick - s.tick > TICKS_PER_DAY / 2;
+      });
     if (same) return;
     this.host.mutate(mallId, (m) => {
       m.modifiers = m.modifiers.filter((x) => !(x.kind === "demand" && x.tag === "media"));
-      for (const [category, mult] of want) m.modifiers.push({ kind: "demand", category: category as never, mult, endTick: m.tick + TICKS_PER_DAY, tag: "media" });
+      for (const [category, w] of want) m.modifiers.push({ kind: "demand", category: category as never, ...w, endTick: m.tick + TICKS_PER_DAY, tag: "media" });
     });
   }
 

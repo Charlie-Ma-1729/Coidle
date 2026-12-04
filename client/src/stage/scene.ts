@@ -81,6 +81,8 @@ export class StageScene {
   private app!: Application;
   private world = new Container();
   private labels = new Container();
+  /** 藝人新作的海報、簽售桌與隊伍（每 tick 重畫） */
+  private mediaGfx = new Graphics();
   private bg = new Sprite();
   private baseLayer = new Container();
   private peopleLayer = new Container();
@@ -187,7 +189,7 @@ export class StageScene {
     app.canvas.style.display = "block";
 
     this.peopleLayer.sortableChildren = true;
-    this.world.addChild(this.bg, this.baseLayer, this.peopleLayer, this.frontLayer, this.overlayLayer, this.night, this.lightLayer, this.fx.layer, this.selectSprite, this.markerLayer, this.fx.flashLayer);
+    this.world.addChild(this.bg, this.baseLayer, this.peopleLayer, this.frontLayer, this.overlayLayer, this.mediaGfx, this.night, this.lightLayer, this.fx.layer, this.selectSprite, this.markerLayer, this.fx.flashLayer);
     this.selectSprite.texture = getSelectTexture();
     this.selectSprite.visible = false;
     this.selectSprite.tint = 0xffe29a;
@@ -823,11 +825,48 @@ export class StageScene {
     this.crowd.update(Math.min(dt, 0.1) * this.flow, this.shops, minute, open, close, weekend);
     this.tickBackground(Math.min(dt, 0.1));
     this.syncAgents(this.crowd.agents);
+    this.drawMedia();
 
     for (const s of this.staffSprites) s.s.y = s.baseY + (Math.sin(this.animTime * 2 + s.phase) > 0.6 ? -1 : 0);
     for (const m of this.markerSprites) m.s.y = m.baseY + Math.round(Math.sin(this.time * 4 + m.phase) * 1.5);
     if (this.selectSprite.visible) this.selectSprite.alpha = 0.55 + 0.35 * Math.sin(this.time * 5);
     if (Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) this.updateNight();
+  }
+
+  private drawMedia(): void {
+    const g = this.mediaGfx;
+    g.clear();
+    for (const room of this.plan?.rooms ?? []) {
+      const shop = this.shops.get(room.slot);
+      if (!shop?.poster || room.dead) continue;
+      const left = room.x * TILE;
+      const w = room.w * TILE;
+      const top = room.y * TILE;
+      const gold = shop.poster === "gold";
+      const pw = gold ? 14 : 9;
+      const ph = gold ? 19 : 12;
+      const px = left + w - pw - 4;
+      const py = top + 20;
+      g.rect(px, py, pw, ph).fill(gold ? 0xff4f8b : 0x4fd8ff);
+      g.rect(px, py, pw, ph).stroke({ width: gold ? 2 : 1, color: gold ? 0xffd45a : 0xffffff });
+      g.circle(px + pw / 2, py + ph * 0.38, pw * 0.2).fill(0x1a1230);
+      g.rect(px + pw * 0.2, py + ph * 0.58, pw * 0.6, ph * 0.34).fill(0x1a1230);
+      if (gold && Math.floor(this.time * 3) % 2 === 0) g.rect(px - 3, py - 3, 3, 3).fill(0xffffff);
+      if (!shop.queue || shop.state !== "open") continue;
+      const by = top + room.h * TILE - 4;
+      // 簽售桌（藝人坐在後面）
+      g.circle(left + 12, by - 12, 4).fill(0xffd0b0);
+      g.rect(left + 5, by - 8, 14, 8).fill(0xffd45a);
+      const n = shop.queue === "big" ? 12 : shop.queue === "ticket" ? 5 : 8;
+      for (let i = 0; i < n; i++) {
+        // 整理券＝整齊短隊；其他會擠、會晃
+        const jitter = shop.queue === "ticket" ? 0 : Math.round(Math.sin(this.animTime * 3 + i * 1.7) * 1.5);
+        const x = left + 24 + (i % 8) * 7;
+        const y = by - 2 + Math.floor(i / 8) * 8 + jitter;
+        g.rect(x, y - 7, 5, 7).fill([0x8ad0ff, 0xff9ac0, 0xa8e88a, 0xffc857][i % 4]!);
+        g.circle(x + 2.5, y - 10, 2.5).fill(0xffd0b0);
+      }
+    }
   }
 
   private floorHasProblems(): boolean {

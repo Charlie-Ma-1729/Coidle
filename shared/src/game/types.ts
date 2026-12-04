@@ -266,7 +266,7 @@ export type Modifier =
   | { kind: "weather"; weather: WeatherKind; temp: number; endTick: number }
   | { kind: "traffic"; persona: PersonaId | "all"; mult: number; endTick: number }
   | { kind: "supply"; mult: number; endTick: number }
-  | { kind: "demand"; category: CategoryId; mult: number; endTick: number; tag?: "media" };
+  | { kind: "demand"; category: CategoryId; mult: number; endTick: number; tag?: "media"; poster?: "gold" | "small"; queue?: "normal" | "big" | "ticket" };
 
 export interface PendingChoice {
   uid: string;

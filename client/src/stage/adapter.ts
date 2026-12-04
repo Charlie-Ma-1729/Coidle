@@ -57,7 +57,9 @@ export function colorOfCategory(id: string): number {
 function toStageShop(s: PublicMallState, shop: Shop, flags: Set<ShopFlag>): StageShop {
   const cat = CATEGORY_BY_ID[shop.category];
   const closed = shop.closedUntilTick > s.tick;
+  const media = s.modifiers?.find((m) => m.kind === "demand" && m.tag === "media" && m.category === shop.category && m.endTick > s.tick);
   return {
+    ...(media?.kind === "demand" && media.poster ? { poster: media.poster, ...(media.queue ? { queue: media.queue } : {}) } : {}),
     id: shop.id,
     slot: shop.slot,
     // 事業的自有品牌進駐店：金色招牌＋菱形記號

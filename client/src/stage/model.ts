@@ -26,6 +26,10 @@ export interface StageShop {
   color: number;
   /** 自家集團的自有品牌店（店名用金色） */
   chain?: boolean;
+  /** 藝人新作：gold＝首發店、small＝上架店 */
+  poster?: "gold" | "small";
+  /** 首發當天的簽售隊伍 */
+  queue?: "normal" | "big" | "ticket";
   level: number;
   mode: "direct" | "lease";
   state: LotState;
