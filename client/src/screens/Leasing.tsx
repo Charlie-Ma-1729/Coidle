@@ -49,7 +49,7 @@ function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
           {categoryIcon(c.category)} {c.brand}
         </b>
         <span>
-          {c.span && c.span > 1 && <Chip tone="cyan">{c.span} 格大店</Chip>} <Chip tone="dim">{cat?.name}</Chip>
+          <Chip tone={c.span && c.span > 1 ? "cyan" : "dim"}>{c.span && c.span > 1 ? `${c.span} 格大店` : "1 格小店"}</Chip> <Chip tone="dim">{cat?.name}</Chip>
         </span>
       </div>
       {c.blurb && <p class="small dim">{c.blurb}</p>}
@@ -116,7 +116,10 @@ function TenantRow({ s, shop }: { s: PublicMallState; shop: Shop }) {
         <b>
           {categoryIcon(shop.category)} {t.brand}
         </b>
-        <Chip tone={t.satisfaction >= 60 ? "green" : t.satisfaction >= 35 ? "amber" : "red"}>{fitting ? "裝修中" : `滿意度 ${Math.round(t.satisfaction)}`}</Chip>
+        <span>
+          <Chip tone={shop.span && shop.span > 1 ? "cyan" : "dim"}>{shop.span && shop.span > 1 ? `${shop.span} 格大店` : "1 格小店"}</Chip>{" "}
+          <Chip tone={t.satisfaction >= 60 ? "green" : t.satisfaction >= 35 ? "amber" : "red"}>{fitting ? "裝修中" : `滿意度 ${Math.round(t.satisfaction)}`}</Chip>
+        </span>
       </div>
       <Meter label="租戶滿意度" value={t.satisfaction} hint={t.lowDays > 0 ? `⚠️ 連續 ${t.lowDays} 天過低` : `${Math.round(t.satisfaction)}`} tone={t.satisfaction >= 60 ? "green" : t.satisfaction >= 35 ? "amber" : "red"} />
       <p class="small dim">

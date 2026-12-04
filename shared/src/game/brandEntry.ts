@@ -3,7 +3,7 @@
 import { CATEGORY_BY_ID, freshnessUpkeepPerDay } from "./data";
 import { FACILITY_BY_KIND } from "./facilities";
 import { FACILITY_RENT_RATIO } from "./facilityOps";
-import { LEASE_TERMS, TENANT_BOOST, marketRent } from "./lease";
+import { LEASE_TERMS, TENANT_BOOST, entryMarketRent } from "./lease";
 
 /** 總開關：關閉時不能申請、不顯示議價桌 */
 export const BRAND_ENTRY = {
@@ -85,7 +85,7 @@ export const entryQuality = (q: number): number => Math.round(Math.min(0.95, Mat
 /** 行情：招商公式去掉亂數（知名度越高越會殺價） */
 export function entryQuote(cat: string, fame: number): { rent: number; commission: number } {
   const f = Math.min(100, Math.max(0, fame));
-  return { rent: Math.max(1000, Math.round((marketRent(cat) * (1.15 - 0.35 * (f / 100))) / 100) * 100), commission: ENTRY.commission };
+  return { rent: Math.max(1000, Math.round((entryMarketRent(cat) * (1.15 - 0.35 * (f / 100))) / 100) * 100), commission: ENTRY.commission };
 }
 
 export function entryBand(quote: { rent: number; commission: number }): { rent: [number, number]; commission: [number, number] } {

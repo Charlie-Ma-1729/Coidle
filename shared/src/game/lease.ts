@@ -111,6 +111,21 @@ const AVG_COMMISSION = 0.11;
  * 2026-12-04：每個業態自營都要比招商高一點點（約一成）。
  */
 export const LEASE_CASH_TARGET = 0.9;
+/** 用 11% 抽成算出來的固定租金不到招商收入的 LEASE_LOW_RENT_SHARE（3C、相機、遊戲、超市、便利商店），就降抽成、讓固定租金占 LEASE_MIN_RENT_SHARE；其他業態照原算法 */
+export const LEASE_LOW_RENT_SHARE = 0.15;
+export const LEASE_MIN_RENT_SHARE = 0.35;
+
+/** 招商收入的目標金額與這個業態的平均抽成 */
+function leaseSplit(category: string): { target: number; commission: number; tenantRev: number } {
+  const tenantRev = baselineRevenue(category) * tenantRevRatio(category);
+  const target = Math.max(0, Math.min(LEASE_CASH_TARGET * directDailyEstimate(category), LEASE_BURDEN_OK * tenantRev));
+  const room = tenantRev > 0 ? Math.floor((target * (1 - LEASE_MIN_RENT_SHARE) * 100) / tenantRev) / 100 : 0;
+  const low = target - AVG_COMMISSION * tenantRev < LEASE_LOW_RENT_SHARE * target;
+  return { target, commission: low ? Math.min(AVG_COMMISSION, Math.max(0.01, room)) : AVG_COMMISSION, tenantRev };
+}
+
+/** 這個業態的行情平均抽成（多數是 11%，薄利高單價業態較低） */
+export const leaseCommission = (category: string): number => leaseSplit(category).commission;
 
 /** 品牌帶客：營運中的招商品牌依知名度替「整座商場」拉客——全部客群的到客量一起上升（自營店、租戶店都受惠）。合計上限 cap */
 export const TENANT_PULL = { per: 0.07, cap: 0.35 } as const;
@@ -130,17 +145,25 @@ export function tenantTrafficMult(tenants: { fame: number; satisfaction: number;
 export const TENANT_BOOST = { draw: 1.3, capacity: 1.6 } as const;
 
 /**
- * 行情租金：讓「租金＋平均抽成」約等於自營日利潤估算的 LEASE_CASH_TARGET 倍，
- * 但租戶的總負擔不超過營收的 LEASE_BURDEN_OK（不然租戶沒利潤、會撤櫃）。
+ * 行情租金：讓「租金＋行情抽成」約等於自營日利潤估算的 LEASE_CASH_TARGET 倍，
+ * 且租戶的總負擔不超過營收的 LEASE_BURDEN_OK（不然租戶沒利潤、會撤櫃）。
  */
 export function marketRent(category: string): number {
+  if (!CATEGORY_BY_ID[category] || baselineRevenue(category) <= 0) return 0;
+  const { target, commission, tenantRev } = leaseSplit(category);
+  return Math.max(1000, Math.round((target - commission * tenantRev) / 100) * 100);
+}
+
+/** 事業品牌進駐的行情租金：沿用原本的算法（固定抽 11%、用基準營收估自營）。招商租戶的 marketRent 改低於自營後，進駐店的收支是照這個調的，不能跟著動。 */
+export function entryMarketRent(category: string): number {
   const rev = baselineRevenue(category);
-  if (!CATEGORY_BY_ID[category] || rev <= 0) return 0;
+  const c = CATEGORY_BY_ID[category];
+  if (!c || rev <= 0) return 0;
   const tenantRev = rev * tenantRevRatio(category);
   const commissionPart = AVG_COMMISSION * tenantRev;
-  const byTarget = LEASE_CASH_TARGET * directDailyEstimate(category) - commissionPart;
-  const byBurden = LEASE_BURDEN_OK * tenantRev - commissionPart;
-  return Math.max(1000, Math.round(Math.min(byTarget, byBurden) / 100) * 100);
+  const direct = rev * (1 - c.costRatio) - c.wage - freshnessUpkeepPerDay(1);
+  const rent = Math.max(1000, Math.min(1.3 * direct - commissionPart, LEASE_BURDEN_OK * tenantRev - commissionPart));
+  return Math.max(1000, Math.round((rent * 0.6) / 100) * 100);
 }
 
 /** 各業態自營一級店實測營收 ÷ 基準營收（`server/src/bots/directrevsweep.ts`，條件同 TENANT_REV_RATIO；超市、便利商店調毛利前量的，營收不受成本比例影響）。「比一比」估算與行情租金都用它。沒量過的當 1。 */
@@ -175,8 +198,9 @@ export function leaseDailyEstimate(category: string, rent: number, commission: n
 /** 品牌開價的上限：估算的招商收入不超過自營估算的幾成（知名度低、亂數高的開價也一樣） */
 export const LEASE_OFFER_CAP = 0.97;
 
-/** 把開價壓到上限內：先降租金（最低 ¥1,000），還超過再降抽成。還價（counter）是玩家自己談的，不受此限。 */
+/** 品牌開價：抽成先按業態行情縮放，再壓到上限內（先降租金，最低 ¥1,000，還超過再降抽成）。還價（counter）是玩家自己談的，不受此限。 */
 export function capLeaseOffer(category: string, rent: number, commission: number, span?: Span): { rent: number; commission: number } {
+  commission = Math.max(0.01, Math.round((commission * leaseCommission(category) * 100) / AVG_COMMISSION) / 100);
   const cap = LEASE_OFFER_CAP * directDailyEstimate(category, span);
   const over = leaseDailyEstimate(category, rent, commission, span) - cap;
   if (over <= 0) return { rent, commission };

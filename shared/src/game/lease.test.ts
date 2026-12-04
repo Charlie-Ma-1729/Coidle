@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { CATEGORIES } from "./data";
-import { LEASE_BURDEN_OK, capLeaseOffer, directDailyEstimate, leaseDailyEstimate, marketRent, TENANT_PULL, tenantTrafficMult } from "./lease";
+import { LEASE_BURDEN_OK, capLeaseOffer, leaseCommission, directDailyEstimate, leaseDailyEstimate, marketRent, TENANT_PULL, tenantTrafficMult } from "./lease";
 
 // 2026-12 定案：整體（現金＋品牌帶客紅利）自營只比招商多 10–15%。
 // 現金部分自營一律較高；租戶總負擔不超過營收的 LEASE_BURDEN_OK，租戶才有利潤。
 describe("lease vs direct economics", () => {
-  const typical = (id: string) => leaseDailyEstimate(id, marketRent(id), 0.11);
+  const typical = (id: string) => leaseDailyEstimate(id, marketRent(id), leaseCommission(id));
   it("leasing cash stays within 20%–140% of the direct estimate in every category", () => {
     for (const c of CATEGORIES.filter((x) => !x.facility)) {
       const d = directDailyEstimate(c.id);
@@ -19,6 +19,12 @@ describe("lease vs direct economics", () => {
       expect(typical(c.id), c.id).toBeLessThan(d);
       const o = capLeaseOffer(c.id, Math.round(marketRent(c.id) * 1.265), 0.14);
       expect(leaseDailyEstimate(c.id, o.rent, o.commission), c.id).toBeLessThan(d);
+    }
+  });
+  it("fixed rent stays a real share of lease income (no ¥1,000 rents)", () => {
+    for (const c of CATEGORIES.filter((x) => !x.facility)) {
+      expect(marketRent(c.id) / typical(c.id), c.id).toBeGreaterThanOrEqual(0.15);
+      expect(marketRent(c.id), c.id).toBeGreaterThan(5000);
     }
   });
   it("brand pull lifts mall traffic: stronger for famous, satisfied, big-shop brands, and capped", () => {
