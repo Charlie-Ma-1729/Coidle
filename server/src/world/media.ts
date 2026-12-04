@@ -1,8 +1,10 @@
 // 藝人作品首發（docs/talent-media.md）：事業提申請 → 商場主同意（付宣傳費）→ 首發期每天發分成、店的需求加成。
 // 握手在 media_deals 表。owner＝持有藝人事業的那一份商場狀態。「一遊戲日」用伺服器時間算。
-import { MEDIA_KINDS, TALENT_MEDIA, TICKS_PER_DAY, debutHeat, debutRoyalty, entryKindOf, mediaBoost, mediaFee, mediaKindsOfJob, talentOf, ventureRevMult, type GState, type MallState, type MediaDealView, type MediaKind, type MediaStatus, type MediaView, type TalentWork } from "@coidle/shared";
+import { MEDIA_KINDS, SIGNING_BOOST, SIGNING_EVENT, type SigningStyle, TALENT_MEDIA, TICKS_PER_DAY, debutHeat, debutRoyalty, entryKindOf, mediaBoost, mediaFee, mediaKindsOfJob, talentOf, ventureRevMult, type GState, type MallState, type MediaDealView, type MediaKind, type MediaStatus, type MediaView, type TalentWork } from "@coidle/shared";
 import type { MediaDealRow, Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
+import { spawnEvent } from "../sim/events";
+import { createRng, hash32 } from "../sim/rng";
 import { credit, walletOf } from "../sim/wallet";
 import type { BrandEntryHost } from "./brandEntry";
 import { REAL_MS_PER_TICK } from "./nearbyEvents";
@@ -18,6 +20,8 @@ interface Data {
   paid: number;
   /** 累計分成 */
   earned: number;
+  /** 簽售會的做法；還沒決定＝undefined */
+  style?: SigningStyle;
 }
 
 export class MediaService {
@@ -25,6 +29,8 @@ export class MediaService {
     private readonly repo: Repo,
     private readonly now: () => number,
     private readonly host: BrandEntryHost,
+    /** 簽售會影響附近的商場 */
+    private readonly rivals: (mallId: number, defId: string) => void,
   ) {}
 
   private assertOpen(): void {
@@ -99,6 +105,10 @@ export class MediaService {
       t.works = (t.works ?? []).filter((w) => w.id !== row.work_id);
     });
     this.repo.setMediaDeal(id, "live", { ...data, work, start: this.now() });
+    this.host.mutate(row.mall_id, (m) => {
+      delete m.world.mediaStyle;
+      spawnEvent(m, SIGNING_EVENT, createRng(hash32(m.seed ^ 0x51c7, m.tick)));
+    });
     this.syncMall(row.mall_id);
   }
 
@@ -116,7 +126,8 @@ export class MediaService {
     for (const row of this.repo.mediaDealsByStatus("live")) {
       try {
         malls.add(row.mall_id);
-        this.settle(row);
+        this.signing(row);
+        this.settle(this.repo.mediaDealById(row.id)!);
       } catch (e) {
         console.error("media settle failed", e);
       }
@@ -128,6 +139,17 @@ export class MediaService {
         console.error("media boost sync failed", e);
       }
     }
+  }
+
+  /** 商場決定好簽售會怎麼辦之後（含逾時預設），記下做法並影響附近對手 */
+  private signing(row: MediaDealRow): void {
+    const data = JSON.parse(row.data) as Data;
+    if (data.style) return;
+    const s = this.host.peek(row.mall_id);
+    if (s.pending.some((p) => p.defId === SIGNING_EVENT.id)) return;
+    const style = (s.world.mediaStyle ?? "normal") as SigningStyle;
+    this.repo.setMediaDeal(row.id, row.status, { ...data, style });
+    if (style !== "ticket") this.rivals(row.mall_id, style === "big" ? "media_signing_big" : "media_signing");
   }
 
   private settle(row: MediaDealRow): void {
@@ -153,7 +175,7 @@ export class MediaService {
       const i = Math.floor((this.now() - d.start!) / MEDIA_DAY_MS);
       const heat = debutHeat(d.kind, i);
       if (heat <= 0) continue;
-      const mult = mediaBoost(d.kind, heat, false);
+      const mult = mediaBoost(d.kind, heat * SIGNING_BOOST[d.style ?? "normal"], false);
       for (const c of MEDIA_KINDS[d.kind].categories) want.set(c, Math.max(want.get(c) ?? 1, mult));
     }
     const s = this.host.peek(mallId);

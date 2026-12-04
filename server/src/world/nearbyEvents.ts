@@ -1,4 +1,4 @@
-import { NEARBY_EVENT, PROMO_BY_ID, publicKey, SITE_DIST, TICKS_PER_DAY, type MallState } from "@coidle/shared";
+import { NEARBY_EVENT, nearbyDef, publicKey, SITE_DIST, TICKS_PER_DAY, type MallState } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { distanceOfKeys } from "./siteDist";
 import type { WorldService } from "./world";
@@ -52,7 +52,7 @@ export class NearbyEventService {
   active(at = this.now()): Record<string, Active> {
     const all = this.load();
     const out: Record<string, Active> = {};
-    for (const [k, v] of Object.entries(all)) if (v.until > at && v.kind in PROMO_BY_ID) out[k] = v;
+    for (const [k, v] of Object.entries(all)) if (v.until > at && nearbyDef(v.kind)) out[k] = v;
     return out;
   }
 
@@ -64,7 +64,7 @@ export class NearbyEventService {
 
   /** 這座商場（內部代號）辦起一場行銷活動。回傳寄給幾座真人商場。 */
   hold(sourceKey: string, sourceName: string, promo: HeldPromo): number {
-    const def = PROMO_BY_ID[promo.defId];
+    const def = nearbyDef(promo.defId);
     if (!def) return 0;
     const t = this.now();
     const ticks = Math.max(1, Math.round(promo.ticks ?? def.durationTicks));

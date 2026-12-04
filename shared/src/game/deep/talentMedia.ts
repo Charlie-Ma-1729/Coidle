@@ -1,6 +1,9 @@
 // 藝人作品 × 商場店鋪（docs/talent-media.md）：首發（一間、要商場主同意、辦活動）→ 上架（任何商場）。純規則與資料。
 
 /** 總開關：關閉時不產生作品、不能首發或上架 */
+import type { EventDef } from "../types";
+import { EVENT_BY_ID, TICKS_PER_DAY } from "../data";
+
 export const TALENT_MEDIA = {
   enabled: false,
   /** 作品沒首發保留幾遊戲日、最多留幾件 */
@@ -117,3 +120,30 @@ export interface MediaView {
   deals: MediaDealView[];
   targets: { mallId: number; name: string; shops: Record<string, number> }[];
 }
+
+/** 簽售會的做法（沒回應＝照常舉辦） */
+export type SigningStyle = "normal" | "big" | "ticket";
+export const SIGNING_BOOST: Record<SigningStyle, number> = { normal: 1, big: 1.5, ticket: 0.5 };
+/** 排隊客訴的機率（整理券不會有） */
+export const SIGNING_COMPLAINT = 0.3;
+
+export const SIGNING_EVENT: EventDef = {
+  id: "media_signing",
+  category: "festival",
+  title: "簽售會／發售紀念活動",
+  text: "首發的藝人要到場了。要怎麼辦這場活動？大型宣傳與照常舉辦都會從附近的商場拉走一些客人。",
+  weight: 0,
+  cooldownTicks: 0,
+  effects: [],
+  choice: {
+    deadlineTicks: TICKS_PER_DAY / 4,
+    defaultOption: "normal",
+    options: [
+      { id: "normal", label: "照常舉辦（附近對手來客 −3%）", effects: [] },
+      { id: "big", label: `大型宣傳（花 ¥${TALENT_MEDIA.eventCost.toLocaleString("en-US")}，加成更高、對手 −6%）`, effects: [{ t: "funds", amount: -TALENT_MEDIA.eventCost }, { t: "traffic", persona: "all", mult: 1.04, ticks: TICKS_PER_DAY }] },
+      { id: "ticket", label: "限量整理券（加成減半、不影響對手、沒有客訴）", effects: [] },
+    ],
+  },
+};
+// 只由系統發出的事件（不進 EVENTS，不會被隨機抽到）
+EVENT_BY_ID[SIGNING_EVENT.id] = SIGNING_EVENT;

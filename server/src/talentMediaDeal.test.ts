@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { STARTER_QUESTS, TALENT_MEDIA, WORLD_EPOCH_MS, type GState, type MallState } from "@coidle/shared";
+import { STARTER_QUESTS, TALENT_MEDIA, WORLD_EPOCH_MS, nearbyEventMult, type GState, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
+import { resolveChoice } from "./sim/events";
+import { createRng } from "./sim/rng";
 import { MEDIA_DAY_MS } from "./world/media";
 import { makeShop } from "./sim/state";
 
@@ -62,6 +64,24 @@ describe("作品首發", () => {
     svc.tick();
     expect(svc.list(mall).deals[0]).toMatchObject({ status: "listing", day: 10 });
     expect(venture(a.service.sync(mall)).profit).toBe(svc.list(mall).deals[0]!.earned - fee);
+  });
+  it("同意後跳出簽售會事件；大型宣傳付活動費、加成更高；沒回應＝照常舉辦", async () => {
+    const { a, uid, mall, cache } = await world();
+    const svc = a.service.media;
+    svc.accept(mall, uid, svc.offer(mall, uid, "talent", 1, "record", mall));
+    const s = structuredClone(a.service.sync(mall));
+    const p = s.pending.find((x) => x.defId === "media_signing")!;
+    expect(p).toBeTruthy();
+    svc.tick();
+    const funds = s.funds;
+    resolveChoice(s, p.uid, "big", createRng(1));
+    expect(s.funds).toBe(funds - TALENT_MEDIA.eventCost);
+    cache.set(mall, s);
+    svc.tick();
+    expect(a.service.sync(mall).modifiers.find((m) => m.kind === "demand" && m.tag === "media")).toMatchObject({ mult: 1.375 });
+    expect(Object.values(a.service.nearby.active()).map((x) => x.kind)).toEqual(["media_signing_big"]);
+    expect(nearbyEventMult("media_signing_big", "local", 1)).toBeCloseTo(0.94);
+    expect(nearbyEventMult("media_signing", "local", 1)).toBeCloseTo(0.97);
   });
   it("婉拒與逾期不收費；沒有對應的店不能申請", async () => {
     const { a, uid, mall, cache } = await world();

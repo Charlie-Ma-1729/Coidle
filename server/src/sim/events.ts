@@ -1,4 +1,4 @@
-import { EVENTS, EVENT_BY_ID, FAMILY_ORDER, PERSONA_BY_ID, familyShopCount, techFx, weatherAllows, weatherNeedOf, type EffectSpec, type EventDef, type MallState, type PersonaId } from "@coidle/shared";
+import { EVENTS, EVENT_BY_ID, SIGNING_COMPLAINT, FAMILY_ORDER, PERSONA_BY_ID, familyShopCount, techFx, weatherAllows, weatherNeedOf, type EffectSpec, type EventDef, type MallState, type PersonaId } from "@coidle/shared";
 import type { Rng } from "./rng";
 import { applyLegalRisk } from "./legal";
 import { noteClosure } from "./finance";
@@ -203,6 +203,13 @@ export function resolveChoice(s: MallState, uid: string, optionId: string | null
   // 處理完這個事件，就解除它造成的暫停
   s.clock.holds.events = s.clock.holds.events.filter((u) => u !== uid);
   applyEffects(s, option.effects, rng);
+  if (pending.defId === "media_signing") {
+    s.world.mediaStyle = option.id;
+    if (option.id !== "ticket" && rng.chance(SIGNING_COMPLAINT)) {
+      applyEffects(s, [{ t: "index", which: "localRep", amount: -1 }], rng);
+      addLog(s, "event", "簽售會排隊排到走道上，有客人抱怨（口碑小幅下降）。");
+    }
+  }
   addLog(s, "event", byDefault ? `【${def.title}】沒人回應，採預設處理：${option.label}` : `【${def.title}】已處理：${option.label}`);
   return true;
 }

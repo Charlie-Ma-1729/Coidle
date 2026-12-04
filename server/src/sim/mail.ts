@@ -1,4 +1,4 @@
-import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
@@ -111,7 +111,7 @@ export function applyMail(s: MallState, mail: Mail): void {
     // 附近的商場辦活動：依距離係數吸走一小部分客人（暫時的）；影響期間不疊加
     case "nearby_event": {
       const defId = str(p.defId, 20);
-      const def = Object.hasOwn(PROMO_BY_ID, defId) ? PROMO_BY_ID[defId] : undefined;
+      const def = nearbyDef(defId);
       if (!def) break;
       if ((s.world.nearbyUntil ?? 0) > s.tick) break;
       const c = num(p.c, 0, 1);

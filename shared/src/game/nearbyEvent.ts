@@ -1,3 +1,4 @@
+import { TICKS_PER_DAY } from "./data";
 import { PERSONA_IDS } from "./data";
 import { PROMO_BY_ID } from "./promotions";
 import type { PersonaId } from "./types";
@@ -18,14 +19,21 @@ export const NEARBY_EVENT = {
   minCoef: 0.2,
 };
 
+/** 不在行銷活動清單裡、但一樣會吸走附近客人的活動（藝人簽售會）；cut＝同站時最多少幾成 */
+export const NEARBY_EXTRA: Record<string, { id: string; name: string; icon: string; traffic: Partial<Record<PersonaId | "all", number>>; durationTicks: number; cut: number }> = {
+  media_signing: { id: "media_signing", name: "簽售會", icon: "✍️", traffic: { all: 1.6 }, durationTicks: TICKS_PER_DAY, cut: 0.03 },
+  media_signing_big: { id: "media_signing_big", name: "大型簽售會", icon: "✍️", traffic: { all: 1.6 }, durationTicks: TICKS_PER_DAY, cut: 0.06 },
+};
+export const nearbyDef = (id: string) => (Object.hasOwn(PROMO_BY_ID, id) ? PROMO_BY_ID[id] : Object.hasOwn(NEARBY_EXTRA, id) ? NEARBY_EXTRA[id] : undefined);
+
 /** 對手辦這個活動時，某客群的客流倍率（c＝距離係數 0–1；factor＝對方的疲勞打折） */
 export function nearbyEventMult(defId: string, persona: PersonaId, c: number, factor = 1): number {
-  const def = PROMO_BY_ID[defId];
+  const def = nearbyDef(defId);
   if (!def) return 1;
   const boost = (def.traffic[persona] ?? def.traffic.all ?? 1) - 1;
   const pull = Math.min(1, Math.max(0, boost / NEARBY_EVENT.fullBoost));
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
-  return 1 - NEARBY_EVENT.maxCut * pull * clamp(factor) * clamp(c);
+  return 1 - (NEARBY_EXTRA[defId]?.cut ?? NEARBY_EVENT.maxCut) * pull * clamp(factor) * clamp(c);
 }
 
 /** 這個活動會吸走哪些客群（拉力 > 0 的） */

@@ -893,6 +893,8 @@ export interface WorldState {
   tenderRivals?: Record<string, PlayerRival[]>;
   /** 附近商場活動的影響到這個 tick 為止（期間不疊加新的；舊存檔沒有） */
   nearbyUntil?: number;
+  /** 這次簽售會商場主選的做法（藝人作品首發） */
+  mediaStyle?: string;
   /** 關係企業（共同經營者）的座數：預設互相導流（見 coop.ts AFFILIATE_BONUS）；由伺服器寄信更新，沒有＝0 */
   affiliates?: number;
 }

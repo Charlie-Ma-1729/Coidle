@@ -1,7 +1,7 @@
 // 附近的對手（2026-12 重新設計）：依「實際距離」取最近的幾座真實商場（真人與世界商場一視同仁，不標類型），
 // 不看縣界，所以沒有同站、同縣也找得到。每座標出距離、站型、客群重疊與搶客效力，按鈕直接去名錄出手。
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, NEARBY_EVENT, PERSONA_BY_ID, PROMO_BY_ID, nearbyEventPersonas, SITE_DIST, STATION_TIER_NAME, STATION_TYPE_NAME, mixOverlap, nearestMalls, siteDistance, siteMix, stationById, type DirectoryEntry, type PersonaId } from "@coidle/shared";
+import { GEO_PREF_BY_ID, NEARBY_EVENT, PERSONA_BY_ID, nearbyDef, nearbyEventPersonas, SITE_DIST, STATION_TIER_NAME, STATION_TYPE_NAME, mixOverlap, nearestMalls, siteDistance, siteMix, stationById, type DirectoryEntry, type PersonaId } from "@coidle/shared";
 import { api, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { mallId, sitePickerOpen, state, worldFocus, worldTabRequest } from "../store";
@@ -53,7 +53,7 @@ export function NearbyMalls() {
             const near = st ? siteDistance(mine, st) : "far";
             const ov = st ? overlapText(mixOverlap(siteMix(mine), siteMix(st))) : null;
             const ev = view.events?.[e.key];
-            const evDef = ev && ev.until > Date.now() ? PROMO_BY_ID[ev.kind] : undefined;
+            const evDef = ev && ev.until > Date.now() ? nearbyDef(ev.kind) : undefined;
             const evHours = ev ? Math.max(1, Math.ceil((ev.until - Date.now()) / 3_600_000)) : 0;
             // 主打的客群：全部都吸就寫「各類客人」，否則列出拉力最強的兩種
             const pull = evDef ? nearbyEventPersonas(evDef.id) : [];

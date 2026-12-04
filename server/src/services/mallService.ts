@@ -657,7 +657,9 @@ export class MallService {
       },
     };
     this.brandEntries = new BrandEntryService(repo, now, entryHost);
-    this.media = new MediaService(repo, now, entryHost);
+    this.media = new MediaService(repo, now, entryHost, (id, defId) => {
+      this.nearby.hold(`m:${id}`, this.mallNameOf(id), { defId });
+    });
     this.deals = new GroupDealService(
       repo,
       now,
