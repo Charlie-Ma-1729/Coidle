@@ -41,6 +41,7 @@ import {
   leaseRemainingRent,
   tenantStrikes,
   marketRent,
+  capLeaseOffer,
   techFx,
   type CategoryDef,
   isLiveSlot,
@@ -120,7 +121,7 @@ function makeCandidate(s: MallState, rng: Rng, forCategory?: string, wantSpan: S
     }
   }
   if (taken.has(brand)) return null;
-  return {
+  const offer = {
     id: nextId(s, "tc"),
     brand,
     ...(blurb ? { blurb } : {}),
@@ -137,6 +138,7 @@ function makeCandidate(s: MallState, rng: Rng, forCategory?: string, wantSpan: S
     ...(invited ? { invited: true } : {}),
     ...(span > 1 ? { span } : {}),
   };
+  return { ...offer, ...capLeaseOffer(cat.id, offer.rent, offer.commission, span) };
 }
 
 /** 主動招商：付洽談費邀請某業態的品牌，約 1.5 遊戲日後才有回覆（變成候選品牌） */

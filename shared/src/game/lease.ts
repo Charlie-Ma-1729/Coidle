@@ -107,13 +107,10 @@ export const tenantRevRatio = (category: string): number => TENANT_REV_RATIO[cat
 /** 平均抽成（8–14% 隨機的中間值，估算用） */
 const AVG_COMMISSION = 0.11;
 /**
- * 招商現金收入（租金＋抽成）的目標：自營日利潤估算的幾成。
- * 整體目標＝自營比招商多 10–15%（含下面的品牌帶客紅利），所以現金部分允許落後得比 15% 多。
- * 高毛利業態會被租戶負擔上限（LEASE_BURDEN_OK）卡住，現金比例更低，差距由帶客紅利補。
+ * 招商現金收入（租金＋抽成）的目標：自營日利潤估算（實測營收）的幾成。
+ * 2026-12-04：每個業態自營都要比招商高一點點（約一成）。
  */
-export const LEASE_CASH_TARGET = 1.3;
-/** 行情租金水準（平衡值；招商要讓直營稍微比較賺） */
-export const LEASE_RENT_LEVEL = 0.6;
+export const LEASE_CASH_TARGET = 0.9;
 
 /** 品牌帶客：營運中的招商品牌依知名度替「整座商場」拉客——全部客群的到客量一起上升（自營店、租戶店都受惠）。合計上限 cap */
 export const TENANT_PULL = { per: 0.07, cap: 0.35 } as const;
@@ -138,28 +135,55 @@ export const TENANT_BOOST = { draw: 1.3, capacity: 1.6 } as const;
  */
 export function marketRent(category: string): number {
   const rev = baselineRevenue(category);
-  const c = CATEGORY_BY_ID[category];
-  if (!c || rev <= 0) return 0;
-  const ratio = tenantRevRatio(category);
-  const commissionPart = AVG_COMMISSION * rev * ratio;
-  const direct = rev * (1 - c.costRatio) - c.wage - freshnessUpkeepPerDay(1);
-  const byTarget = LEASE_CASH_TARGET * direct - commissionPart;
-  const byBurden = LEASE_BURDEN_OK * rev * ratio - commissionPart;
-  // 不設營收比例下限：低毛利業態硬抬租金會讓招商現金超過自營，違反「自營略多」
-  const rent = Math.max(1000, Math.min(byTarget, byBurden));
-  return Math.max(1000, Math.round((rent * LEASE_RENT_LEVEL) / 100) * 100);
+  if (!CATEGORY_BY_ID[category] || rev <= 0) return 0;
+  const tenantRev = rev * tenantRevRatio(category);
+  const commissionPart = AVG_COMMISSION * tenantRev;
+  const byTarget = LEASE_CASH_TARGET * directDailyEstimate(category) - commissionPart;
+  const byBurden = LEASE_BURDEN_OK * tenantRev - commissionPart;
+  return Math.max(1000, Math.round(Math.min(byTarget, byBurden) / 100) * 100);
 }
+
+/** 各業態自營一級店實測營收 ÷ 基準營收（`server/src/bots/directrevsweep.ts`，條件同 TENANT_REV_RATIO；超市、便利商店調毛利前量的，營收不受成本比例影響）。「比一比」估算與行情租金都用它。沒量過的當 1。 */
+export const DIRECT_REV_RATIO: Record<string, number> = {
+  ramen: 1.42, takoyaki: 1.28, kushikatsu: 1.12, kissaten: 1.21, grocery: 0.81, udon: 1.31,
+  bubble_tea: 0.92, sweets: 1.26, curry: 1.23, gyoza: 1.09, onigiri: 1.02, taiyaki: 1.06,
+  oden: 1.22, soba: 1.03, bakery: 1.06, karaage: 1.23, juice_bar: 1.13, fashion: 1.20,
+  drugstore: 1.25, select_shop: 1.08, brunch: 1.26, italian: 1.18, fastfood: 0.94, convenience: 0.88,
+  cosmetics: 1.35, shoes: 1.17, accessory: 1.28, toy_store: 1.14, florist: 1.41, kids_play: 0.86,
+  arcade_vr: 1.03, karaoke: 1.15, claw: 1.06, escape_room: 1.17, live_house: 0.73, craft_studio: 1.02,
+  electronics: 1.05, bookstore: 1.59, stationery: 1.24, popup: 1.48, camera: 0.56, anime_goods: 0.98,
+  gamestore: 1.18, vinyl: 1.27, art_gallery: 1.29, gym: 1.16, spa: 1.23, clinic: 1.45,
+  salon: 1.54, daycare: 1.15, laundry: 1.44, nail: 1.54, yoga: 1.07, dental: 1.26,
+  cram_school: 1.08, photo_studio: 1.28, repair: 1.32, yakiniku: 1.39, sushi: 1.43, izakaya: 1.23,
+  bar: 1.13, fine_dining: 0.71, hotpot: 1.54, tonkatsu: 1.48, craft_beer: 0.98, unagi: 1.16,
+  wine_bar: 1.00, teppanyaki: 1.09, kaiseki: 0.85, observatory: 1.03, food_truck: 1.15, flea_market: 1.24,
+  beer_garden: 0.98, coworking: 0.94, travel_agency: 1.40, luggage: 0.43, print_shop: 1.03,
+};
 
 /** 自己經營這個業態一間店一天大約賺多少（毛利 − 店員薪資，一級店；不含建置費與進貨週轉金、水電） */
 export function directDailyEstimate(category: string, span?: Span): number {
   const c = CATEGORY_BY_ID[category];
   if (!c) return 0;
-  return Math.round(baselineRevenue(category) * leaseSpanMult(span, category) * (1 - c.costRatio) - c.wage - freshnessUpkeepPerDay(1));
+  return Math.round(baselineRevenue(category) * leaseSpanMult(span, category) * (DIRECT_REV_RATIO[category] ?? 1) * (1 - c.costRatio) - c.wage - freshnessUpkeepPerDay(1));
 }
 
 /** 招商這個業態一天大約收多少（租金＋抽成；不用建置、不用人手、不用進貨） */
 export function leaseDailyEstimate(category: string, rent: number, commission: number, span?: Span): number {
   return Math.round(rent + commission * baselineRevenue(category) * leaseSpanMult(span, category) * tenantRevRatio(category));
+}
+
+/** 品牌開價的上限：估算的招商收入不超過自營估算的幾成（知名度低、亂數高的開價也一樣） */
+export const LEASE_OFFER_CAP = 0.97;
+
+/** 把開價壓到上限內：先降租金（最低 ¥1,000），還超過再降抽成。還價（counter）是玩家自己談的，不受此限。 */
+export function capLeaseOffer(category: string, rent: number, commission: number, span?: Span): { rent: number; commission: number } {
+  const cap = LEASE_OFFER_CAP * directDailyEstimate(category, span);
+  const over = leaseDailyEstimate(category, rent, commission, span) - cap;
+  if (over <= 0) return { rent, commission };
+  const r = Math.max(1000, Math.floor((rent - over) / 100) * 100);
+  const tenantRev = leaseDailyEstimate(category, 0, 1, span);
+  const c = Math.min(commission, Math.max(0.01, Math.floor(((cap - r) / tenantRev) * 100) / 100));
+  return { rent: r, commission: c };
 }
 
 const PREFIX = [

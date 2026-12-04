@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CATEGORIES } from "./data";
-import { LEASE_BURDEN_OK, directDailyEstimate, leaseDailyEstimate, marketRent, TENANT_PULL, tenantTrafficMult } from "./lease";
+import { LEASE_BURDEN_OK, capLeaseOffer, directDailyEstimate, leaseDailyEstimate, marketRent, TENANT_PULL, tenantTrafficMult } from "./lease";
 
 // 2026-12 定案：整體（現金＋品牌帶客紅利）自營只比招商多 10–15%。
 // 現金部分自營一律較高；租戶總負擔不超過營收的 LEASE_BURDEN_OK，租戶才有利潤。
@@ -11,6 +11,14 @@ describe("lease vs direct economics", () => {
       const d = directDailyEstimate(c.id);
       expect(typical(c.id)).toBeLessThanOrEqual(d * 1.4); // 估算以租戶營收 1.5 倍基準算，實際模擬自營仍較高（見 leasesweep）
       expect(typical(c.id)).toBeGreaterThan(d * 0.2); // 冷門業態（行李寄放）租戶營收只有基準的一半，估算本來就低
+    }
+  });
+  it("every category: direct estimate beats the typical and the best capped offer", () => {
+    for (const c of CATEGORIES.filter((x) => !x.facility)) {
+      const d = directDailyEstimate(c.id);
+      expect(typical(c.id), c.id).toBeLessThan(d);
+      const o = capLeaseOffer(c.id, Math.round(marketRent(c.id) * 1.265), 0.14);
+      expect(leaseDailyEstimate(c.id, o.rent, o.commission), c.id).toBeLessThan(d);
     }
   });
   it("brand pull lifts mall traffic: stronger for famous, satisfied, big-shop brands, and capped", () => {
