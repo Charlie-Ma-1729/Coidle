@@ -10,6 +10,8 @@ import {
   SUPPLY_LOT,
   coverDays,
   restockPlan,
+  shopLedger,
+  timeInfo,
   storageCap,
   upgradeCostOf,
   UPGRADE_TICKS,
@@ -176,9 +178,16 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
 
       <div class="stat-grid">
         <div class="stat">
-          <span>今日營收</span>
+          <span>{shop.mode === "lease" ? "租戶營業額" : "今日營收"}</span>
           <b>{money(shop.day.revenue)}</b>
         </div>
+        {shop.mode === "lease" && (
+          <div class="stat">
+            <span>你的今日收入</span>
+            <b>{money(shopLedger(s, shop, (timeInfo(s.tick).hour * 60 + timeInfo(s.tick).minute) / 1440).net)}</b>
+            <small class="dim">抽成＋日租</small>
+          </div>
+        )}
         <div class="stat">
           <span>售出份數</span>
           <b>{num(shop.day.units)}</b>

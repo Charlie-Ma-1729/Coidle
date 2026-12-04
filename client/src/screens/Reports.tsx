@@ -33,7 +33,7 @@ export function Reports() {
   );
   const allGroups = PERSONAS.reduce((a, p) => a + (byPersona[p.id] ?? 0), 0);
   const ranking = [
-    ...r.shops.map((sh) => ({ id: sh.id, icon: categoryIcon(sh.category), name: sh.name, kind: CATEGORY_BY_ID[sh.category]?.name ?? "", revenue: sh.revenue, extra: "", warn: sh.stockouts > 0 ? `缺${sh.stockouts}` : "" })),
+    ...r.shops.map((sh) => ({ id: sh.id, icon: categoryIcon(sh.category), name: sh.name, kind: `${CATEGORY_BY_ID[sh.category]?.name ?? ""}${sh.leaseIncome === undefined ? "" : "・出租"}`, revenue: sh.leaseIncome ?? sh.revenue, extra: sh.leaseIncome === undefined ? "" : `租戶營業額 ${moneyShort(sh.revenue)}`, warn: sh.stockouts > 0 ? `缺${sh.stockouts}` : "" })),
     ...(r.facilities ?? []).map((f) => {
       const legacy = FACILITY_BY_KIND[f.kind]?.legacyCategory ?? "";
       const count = f.kind === "parking" ? "" : f.visitors > 0 ? `${num(f.visitors)}${f.kind === "conference" || f.kind === "event_space" ? (f.leased ? " 人次" : " 場") : " 人次"}` : "";
@@ -144,7 +144,7 @@ export function Reports() {
           </div>
         </Card>
 
-        <Card title={r.facilities?.length ? "店鋪與設施排行" : "店鋪排行"}>
+        <Card title={r.facilities?.length ? "店鋪與設施排行" : "店鋪排行"} right={r.shops.some((x) => x.leaseIncome !== undefined) ? <span class="small dim">出租店依你的收入</span> : undefined}>
           <div class="stack">
             {ranking.map((x) => (
               <div class="row between small" key={x.id}>

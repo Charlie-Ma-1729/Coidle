@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { CATEGORY_BY_ID, MAX_SHOP_LEVEL, PRICE_TOLERANCE, refreshCostOf, PRICE_MIN, PRICE_HARD_MAX, upgradeCostOf, UPGRADE_TICKS, categoryHasStock, currentUnitCost, leaseRemainingRent, TERMINATE_PENALTY, BIG_UNLOCK, PERSONA_BY_ID } from "@coidle/shared";
+import { CATEGORY_BY_ID, MAX_SHOP_LEVEL, PRICE_TOLERANCE, refreshCostOf, PRICE_MIN, PRICE_HARD_MAX, upgradeCostOf, UPGRADE_TICKS, categoryHasStock, currentUnitCost, leaseRemainingRent, TERMINATE_PENALTY, BIG_UNLOCK, PERSONA_BY_ID, shopLedger, timeInfo } from "@coidle/shared";
 import { gameDeadline, gameDuration, money, num } from "../format";
 import { CancelBuild } from "./CancelBuild";
 import { workshopFocus } from "../screens/Workshop";
@@ -190,7 +190,7 @@ export function RealShopPanel(props: {
 
         <div class="st-kpis">
           <div class="st-kpi">
-            <small>今日營收</small>
+            <small>{shop.mode === "lease" ? "租戶營業額" : "今日營收"}</small>
             <b>{money(shop.day.revenue)}</b>
           </div>
           <div class="st-kpi">
@@ -198,10 +198,12 @@ export function RealShopPanel(props: {
             <b>{num(shop.day.groups)}</b>
           </div>
           <div class="st-kpi">
-            <small>庫存</small>
-            <b>{stocked ? num(shop.stock) : "—"}</b>
+            <small>{shop.mode === "lease" ? "你的收入" : "庫存"}</small>
+            <b>{shop.mode === "lease" ? money(shopLedger(s, shop, (timeInfo(s.tick).hour * 60 + timeInfo(s.tick).minute) / 1440).net) : stocked ? num(shop.stock) : "—"}</b>
           </div>
         </div>
+
+        {shop.mode === "lease" && <p class="st-hint">營業額是租戶的；你只收抽成加日租（日租照今天已過的時間計）。</p>}
 
         <SynergyLines shopId={shop.id} />
 

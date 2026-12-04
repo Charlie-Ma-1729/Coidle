@@ -365,7 +365,7 @@ export interface DailyReport {
   /** price／refPrice／level／priceWalks 是平衡分析用的（舊日報沒有） */
   /** 大型設施當天的成績（舊日報沒有）。revenue＝自營營收，招商則是租金＋抽成 */
   facilities?: { kind: string; name: string; leased: boolean; revenue: number; cost: number; visitors: number; turned: number; personas?: Partial<Record<PersonaId, number>> }[];
-  shops: { id: string; name: string; category: CategoryId; revenue: number; units: number; stockouts: number; lost: number; level?: number; price?: number; refPrice?: number; priceWalks?: number }[];
+  shops: { id: string; name: string; category: CategoryId; revenue: number; units: number; stockouts: number; lost: number; level?: number; price?: number; refPrice?: number; priceWalks?: number; /** 出租店：房東當天收入（抽成＋日租）；revenue 仍是租戶營業額 */ leaseIncome?: number }[];
   localRep: { start: number; end: number };
   touristHeat: { start: number; end: number };
   events: string[];
