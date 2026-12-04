@@ -74,6 +74,7 @@ import {
   type Tenant,
   type TimeInfo,
 } from "@coidle/shared";
+import { noteChainFacilityDay } from "./chainStore";
 import { applyIndexDelta } from "./events";
 import { facilityCrowd } from "./facilityCrowd";
 import { createRng, hash32 } from "./rng";
@@ -503,6 +504,7 @@ export function facilityDaily(s: MallState): void {
       s.today.rentIncome += op.rent;
       s.today.outTax += taxPortion(op.rent, CONSUMPTION_STANDARD);
       s.totalRevenue += op.rent;
+      noteChainFacilityDay(s, f, op);
       const rev = f.today?.revenue ?? 0;
       const burden = rev > 0 ? (op.rent + op.commission * rev) / rev : 1;
       const env = ((s.localRep + s.touristHeat) / 2 - 50) * 0.2;
@@ -515,7 +517,21 @@ export function facilityDaily(s: MallState): void {
         applyIndexDelta(s, "localRep", -0.3);
         addLog(s, "info", `🏪 「${op.brand}」對「${def.name}」的經營環境很不滿意，提前退出了！（口碑小幅下滑）`);
       } else if (op.endTick <= s.tick) {
-        if (op.satisfaction >= 40) {
+        // 事業的品牌：到期前重新議價成功就照新條件續下去，否則收回（沒有一般的續約洽談）
+        if (op.chain) {
+          const next = op.next;
+          delete op.next;
+          if (next && !next.leave) {
+            op.startTick = op.endTick;
+            op.endTick += next.termDays * TICKS_PER_DAY;
+            op.rent = next.rent;
+            if (next.commission !== undefined) op.commission = next.commission;
+            addLog(s, "info", `🏪 「${op.brand}」的新合約開始，每日租金 ${money(op.rent)}。`);
+          } else {
+            delete f.ops!.operator;
+            addLog(s, "info", `🏪 「${op.brand}」的合約到期，「${def.name}」回到自營。`);
+          }
+        } else if (op.satisfaction >= 40) {
           // 滿意的營運商來談續約；沒處理到期限就自動續約
           if (!f.ops!.renewal) {
             const rent = Math.max(1000, Math.round((op.rent * (1 + clamp((op.satisfaction - 55) / 300, -0.05, 0.1))) / 100) * 100);

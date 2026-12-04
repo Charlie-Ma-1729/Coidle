@@ -29,6 +29,7 @@ import {
   type StageInput,
 } from "./HotelStage.sim";
 import type { RoomId } from "../../../../shared/src/game/deep/hotelData";
+import { drawEntryMall } from "./entryMall";
 
 const ROOM_ACCENT: Record<RoomId, number> = { single: 0x9aa3b8, twin: 0x6fa8dc, tatami: 0xb5a36a, wayo: 0xe07fa0, bathview: 0x52b788, open_air: 0x2ec4b6, hanare: 0xf0a030, suite: 0xd4af37 };
 const mix = (a: number, b: number, t: number): number => {
@@ -166,6 +167,7 @@ export class HotelStage {
     this.ground(g, inp, day);
     this.estateBack(g, inp, day);
     this.railBack(g, inp, day);
+    drawEntryMall(g, inp.entry, { x: 306, bottom: POOL.y, night: day < 0.5, t: this.t });
     this.building(g, inp, day);
     this.pool(g, inp, day);
     this.actors(g, inp);

@@ -14,6 +14,8 @@ export interface VenueSpec {
   units: { amount: number; built: boolean }[];
   /** 這一整天預期的人次（已乘單位數與商場等級）：模擬用來決定場內大約有多少人 */
   daily: number;
+  /** 由事業的品牌營運時掛的招牌 */
+  sign?: string;
 }
 
 export type FacilitySpec =
@@ -42,7 +44,7 @@ export function facilitySpec(s: Pick<PublicMallState, "facilities" | "level">, f
   if (rooms.length === 0) return null;
   const built = Math.max(1, units);
   if (fc.kind === "cinema") return { kind: "cinema", rooms: rooms.map((r) => ({ seats: r.amount, built: r.built })), showBase: cinemaBaseViewers(built, s.level) / (built * CINEMA_SHOWS_PER_DAY) };
-  if ((VENUE_KINDS as string[]).includes(fc.kind)) return { kind: fc.kind as VenueKind, ...(fc.part ? { part: fc.part } : {}), units: rooms, daily: venueDailyVisitors(fc.kind, units, s.level) };
+  if ((VENUE_KINDS as string[]).includes(fc.kind)) return { kind: fc.kind as VenueKind, ...(fc.part ? { part: fc.part } : {}), units: rooms, daily: venueDailyVisitors(fc.kind, units, s.level), ...(f?.ops?.operator?.chain ? { sign: f.ops.operator.brand } : {}) };
   return null;
 }
 
@@ -50,7 +52,7 @@ export function facilitySpec(s: Pick<PublicMallState, "facilities" | "level">, f
 export function specKey(sp: FacilitySpec): string {
   if (sp.kind === "parking") return `p:${sp.spaces}:${sp.built ? 1 : 0}`;
   if (sp.kind === "cinema") return `c:${sp.rooms.map((r) => `${r.seats}${r.built ? "+" : "-"}`).join(",")}:${Math.round(sp.showBase)}`;
-  return `${sp.kind}${sp.part ? ":lobby" : ""}:${sp.units.map((r) => `${r.amount}${r.built ? "+" : "-"}`).join(",")}:${Math.round(sp.daily)}`;
+  return `${sp.kind}${sp.part ? ":lobby" : ""}${sp.sign ? `:${sp.sign}` : ""}:${sp.units.map((r) => `${r.amount}${r.built ? "+" : "-"}`).join(",")}:${Math.round(sp.daily)}`;
 }
 
 /** 某場電影的觀眾數：每場基準 × 時段熱度（晚上最旺），不超過座位的 95% */

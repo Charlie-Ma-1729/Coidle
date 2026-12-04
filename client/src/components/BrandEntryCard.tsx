@@ -1,6 +1,6 @@
 // 自有品牌進駐的議價桌。事業頁（傳 venture）是品牌端；招商頁（不傳）是商場端。總開關關閉時整張卡不出現。
 import { useEffect, useState } from "preact/hooks";
-import { BRAND_ENTRY, CATEGORY_BY_ID, LEASE_TERMS, entryBand, entryCatName, entryKindOf, entryQuote, type BrandEntryView, type EntryOption, type EntryTerms } from "@coidle/shared";
+import { BRAND_ENTRY, CATEGORY_BY_ID, LEASE_TERMS, entryBand, entryCatName, entryFacilityQuote, entryKindOf, entryQuote, isFacilityEntry, type BrandEntryView, type EntryOption, type EntryTerms } from "@coidle/shared";
 import { api, type BrandEntryList } from "../api";
 import { errMsg, mallId, spectating, toast } from "../store";
 import { money } from "../format";
@@ -118,22 +118,23 @@ export function BrandEntryCard({ venture }: { venture?: string }) {
         ) : null}
         {e.status === "agreed" && venture && !spectating.value ? (
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <Btn small kind="ghost" onClick={() => go(api.brandAct(id, e.id, "withdraw"), "已撤櫃")}>
-              撤櫃
+            <Btn small kind="ghost" onClick={() => go(api.brandAct(id, e.id, "withdraw"), isFacilityEntry(e.cat) ? "已撤出" : "已撤櫃")}>
+              {isFacilityEntry(e.cat) ? "撤出" : "撤櫃"}
             </Btn>
             {e.renewable ? <small class="dim">租約快到期：用上面的表單重新提出申請即可續約。</small> : null}
           </div>
         ) : null}
         {venture && e.store ? (
           <small class="dim">
-            昨天：{Math.round(e.store.units ?? 0)} 份、營業額 {money(e.store.revenue ?? 0)}、淨利 {money(e.store.net ?? 0)}
+            昨天：{Math.round(e.store.units ?? 0)} {isFacilityEntry(e.cat) ? "人次" : "份"}、營業額 {money(e.store.revenue ?? 0)}、淨利 {money(e.store.net ?? 0)}
           </small>
         ) : null}
         {countering === e.id && mine ? <TermsForm quote={e.quote} init={e.offer} label="送出還價" onSubmit={(t) => go(api.brandAct(id, e.id, "counter", t), "已還價")} /> : null}
       </div>
     );
   };
-  const quote = picked && CATEGORY_BY_ID[picked.cat] ? entryQuote(picked.cat, picked.fame) : null;
+  const fac = picked && isFacilityEntry(picked.cat) ? data.targets.find((t) => String(t.mallId) === target)?.facility?.[picked.cat] : undefined;
+  const quote = !picked || !CATEGORY_BY_ID[picked.cat] ? null : isFacilityEntry(picked.cat) ? (fac?.base ? entryFacilityQuote(fac.base, picked.fame) : null) : entryQuote(picked.cat, picked.fame);
   return (
     <Card title={venture ? "🏬 進駐商場" : "🤝 品牌申請進駐"} right={<Chip tone="dim">{`${entries.filter((e) => e.status === "open").length} 件議價中`}</Chip>}>
       <div class="stack">
@@ -161,7 +162,9 @@ export function BrandEntryCard({ venture }: { venture?: string }) {
               </select>
             </div>
             {quote && target ? <TermsForm key={`${brand}-${target}`} quote={quote} init={{ ...quote, termDays: 60 }} label="提出申請" onSubmit={(t) => go(api.brandPropose(id, Number(target), venture, brand, t), "已送出申請")} /> : null}
-            <p class="small dim">集團持有商場任何股份就能申請，商場經營者同意後才進駐。雙方可以來回還價（行情 ±30%，不限次數），從提出申請起 24 小時內要談定；商場可以隨時不接受，事業可以隨時取消進駐。簽約時事業付裝潢費（該業態蓋店費），營業後每天扣商品成本、店員、營運費（營業額 25%）、租金與抽成。</p>
+            {fac?.blocked ? <p class="small dim">{fac.blocked}。</p> : null}
+            {fac?.fitout !== undefined ? <p class="small dim">接手開辦費 {money(fac.fitout)}（已蓋單位建設費的一成）。營業後每天扣單位固定成本、變動成本、營運費（營業額 25%）、租金與抽成；商場可照合約提前收回。</p> : null}
+            <p class="small dim">集團持有商場任何股份就能申請，商場經營者同意後才進駐。雙方可以來回還價（行情 ±30%，不限次數），從提出申請起 24 小時內要談定；商場可以隨時不接受，事業可以隨時取消進駐。開店面時事業付裝潢費（該業態蓋店費），營業後每天扣商品成本、店員、營運費（營業額 25%）、租金與抽成。</p>
           </>
         ) : null}
         {entries.map(row)}

@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { BRAND_ENTRY, ENTRY, GROUP_HOLDING, HOLDING, STARTER_QUESTS, WORLD_EPOCH_MS, entryBand, entryQuote, foodOf, type GState, type MallState } from "@coidle/shared";
+import { BRAND_ENTRY, ENTRY, GROUP_HOLDING, HOLDING, STARTER_QUESTS, WORLD_EPOCH_MS, entryBand, entryFacilityQuote, entryQuote, facilityFloors, foodOf, type GState, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 import { applyCommand, createInitialState } from "./sim";
-import { applyChainSettle } from "./sim/chainStore";
+import { applyChainSettle, drainChainNotes } from "./sim/chainStore";
+import { facilityDaily } from "./sim/facilities";
 
 // 自有品牌進駐：資格（集團持股）、行情 ±30%、輪流議價、隨時離桌、冷卻與逾期。
 
@@ -230,5 +231,73 @@ describe("自有品牌進駐：其他事業", () => {
     const svc = a.service.brandEntries;
     svc.nameBrand(w.mall, w.u.id, "tech", "print_shop", "甲取貨");
     expect(svc.list(w.mall).options.find((o) => o.vkey === "tech")).toMatchObject({ cat: "print_shop", name: "甲取貨", max: 1 });
+  });
+});
+
+describe("自有品牌進駐：設施營運商（飯店）", () => {
+  async function hotelWorld() {
+    const a = world();
+    const w = await solo(a);
+    const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+    const s = structuredClone(a.service.sync(w.mall));
+    const hotel = { since: 0, assets: { rooms: 60 }, prices: {}, xp: {}, hist: [], log: [], profit: 0, revenue: 0, cost: 0, cash: 100_000_000 } as unknown as GState;
+    (s.ventures as unknown as Record<string, GState>).hotel = hotel;
+    s.level = 11;
+    s.flags["feature:lease"] = true;
+    s.facilities = [{ kind: "hotel", units: 2 }];
+    cache.set(w.mall, s);
+    const svc = a.service.brandEntries;
+    svc.nameBrand(w.mall, w.u.id, "hotel", "hotel", "月見旅館");
+    return { a, w, svc, cache };
+  }
+
+  const state = (x: Awaited<ReturnType<typeof hotelWorld>>) => x.cache.get(x.w.mall)!;
+  const sign = (x: Awaited<ReturnType<typeof hotelWorld>>) => {
+    const f = x.svc.list(x.w.mall).targets.find((t) => t.mallId === x.w.mall)!.facility!.hotel!;
+    const fame = x.svc.list(x.w.mall).options.find((o) => o.vkey === "hotel" && o.cat === "hotel")!.fame;
+    const q = entryFacilityQuote(f.base!, fame);
+    const id = x.svc.propose(x.w.mall, x.w.u.id, "hotel", "hotel", x.w.mall, { ...q, termDays: 60 });
+    x.svc.accept(x.w.mall, x.w.u.id, id);
+    return { id, q, fitout: f.fitout! };
+  };
+
+  it("接手設施：掛營運商、扣開辦費、客房層開放；已有營運商不能再申請", async () => {
+    const x = await hotelWorld();
+    expect(facilityFloors(state(x)).filter((f) => !f.part && f.kind === "hotel")).toHaveLength(0);
+    const cash = (state(x).ventures as unknown as Record<string, GState>).hotel!.cash!;
+    const { id, q, fitout } = sign(x);
+    const s = state(x);
+    expect(s.facilities![0]!.ops!.operator).toMatchObject({ brand: "月見旅館", rent: q.rent, commission: 0.065, chain: { entry: id, vkey: "hotel" } });
+    expect((s.ventures as unknown as Record<string, GState>).hotel!.cash).toBe(cash - fitout);
+    expect(facilityFloors(s).filter((f) => !f.part && f.kind === "hotel").length).toBeGreaterThan(0);
+    expect(x.svc.list(x.w.mall).targets[0]!.facility!.hotel!.blocked).toMatch(/已經有營運商/);
+  });
+
+  it("日結算：商場收租金與抽成，事業付同一筆", async () => {
+    const x = await hotelWorld();
+    const { q } = sign(x);
+    const s = state(x);
+    s.facilities![0]!.today = { day: 0, viewers: 40, revenue: 1_000_000 };
+    facilityDaily(s);
+    expect(s.today.rentIncome).toBeGreaterThanOrEqual(q.rent);
+    const [note] = drainChainNotes(s);
+    expect(note).toMatchObject({ rent: q.rent, commission: 65_000, revenue: 1_000_000, units: 40 });
+    const v = (s.ventures as unknown as Record<string, GState>).hotel!;
+    const cash = v.cash!;
+    applyChainSettle(s, note!);
+    expect(v.cash).toBe(cash + note!.revenue - note!.cost - note!.rent - note!.commission);
+  });
+
+  it("到期沒續約就收回自營，不跳一般續約洽談；撤出後設施空出", async () => {
+    const x = await hotelWorld();
+    const { id } = sign(x);
+    const s = state(x);
+    const op = s.facilities![0]!.ops!.operator!;
+    op.endTick = s.tick;
+    facilityDaily(s);
+    expect(s.facilities![0]!.ops!.operator).toBeUndefined();
+    expect(s.facilities![0]!.ops!.renewal).toBeUndefined();
+    x.svc.tick();
+    expect(x.svc.list(x.w.mall).entries.find((e) => e.id === id)!.status).toBe("ended");
   });
 });

@@ -1,5 +1,6 @@
 import type {
   BrandEntryView,
+  BrandTarget,
   EntryOption,
   EntryTerms,
   ActivityEntry,
@@ -120,7 +121,7 @@ export function setReadOnly(v: boolean): void {
 export interface BrandEntryList {
   enabled: boolean;
   entries: BrandEntryView[];
-  targets: { mallId: number; name: string }[];
+  targets: BrandTarget[];
   options: EntryOption[];
 }
 

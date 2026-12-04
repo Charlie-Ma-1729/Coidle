@@ -95,6 +95,8 @@ export interface StageInput {
   bad?: number;
   /** 承包中的跨集團委託數 */
   deals?: number;
+  /** 自有品牌營運中的商場設施（true＝沒虧損） */
+  entry?: boolean[];
 }
 
 /** 由飯店狀態換算場景輸入 */

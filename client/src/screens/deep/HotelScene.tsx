@@ -3,6 +3,7 @@
 import { HOTEL_LINK_LABEL } from "../../../../shared/src/game/deep/hotelLinks";
 import { SYN, calendarDay, dayOfTick, dayWeather, hotelPref, ESTATE_HOTEL, estateHotelByPref, railSummary, timeInfo, type GState } from "@coidle/shared";
 import { useState } from "preact/hooks";
+import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { Btn, Card, Chip, Field } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -87,7 +88,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const pkgPref = hotelPref(h.site);
   const pkgStationsHere = pkgPref ? railSummary(s.ventures as Record<string, GState | undefined>).byPref[pkgPref] ?? 0 : 0;
   const estateHere = pkgPref ? estateHotelByPref(s.ventures as Record<string, GState | undefined>)[pkgPref] : undefined;
-  const input = { ...buildInput(h, today, clock.hour * 60 + clock.minute, { kind: wx.kind, temp: wx.temp }, calendarDay(today).m, (r) => ratePrice(h, r, today)), pkgStations: h.pkg ? pkgStationsHere : 0, estateTowers: estateHere?.buildings ?? 0, tech: h.tech, links: Object.values(h.syn ?? {}).filter(Boolean).length, bad: Math.floor(h.bad ?? 0), deals: v.cmIn?.deals.length ?? 0 };
+  const input = { ...buildInput(h, today, clock.hour * 60 + clock.minute, { kind: wx.kind, temp: wx.temp }, calendarDay(today).m, (r) => ratePrice(h, r, today)), pkgStations: h.pkg ? pkgStationsHere : 0, estateTowers: estateHere?.buildings ?? 0, tech: h.tech, links: Object.values(h.syn ?? {}).filter(Boolean).length, bad: Math.floor(h.bad ?? 0), deals: v.cmIn?.deals.length ?? 0, entry: (v.entry?.stores ?? []).map((x) => (x.net ?? 0) >= 0) };
   const evDef = h.ev ? HOTEL_EVENTS.find((e) => e.id === h.ev!.id) : undefined;
   const tabs = (
     <div class="row">
@@ -144,6 +145,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
           <Card title="🏨 館內剖面圖">
             <HotelStageView input={input} />
           </Card>
+          <BrandEntryCard venture={vkey} />
         </>
       )}
       {tab === "revenue" && (

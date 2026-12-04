@@ -4,23 +4,28 @@
 import {
   CATEGORY_BY_ID,
   CONSUMPTION_STANDARD,
+  FACILITY_BY_KIND,
   FITOUT_TICKS,
   TERMINATE_PENALTY,
   TICKS_PER_DAY,
   entryDayCost,
+  entryFacilityCost,
   entryStores,
+  facilityOf,
+  isFacilityEntry,
   leaseEnabled,
   leaseLockDays,
   leaseRemainingRent,
   taxPortion,
   type ChainNote,
   type ChainRef,
+  type Facility,
   type GState,
   type MallState,
   type Shop,
   type Tenant,
 } from "@coidle/shared";
-import { fitSlots } from "./leasing";
+import { fitSlots, vacate } from "./leasing";
 import { addLog, nextId } from "./state";
 import { credit } from "./wallet";
 
@@ -38,8 +43,67 @@ export interface ChainOpen {
 export const chainShop = (s: MallState, entry: number): Shop | undefined => s.shops.find((x) => x.tenant?.chain?.entry === entry);
 export const chainBuild = (s: MallState, entry: number) => s.builds.find((b) => b.tenant?.chain?.entry === entry);
 
-/** 簽約開店：裝修完成後開成品牌店。回傳錯誤訊息或 null */
+/** 這份進駐在營運的設施（營運商型） */
+export const chainFacility = (s: MallState, entry: number): Facility | undefined => s.facilities?.find((f) => f.ops?.operator?.chain?.entry === entry);
+/** 店面的租戶或設施的營運商 */
+export const chainTenant = (s: MallState, entry: number): Tenant | undefined => chainShop(s, entry)?.tenant ?? chainFacility(s, entry)?.ops?.operator ?? undefined;
+
+/** 那座商場的這座設施能不能交給品牌營運；不能就回原因 */
+export function facilityChainBlocker(s: MallState, kind: string): string | null {
+  const def = FACILITY_BY_KIND[kind];
+  if (!def) return "沒有這種設施";
+  if (!leaseEnabled(s)) return "那座商場還沒開放招商";
+  const f = facilityOf(s, kind);
+  if (!f || f.units <= 0) return `那座商場還沒有蓋好「${def.name}」`;
+  if (f.ops?.operator) return `那座商場的「${def.name}」已經有營運商，要等合約結束`;
+  return null;
+}
+
+/** 簽約接手一座設施（不用裝修，立即生效） */
+function openFacilityChain(s: MallState, o: ChainOpen): string | null {
+  const blocked = facilityChainBlocker(s, o.cat);
+  if (blocked) return blocked;
+  const def = FACILITY_BY_KIND[o.cat]!;
+  const ops = (facilityOf(s, o.cat)!.ops ??= {});
+  ops.operator = {
+    brand: o.name,
+    quality: o.quality,
+    fame: o.fame,
+    rent: o.rent,
+    commission: o.commission,
+    startTick: s.tick,
+    endTick: s.tick + o.termDays * TICKS_PER_DAY,
+    lockEndTick: s.tick + leaseLockDays(o.termDays) * TICKS_PER_DAY,
+    satisfaction: 60,
+    lowDays: 0,
+    chain: o.chain,
+  };
+  ops.offers = [];
+  delete ops.renewal;
+  addLog(s, "info", `🏪 品牌「${o.name}」接手經營「${def.name}」。`);
+  return null;
+}
+
+/** 設施營運商的日結算紀錄（要在收租金的同一天、統計重置之前呼叫） */
+export function noteChainFacilityDay(s: MallState, f: Facility, t: Tenant): void {
+  if (!t.chain) return;
+  const revenue = Math.round(f.today?.revenue ?? 0);
+  const note: ChainNote = { ...t.chain, revenue, units: Math.round(f.today?.viewers ?? 0), cost: entryFacilityCost(f.kind, f.units, revenue), rent: t.rent, commission: Math.round(revenue * t.commission) };
+  (s.leasing.chainOutbox ??= []).push(note);
+}
+
+/** 收掉進駐：店退櫃、裝修取消，或設施收回自營 */
+export function closeChain(s: MallState, entry: number): void {
+  const shop = chainShop(s, entry);
+  if (shop) vacate(s, shop);
+  s.builds = s.builds.filter((b) => b.tenant?.chain?.entry !== entry);
+  const f = chainFacility(s, entry);
+  if (f) delete f.ops!.operator;
+}
+
+/** 簽約開店：裝修完成後開成品牌店；設施業態則直接接手營運。回傳錯誤訊息或 null */
 export function openChainStore(s: MallState, o: ChainOpen): string | null {
+  if (isFacilityEntry(o.cat)) return openFacilityChain(s, o);
   if (!leaseEnabled(s)) return "那座商場還沒開放招商";
   const cat = CATEGORY_BY_ID[o.cat];
   if (!cat) return "業態不存在";
@@ -102,8 +166,7 @@ export function applyChainSettle(s: MallState, n: ChainNote): void {
 
 /** 品牌方主動撤櫃的違約金（鎖定期內不能撤） */
 export function chainWithdrawPenalty(s: MallState, entry: number): { penalty: number } | { error: string } {
-  const shop = chainShop(s, entry);
-  const t = shop?.tenant;
+  const t = chainTenant(s, entry);
   if (!t) return chainBuild(s, entry) ? { error: "還在裝修中，開幕後才能撤櫃" } : { penalty: 0 };
   if (t.lockEndTick !== undefined && s.tick < t.lockEndTick) return { error: `簽約鎖定期內不能撤櫃，還要 ${Math.ceil((t.lockEndTick - s.tick) / TICKS_PER_DAY)} 天` };
   return { penalty: Math.round(leaseRemainingRent(t.rent, t.endTick, s.tick) * TERMINATE_PENALTY) };

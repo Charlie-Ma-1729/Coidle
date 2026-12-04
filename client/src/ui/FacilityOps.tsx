@@ -228,7 +228,7 @@ function LeasedView({ d }: { d: FacilityDef }) {
           租金 {money(t.rent)}／天・抽成 {Math.round(t.commission * 100)}%・滿意度 {Math.round(t.satisfaction)}
         </p>
         {today && today.revenue > 0 && <p class="small dim">營運商今日營收約 {money(Math.round(today.revenue))}，你的抽成約 {money(Math.round(today.revenue * t.commission))}</p>}
-        <p class="small dim">營運商負責價格與維護。滿意度太低會提前退出；租約到期時滿意的營運商會來談續約。</p>
+        <p class="small dim">{t.chain ? "◆ 事業的自有品牌營運中。滿意度太低會提前退出；到期前由對方重新提出條件，沒談成就收回自營。" : "營運商負責價格與維護。滿意度太低會提前退出；租約到期時滿意的營運商會來談續約。"}</p>
         {f.ops?.renewal && (
           <div class="tenant">
             <b class="small">續約洽談</b>

@@ -1,10 +1,9 @@
 // 外食自有品牌進駐商場：申請與雙方議價（規則在 shared/src/game/brandEntry.ts）。握手在 brand_entries 表。
 // owner＝持有外食事業的那一份商場狀態（集團本部，或沒有集團時玩家自己的商場）。
-import { BRAND_ENTRY, ENTRY, ENTRY_LOSS_DAYS, ENTRY_RENEW_DAYS, TICKS_PER_DAY, type EntryOption, type FoodStore, type EntryVenture, ENTRY_TARGETS, checkTerms, cleanShopName, entryCatName, entryFitout, entryKindOf, entryOptions, entryQuality, entryQuote, entryStores, foodOf, isCategoryAvailable, setEntryStores, type BrandEntryView, type EntrySide, type EntryTerms, type GState, type MallState } from "@coidle/shared";
+import { BRAND_ENTRY, ENTRY, ENTRY_LOSS_DAYS, ENTRY_RENEW_DAYS, TICKS_PER_DAY, type EntryOption, type FoodStore, type EntryVenture, ENTRY_TARGETS, checkTerms, cleanShopName, entryCatName, entryFacilityFitout, entryFacilityQuote, facilityBaselineRevenue, facilityOf, isFacilityEntry, FACILITY_BY_KIND, entryFitout, entryKindOf, entryOptions, entryQuality, entryQuote, entryStores, foodOf, isCategoryAvailable, setEntryStores, type BrandEntryView, type BrandTarget, type EntrySide, type EntryTerms, type GState, type MallState } from "@coidle/shared";
 import type { BrandEntryRow, Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
-import { chainBuild, chainShop, chainWithdrawPenalty, drainChainNotes, openChainStore } from "../sim/chainStore";
-import { vacate } from "../sim/leasing";
+import { chainBuild, chainShop, chainTenant, chainWithdrawPenalty, closeChain, drainChainNotes, facilityChainBlocker, openChainStore } from "../sim/chainStore";
 import { credit, walletOf } from "../sim/wallet";
 
 export interface BrandEntryHost {
@@ -97,18 +96,27 @@ export class BrandEntryService {
       this.host.assertInWorld(mallId);
       this.host.assertCanInteract(mallId);
     }
-    if (!isCategoryAvailable(this.host.peek(mallId), cat as never)) throw new ServiceError(409, `那座商場還不能開${entryCatName(cat)}`);
+    const facility = isFacilityEntry(cat);
+    if (!facility && !isCategoryAvailable(this.host.peek(mallId), cat as never)) throw new ServiceError(409, `那座商場還不能開${entryCatName(cat)}`);
     const rows = this.repo.brandEntriesOf(ownerId).filter((r) => r.owner_mall === ownerId && r.vkey === vkey && r.brand === brandId && r.mall_id === mallId);
     if (rows.some((r) => r.status === "open")) throw new ServiceError(409, "這個品牌和這座商場已經在談了");
     if (rows.some((r) => r.status === "agreed" && !this.renewable(r))) throw new ServiceError(409, "這個品牌已經進駐這座商場了（租約快到期才能重新議價）");
     if (rows.some((r) => r.status === "left" && (r.done_at ?? 0) + ENTRY.cooldownMs > this.now())) throw new ServiceError(409, "剛沒談成，過一天再申請");
     if (!rows.some((r) => r.status === "agreed")) this.assertCapacity(vkey, found.b);
     const fame = found.b.fame;
-    const quote = entryQuote(cat, fame);
+    if (facility && !rows.some((r) => r.status === "agreed")) {
+      const blocked = facilityChainBlocker(this.host.peek(mallId), cat);
+      if (blocked) throw new ServiceError(409, blocked);
+    }
+    const quote = facility ? entryFacilityQuote(this.baseline(mallId, cat), fame) : entryQuote(cat, fame);
     const err = checkTerms(quote, terms);
     if (err) throw new ServiceError(400, err);
     const data: Data = { cat, name: found.b.name, fame, quality: entryQuality(found.b.q), quote, offer: terms, turn: "mall" };
     return this.repo.addBrandEntry(ownerId, vkey, brandId, mallId, data, this.now(), this.now() + ENTRY.ttlMs);
+  }
+
+  private baseline(mallId: number, kind: string): number {
+    return facilityBaselineRevenue(this.host.peek(mallId), FACILITY_BY_KIND[kind]!);
   }
 
   /** 取出還在談的一份，並確認呼叫者是哪一邊的經營者 */
@@ -145,7 +153,7 @@ export class BrandEntryService {
     if (live) {
       // 續約：新條件在原租期結束後生效，這份申請併回原本那一份
       this.host.mutate(row.mall_id, (s) => {
-        const t = chainShop(s, live.id)?.tenant;
+        const t = chainTenant(s, live.id);
         if (!t) throw new ServiceError(409, "原本的店已經收掉了");
         t.next = { rent: data.offer.rent, commission: data.offer.commission, termDays: data.offer.termDays };
       });
@@ -153,7 +161,7 @@ export class BrandEntryService {
       return;
     }
     this.assertCapacity(row.vkey, found.b);
-    const fitout = entryFitout(data.cat);
+    const fitout = isFacilityEntry(data.cat) ? entryFacilityFitout(data.cat, facilityOf(this.host.peek(row.mall_id), data.cat)?.units ?? 0) : entryFitout(data.cat);
     if (fitout > walletOf(this.host.peek(row.owner_mall), found.v)) throw new ServiceError(402, `事業資金不足（開店裝潢費 ¥${fitout.toLocaleString("en-US")}）`);
     const fame = found.b.fame;
     this.host.mutate(row.mall_id, (s) => {
@@ -172,7 +180,7 @@ export class BrandEntryService {
 
   private renewable(r: BrandEntryRow): boolean {
     const s = this.host.peek(r.mall_id);
-    const t = chainShop(s, r.id)?.tenant;
+    const t = chainTenant(s, r.id);
     return !!t && !t.next && t.endTick - s.tick <= ENTRY_RENEW_DAYS * TICKS_PER_DAY;
   }
 
@@ -192,9 +200,7 @@ export class BrandEntryService {
   /** 收掉一間進駐店：penalty 由品牌方付給商場 */
   private close(row: BrandEntryRow, penalty: number): void {
     this.host.mutate(row.mall_id, (s) => {
-      const shop = chainShop(s, row.id);
-      if (shop) vacate(s, shop);
-      s.builds = s.builds.filter((b) => b.tenant?.chain?.entry !== row.id);
+      closeChain(s, row.id);
       s.funds += penalty;
       s.today.rentIncome += penalty;
     });
@@ -232,23 +238,23 @@ export class BrandEntryService {
     for (const row of rows) {
       try {
         const s = this.host.peek(row.mall_id);
-        const shop = chainShop(s, row.id);
+        const tenant = chainTenant(s, row.id);
         const found = this.brandOfEntry(row.owner_mall, row.vkey, row.brand);
         const store: FoodStore | undefined = found && entryStores(row.vkey, found.v as EntryVenture).find((x) => x.entry === row.id);
         // 店不在了（解約、到期、撤櫃），或事業／品牌不在了，或事業長期付不出虧損
-        if ((!shop && !chainBuild(s, row.id)) || !found || (store?.lossDays ?? 0) >= ENTRY_LOSS_DAYS) {
+        if ((!tenant && !chainBuild(s, row.id)) || !found || (store?.lossDays ?? 0) >= ENTRY_LOSS_DAYS) {
           this.close(row, 0);
           continue;
         }
-        if (!shop?.tenant) continue;
+        if (!tenant) continue;
         const fill = entryKindOf(row.vkey) === "food" ? foodOf(found.v).storeFill ?? 1 : 1;
         // 事業縮小到撐不起這麼多間時，品質打折
         const stretched = found.b.max !== null && found.b.used > found.b.max;
         const quality = Math.round(Math.max(0.5, entryQuality(found.b.q) * (0.7 + 0.3 * fill) * (found.v.slump ? 0.85 : 1) * (stretched ? 0.7 : 1)) * 100) / 100;
         const fame = found.b.fame;
-        if (shop.tenant.quality !== quality || shop.tenant.fame !== fame) {
+        if (tenant.quality !== quality || tenant.fame !== fame) {
           this.host.mutate(row.mall_id, (m) => {
-            const t = chainShop(m, row.id)!.tenant!;
+            const t = chainTenant(m, row.id)!;
             t.quality = quality;
             t.fame = fame;
           });
@@ -265,7 +271,7 @@ export class BrandEntryService {
     this.repo.setBrandEntry(id, "left", this.now(), data);
   }
 
-  list(viewer: number): { enabled: boolean; entries: BrandEntryView[]; targets: { mallId: number; name: string }[]; options: EntryOption[] } {
+  list(viewer: number): { enabled: boolean; entries: BrandEntryView[]; targets: BrandTarget[]; options: EntryOption[] } {
     if (!BRAND_ENTRY.enabled) return { enabled: false, entries: [], targets: [], options: [] };
     this.expire();
     const entries = this.repo.brandEntriesOf(viewer).map((r) => {
@@ -295,8 +301,22 @@ export class BrandEntryService {
       };
     });
     const mine = this.entryVentures(viewer);
-    const targets = mine.length ? this.host.eligibleMalls(viewer).map((mallId) => ({ mallId, name: this.host.nameOf(mallId) })) : [];
-    return { enabled: true, entries, targets, options: mine.flatMap(([k, v]) => entryOptions(k, v as EntryVenture)) };
+    const options = mine.flatMap(([k, v]) => entryOptions(k, v as EntryVenture));
+    const kinds = [...new Set(options.map((o) => o.cat).filter(isFacilityEntry))];
+    const targets: BrandTarget[] = mine.length
+      ? this.host.eligibleMalls(viewer).map((mallId) => {
+          if (!kinds.length) return { mallId, name: this.host.nameOf(mallId) };
+          const s = this.host.peek(mallId);
+          const facility = Object.fromEntries(
+            kinds.map((kind) => {
+              const blocked = facilityChainBlocker(s, kind);
+              return [kind, blocked ? { blocked } : { base: this.baseline(mallId, kind), fitout: entryFacilityFitout(kind, facilityOf(s, kind)!.units) }];
+            }),
+          );
+          return { mallId, name: this.host.nameOf(mallId), facility };
+        })
+      : [];
+    return { enabled: true, entries, targets, options };
   }
 
   private storeView(r: BrandEntryRow): { units?: number; revenue?: number; net?: number } | undefined {

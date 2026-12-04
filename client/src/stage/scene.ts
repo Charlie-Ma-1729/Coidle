@@ -95,6 +95,7 @@ export class StageScene {
   private facDyn = new Graphics();
   private facView: FacilityView | null = null;
   private facKey = "";
+  private facSign: Text | null = null;
   private facActive = false;
   private lightLayer = new Container();
   private fx = new WeatherFx();
@@ -363,6 +364,7 @@ export class StageScene {
   setFacility(spec: FacilitySpec | null): void {
     if (!this.app) return;
     if (!spec) {
+      this.setFacilitySign(null);
       if (!this.facActive) return;
       this.facActive = false;
       this.facView = null;
@@ -389,7 +391,24 @@ export class StageScene {
     this.facDyn.clear();
     this.facView = createFacilityView(spec, makeRng(0x5eed + key.length * 131 + key.charCodeAt(2) * 17), this.facClock());
     this.facView.drawStatic(this.facBg);
+    this.setFacilitySign("sign" in spec ? (spec.sign ?? null) : null);
     this.fitFacility();
+  }
+
+  /** 事業品牌營運的設施：樓層上方掛金色招牌（隨設施畫面縮放） */
+  private setFacilitySign(name: string | null): void {
+    this.facSign?.destroy();
+    this.facSign = null;
+    if (!name || !this.facView) return;
+    const t = new Text({
+      text: `◆ ${name}`,
+      style: { fontFamily: '"Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif', fontSize: 6, fontWeight: "bold", fill: CHAIN_SIGN, stroke: { color: 0x12101e, width: 2 } },
+      resolution: Math.min(window.devicePixelRatio || 1, 2) * 3,
+    });
+    t.anchor.set(0.5);
+    t.position.set(this.facView.size.w / 2, 5);
+    this.facWorld.addChild(t);
+    this.facSign = t;
   }
 
   private facClock(): FacilityClock {

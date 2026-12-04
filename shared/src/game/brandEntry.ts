@@ -1,13 +1,15 @@
 // 外食自有品牌進駐商場（第 2 步：申請與雙方議價）。純規則。
 // 集團只要持有那座商場 ≥1 股就能申請；商場經營者要同意；租金與抽成以招商公式為行情，雙方都只能在行情 ±30% 內出價；不限輪次、只限時間，任一方隨時可以拒絕（商場「不接受」／事業「取消進駐」）。
 import { CATEGORY_BY_ID, freshnessUpkeepPerDay } from "./data";
+import { FACILITY_BY_KIND } from "./facilities";
+import { FACILITY_RENT_RATIO } from "./facilityOps";
 import { LEASE_TERMS, TENANT_BOOST, marketRent } from "./lease";
 
 /** 總開關：關閉時不能申請、不顯示議價桌 */
 export const BRAND_ENTRY = {
   enabled: true,
   /** 各事業分開開放（畫面與數字看過一個開一個） */
-  kinds: { food: true, pharma: true, tech: true, staffing: true, hotel: false, talent: false } as Record<string, boolean>,
+  kinds: { food: true, pharma: true, tech: true, staffing: true, hotel: true, talent: false } as Record<string, boolean>,
 };
 
 export const ENTRY = {
@@ -16,6 +18,9 @@ export const ENTRY = {
   commission: 0.11,
   /** 進駐店的營運費（配送、水電、廣告、總部管理），占營業額；另付開店裝潢費＝該業態蓋店費 */
   opex: 0.25,
+  /** 設施營運商：抽成行情；開辦費＝已蓋單位建設費的比例 */
+  facilityCommission: 0.065,
+  facilityFitout: 0.1,
   /** 整場議價的期限（從提出申請起算，還價不重算）、沒談成後同品牌同商場的冷卻（真實時間，毫秒；6 與 6 遊戲日） */
   ttlMs: 24 * 3_600_000,
   cooldownMs: 24 * 3_600_000,
@@ -33,6 +38,13 @@ export type EntryStatus = "open" | "agreed" | "left" | "expired" | "ended";
 export const ENTRY_RENEW_DAYS = 10;
 /** 品牌方沒錢又虧損幾天就撤櫃 */
 export const ENTRY_LOSS_DAYS = 5;
+
+export interface BrandTarget {
+  mallId: number;
+  name: string;
+  /** 設施業態：能談就給基準日營收與開辦費，不能談給原因 */
+  facility?: Record<string, { base?: number; fitout?: number; blocked?: string }>;
+}
 
 export interface BrandEntryView {
   id: number;
@@ -97,6 +109,23 @@ export const entryDayCost = (cat: string, units: number, revenue: number): numbe
   const c = CATEGORY_BY_ID[cat];
   if (!c) return 0;
   return Math.round(units * c.refPrice * c.costRatio + c.wage * TENANT_BOOST.capacity + freshnessUpkeepPerDay(1) + revenue * ENTRY.opex);
+};
+
+/** 這個業態是商場設施（進駐＝當營運商），不是店面 */
+export const isFacilityEntry = (cat: string): boolean => !!FACILITY_BY_KIND[cat]?.econ;
+
+/** 設施營運商的行情：和一般營運商同一套公式（base＝那座商場這座設施的基準日營收），去掉亂數 */
+export function entryFacilityQuote(base: number, fame: number): { rent: number; commission: number } {
+  const f = Math.min(100, Math.max(0, fame));
+  return { rent: Math.max(1000, Math.round((base * FACILITY_RENT_RATIO * (1.1 - 0.3 * (f / 100))) / 100) * 100), commission: ENTRY.facilityCommission };
+}
+
+export const entryFacilityFitout = (cat: string, units: number): number => Math.round((FACILITY_BY_KIND[cat]?.units.slice(0, units).reduce((a, u) => a + u.cost, 0) ?? 0) * ENTRY.facilityFitout);
+
+/** 營運一天的成本：單位固定成本＋變動成本＋營運費 */
+export const entryFacilityCost = (cat: string, units: number, revenue: number): number => {
+  const e = FACILITY_BY_KIND[cat]?.econ;
+  return e ? Math.round(units * e.upkeepPerUnitDay + revenue * (e.varCost + ENTRY.opex)) : 0;
 };
 
 export const entryCatName = (cat: string): string => CATEGORY_BY_ID[cat]?.name ?? cat;
