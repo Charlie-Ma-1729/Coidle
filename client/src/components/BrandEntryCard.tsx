@@ -163,8 +163,8 @@ export function BrandEntryCard({ venture }: { venture?: string }) {
             </div>
             {quote && target ? <TermsForm key={`${brand}-${target}`} quote={quote} init={{ ...quote, termDays: 60 }} label="提出申請" onSubmit={(t) => go(api.brandPropose(id, Number(target), venture, brand, t), "已送出申請")} /> : null}
             {fac?.blocked ? <p class="small dim">{fac.blocked}。</p> : null}
-            {fac?.fitout !== undefined ? <p class="small dim">接手開辦費 {money(fac.fitout)}（已蓋單位建設費的一成）。營業後每天扣單位固定成本、變動成本、營運費（營業額 25%）、租金與抽成；商場可照合約提前收回。</p> : null}
-            <p class="small dim">集團持有商場任何股份就能申請，商場經營者同意後才進駐。雙方可以來回還價（行情 ±30%，不限次數），從提出申請起 24 小時內要談定；商場可以隨時不接受，事業可以隨時取消進駐。開店面時事業付裝潢費（該業態蓋店費），營業後每天扣商品成本、店員、營運費（營業額 25%）、租金與抽成。</p>
+            {fac?.fitout !== undefined ? <p class="small dim">接手開辦費 {money(fac.fitout)}（已蓋單位建設費的兩成）。營業後每天扣單位固定成本、變動成本、營運費（營業額 10%）、租金與抽成；品牌營運的客單價比一般營運商高 25%。商場可照合約提前收回。</p> : null}
+            <p class="small dim">集團持有商場任何股份就能申請，商場經營者同意後才進駐。雙方可以來回還價（行情 ±30%，不限次數），從提出申請起 24 小時內要談定；商場可以隨時不接受，事業可以隨時取消進駐。開店面時事業付裝潢費（該業態蓋店費），營業後每天扣商品成本、店員、營運費（營業額的 11–31%，依業態）、租金與抽成。</p>
           </>
         ) : null}
         {entries.map(row)}

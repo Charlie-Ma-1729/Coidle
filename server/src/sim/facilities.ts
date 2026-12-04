@@ -9,6 +9,7 @@ import {
   CINEMA_VAR_COST,
   CONDITION_DECAY_PER_DAY,
   CONSUMPTION_STANDARD,
+  ENTRY,
   EXTRA_DEFS,
   FACILITY_BY_KIND,
   FACILITY_DEFS,
@@ -201,6 +202,7 @@ export function facilityWalkIn(s: MallState, category: string, want: number): nu
 function settleLeased(s: MallState, f: Facility, revenue: number, visitors: number): void {
   const op = f.ops?.operator;
   if (!op) return;
+  if (op.chain) revenue *= ENTRY.facilityPremium;
   const c = revenue * op.commission;
   s.funds += c;
   s.today.rentIncome += c;

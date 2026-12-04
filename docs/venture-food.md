@@ -60,7 +60,7 @@
 - 程式：`shared/src/game/brandEntry.ts`、`server/src/world/brandEntry.ts`、表 `brand_entries`、`client/src/components/BrandEntryCard.tsx`、測試 `server/src/brandEntry.test.ts`。
 - **第 3 步（營運與金流）**：接受條件即開店（要有空店面，走裝修流程，`Tenant.chain`）。商場照常收租金＋抽成；每天結算信 `brand_settle` 把「營業額 − 食材 − 店員薪資 − 租金 − 抽成」（可負）記到事業，**不套 `VENTURE_REV`**。進駐店照昨天銷量占工廠產能（不重複算工廠食材成本）、計入分店稀釋；知名度與品質跟著事業（缺貨、事件打折）。
 - 撤櫃：鎖定期後賠剩餘租金 30% 給商場；事業沒錢又虧 5 天自動撤；有店的品牌不能停掉。續約＝到期前 10 天重新申請議價，沒談成到期退櫃。進駐店不會自己翻新升級。程式 `server/src/sim/chainStore.ts`。
-- **成本**：簽約成立時事業付裝修費（該業態開店費，現金不夠不能成交）；每天另扣鮮度維持費與營業額 25% 雜支（`ENTRY.opex`）。
+- **成本**：簽約成立時事業付裝修費（該業態開店費，現金不夠不能成交）；每天另扣鮮度維持費與營業額 22% 雜支（`ENTRY.opex`）。
 - **畫面**：外食街景有研發室（燒瓶冒泡）與掛金色招牌的商場（虧損店閃紅），商場平面圖上進駐店是金色店名加 `🍱`。截圖：`venture-food-shots/entry-{scene,cards,counter,floorplan,leasing}.jpg`。
 - 平衡見 `balance-report.md`「外食自有品牌進駐商場」。
 - 已知限制：進駐店不會自己翻新升級（與原計畫不同）；續約用的新申請在清單上顯示「已結束」。

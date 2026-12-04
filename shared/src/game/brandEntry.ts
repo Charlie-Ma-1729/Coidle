@@ -17,10 +17,15 @@ export const ENTRY = {
   band: 0.3,
   commission: 0.11,
   /** 進駐店的營運費（配送、水電、廣告、總部管理），占營業額；另付開店裝潢費＝該業態蓋店費 */
-  opex: 0.25,
+  opex: 0.22,
+  /** 毛利結構和餐飲差很多的業態另訂營運費率（entrysweep 調的） */
+  opexBy: { drugstore: 0.12, cosmetics: 0.15, clinic: 0.31, cram_school: 0.31, print_shop: 0.11 } as Record<string, number>,
   /** 設施營運商：抽成行情；開辦費＝已蓋單位建設費的比例 */
   facilityCommission: 0.065,
-  facilityFitout: 0.1,
+  facilityFitout: 0.2,
+  /** 設施的營運費率（固定成本另外算了）、品牌營運的客單價加成 */
+  facilityOpex: 0.1,
+  facilityPremium: 1.25,
   /** 整場議價的期限（從提出申請起算，還價不重算）、沒談成後同品牌同商場的冷卻（真實時間，毫秒；6 與 6 遊戲日） */
   ttlMs: 24 * 3_600_000,
   cooldownMs: 24 * 3_600_000,
@@ -108,7 +113,7 @@ export const entryFitout = (cat: string): number => CATEGORY_BY_ID[cat]?.buildCo
 export const entryDayCost = (cat: string, units: number, revenue: number): number => {
   const c = CATEGORY_BY_ID[cat];
   if (!c) return 0;
-  return Math.round(units * c.refPrice * c.costRatio + c.wage * TENANT_BOOST.capacity + freshnessUpkeepPerDay(1) + revenue * ENTRY.opex);
+  return Math.round(units * c.refPrice * c.costRatio + c.wage * TENANT_BOOST.capacity + freshnessUpkeepPerDay(1) + revenue * (ENTRY.opexBy[cat] ?? ENTRY.opex));
 };
 
 /** 這個業態是商場設施（進駐＝當營運商），不是店面 */
@@ -125,7 +130,7 @@ export const entryFacilityFitout = (cat: string, units: number): number => Math.
 /** 營運一天的成本：單位固定成本＋變動成本＋營運費 */
 export const entryFacilityCost = (cat: string, units: number, revenue: number): number => {
   const e = FACILITY_BY_KIND[cat]?.econ;
-  return e ? Math.round(units * e.upkeepPerUnitDay + revenue * (e.varCost + ENTRY.opex)) : 0;
+  return e ? Math.round(units * e.upkeepPerUnitDay + revenue * (e.varCost + ENTRY.facilityOpex)) : 0;
 };
 
 export const entryCatName = (cat: string): string => CATEGORY_BY_ID[cat]?.name ?? cat;
