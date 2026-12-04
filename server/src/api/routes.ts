@@ -631,7 +631,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   });
   app.get("/api/malls/:id/site", async (req) => {
     const mallId = mallIdOf(req.params);
-    requireMember(req, mallId);
+    requireReader(req, mallId);
     return { site: service.siteInfo(mallId) };
   });
   app.post("/api/malls/:id/site", async (req) => {

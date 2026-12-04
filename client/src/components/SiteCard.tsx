@@ -2,7 +2,7 @@
 import { useEffect, useState } from "preact/hooks";
 import { dayOfTick } from "@coidle/shared";
 import { api, type SiteInfo, type SiteStation } from "../api";
-import { errMsg, mallId, state, toast } from "../store";
+import { errMsg, mallId, spectating, state, toast } from "../store";
 import { moneyShort } from "../format";
 import { ask } from "./ConfirmHost";
 import { SiteEffects, SitePicker } from "./SitePicker";
@@ -47,7 +47,7 @@ export function SiteCard() {
     <Card
       title="📍 商場位置"
       right={
-        !info.sandbox && (
+        !info.sandbox && !spectating.value && (
           <Btn small onClick={() => setOpen(true)}>
             搬遷
           </Btn>

@@ -269,6 +269,8 @@ describe("spectating (read-only)", () => {
     expect((await call(a, o.cookie, "POST", `/api/malls/${id}/world/alliance`, { target: "n:harbor" })).statusCode).toBe(403);
     expect((await call(a, o.cookie, "POST", `/api/malls/${id}/leave`)).statusCode).toBe(403);
 
+    expect((await call(a, o.cookie, "GET", `/api/malls/${id}/site`)).statusCode).toBe(200); // 位置卡旁觀也看得到
+
     // 稽核紀錄：旁觀只記一次（10 分鐘內重複打開不洗版）
     expect(a.repo.audit({ limit: 50, action: "spectate" }).filter((r) => r.target === `mall#${id}`)).toHaveLength(1);
     clock.t += 11 * 60_000;
