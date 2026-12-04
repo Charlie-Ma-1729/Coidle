@@ -53,6 +53,7 @@ function ExperimentCard({ s, job }: { s: PublicMallState; job: TechJob }) {
   const level = makeAnalysisLevel(job.seed);
   const done = answers.every((a) => a !== undefined);
   const preview = done ? scoreAnalysis(level, answers as number[]) : null;
+  const left = answers.filter((a) => a === undefined).length;
   const t = TECH_BY_ID[job.id];
   return (
     <div class="alert amber">
@@ -83,6 +84,9 @@ function ExperimentCard({ s, job }: { s: PublicMallState; job: TechJob }) {
         </div>
       </details>
       <div class="stack">
+        <p class="small" data-testid="exp-submit-hint">
+          👇 選一個處理方式就會送出{done ? "（判讀答案一起送出）" : left < answers.length ? `。判讀還有 ${left} 題沒選，現在送出不算分` : "（沒做判讀也可以）"}。
+        </p>
         {def.options.map((o) => {
           const cost = Math.round(job.cost * o.costPct);
           return (
