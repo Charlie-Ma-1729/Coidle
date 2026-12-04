@@ -1,0 +1,75 @@
+// 外食自有品牌進駐商場（第 2 步：申請與雙方議價）。純規則。
+// 集團只要持有那座商場 ≥1 股就能申請；商場經營者要同意；租金與抽成以招商公式為行情，雙方都只能在行情 ±30% 內出價，任一方隨時可離桌。
+import { CATEGORY_BY_ID } from "./data";
+import { LEASE_TERMS, marketRent } from "./lease";
+
+/** 總開關：進駐的營運與金流（第 3 步）做完之前保持關閉 */
+export const BRAND_ENTRY = { enabled: false };
+
+export const ENTRY = {
+  /** 出價相對行情的上下限 */
+  band: 0.3,
+  commission: 0.11,
+  /** 一次議價的有效期限、離桌後同品牌同商場的冷卻（真實時間，毫秒；6 與 6 遊戲日） */
+  ttlMs: 24 * 3_600_000,
+  cooldownMs: 24 * 3_600_000,
+} as const;
+
+export interface EntryTerms {
+  rent: number;
+  commission: number;
+  termDays: number;
+}
+export type EntrySide = "brand" | "mall";
+export type EntryStatus = "open" | "agreed" | "left" | "expired";
+
+export interface BrandEntryView {
+  id: number;
+  status: EntryStatus;
+  /** 現在輪到哪一方回應 */
+  turn: EntrySide;
+  /** 看這份資料的人在哪一邊（同一座商場兩邊都是自己時＝輪到的那一邊） */
+  side: EntrySide;
+  ownerName: string;
+  mallId: number;
+  mallName: string;
+  brand: string;
+  brandName: string;
+  cat: string;
+  catName: string;
+  fame: number;
+  quality: number;
+  /** 行情 */
+  quote: { rent: number; commission: number };
+  offer: EntryTerms;
+  expiresAt: number;
+}
+
+export const entryQuality = (q: number): number => Math.round(Math.min(0.95, Math.max(0.5, 0.5 + (0.45 * q) / 100)) * 100) / 100;
+
+/** 行情：招商公式去掉亂數（知名度越高越會殺價） */
+export function entryQuote(cat: string, fame: number): { rent: number; commission: number } {
+  const f = Math.min(100, Math.max(0, fame));
+  return { rent: Math.max(1000, Math.round((marketRent(cat) * (1.15 - 0.35 * (f / 100))) / 100) * 100), commission: ENTRY.commission };
+}
+
+export function entryBand(quote: { rent: number; commission: number }): { rent: [number, number]; commission: [number, number] } {
+  const lo = 1 - ENTRY.band;
+  const hi = 1 + ENTRY.band;
+  const c = (x: number) => Math.round(x * 1000) / 1000;
+  return {
+    rent: [Math.ceil((quote.rent * lo) / 100) * 100, Math.floor((quote.rent * hi) / 100) * 100],
+    commission: [c(quote.commission * lo), c(quote.commission * hi)],
+  };
+}
+
+/** 出價檢查；不合格回錯誤訊息 */
+export function checkTerms(quote: { rent: number; commission: number }, t: EntryTerms): string | null {
+  const band = entryBand(quote);
+  if (!Number.isInteger(t.rent) || t.rent < band.rent[0] || t.rent > band.rent[1]) return `每日租金要在 ¥${band.rent[0].toLocaleString("en-US")}～¥${band.rent[1].toLocaleString("en-US")}（行情 ±30%）`;
+  if (!Number.isFinite(t.commission) || t.commission < band.commission[0] || t.commission > band.commission[1]) return `抽成要在 ${(band.commission[0] * 100).toFixed(1)}%～${(band.commission[1] * 100).toFixed(1)}%`;
+  if (!(LEASE_TERMS as readonly number[]).includes(t.termDays)) return `租期只能是 ${LEASE_TERMS.join("／")} 天`;
+  return null;
+}
+
+export const entryCatName = (cat: string): string => CATEGORY_BY_ID[cat]?.name ?? cat;

@@ -87,6 +87,19 @@ export interface IpoOrderRow {
   created_at: number;
 }
 
+export interface BrandEntryRow {
+  id: number;
+  owner_mall: number;
+  vkey: string;
+  brand: string;
+  mall_id: number;
+  status: "open" | "agreed" | "left" | "expired";
+  created_at: number;
+  expires_at: number;
+  done_at: number | null;
+  data: string;
+}
+
 export interface GroupDealRow {
   id: number;
   type: "commission" | "joint";
@@ -1567,6 +1580,24 @@ export class Repo {
   }
   setSale(id: number, status: SaleRow["status"], doneAt: number | null): void {
     this.db.prepare("UPDATE venture_sales SET status = ?, done_at = ? WHERE id = ?").run(status, doneAt, id);
+  }
+
+  // ── 自有品牌進駐（brand_entries）
+  addBrandEntry(owner: number, vkey: string, brand: string, mallId: number, data: unknown, now: number, expiresAt: number): number {
+    const r = this.db.prepare("INSERT INTO brand_entries (owner_mall, vkey, brand, mall_id, created_at, expires_at, data) VALUES (?, ?, ?, ?, ?, ?, ?)").run(owner, vkey, brand, mallId, now, expiresAt, JSON.stringify(data));
+    return Number(r.lastInsertRowid);
+  }
+  brandEntryById(id: number): BrandEntryRow | undefined {
+    return this.db.prepare("SELECT * FROM brand_entries WHERE id = ?").get(id) as BrandEntryRow | undefined;
+  }
+  brandEntriesOf(mallId: number, limit = 60): BrandEntryRow[] {
+    return this.db.prepare("SELECT * FROM brand_entries WHERE owner_mall = ? OR mall_id = ? ORDER BY id DESC LIMIT ?").all(mallId, mallId, limit) as unknown as BrandEntryRow[];
+  }
+  setBrandEntry(id: number, status: BrandEntryRow["status"], doneAt: number | null, data: unknown, expiresAt?: number): void {
+    this.db.prepare("UPDATE brand_entries SET status = ?, done_at = ?, data = ?, expires_at = COALESCE(?, expires_at) WHERE id = ?").run(status, doneAt, JSON.stringify(data), expiresAt ?? null, id);
+  }
+  expireBrandEntries(now: number): void {
+    this.db.prepare("UPDATE brand_entries SET status = 'expired', done_at = ? WHERE status = 'open' AND expires_at <= ?").run(now, now);
   }
 
   // ── 集團之間的往來（group_deals）

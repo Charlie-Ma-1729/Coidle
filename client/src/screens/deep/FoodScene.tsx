@@ -3,6 +3,7 @@
 import { useState } from "preact/hooks";
 import { CATEGORIES, FOOD, FOOD_TOPICS, SPECS, brandCap, improveCostOf, labOf, rndLines, vScale, foodNews, STATIONS, dayOfTick, dayWeather, foodOf, foodSeason, ingIndex, outletCostOf, outletsOf, plantsOf, rarityTierName, recallScore, shelvesOf, stationById, timeInfo } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
+import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
@@ -210,6 +211,7 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">量產越多，稀有度掉得越快；品牌價值隨稀有度與品質浮動。研發室改良可以把稀有度補回來，越改越貴。品牌分散到多個，掉得比較慢。</p>
         </div>
       </Card>
+      <BrandEntryCard foods={{ vkey, brands, fame: aw }} />
       <Card title="🍜 外食分店" right={<Chip tone="dim">{`${outlets.length}／${FOOD.outletCap}（每站最多 1 間）`}</Chip>}>
         <div class="stack">
           {outlets.map((o) => {

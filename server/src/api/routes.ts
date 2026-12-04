@@ -976,6 +976,31 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, "撤回了一份事業出售邀請");
     return { deal: d, deals: service.sales.list(mallId) };
   });
+  // ── 外食自有品牌進駐：申請與雙方議價。:id 是呼叫者那一邊（品牌＝持有事業的狀態；商場＝被申請的商場）
+  const eidOf = (params: unknown): number => Number((params as { eid: string }).eid);
+  const entryTerms = (b: Record<string, unknown>) => ({ rent: Number(b.rent), commission: Number(b.commission), termDays: Number(b.termDays) });
+  app.get("/api/malls/:id/brand-entries", async (req) => {
+    const mallId = mallIdOf(req.params);
+    requireReader(req, mallId);
+    return service.brandEntries.list(mallId);
+  });
+  app.post("/api/malls/:id/brand-entries", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireOperator(req, mallId);
+    const b = body(req);
+    service.brandEntries.propose(mallId, user.id, str(b.vkey, "vkey", 2, 30), str(b.brand, "brand", 1, 40), Number(b.target), entryTerms(b));
+    return service.brandEntries.list(mallId);
+  });
+  app.post("/api/malls/:id/brand-entries/:eid/:action", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireOperator(req, mallId);
+    const action = (req.params as { action: string }).action;
+    if (action === "counter") service.brandEntries.counter(mallId, user.id, eidOf(req.params), entryTerms(body(req)));
+    else if (action === "accept") service.brandEntries.accept(mallId, user.id, eidOf(req.params));
+    else if (action === "leave") service.brandEntries.leave(mallId, user.id, eidOf(req.params));
+    else throw new ServiceError(404, "沒有這個動作");
+    return service.brandEntries.list(mallId);
+  });
   // ── 集團之間的往來（D3）：事業間委託、集團間聯合投標
   const didOf = (params: unknown): number => Number((params as { did: string }).did);
   app.get("/api/malls/:id/world/deals", async (req) => {

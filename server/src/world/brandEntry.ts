@@ -1,0 +1,147 @@
+// 外食自有品牌進駐商場：申請與雙方議價（規則在 shared/src/game/brandEntry.ts）。握手在 brand_entries 表。
+// owner＝持有外食事業的那一份商場狀態（集團本部，或沒有集團時玩家自己的商場）。
+import { BRAND_ENTRY, ENTRY, checkTerms, entryCatName, entryQuality, entryQuote, foodOf, isCategoryAvailable, type BrandEntryView, type EntrySide, type EntryTerms, type GState, type MallState } from "@coidle/shared";
+import type { BrandEntryRow, Repo } from "../db/repo";
+import { ServiceError } from "../services/errors";
+
+export interface BrandEntryHost {
+  peek(mallId: number): MallState;
+  assertInWorld(mallId: number): void;
+  assertCanInteract(mallId: number): void;
+  /** 這個人是不是這一份狀態的經營者（本部＝集團掌權者）；不是就丟 ServiceError */
+  assertBoss(mallId: number, userId: number, what: string): void;
+  /** owner 可以申請進駐的商場（集團持股 ≥1 股；沒有集團＝自己） */
+  eligibleMalls(ownerId: number): number[];
+  nameOf(mallId: number): string;
+}
+
+interface Data {
+  cat: string;
+  name: string;
+  fame: number;
+  quality: number;
+  quote: { rent: number; commission: number };
+  offer: EntryTerms;
+  turn: EntrySide;
+}
+
+export class BrandEntryService {
+  constructor(
+    private readonly repo: Repo,
+    private readonly now: () => number,
+    private readonly host: BrandEntryHost,
+  ) {}
+
+  private assertOpen(): void {
+    if (!BRAND_ENTRY.enabled) throw new ServiceError(403, "自有品牌進駐還沒有開放");
+  }
+
+  private ventures(ownerId: number): Record<string, GState> {
+    return (this.host.peek(ownerId).ventures ?? {}) as Record<string, GState>;
+  }
+
+  private brandOfEntry(ownerId: number, vkey: string, brandId: string) {
+    const v = vkey.split("#")[0] === "food" ? this.ventures(ownerId)[vkey] : undefined;
+    if (!v) return undefined;
+    const b = foodOf(v).brands?.find((x) => x.dish === brandId);
+    return b ? { v, b } : undefined;
+  }
+
+  private expire(): void {
+    this.repo.expireBrandEntries(this.now());
+  }
+
+  propose(ownerId: number, userId: number, vkey: string, brandId: string, mallId: number, terms: EntryTerms): number {
+    this.assertOpen();
+    this.expire();
+    this.host.assertBoss(ownerId, userId, "替品牌申請進駐");
+    const found = this.brandOfEntry(ownerId, vkey, brandId);
+    if (!found) throw new ServiceError(404, "找不到這個品牌");
+    const cat = found.b.cat;
+    if (!cat) throw new ServiceError(409, "這個品牌還沒指定業態");
+    if (!this.host.eligibleMalls(ownerId).includes(mallId)) throw new ServiceError(403, "集團沒有持有這座商場的股份");
+    if (mallId !== ownerId) {
+      this.host.assertInWorld(ownerId);
+      this.host.assertInWorld(mallId);
+      this.host.assertCanInteract(mallId);
+    }
+    if (!isCategoryAvailable(this.host.peek(mallId), cat as never)) throw new ServiceError(409, `那座商場還不能開${entryCatName(cat)}`);
+    const rows = this.repo.brandEntriesOf(ownerId).filter((r) => r.owner_mall === ownerId && r.vkey === vkey && r.brand === brandId && r.mall_id === mallId);
+    if (rows.some((r) => r.status === "open" || r.status === "agreed")) throw new ServiceError(409, "這個品牌和這座商場已經在談了");
+    if (rows.some((r) => r.status === "left" && (r.done_at ?? 0) + ENTRY.cooldownMs > this.now())) throw new ServiceError(409, "剛離開談判桌，過一天再申請");
+    const fame = Math.round(foodOf(found.v).aw ?? 0);
+    const quote = entryQuote(cat, fame);
+    const err = checkTerms(quote, terms);
+    if (err) throw new ServiceError(400, err);
+    const data: Data = { cat, name: found.b.name, fame, quality: entryQuality(found.b.q), quote, offer: terms, turn: "mall" };
+    return this.repo.addBrandEntry(ownerId, vkey, brandId, mallId, data, this.now(), this.now() + ENTRY.ttlMs);
+  }
+
+  /** 取出還在談的一份，並確認呼叫者是哪一邊的經營者 */
+  private table(viewer: number, userId: number, id: number): { row: BrandEntryRow; data: Data; side: EntrySide } {
+    this.assertOpen();
+    this.expire();
+    const row = Number.isInteger(id) ? this.repo.brandEntryById(id) : undefined;
+    if (!row || (row.owner_mall !== viewer && row.mall_id !== viewer)) throw new ServiceError(404, "找不到這份申請");
+    if (row.status !== "open") throw new ServiceError(409, "這份申請已經結束了");
+    const data = JSON.parse(row.data) as Data;
+    const side: EntrySide = row.owner_mall === row.mall_id ? data.turn : viewer === row.owner_mall ? "brand" : "mall";
+    this.host.assertBoss(viewer, userId, "議價");
+    return { row, data, side };
+  }
+
+  counter(viewer: number, userId: number, id: number, terms: EntryTerms): void {
+    const { row, data, side } = this.table(viewer, userId, id);
+    if (data.turn !== side) throw new ServiceError(409, "還沒輪到你，等對方回應");
+    const err = checkTerms(data.quote, terms);
+    if (err) throw new ServiceError(400, err);
+    data.offer = terms;
+    data.turn = side === "mall" ? "brand" : "mall";
+    this.repo.setBrandEntry(id, "open", null, data, this.now() + ENTRY.ttlMs);
+    void row;
+  }
+
+  accept(viewer: number, userId: number, id: number): void {
+    const { row, data, side } = this.table(viewer, userId, id);
+    if (data.turn !== side) throw new ServiceError(409, "只能接受對方開的條件");
+    if (!this.host.eligibleMalls(row.owner_mall).includes(row.mall_id)) throw new ServiceError(409, "集團已經沒有這座商場的股份了");
+    if (!this.brandOfEntry(row.owner_mall, row.vkey, row.brand)) throw new ServiceError(409, "這個品牌已經停掉了");
+    this.repo.setBrandEntry(id, "agreed", this.now(), data);
+  }
+
+  /** 任一方隨時可以離開談判桌（不用輪到自己） */
+  leave(viewer: number, userId: number, id: number): void {
+    const { data } = this.table(viewer, userId, id);
+    this.repo.setBrandEntry(id, "left", this.now(), data);
+  }
+
+  list(viewer: number): { enabled: boolean; entries: BrandEntryView[]; targets: { mallId: number; name: string }[] } {
+    if (!BRAND_ENTRY.enabled) return { enabled: false, entries: [], targets: [] };
+    this.expire();
+    const entries = this.repo.brandEntriesOf(viewer).map((r) => {
+      const d = JSON.parse(r.data) as Data;
+      const side: EntrySide = r.owner_mall === r.mall_id ? d.turn : viewer === r.owner_mall ? "brand" : "mall";
+      return {
+        id: r.id,
+        status: r.status,
+        turn: d.turn,
+        side,
+        ownerName: this.host.nameOf(r.owner_mall),
+        mallId: r.mall_id,
+        mallName: this.host.nameOf(r.mall_id),
+        brand: r.brand,
+        brandName: d.name,
+        cat: d.cat,
+        catName: entryCatName(d.cat),
+        fame: d.fame,
+        quality: d.quality,
+        quote: d.quote,
+        offer: d.offer,
+        expiresAt: r.expires_at,
+      };
+    });
+    const hasFood = Object.keys(this.ventures(viewer)).some((k) => k.split("#")[0] === "food");
+    const targets = hasFood ? this.host.eligibleMalls(viewer).map((mallId) => ({ mallId, name: this.host.nameOf(mallId) })) : [];
+    return { enabled: true, entries, targets };
+  }
+}

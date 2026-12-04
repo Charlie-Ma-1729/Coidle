@@ -1,4 +1,6 @@
 import type {
+  BrandEntryView,
+  EntryTerms,
   ActivityEntry,
   ResolutionKind,
   ResolutionsView,
@@ -114,6 +116,12 @@ export function setReadOnly(v: boolean): void {
   readOnly = v;
 }
 
+export interface BrandEntryList {
+  enabled: boolean;
+  entries: BrandEntryView[];
+  targets: { mallId: number; name: string }[];
+}
+
 export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   if (readOnly && method !== "GET" && url.startsWith("/api/malls/")) throw new ApiError(0, "旁觀中，這裡只能看、不能操作");
   let res: Response;
@@ -200,6 +208,9 @@ export const api = {
   salePropose: (id: number, target: string, vkey: string, price: number) => request<{ deals: SaleView[] }>("POST", `/api/malls/${id}/world/sales`, { target, vkey, price }),
   saleRespond: (id: number, sid: number, accept: boolean) => request<{ deals: SaleView[] }>("POST", `/api/malls/${id}/world/sales/${sid}/respond`, { accept }),
   saleCancel: (id: number, sid: number) => request<{ deals: SaleView[] }>("POST", `/api/malls/${id}/world/sales/${sid}/cancel`, {}),
+  brandEntries: (id: number) => request<BrandEntryList>("GET", `/api/malls/${id}/brand-entries`),
+  brandPropose: (id: number, target: number, vkey: string, brand: string, terms: EntryTerms) => request<BrandEntryList>("POST", `/api/malls/${id}/brand-entries`, { target, vkey, brand, ...terms }),
+  brandAct: (id: number, eid: number, action: "counter" | "accept" | "leave", terms?: EntryTerms) => request<BrandEntryList>("POST", `/api/malls/${id}/brand-entries/${eid}/${action}`, terms ?? {}),
   groupDeals: (id: number) => request<{ deals: GroupDealView[] }>("GET", `/api/malls/${id}/world/deals`),
   dealCommission: (id: number, target: string, kind: string, rate: number, days: number) => request<{ deals: GroupDealView[] }>("POST", `/api/malls/${id}/world/deals/commission`, { target, kind, rate, days }),
   dealJoint: (id: number, target: string, tenderId: string, price: number, ownKey: string, ownPct: number) => request<{ deals: GroupDealView[] }>("POST", `/api/malls/${id}/world/deals/joint`, { target, tenderId, price, ownKey, ownPct }),

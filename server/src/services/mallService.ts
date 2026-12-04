@@ -198,6 +198,7 @@ import { VentureSaleService, valueOfVenture } from "../world/ventureSale";
 import { TenderRivalService } from "../world/tenderRivals";
 import { NearbyEventService } from "../world/nearbyEvents";
 import { GroupDealService } from "../world/groupDeals";
+import { BrandEntryService } from "../world/brandEntry";
 import { IpoService } from "../world/ipo";
 import { HoldingService } from "../world/holding";
 import type { CorpHost } from "../world/book";
@@ -478,6 +479,7 @@ export class MallService {
   readonly sales: VentureSaleService;
   readonly tenderRivals: TenderRivalService;
   readonly deals: GroupDealService;
+  readonly brandEntries: BrandEntryService;
   readonly ipo: IpoService;
   readonly holding: HoldingService;
   readonly reit: ReitService;
@@ -627,6 +629,21 @@ export class MallService {
       { related: (a, b) => this.related(a, b), assertInWorld: (id) => this.assertInWorld(id) },
       (id) => this.repo.mallById(id)?.name ?? "其他集團",
     );
+    this.brandEntries = new BrandEntryService(repo, now, {
+      peek: (id) => this.sync(id),
+      assertInWorld: (id) => this.assertInWorld(id),
+      assertCanInteract: (id) => this.assertCanInteract(id),
+      assertBoss: (id, uid, what) => {
+        const gid = this.repo.groupOfHq(id);
+        if (gid === null) this.assertAuthority(id, uid, what);
+        else if (this.holding.controllerOf(gid) !== uid) throw new ServiceError(403, `只有集團掌權者可以${what}`);
+      },
+      eligibleMalls: (owner) => {
+        const gid = this.repo.groupOfHq(owner);
+        return gid === null ? [owner] : this.holding.db.mallsOfGroup(gid).filter((x) => x.shares > 0).map((x) => x.mall_id);
+      },
+      nameOf: (id) => this.mallNameOf(id),
+    });
     this.deals = new GroupDealService(
       repo,
       now,

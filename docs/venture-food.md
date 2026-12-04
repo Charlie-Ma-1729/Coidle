@@ -54,3 +54,8 @@
 
 ## 還沒做
 - 合資清算／事業出售的估值已含食品品牌（見 `jvValue.ts`）；沒有其他待辦。
+
+## 自有品牌進駐商場（2026-12-04，第 2 步：議價；總開關 `BRAND_ENTRY.enabled=false`）
+- 集團持有商場 ≥1 股（沒有集團＝自己的商場）就能申請；品牌端要集團掌權者、商場端要經營者。行情＝招商公式（無亂數）、抽成 11%，雙方限行情 ±30%、輪流出價、任一方隨時離桌；有效 24 真實小時，離桌後同品牌同商場冷卻 24 小時。
+- 程式：`shared/src/game/brandEntry.ts`、`server/src/world/brandEntry.ts`、表 `brand_entries`、`client/src/components/BrandEntryCard.tsx`、測試 `server/src/brandEntry.test.ts`。
+- 還沒做：第 3 步（談妥後開店、營運與金流，完成才打開總開關）、第 4 步（平衡、場景畫面與截圖）。

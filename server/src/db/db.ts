@@ -805,6 +805,23 @@ export const MIGRATIONS: string[] = [
   ALTER TABLE tob_offers ADD COLUMN extensions INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE tob_offers ADD COLUMN pill_at INTEGER NOT NULL DEFAULT 0;
   `,
+  // 外食自有品牌進駐商場：申請與雙方議價
+  `
+  CREATE TABLE brand_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    owner_mall INTEGER NOT NULL,
+    vkey TEXT NOT NULL,
+    brand TEXT NOT NULL,
+    mall_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    done_at INTEGER,
+    data TEXT NOT NULL
+  );
+  CREATE INDEX idx_brand_entry_owner ON brand_entries (owner_mall, status);
+  CREATE INDEX idx_brand_entry_mall ON brand_entries (mall_id, status);
+  `,
 ];
 
 export function openDb(path: string): Db {
