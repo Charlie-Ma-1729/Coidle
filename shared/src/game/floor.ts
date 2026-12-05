@@ -92,24 +92,25 @@ export const FOOTPRINT_BY_CATEGORY: Record<string, { options: Span[]; default: S
 };
 
 /**
- * 版面幾何（要和 client 的 floorplan.rowCounts 一致）：一區有 n 格時，最多能併出幾間「2 格寬」的店。
- * ≤8 格＝2 排（走道上下各一排，每排上限各 4），9–16 格＝4 排（島型）。每排左右兩群（隔著中庭），
- * 兩格併成一間要在同一群內左右相鄰，所以一群 k 格最多併 floor(k/2) 間。
- * 畫面端的平面圖會把併店的格子重新安排到相鄰的位置（見 client/src/stage/floorplan.ts）。
+ * 版面幾何（client 的 floorplan 直接用這裡）：≤8 格＝2 排（走道上下各一排），9–16 格＝4 排（島型）。
+ * 每排左右兩群（隔著中庭），兩格併成一間要在同一群內左右相鄰，所以一群 k 格最多併 floor(k/2) 間。
+ * 島型排得下的大店比較少，所以現有大店放不下時改回 2 排的長版面——擴建永遠不需要先拆大店。
  */
 export const COMPACT_CELLS = 8;
+const compactCounts = (n: number) => [Math.ceil(n / 2), n - Math.ceil(n / 2)];
+const islandCounts = (n: number) => [0, 1, 2, 3].map((i) => Math.floor(n / 4) + (i < n % 4 ? 1 : 0));
+const pairsIn = (counts: number[]) => counts.reduce((a, c) => a + Math.floor(Math.ceil(c / 2) / 2) + Math.floor(Math.floor(c / 2) / 2), 0);
+export function rowLayout(n: number, merges = 0): { layout: "compact" | "island"; counts: number[] } {
+  const total = Math.min(Math.max(0, n), MAX_AREA);
+  if (total <= COMPACT_CELLS) return { layout: "compact", counts: compactCounts(total) };
+  const island = islandCounts(total);
+  if (merges > pairsIn(island)) return { layout: "compact", counts: compactCounts(total) };
+  return { layout: "island", counts: island };
+}
+/** 一區有 n 格時，最多能併出幾間「2 格寬」的店 */
 export function mergeCapacity(n: number): number {
   const total = Math.min(Math.max(0, n), MAX_AREA);
-  let counts: number[];
-  if (total <= COMPACT_CELLS) {
-    const t = Math.ceil(total / 2);
-    counts = [t, total - t];
-  } else {
-    const base = Math.floor(total / 4);
-    const rem = total % 4;
-    counts = [0, 1, 2, 3].map((i) => base + (i < rem ? 1 : 0));
-  }
-  return counts.reduce((a, c) => a + Math.floor(Math.ceil(c / 2) / 2) + Math.floor(Math.floor(c / 2) / 2), 0);
+  return pairsIn(compactCounts(total));
 }
 
 /** 這一區已經併了幾間大店（墓碑格數） */

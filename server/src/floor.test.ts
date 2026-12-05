@@ -13,6 +13,7 @@ import {
   freeCells,
   liveSlots,
   mergeCapacity,
+  rowLayout,
   mergedCount,
   planResize,
   shopWagePerDay,
@@ -125,7 +126,7 @@ describe("big shops", () => {
     expect(fails(s, { type: "buildShop", slot: a!.id, category: CAT, span: 2, cells: [a!.id] })).toBeTruthy();
     expect(fails(s, { type: "buildShop", slot: a!.id, category: CAT, span: 2, cells: [b!.id, c!.id] })).toBeTruthy();
     expect(fails(s, { type: "buildShop", slot: a!.id, category: CAT, span: 2, cells: [9999] })).toBeTruthy();
-    // 版面上限：10 格的區最多併 mergeCapacity(10) 間
+    // 上限＝版面能併的間數與空格數（兩格併一間）取小
     const cap = mergeCapacity(s.slots.filter((x) => x.zone === ZONE).length);
     expect(cap).toBeGreaterThan(0);
     let u = s;
@@ -137,8 +138,9 @@ describe("big shops", () => {
       u = apply(u, { type: "buildShop", slot: pick.id, category: CAT, span: 2 });
       made++;
     }
-    expect(made).toBe(cap);
-    expect(mergedCount(u, ZONE)).toBe(cap);
+    const limit = Math.min(cap, Math.floor(emptyIn(s).length / 2));
+    expect(made).toBe(limit);
+    expect(mergedCount(u, ZONE)).toBe(limit);
   });
 });
 
@@ -169,21 +171,16 @@ describe("closing a big shop", () => {
 });
 
 describe("expansion vs. merged big shops", () => {
-  it("blocks an expansion that would turn the layout into the island type and no longer fit the existing big shops", () => {
-    // cul 有 8 格（壓縮型，最多併 4 間）；併 2 間後再擴建到 9 格（島型，最多併 1 間）就會放不下
+  it("never blocks an expansion because of big shops: the floor keeps the long two-row layout instead", () => {
+    // cul 有 8 格；併 2 間後擴建到 9 格，島型只放得下 1 間 → 版面改回 2 排，大店照樣在
     let s = mk();
     s.flags["zone:cul"] = true;
     const cul = () => liveSlots(s, "cul").filter((x) => !x.shopId && !s.builds.some((b) => b.slot === x.id));
-    expect(s.slots.filter((x) => x.zone === "cul")).toHaveLength(8);
     for (let i = 0; i < 2; i++) s = apply(s, { type: "buildShop", slot: cul()[0]!.id, category: "electronics", span: 2 });
-    expect(mergedCount(s, "cul")).toBe(2);
-    expect(mergeCapacity(9)).toBeLessThan(2);
-    expect(fails(s, { type: "expandZone", zone: "cul" })).toMatch(/版面|大店/);
-    // 收掉一間以後，只剩 1 間，擴建就放行
-    const shop = finish(s).shops.find((x) => (x.span ?? 1) > 1)!;
-    const t = apply(finish(s), { type: "closeShop", shopId: shop.id });
-    expect(mergedCount(t, "cul")).toBe(1);
-    expect(fails(t, { type: "expandZone", zone: "cul" })).toBeNull();
+    expect(fails(s, { type: "expandZone", zone: "cul" })).toBeNull();
+    expect(rowLayout(9, 2).layout).toBe("compact");
+    expect(rowLayout(9, 1).layout).toBe("island");
+    for (let n = 1; n < 16; n++) expect(mergeCapacity(n + 1)).toBeGreaterThanOrEqual(mergeCapacity(n));
   });
 });
 

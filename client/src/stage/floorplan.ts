@@ -1,3 +1,4 @@
+import { rowLayout } from "@coidle/shared";
 /**
  * 商場平面圖：純函式，單位全是「格」（tile = 16px）。
  *
@@ -161,16 +162,9 @@ function rowSpecs(layout: Layout): RowSpec[] {
   ];
 }
 
-/** 每排放幾間：compact 上排多一個；island 平均分，餘數從上排開始補 */
-export function rowCounts(n: number): { layout: Layout; counts: number[] } {
-  const total = Math.min(n, MAX_LOTS);
-  if (total <= COMPACT_MAX) {
-    const t = Math.ceil(total / 2);
-    return { layout: "compact", counts: [t, total - t] };
-  }
-  const base = Math.floor(total / 4);
-  const rem = total % 4;
-  return { layout: "island", counts: [0, 1, 2, 3].map((i) => base + (i < rem ? 1 : 0)) };
+/** 每排放幾間（規則在 shared 的 rowLayout；merges＝這層大店併掉的格數） */
+export function rowCounts(n: number, merges = 0): { layout: Layout; counts: number[] } {
+  return rowLayout(Math.min(n, MAX_LOTS), merges);
 }
 
 /** 這層的入口：地面層兩端是街道；其他樓層只有電扶梯與電梯，加上連通的車站／停車場 */
@@ -260,7 +254,9 @@ export function assignGrid(list: number[], rows: number, counts: number[], into:
 
 export function layoutFloor(slots: number[], opts: FloorPlanOptions = {}): FloorPlan {
   const n = Math.min(slots.length, MAX_LOTS);
-  const { layout, counts } = rowCounts(n);
+  const shown = new Set(slots.slice(0, n));
+  const merges = Object.keys(opts.into ?? {}).filter((k) => shown.has(Number(k))).length;
+  const { layout, counts } = rowCounts(n, merges);
   const specs = rowSpecs(layout);
 
   // 每排左右各幾間（左多一間）

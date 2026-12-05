@@ -12,7 +12,7 @@
 ## 規則（`shared/src/game/floor.ts`）
 - `slotSpan`、`liveSlots`、`floorArea`／`usedCells`／`freeCells`、`planResize`／`applyResize`（client／server 共用判定）、`FOOTPRINT_BY_CATEGORY`、`SPAN_FACTOR`（容量 1／2／3.6）、`spanDraw`／`spanBasket`／`spanCostFactor`／`spanWageFactor`、`mergeCapacity`。
 - 指令 `buildShop` 可帶 `span`／`cells`。建造費與翻新費 ×格數、工期 ×√格數、人事與容量 ×`SPAN_FACTOR`、固定資產評價 ×格數。
-- 版面上限：2 格店必須是同一排、同一群內左右相鄰的兩個位置；超過 `mergeCapacity` 拒絕。擴建若讓現有大店放不下，`expandInfo` 擋下。
+- 版面上限：2 格店必須是同一排、同一群內左右相鄰的兩個位置；超過 `mergeCapacity` 拒絕。9 格以上的島型版面放不下現有大店時，改用 2 排長版面（`rowLayout`）；擴建不會因為大店被擋。
 
 ## 畫面
 - `client/src/stage/floorplan.ts` 的 `layoutFloor(slots, { into })`：店＋墓碑先排到相鄰位置對再併成寬房間。有大店時同區其他店可能重排。
