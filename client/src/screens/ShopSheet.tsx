@@ -19,7 +19,7 @@ import {
   chosenSupplier,
   currentUnitCost,
   familyOf,
-  PRICE_TOLERANCE,
+  PRICE_TOLERANCE, techFx,
   PRICE_MIN,
   PRICE_HARD_MAX,
   SHOP_NAME_MAX,
@@ -308,6 +308,14 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
         <>
           <Card title="💰 定價">
             <div class="stack">
+              {techFx(s.tech.done).autoPricing && (
+                <div class="row between small">
+                  <span>🏷️ AI 動態定價：{shop.autoPriceOff ? "這間店目前手動定價" : "每天自動調整（手動改價會關閉）"}</span>
+                  <Btn small onClick={() => run({ type: "setAutoPrice", shopId: shop.id, on: !!shop.autoPriceOff }, shop.autoPriceOff ? "已開啟自動定價" : "已改回手動定價")}>
+                    {shop.autoPriceOff ? "開啟自動" : "改手動"}
+                  </Btn>
+                </div>
+              )}
               <div class="stepper">
                 <Btn disabled={price <= PRICE_MIN} onClick={() => setPrice(Math.max(PRICE_MIN, price - step))}>−</Btn>
                 <NumberInput value={price} onChange={setPrice} step={step} min={PRICE_MIN} />

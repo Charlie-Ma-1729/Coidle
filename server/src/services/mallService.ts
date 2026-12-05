@@ -289,6 +289,10 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 收回「${FACILITY_BY_KIND[cmd.kind]?.name ?? "設施"}」自營`;
     case "upgradeShop":
       return `${actor} 讓「${shopName(cmd.shopId)}」開始翻新`;
+    case "setPriceBulk":
+      return `${actor} 把一批店面的標價設成參考價的 ${Number(cmd.pct)}%`;
+    case "setAutoPrice":
+      return `${actor} ${cmd.on ? "開啟" : "關閉"}了一間店的自動定價`;
     case "clearLegacy":
       return `${actor} 清掉了一個店面的舊裝潢`;
     case "enlargeShop":

@@ -1,3 +1,4 @@
+import { CATEGORY_BY_ID, PRICE_MIN, PRICE_TOLERANCE } from "@coidle/shared";
 import {
   ANALYSIS_MAX_POINTS,
   refreshCostOf,
@@ -174,11 +175,24 @@ export function techTick(s: MallState): void {
   }
 }
 
+/**
+ * AI 動態定價：直營店每天訂在收益最高的價格＝客人不嫌貴的上限（參考價 × PRICE_TOLERANCE）。
+ * 試過客滿時再往上調，模擬利潤反而少約 3%（見 docs/balance-report.md）。
+ */
+export function autoPrice(s: MallState): void {
+  for (const shop of s.shops) {
+    const cat = CATEGORY_BY_ID[shop.category];
+    if (!cat || shop.mode !== "direct" || shop.autoPriceOff) continue;
+    shop.price = Math.max(PRICE_MIN, Math.floor(cat.refPrice * PRICE_TOLERANCE));
+  }
+}
+
 /** 每日：永續類科技帶來的口碑；AI 副手自動辦新鮮活動 */
 export function techDaily(s: MallState): void {
   const fx = techFx(s.tech.done);
   if (fx.dailyIdx.localRep) applyIndexDelta(s, "localRep", fx.dailyIdx.localRep);
   if (fx.dailyIdx.touristHeat) applyIndexDelta(s, "touristHeat", fx.dailyIdx.touristHeat);
+  if (fx.autoPricing) autoPrice(s);
   if (fx.autoRefresh) {
     for (const shop of s.shops) {
       if (shop.mode !== "direct" || shop.freshness >= 50) continue;

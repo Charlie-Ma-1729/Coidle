@@ -36,6 +36,8 @@ import {
   zoneOfSite,
   weatherNow,
   weatherTrafficAverage,
+  PRICE_TOLERANCE,
+  ZONES,
 } from "@coidle/shared";
 import { CalendarCard } from "../ui/CalendarCard";
 import { ConceptCard } from "../ui/ConceptCard";
@@ -371,6 +373,50 @@ export function FacilityCards() {
 }
 
 /** 完整的營運頁（舊版整頁，仍供測試與過渡使用）。 */
+const GROUPS: [string, string][] = [["food", "飲食"], ["retail", "零售"], ["service", "服務"], ["entertainment", "娛樂"]];
+
+/** 直營店統一定價 */
+function BulkPriceCard() {
+  const s = state.value;
+  const [target, setTarget] = useState("all");
+  const [pct, setPct] = useState(Math.round(PRICE_TOLERANCE * 100));
+  if (!s) return null;
+  const direct = s.shops.filter((x) => x.mode === "direct");
+  const inTarget = (category: string, t: string) => {
+    const [scope, key] = t.split(":");
+    const c = CATEGORY_BY_ID[category];
+    return scope === "all" || (scope === "zone" ? c?.zone === key : c?.group === key);
+  };
+  const count = (t: string) => direct.filter((x) => inTarget(x.category, t)).length;
+  const options: [string, string][] = [["all", "全部直營店"], ...ZONES.map((z): [string, string] => [`zone:${z.id}`, z.name]), ...GROUPS.map(([id, name]): [string, string] => [`group:${id}`, `${name}業`])];
+  const n = count(target);
+  const [scope, key] = target.split(":") as ["all" | "zone" | "group", string?];
+  return (
+    <Card title="🏷️ 統一定價" right={<span class="small dim">只影響直營店</span>}>
+      <div class="stack">
+        <label class="field">
+          <span>範圍</span>
+          <select value={target} onChange={(e) => setTarget((e.target as HTMLSelectElement).value)}>
+            {options.filter(([v]) => v === "all" || count(v) > 0).map(([v, name]) => (
+              <option key={v} value={v}>
+                {name}（{count(v)} 間）
+              </option>
+            ))}
+          </select>
+        </label>
+        <label class="field">
+          <span>參考價的百分比</span>
+          <input type="number" inputMode="numeric" min={10} max={500} step={5} value={pct} onInput={(e) => setPct(Number((e.target as HTMLInputElement).value))} />
+        </label>
+        <p class="small dim">各店依自己業態的參考價換算，取到 ¥10。超過 {Math.round(PRICE_TOLERANCE * 100)}% 客人會開始嫌貴。有 AI 動態定價的店，套用後會改回手動。</p>
+        <Btn kind="primary" disabled={n === 0 || pct < 10 || pct > 500} onClick={() => run({ type: "setPriceBulk", scope, ...(key ? { key } : {}), pct: Math.round(pct) }, `已把 ${n} 間店設成參考價的 ${Math.round(pct)}%`)}>
+          套用到 {n} 間店
+        </Btn>
+      </div>
+    </Card>
+  );
+}
+
 export function Ops() {
   return (
     <>
@@ -378,6 +424,7 @@ export function Ops() {
       <NotifyCard />
       <TimeSettings />
       <HoursCards />
+      <BulkPriceCard />
       <FacilityCards />
     </>
   );

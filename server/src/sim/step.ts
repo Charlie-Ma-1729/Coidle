@@ -159,6 +159,7 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
   const spawned = maybeSpawnEvent(s, time, rng);
   let notice = maybeSpawnInspection(s, rng);
   if (notice && techAutoInspection(s, notice.uid)) notice = null; // 已經自動處理，不需要暫停等人
+  shareStock(s);
   if (t % 6 === 0) autoRestock(s);
   if (t % TICKS_PER_HOUR === 0) syncWorkshop(s);
 
@@ -395,6 +396,38 @@ export function placeOrder(s: MallState, shop: Shop, qty: number, opts: OrderOpt
 
 /** 資金為負（或剛好 0）時，供應商願意賒帳的額度：這麼多天的固定成本。讓店不至於賣光貨→營收歸零→越陷越深 */
 const TRADE_CREDIT_DAYS = 2;
+
+/**
+ * 同業態的直營店互相調貨（同一棟樓，免費、立即到）：有店快沒貨（不到應分到的四分之一）時，
+ * 依各店的補貨目標重新分配手上的庫存。
+ */
+export function shareStock(s: MallState): void {
+  const groups = new Map<string, Shop[]>();
+  for (const shop of s.shops) {
+    const cat = CATEGORY_BY_ID[shop.category];
+    if (!cat || shop.mode !== "direct" || !categoryHasStock(cat)) continue;
+    const g = groups.get(shop.category);
+    if (g) g.push(shop);
+    else groups.set(shop.category, [shop]);
+  }
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const total = g.reduce((a, x) => a + x.stock, 0);
+    const weight = (x: Shop) => Math.max(1, x.restock.target);
+    const sum = g.reduce((a, x) => a + weight(x), 0);
+    const share = (x: Shop) => Math.min(storageCap(x), Math.floor((total * weight(x)) / sum));
+    if (!g.some((x) => x.stock < share(x) / 4)) continue;
+    let left = total;
+    for (const x of g) left -= x.stock = share(x);
+    // 捨去的零頭（或倉庫裝不下的）放回還有空位的店
+    for (const x of g) {
+      const add = Math.min(left, Math.max(0, storageCap(x) - x.stock));
+      x.stock += add;
+      left -= add;
+    }
+    if (left > 0) g[0]!.stock += left;
+  }
+}
 
 function autoRestock(s: MallState): void {
   // 資金為負時改用「賒帳額度」：額度用完（欠款超過 2 天固定成本）才停。守住最低補貨，避免死亡螺旋

@@ -122,6 +122,8 @@ export interface ShopDayStats {
 }
 
 export interface Shop {
+  /** 這間店不用 AI 動態定價（手動改價會設起來） */
+  autoPriceOff?: boolean;
   id: string;
   slot: number;
   /** 這間店佔幾格（開店完工時從 slot 帶入；缺＝1）。容量、人事、翻新與固定資產評價隨它放大 */

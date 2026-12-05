@@ -36,6 +36,7 @@ export interface TechFx {
   forecast?: boolean;
   autoRefresh?: boolean;
   autoInspection?: boolean;
+  autoPricing?: boolean;
   /** 解鎖會員制（自家點數卡）：沒研發前不能發點數 */
   memberCard?: boolean;
   /** 停電時有備用電力：店面照常營業、庫存也不會因斷電報廢 */
@@ -82,6 +83,7 @@ const TECHS_RAW: TechDef[] = [
   { id: "t_roster", name: "智慧排班", icon: "🗓️", branch: "ops", desc: "依預測人流自動排班，尖峰不缺人、離峰不養閒人。", effectText: "薪資再 −7%；服務容量 +3%", cost: 6_000_000, ticks: 360, minLevel: 3, requires: ["t_checkout"], fx: { wageMult: 0.93, capacityMult: 1.03 } },
   { id: "t_digital_twin", name: "數位孿生商場", icon: "🧬", branch: "ops", desc: "在雲端複製一座一模一樣的商場，先模擬動線與人流，再調整現場，顧客更滿意、客訴更少。", effectText: "服務容量 +5%；滿意度 +2%；客訴累積 −10%", cost: 18_000_000, ticks: 720, minLevel: 5, requires: ["t_iot", "t_data"], fx: { capacityMult: 1.05, satBonus: 0.02, complaintMult: 0.9 } },
 
+  { id: "t_pricing", name: "AI 動態定價", icon: "🏷️", branch: "ops", desc: "每天把直營店的標價訂在收益最高的位置（客人不嫌貴的最高價），新開、改建的店也會自動跟上。", effectText: "直營店每天自動定價（可逐店關閉）", cost: 30_000_000, ticks: 864, minLevel: 7, requires: ["t_data"], fx: { autoPricing: true } },
   { id: "t_bms", name: "智慧能源管理", icon: "💡", branch: "energy", desc: "依人流調整空調與照明，省下一大筆電費。", effectText: "水電與清潔維護費 −15%", cost: 5_000_000, ticks: 288, minLevel: 2, requires: [], fx: { overheadMult: 0.85 } },
   { id: "t_solar", name: "太陽能屋頂", icon: "☀️", branch: "energy", desc: "屋頂鋪滿太陽能板，既省電又成為形象。", effectText: "水電與清潔維護費再 −20%；觀光熱度每日 +0.05", cost: 15_000_000, ticks: 720, minLevel: 4, requires: ["t_bms"], fx: { overheadMult: 0.8, dailyIdx: { touristHeat: 0.05 } } },
   { id: "t_esg", name: "ESG 永續報告", icon: "🌍", branch: "energy", desc: "公開永續報告與碳足跡，贏得在地與國際的好感。", effectText: "在地口碑與觀光熱度每日各 +0.08；觀光客客流 +4%", cost: 12_500_000, ticks: 576, minLevel: 5, requires: ["t_solar"], fx: { dailyIdx: { localRep: 0.08, touristHeat: 0.08 }, traffic: { tourist: 1.04 } } },
@@ -124,6 +126,7 @@ export interface TechSummary extends Required<Pick<TechFx, "wageMult" | "overhea
   forecast: boolean;
   autoRefresh: boolean;
   autoInspection: boolean;
+  autoPricing: boolean;
   memberCard: boolean;
   outageShield: boolean;
 }
@@ -135,7 +138,7 @@ export function techFx(done: readonly string[]): TechSummary {
   const key = done.join(",");
   const hit = cache.get(key);
   if (hit) return hit;
-  const out: TechSummary = { ...NEUTRAL, traffic: {}, dailyIdx: { localRep: 0, touristHeat: 0 }, forecast: false, autoRefresh: false, autoInspection: false, memberCard: false, outageShield: false };
+  const out: TechSummary = { ...NEUTRAL, traffic: {}, dailyIdx: { localRep: 0, touristHeat: 0 }, forecast: false, autoRefresh: false, autoInspection: false, autoPricing: false, memberCard: false, outageShield: false };
   for (const id of done) {
     const fx = TECH_BY_ID[id]?.fx;
     if (!fx) continue;
@@ -151,6 +154,7 @@ export function techFx(done: readonly string[]): TechSummary {
     out.forecast ||= !!fx.forecast;
     out.autoRefresh ||= !!fx.autoRefresh;
     out.autoInspection ||= !!fx.autoInspection;
+    out.autoPricing ||= !!fx.autoPricing;
     out.memberCard ||= !!fx.memberCard;
     out.outageShield ||= !!fx.outageShield;
   }

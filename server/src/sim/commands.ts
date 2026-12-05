@@ -1,3 +1,4 @@
+import { techFx } from "@coidle/shared";
 import {
   CATEGORY_BY_ID,
   FACILITY_BY_KIND,
@@ -155,6 +156,34 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       const cat = CATEGORY_BY_ID[shop.category];
       if (!cat) return err("業態無效");
       shop.price = clamp(Math.round(cmd.price), PRICE_MIN, PRICE_HARD_MAX);
+      if (techFx(s.tech.done).autoPricing) shop.autoPriceOff = true; // 手動改價就不再自動蓋掉
+      break;
+    }
+
+    case "setPriceBulk": {
+      if (!["all", "zone", "group"].includes(cmd.scope)) return err("範圍無效");
+      if (!isInt(cmd.pct) || cmd.pct < 10 || cmd.pct > 500) return err("請輸入 10–500 之間的整數百分比");
+      const auto = techFx(s.tech.done).autoPricing;
+      let n = 0;
+      for (const shop of s.shops) {
+        const cat = CATEGORY_BY_ID[shop.category];
+        if (!cat || shop.mode !== "direct") continue;
+        if (cmd.scope === "zone" && cat.zone !== cmd.key) continue;
+        if (cmd.scope === "group" && cat.group !== cmd.key) continue;
+        shop.price = clamp(Math.round((cat.refPrice * cmd.pct) / 1000) * 10, PRICE_MIN, PRICE_HARD_MAX); // 取到 ¥10
+        if (auto) shop.autoPriceOff = true;
+        n++;
+      }
+      if (n === 0) return err("這個範圍沒有直營店");
+      break;
+    }
+
+    case "setAutoPrice": {
+      const shop = findShop(cmd.shopId);
+      if (!shop) return err("找不到這間店");
+      if (!techFx(s.tech.done).autoPricing) return err("要先研發「AI 動態定價」");
+      if (cmd.on) delete shop.autoPriceOff;
+      else shop.autoPriceOff = true;
       break;
     }
 
