@@ -1135,8 +1135,10 @@ export interface Dish {
   desc: string;
   madeTick: number;
   madeAt: string;
-  /** 研發這道作品的店；有值就只能在那間店上架（舊存檔沒有這欄，只看業態） */
+  /** 研發這道作品的店 */
   madeShopId?: string;
+  /** 研發時的業態：同業態的店共用食譜本（舊存檔載入時回填） */
+  madeCategory?: CategoryId;
   picks: Partial<Record<SlotKind, string>>;
   /** 新鮮度 0–100：上架時慢慢退流行，收起來會慢慢回復（換季再上，客人又覺得新鮮） */
   novelty: number;

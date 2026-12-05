@@ -5,6 +5,7 @@ import {
   BRIEF_APPEAL,
   BRIEF_PER_CATEGORY,
   BRIEF_TTL_DAYS,
+  CATEGORIES,
   CATEGORY_BY_ID,
   EXCESS_TAG,
   MAX_APPEAL,
@@ -56,6 +57,7 @@ import {
   type Brief,
   type CategoryGroup,
   type Dish,
+  type MenuEntry,
   type IngredientInfo,
   type MallState,
   type PersonaId,
@@ -155,18 +157,24 @@ function bindLegacyDishes(s: MallState): void {
     const owners = s.shops.filter((x) => x.name === d.madeAt);
     if (owners.length === 1) d.madeShopId = owners[0]!.id;
   }
+  // 回填研發業態：原本的店還在就用它的；歇業了就從當時的店名（預設以業態名開頭）推
+  for (const d of ws.dishes) {
+    if (d.madeCategory) continue;
+    const cat = s.shops.find((x) => x.id === d.madeShopId)?.category ?? CATEGORIES.find((c) => c.group === d.group && d.madeAt.startsWith(c.name))?.id;
+    if (cat) d.madeCategory = cat;
+  }
   const byId = new Map(ws.dishes.map((d) => [d.id, d]));
   let moved = 0;
   for (const shop of s.shops) {
     for (let i = shop.menu.length - 1; i >= 0; i--) {
       const dish = byId.get(shop.menu[i]!.dishId);
-      if (!dish?.madeShopId || dish.madeShopId === shop.id) continue;
+      if (!dish || dishFitsShop(dish, shop)) continue;
       unlistDish(s, shop.id, i);
       moved++;
     }
   }
   if (moved > 0) {
-    addLog(s, "info", `🧹 菜單整理：作品只能在研發它的那間店上架，${moved} 道放錯店的已收回食譜本。`);
+    addLog(s, "info", `🧹 菜單整理：作品只能在同業態的店上架，${moved} 道放錯店的已收回食譜本。`);
     note(s, `${moved} 道放錯店的菜單收回食譜本`);
   }
 }
@@ -500,7 +508,7 @@ export function refineDish(s: MallState, shopId: string, dishId: string, topic?:
   if (!shop || !cat) return { ok: false, error: "找不到這間店" };
   if (!dish) return { ok: false, error: "找不到這道作品" };
   if (shop.mode !== "direct") return { ok: false, error: "出租的店由租戶自己研發" };
-  if (!dishFitsShop(dish, shop)) return { ok: false, error: "這道作品只能在研發它的那間店精進" };
+  if (!dishFitsShop(dish, shop)) return { ok: false, error: "這道作品只能在同業態的店精進" };
   if (s.workshop.jobs.some((j) => j.shopId === shopId)) return { ok: false, error: "這間店正在研發，等完成再開始下一件" };
   if (topic !== undefined && topic !== "" && !REFINE_TOPICS.some((x) => x.id === topic)) return { ok: false, error: "沒有這個改良題目" };
   if (topic && dish.group !== "food") return { ok: false, error: "改良題目只有餐飲作品才有" };
@@ -627,6 +635,7 @@ function resolveJob(s: MallState, job: RndJob, rng: Rng): void {
       madeTick: s.tick,
       madeAt: shop.name,
       madeShopId: shop.id,
+      madeCategory: cat.id,
       picks: { ...job.picks },
       novelty: 100,
       listedCount: 0,
@@ -709,7 +718,7 @@ export function listDish(s: MallState, shopId: string, dishId: string, slotIndex
   const dish = s.workshop.dishes.find((d) => d.id === dishId);
   if (!shop || !dish) return { ok: false, error: "找不到這間店或這道作品" };
   if (shop.mode !== "direct") return { ok: false, error: `出租的店由租戶決定${menuWord(shop)}` };
-  if (!dishFitsShop(dish, shop)) return { ok: false, error: dish.madeShopId && dish.madeShopId !== shop.id ? "這道作品只能在研發它的那間店上架" : "這道作品不適合這間店" };
+  if (!dishFitsShop(dish, shop)) return { ok: false, error: "這道作品只能在同業態的店上架" };
   if (shop.menu.some((e) => e.dishId === dishId)) return { ok: false, error: `已經在這間店的${menuWord(shop)}上了` };
   const slots = menuSlots(shop.level);
   let idx = slotIndex;
@@ -727,7 +736,7 @@ export function listDish(s: MallState, shopId: string, dishId: string, slotIndex
     recipeId: dish.recipeId,
     quality: dish.quality,
     appeal: dish.appeal,
-    novelty: dish.novelty,
+    novelty: s.shops.flatMap((x) => x.menu).find((e) => e.dishId === dish.id)?.novelty ?? dish.novelty,
     listedTick: s.tick,
   });
   if (dish.listedCount === 0) {
@@ -787,16 +796,21 @@ export function tastingAction(s: MallState, uid: string, action: "list" | "keep"
 export function workshopDaily(s: MallState): void {
   const listed = new Set<string>();
   const hot: { persona: PersonaId }[] = [];
-  const version = new Map(s.workshop.dishes.map((d) => [d.id, d.version ?? 0]));
-  for (const shop of s.shops) {
-    for (const e of shop.menu) {
-      listed.add(e.dishId);
-      const slow = 1 - REFINE_DECAY_CUT * (version.get(e.dishId) ?? 0); // 精進過的作品退流行比較慢
-      e.novelty = Math.max(MENU_NOVELTY_FLOOR, e.novelty - MENU_NOVELTY_DECAY[e.signature ? "signature" : "original"] * slow);
-      if (e.signature && e.novelty >= 40) {
-        const best = Object.entries(e.appeal).sort((a, b) => b[1] - a[1])[0];
-        if (best) hot.push({ persona: best[0] as PersonaId });
-      }
+  // 同一道作品在幾間店上架都共用一個新鮮度：每天只退一次
+  const dishes = new Map(s.workshop.dishes.map((d) => [d.id, d]));
+  const entries = new Map<string, MenuEntry[]>();
+  for (const shop of s.shops) for (const e of shop.menu) entries.set(e.dishId, [...(entries.get(e.dishId) ?? []), e]);
+  for (const [id, list] of entries) {
+    listed.add(id);
+    const dish = dishes.get(id);
+    const first = list[0]!;
+    const slow = 1 - REFINE_DECAY_CUT * (dish?.version ?? 0); // 精進過的作品退流行比較慢
+    const next = Math.max(MENU_NOVELTY_FLOOR, Math.min(...list.map((e) => e.novelty)) - MENU_NOVELTY_DECAY[first.signature ? "signature" : "original"] * slow);
+    for (const e of list) e.novelty = next;
+    if (dish) dish.novelty = next;
+    if (first.signature && next >= 40) {
+      const best = Object.entries(first.appeal).sort((a, b) => b[1] - a[1])[0];
+      if (best) hot.push({ persona: best[0] as PersonaId });
     }
   }
   // 沒上架的作品慢慢回復新鮮度（收起來一陣子再推出，客人又覺得新鮮）

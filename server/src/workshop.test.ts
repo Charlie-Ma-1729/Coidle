@@ -19,7 +19,7 @@ import {
 import { advanceTo, applyCommand, createInitialState, migrateState, type Command } from "./sim";
 import { INGREDIENTS, INGREDIENT_BY_ID, RECIPES } from "./sim/recipes";
 import { shopQuality } from "./sim/state";
-import { evaluate, refreshBriefs, syncWorkshop, tagTotals } from "./sim/workshop";
+import { evaluate, refreshBriefs, syncWorkshop, workshopDaily, tagTotals } from "./sim/workshop";
 
 const T0 = 1000;
 const mk = (seed = 7): MallState => {
@@ -312,7 +312,7 @@ describe("briefs and refine", () => {
     let s = advanceTo(apply(c, { type: "startRnd", shopId, picks: ZESTY }), c.tick + RND_TICKS + 2, { nobodyPresent: false });
     const dishId = s.workshop.dishes[0]!.id;
     s = apply(s, { type: "listDish", shopId, dishId });
-    expect(fails(s, { type: "refineDish", shopId: shopOf(s, "ramen").id, dishId })).toContain("研發它的那間店");
+    expect(fails(s, { type: "refineDish", shopId: shopOf(s, "ramen").id, dishId })).toContain("同業態的店");
     expect(fails({ ...structuredClone(s), funds: 10 }, { type: "refineDish", shopId, dishId })).toBe("資金不足");
     s.workshop.dishes[0]!.novelty = 40;
     s.shops.find((x) => x.id === shopId)!.menu[0]!.novelty = 40;
@@ -364,27 +364,44 @@ describe("menu", () => {
     expect(menuQualityBonus(shop)).toBeGreaterThan(0.02);
     expect(shopQuality(shop)).toBeGreaterThan(before);
     expect(fails(s1, { type: "listDish", shopId, dishId })).toContain("已經");
-    expect(fails(s1, { type: "listDish", shopId: shopOf(s1, "ramen").id, dishId })).toContain("研發它的那間店");
-    // 同業態的另一間店也不行：哪間店研發的就只能在那間店上架
+    expect(fails(s1, { type: "listDish", shopId: shopOf(s1, "ramen").id, dishId })).toContain("同業態的店");
+    // 同業態的另一間店可以共用食譜本
     expect(s1.workshop.dishes.find((d) => d.id === dishId)!.madeShopId).toBe(shopId);
     const twin = { ...s1.shops.find((x) => x.id === shopId)!, id: "twin-shop", menu: [] };
-    expect(fails({ ...s1, shops: [...s1.shops, twin] }, { type: "listDish", shopId: "twin-shop", dishId })).toContain("研發它的那間店");
+    expect(fails({ ...s1, shops: [...s1.shops, twin] }, { type: "listDish", shopId: "twin-shop", dishId })).toBeNull();
     expect(menuSlots(1)).toBe(2);
     expect(fails(s1, { type: "discardDish", dishId })).toContain("招牌");
   });
 
-  it("legacy dishes are bound to the shop named in madeAt, and mis-listed entries return to the cookbook", () => {
+  it("同一道作品在兩間同業態的店上架：共用新鮮度，每天只退一次", () => {
+    const { s, shopId, dishId } = withDish();
+    const one = structuredClone(apply(s, { type: "listDish", shopId, dishId }));
+    const two = structuredClone(one);
+    const twin = { ...structuredClone(two.shops.find((x) => x.id === shopId)!), id: "twin-shop", menu: [] };
+    two.shops.push(twin);
+    const both = apply(two, { type: "listDish", shopId: "twin-shop", dishId });
+    workshopDaily(one);
+    workshopDaily(both);
+    const n = (st: MallState, id: string) => st.shops.find((x) => x.id === id)!.menu[0]!.novelty;
+    expect(n(both, shopId)).toBe(n(one, shopId));
+    expect(n(both, "twin-shop")).toBe(n(one, shopId));
+  });
+
+  it("legacy dishes learn their shop and category; same-category shops share them, other categories return them to the cookbook", () => {
     const { s, shopId, dishId } = withDish();
     const s1 = structuredClone(apply(s, { type: "listDish", shopId, dishId }));
     const origin = s1.shops.find((x) => x.id === shopId)!;
     const other = { ...structuredClone(origin), id: "other-shop", name: "別間店", menu: [] as typeof origin.menu };
-    // 模擬舊存檔：作品沒有 madeShopId，而且被放到同業態的另一間店
+    // 模擬舊存檔：作品沒有 madeShopId，而且被放到別的業態的店
     const dish = s1.workshop.dishes.find((d) => d.id === dishId)!;
     delete dish.madeShopId;
+    delete dish.madeCategory;
+    other.category = "ramen";
     other.menu = origin.menu.splice(0);
     s1.shops.push(other);
     syncWorkshop(s1);
     expect(dish.madeShopId).toBe(shopId);
+    expect(dish.madeCategory).toBe("kushikatsu");
     expect(other.menu).toHaveLength(0);
     expect(origin.menu).toHaveLength(0);
     expect(s1.workshop.dishes.some((d) => d.id === dishId)).toBe(true);

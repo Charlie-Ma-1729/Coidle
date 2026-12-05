@@ -429,7 +429,7 @@ function BookEntry({ s, d }: { s: PublicMallState; d: Dish }) {
   const fitting = directShops(s).filter((x) => dishFitsShop(d, x));
   const listedIn = s.shops.filter((x) => x.menu.some((e) => e.dishId === d.id));
   const free = fitting.filter((x) => !x.menu.some((e) => e.dishId === d.id));
-  const refineShop = d.madeShopId ? fitting.find((x) => x.id === d.madeShopId) : fitting[0];
+  const refineShop = fitting.find((x) => x.id === d.madeShopId) ?? fitting[0];
   const refineCost = refineShop ? Math.round(RND_BASE_COST[d.group] * REFINE_COST_RATE) : 0;
   return (
     <div>

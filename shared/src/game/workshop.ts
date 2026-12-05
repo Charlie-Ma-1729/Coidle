@@ -208,9 +208,9 @@ export function dishFitsCategory(dish: Pick<Dish, "group" | "categories">, categ
   return !dish.categories || dish.categories.includes(category);
 }
 
-/** 這道作品能不能上架到這間店：業態要合，而且是哪間店研發的就只能在那間店上架 */
-export function dishFitsShop(dish: Pick<Dish, "group" | "categories" | "madeShopId">, shop: Pick<Shop, "id" | "category">): boolean {
-  if (dish.madeShopId && dish.madeShopId !== shop.id) return false;
+/** 這道作品能不能上架到這間店：同業態的店共用食譜本（不知道研發業態的舊作品，只限原本那間店） */
+export function dishFitsShop(dish: Pick<Dish, "group" | "categories" | "madeShopId" | "madeCategory">, shop: Pick<Shop, "id" | "category">): boolean {
+  if (dish.madeCategory ? dish.madeCategory !== shop.category : !!dish.madeShopId && dish.madeShopId !== shop.id) return false;
   return dishFitsCategory(dish, shop.category);
 }
 
