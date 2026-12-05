@@ -119,6 +119,27 @@ export interface AuditEntry {
   ip: string;
 }
 
+export interface Section {
+  id: string;
+  tab: string;
+  title: string;
+  note?: string;
+  columns: { key: string; label: string; type: "text" | "num" | "yen" | "time" | "pct" | "bool" }[];
+  rows: Record<string, string | number | null>[];
+}
+
+export interface Dashboard {
+  attention: { level: "warn" | "bad"; text: string; mall?: number }[];
+  actions24h: { count: number; failed: number; users: number };
+  economy: ({ day: string } & Record<string, string | number>)[];
+}
+
+export interface ActionLog {
+  rows: { id: number; ts: number; username: string; mall_id: number | null; action: string; ok: number; status: number; error: string; sandbox: number; detail: string }[];
+  ranking: { action: string; count: number; failed: number; users: number }[];
+  errors: { action: string; error: string; count: number }[];
+}
+
 export const adminApi = {
   overview: () => request<Overview>("GET", "/api/admin/overview"),
   live: () => request<{ now: Sample; recent: Sample[] }>("GET", "/api/admin/metrics/live"),

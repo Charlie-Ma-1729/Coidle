@@ -2727,6 +2727,18 @@ export class MallService {
   private persist(mallId: number, s: MallState): void {
     this.repo.saveState(mallId, s.tick, JSON.stringify(s), this.now());
     this.recordBalance(mallId, s);
+    this.onPersist?.(mallId, s);
+  }
+
+  /** 追蹤器掛在這裡（app.ts） */
+  onPersist?: (mallId: number, s: MallState) => void;
+
+  /** 唯讀：記憶體或資料庫裡現在的狀態，不推進時鐘 */
+  peek(mallId: number): MallState | null {
+    const cached = this.cache.get(mallId);
+    if (cached) return cached;
+    const json = this.repo.loadState(mallId);
+    return json ? migrateState(JSON.parse(json), this.now()) : null;
   }
 
   /** 平衡分析：每份新的日報存成永久的一列（第一次載入時順便補進商場還留著的最近 30 天；測試商場不記） */

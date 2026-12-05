@@ -15,6 +15,8 @@ import { MallService, ServiceError } from "./services/mallService";
 import { PushService, type PushSender } from "./services/push";
 import { AuditService, type AuditSink } from "./services/audit";
 import { Metrics } from "./services/metrics";
+import { Tracker, trackable } from "./services/tracker";
+import { userFromRequest } from "./api/auth";
 
 export interface BuildOptions {
   config?: Partial<Config>;
@@ -76,7 +78,26 @@ export function buildApp(opts: BuildOptions = {}) {
     if (req.routeOptions.url?.startsWith("/api/")) metrics.request(reply.statusCode);
   });
   service.npcActor.onAction = () => metrics.npcAction();
-  const deps = { config, repo, service, push, now, content, audit, metrics };
+  // 追蹤器：玩家的寫入操作（路由前先認人，刪帳號／退出類的操作才認得到）與商場每日快照
+  const tracker = new Tracker(repo, now, service);
+  service.onPersist = (id, s) => tracker.snapshot(id, s);
+  const tracked = new WeakMap<object, { user: { id: number; username: string }; error: string }>();
+  app.addHook("preHandler", async (req) => {
+    const route = req.routeOptions.url ?? "";
+    if (!trackable(req.method, route)) return;
+    const user = userFromRequest(req, repo, now());
+    if (user && user.role !== "overseer") tracked.set(req, { user: { id: user.id, username: user.username }, error: "" });
+  });
+  app.addHook("onError", async (req, _reply, err) => {
+    const t = tracked.get(req);
+    if (t) t.error = err instanceof ServiceError ? err.message : "伺服器發生錯誤";
+  });
+  app.addHook("onResponse", async (req, reply) => {
+    const t = tracked.get(req);
+    if (!t) return;
+    tracker.action({ method: req.method, route: req.routeOptions.url!, params: (req.params ?? {}) as Record<string, string>, body: req.body, status: reply.statusCode, error: t.error, user: t.user });
+  });
+  const deps = { config, repo, service, push, now, content, audit, metrics, tracker };
   registerRoutes(app, deps);
   registerWs(app, deps);
   registerSecurityHeaders(app);
@@ -87,5 +108,5 @@ export function buildApp(opts: BuildOptions = {}) {
     db.close();
   });
 
-  return { app, service, repo, config, push, content, audit, metrics };
+  return { app, service, repo, config, push, content, audit, metrics, tracker };
 }

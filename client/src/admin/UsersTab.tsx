@@ -2,10 +2,12 @@ import { useState } from "preact/hooks";
 import { adminApi, type AdminUser, type Overview } from "./adminApi";
 import { ago, Badge, Card, confirmBox, Empty, fmtDateFull, Ico, promptBox, secretBox } from "./kit";
 import { errMsg, toast } from "../store";
+import { ViewTab } from "./SectionsView";
 
 /** 使用者：搜尋、改暱稱、登出所有裝置、重設密碼、刪除 */
 export function UsersTab(props: { ov: Overview; reload: () => Promise<void> }) {
   const [q, setQ] = useState("");
+  const [detail, setDetail] = useState<number | null>(null);
   const mallsOf = (uid: number) => props.ov.malls.filter((m) => m.members_list.some((x) => x.userId === uid));
   const users = props.ov.users.filter((u) => !q || `${u.username} ${u.display_name}`.toLowerCase().includes(q.toLowerCase()));
 
@@ -55,6 +57,9 @@ export function UsersTab(props: { ov: Overview; reload: () => Promise<void> }) {
         <td class="act">
           {u.role !== "overseer" && (
             <>
+              <button class="ad-btn sm" onClick={() => setDetail(u.id)}>
+                詳情
+              </button>
               <button
                 class="ad-btn sm"
                 onClick={async () => {
@@ -94,6 +99,21 @@ export function UsersTab(props: { ov: Overview; reload: () => Promise<void> }) {
       </tr>
     );
   };
+
+  if (detail !== null) {
+    return (
+      <>
+        <div class="ad-row">
+          <button class="ad-btn sm" onClick={() => setDetail(null)}>
+            <Ico n="back" />
+            回使用者列表
+          </button>
+          <h2>{props.ov.users.find((u) => u.id === detail)?.display_name ?? `#${detail}`}</h2>
+        </div>
+        <ViewTab path={`/view/users/${detail}`} />
+      </>
+    );
+  }
 
   return (
     <Card

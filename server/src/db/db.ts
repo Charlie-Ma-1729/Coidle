@@ -848,6 +848,61 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_media_listing_mall ON media_listings (mall_id, active);
   `,
+  // 追蹤器：玩家動作（原始 90 天、每日彙總永久）與商場／事業／全服經濟的每日快照（解散後資料也留著，不設外鍵）
+  `
+  CREATE TABLE track_actions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    user_id INTEGER,
+    username TEXT NOT NULL,
+    mall_id INTEGER,
+    action TEXT NOT NULL,
+    ok INTEGER NOT NULL,
+    status INTEGER NOT NULL,
+    error TEXT NOT NULL DEFAULT '',
+    game_day INTEGER NOT NULL,
+    sandbox INTEGER NOT NULL DEFAULT 0,
+    detail TEXT NOT NULL DEFAULT '{}'
+  );
+  CREATE INDEX idx_track_actions_ts ON track_actions (ts);
+  CREATE INDEX idx_track_actions_mall ON track_actions (mall_id, id);
+  CREATE INDEX idx_track_actions_user ON track_actions (user_id, id);
+  CREATE TABLE track_action_daily (
+    day TEXT NOT NULL,
+    action TEXT NOT NULL,
+    count INTEGER NOT NULL,
+    failed INTEGER NOT NULL,
+    users INTEGER NOT NULL,
+    PRIMARY KEY (day, action)
+  );
+  CREATE TABLE track_mall_daily (
+    mall_id INTEGER NOT NULL,
+    day INTEGER NOT NULL,
+    recorded_at INTEGER NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (mall_id, day)
+  );
+  CREATE TABLE track_venture_daily (
+    mall_id INTEGER NOT NULL,
+    vkey TEXT NOT NULL,
+    day INTEGER NOT NULL,
+    recorded_at INTEGER NOT NULL,
+    group_id INTEGER,
+    group_name TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL,
+    cash INTEGER NOT NULL,
+    profit INTEGER NOT NULL,
+    revenue INTEGER NOT NULL,
+    cost INTEGER NOT NULL,
+    assets INTEGER NOT NULL,
+    PRIMARY KEY (mall_id, vkey, day)
+  );
+  CREATE TABLE track_economy_daily (
+    day TEXT PRIMARY KEY,
+    recorded_at INTEGER NOT NULL,
+    data TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {

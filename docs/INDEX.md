@@ -55,7 +55,7 @@
 | 文件 | 內容 |
 |---|---|
 | `balance-report.md`（大） | 機器人模擬紀錄；先讀開頭「速查」 |
-| `overseer.md`／`accounts-admin-onboarding.md` | 管理室、稽核、帳號、引導 |
+| `overseer.md`／`accounts-admin-onboarding.md` | 管理室、追蹤器、稽核、帳號、引導 |
 | `ai-content.md` | AI 內容生成與預算 |
 | `stage-ui-dev.md`／`stage-ui-feature-map.md` | 主畫面開發、功能位置 |
 | `geomap.md` | 共用日本地圖 |

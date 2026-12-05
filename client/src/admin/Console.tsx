@@ -6,7 +6,10 @@ import { AiTab } from "./AiTab";
 import { AuditTab } from "./AuditTab";
 import { BalanceTab } from "./BalanceTab";
 import { EventsTab } from "./EventsTab";
-import { FinanceTab } from "./FinanceTab";
+import { ActionsTab } from "./ActionsTab";
+import { DashboardTab } from "./DashboardTab";
+import { ViewTab } from "./SectionsView";
+import { TrendsTab } from "./TrendsTab";
 import { LiveTab } from "./LiveTab";
 import { MallsTab } from "./MallsTab";
 import { MarketTab } from "./MarketTab";
@@ -16,7 +19,7 @@ import { DialogHost, Ico, type IconName } from "./kit";
 import { errMsg, logout, myMalls, openMall, toast, user } from "../store";
 import "./admin.css";
 
-type Tab = "live" | "balance" | "malls" | "users" | "npc" | "events" | "market" | "finance" | "ai" | "audit";
+type Tab = "dash" | "actions" | "trends" | "balance" | "malls" | "groups" | "users" | "npc" | "market" | "equity" | "intermall" | "events" | "ai" | "live" | "audit";
 interface TabDef {
   id: Tab;
   label: string;
@@ -26,27 +29,42 @@ interface TabDef {
 }
 const GROUPS: { title: string; tabs: TabDef[] }[] = [
   {
-    title: "營運",
+    title: "總覽",
+    tabs: [{ id: "dash", label: "儀表板", icon: "live", title: "儀表板", desc: "現在的人氣、需要注意的事、全服經濟走勢。" }],
+  },
+  {
+    title: "覆盤",
     tabs: [
-      { id: "live", label: "即時數據", icon: "live", title: "即時數據", desc: "線上人數、活躍玩家、伺服器狀態與每日統計，可匯出。" },
+      { id: "actions", label: "玩家動作", icon: "search", title: "玩家動作", desc: "追蹤器記下的每個寫入操作：誰、做了什麼、成功或為什麼失敗。" },
+      { id: "trends", label: "經營趨勢", icon: "live", title: "經營趨勢", desc: "全服經濟、單座商場、單一事業的每日快照，可匯出。" },
       { id: "balance", label: "平衡數據", icon: "tune", title: "平衡數據", desc: "每座商場每個遊戲日的營收、離場原因、價格與口碑，永久保存，可匯出做平衡調整。" },
-      { id: "audit", label: "稽核紀錄", icon: "audit", title: "稽核紀錄", desc: "每個管理操作都留在這裡，也會印在伺服器的 terminal。" },
     ],
   },
   {
     title: "世界",
     tabs: [
-      { id: "malls", label: "商場", icon: "mall", title: "商場", desc: "旁觀、進入、調整與管理每一座商場。" },
-      { id: "users", label: "使用者", icon: "users", title: "使用者", desc: "搜尋帳號、重設密碼、登出裝置、刪除帳號。" },
+      { id: "malls", label: "商場", icon: "mall", title: "商場", desc: "旁觀、進入、看完整資料、調整每一座商場。" },
+      { id: "groups", label: "集團與事業", icon: "npc", title: "集團與事業", desc: "集團、股東、旗下商場與各事業現況（唯讀）。" },
+      { id: "users", label: "使用者", icon: "users", title: "使用者", desc: "搜尋帳號、看錢包與最近動作、重設密碼、登出裝置、刪除帳號。" },
       { id: "npc", label: "NPC 商場", icon: "npc", title: "NPC 商場", desc: "玩家分不出誰是 NPC；在這裡調整、操控它們出手。" },
-      { id: "events", label: "事件與天氣", icon: "event", title: "事件與天氣", desc: "寫隨機事件、立刻觸發、改天氣。" },
-      { id: "market", label: "股市", icon: "market", title: "股市", desc: "臨時暫停交易、調整每日買進與持股上限（不動價格）。" },
-      { id: "finance", label: "金融與事業", icon: "market", title: "金融與事業", desc: "玩家保險公司與放款的稽核數字、各集團事業現況（唯讀）。" },
     ],
   },
   {
-    title: "內容",
-    tabs: [{ id: "ai", label: "AI 內容", icon: "ai", title: "AI 內容", desc: "生成預算、內容池與待審核的事件和常客。" }],
+    title: "市場",
+    tabs: [
+      { id: "market", label: "股市", icon: "market", title: "股市", desc: "臨時暫停交易、調整上限（不動價格），查看成交與持股。" },
+      { id: "equity", label: "股權與金融", icon: "market", title: "股權與金融", desc: "IPO、限價簿、公開收購、股東會、REIT、玩家保險與放款（唯讀）。" },
+      { id: "intermall", label: "往來與合作", icon: "enter", title: "往來與合作", desc: "聯名、搶客、貿易、合資、委託、事業出售、進駐、賽季（唯讀）。" },
+    ],
+  },
+  {
+    title: "營運",
+    tabs: [
+      { id: "events", label: "事件與天氣", icon: "event", title: "事件與天氣", desc: "寫隨機事件、立刻觸發、改天氣。" },
+      { id: "ai", label: "AI 內容", icon: "ai", title: "AI 內容", desc: "生成預算、內容池與待審核的事件和常客。" },
+      { id: "live", label: "伺服器數據", icon: "live", title: "伺服器數據", desc: "線上人數、活躍玩家、伺服器狀態與每日統計，可匯出。" },
+      { id: "audit", label: "稽核紀錄", icon: "audit", title: "稽核紀錄", desc: "每個管理操作都留在這裡，也會印在伺服器的 terminal。" },
+    ],
   },
 ];
 const ALL = GROUPS.flatMap((g) => g.tabs);
@@ -60,7 +78,7 @@ const initial = (): Tab => {
   } catch {
     // ignore
   }
-  return "live";
+  return "dash";
 };
 const currentTab = signal<Tab>(initial());
 const setTab = (t: Tab) => {
@@ -77,6 +95,7 @@ export function Console() {
   const tab = currentTab.value;
   const [ov, setOv] = useState<Overview | null>(null);
   const [spin, setSpin] = useState(false);
+  const [mallDetail, setMallDetail] = useState<number | null>(null);
 
   const reload = async () => {
     setSpin(true);
@@ -113,7 +132,7 @@ export function Console() {
               {g.tabs.map((t) => {
                 const n = badge(t.id);
                 return (
-                  <button key={t.id} class={`ad-nav-item ${tab === t.id ? "active" : ""}`} aria-current={tab === t.id ? "page" : undefined} onClick={() => setTab(t.id)}>
+                  <button key={t.id} class={`ad-nav-item ${tab === t.id ? "active" : ""}`} aria-current={tab === t.id ? "page" : undefined} onClick={() => (setMallDetail(null), setTab(t.id))}>
                     <Ico n={t.icon} />
                     {t.label}
                     {n !== null && <span class="ad-count">{n}</span>}
@@ -157,13 +176,23 @@ export function Console() {
           </button>
         </header>
         <div class="ad-body">
+          {tab === "dash" && <DashboardTab openMall={(id) => (setMallDetail(id), setTab("malls"))} />}
+          {tab === "actions" && (ov ? <ActionsTab ov={ov} /> : loading)}
+          {tab === "trends" && (ov ? <TrendsTab ov={ov} /> : loading)}
           {tab === "live" && <LiveTab />}
-          {tab === "malls" && (ov ? <MallsTab ov={ov} mineIds={mine.map((m) => m.id)} reload={reload} /> : loading)}
+          {tab === "malls" && (ov ? <MallsTab ov={ov} mineIds={mine.map((m) => m.id)} reload={reload} detailId={mallDetail} setDetail={setMallDetail} /> : loading)}
+          {tab === "groups" && <ViewTab path="/view/groups" />}
+          {tab === "equity" && <ViewTab path="/view/equity" />}
+          {tab === "intermall" && <ViewTab path="/view/inter-mall" />}
           {tab === "users" && (ov ? <UsersTab ov={ov} reload={reload} /> : loading)}
           {tab === "npc" && (ov ? <NpcTab ov={ov} reload={reload} /> : loading)}
           {tab === "events" && (ov ? <EventsTab ov={ov} /> : loading)}
-          {tab === "market" && <MarketTab />}
-          {tab === "finance" && <FinanceTab />}
+          {tab === "market" && (
+            <>
+              <MarketTab />
+              <ViewTab path="/view/stocks" />
+            </>
+          )}
           {tab === "ai" && <AiTab />}
           {tab === "balance" && <BalanceTab />}
           {tab === "audit" && <AuditTab />}

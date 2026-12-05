@@ -512,6 +512,9 @@ describe("screens render with real simulated state", () => {
     await tick();
     await tick();
     expect(container.textContent).toContain("管理室");
+    (Array.from(container.querySelectorAll("button.ad-nav-item")).find((b) => b.textContent?.includes("伺服器數據")) as HTMLButtonElement).click();
+    await tick();
+    await tick();
     expect(container.textContent).toContain("現在線上玩家");
     expect(container.textContent).toContain("2026-11-25");
     expect(container.textContent).toContain("進入「測試全開商場」");

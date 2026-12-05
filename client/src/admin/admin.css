@@ -169,6 +169,8 @@
 .ad-table tr:last-child td { border-bottom: 0; }
 .ad-table tbody tr:hover td { background: rgba(255, 255, 255, 0.03); }
 .ad-table .r { text-align: right; }
+.ad-table td.nw { white-space: nowrap; }
+.ad-table td.wrap { min-width: 5em; overflow-wrap: anywhere; }
 .ad-table td.act { white-space: nowrap; text-align: right; }
 .ad-table td.act > * + * { margin-left: 6px; }
 .ad-cell-main { display: grid; gap: 2px; min-width: 0; }

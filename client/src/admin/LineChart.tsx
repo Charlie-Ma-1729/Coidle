@@ -9,7 +9,7 @@ export interface Series {
 const label = (v: number) => (v >= 100 ? Math.round(v).toLocaleString() : (Math.round(v * 10) / 10).toString());
 
 /** 折線圖：游標移上去會顯示那一分鐘每條線的數值；圖例同時標出目前值，不靠顏色單獨傳達資訊 */
-export function LineChart(props: { xs: number[]; series: Series[]; height?: number; unit?: string; title: string }) {
+export function LineChart(props: { xs: number[]; series: Series[]; height?: number; unit?: string; title: string; tip?: string }) {
   const W = 600;
   const H = props.height ?? 150;
   const pad = { l: 42, r: 10, t: 10, b: 20 };
@@ -17,7 +17,8 @@ export function LineChart(props: { xs: number[]; series: Series[]; height?: numb
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...props.series.flatMap((s) => s.values));
   const x = (i: number) => pad.l + (n <= 1 ? 0 : (i / (n - 1)) * (W - pad.l - pad.r));
-  const y = (v: number) => pad.t + (1 - v / max) * (H - pad.t - pad.b);
+  const min = Math.min(0, ...props.series.flatMap((s) => s.values));
+  const y = (v: number) => pad.t + (1 - (v - min) / (max - min)) * (H - pad.t - pad.b);
   const span = n > 1 ? props.xs[n - 1]! - props.xs[0]! : 0;
   const fmt = (t: number) =>
     span > 2 * 86_400_000
@@ -63,9 +64,9 @@ export function LineChart(props: { xs: number[]; series: Series[]; height?: numb
           >
             {[0, 0.5, 1].map((f) => (
               <g key={f}>
-                <line x1={pad.l} x2={W - pad.r} y1={y(max * f)} y2={y(max * f)} stroke="currentColor" opacity={f === 0 ? 0.3 : 0.1} />
-                <text x={pad.l - 6} y={y(max * f) + 4} textAnchor="end" fontSize="10" fill="currentColor" opacity="0.65">
-                  {label(max * f)}
+                <line x1={pad.l} x2={W - pad.r} y1={y(min + (max - min) * f)} y2={y(min + (max - min) * f)} stroke="currentColor" opacity={f === 0 ? 0.3 : 0.1} />
+                <text x={pad.l - 6} y={y(min + (max - min) * f) + 4} textAnchor="end" fontSize="10" fill="currentColor" opacity="0.65">
+                  {label(min + (max - min) * f)}
                 </text>
               </g>
             ))}
@@ -93,7 +94,7 @@ export function LineChart(props: { xs: number[]; series: Series[]; height?: numb
               </g>
             )}
           </svg>
-          <div class="ad-chart-tip">{hover !== null ? fmtFull(props.xs[hover]!) : "把游標移到圖上可以看每一分鐘的數值"}</div>
+          <div class="ad-chart-tip">{hover !== null ? fmtFull(props.xs[hover]!) : `把游標移到圖上可以看${props.tip ?? "每一分鐘"}的數值`}</div>
         </>
       )}
     </figure>

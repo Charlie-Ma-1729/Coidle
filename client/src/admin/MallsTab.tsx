@@ -1,3 +1,4 @@
+import { ViewTab } from "./SectionsView";
 import { useEffect, useState } from "preact/hooks";
 import { LEVELS, SPEED_PRESETS, ZONES } from "@coidle/shared";
 import { adminApi, type AdminMall, type Overview } from "./adminApi";
@@ -289,11 +290,43 @@ function MallDrawer(props: { m: AdminMall; ov: Overview; mine: boolean; reload: 
 }
 
 /** 商場：列表、旁觀、進入；點「管理」開側欄調整時鐘、資金、等級、通知、成員、功能旗標、解散 */
-export function MallsTab(props: { ov: Overview; mineIds: number[]; reload: () => Promise<void> }) {
+export function MallsTab(props: { ov: Overview; mineIds: number[]; reload: () => Promise<void>; detailId?: number | null; setDetail?: (id: number | null) => void }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<number | null>(null);
   const malls = props.ov.malls.filter((m) => (filter === "online" ? m.online > 0 : filter === "sandbox" ? !!m.sandbox : true));
   const sel = props.ov.malls.find((m) => m.id === openId) ?? null;
+  const [ownDetail, setOwnDetail] = useState<number | null>(null);
+  const detailId = props.setDetail ? (props.detailId ?? null) : ownDetail;
+  const setDetail = props.setDetail ?? setOwnDetail;
+  if (detailId !== null) {
+    const m = props.ov.malls.find((x) => x.id === detailId);
+    return (
+      <>
+        <div class="ad-row">
+          <button class="ad-btn sm" onClick={() => setDetail(null)}>
+            <Ico n="back" />
+            回商場列表
+          </button>
+          <h2>{m?.name ?? `#${detailId}`}</h2>
+          <span class="ad-spacer" />
+          {m && (
+            <>
+              <button class="ad-btn pri sm" onClick={() => void spectateMall(m.id).catch((e) => toast(errMsg(e), "error"))}>
+                <Ico n="eye" />
+                旁觀
+              </button>
+              <button class="ad-btn sm" onClick={() => setOpenId(m.id)}>
+                <Ico n="tune" />
+                管理
+              </button>
+            </>
+          )}
+        </div>
+        <ViewTab path={`/view/malls/${detailId}`} />
+        {sel && <MallDrawer key={sel.id} m={sel} ov={props.ov} mine={props.mineIds.includes(sel.id)} reload={props.reload} onClose={() => setOpenId(null)} />}
+      </>
+    );
+  }
 
   return (
     <>
@@ -370,6 +403,10 @@ export function MallsTab(props: { ov: Overview; mineIds: number[]; reload: () =>
                           進入
                         </button>
                       )}
+                      <button class="ad-btn sm" onClick={() => setDetail(m.id)}>
+                        <Ico n="search" />
+                        詳情
+                      </button>
                       <button class="ad-btn sm" onClick={() => setOpenId(m.id)}>
                         <Ico n="tune" />
                         管理

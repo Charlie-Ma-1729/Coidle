@@ -25,6 +25,9 @@ declare module "fastify" {
   }
 }
 
+import { AdminViews } from "../services/adminViews";
+import { ACTION_CSV, safeCsv, type Tracker } from "../services/tracker";
+
 export interface Deps {
   config: Config;
   repo: Repo;
@@ -34,6 +37,7 @@ export interface Deps {
   content: ContentService;
   audit: AuditService;
   metrics: Metrics;
+  tracker: Tracker;
 }
 
 const USERNAME_RE = /^[A-Za-z0-9_぀-ヿ一-鿿]{2,20}$/;
@@ -63,7 +67,8 @@ function mallIdOf(params: unknown): number {
 }
 
 export function registerRoutes(app: FastifyInstance, deps: Deps): void {
-  const { config, repo, service, push, now, content, audit, metrics } = deps;
+  const { config, repo, service, push, now, content, audit, metrics, tracker } = deps;
+  const views = new AdminViews(repo, now, service, tracker);
   const failures = new Map<string, { n: number; resetAt: number }>();
 
   /** 管理 API 處理函式用：替這次操作寫一句稽核說明（沒寫的話，會自動記下方法與路徑） */
@@ -1734,6 +1739,80 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     reply.header("content-disposition", `attachment; filename="coidle-balance-${kind}-${stamp}.${format}"`);
     if (format === "json") return reply.type("application/json").send(JSON.stringify(rows.map((r) => ({ ...r, detail: JSON.parse(r.detail_json) as unknown, detail_json: undefined }))));
     return reply.type("text/csv; charset=utf-8").send(kind === "shop" ? balanceShopCsv(rows) : balanceCsv(rows));
+  });
+
+  // ── 管理室唯讀畫面與追蹤器（docs/overseer.md）
+  app.get("/api/admin/dashboard", async () => {
+    tracker.rollup();
+    tracker.economy({ marketHalted: service.market.haltInfo() ? 1 : 0 });
+    return views.dashboard({ pendingAi: repo.contentCount("event", "pending") + repo.contentCount("regular", "pending") });
+  });
+  app.get("/api/admin/view/groups", async () => ({ sections: views.groups() }));
+  app.get("/api/admin/view/stocks", async () => ({ sections: views.stocks() }));
+  app.get("/api/admin/view/equity", async () => ({ sections: views.equity() }));
+  app.get("/api/admin/view/inter-mall", async () => ({ sections: views.interMall() }));
+  app.get("/api/admin/view/malls/:id", async (req) => {
+    const id = idParam(req);
+    if (!repo.mallById(id)) throw new ServiceError(404, "商場不存在");
+    return { sections: views.mall(id) };
+  });
+  app.get("/api/admin/view/users/:id", async (req) => {
+    const id = idParam(req);
+    if (!repo.userById(id)) throw new ServiceError(404, "找不到這位使用者");
+    return { sections: views.user(id) };
+  });
+
+  type TrackQuery = { kind?: string; format?: string; days?: string; mall?: string; user?: string; action?: string; failed?: string; before?: string; limit?: string };
+  const intOf = (v?: string) => (v && Number.isInteger(Number(v)) ? Number(v) : undefined);
+  const daysOf = (q: TrackQuery, d: number) => Math.min(3650, Math.max(1, intOf(q.days) ?? d));
+  const actionFilter = (q: TrackQuery) => ({ from: now() - daysOf(q, 7) * 86_400_000, mall: intOf(q.mall), user: intOf(q.user), action: q.action || undefined, failed: q.failed === "1" });
+  app.get("/api/admin/track/actions", async (req) => {
+    const q = req.query as TrackQuery;
+    const f = actionFilter(q);
+    tracker.rollup();
+    return {
+      rows: tracker.db.actions({ ...f, before: intOf(q.before), limit: Math.min(500, intOf(q.limit) ?? 100) }),
+      ranking: tracker.db.actionRanking(f),
+      errors: tracker.db.actionErrors(f),
+      daily: tracker.db.actionDaily(tracker.dayKey(now() - daysOf(q, 7) * 86_400_000)),
+    };
+  });
+  // 快照的 days 是遊戲日數（經濟是真實日數）
+  const sinceGameDay = (table: "track_mall_daily" | "track_venture_daily", days: number) => tracker.db.maxSnapshotDay(table) - days + 1;
+  const mallNames = () => new Map(repo.allMalls().map((m) => [m.id, m.name]));
+  app.get("/api/admin/track/malls", async (req) => {
+    const q = req.query as TrackQuery;
+    const names = mallNames();
+    const rows = tracker.db.mallDays(intOf(q.mall), sinceGameDay("track_mall_daily", daysOf(q, 60)));
+    return { rows: rows.map((r) => ({ mall_id: r.mall_id, name: names.get(r.mall_id) ?? `（已解散 #${r.mall_id}）`, day: r.day, ...r.data })) };
+  });
+  app.get("/api/admin/track/ventures", async (req) => {
+    const q = req.query as TrackQuery;
+    return { rows: tracker.db.ventureDays(intOf(q.mall), sinceGameDay("track_venture_daily", daysOf(q, 60))) };
+  });
+  app.get("/api/admin/track/economy", async (req) => ({ rows: tracker.db.economy(daysOf(req.query as TrackQuery, 60)).map((r) => ({ day: r.day, ...r.data })) }));
+  app.get("/api/admin/track/export", async (req, reply) => {
+    const q = req.query as TrackQuery;
+    const kind = ["actions", "actionDaily", "malls", "ventures", "economy"].includes(q.kind ?? "") ? q.kind! : "actions";
+    const format = q.format === "json" ? "json" : "csv";
+    const days = daysOf(q, 90);
+    tracker.rollup();
+    const rows: object[] =
+      kind === "actions"
+        ? tracker.db.actions({ ...actionFilter({ ...q, days: String(days) }), limit: 200_000 })
+        : kind === "actionDaily"
+          ? tracker.db.actionDaily(tracker.dayKey(now() - days * 86_400_000))
+          : kind === "malls"
+            ? tracker.db.mallDays(intOf(q.mall), sinceGameDay("track_mall_daily", days), 200_000).map((r) => ({ mall_id: r.mall_id, day: r.day, recorded_at: r.recorded_at, ...r.data }))
+            : kind === "ventures"
+              ? tracker.db.ventureDays(intOf(q.mall), sinceGameDay("track_venture_daily", days), 200_000)
+              : tracker.db.economy(days).map((r) => ({ day: r.day, ...r.data }));
+    note(req, "track.export", kind, { format, rows: rows.length });
+    const stamp = new Date(now()).toISOString().slice(0, 10);
+    reply.header("content-disposition", `attachment; filename="coidle-track-${kind}-${stamp}.${format}"`);
+    if (format === "json") return reply.type("application/json").send(JSON.stringify(rows));
+    const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+    return reply.type("text/csv; charset=utf-8").send(safeCsv(rows, columns.length ? columns : ACTION_CSV));
   });
 
   // ── 稽核紀錄：查詢（最新在前）；before 是上一頁最後一筆的 id
