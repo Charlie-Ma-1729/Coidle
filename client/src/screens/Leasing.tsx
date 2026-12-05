@@ -42,7 +42,7 @@ function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
   const old = c.takeover ? s.shops.find((x) => x.id === c.takeover) : undefined;
   const free = c.takeover ? (old ? [old.slot] : []) : freeSlots(s, cat?.zone ?? "", c.span ?? 1);
   const [slot, setSlot] = useState<number | undefined>(undefined);
-  const market = marketRent(c.category);
+  const market = marketRent(c.category) * leaseSpanMult(c.span, c.category); // 大店要拿大店行情比
   const vsMarket = c.rent / Math.max(1, market);
   return (
     <div class="tenant">
