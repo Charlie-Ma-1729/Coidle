@@ -180,6 +180,8 @@ export interface BuildTask {
   name?: string;
   /** 招商簽約後租戶自己裝修：完工時開成這個租戶的店 */
   tenant?: Tenant;
+  /** 接手直營店時沿用的店面等級 */
+  level?: number;
 }
 
 /** 白名單效果：事件只能使用這些，並且數值會被夾限。 */
@@ -1428,6 +1430,8 @@ export interface TenantCandidate {
   group?: string;
   /** 想開的店面大小（2＝大店，要同區有相鄰空格；沒有＝1 格） */
   span?: 1 | 2 | 4;
+  /** 接手某間直營店：只能進駐那個位置，沿用店面等級 */
+  takeover?: string;
 }
 
 /** 玩家主動發出的招商邀約：到 readyTick 品牌才回覆（變成候選品牌） */
@@ -1439,6 +1443,8 @@ export interface LeaseInvite {
   readyTick: number;
   /** 想招商的店面大小（沒有＝1 格） */
   span?: 1 | 2 | 4;
+  /** 接手這間直營店的邀約 */
+  takeover?: string;
 }
 
 /** 簽約後租戶裝修期間提的小請求：答應要花一點錢、滿意度加一點；沒處理＝不答應，沒有任何扣分 */

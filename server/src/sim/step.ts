@@ -239,6 +239,7 @@ export function completeBuilds(s: MallState): void {
           shop.restock.target *= k;
           shop.restock.dailyBudget *= k;
         }
+        if (b.level) shop.level = b.level;
         slot.shopId = shop.id;
         if (b.tenant) applyTenantToShop(shop, b.tenant);
         s.shops.push(shop);

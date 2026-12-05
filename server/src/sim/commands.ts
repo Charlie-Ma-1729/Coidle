@@ -866,7 +866,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
     }
 
     case "inviteTenant": {
-      const r = inviteTenant(s, String(cmd.category), cmd.span);
+      const r = inviteTenant(s, String(cmd.category), cmd.span, cmd.shopId === undefined ? undefined : String(cmd.shopId));
       if (!r.ok) return err(r.error);
       break;
     }

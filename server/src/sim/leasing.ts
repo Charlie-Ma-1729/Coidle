@@ -14,6 +14,7 @@ import {
   passiveLeaseEnabled,
   LEASE_BURDEN_OK,
   inviteFee,
+  TAKEOVER_INVITE_RATE,
   footprintOf,
   leaseLockDays,
   leaseSpanMult,
@@ -81,8 +82,8 @@ function emptySlots(s: MallState, zone: string): number[] {
 }
 
 // ───────── 候選品牌 ─────────
-function makeCandidate(s: MallState, rng: Rng, forCategory?: string, wantSpan: Span = 1): TenantCandidate | null {
-  const cats = CATEGORIES.filter((c) => isCategoryAvailable(s, c.id) && fitSlots(s, c.zone, wantSpan).length > 0 && (forCategory === undefined || c.id === forCategory));
+function makeCandidate(s: MallState, rng: Rng, forCategory?: string, wantSpan: Span = 1, takeover = false): TenantCandidate | null {
+  const cats = CATEGORIES.filter((c) => isCategoryAvailable(s, c.id) && (takeover || fitSlots(s, c.zone, wantSpan).length > 0) && (forCategory === undefined || c.id === forCategory));
   if (cats.length === 0) return null;
   const have = new Set(s.shops.map((x) => x.category));
   const pending = new Set(s.leasing.candidates.map((c) => c.category));
@@ -142,25 +143,38 @@ function makeCandidate(s: MallState, rng: Rng, forCategory?: string, wantSpan: S
 }
 
 /** 主動招商：付洽談費邀請某業態的品牌，約 1.5 遊戲日後才有回覆（變成候選品牌） */
-export function inviteTenant(s: MallState, category: string, spanIn?: number): GuestResult {
+/** 可以被招商接手的直營店 */
+function takeoverShop(s: MallState, shopId: string): Shop | null {
+  const shop = s.shops.find((x) => x.id === shopId);
+  return shop && shop.mode === "direct" ? shop : null;
+}
+
+export function inviteTenant(s: MallState, category: string, spanIn?: number, shopId?: string): GuestResult {
   if (!leaseEnabled(s)) return { ok: false, error: "招商功能尚未開放" };
+  const target = shopId === undefined ? null : takeoverShop(s, shopId);
+  if (shopId !== undefined && !target) return { ok: false, error: "只有直營店可以改招商" };
+  if (target && s.builds.some((b) => b.shopId === target.id)) return { ok: false, error: "施工中的店不能招商" };
+  if (target) {
+    category = target.category;
+    spanIn = target.span ?? 1;
+  }
   const cat = CATEGORY_BY_ID[category];
   const invites = (s.leasing.invites ??= []);
   if (!cat || cat.facility || !isCategoryAvailable(s, cat.id)) return { ok: false, error: "這個業態還不能招商" };
   const span: Span = spanIn === undefined ? 1 : (spanIn as Span);
-  if (span !== 1) {
+  if (span !== 1 && !target) {
     if (!openPlanEnabled(s)) return { ok: false, error: "大店尚未開放" };
     if (!SPANS.includes(span) || !footprintOf(cat).options.includes(span)) return { ok: false, error: "這個業態不能開這個大小" };
   }
-  if (emptySlots(s, cat.zone).length === 0) return { ok: false, error: "這個區域沒有空店面了" };
-  if (fitSlots(s, cat.zone, span).length === 0) return { ok: false, error: "這個區域放不下大店（要有相鄰的空格，且版面還能再併）" };
+  if (!target && emptySlots(s, cat.zone).length === 0) return { ok: false, error: "這個區域沒有空店面了" };
+  if (!target && fitSlots(s, cat.zone, span).length === 0) return { ok: false, error: "這個區域放不下大店（要有相鄰的空格，且版面還能再併）" };
   if (invites.some((i) => i.category === cat.id)) return { ok: false, error: "這個業態已經發出邀約了" };
   if (s.leasing.candidates.some((c) => c.category === cat.id)) return { ok: false, error: "已經有這個業態的品牌在洽談了" };
-  const fee = inviteFee(cat.id, span, s.level);
+  const fee = target ? Math.round((inviteFee(cat.id, span, s.level) * TAKEOVER_INVITE_RATE) / 1000) * 1000 : inviteFee(cat.id, span, s.level);
   if (s.funds < fee) return { ok: false, error: `資金不足（洽談費 ${money(fee)}）` };
   s.funds -= fee;
   s.today.repairs += fee;
-  invites.push({ id: nextId(s, "iv"), category: cat.id, fee, createdTick: s.tick, readyTick: s.tick + INVITE_DELAY, ...(span > 1 ? { span } : {}) });
+  invites.push({ id: nextId(s, "iv"), category: cat.id, fee, createdTick: s.tick, readyTick: s.tick + INVITE_DELAY, ...(span > 1 ? { span } : {}), ...(target ? { takeover: target.id } : {}) });
   logLease(s, `付洽談費 ${money(fee)}，向${cat.name}品牌發出${span > 1 ? `${span} 格大店的` : ""}招商邀約。`);
   return { ok: true, note: `已發出邀約，約 1.5 天後會有最多 ${INVITE_CHOICES} 家回覆` };
 }
@@ -172,10 +186,17 @@ export function signTenant(s: MallState, candidateId: string, slotId?: number): 
   const cat = c && CATEGORY_BY_ID[c.category];
   if (!c || !cat) return { ok: false, error: "這個品牌已經不在洽談名單了" };
   const span: Span = c.span ?? 1;
-  const free = fitSlots(s, cat.zone, span);
-  const slot = slotId === undefined ? free[0] : free.find((x) => x === slotId);
+  const old = c.takeover ? takeoverShop(s, c.takeover) : null;
+  if (c.takeover && (!old || old.category !== c.category || (old.span ?? 1) !== span)) return { ok: false, error: "原本要接手的店已經不在了" };
+  if (old && (s.builds.some((b) => b.shopId === old.id) || s.workshop.jobs.some((j) => j.shopId === old.id))) return { ok: false, error: "這間店正在施工或研發，完成後才能交給租戶" };
+  const free = old ? [old.slot] : fitSlots(s, cat.zone, span);
+  const slot = old || slotId === undefined ? free[0] : free.find((x) => x === slotId);
   if (slot === undefined) return { ok: false, error: span > 1 ? "這個區域放不下大店了（要有相鄰的空格，且版面還能再併）" : "這個區域沒有空店面了" };
-  if (span > 1) applyResize(s, slot, span, planResize(s, slot, span)); // 先把相鄰的空格留給這間店
+  if (old) {
+    // 原店收攤、格子（含大店併掉的格）原封不動交給租戶裝修
+    s.slots[slot]!.shopId = null;
+    s.shops = s.shops.filter((x) => x.id !== old.id);
+  } else if (span > 1) applyResize(s, slot, span, planResize(s, slot, span)); // 先把相鄰的空格留給這間店
   const start = s.tick + FITOUT_TICKS;
   const tenant: Tenant = {
     brand: c.brand,
@@ -189,7 +210,7 @@ export function signTenant(s: MallState, candidateId: string, slotId?: number): 
     satisfaction: 60,
     lowDays: 0,
   };
-  s.builds.push({ id: nextId(s, "bld"), kind: "open", slot, category: c.category, completeTick: start, startTick: s.tick, cost: 0, tenant });
+  s.builds.push({ id: nextId(s, "bld"), kind: "open", slot, category: c.category, completeTick: start, startTick: s.tick, cost: 0, tenant, ...(old ? { level: old.level } : {}) });
   // 同一次邀約只能挑一家：其他兩家一起離開
   s.leasing.candidates = s.leasing.candidates.filter((x) => x.id !== c.id && (!c.group || x.group !== c.group));
   bump(s, "tenants");
@@ -361,7 +382,8 @@ function resolveInvites(s: MallState, early: boolean): void {
   for (const iv of L.invites.slice()) {
     // 店面已經租掉或蓋滿：招商結束，邀約立刻撤掉並退費，不用掛到期限
     const zone = CATEGORY_BY_ID[iv.category]?.zone;
-    if (zone && fitSlots(s, zone, (iv.span ?? 1) as Span).length === 0) {
+    const gone = iv.takeover ? takeoverShop(s, iv.takeover)?.category !== iv.category : !!zone && fitSlots(s, zone, (iv.span ?? 1) as Span).length === 0;
+    if (gone) {
       L.invites = L.invites.filter((x) => x.id !== iv.id);
       s.funds += iv.fee;
       s.today.repairs -= iv.fee;
@@ -377,8 +399,9 @@ function resolveInvites(s: MallState, early: boolean): void {
     const rng = createRng(hash32(s.seed ^ 0x7a31, s.tick + iv.id.length * 131));
     const replies: TenantCandidate[] = [];
     for (let i = 0; i < 12 && replies.length < INVITE_CHOICES; i++) {
-      const c = makeCandidate(s, rng, iv.category, iv.span ?? 1);
+      const c = makeCandidate(s, rng, iv.category, iv.span ?? 1, !!iv.takeover);
       if (!c) continue;
+      if (iv.takeover) c.takeover = iv.takeover;
       c.group = iv.id;
       replies.push(c);
       L.candidates.push(c); // 先放進名單，下一家才不會撞名
@@ -413,6 +436,8 @@ function passiveArrival(s: MallState, rng: ReturnType<typeof createRng>): void {
 export function leasingTick(s: MallState): void {
   if (!leaseEnabled(s)) return;
   resolveInvites(s, true);
+  // 要接手的店不在了（歇業、改建）：那幾家跟著離開
+  s.leasing.candidates = s.leasing.candidates.filter((c) => !c.takeover || takeoverShop(s, c.takeover)?.category === c.category);
   if (s.tick >= s.leasing.nextAt) passiveArrival(s, createRng(hash32(s.seed ^ 0x51d8, s.tick)));
 }
 

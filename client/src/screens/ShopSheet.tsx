@@ -34,6 +34,9 @@ import {
   isLiveSlot,
   moveQuote,
   convertQuote,
+  inviteFee,
+  leaseEnabled,
+  TAKEOVER_INVITE_RATE,
   convertTargets,
   isCategoryAvailable,
   slotBusy,
@@ -134,6 +137,27 @@ function ConvertCard({ shop }: { shop: Shop }) {
         </Btn>
         {researching && <p class="small dim">這間店正在研發，完成或取消後才能改建。</p>}
         {task?.kind === "convert" && <CancelBuild build={task} />}
+      </div>
+    </Card>
+  );
+}
+
+/** 直營店改招商：付較低的洽談費，同業態品牌三選一，接手這個位置並沿用等級 */
+function TakeoverCard({ shop }: { shop: Shop }) {
+  const s = state.value!;
+  if (!leaseEnabled(s)) return null;
+  const fee = Math.round((inviteFee(shop.category, shop.span ?? 1, s.level) * TAKEOVER_INVITE_RATE) / 1000) * 1000;
+  const invited = (s.leasing.invites ?? []).some((i) => i.category === shop.category) || s.leasing.candidates.some((c) => c.category === shop.category);
+  return (
+    <Card title="🤝 改招商">
+      <div class="stack">
+        <p class="small dim">邀同業態的品牌接手這個位置（最多 3 家挑 1 家），沿用 Lv.{shop.level}。簽約前照常營業；到「招商」頁簽約或婉拒。</p>
+        <Btn
+          disabled={invited || s.funds < fee || s.builds.some((b) => b.shopId === shop.id)}
+          onClick={() => confirmThen(`付洽談費 ${money(fee)}，替「${shop.name}」招商？`, () => run({ type: "inviteTenant", category: shop.category, shopId: shop.id }, "已發出邀約"))}
+        >
+          {invited ? "這個業態已在洽談中" : `招商（洽談費 ${money(fee)}）`}
+        </Btn>
       </div>
     </Card>
   );
@@ -395,6 +419,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
       )}
 
       {shop.mode === "direct" && <ConvertCard shop={shop} />}
+      {shop.mode === "direct" && <TakeoverCard shop={shop} />}
       {shop.mode === "direct" && (shop.span ?? 1) === 1 && <MoveCard shop={shop} />}
 
       {shop.tenant?.chain && <p class="small">◆ 事業的自有品牌進駐店，由該事業管理（條件與撤櫃在事業頁）。</p>}

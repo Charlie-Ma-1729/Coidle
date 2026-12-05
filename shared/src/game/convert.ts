@@ -30,3 +30,6 @@ export function convertQuote(shop: Pick<Shop, "level" | "span">, to: CategoryDef
     ticks: Math.max(CONVERT_MIN_TICKS, Math.round(to.buildTicks * spanTicksFactor(shop.span) * CONVERT_TICKS_RATE)) + (lic?.extraTicks ?? 0),
   };
 }
+
+/** 直營店改招商（接手原位置）的洽談費＝一般招商的幾成 */
+export const TAKEOVER_INVITE_RATE = 2 / 3;

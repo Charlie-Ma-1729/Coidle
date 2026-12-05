@@ -38,7 +38,8 @@ function freeSlots(s: PublicMallState, zone: string, span: Span = 1): number[] {
 
 function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
   const cat = CATEGORY_BY_ID[c.category];
-  const free = freeSlots(s, cat?.zone ?? "", c.span ?? 1);
+  const old = c.takeover ? s.shops.find((x) => x.id === c.takeover) : undefined;
+  const free = c.takeover ? (old ? [old.slot] : []) : freeSlots(s, cat?.zone ?? "", c.span ?? 1);
   const [slot, setSlot] = useState<number | undefined>(undefined);
   const market = marketRent(c.category);
   const vsMarket = c.rent / Math.max(1, market);
@@ -72,6 +73,7 @@ function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
       <p class="small dim">
         想進駐的程度：{c.eagerness >= 0.7 ? "很想" : c.eagerness >= 0.45 ? "普通" : "不太急"}・洽談到{gameDeadline(c.expireTick, s.tick)}
       </p>
+      {old && <p class="small">🔁 接手「{old.name}」的位置：沿用 Lv.{old.level}，簽約後原店收攤、租戶裝修。</p>}
       {free.length > 1 && (
         <div class="row small">
           <span class="dim">店面：</span>
