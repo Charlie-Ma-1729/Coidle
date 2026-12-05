@@ -48,6 +48,8 @@ export interface StageLot {
   shop: StageShop | null;
   /** 墓碑：這格被哪個 slot（大店）吸收；畫面上併進那間店的寬房間，不能點、不是空地 */
   into?: number;
+  /** 空店面的舊裝潢 */
+  legacy?: { name: string; level: number; days: number; fromLease: boolean; archetype: Archetype; color: number };
 }
 
 export interface ExpandState {
@@ -158,6 +160,6 @@ export function lotSignature(floor: StageFloor): string {
   return (
     (floor.lockedLevel ?? "") +
     "|" +
-    floor.lots.map((l) => `${l.slot}:${l.shop?.state ?? "-"}:${l.shop?.archetype ?? ""}:${l.shop?.color ?? ""}:${Math.round((l.shop?.progress ?? 0) * 20)}`).join("|")
+    floor.lots.map((l) => `${l.slot}:${l.legacy ? `${l.legacy.color}/${l.legacy.level}/${l.legacy.days}/${l.legacy.fromLease}` : ""}:${l.shop?.state ?? "-"}:${l.shop?.archetype ?? ""}:${l.shop?.color ?? ""}:${Math.round((l.shop?.progress ?? 0) * 20)}`).join("|")
   );
 }

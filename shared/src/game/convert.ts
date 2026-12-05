@@ -51,6 +51,9 @@ export const LEGACY_BUILD_RATE = 0.4;
 /** 租戶蓋的店只省一成：不能靠「招商讓租戶蓋好、解約接手」省建造費 */
 export const LEGACY_TENANT_BUILD_RATE = 0.9;
 export const LEGACY_TICKS_RATE = 0.5;
+/** 招商解約接手的店面：裝潢剛用過，工期更短 */
+export const LEGACY_LEASE_TICKS_RATE = 0.25;
+export const legacyTicksRate = (l: Pick<ShopLegacy, "fromLease">): number => (l.fromLease ? LEGACY_LEASE_TICKS_RATE : LEGACY_TICKS_RATE);
 /** 自己付過錢的等級，沿用時補幾成升級費；租戶出錢升的級只打 8 折 */
 export const LEGACY_UPGRADE_RATE = 0.5;
 export const LEGACY_TENANT_UPGRADE_RATE = 0.8;
@@ -59,7 +62,7 @@ export const LEGACY_TENANT_UPGRADE_RATE = 0.8;
 export const legacyFor = (slot: Pick<Slot, "legacy" | "span"> | undefined, category: string, span: Span): ShopLegacy | null =>
   slot?.legacy && slot.legacy.category === category && slotSpan(slot) === span ? slot.legacy : null;
 
-export function legacyBuildQuote(cat: CategoryDef, span: Span, legacy: Pick<ShopLegacy, "level" | "paid" | "tenantBuilt">): { cost: number; ticks: number } {
+export function legacyBuildQuote(cat: CategoryDef, span: Span, legacy: Pick<ShopLegacy, "level" | "paid" | "tenantBuilt" | "fromLease">): { cost: number; ticks: number } {
   const lic = licenseOf(cat.id);
   const k = spanCostFactor(span);
   let upgrades = 0;
@@ -68,6 +71,6 @@ export function legacyBuildQuote(cat: CategoryDef, span: Span, legacy: Pick<Shop
   const rate = legacy.tenantBuilt ? LEGACY_TENANT_BUILD_RATE : LEGACY_BUILD_RATE;
   return {
     cost: Math.round((cat.buildCost * k * rate + upgrades + (lic?.fee ?? 0)) / 1000) * 1000,
-    ticks: Math.round(cat.buildTicks * spanTicksFactor(span) * LEGACY_TICKS_RATE) + (lic?.extraTicks ?? 0),
+    ticks: Math.round(cat.buildTicks * spanTicksFactor(span) * legacyTicksRate(legacy)) + (lic?.extraTicks ?? 0),
   };
 }

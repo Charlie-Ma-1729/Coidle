@@ -1,3 +1,4 @@
+import { applyResize, planResize, legacyFor, legacyTicksRate } from "@coidle/shared";
 // 自有品牌進駐店的模擬端（規則見 shared/src/game/brandEntry.ts）。
 // 商場端：開店、每日把營業結果放進 outbox（伺服器寄給品牌方）、退櫃。品牌端：收結算信入帳。
 // 錢：客人付的營業額 − 食材、店員、鮮度與營運費 − 租金 − 抽成＝品牌方淨額（可以是負的）；租金與抽成就是商場照常收到的那一份。
@@ -107,10 +108,15 @@ export function openChainStore(s: MallState, o: ChainOpen): string | null {
   if (!leaseEnabled(s)) return "那座商場還沒開放招商";
   const cat = CATEGORY_BY_ID[o.cat];
   if (!cat) return "業態不存在";
-  const slot = fitSlots(s, cat.zone, 1)[0];
+  const free = fitSlots(s, cat.zone, 1);
+  const slot = free.find((x) => legacyFor(s.slots[x], cat.id, 1)) ?? free[0];
   if (slot === undefined) return "那座商場的這個區域沒有空店面了";
-  dropLegacy(s, slot);
-  const start = s.tick + FITOUT_TICKS;
+  // 品牌進駐也一樣：同業態的舊裝潢直接沿用
+  const legacy = legacyFor(s.slots[slot], cat.id, 1);
+  if (legacy) delete s.slots[slot]!.legacy;
+  else dropLegacy(s, slot);
+  applyResize(s, slot, 1, planResize(s, slot, 1));
+  const start = s.tick + (legacy ? Math.round(FITOUT_TICKS * legacyTicksRate(legacy)) : FITOUT_TICKS);
   const tenant: Tenant = {
     brand: o.name,
     quality: o.quality,
@@ -123,8 +129,10 @@ export function openChainStore(s: MallState, o: ChainOpen): string | null {
     satisfaction: 60,
     lowDays: 0,
     chain: o.chain,
+    paidLevel: legacy ? (legacy.paid ?? legacy.level) : 1,
+    ...(legacy && !legacy.tenantBuilt ? { playerBuilt: true } : {}),
   };
-  s.builds.push({ id: nextId(s, "bld"), kind: "open", slot, category: cat.id, completeTick: start, startTick: s.tick, cost: 0, tenant });
+  s.builds.push({ id: nextId(s, "bld"), kind: "open", slot, category: cat.id, completeTick: start, startTick: s.tick, cost: 0, tenant, ...(legacy ? { level: legacy.level, legacy } : {}) });
   addLog(s, "build", `品牌「${o.name}」簽約進駐，開始裝修。`);
   return null;
 }

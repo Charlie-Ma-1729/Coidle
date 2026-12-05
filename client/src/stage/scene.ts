@@ -573,6 +573,22 @@ export class StageScene {
           dim.rect(ox, oy, rw, ROOM_PX_H).fill({ color: 0x080a18, alpha: room.dead ? 0.8 : 0.55 });
           this.overlayLayer.addChild(dim);
         }
+        const old = this.floor.lots.find((l) => l.slot === room.slot)?.legacy;
+        if (old && !shop) {
+          // 舊裝潢：半透明留下原本的擺設，外框標示（招商解約的用金色粗框）
+          const t = getRoomTextures(old.archetype, old.color, room.row, units);
+          for (const texture of [t.base, t.front]) {
+            const ghost = new Sprite(texture);
+            ghost.position.set(ox, oy);
+            ghost.alpha = 0.55;
+            this.baseLayer.addChild(ghost);
+          }
+          const frame = new Graphics();
+          const color = old.fromLease ? 0xffc83d : 0x9fb4ff;
+          frame.rect(ox + 3, oy + 3, rw - 6, ROOM_PX_H - 6).stroke({ color, width: old.fromLease ? 5 : 2 });
+          frame.rect(ox + 8, oy + 40, rw - 16, 44).fill({ color: 0x12101e, alpha: 0.8 });
+          this.overlayLayer.addChild(frame);
+        }
         if (shop?.state === "building") {
           const sc = new Sprite(getScaffoldTexture(units));
           sc.position.set(ox, oy);
@@ -682,7 +698,12 @@ export class StageScene {
       if (!shop || shop.state === "empty") {
         const lv = this.floor?.lockedLevel;
         if (lv != null) mk(`Lv.${lv} 解鎖`, cx, ry + 64, { size: 12, fill: 0x8a90b8 });
-        else {
+        else if (this.floor?.lots.find((l) => l.slot === room.slot)?.legacy) {
+          const old = this.floor.lots.find((l) => l.slot === room.slot)!.legacy!;
+          mk(`#${room.slot + 1} ${old.fromLease ? "★招商解約可接手" : "舊裝潢"}`, cx, ry + 49, { size: 12, fill: old.fromLease ? 0xffc83d : 0xc4d0ff });
+          mk(`${old.name} Lv.${old.level}`, cx, ry + 63, { size: 12 });
+          mk(`剩 ${old.days} 天`, cx, ry + 76, { size: 11, fill: 0xb8b8e8 });
+        } else {
           // 編號與招商簽約時選的「店面 #N」一致（全商場連號，從 1 起）
           mk(`#${room.slot + 1}`, cx, ry + 56, { size: 15, fill: 0xffe29a });
           mk("空地・點此開店", cx, ry + 74, { size: 12, fill: 0xb8b8e8 });

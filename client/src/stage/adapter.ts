@@ -3,7 +3,7 @@
  * 場景只認 StageModel；真實資料與示範資料（fixtures）走同一條路。
  * 純函式、不依賴 DOM／Pixi。
  */
-import { CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, stationById, STATION_TYPE_NAME, spanTicksFactor, techFx, timeInfo, weatherNow, zoneOfSite, type CategoryDef, type PublicMallState, type Shop } from "@coidle/shared";
+import { TICKS_PER_DAY, CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, stationById, STATION_TYPE_NAME, spanTicksFactor, techFx, timeInfo, weatherNow, zoneOfSite, type CategoryDef, type PublicMallState, type Shop } from "@coidle/shared";
 import { dateText } from "../format";
 import { buildAttention, shopFlagsFrom, type PendingInvite } from "../ui/attention";
 import type { FloorLinkKind } from "./floorplan";
@@ -132,6 +132,20 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
           },
         };
       }
+      const old = slot.legacy && CATEGORY_BY_ID[slot.legacy.category];
+      if (old)
+        return {
+          slot: slot.id,
+          shop: null,
+          legacy: {
+            name: old.name,
+            level: slot.legacy!.level,
+            days: Math.max(1, Math.ceil((slot.legacy!.expireTick - s.tick) / TICKS_PER_DAY)),
+            fromLease: !!slot.legacy!.fromLease,
+            archetype: archetypeOf(old),
+            color: colorOfCategory(old.id),
+          },
+        };
       return { slot: slot.id, shop: null };
     });
     const info = unlocked && z.maxExpand > 0 ? expandInfo(s, z.id) : null;

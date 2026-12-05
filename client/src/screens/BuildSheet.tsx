@@ -37,14 +37,20 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
         <input type="text" value={name} maxLength={SHOP_NAME_MAX} placeholder="例如：七福食堂" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
       </label>
       {slot.legacy && (
-        <p class="small">
-          🪧 這裡留有{CATEGORY_BY_ID[slot.legacy.category]?.name}的舊裝潢（Lv.{slot.legacy.level}、{slot.span || 1} 格），到{gameDeadline(slot.legacy.expireTick, s.tick)}。同業態、同大小重開可沿用。{slot.legacy.tenantBuilt ? "這間是租戶蓋的，只省一成建造費" : "建造費打 4 折"}{(slot.legacy.paid ?? slot.legacy.level) < slot.legacy.level ? "；租戶出錢升的等級打 8 折。" : "。"}{" "}
+        <div role="note" style={{ border: `2px solid ${slot.legacy.fromLease ? "#ffc83d" : "#9fb4ff"}`, background: slot.legacy.fromLease ? "rgba(255,200,61,.14)" : "rgba(159,180,255,.12)", borderRadius: "10px", padding: "8px 12px", margin: "8px 0" }}>
+          <b>
+            {slot.legacy.fromLease ? "★ 招商解約接手" : "🪧 舊裝潢"}：{CATEGORY_BY_ID[slot.legacy.category]?.name} Lv.{slot.legacy.level}（{slot.span || 1} 格）
+          </b>
+          <p class="small">
+            到{gameDeadline(slot.legacy.expireTick, s.tick)}。同業態、同大小重開沿用等級，工期{slot.legacy.fromLease ? "只要 1/4" : "減半"}。{slot.legacy.tenantBuilt ? "這間是租戶蓋的，建造費省一成" : "建造費打 4 折"}
+            {(slot.legacy.paid ?? slot.legacy.level) < slot.legacy.level ? "；租戶出錢升的等級打 8 折。" : "。"}
+          </p>
           <Btn small onClick={() => run({ type: "clearLegacy", slot: slotId }, "已清掉舊裝潢")}>
-            清掉
+            清掉舊裝潢
           </Btn>
-        </p>
+        </div>
       )}
-      {options.map((c) => {
+      {[...options].sort((a, b) => Number(b.id === slot.legacy?.category) - Number(a.id === slot.legacy?.category)).map((c) => {
         const have = s.shops.filter((x) => x.category === c.id).length;
         const top = (Object.entries(c.demand) as [PersonaId, number][])
           .sort((a, b) => b[1] - a[1])
@@ -69,7 +75,7 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
               <b>{c.name}</b> <GroupChip category={c.id} /> {have > 0 && <Chip tone="dim">已有 {have} 間</Chip>}
               <div class="small dim">
                 客單價約 {money(c.refPrice)}・施工 {gameDuration(reuse ? reuse.ticks : c.buildTicks + (lic?.extraTicks ?? 0))}
-                {legacy && <b>・沿用舊裝潢，開張即 Lv.{legacy.level}</b>}
+                {legacy && <Chip tone="amber">沿用舊裝潢・開張即 Lv.{legacy.level}</Chip>}
               </div>
               {spans.length > 1 && (
                 <div class="span-pick" role="radiogroup" aria-label="店面大小">
@@ -166,7 +172,7 @@ function LeaseTab({ s, slotId, zoneId, canLease }: { s: PublicMallState; slotId:
           <div class="build-item" key={c.id}>
             <span class="b-ico">{categoryIcon(c.id)}</span>
             <div>
-              <b>{c.name}</b> <GroupChip category={c.id} /> {waiting && <Chip tone="amber">洽談中</Chip>}
+              <b>{c.name}</b> <GroupChip category={c.id} /> {waiting && <Chip tone="amber">洽談中</Chip>} {reuse && <Chip tone="amber">★ 有舊裝潢可沿用</Chip>}
               <div class="small dim">行情租金約 {money(marketRent(c.id) * leaseSpanMult(span, c.id))}／日・洽談費 {money(fee)}</div>
               {spans.length > 1 && (
                 <div class="span-pick" role="radiogroup" aria-label="店面大小">

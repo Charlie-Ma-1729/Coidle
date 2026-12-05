@@ -75,7 +75,7 @@ function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
         想進駐的程度：{c.eagerness >= 0.7 ? "很想" : c.eagerness >= 0.45 ? "普通" : "不太急"}・洽談到{gameDeadline(c.expireTick, s.tick)}
       </p>
       {old && <p class="small">🔁 接手「{old.name}」的位置：沿用 Lv.{old.level}，簽約後原店收攤、租戶裝修。</p>}
-      {!old && free.some((id) => legacyFor(s.slots[id], c.category, c.span ?? 1)) && <p class="small">🪧 有同業態的舊裝潢：簽在那一格，租戶沿用等級、裝修時間減半。</p>}
+      {!old && free.some((id) => legacyFor(s.slots[id], c.category, c.span ?? 1)) && <p class="small"><Chip tone="amber">★ 可接手舊裝潢</Chip> 簽在那一格，租戶沿用等級、裝修時間大幅縮短。</p>}
       {free.length > 1 && (
         <div class="row small">
           <span class="dim">店面：</span>

@@ -174,6 +174,8 @@ export interface ShopLegacy {
   paid?: number;
   /** 店是租戶蓋的（房東沒付過建造費） */
   tenantBuilt?: boolean;
+  /** 招商解約／租約結束留下的：重開工期更短、畫面特別標示 */
+  fromLease?: boolean;
 }
 
 export interface BuildTask {

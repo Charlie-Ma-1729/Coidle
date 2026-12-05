@@ -17,7 +17,7 @@ import {
   slotSpan,
   TAKEOVER_INVITE_RATE,
   LEGACY_DAYS,
-  LEGACY_TICKS_RATE,
+  legacyTicksRate,
   legacyFor,
   footprintOf,
   leaseLockDays,
@@ -208,7 +208,7 @@ export function signTenant(s: MallState, candidateId: string, slotId?: number): 
     delete s.slots[slot]!.legacy;
     applyResize(s, slot, span, planResize(s, slot, span)); // 空格調成租戶要的大小
   }
-  const start = s.tick + (legacy ? Math.round(FITOUT_TICKS * LEGACY_TICKS_RATE) : FITOUT_TICKS);
+  const start = s.tick + (legacy ? Math.round(FITOUT_TICKS * legacyTicksRate(legacy)) : FITOUT_TICKS);
   const tenant: Tenant = {
     brand: c.brand,
     quality: c.quality,
@@ -307,6 +307,7 @@ export function vacate(s: MallState, shop: Shop): void {
       level: shop.level,
       expireTick: s.tick + LEGACY_DAYS * TICKS_PER_DAY,
       ...(paid < shop.level ? { paid } : {}),
+      ...(t ? { fromLease: true } : {}),
       ...(t && !t.own && !t.playerBuilt ? { tenantBuilt: true } : {}),
     };
   }

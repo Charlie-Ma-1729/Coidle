@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { CATEGORY_BY_ID, LEGACY_DAYS, TICKS_PER_DAY, CATEGORIES, convertQuote, convertTargets, inviteFee, licenseOf, upgradeBaseOf, legacyBuildQuote } from "@coidle/shared";
 import { applyCommand } from "./sim/commands";
 import { completeBuilds } from "./sim/step";
+import { vacate } from "./sim/leasing";
+import { openChainStore } from "./sim/chainStore";
 import { createInitialState } from "./sim/state";
 
 describe("舊裝潢", () => {
@@ -59,5 +61,21 @@ describe("舊裝潢", () => {
     for (const from of CATEGORIES.filter((x) => !x.facility))
       for (const to of convertTargets({ category: from.id, span: 1 }))
         for (const level of [1, 2, 3]) expect(invest(from.id, level) + convertQuote({ level, span: 1 }, to).cost).toBeGreaterThanOrEqual(invest(to.id, level));
+  });
+
+  it("招商解約留下的：工期 1/4；下一個租戶、品牌進駐都能繼承", () => {
+    const cat = CATEGORIES.find((c) => c.id === "ramen")!;
+    expect(legacyBuildQuote(cat, 1, { level: 1, fromLease: true }).ticks).toBeLessThan(legacyBuildQuote(cat, 1, { level: 1 }).ticks);
+    const s = createInitialState(7, 0, 0);
+    const shop = s.shops[0]!;
+    shop.level = 2;
+    shop.mode = "lease";
+    shop.tenant = { brand: "甲", quality: 0.7, fame: 50, rent: 1000, commission: 0, startTick: 0, endTick: 9999, satisfaction: 60, lowDays: 0 };
+    vacate(s, shop);
+    expect(s.slots[shop.slot]!.legacy?.fromLease).toBe(true);
+    s.flags["feature:lease"] = true;
+    expect(openChainStore(s, { cat: shop.category, name: "乙", quality: 0.7, fame: 50, rent: 1000, commission: 0, termDays: 30, chain: { owner: 1, vkey: "dining", entry: 1 } } as never)).toBeNull();
+    const b = s.builds.at(-1)!;
+    expect([b.slot, b.level]).toEqual([shop.slot, 2]);
   });
 });
