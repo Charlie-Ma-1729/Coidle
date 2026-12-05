@@ -202,6 +202,11 @@ export function planResize(s: Pick<MallState, "slots" | "builds">, slotId: numbe
   return { ok: true, absorb: [([...after, ...before][0])!], revive: [] };
 }
 
+/** 有店的格子要放大／縮回時的計畫（原地擴建用）：當成空格來算 */
+export function planResizeOccupied(s: Pick<MallState, "slots" | "builds">, slotId: number, span: Span): ResizePlan {
+  return planResize({ slots: s.slots.map((x) => (x.id === slotId ? { ...x, shopId: null } : x)), builds: s.builds.filter((b) => b.slot !== slotId) }, slotId, span);
+}
+
 /** 套用 planResize 的結果（只動 slot 的 span） */
 export function applyResize(s: Pick<MallState, "slots">, slotId: number, span: Span, plan: ResizePlan): void {
   for (const id of plan.absorb) {

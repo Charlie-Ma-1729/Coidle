@@ -16,6 +16,8 @@ import {
   ZONE_BY_ID,
   expandInfo,
   convertQuote,
+  enlargeQuote,
+  planResizeOccupied,
   convertTargets,
   isCategoryAvailable,
   refreshCostOf,
@@ -312,7 +314,11 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
           const rp = planResize(s, b.slot, 1);
           if (rp.ok) applyResize(s, b.slot, 1, rp); // 把先留下的格子還給樓板
         }
-        if (b.kind === "convert" && shop && shop.closedUntilTick <= b.completeTick) shop.closedUntilTick = s.tick; // 照原業態營業
+        if ((b.kind === "convert" || b.kind === "enlarge") && shop && shop.closedUntilTick <= b.completeTick) shop.closedUntilTick = s.tick; // 照原樣營業
+        if (b.kind === "enlarge") {
+          const rp = planResizeOccupied(s, b.slot, 1);
+          if (rp.ok) applyResize(s, b.slot, 1, rp);
+        }
         if (b.kind === "move") {
           if (shop && shop.closedUntilTick <= b.completeTick) shop.closedUntilTick = s.tick; // 留在原店面，恢復營業
           s.today.repairs -= q.refund; // 搬遷費記在修繕支出，退款沖回
@@ -402,6 +408,28 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
         cost,
       });
       addLog(s, "build", `「${shop.name}」開始翻新。`);
+      if (instantBuildEnabled(s)) finishBuildsNow(s);
+      break;
+    }
+
+    case "enlargeShop": {
+      const shop = findShop(cmd.shopId);
+      if (!shop) return err("找不到這間店");
+      if (shop.mode === "lease") return err("出租中的店不能擴建");
+      if (shopSpan(shop) !== 1) return err("這間已經是大店了");
+      if (s.builds.some((b) => b.shopId === shop.id)) return err("施工中的店不能擴建");
+      if (!openPlanEnabled(s)) return err("大店尚未開放");
+      if (!footprintOf({ id: shop.category }).options.includes(2)) return err("這個業態沒有大店");
+      const rp = planResizeOccupied(s, shop.slot, 2);
+      if (!rp.ok) return err(rp.error ?? "沒有空間可以擴建");
+      const q = enlargeQuote(shop);
+      if (s.funds < q.cost) return err(`資金不足（擴建費 ¥${q.cost.toLocaleString("en-US")}）`);
+      s.funds -= q.cost;
+      applyResize(s, shop.slot, 2, rp); // 先把旁邊的空格留給這間店
+      const completeTick = s.tick + q.ticks;
+      s.builds.push({ id: nextId(s, "bld"), kind: "enlarge", slot: shop.slot, shopId: shop.id, completeTick, startTick: s.tick, cost: q.cost });
+      shop.closedUntilTick = Math.max(shop.closedUntilTick, completeTick);
+      addLog(s, "build", `「${shop.name}」開始原地擴成大店（擴建費 ¥${q.cost.toLocaleString("en-US")}，施工期間歇業）。`);
       if (instantBuildEnabled(s)) finishBuildsNow(s);
       break;
     }

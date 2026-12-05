@@ -34,6 +34,10 @@ import {
   isLiveSlot,
   moveQuote,
   convertQuote,
+  enlargeQuote,
+  footprintOf,
+  openPlanEnabled,
+  planResizeOccupied,
   inviteFee,
   leaseEnabled,
   TAKEOVER_INVITE_RATE,
@@ -158,6 +162,30 @@ function TakeoverCard({ shop }: { shop: Shop }) {
         >
           {invited ? "這個業態已在洽談中" : `招商（洽談費 ${money(fee)}）`}
         </Btn>
+      </div>
+    </Card>
+  );
+}
+
+/** 小店原地擴成大店 */
+function EnlargeCard({ shop }: { shop: Shop }) {
+  const s = state.value!;
+  const task = s.builds.find((b) => b.shopId === shop.id);
+  if (!openPlanEnabled(s) || !footprintOf({ id: shop.category }).options.includes(2) || ((shop.span ?? 1) !== 1 && task?.kind !== "enlarge")) return null;
+  const q = enlargeQuote(shop);
+  const rp = task ? null : planResizeOccupied(s, shop.slot, 2);
+  return (
+    <Card title="↔️ 原地擴成大店">
+      <div class="stack">
+        <p class="small dim">併下旁邊一個空店面變成 2 格大店：只付大小店的投資差額，等級、庫存、上架品都保留；施工期間歇業。</p>
+        {rp && !rp.ok && <p class="small dim">{rp.error}</p>}
+        <Btn
+          disabled={!!task || !rp?.ok || s.funds < q.cost}
+          onClick={() => confirmThen(`把「${shop.name}」擴成大店？\n擴建費 ${money(q.cost)}，施工${gameDuration(q.ticks)}。`, () => run({ type: "enlargeShop", shopId: shop.id }, "開始擴建"))}
+        >
+          {task?.kind === "enlarge" ? "擴建中…" : `擴建（${money(q.cost)}・${gameDuration(q.ticks)}）`}
+        </Btn>
+        {task?.kind === "enlarge" && <CancelBuild build={task} />}
       </div>
     </Card>
   );
@@ -418,6 +446,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
       </Card>
       )}
 
+      {shop.mode === "direct" && <EnlargeCard shop={shop} />}
       {shop.mode === "direct" && <ConvertCard shop={shop} />}
       {shop.mode === "direct" && <TakeoverCard shop={shop} />}
       {shop.mode === "direct" && (shop.span ?? 1) === 1 && <MoveCard shop={shop} />}

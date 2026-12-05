@@ -31,5 +31,16 @@ export function convertQuote(shop: Pick<Shop, "level" | "span">, to: CategoryDef
   };
 }
 
+/**
+ * 小店原地擴成 2 格大店：只付「同等級大店總投資 − 現在小店總投資」（建造＋已升的等級），
+ * 先前花的都算數；施工期間歇業。
+ */
+export function enlargeQuote(shop: Pick<Shop, "category" | "level">): { cost: number; ticks: number } {
+  const cat = CATEGORY_BY_ID[shop.category]!;
+  let invest = cat.buildCost;
+  for (let l = 1; l < shop.level; l++) invest += upgradeBaseOf(cat.id) * l;
+  return { cost: Math.round((invest * (spanCostFactor(2) - 1)) / 1000) * 1000, ticks: Math.max(CONVERT_MIN_TICKS, Math.round(cat.buildTicks * CONVERT_TICKS_RATE)) };
+}
+
 /** 直營店改招商（接手原位置）的洽談費＝一般招商的幾成 */
 export const TAKEOVER_INVITE_RATE = 2 / 3;

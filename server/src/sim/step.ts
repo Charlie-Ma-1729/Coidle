@@ -248,6 +248,16 @@ export function completeBuilds(s: MallState): void {
     } else if (b.kind === "convert" && b.shopId && b.category) {
       const shop = s.shops.find((x) => x.id === b.shopId);
       if (shop && CATEGORY_BY_ID[b.category]) finishConvert(s, shop, b.category);
+    } else if (b.kind === "enlarge" && b.shopId) {
+      const shop = s.shops.find((x) => x.id === b.shopId);
+      if (shop) {
+        shop.span = 2;
+        shop.stock *= 2;
+        shop.restock.min *= 2;
+        shop.restock.target = Math.min(storageCap(shop), shop.restock.target * 2);
+        shop.restock.dailyBudget *= 2;
+        addLog(s, "build", `「${shop.name}」擴建完成，變成大店重新開張。`);
+      }
     } else if (b.kind === "move" && b.shopId) {
       const shop = s.shops.find((x) => x.id === b.shopId);
       const to = s.slots[b.slot];

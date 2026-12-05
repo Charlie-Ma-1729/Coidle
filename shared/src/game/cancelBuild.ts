@@ -34,7 +34,7 @@ export function buildCancelQuote(s: Pick<MallState, "tick" | "slots" | "shops">,
     // 舊存檔沒有開工時間：依工程種類推算工期
     const cat = CATEGORY_BY_ID[b.category ?? s.shops.find((x) => x.id === b.shopId)?.category ?? ""];
     if (b.kind === "upgrade") total = UPGRADE_TICKS;
-    else if (b.kind === "convert") total = b.completeTick - s.tick;
+    else if (b.kind === "convert" || b.kind === "enlarge") total = b.completeTick - s.tick;
     else if (b.kind === "move") total = moveQuote(cat?.buildCost ?? 0, cat?.buildTicks ?? 144, 1).ticks;
     else total = Math.round((cat?.buildTicks ?? 144) * spanTicksFactor((s.slots[b.slot]?.span || 1) as Span)) + (b.category ? (licenseOf(b.category)?.extraTicks ?? 0) : 0);
   }

@@ -167,7 +167,7 @@ export interface Slot {
 export interface BuildTask {
   id: string;
   /** move＝搬遷：slot 是目的地，fromSlot 是原本的店面，完工時整間店（庫存、等級、菜單）搬過去 */
-  kind: "open" | "upgrade" | "move" | "convert";
+  kind: "open" | "upgrade" | "move" | "convert" | "enlarge";
   slot: number;
   fromSlot?: number;
   category?: CategoryId;
