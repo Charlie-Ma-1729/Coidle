@@ -575,7 +575,7 @@ describe("screens render with real simulated state", () => {
     tab("稽核").click();
     await tick();
     await tick();
-    expect(container.textContent).toContain("mall.flag");
+    expect(container.textContent).toContain("改功能旗標");
     expect(container.textContent).toContain("1.2.3.4");
   });
 

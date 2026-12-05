@@ -1,3 +1,4 @@
+import { COMMAND_NAMES, ROUTE_NAMES } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { adminApi, type ActionLog, type Overview } from "./adminApi";
 import { Badge, Card, Empty, fmtDate, Ico, Seg, Stat, Switch } from "./kit";
@@ -12,7 +13,7 @@ export function ActionsTab(props: { ov: Overview }) {
   const [action, setAction] = useState("");
   const [failed, setFailed] = useState(false);
   const [data, setData] = useState<ActionLog | null>(null);
-  const query = new URLSearchParams({ days, ...(mall ? { mall } : {}), ...(user ? { user } : {}), ...(action.trim() ? { action: action.trim() } : {}), ...(failed ? { failed: "1" } : {}) }).toString();
+  const query = new URLSearchParams({ days, ...(mall ? { mall } : {}), ...(user ? { user } : {}), ...(action ? { action } : {}), ...(failed ? { failed: "1" } : {}) }).toString();
 
   const load = async (before?: number) => {
     try {
@@ -49,7 +50,25 @@ export function ActionsTab(props: { ov: Overview }) {
             </option>
           ))}
         </select>
-        <input type="search" placeholder="動作開頭，例如 cmd.setPrice" value={action} onChange={(e) => setAction((e.target as HTMLInputElement).value)} />
+        <select aria-label="動作" value={action} onChange={(e) => setAction((e.target as HTMLSelectElement).value)}>
+          <option value="">全部動作</option>
+          <optgroup label="經營指令">
+            {Object.entries(COMMAND_NAMES).map(([k, name]) => (
+              <option key={k} value={`cmd.${k}`}>
+                {name}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="其他操作">
+            {Object.entries(ROUTE_NAMES)
+              .filter(([k]) => k !== "malls/:id/commands")
+              .map(([k, name]) => (
+                <option key={k} value={k}>
+                  {name}
+                </option>
+              ))}
+          </optgroup>
+        </select>
         <Switch checked={failed} onChange={setFailed} label="只看失敗" />
         <span class="ad-spacer" />
         <a class="ad-btn sm" href={exportUrl("actions", "csv")} download>
@@ -74,10 +93,10 @@ export function ActionsTab(props: { ov: Overview }) {
           </div>
           <div class="ad-split">
             <Card title="動作排行">
-              <DataTable section={{ id: "rank", tab: "", title: "", columns: [{ key: "action", label: "動作", type: "text" }, { key: "count", label: "次數", type: "num" }, { key: "failed", label: "失敗", type: "num" }, { key: "users", label: "人數", type: "num" }], rows: data.ranking }} />
+              <DataTable section={{ id: "rank", tab: "", title: "", columns: [{ key: "label", label: "動作", type: "text" }, { key: "count", label: "次數", type: "num" }, { key: "failed", label: "失敗", type: "num" }, { key: "users", label: "人數", type: "num" }], rows: data.ranking }} />
             </Card>
             <Card title="常見失敗原因">
-              <DataTable section={{ id: "err", tab: "", title: "", columns: [{ key: "action", label: "動作", type: "text" }, { key: "error", label: "原因", type: "text" }, { key: "count", label: "次數", type: "num" }], rows: data.errors }} />
+              <DataTable section={{ id: "err", tab: "", title: "", columns: [{ key: "label", label: "動作", type: "text" }, { key: "error", label: "原因", type: "text" }, { key: "count", label: "次數", type: "num" }], rows: data.errors }} />
             </Card>
           </div>
           <Card title="操作紀錄" desc="只記寫入操作；原始紀錄保留 90 天，不記密碼、金鑰與 IP。">
@@ -89,8 +108,8 @@ export function ActionsTab(props: { ov: Overview }) {
                   <div key={r.id} class="ad-item">
                     <time>{fmtDate(r.ts)}</time>
                     <div>
-                      <b>{r.username}</b> <span class="mono">{r.action}</span> <span class="dim">{mallName(r.mall_id)}</span> {r.sandbox ? <Badge tone="amber">測試</Badge> : null} {!r.ok && <Badge tone="red">{r.error || `失敗 ${r.status}`}</Badge>}
-                      {r.detail !== "{}" && <div class="ad-sub mono">{r.detail}</div>}
+                      <b>{r.username}</b> <span>{r.label}</span> <span class="dim">{mallName(r.mall_id)}</span> {r.sandbox ? <Badge tone="amber">測試</Badge> : null} {!r.ok && <Badge tone="red">{r.error || `失敗 ${r.status}`}</Badge>}
+                      {r.summary && <div class="ad-sub">{r.summary}</div>}
                     </div>
                   </div>
                 ))}

@@ -10,6 +10,7 @@ import { ActionsTab } from "./ActionsTab";
 import { DashboardTab } from "./DashboardTab";
 import { ViewTab } from "./SectionsView";
 import { TrendsTab } from "./TrendsTab";
+import { SitesTab } from "./SitesTab";
 import { LiveTab } from "./LiveTab";
 import { MallsTab } from "./MallsTab";
 import { MarketTab } from "./MarketTab";
@@ -19,7 +20,7 @@ import { DialogHost, Ico, type IconName } from "./kit";
 import { errMsg, logout, myMalls, openMall, toast, user } from "../store";
 import "./admin.css";
 
-type Tab = "dash" | "actions" | "trends" | "balance" | "malls" | "groups" | "users" | "npc" | "market" | "equity" | "intermall" | "events" | "ai" | "live" | "audit";
+type Tab = "dash" | "actions" | "trends" | "balance" | "malls" | "sites" | "groups" | "users" | "npc" | "market" | "equity" | "intermall" | "events" | "ai" | "live" | "audit";
 interface TabDef {
   id: Tab;
   label: string;
@@ -44,6 +45,7 @@ const GROUPS: { title: string; tabs: TabDef[] }[] = [
     title: "世界",
     tabs: [
       { id: "malls", label: "商場", icon: "mall", title: "商場", desc: "旁觀、進入、看完整資料、調整每一座商場。" },
+      { id: "sites", label: "車站與位置", icon: "mall", title: "車站與位置", desc: "地圖上看各站有哪些商場，點站看那一站的人潮、客群、地租與風險。" },
       { id: "groups", label: "集團與事業", icon: "npc", title: "集團與事業", desc: "集團、股東、旗下商場與各事業現況（唯讀）。" },
       { id: "users", label: "使用者", icon: "users", title: "使用者", desc: "搜尋帳號、看錢包與最近動作、重設密碼、登出裝置、刪除帳號。" },
       { id: "npc", label: "NPC 商場", icon: "npc", title: "NPC 商場", desc: "玩家分不出誰是 NPC；在這裡調整、操控它們出手。" },
@@ -181,6 +183,7 @@ export function Console() {
           {tab === "trends" && (ov ? <TrendsTab ov={ov} /> : loading)}
           {tab === "live" && <LiveTab />}
           {tab === "malls" && (ov ? <MallsTab ov={ov} mineIds={mine.map((m) => m.id)} reload={reload} detailId={mallDetail} setDetail={setMallDetail} /> : loading)}
+          {tab === "sites" && (ov ? <SitesTab serverTick={ov.serverTick} openMall={(id) => (setMallDetail(id), setTab("malls"))} /> : loading)}
           {tab === "groups" && <ViewTab path="/view/groups" />}
           {tab === "equity" && <ViewTab path="/view/equity" />}
           {tab === "intermall" && <ViewTab path="/view/inter-mall" />}

@@ -92,7 +92,10 @@ export class TrackRepo {
     if (f.to !== undefined) add("ts < ?", f.to);
     if (f.mall !== undefined) add("mall_id = ?", f.mall);
     if (f.user !== undefined) add("user_id = ?", f.user);
-    if (f.action) add("substr(action, 1, length(?)) = ?", f.action), params.push(f.action);
+    if (f.action) {
+      cond.push("(action = ? OR substr(action, 1, length(?) + 1) = ? || '.')");
+      params.push(f.action, f.action, f.action);
+    }
     if (f.before !== undefined) add("id < ?", f.before);
     if (f.failed) cond.push("ok = 0");
     return { sql: cond.length ? `WHERE ${cond.join(" AND ")}` : "", params };

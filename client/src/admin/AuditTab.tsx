@@ -1,3 +1,4 @@
+import { auditLabel } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { adminApi, type AuditEntry } from "./adminApi";
 import { Badge, Card, Empty, fmtDateFull, Ico } from "./kit";
@@ -5,6 +6,8 @@ import { errMsg, toast } from "../store";
 
 const tone = (a: string): "green" | "amber" | "red" | "cyan" | "pink" | undefined =>
   a.endsWith(".fail") || a.endsWith(".denied") || a.endsWith(".blocked") || a.startsWith("admin.denied") ? "red" : a.startsWith("overseer.") ? "pink" : a.startsWith("npc.") ? "amber" : a.startsWith("mall.") ? "cyan" : a.startsWith("user.") ? "green" : undefined;
+
+const KINDS = [["overseer.", "管理員登入"], ["mall.", "商場管理"], ["user.", "玩家管理"], ["npc.", "NPC"], ["event.", "事件"], ["weather.", "天氣"], ["supply.", "供應衝擊"], ["market.", "股市"], ["ai.", "AI 內容"], ["track.", "匯出追蹤資料"], ["balance.", "匯出平衡數據"], ["metrics.", "匯出伺服器數據"], ["spectate.", "旁觀"], ["admin.", "闖後台被擋"]] as const;
 
 /** 稽核紀錄：誰、何時、做了什麼；可依動作與操作者篩選，往更早翻，匯出成 CSV */
 export function AuditTab() {
@@ -54,7 +57,14 @@ export function AuditTab() {
           void load();
         }}
       >
-        <input type="text" placeholder="動作開頭，例如 mall. 或 user." value={action} onInput={(e) => setAction((e.target as HTMLInputElement).value)} style={{ width: "230px" }} />
+        <select aria-label="動作類型" value={action} onChange={(e) => setAction((e.target as HTMLSelectElement).value)}>
+          <option value="">全部類型</option>
+          {KINDS.map(([v, label]) => (
+            <option key={v} value={v}>
+              {label}
+            </option>
+          ))}
+        </select>
         <input type="text" placeholder="操作者" value={actor} onInput={(e) => setActor((e.target as HTMLInputElement).value)} style={{ width: "150px" }} />
         <button class="ad-btn sm" type="submit">
           篩選
@@ -85,7 +95,9 @@ export function AuditTab() {
                     <b>{r.actor}</b>
                   </td>
                   <td>
-                    <Badge tone={tone(r.action)}>{r.action}</Badge>
+                    <span title={r.action}>
+                      <Badge tone={tone(r.action)}>{auditLabel(r.action)}</Badge>
+                    </span>
                   </td>
                   <td>{r.target || <span class="dim">—</span>}</td>
                   <td class="mono dim" style={{ maxWidth: "340px", overflowWrap: "anywhere" }}>

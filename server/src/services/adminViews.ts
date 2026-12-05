@@ -1,4 +1,4 @@
-import { CATEGORY_BY_ID, FACILITY_BY_KIND, STATION_BY_ID, TECH_BY_ID, TICKS_PER_DAY, specOfKey, stockGroupOf, type MallState } from "@coidle/shared";
+import { CATEGORY_BY_ID, FACILITY_BY_KIND, STATION_BY_ID, TECH_BY_ID, TICKS_PER_DAY, specOfKey, stockGroupOf, actionLabel, PERSONAS, ROLES, type MallState } from "@coidle/shared";
 import { AdminRepo, type Row } from "../db/adminRepo";
 import type { Repo } from "../db/repo";
 import type { MallService } from "./mallService";
@@ -28,9 +28,19 @@ const cols = (spec: string): Column[] =>
     const [key, label, type] = c.split(":");
     return { key: key!, label: label!, type: (type as ColumnType) ?? "text" };
   });
-const sec = (tab: string, id: string, title: string, spec: string, rows: Row[], note?: string): Section => ({ tab, id, title, columns: cols(spec), rows, ...(note ? { note } : {}) });
+const sec = (tab: string, id: string, title: string, spec: string, rows: Row[], note?: string): Section => ({ tab, id, title, columns: cols(spec), rows: zhCodes(rows), ...(note ? { note } : {}) });
 /** 欄位／值兩欄的概況表 */
 const facts = (tab: string, id: string, title: string, items: [string, string | number | null | undefined][]): Section => sec(tab, id, title, "k:項目|v:內容", items.map(([k, v]) => ({ k, v: v ?? "—" })));
+
+/** 資料表裡的英文代碼 → 中文（只套在下面列的欄位） */
+const CODE_KEYS = new Set(["status", "side", "kind", "type", "role", "ops", "fin", "phase"]);
+const CODE_NAMES: Record<string, string> = {
+  open: "進行中", closed: "已結束", pending: "待處理", filled: "已成交", cancelled: "已取消", canceled: "已取消", rejected: "已駁回", approved: "已核准", accepted: "已接受", declined: "已婉拒", active: "生效中", ended: "已結束", expired: "已過期", done: "已完成", passed: "已通過", failed: "未通過", settled: "已結算", announced: "已公告", withdrawn: "已撤回", success: "成功",
+  buy: "買進", sell: "賣出", funds: "匯款", goods: "送貨", commission: "事業委託", joint: "聯合投標", gm: "總經理", view: "只能檢視", operate: "經辦", decide: "可決定", none: "無",
+  open_build: "開店", upgrade: "翻新", move: "搬遷", convert: "改建", enlarge: "擴大",
+};
+const zhCodes = (rows: Row[]): Row[] =>
+  rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, x]) => [k, CODE_KEYS.has(k) && typeof x === "string" ? (CODE_NAMES[x] ?? specOfKey(x)?.name ?? x) : x])));
 
 const yen = (n: number): string => `¥${Math.round(n).toLocaleString("en-US")}`;
 const company = (k: unknown): string => (stockGroupOf(String(k)) as { name?: string } | undefined)?.name ?? String(k);
@@ -98,7 +108,7 @@ export class AdminViews {
         satisfaction: x.tenant ? Math.round(x.tenant.satisfaction) : null,
       }))),
       sec("店鋪與招商", "legacy", "舊裝潢（空店面）", "slot:格位:num|category:業態|level:等級:num|from:來源|left:剩餘(遊戲日):num", s.slots.flatMap((x) => (x.legacy ? [{ slot: x.id, category: categoryName(x.legacy.category), level: x.legacy.level, from: x.legacy.fromLease ? "招商撤租" : "直營歇業", left: daysLeft(x.legacy.expireTick, s.tick) }] : []))),
-      sec("店鋪與招商", "builds", "施工中", "kind:工程|category:業態|cost:費用:yen|left:剩餘(遊戲日):num", s.builds.map((b) => ({ kind: b.kind, category: b.category ? categoryName(b.category) : (shopById.get(b.shopId ?? "")?.name ?? null), cost: b.cost, left: daysLeft(b.completeTick, s.tick) }))),
+      sec("店鋪與招商", "builds", "施工中", "kind:工程|category:業態|cost:費用:yen|left:剩餘(遊戲日):num", s.builds.map((b) => ({ kind: b.kind === "open" ? "開店" : b.kind, category: b.category ? categoryName(b.category) : (shopById.get(b.shopId ?? "")?.name ?? null), cost: b.cost, left: daysLeft(b.completeTick, s.tick) }))),
       facts("營運", "upkeep", "清潔與維護", [
         ["清潔度", Math.round(s.cleanliness)],
         ["清潔等級", s.cleaningLevel],
@@ -123,7 +133,7 @@ export class AdminViews {
       sec("股權與授權", "positions", "公司持有的股票", "company:標的|shares:股數:num|cost_total:成本:yen", withCompany(db.mallPositions(id))),
       sec("股權與授權", "perms", "授權", "name:成員|ops:營運|fin:財務|ops_limit:營運額度:yen|fin_limit:財務額度:yen", db.mallPerms(id)),
       sec("股權與授權", "approvals", "核准申請", "created_at:時間:time|name:申請人|label:內容|cost:金額:yen|status:狀態|note:備註", db.mallApprovals(id)),
-      sec("紀錄", "actions", "玩家動作（最近 100 筆）", "ts:時間:time|username:玩家|action:動作|ok:成功:bool|error:失敗原因", this.tracker.db.actions({ mall: id, limit: 100 }).map((a) => ({ ts: a.ts, username: a.username, action: a.action, ok: a.ok, error: a.error }))),
+      sec("紀錄", "actions", "玩家動作（最近 100 筆）", "ts:時間:time|username:玩家|action:動作|ok:成功:bool|error:失敗原因", this.tracker.db.actions({ mall: id, limit: 100 }).map((a) => ({ ts: a.ts, username: a.username, action: actionLabel(a.action), ok: a.ok, error: a.error }))),
       sec("紀錄", "activity", "商場動態", "ts:時間:time|actor:誰|text:內容", db.mallActivity(id)),
       sec("紀錄", "log", "模擬紀錄", "day:遊戲日:num|text:內容", [...s.log].reverse().slice(0, 100).map((l) => ({ day: Math.floor(l.tick / TICKS_PER_DAY), text: l.text }))),
     ];
@@ -169,10 +179,10 @@ export class AdminViews {
     const db = this.db;
     return [
       facts("使用者", "wallet", "錢包", [["現金", yen(db.userWallet(id))]]),
-      sec("使用者", "malls", "所在商場", "mall:商場|role:角色|is_owner:創辦人:bool|shares:持股:num|active_days:活躍遊戲日:num|last_active_at:最後在場:time", db.userMalls(id)),
+      sec("使用者", "malls", "所在商場", "mall:商場|role:角色|is_owner:創辦人:bool|shares:持股:num|active_days:活躍遊戲日:num|last_active_at:最後在場:time", db.userMalls(id).map((r) => ({ ...r, role: ROLES.find((x) => x.id === r.role)?.name ?? r.role! }))),
       sec("使用者", "stocks", "股票持倉", "company:標的|shares:股數:num|cost_total:成本:yen", withCompany(db.userStocks(id))),
       sec("使用者", "ledger", "錢包流水（最近 100 筆）", "at:時間:time|kind:類型|amount:金額:yen|balance_after:餘額:yen|note:備註", db.userLedger(id)),
-      sec("使用者", "actions", "最近動作（最近 100 筆）", "ts:時間:time|action:動作|ok:成功:bool|error:失敗原因", this.tracker.db.actions({ user: id, limit: 100 }).map((a) => ({ ts: a.ts, action: a.action, ok: a.ok, error: a.error }))),
+      sec("使用者", "actions", "最近動作（最近 100 筆）", "ts:時間:time|action:動作|ok:成功:bool|error:失敗原因", this.tracker.db.actions({ user: id, limit: 100 }).map((a) => ({ ts: a.ts, action: actionLabel(a.action), ok: a.ok, error: a.error }))),
     ];
   }
 
@@ -210,7 +220,7 @@ export class AdminViews {
     const pair = "src:發起方|dst:對象";
     return [
       sec("聯名與競爭", "alliances", "聯名協議", "created_at:時間:time|a_key:甲方|b_key:乙方|status:狀態|ends_at:結束:time", db.alliances().map((r) => name(r, "a_key", "b_key"))),
-      sec("聯名與競爭", "attacks", "搶客", "ts:時間:time|attacker:出手方|target_key:目標|persona:客群", db.attacks().map((r) => ({ ...r, attacker: r.attacker_key ? this.keyName(r.attacker_key) : this.mallName(Number(r.attacker)), target_key: this.keyName(r.target_key) }))),
+      sec("聯名與競爭", "attacks", "搶客", "ts:時間:time|attacker:出手方|target_key:目標|persona:客群", db.attacks().map((r) => ({ ...r, attacker: r.attacker_key ? this.keyName(r.attacker_key) : this.mallName(Number(r.attacker)), target_key: this.keyName(r.target_key), persona: PERSONAS.find((p) => p.id === r.persona)?.name ?? r.persona! }))),
       sec("聯名與競爭", "seasons", "賽季結算", "season:賽季:num|settled_at:結算:time|result:結果", db.seasons()),
       sec("貿易與合作", "trades", "貿易", `ts:時間:time|${pair}|kind:種類|amount:金額:yen|detail:明細`, db.trades()),
       sec("貿易與合作", "jv", "合資", `created_at:時間:time|${pair}|kind:事業|share_pct:持分%:num|capital:出資:yen|status:狀態`, db.jvs()),
@@ -240,7 +250,7 @@ export class AdminViews {
       }
     }
     if (extra.pendingAi > 0) attention.push({ level: "warn", text: `有 ${extra.pendingAi} 則 AI 內容待審` });
-    for (const e of this.db.errorActions(t - 86_400_000)) attention.push({ level: "bad", text: `24 小時內伺服器錯誤：${e.action} ×${e.count}` });
+    for (const e of this.db.errorActions(t - 86_400_000)) attention.push({ level: "bad", text: `24 小時內伺服器錯誤：${actionLabel(String(e.action))} ×${e.count}` });
     return {
       attention,
       actions24h: this.db.actionCounts(t - 86_400_000),

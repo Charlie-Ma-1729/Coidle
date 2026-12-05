@@ -42,6 +42,7 @@ export * from "./game/workshopPlay";
 export * from "./game/workshopMid";
 export * from "./game/world/entities";
 export * from "./game/deep";
+export * from "./game/actionNames";
 export * from "./game/relation";
 export * from "./game/jv";
 export * from "./game/jvValue";

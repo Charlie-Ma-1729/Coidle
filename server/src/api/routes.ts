@@ -26,6 +26,8 @@ declare module "fastify" {
 }
 
 import { AdminViews } from "../services/adminViews";
+import { detailText, type NameLookup } from "../services/actionText";
+import { actionLabel } from "@coidle/shared";
 import { ACTION_CSV, safeCsv, type Tracker } from "../services/tracker";
 
 export interface Deps {
@@ -1456,7 +1458,11 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.get("/api/admin/sites", async () => {
     const list = service.siteList();
     const byStation: Record<string, string[]> = {};
-    for (const row of repo.allSites()) (byStation[row.station] ??= []).push(repo.mallById(row.mallId)?.name ?? `#${row.mallId}`);
+    const idsByStation: Record<string, number[]> = {};
+    for (const row of repo.allSites()) {
+      (byStation[row.station] ??= []).push(repo.mallById(row.mallId)?.name ?? `#${row.mallId}`);
+      (idsByStation[row.station] ??= []).push(row.mallId); // 玩家商場排在前面，索引和 malls 對齊
+    }
     for (const [npc, st] of Object.entries(NPC_STATION)) (byStation[st] ??= []).push(`${npc}（世界商場）`);
     return {
       enabled: SITE_FEATURE.enabled,
@@ -1464,6 +1470,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
       withoutSite: repo.mallsWithoutSite().map((id) => ({ id, name: repo.mallById(id)?.name ?? `#${id}` })),
       stations: list.stations.filter((s) => (s.used as number) > 0).map((s) => ({ id: s.id, name: s.name, tierName: s.tierName, zoneName: s.zoneName, capacity: s.capacity, used: s.used, malls: byStation[s.id as string] ?? [] })),
       totalStations: list.stations.length,
+      allStations: list.stations.map((s) => ({ ...s, malls: byStation[s.id as string] ?? [], mallIds: idsByStation[s.id as string] ?? [] })),
     };
   });
   app.get("/api/admin/events", async () => ({
@@ -1766,15 +1773,28 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   const intOf = (v?: string) => (v && Number.isInteger(Number(v)) ? Number(v) : undefined);
   const daysOf = (q: TrackQuery, d: number) => Math.min(3650, Math.max(1, intOf(q.days) ?? d));
   const actionFilter = (q: TrackQuery) => ({ from: now() - daysOf(q, 7) * 86_400_000, mall: intOf(q.mall), user: intOf(q.user), action: q.action || undefined, failed: q.failed === "1" });
+  const actionLookup = (): NameLookup => {
+    const states = new Map<number, ReturnType<typeof service.peek>>();
+    return {
+      shop: (mallId, shopId) => {
+        if (mallId === null) return undefined;
+        if (!states.has(mallId)) states.set(mallId, service.peek(mallId));
+        return states.get(mallId)?.shops.find((x) => x.id === shopId)?.name;
+      },
+      user: (id) => repo.userById(id)?.display_name,
+      mall: (id) => repo.mallById(id)?.name,
+    };
+  };
   app.get("/api/admin/track/actions", async (req) => {
     const q = req.query as TrackQuery;
     const f = actionFilter(q);
     tracker.rollup();
+    const names = actionLookup();
     return {
-      rows: tracker.db.actions({ ...f, before: intOf(q.before), limit: Math.min(500, intOf(q.limit) ?? 100) }),
-      ranking: tracker.db.actionRanking(f),
-      errors: tracker.db.actionErrors(f),
-      daily: tracker.db.actionDaily(tracker.dayKey(now() - daysOf(q, 7) * 86_400_000)),
+      rows: tracker.db.actions({ ...f, before: intOf(q.before), limit: Math.min(500, intOf(q.limit) ?? 100) }).map((r) => ({ ...r, label: actionLabel(r.action), summary: detailText(r.detail, r.mall_id, names) })),
+      ranking: tracker.db.actionRanking(f).map((r) => ({ ...r, label: actionLabel(r.action) })),
+      errors: tracker.db.actionErrors(f).map((r) => ({ ...r, label: actionLabel(r.action) })),
+      daily: tracker.db.actionDaily(tracker.dayKey(now() - daysOf(q, 7) * 86_400_000)).map((r) => ({ ...r, label: actionLabel(r.action) })),
     };
   });
   // 快照的 days 是遊戲日數（經濟是真實日數）
@@ -1799,9 +1819,9 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     tracker.rollup();
     const rows: object[] =
       kind === "actions"
-        ? tracker.db.actions({ ...actionFilter({ ...q, days: String(days) }), limit: 200_000 })
+        ? tracker.db.actions({ ...actionFilter({ ...q, days: String(days) }), limit: 200_000 }).map((r) => ({ ...r, label: actionLabel(r.action) }))
         : kind === "actionDaily"
-          ? tracker.db.actionDaily(tracker.dayKey(now() - days * 86_400_000))
+          ? tracker.db.actionDaily(tracker.dayKey(now() - days * 86_400_000)).map((r) => ({ ...r, label: actionLabel(r.action) }))
           : kind === "malls"
             ? tracker.db.mallDays(intOf(q.mall), sinceGameDay("track_mall_daily", days), 200_000).map((r) => ({ mall_id: r.mall_id, day: r.day, recorded_at: r.recorded_at, ...r.data }))
             : kind === "ventures"
