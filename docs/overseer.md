@@ -35,6 +35,8 @@ npm run admin -- rotate-overseer-key      # 換一把新金鑰：舊金鑰與所
 
 畫面上的動作一律顯示中文（`shared/src/game/actionNames.ts`；新增指令或玩家 API 要補名稱，`server/src/actionNames.test.ts` 會擋）。代號只留在匯出檔。
 
+解散的商場在 `deleted_malls` 留名稱（顯示「原名（已解散）」）。這張表上線前解散的，只有被管理操作過（稽核紀錄裡有名字）的補得回來，其餘顯示「沒有留下名稱」。
+
 唯讀畫面由 `server/src/services/adminViews.ts` 回傳「分頁＋欄位＋列」，前端 `client/src/admin/SectionsView.tsx` 統一繪製；新系統要接到後台時，加一個 SQL（`db/adminRepo.ts`）和一個區塊即可。
 
 ## 追蹤器

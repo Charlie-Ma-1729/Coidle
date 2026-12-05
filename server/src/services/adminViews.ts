@@ -62,7 +62,7 @@ export class AdminViews {
   }
 
   private mallName(id: number): string {
-    return this.repo.mallById(id)?.name ?? `（已解散 #${id}）`;
+    return this.repo.mallDisplayName(id);
   }
 
   /** 聯名／搶客用的商場代號 → 名稱 */

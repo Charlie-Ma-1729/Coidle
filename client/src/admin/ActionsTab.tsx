@@ -52,7 +52,6 @@ export function ActionsTab(props: { ov: Overview }) {
     return () => clearInterval(timer);
   }, [query, live]);
 
-  const mallName = (id: number | null) => (id === null ? "—" : (props.ov.malls.find((m) => m.id === id)?.name ?? `#${id}`));
   const exportUrl = (kind: "actions" | "actionDaily", format: "csv" | "json") => `/api/admin/track/export?kind=${kind}&format=${format}&${query}`;
   const total = data?.ranking.reduce((a, r) => a + r.count, 0) ?? 0;
   const bad = data?.ranking.reduce((a, r) => a + r.failed, 0) ?? 0;
@@ -137,7 +136,7 @@ export function ActionsTab(props: { ov: Overview }) {
                   <div key={r.id} class="ad-item">
                     <time>{fmtDate(r.ts)}</time>
                     <div>
-                      <b>{r.username}</b> <span>{r.label}</span> <span class="dim">{mallName(r.mall_id)}</span> {r.sandbox ? <Badge tone="amber">測試</Badge> : null} {!r.ok && <Badge tone="red">{r.error || `失敗 ${r.status}`}</Badge>}
+                      <b>{r.username}</b> <span>{r.label}</span> <span class="dim">{r.mall_name ?? "—"}</span> {r.sandbox ? <Badge tone="amber">測試</Badge> : null} {!r.ok && <Badge tone="red">{r.error || `失敗 ${r.status}`}</Badge>}
                       {r.summary && <div class="ad-sub">{r.summary}</div>}
                     </div>
                   </div>

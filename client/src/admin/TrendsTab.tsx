@@ -52,7 +52,7 @@ export function TrendsTab(props: { ov: Overview }) {
   const all = data?.kind === kind ? data.rows : null;
   const keyOf = (r: Row) => (kind === "malls" ? String(r.mall_id) : `${r.mall_id}|${r.vkey}`);
   const choices = new Map<string, string>();
-  if (kind !== "economy") for (const r of all ?? []) choices.set(keyOf(r), kind === "malls" ? String(r.name) : `${r.group_name || props.ov.malls.find((m) => m.id === r.mall_id)?.name || `#${r.mall_id}`}・${r.name}`);
+  if (kind !== "economy") for (const r of all ?? []) choices.set(keyOf(r), kind === "malls" ? String(r.name) : `${r.group_name || r.mall_name}・${r.name}`);
   const selected = choices.has(pick) ? pick : ([...choices.keys()][0] ?? "");
   const rows = kind === "economy" ? (all ?? []) : (all ?? []).filter((r) => keyOf(r) === selected);
   const xs = rows.map((r) => (kind === "economy" ? Date.parse(`${r.day}T00:00:00`) : Number(r.day) * 86_400_000));

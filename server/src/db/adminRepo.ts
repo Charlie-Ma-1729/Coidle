@@ -4,7 +4,7 @@ import type { Db } from "./db";
 
 export type Row = Record<string, string | number | null>;
 
-const mall = (col: string) => `COALESCE((SELECT name FROM malls WHERE id = ${col}), '（已解散 #' || ${col} || '）')`;
+const mall = (col: string) => `COALESCE((SELECT name FROM malls WHERE id = ${col}), (SELECT name || '（已解散）' FROM deleted_malls WHERE mall_id = ${col}), '（已解散 #' || ${col} || '，沒有留下名稱）')`;
 const user = (col: string) => `COALESCE((SELECT display_name FROM users WHERE id = ${col}), '#' || ${col})`;
 
 export class AdminRepo {

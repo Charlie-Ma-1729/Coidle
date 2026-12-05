@@ -135,7 +135,7 @@ export interface Dashboard {
 }
 
 export interface ActionLog {
-  rows: { id: number; ts: number; username: string; mall_id: number | null; action: string; ok: number; status: number; error: string; sandbox: number; detail: string; label: string; summary: string }[];
+  rows: { id: number; ts: number; username: string; mall_id: number | null; mall_name?: string | null; action: string; ok: number; status: number; error: string; sandbox: number; detail: string; label: string; summary: string }[];
   ranking: { action: string; label: string; count: number; failed: number; users: number }[];
   errors: { action: string; label: string; error: string; count: number }[];
 }

@@ -903,6 +903,25 @@ export const MIGRATIONS: string[] = [
     data TEXT NOT NULL
   );
   `,
+  // 解散商場的名稱（管理室的歷史數據要認得出是哪一座）。舊的只能從稽核紀錄撈：管理操作的對象寫成「mall#編號(名稱)」
+  `
+  CREATE TABLE deleted_malls (
+    mall_id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,
+    sandbox INTEGER NOT NULL DEFAULT 0,
+    deleted_at INTEGER NOT NULL
+  );
+  INSERT OR IGNORE INTO deleted_malls (mall_id, name, deleted_at)
+    SELECT id, name, ts FROM (
+      SELECT a.id AS row, CAST(substr(a.target, 6) AS INTEGER) AS id, a.ts,
+        CASE WHEN instr(a.target, ') ') > 0
+          THEN substr(a.target, instr(a.target, '(') + 1, instr(a.target, ') ') - instr(a.target, '(') - 1)
+          ELSE substr(a.target, instr(a.target, '(') + 1, length(a.target) - instr(a.target, '(') - 1) END AS name
+      FROM audit_log a WHERE a.target LIKE 'mall#%(%)%'
+    )
+    WHERE name NOT IN ('', '?') AND id NOT IN (SELECT id FROM malls)
+    ORDER BY row DESC;
+  `,
 ];
 
 export function openDb(path: string): Db {

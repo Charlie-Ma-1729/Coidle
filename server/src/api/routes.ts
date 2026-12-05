@@ -1732,7 +1732,8 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const rows = balanceRange(req.query as never).slice(-8000);
     const names = new Map(repo.allMalls().map((m) => [m.id, m]));
     return {
-      malls: [...new Set(rows.map((r) => r.mall_id))].map((id) => ({ id, name: names.get(id)?.name ?? `（已解散 #${id}）`, sandbox: names.get(id)?.sandbox ?? 0 })),
+      // 下拉選單要列出所有有資料的商場，不能只列目前篩到的
+      malls: repo.balanceMallIds().map((id) => ({ id, name: repo.mallDisplayName(id), sandbox: names.get(id)?.sandbox ?? 0 })),
       rows: rows.map((r) => ({ ...r, detail: JSON.parse(r.detail_json) as unknown, detail_json: undefined })),
     };
   });
@@ -1791,7 +1792,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     tracker.rollup();
     const names = actionLookup();
     return {
-      rows: tracker.db.actions({ ...f, before: intOf(q.before), limit: Math.min(500, intOf(q.limit) ?? 100) }).map((r) => ({ ...r, label: actionLabel(r.action), summary: detailText(r.detail, r.mall_id, names) })),
+      rows: tracker.db.actions({ ...f, before: intOf(q.before), limit: Math.min(500, intOf(q.limit) ?? 100) }).map((r) => ({ ...r, mall_name: r.mall_id === null ? null : repo.mallDisplayName(r.mall_id), label: actionLabel(r.action), summary: detailText(r.detail, r.mall_id, names) })),
       ranking: tracker.db.actionRanking(f).map((r) => ({ ...r, label: actionLabel(r.action) })),
       errors: tracker.db.actionErrors(f).map((r) => ({ ...r, label: actionLabel(r.action) })),
       daily: tracker.db.actionDaily(tracker.dayKey(now() - daysOf(q, 7) * 86_400_000)).map((r) => ({ ...r, label: actionLabel(r.action) })),
@@ -1799,16 +1800,14 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   });
   // 快照的 days 是遊戲日數（經濟是真實日數）
   const sinceGameDay = (table: "track_mall_daily" | "track_venture_daily", days: number) => tracker.db.maxSnapshotDay(table) - days + 1;
-  const mallNames = () => new Map(repo.allMalls().map((m) => [m.id, m.name]));
   app.get("/api/admin/track/malls", async (req) => {
     const q = req.query as TrackQuery;
-    const names = mallNames();
     const rows = tracker.db.mallDays(intOf(q.mall), sinceGameDay("track_mall_daily", daysOf(q, 60)));
-    return { rows: rows.map((r) => ({ mall_id: r.mall_id, name: names.get(r.mall_id) ?? `（已解散 #${r.mall_id}）`, day: r.day, ...r.data })) };
+    return { rows: rows.map((r) => ({ mall_id: r.mall_id, name: repo.mallDisplayName(r.mall_id), day: r.day, ...r.data })) };
   });
   app.get("/api/admin/track/ventures", async (req) => {
     const q = req.query as TrackQuery;
-    return { rows: tracker.db.ventureDays(intOf(q.mall), sinceGameDay("track_venture_daily", daysOf(q, 60))) };
+    return { rows: tracker.db.ventureDays(intOf(q.mall), sinceGameDay("track_venture_daily", daysOf(q, 60))).map((r) => ({ ...r, mall_name: repo.mallDisplayName(r.mall_id) })) };
   });
   app.get("/api/admin/track/economy", async (req) => ({ rows: tracker.db.economy(daysOf(req.query as TrackQuery, 60)).map((r) => ({ day: r.day, ...r.data })) }));
   app.get("/api/admin/track/export", async (req, reply) => {

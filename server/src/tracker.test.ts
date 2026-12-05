@@ -67,4 +67,26 @@ describe("追蹤器", () => {
     }
     await s.app.close();
   });
+
+  it("平衡數據的商場清單不受篩選影響；解散後仍顯示原名", async () => {
+    const s = await setup();
+    const first = s.repo.allMallIds()[0]!;
+    const reg = await s.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "bob", password: "secret-password-2", displayName: "小鮑" } });
+    const bob = { cookie: `coidle_sid=${reg.cookies.find((c) => c.name === "coidle_sid")!.value}` };
+    const made = await s.app.inject({ method: "POST", url: "/api/malls", headers: bob, payload: { name: "第二座", role: "ops" } });
+    expect(made.statusCode, made.body).toBeLessThan(300);
+    const second = s.repo.allMallIds().find((id) => id !== first)!;
+    s.advance(3 * 86_400_000);
+    s.service.tickAll();
+    const { headers } = await overseerLogin(s, T0 + 3 * 86_400_000);
+    const get = async () => (await s.app.inject({ method: "GET", url: `/api/admin/balance?days=60&mall=${first}`, headers })).json() as { malls: { id: number; name: string }[]; rows: { mall_id: number }[] };
+    const before = await get();
+    expect(before.malls.map((m) => m.id)).toEqual([first, second].sort((a, b) => a - b));
+    expect(new Set(before.rows.map((r) => r.mall_id))).toEqual(new Set([first]));
+
+    s.service.dissolveMall(second);
+    expect((await get()).malls.find((m) => m.id === second)?.name).toBe("第二座（已解散）");
+    expect(s.repo.mallDisplayName(999)).toContain("沒有留下名稱");
+    await s.app.close();
+  });
 });

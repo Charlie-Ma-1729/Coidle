@@ -1255,7 +1255,19 @@ export class Repo {
     for (const t of ["holding_basis", "mall_exec"]) this.db.prepare(`DELETE FROM ${t} WHERE mall_id = ?`).run(mallId);
     this.db.prepare("DELETE FROM resolution_votes WHERE resolution_id IN (SELECT id FROM resolutions WHERE mall_id = ?)").run(mallId);
     this.db.prepare("DELETE FROM resolutions WHERE mall_id = ?").run(mallId);
+    this.db.prepare("INSERT OR REPLACE INTO deleted_malls (mall_id, name, sandbox, deleted_at) SELECT id, name, sandbox, ? FROM malls WHERE id = ?").run(Date.now(), mallId);
     this.db.prepare("DELETE FROM malls WHERE id = ?").run(mallId);
+  }
+  /** 管理室顯示用：現存商場的名稱，或解散前的名稱；舊資料沒留下名稱就照實說 */
+  mallDisplayName(mallId: number): string {
+    const live = this.mallById(mallId)?.name;
+    if (live !== undefined) return live;
+    const old = this.db.prepare("SELECT name FROM deleted_malls WHERE mall_id = ?").get(mallId) as { name: string } | undefined;
+    return old ? `${old.name}（已解散）` : `（已解散 #${mallId}，沒有留下名稱）`;
+  }
+  /** 平衡數據裡出現過的所有商場 */
+  balanceMallIds(): number[] {
+    return (this.db.prepare("SELECT DISTINCT mall_id AS id FROM balance_daily ORDER BY mall_id").all() as { id: number }[]).map((r) => r.id);
   }
   allUsers(): { id: number; username: string; display_name: string; created_at: number; role: UserRole; last_seen_at: number }[] {
     return this.db.prepare("SELECT id, username, display_name, created_at, role, last_seen_at FROM users ORDER BY id").all() as never;
