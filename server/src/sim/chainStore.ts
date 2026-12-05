@@ -25,7 +25,7 @@ import {
   type Shop,
   type Tenant,
 } from "@coidle/shared";
-import { fitSlots, vacate } from "./leasing";
+import { fitSlots, vacate, dropLegacy } from "./leasing";
 import { addLog, nextId } from "./state";
 import { credit } from "./wallet";
 
@@ -109,6 +109,7 @@ export function openChainStore(s: MallState, o: ChainOpen): string | null {
   if (!cat) return "業態不存在";
   const slot = fitSlots(s, cat.zone, 1)[0];
   if (slot === undefined) return "那座商場的這個區域沒有空店面了";
+  dropLegacy(s, slot);
   const start = s.tick + FITOUT_TICKS;
   const tenant: Tenant = {
     brand: o.name,

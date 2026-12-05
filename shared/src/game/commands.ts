@@ -37,6 +37,7 @@ export type Command =
   | { type: "moveShop"; shopId: string; toSlot: number }
   | { type: "convertShop"; shopId: string; category: string }
   | { type: "enlargeShop"; shopId: string }
+  | { type: "clearLegacy"; slot: number }
   /** 擴建：在已開放的區域多蓋一個店面（越蓋越貴） */
   | { type: "expandZone"; zone: string }
   | { type: "buildFacility"; kind: string }

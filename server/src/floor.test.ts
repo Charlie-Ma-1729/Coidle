@@ -145,13 +145,16 @@ describe("big shops", () => {
 });
 
 describe("closing a big shop", () => {
-  it("returns the cells to the floor for free", () => {
+  it("keeps the two cells with the old fit-out until it is cleared, then returns them for free", () => {
     let s = mk();
     const slot = emptyIn(s).find((x) => planResize(s, x.id, 2).ok)!;
     s = finish(apply(s, { type: "buildShop", slot: slot.id, category: CAT, span: 2 }));
     const shop = s.shops.find((x) => x.slot === slot.id)!;
     const area = floorArea(s, ZONE);
-    const t = apply(s, { type: "closeShop", shopId: shop.id });
+    const closed = apply(s, { type: "closeShop", shopId: shop.id });
+    expect(closed.slots[slot.id]!.legacy?.category).toBe(CAT);
+    expect(slotSpan(closed.slots[slot.id]!)).toBe(2);
+    const t = apply(closed, { type: "clearLegacy", slot: slot.id });
     expect(t.funds).toBe(s.funds);
     expect(t.shops.some((x) => x.id === shop.id)).toBe(false);
     expect(t.slots[slot.id]!.shopId).toBeNull();
@@ -235,7 +238,9 @@ describe("closing a big shop", () => {
     const done = finish(apply(s, { type: "buildShop", slot: slot.id, category: CAT, span: 2 }));
     const big = done.shops.find((x) => x.slot === slot.id)!;
     expect(big.span).toBe(2);
-    const closed = apply(done, { type: "closeShop", shopId: big.id });
+    const kept = apply(done, { type: "closeShop", shopId: big.id });
+    expect(kept.slots[slot.id]!.span).toBe(2); // 舊裝潢期間保留 2 格
+    const closed = apply(kept, { type: "clearLegacy", slot: slot.id });
     expect(closed.slots[slot.id]!.span).toBeUndefined();
     expect(closed.slots.filter((x) => x.zone === ZONE && x.span === 0)).toHaveLength(0);
     expect(floorArea(closed, ZONE)).toBe(floorArea(s, ZONE));

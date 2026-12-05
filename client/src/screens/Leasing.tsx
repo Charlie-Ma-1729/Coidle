@@ -6,6 +6,7 @@ import {
   LEASE_MIN_LEVEL,
   TICKS_PER_DAY,
   leaseEnabled,
+  legacyFor,
   leaseLockDays,
   leaseRemainingRent,
   tenantStrikes,
@@ -74,18 +75,19 @@ function Candidate({ s, c }: { s: PublicMallState; c: TenantCandidate }) {
         想進駐的程度：{c.eagerness >= 0.7 ? "很想" : c.eagerness >= 0.45 ? "普通" : "不太急"}・洽談到{gameDeadline(c.expireTick, s.tick)}
       </p>
       {old && <p class="small">🔁 接手「{old.name}」的位置：沿用 Lv.{old.level}，簽約後原店收攤、租戶裝修。</p>}
+      {!old && free.some((id) => legacyFor(s.slots[id], c.category, c.span ?? 1)) && <p class="small">🪧 有同業態的舊裝潢：簽在那一格，租戶沿用等級、裝修時間減半。</p>}
       {free.length > 1 && (
         <div class="row small">
           <span class="dim">店面：</span>
           {free.map((id) => (
-            <button key={id} class={`zone-tab ${(slot ?? free[0]) === id ? "active" : ""}`} onClick={() => setSlot(id)}>
+            <button key={id} class={`zone-tab ${(slot ?? free.find((id) => legacyFor(s.slots[id], c.category, c.span ?? 1)) ?? free[0]) === id ? "active" : ""}`} onClick={() => setSlot(id)}>
               {FLOOR_LABELS[cat?.zone ?? ""] ?? ""} #{id + 1}
             </button>
           ))}
         </div>
       )}
       <div class="row">
-        <Btn small kind="primary" disabled={free.length === 0} title={free.length === 0 ? (c.span && c.span > 1 ? "這個區域放不下大店了（要有相鄰的空格）" : "這個區域沒有空店面了") : ""} onClick={() => run({ type: "signTenant", candidateId: c.id, slot: slot ?? free[0] }, `與「${c.brand}」簽約`)}>
+        <Btn small kind="primary" disabled={free.length === 0} title={free.length === 0 ? (c.span && c.span > 1 ? "這個區域放不下大店了（要有相鄰的空格）" : "這個區域沒有空店面了") : ""} onClick={() => run({ type: "signTenant", candidateId: c.id, slot: slot ?? free.find((id) => legacyFor(s.slots[id], c.category, c.span ?? 1)) ?? free[0] }, `與「${c.brand}」簽約`)}>
           簽約
         </Btn>
         {!c.countered &&

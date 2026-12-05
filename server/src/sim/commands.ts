@@ -17,6 +17,8 @@ import {
   expandInfo,
   convertQuote,
   enlargeQuote,
+  legacyFor,
+  legacyBuildQuote,
   planResizeOccupied,
   convertTargets,
   isCategoryAvailable,
@@ -71,7 +73,7 @@ import { isForcedLease, repayLoan, restructureBlock, setBizInsurance, takeLoan }
 import { payBillNow } from "./tax";
 import { rngForTick } from "./rng";
 import { bump, checkStarters, contribute, trackActor, type Actor } from "./meta";
-import { counterTenant, declineTenant, inviteTenant, resolveRenewal, resolveTenantAsk, signTenant, terminateLease, vacate } from "./leasing";
+import { counterTenant, declineTenant, inviteTenant, resolveRenewal, resolveTenantAsk, signTenant, terminateLease, vacate, dropLegacy } from "./leasing";
 import { cancelTech, startTech, techExperiment } from "./tech";
 import { cancelRnd, refineDish, resolveRndEvent, discardDish, listDish, startRnd, syncWorkshop, tastingAction, unlistDish } from "./workshop";
 import { addLog, isFeatureEnabled, isZoneUnlocked, nextId } from "./state";
@@ -267,7 +269,9 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       const rp = planResize(s, slot.id, span, cmd.cells);
       if (!rp.ok) return err(rp.error ?? "放不下這個大小");
       const lic = licenseOf(cat.id); // 許認可：規費與審查時間
-      const total = cat.buildCost * spanCostFactor(span) + (lic?.fee ?? 0);
+      const legacy = legacyFor(slot, cat.id, span);
+      const reuse = legacy ? legacyBuildQuote(cat, span, legacy.level) : null;
+      const total = reuse ? reuse.cost : cat.buildCost * spanCostFactor(span) + (lic?.fee ?? 0);
       let name: string | undefined;
       if (cmd.name !== undefined && cmd.name !== "") {
         const n = cleanShopName(cmd.name);
@@ -277,13 +281,15 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       }
       if (s.funds < total) return err("資金不足");
       s.funds -= total;
+      delete slot.legacy;
       applyResize(s, slot.id, span, rp); // 先把格子留給這間店（吸收旁邊的空格）
       s.builds.push({
         id: nextId(s, "bld"),
         kind: "open",
         slot: slot.id,
         category: cat.id,
-        completeTick: s.tick + Math.round(cat.buildTicks * spanTicksFactor(span)) + (lic?.extraTicks ?? 0),
+        completeTick: s.tick + (reuse ? reuse.ticks : Math.round(cat.buildTicks * spanTicksFactor(span)) + (lic?.extraTicks ?? 0)),
+        ...(legacy ? { level: legacy.level, legacy } : {}),
         startTick: s.tick,
         cost: total,
         ...(name ? { name } : {}),
@@ -310,7 +316,8 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
         const shop = b.shopId ? findShop(b.shopId) : undefined;
         name = shop?.name ?? b.name ?? CATEGORY_BY_ID[b.category ?? ""]?.name ?? "新店";
         s.builds = s.builds.filter((x) => x.id !== b.id);
-        if (b.kind === "open" && slotSpan(s.slots[b.slot]!) > 1) {
+        if (b.kind === "open" && b.legacy) s.slots[b.slot]!.legacy = b.legacy; // 舊裝潢放回去（大小不變）
+        else if (b.kind === "open" && slotSpan(s.slots[b.slot]!) > 1) {
           const rp = planResize(s, b.slot, 1);
           if (rp.ok) applyResize(s, b.slot, 1, rp); // 把先留下的格子還給樓板
         }
@@ -409,6 +416,12 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       });
       addLog(s, "build", `「${shop.name}」開始翻新。`);
       if (instantBuildEnabled(s)) finishBuildsNow(s);
+      break;
+    }
+
+    case "clearLegacy": {
+      if (!isInt(cmd.slot) || !s.slots[cmd.slot]?.legacy) return err("這個店面沒有舊裝潢");
+      dropLegacy(s, cmd.slot);
       break;
     }
 

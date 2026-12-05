@@ -289,6 +289,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 收回「${FACILITY_BY_KIND[cmd.kind]?.name ?? "設施"}」自營`;
     case "upgradeShop":
       return `${actor} 讓「${shopName(cmd.shopId)}」開始翻新`;
+    case "clearLegacy":
+      return `${actor} 清掉了一個店面的舊裝潢`;
     case "enlargeShop":
       return `${actor} 把「${shopName(cmd.shopId)}」原地擴成大店`;
     case "convertShop":

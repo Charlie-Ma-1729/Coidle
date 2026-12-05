@@ -14,7 +14,11 @@ import {
   passiveLeaseEnabled,
   LEASE_BURDEN_OK,
   inviteFee,
+  slotSpan,
   TAKEOVER_INVITE_RATE,
+  LEGACY_DAYS,
+  LEGACY_TICKS_RATE,
+  legacyFor,
   footprintOf,
   leaseLockDays,
   leaseSpanMult,
@@ -170,7 +174,8 @@ export function inviteTenant(s: MallState, category: string, spanIn?: number, sh
   if (!target && fitSlots(s, cat.zone, span).length === 0) return { ok: false, error: "這個區域放不下大店（要有相鄰的空格，且版面還能再併）" };
   if (invites.some((i) => i.category === cat.id)) return { ok: false, error: "這個業態已經發出邀約了" };
   if (s.leasing.candidates.some((c) => c.category === cat.id)) return { ok: false, error: "已經有這個業態的品牌在洽談了" };
-  const fee = target ? Math.round((inviteFee(cat.id, span, s.level) * TAKEOVER_INVITE_RATE) / 1000) * 1000 : inviteFee(cat.id, span, s.level);
+  const reuse = !target && emptySlots(s, cat.zone).some((id) => legacyFor(s.slots[id], cat.id, span));
+  const fee = target || reuse ? Math.round((inviteFee(cat.id, span, s.level) * TAKEOVER_INVITE_RATE) / 1000) * 1000 : inviteFee(cat.id, span, s.level);
   if (s.funds < fee) return { ok: false, error: `資金不足（洽談費 ${money(fee)}）` };
   s.funds -= fee;
   s.today.repairs += fee;
@@ -190,14 +195,20 @@ export function signTenant(s: MallState, candidateId: string, slotId?: number): 
   if (c.takeover && (!old || old.category !== c.category || (old.span ?? 1) !== span)) return { ok: false, error: "原本要接手的店已經不在了" };
   if (old && (s.builds.some((b) => b.shopId === old.id) || s.workshop.jobs.some((j) => j.shopId === old.id))) return { ok: false, error: "這間店正在施工或研發，完成後才能交給租戶" };
   const free = old ? [old.slot] : fitSlots(s, cat.zone, span);
-  const slot = old || slotId === undefined ? free[0] : free.find((x) => x === slotId);
+  const preferred = free.find((x) => legacyFor(s.slots[x], c.category, span));
+  const slot = old ? free[0] : slotId === undefined ? (preferred ?? free[0]) : free.find((x) => x === slotId);
   if (slot === undefined) return { ok: false, error: span > 1 ? "這個區域放不下大店了（要有相鄰的空格，且版面還能再併）" : "這個區域沒有空店面了" };
   if (old) {
     // 原店收攤、格子（含大店併掉的格）原封不動交給租戶裝修
     s.slots[slot]!.shopId = null;
     s.shops = s.shops.filter((x) => x.id !== old.id);
-  } else if (span > 1) applyResize(s, slot, span, planResize(s, slot, span)); // 先把相鄰的空格留給這間店
-  const start = s.tick + FITOUT_TICKS;
+  }
+  const legacy = old ? null : legacyFor(s.slots[slot], c.category, span);
+  if (!old) {
+    delete s.slots[slot]!.legacy;
+    applyResize(s, slot, span, planResize(s, slot, span)); // 空格調成租戶要的大小
+  }
+  const start = s.tick + (legacy ? Math.round(FITOUT_TICKS * LEGACY_TICKS_RATE) : FITOUT_TICKS);
   const tenant: Tenant = {
     brand: c.brand,
     quality: c.quality,
@@ -210,7 +221,7 @@ export function signTenant(s: MallState, candidateId: string, slotId?: number): 
     satisfaction: 60,
     lowDays: 0,
   };
-  s.builds.push({ id: nextId(s, "bld"), kind: "open", slot, category: c.category, completeTick: start, startTick: s.tick, cost: 0, tenant, ...(old ? { level: old.level } : {}) });
+  s.builds.push({ id: nextId(s, "bld"), kind: "open", slot, category: c.category, completeTick: start, startTick: s.tick, cost: 0, tenant, ...(old ? { level: old.level } : legacy ? { level: legacy.level, legacy } : {}) });
   // 同一次邀約只能挑一家：其他兩家一起離開
   s.leasing.candidates = s.leasing.candidates.filter((x) => x.id !== c.id && (!c.group || x.group !== c.group));
   bump(s, "tenants");
@@ -270,13 +281,23 @@ export function declineTenant(s: MallState, candidateId: string): GuestResult {
   return { ok: true, note: `婉拒了「${c.brand}」` };
 }
 
+/** 清掉舊裝潢：大店併掉的格子還回樓板 */
+export function dropLegacy(s: MallState, slotId: number): void {
+  const slot = s.slots[slotId];
+  if (!slot?.legacy) return;
+  delete slot.legacy;
+  if (!slot.shopId && !s.builds.some((b) => b.slot === slotId) && slotSpan(slot) > 1) {
+    const rp = planResize(s, slotId, 1);
+    if (rp.ok) applyResize(s, slotId, 1, rp);
+  }
+}
+
 export function vacate(s: MallState, shop: Shop): void {
   const slot = s.slots[shop.slot];
-  if (slot) slot.shopId = null;
-  // 大店（歇業、解約、被收回…）：併進來的格子一併還成空地，不留 2 格寬的空地
-  if (slot && (shop.span ?? 1) > 1) {
-    const rp = planResize(s, slot.id, 1);
-    if (rp.ok) applyResize(s, slot.id, 1, rp);
+  if (slot) {
+    slot.shopId = null;
+    // 內裝留著一陣子（含大店的 2 格），同業態重開可以沿用
+    slot.legacy = { category: shop.category, level: shop.level, expireTick: s.tick + LEGACY_DAYS * TICKS_PER_DAY };
   }
   s.shops = s.shops.filter((x) => x.id !== shop.id);
   s.workshop.jobs = s.workshop.jobs.filter((j) => j.shopId !== shop.id);

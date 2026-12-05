@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { BRAND_TIER_NAME, CATEGORIES, CATEGORY_BY_ID, LEASE_MIN_LEVEL, inviteFee, leaseEnabled, leaseSpanMult, marketRent, type PublicMallState, PERSONA_BY_ID, brandsOfCategory, SHOP_NAME_MAX, ZONE_BY_ID, availableSpans, footprintOf, isCategoryAvailable, licenseOf, openPlanEnabled, planResize, BIG_UNLOCK, spanCostFactor, spanDraw, spanFactor, type PersonaId, type Span } from "@coidle/shared";
+import { BRAND_TIER_NAME, CATEGORIES, CATEGORY_BY_ID, LEASE_MIN_LEVEL, inviteFee, leaseEnabled, leaseSpanMult, marketRent, type PublicMallState, PERSONA_BY_ID, brandsOfCategory, SHOP_NAME_MAX, ZONE_BY_ID, availableSpans, footprintOf, isCategoryAvailable, licenseOf, openPlanEnabled, planResize, BIG_UNLOCK, spanCostFactor, legacyFor, legacyBuildQuote, TAKEOVER_INVITE_RATE, spanDraw, spanFactor, type PersonaId, type Span } from "@coidle/shared";
 import { Btn, Chip, Sheet } from "../components/ui";
 import { gameDeadline, gameDuration, money } from "../format";
 import { categoryIcon, PERSONA_ICONS } from "../icons";
@@ -36,6 +36,14 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
         店名（可自取，或點下面的連鎖品牌；留空則自動命名；開張後也能改）
         <input type="text" value={name} maxLength={SHOP_NAME_MAX} placeholder="例如：七福食堂" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
       </label>
+      {slot.legacy && (
+        <p class="small">
+          🪧 這裡留有{CATEGORY_BY_ID[slot.legacy.category]?.name}的舊裝潢（Lv.{slot.legacy.level}、{slot.span || 1} 格），到{gameDeadline(slot.legacy.expireTick, s.tick)}。同業態、同大小重開比較便宜。{" "}
+          <Btn small onClick={() => run({ type: "clearLegacy", slot: slotId }, "已清掉舊裝潢")}>
+            清掉
+          </Btn>
+        </p>
+      )}
       {options.map((c) => {
         const have = s.shops.filter((x) => x.category === c.id).length;
         const top = (Object.entries(c.demand) as [PersonaId, number][])
@@ -45,8 +53,11 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
         // 樓層空地化（旗標開了才有）：可選的大小＝業態允許的大小 ∩ 這一區空地放得下的
         const spans: Span[] = openPlanEnabled(s) && footprintOf(c).options.length > 1 ? availableSpans(s, slotId, c) : [1];
         const dflt = footprintOf(c).default; // 體驗型業態預設大店（KTV、健身房…），1 格是迷你版
-        const span: Span = picked[c.id] !== undefined && spans.includes(picked[c.id]!) ? picked[c.id]! : spans.includes(dflt) ? dflt : 1;
-        const cost = c.buildCost * spanCostFactor(span) + (lic?.fee ?? 0);
+        const kept = slot.legacy?.category === c.id ? ((slot.span || 1) as Span) : undefined;
+        const span: Span = picked[c.id] !== undefined && spans.includes(picked[c.id]!) ? picked[c.id]! : kept && spans.includes(kept) ? kept : spans.includes(dflt) ? dflt : 1;
+        const legacy = legacyFor(slot, c.id, span);
+        const reuse = legacy ? legacyBuildQuote(c, span, legacy.level) : null;
+        const cost = reuse ? reuse.cost : c.buildCost * spanCostFactor(span) + (lic?.fee ?? 0);
         const afford = s.funds >= cost;
         const open = isCategoryAvailable(s, c.id);
         // 大店要併入的空格：沒挑過就用自動挑的那格（和伺服器同一支 planResize）
@@ -57,7 +68,8 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
             <div>
               <b>{c.name}</b> <GroupChip category={c.id} /> {have > 0 && <Chip tone="dim">已有 {have} 間</Chip>}
               <div class="small dim">
-                客單價約 {money(c.refPrice)}・施工 {gameDuration(c.buildTicks + (lic?.extraTicks ?? 0))}
+                客單價約 {money(c.refPrice)}・施工 {gameDuration(reuse ? reuse.ticks : c.buildTicks + (lic?.extraTicks ?? 0))}
+                {legacy && <b>・沿用舊裝潢，開張即 Lv.{legacy.level}</b>}
               </div>
               {spans.length > 1 && (
                 <div class="span-pick" role="radiogroup" aria-label="店面大小">
@@ -147,7 +159,8 @@ function LeaseTab({ s, slotId, zoneId, canLease }: { s: PublicMallState; slotId:
         const spans: Span[] = openPlanEnabled(s) && footprintOf(c).options.length > 1 ? availableSpans(s, slotId, c) : [1];
         const dflt = footprintOf(c).default;
         const span: Span = picked[c.id] !== undefined && spans.includes(picked[c.id]!) ? picked[c.id]! : spans.includes(dflt) ? dflt : 1;
-        const fee = inviteFee(c.id, span);
+        const reuse = s.slots.some((x) => !x.shopId && !s.builds.some((b) => b.slot === x.id) && legacyFor(x, c.id, span));
+        const fee = reuse ? Math.round((inviteFee(c.id, span, s.level) * TAKEOVER_INVITE_RATE) / 1000) * 1000 : inviteFee(c.id, span, s.level);
         const waiting = invites.some((i) => i.category === c.id) || s.leasing.candidates.some((x) => x.category === c.id);
         return (
           <div class="build-item" key={c.id}>

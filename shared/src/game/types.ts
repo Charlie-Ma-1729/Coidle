@@ -162,6 +162,14 @@ export interface Slot {
   span?: 0 | 1 | 2 | 4;
   /** 墓碑（span 0）才有：被哪個 slot（大店）吸收；畫面據此把兩格併成一間寬房間 */
   into?: number;
+  /** 空店面留下的舊裝潢（同業態重開可沿用等級、省錢）；大小就是 slot.span */
+  legacy?: ShopLegacy;
+}
+
+export interface ShopLegacy {
+  category: CategoryId;
+  level: number;
+  expireTick: number;
 }
 
 export interface BuildTask {
@@ -180,8 +188,10 @@ export interface BuildTask {
   name?: string;
   /** 招商簽約後租戶自己裝修：完工時開成這個租戶的店 */
   tenant?: Tenant;
-  /** 接手直營店時沿用的店面等級 */
+  /** 沿用的店面等級（接手直營店、舊裝潢） */
   level?: number;
+  /** 用掉的舊裝潢（取消工程時放回去） */
+  legacy?: ShopLegacy;
 }
 
 /** 白名單效果：事件只能使用這些，並且數值會被夾限。 */

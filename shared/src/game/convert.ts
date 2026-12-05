@@ -1,9 +1,9 @@
 // 改建：同一大類（餐飲／零售／娛樂／服務）的直營店直接換業態，保留店面大小與等級，完工後新鮮感全滿。
 // 比「歇業再重蓋＋重新升到原等級」便宜；只能換成這個樓層本來就能開的業態。
 import { CATEGORIES, CATEGORY_BY_ID, upgradeBaseOf } from "./data";
-import { footprintOf, shopSpan, spanCostFactor, spanTicksFactor } from "./floor";
+import { footprintOf, shopSpan, slotSpan, spanCostFactor, spanTicksFactor, type Span } from "./floor";
 import { licenseOf } from "./tax";
-import type { CategoryDef, Shop } from "./types";
+import type { CategoryDef, Shop, ShopLegacy, Slot } from "./types";
 
 /** 改建費＝重建（建造＋升到原等級）的幾成；許認可規費照付 */
 export const CONVERT_COST_RATE = 0.8;
@@ -44,3 +44,25 @@ export function enlargeQuote(shop: Pick<Shop, "category" | "level">): { cost: nu
 
 /** 直營店改招商（接手原位置）的洽談費＝一般招商的幾成 */
 export const TAKEOVER_INVITE_RATE = 2 / 3;
+
+// 舊裝潢（居抜き）：租戶撤走或直營歇業後保留一陣子，同業態、同大小重開可以沿用。
+export const LEGACY_DAYS = 14;
+export const LEGACY_BUILD_RATE = 0.4;
+export const LEGACY_TICKS_RATE = 0.5;
+/** 沿用等級要補該等級升級費的幾成（租戶升的級也不是白拿） */
+export const LEGACY_UPGRADE_RATE = 0.5;
+
+/** 這個空格的舊裝潢能不能給這個業態、這個大小沿用 */
+export const legacyFor = (slot: Pick<Slot, "legacy" | "span"> | undefined, category: string, span: Span): ShopLegacy | null =>
+  slot?.legacy && slot.legacy.category === category && slotSpan(slot) === span ? slot.legacy : null;
+
+export function legacyBuildQuote(cat: CategoryDef, span: Span, level: number): { cost: number; ticks: number } {
+  const lic = licenseOf(cat.id);
+  const k = spanCostFactor(span);
+  let upgrades = 0;
+  for (let l = 1; l < level; l++) upgrades += upgradeBaseOf(cat.id) * l * k;
+  return {
+    cost: Math.round((cat.buildCost * k * LEGACY_BUILD_RATE + upgrades * LEGACY_UPGRADE_RATE + (lic?.fee ?? 0)) / 1000) * 1000,
+    ticks: Math.round(cat.buildTicks * spanTicksFactor(span) * LEGACY_TICKS_RATE) + (lic?.extraTicks ?? 0),
+  };
+}

@@ -82,7 +82,7 @@ import { reitDaily } from "./reit";
 import { patrolDaily } from "./patrol";
 import { deliveryTerms, pickAlternative, quoteOrder, quoteWith, recordOrder, suppliersTick, warnSupplyTrouble, type Quote } from "./suppliers";
 import { buildReport } from "./report";
-import { applyTenantToShop, leasingDaily, leasingTick } from "./leasing";
+import { applyTenantToShop, leasingDaily, leasingTick, dropLegacy } from "./leasing";
 import { indexFactor } from "./facilityCrowd";
 import { metaDaily } from "./meta";
 import { dailyOverhead, dailyWages, taxDaily } from "./tax";
@@ -215,7 +215,17 @@ function finishConvert(s: MallState, shop: Shop, category: string): void {
   addLog(s, "build", `「${old}」改建完成，以「${shop.name}」（${cat.name}）重新開張。`);
 }
 
+/** 舊裝潢過期或格子已經另作他用就清掉 */
+function expireLegacy(s: MallState): void {
+  for (const x of s.slots) {
+    if (!x.legacy) continue;
+    if (x.shopId || s.builds.some((b) => b.slot === x.id)) delete x.legacy;
+    else if (x.legacy.expireTick <= s.tick) dropLegacy(s, x.id);
+  }
+}
+
 export function completeBuilds(s: MallState): void {
+  expireLegacy(s);
   if (s.builds.length === 0) return;
   const rest = [];
   for (const b of s.builds) {

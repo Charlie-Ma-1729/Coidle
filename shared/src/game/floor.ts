@@ -210,6 +210,7 @@ export function planResizeOccupied(s: Pick<MallState, "slots" | "builds">, slotI
 /** 套用 planResize 的結果（只動 slot 的 span） */
 export function applyResize(s: Pick<MallState, "slots">, slotId: number, span: Span, plan: ResizePlan): void {
   for (const id of plan.absorb) {
+    delete s.slots[id]!.legacy;
     s.slots[id]!.span = 0;
     s.slots[id]!.into = slotId;
   }
