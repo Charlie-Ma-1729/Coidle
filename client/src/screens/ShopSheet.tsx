@@ -33,6 +33,9 @@ import {
   ZONE_BY_ID,
   isLiveSlot,
   moveQuote,
+  convertQuote,
+  convertTargets,
+  isCategoryAvailable,
   slotBusy,
   slotSpan,
   type Shop,
@@ -97,6 +100,40 @@ function MoveCard({ shop }: { shop: Shop }) {
         {s.builds.filter((b) => b.kind === "move" && b.shopId === shop.id).map((b) => (
           <CancelBuild key={b.id} build={b} />
         ))}
+      </div>
+    </Card>
+  );
+}
+
+/** 改建：同一大類換業態，保留大小與等級，完工後新鮮感全滿 */
+function ConvertCard({ shop }: { shop: Shop }) {
+  const s = state.value!;
+  const targets = convertTargets(shop).filter((c) => isCategoryAvailable(s, c.id));
+  const task = s.builds.find((b) => b.shopId === shop.id);
+  const researching = s.workshop.jobs.some((j) => j.shopId === shop.id);
+  const [pick, setPick] = useState<string | null>(null);
+  const to = targets.find((c) => c.id === pick) ?? targets[0];
+  const q = to ? convertQuote(shop, to) : null;
+  if (!to || !q) return null;
+  return (
+    <Card title="🛠️ 改建">
+      <div class="stack">
+        <p class="small dim">直接換成同一大類的其他業態：保留店面大小與 Lv.{shop.level}，完工後新鮮感全滿；施工期間歇業，庫存、上架品與補貨設定重新開始。</p>
+        <div class="row small">
+          {targets.map((c) => (
+            <button key={c.id} class={`zone-tab ${to.id === c.id ? "active" : ""}`} onClick={() => setPick(c.id)}>
+              {c.name}
+            </button>
+          ))}
+        </div>
+        <Btn
+          disabled={!!task || researching || s.funds < q.cost}
+          onClick={() => confirmThen(`把「${shop.name}」改建成${to.name}？\n改建費 ${money(q.cost)}（歇業重蓋要 ${money(q.rebuild)}），施工${gameDuration(q.ticks)}。`, () => run({ type: "convertShop", shopId: shop.id, category: to.id }, "開始改建"))}
+        >
+          {task?.kind === "convert" ? "改建中…" : `改建（${money(q.cost)}・${gameDuration(q.ticks)}）`}
+        </Btn>
+        {researching && <p class="small dim">這間店正在研發，完成或取消後才能改建。</p>}
+        {task?.kind === "convert" && <CancelBuild build={task} />}
       </div>
     </Card>
   );
@@ -357,6 +394,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
       </Card>
       )}
 
+      {shop.mode === "direct" && <ConvertCard shop={shop} />}
       {shop.mode === "direct" && (shop.span ?? 1) === 1 && <MoveCard shop={shop} />}
 
       {shop.tenant?.chain && <p class="small">◆ 事業的自有品牌進駐店，由該事業管理（條件與撤櫃在事業頁）。</p>}

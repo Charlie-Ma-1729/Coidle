@@ -104,7 +104,7 @@ export function deriveAlerts(before: MallState, after: MallState): NotifyAlert[]
     if (stillBuilding.has(b.id)) continue;
     const shop = b.shopId ? after.shops.find((x) => x.id === b.shopId) : after.shops.find((x) => x.slot === b.slot);
     if (!shop) continue; // 被取消
-    add({ cat: "build", title: `🏗️ 「${shop.name}」施工完成`, body: b.kind === "upgrade" ? "擴建完工了。" : b.kind === "move" ? "搬遷完成了。" : "新店完工，可以開張了。" }, counts);
+    add({ cat: "build", title: `🏗️ 「${shop.name}」施工完成`, body: b.kind === "upgrade" ? "擴建完工了。" : b.kind === "move" ? "搬遷完成了。" : b.kind === "convert" ? "改建完成，重新開張。" : "新店完工，可以開張了。" }, counts);
   }
 
   // 升級

@@ -87,7 +87,7 @@ import { indexFactor } from "./facilityCrowd";
 import { metaDaily } from "./meta";
 import { dailyOverhead, dailyWages, taxDaily } from "./tax";
 import { techAutoInspection, techDaily, techTick } from "./tech";
-import { syncWorkshop, workshopDaily, workshopTick } from "./workshop";
+import { syncWorkshop, workshopDaily, workshopTick, unlistDish } from "./workshop";
 import { rngForTick, type Rng } from "./rng";
 import { categoryNoise, effectStrength, personaNoise } from "./dayNoise";
 import {
@@ -193,6 +193,28 @@ export function isOpen(s: MallState, time: TimeInfo): boolean {
 }
 
 // ───────── 建造與進貨 ─────────
+/** 改建完工：同一間店換業態；位置、大小、等級保留，其餘照新業態重新開始，新鮮感全滿 */
+function finishConvert(s: MallState, shop: Shop, category: string): void {
+  const cat = CATEGORY_BY_ID[category]!;
+  const old = shop.name;
+  const oldCat = CATEGORY_BY_ID[shop.category]?.name ?? "";
+  for (let i = shop.menu.length - 1; i >= 0; i--) unlistDish(s, shop.id, i);
+  const n = s.shops.filter((x) => x.id !== shop.id && x.category === category).length + 1;
+  const autoName = !!oldCat && old.startsWith(oldCat); // 沒改過名的跟著換成新業態的名字
+  const fresh = makeShop(s, category, autoName ? (n > 1 ? `${cat.name}・${n}號店` : cat.name) : old, shop.slot);
+  const kept = { id: shop.id, level: shop.level, day: shop.day, spentToday: shop.spentToday, served: shop.served, ...(shop.span ? { span: shop.span } : {}) };
+  for (const k of Object.keys(shop)) delete (shop as unknown as Record<string, unknown>)[k];
+  Object.assign(shop, fresh, kept);
+  // 起始庫存與補貨規則跟著大小、等級的容量放大
+  const span = shop.span ?? 1;
+  const k = (span * shopCapacity(shop, s)) / shopCapacity({ ...shop, level: 1 }, s);
+  shop.stock = Math.min(storageCap(shop), Math.round(shop.stock * k));
+  shop.restock.min = Math.round(shop.restock.min * k);
+  shop.restock.target = Math.min(storageCap(shop), Math.round(shop.restock.target * k));
+  shop.restock.dailyBudget = Math.round(shop.restock.dailyBudget * k);
+  addLog(s, "build", `「${old}」改建完成，以「${shop.name}」（${cat.name}）重新開張。`);
+}
+
 export function completeBuilds(s: MallState): void {
   if (s.builds.length === 0) return;
   const rest = [];
@@ -222,6 +244,9 @@ export function completeBuilds(s: MallState): void {
         s.shops.push(shop);
         addLog(s, "build", b.tenant ? `新租戶開張：「${shop.name}」（${cat.name}）進駐了！` : `新店開張：「${shop.name}」（${cat.name}）！`);
       }
+    } else if (b.kind === "convert" && b.shopId && b.category) {
+      const shop = s.shops.find((x) => x.id === b.shopId);
+      if (shop && CATEGORY_BY_ID[b.category]) finishConvert(s, shop, b.category);
     } else if (b.kind === "move" && b.shopId) {
       const shop = s.shops.find((x) => x.id === b.shopId);
       const to = s.slots[b.slot];

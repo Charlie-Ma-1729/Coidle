@@ -35,6 +35,7 @@ export type Command =
   | { type: "upgradeShop"; shopId: string }
   /** 搬遷：把店搬到同商場另一個空店面，要花錢也要工期（期間歇業） */
   | { type: "moveShop"; shopId: string; toSlot: number }
+  | { type: "convertShop"; shopId: string; category: string }
   /** 擴建：在已開放的區域多蓋一個店面（越蓋越貴） */
   | { type: "expandZone"; zone: string }
   | { type: "buildFacility"; kind: string }

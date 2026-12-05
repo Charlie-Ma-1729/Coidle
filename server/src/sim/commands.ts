@@ -15,6 +15,8 @@ import {
   supplierState,
   ZONE_BY_ID,
   expandInfo,
+  convertQuote,
+  convertTargets,
   isCategoryAvailable,
   refreshCostOf,
   REFRESH_GAIN,
@@ -310,6 +312,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
           const rp = planResize(s, b.slot, 1);
           if (rp.ok) applyResize(s, b.slot, 1, rp); // 把先留下的格子還給樓板
         }
+        if (b.kind === "convert" && shop && shop.closedUntilTick <= b.completeTick) shop.closedUntilTick = s.tick; // 照原業態營業
         if (b.kind === "move") {
           if (shop && shop.closedUntilTick <= b.completeTick) shop.closedUntilTick = s.tick; // 留在原店面，恢復營業
           s.today.repairs -= q.refund; // 搬遷費記在修繕支出，退款沖回
@@ -399,6 +402,26 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
         cost,
       });
       addLog(s, "build", `「${shop.name}」開始翻新。`);
+      if (instantBuildEnabled(s)) finishBuildsNow(s);
+      break;
+    }
+
+    case "convertShop": {
+      const shop = findShop(cmd.shopId);
+      if (!shop) return err("找不到這間店");
+      if (shop.mode === "lease") return err("出租中的店不能改建");
+      if (s.builds.some((b) => b.shopId === shop.id)) return err("施工中的店不能改建");
+      if (s.workshop.jobs.some((j) => j.shopId === shop.id)) return err("這間店正在研發，等完成或取消後再改建");
+      const to = convertTargets(shop).find((c) => c.id === cmd.category);
+      if (!to) return err("只能改成同一大類、這個樓層能開、且放得下這個大小的業態");
+      if (!isCategoryAvailable(s, to.id)) return err(`這個業態要商場 Lv.${to.minLevel ?? 1} 才能開`);
+      const q = convertQuote(shop, to);
+      if (s.funds < q.cost) return err(`資金不足（改建費 ¥${q.cost.toLocaleString("en-US")}）`);
+      s.funds -= q.cost;
+      const completeTick = s.tick + q.ticks;
+      s.builds.push({ id: nextId(s, "bld"), kind: "convert", slot: shop.slot, shopId: shop.id, category: to.id, completeTick, startTick: s.tick, cost: q.cost });
+      shop.closedUntilTick = Math.max(shop.closedUntilTick, completeTick);
+      addLog(s, "build", `「${shop.name}」開始改建成「${to.name}」（改建費 ¥${q.cost.toLocaleString("en-US")}，施工期間歇業）。`);
       if (instantBuildEnabled(s)) finishBuildsNow(s);
       break;
     }
