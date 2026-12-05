@@ -586,6 +586,14 @@ describe("screens render with real simulated state", () => {
     expect(container.textContent).toContain("還沒有日報");
   });
 
+  it("營運選單看得到「統一定價」分頁，點進去有卡片", async () => {
+    store.state.value = publicState(1);
+    const { GameHub } = await import("./ui/hubs/GameHubs");
+    await mount(<GameHub hub="operate" tab="pricing" badges={{}} onClose={() => {}} />);
+    expect(container.textContent).toContain("統一定價");
+    expect(container.textContent).toContain("參考價的百分比");
+  });
+
   it("Ops shows hours chart and maintenance controls", async () => {
     store.state.value = publicState(1);
     const { Ops } = await import("./screens/Ops");
@@ -1687,12 +1695,12 @@ describe("stage UI panels with real state", () => {
     expect(container.textContent).toContain("一起辦");
   });
 
-  it("GameHub: 營運有 5 個分頁（含新鮮度）、摘要與徽章；指定分頁會直接打開", async () => {
+  it("GameHub: 營運有 6 個分頁（含新鮮度）、摘要與徽章；指定分頁會直接打開", async () => {
     store.state.value = publicState(0);
     const { GameHub } = await import("./ui/hubs/GameHubs");
     await mount(<GameHub hub="operate" tab="facility" badges={{ facility: 2 }} onClose={() => {}} />);
     const tabs = Array.from(container.querySelectorAll(".st-tabs button")).map((b) => b.textContent);
-    expect(tabs).toEqual(["營業時間", "補貨與供應", "新鮮度", "行銷", "設備與稽查 (2)"]);
+    expect(tabs).toEqual(["營業時間", "統一定價", "補貨與供應", "新鮮度", "行銷", "設備與稽查 (2)"]);
     expect(container.querySelector(".st-tabs button.on")?.textContent).toContain("設備與稽查");
     expect(container.textContent).toContain("位清潔員");
     expect(container.querySelector(".st-win-sum")?.textContent).toContain("營業");

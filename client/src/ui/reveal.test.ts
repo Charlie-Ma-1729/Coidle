@@ -23,7 +23,7 @@ describe("漸進揭露", () => {
     expect(visibleTabs(s, "develop")).toEqual(["workshop", "leasing"]); // 招商 Lv.1 起可主動出租
     expect(visibleTabs(s, "finance")).toEqual(["cash"]);
     expect(visibleTabs(s, "guests")).toEqual(["inbox", "walk"]);
-    expect(visibleTabs(s, "operate")).toEqual(["hours", "supply", "fresh", "promo", "facility"]);
+    expect(visibleTabs(s, "operate")).toEqual(["hours", "pricing", "supply", "fresh", "promo", "facility"]);
   });
 
   it("商場升級後解鎖：Lv.2 → 科技（招商 Lv.1 就有）", () => {
