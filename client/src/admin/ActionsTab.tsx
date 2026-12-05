@@ -1,9 +1,21 @@
 import { COMMAND_NAMES, ROUTE_NAMES } from "@coidle/shared";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { adminApi, type ActionLog, type Overview } from "./adminApi";
 import { Badge, Card, Empty, fmtDate, Ico, Seg, Stat, Switch } from "./kit";
 import { DataTable } from "./SectionsView";
 import { errMsg, toast } from "../store";
+
+export const LIVE_MS = 5000;
+
+/** 把新抓到的最新一頁併進畫面上的清單：保留已經往回載入的舊紀錄 */
+export function mergeLatest(cur: ActionLog | null, next: ActionLog): ActionLog {
+  if (!cur || cur.rows.length === 0) return next;
+  const top = cur.rows[0]!.id;
+  const fresh = next.rows.filter((r) => r.id > top);
+  // 整頁都是新的＝中間可能漏了，直接換成最新一頁
+  if (fresh.length > 0 && fresh.length === next.rows.length) return next;
+  return { ...next, rows: [...fresh, ...cur.rows] };
+}
 
 /** 覆盤：玩家做了什麼、什麼最常失敗 */
 export function ActionsTab(props: { ov: Overview }) {
@@ -15,15 +27,30 @@ export function ActionsTab(props: { ov: Overview }) {
   const [data, setData] = useState<ActionLog | null>(null);
   const query = new URLSearchParams({ days, ...(mall ? { mall } : {}), ...(user ? { user } : {}), ...(action ? { action } : {}), ...(failed ? { failed: "1" } : {}) }).toString();
 
-  const load = async (before?: number) => {
+  const [live, setLive] = useState(true);
+  const [updated, setUpdated] = useState(0);
+  const latestQuery = useRef(query);
+  latestQuery.current = query;
+
+  const load = async (mode: "reset" | "older" | "live", before?: number) => {
     try {
       const r = await adminApi.get<ActionLog>(`/track/actions?${query}${before ? `&before=${before}` : ""}`);
-      setData((cur) => (before && cur ? { ...r, rows: [...cur.rows, ...r.rows] } : r));
+      if (latestQuery.current !== query) return; // 篩選條件已經換了
+      // 往回載入時排行與統計沿用目前的（它們不受 before 影響）
+      setData((cur) => (mode === "older" && cur ? { ...r, rows: [...cur.rows, ...r.rows] } : mode === "live" ? mergeLatest(cur, r) : r));
+      setUpdated(Date.now());
     } catch (e) {
-      toast(errMsg(e), "error");
+      if (mode !== "live") toast(errMsg(e), "error"); // 自動更新失敗下一輪再試，不洗版
     }
   };
-  useEffect(() => void load(), [query]);
+  useEffect(() => void load("reset"), [query]);
+  useEffect(() => {
+    if (!live) return;
+    const timer = setInterval(() => {
+      if (!document.hidden) void load("live");
+    }, LIVE_MS);
+    return () => clearInterval(timer);
+  }, [query, live]);
 
   const mallName = (id: number | null) => (id === null ? "—" : (props.ov.malls.find((m) => m.id === id)?.name ?? `#${id}`));
   const exportUrl = (kind: "actions" | "actionDaily", format: "csv" | "json") => `/api/admin/track/export?kind=${kind}&format=${format}&${query}`;
@@ -70,6 +97,8 @@ export function ActionsTab(props: { ov: Overview }) {
           </optgroup>
         </select>
         <Switch checked={failed} onChange={setFailed} label="只看失敗" />
+        <Switch checked={live} onChange={setLive} label="即時更新" />
+        {updated > 0 && <span class="ad-sub">更新於 {new Date(updated).toLocaleTimeString("zh-TW", { hour12: false })}</span>}
         <span class="ad-spacer" />
         <a class="ad-btn sm" href={exportUrl("actions", "csv")} download>
           <Ico n="download" />
@@ -116,7 +145,7 @@ export function ActionsTab(props: { ov: Overview }) {
               </div>
             )}
             {data.rows.length >= 100 && (
-              <button class="ad-btn sm" onClick={() => void load(data.rows[data.rows.length - 1]!.id)}>
+              <button class="ad-btn sm" onClick={() => void load("older", data.rows[data.rows.length - 1]!.id)}>
                 載入更早的
               </button>
             )}

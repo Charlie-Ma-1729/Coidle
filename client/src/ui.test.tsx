@@ -1965,4 +1965,12 @@ describe("stage UI panels with real state", () => {
     store.groupPage.value = "home";
   });
 
+
+  it("the action log keeps older pages when a live refresh brings new rows", async () => {
+    const { mergeLatest } = await import("./admin/ActionsTab");
+    const log = (...ids: number[]) => ({ rows: ids.map((id) => ({ id })), ranking: [], errors: [] }) as unknown as import("./admin/adminApi").ActionLog;
+    expect(mergeLatest(log(3, 2, 1), log(5, 4, 3)).rows.map((r) => r.id)).toEqual([5, 4, 3, 2, 1]);
+    expect(mergeLatest(log(3, 2, 1), log(3, 2)).rows.map((r) => r.id)).toEqual([3, 2, 1]);
+    expect(mergeLatest(log(3), log(9, 8)).rows.map((r) => r.id)).toEqual([9, 8]);
+  });
 });
