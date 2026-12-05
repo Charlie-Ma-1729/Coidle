@@ -376,7 +376,7 @@ export function FacilityCards() {
 const GROUPS: [string, string][] = [["food", "飲食"], ["retail", "零售"], ["service", "服務"], ["entertainment", "娛樂"]];
 
 /** 直營店統一定價 */
-function BulkPriceCard() {
+export function BulkPriceCard() {
   const s = state.value;
   const [target, setTarget] = useState("all");
   const [pct, setPct] = useState(Math.round(PRICE_TOLERANCE * 100));

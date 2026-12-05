@@ -22,7 +22,7 @@ import { PatrolTab } from "../../screens/Patrol";
 import { Help } from "../../screens/Help";
 import { Leasing } from "../../screens/Leasing";
 import { Marketing } from "../../screens/Marketing";
-import { FacilityCards, HoursCards, TimeSettings } from "../../screens/Ops";
+import { BulkPriceCard, FacilityCards, HoursCards, TimeSettings } from "../../screens/Ops";
 import { Regulars } from "../../screens/Regulars";
 import { Reports } from "../../screens/Reports";
 import { Restock } from "../../screens/Restock";
@@ -55,6 +55,7 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
     title: "營運",
     tabs: [
       { id: "hours", label: "營業時間", render: () => <HoursCards /> },
+      { id: "pricing", label: "統一定價", render: () => <BulkPriceCard /> },
       {
         id: "supply",
         label: "補貨與供應",
