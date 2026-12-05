@@ -270,7 +270,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       if (!rp.ok) return err(rp.error ?? "放不下這個大小");
       const lic = licenseOf(cat.id); // 許認可：規費與審查時間
       const legacy = legacyFor(slot, cat.id, span);
-      const reuse = legacy ? legacyBuildQuote(cat, span, legacy.level) : null;
+      const reuse = legacy ? legacyBuildQuote(cat, span, legacy) : null;
       const total = reuse ? reuse.cost : cat.buildCost * spanCostFactor(span) + (lic?.fee ?? 0);
       let name: string | undefined;
       if (cmd.name !== undefined && cmd.name !== "") {
@@ -942,6 +942,13 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       if (!shop) return err("找不到這間店");
       if (shop.tenant && !shop.tenant.own) return err("這是簽約的租戶，要解約請到「開發 → 招商」（有違約金）");
       if (isForcedLease(s, shop.id)) return err("重整期間，這間店是銀行要求轉成出租的，還清貸款後才能改回直營");
+      // 租戶自己出錢升的級（含施工中的）不會留給房東
+      const paid = shop.tenant?.paidLevel;
+      s.builds = s.builds.filter((b) => !(b.shopId === shop.id && b.kind === "upgrade" && b.cost === 0));
+      if (paid !== undefined && shop.level > paid) {
+        shop.level = paid;
+        addLog(s, "build", `「${shop.name}」收回自營，租戶出錢加裝的部分撤走，回到 Lv.${paid}。`);
+      }
       shop.mode = "direct";
       shop.tenant = null;
       break;

@@ -48,21 +48,26 @@ export const TAKEOVER_INVITE_RATE = 2 / 3;
 // 舊裝潢（居抜き）：租戶撤走或直營歇業後保留一陣子，同業態、同大小重開可以沿用。
 export const LEGACY_DAYS = 14;
 export const LEGACY_BUILD_RATE = 0.4;
+/** 租戶蓋的店只省一成：不能靠「招商讓租戶蓋好、解約接手」省建造費 */
+export const LEGACY_TENANT_BUILD_RATE = 0.9;
 export const LEGACY_TICKS_RATE = 0.5;
-/** 沿用等級要補該等級升級費的幾成（租戶升的級也不是白拿） */
+/** 自己付過錢的等級，沿用時補幾成升級費；租戶出錢升的級只打 8 折 */
 export const LEGACY_UPGRADE_RATE = 0.5;
+export const LEGACY_TENANT_UPGRADE_RATE = 0.8;
 
 /** 這個空格的舊裝潢能不能給這個業態、這個大小沿用 */
 export const legacyFor = (slot: Pick<Slot, "legacy" | "span"> | undefined, category: string, span: Span): ShopLegacy | null =>
   slot?.legacy && slot.legacy.category === category && slotSpan(slot) === span ? slot.legacy : null;
 
-export function legacyBuildQuote(cat: CategoryDef, span: Span, level: number): { cost: number; ticks: number } {
+export function legacyBuildQuote(cat: CategoryDef, span: Span, legacy: Pick<ShopLegacy, "level" | "paid" | "tenantBuilt">): { cost: number; ticks: number } {
   const lic = licenseOf(cat.id);
   const k = spanCostFactor(span);
   let upgrades = 0;
-  for (let l = 1; l < level; l++) upgrades += upgradeBaseOf(cat.id) * l * k;
+  const paid = legacy.paid ?? legacy.level;
+  for (let l = 1; l < legacy.level; l++) upgrades += upgradeBaseOf(cat.id) * l * k * (l < paid ? LEGACY_UPGRADE_RATE : LEGACY_TENANT_UPGRADE_RATE);
+  const rate = legacy.tenantBuilt ? LEGACY_TENANT_BUILD_RATE : LEGACY_BUILD_RATE;
   return {
-    cost: Math.round((cat.buildCost * k * LEGACY_BUILD_RATE + upgrades * LEGACY_UPGRADE_RATE + (lic?.fee ?? 0)) / 1000) * 1000,
+    cost: Math.round((cat.buildCost * k * rate + upgrades + (lic?.fee ?? 0)) / 1000) * 1000,
     ticks: Math.round(cat.buildTicks * spanTicksFactor(span) * LEGACY_TICKS_RATE) + (lic?.extraTicks ?? 0),
   };
 }

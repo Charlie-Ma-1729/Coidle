@@ -250,6 +250,8 @@ export function completeBuilds(s: MallState): void {
           shop.restock.dailyBudget *= k;
         }
         if (b.level) shop.level = b.level;
+        // 沿用舊裝潢的直營店不送起始庫存：重開費可能比庫存成本低，收掉再開會變成賺錢
+        if (b.legacy && !b.tenant) shop.stock = 0;
         slot.shopId = shop.id;
         if (b.tenant) applyTenantToShop(shop, b.tenant);
         s.shops.push(shop);

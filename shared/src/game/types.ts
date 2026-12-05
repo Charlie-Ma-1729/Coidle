@@ -170,6 +170,10 @@ export interface ShopLegacy {
   category: CategoryId;
   level: number;
   expireTick: number;
+  /** 房東自己出錢升到的等級（沒寫＝level）；超過的部分是租戶出的，沿用要全額補 */
+  paid?: number;
+  /** 店是租戶蓋的（房東沒付過建造費） */
+  tenantBuilt?: boolean;
 }
 
 export interface BuildTask {
@@ -1372,6 +1376,10 @@ export interface TechState {
 // ───────── 出租招商 ─────────
 
 export interface Tenant {
+  /** 房東自己出錢升到的等級；租戶免費升的級不算 */
+  paidLevel?: number;
+  /** 店面是房東出錢蓋的（直營店改招商、沿用自己的舊裝潢） */
+  playerBuilt?: boolean;
   brand: string;
   /** 0.5–0.95：品牌的營運品質（取代店面等級的品質） */
   quality: number;

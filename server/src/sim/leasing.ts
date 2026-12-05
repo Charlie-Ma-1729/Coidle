@@ -220,6 +220,9 @@ export function signTenant(s: MallState, candidateId: string, slotId?: number): 
     lockEndTick: start + leaseLockDays(c.termDays) * TICKS_PER_DAY,
     satisfaction: 60,
     lowDays: 0,
+    // 房東出過錢的部分記下來（之後解約接手時用）
+    paidLevel: old ? old.level : legacy ? (legacy.paid ?? legacy.level) : 1,
+    ...(old || (legacy && !legacy.tenantBuilt) ? { playerBuilt: true } : {}),
   };
   s.builds.push({ id: nextId(s, "bld"), kind: "open", slot, category: c.category, completeTick: start, startTick: s.tick, cost: 0, tenant, ...(old ? { level: old.level } : legacy ? { level: legacy.level, legacy } : {}) });
   // 同一次邀約只能挑一家：其他兩家一起離開
@@ -297,7 +300,15 @@ export function vacate(s: MallState, shop: Shop): void {
   if (slot) {
     slot.shopId = null;
     // 內裝留著一陣子（含大店的 2 格），同業態重開可以沿用
-    slot.legacy = { category: shop.category, level: shop.level, expireTick: s.tick + LEGACY_DAYS * TICKS_PER_DAY };
+    const t = shop.mode === "lease" ? shop.tenant : null;
+    const paid = t ? Math.min(shop.level, t.paidLevel ?? (t.own ? shop.level : 1)) : shop.level;
+    slot.legacy = {
+      category: shop.category,
+      level: shop.level,
+      expireTick: s.tick + LEGACY_DAYS * TICKS_PER_DAY,
+      ...(paid < shop.level ? { paid } : {}),
+      ...(t && !t.own && !t.playerBuilt ? { tenantBuilt: true } : {}),
+    };
   }
   s.shops = s.shops.filter((x) => x.id !== shop.id);
   s.workshop.jobs = s.workshop.jobs.filter((j) => j.shopId !== shop.id);
@@ -384,6 +395,7 @@ function tenantSelfUpgrade(s: MallState, shop: Shop, t: Tenant): void {
   if (!t.own && (t.satisfaction < U.minSat || endTick - s.tick < U.minTermDays * TICKS_PER_DAY)) return;
   if (s.builds.some((b) => b.kind === "upgrade" && b.shopId === shop.id)) return;
   t.overDays = 0;
+  if (t.own) t.paidLevel ??= shop.level;
   s.builds.push({ id: nextId(s, "bld"), kind: "upgrade", slot: shop.slot, shopId: shop.id, completeTick: s.tick + UPGRADE_TICKS, startTick: s.tick, cost: 0 });
   const before = t.rent;
   t.rent = Math.round((t.rent * (1 + U.rentUp)) / 100) * 100;

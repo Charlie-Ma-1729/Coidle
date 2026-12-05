@@ -38,7 +38,7 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
       </label>
       {slot.legacy && (
         <p class="small">
-          🪧 這裡留有{CATEGORY_BY_ID[slot.legacy.category]?.name}的舊裝潢（Lv.{slot.legacy.level}、{slot.span || 1} 格），到{gameDeadline(slot.legacy.expireTick, s.tick)}。同業態、同大小重開比較便宜。{" "}
+          🪧 這裡留有{CATEGORY_BY_ID[slot.legacy.category]?.name}的舊裝潢（Lv.{slot.legacy.level}、{slot.span || 1} 格），到{gameDeadline(slot.legacy.expireTick, s.tick)}。同業態、同大小重開可沿用。{slot.legacy.tenantBuilt ? "這間是租戶蓋的，只省一成建造費" : "建造費打 4 折"}{(slot.legacy.paid ?? slot.legacy.level) < slot.legacy.level ? "；租戶出錢升的等級打 8 折。" : "。"}{" "}
           <Btn small onClick={() => run({ type: "clearLegacy", slot: slotId }, "已清掉舊裝潢")}>
             清掉
           </Btn>
@@ -56,7 +56,7 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
         const kept = slot.legacy?.category === c.id ? ((slot.span || 1) as Span) : undefined;
         const span: Span = picked[c.id] !== undefined && spans.includes(picked[c.id]!) ? picked[c.id]! : kept && spans.includes(kept) ? kept : spans.includes(dflt) ? dflt : 1;
         const legacy = legacyFor(slot, c.id, span);
-        const reuse = legacy ? legacyBuildQuote(c, span, legacy.level) : null;
+        const reuse = legacy ? legacyBuildQuote(c, span, legacy) : null;
         const cost = reuse ? reuse.cost : c.buildCost * spanCostFactor(span) + (lic?.fee ?? 0);
         const afford = s.funds >= cost;
         const open = isCategoryAvailable(s, c.id);
