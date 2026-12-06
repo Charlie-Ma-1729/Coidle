@@ -13,8 +13,8 @@ import type { CmNote, CmOut } from "./groupDeals";
 // 這個檔案只有規則與資料（純函式）；結算在 server/src/sim/ventures.ts。
 
 export const GROUP_MIN_LEVEL = 5;
-/** 累計營收達這個數字才能設立集團（勤勞玩家約第 80–100 天；2026-11-29 從 2 億調高到 5 億） */
-export const GROUP_MIN_REVENUE = 2_000_000_000;
+/** 累計營收達這個數字才能設立集團（Lv5 的 25 億與 Lv6 的 65 億之間；2026-12-06 隨升級門檻調高到 45 億） */
+export const GROUP_MIN_REVENUE = 4_500_000_000;
 /** 設立集團（控股公司）的登記與專家費用 */
 export const GROUP_FEE = 600_000_000;
 export const GROUP_NAME_MAX = 16;

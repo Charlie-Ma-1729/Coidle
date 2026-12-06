@@ -198,13 +198,13 @@ export const ZONE_BY_ID = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 
 export const LEVELS: LevelDef[] = [
   { level: 1, minRevenue: 0, minIndexAvg: 0 },
-  { level: 2, minRevenue: 70_000_000, minIndexAvg: 48 },
-  { level: 3, minRevenue: 220_000_000, minIndexAvg: 50 },
-  { level: 4, minRevenue: 520_000_000, minIndexAvg: 52 },
-  { level: 5, minRevenue: 1_300_000_000, minIndexAvg: 54 },
-  { level: 6, minRevenue: 2_600_000_000, minIndexAvg: 56 },
-  { level: 7, minRevenue: 4_500_000_000, minIndexAvg: 58 },
-  { level: 8, minRevenue: 7_500_000_000, minIndexAvg: 60 },
+  { level: 2, minRevenue: 90_000_000, minIndexAvg: 48 },
+  { level: 3, minRevenue: 320_000_000, minIndexAvg: 50 },
+  { level: 4, minRevenue: 780_000_000, minIndexAvg: 52 },
+  { level: 5, minRevenue: 2_500_000_000, minIndexAvg: 54 },
+  { level: 6, minRevenue: 6_500_000_000, minIndexAvg: 56 },
+  { level: 7, minRevenue: 14_000_000_000, minIndexAvg: 58 },
+  { level: 8, minRevenue: 28_000_000_000, minIndexAvg: 60 },
 ];
 
 // ───────── 業態 ─────────

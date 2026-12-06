@@ -34,7 +34,7 @@ async function setup() {
   // 讓發行商場符合資格：等級、累計營業額、近 7 日都賺錢
   const s = structuredClone(a.service.sync(target));
   s.level = 5;
-  s.totalRevenue = 2_000_000_000;
+  s.totalRevenue = 5_000_000_000;
   s.funds = 400_000_000;
   s.group = { name: "發行集團", foundedTick: s.tick - (IPO.minGroupDays + 10) * 288, treasury: 0 }; // 上市主體是集團：分配制集團，募到的錢進集團庫（已設立滿 30 遊戲日）
   s.ventures = { energy: { since: 0, assets: {}, prices: {}, xp: {}, hist: [], profit: 0 } } as MallState["ventures"]; // 旗下除商場外再有一個事業

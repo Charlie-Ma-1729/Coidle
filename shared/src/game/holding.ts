@@ -13,7 +13,7 @@ export const HOLDING = {
   /** 成立申請、持股出價、加入申請的有效期限（真實時間） */
   appTtlMs: 12 * 3_600_000,
   minLevel: 5,
-  minRevenue: 2_000_000_000,
+  minRevenue: 4_500_000_000,
   nameMax: 16,
 };
 

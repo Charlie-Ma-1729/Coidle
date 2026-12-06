@@ -9,6 +9,7 @@
 |---|---|
 | `settings.md` | 現行設定速查：時間、成長、經濟旋鈕、事業、金流、安全 |
 | `next-plan.md` | 目前待辦、待使用者決定、明確不做 |
+| `handoff-1000day.md` | **進行中**：商場與事業約千天到頂的訴求、現況、做法、守則 |
 | `concept.md` | 概念定位 |
 
 ## 商場
@@ -62,5 +63,18 @@
 | `future-industries.md`（大） | 未來產業提案（未做） |
 | `roadmap-extensions.md` | 新玩法必守的不變量 |
 | `deploy/README.md` | 部署 |
+
+## 程式在哪（先看這裡，不要整棵樹搜尋）
+| 要找什麼 | 位置 |
+|---|---|
+| 常數、業態、升級門檻 `LEVELS` | `shared/src/game/data.ts` |
+| 成本與事業規模旋鈕 | `shared/src/game/economy.ts` |
+| 商場模擬（每 tick、日結、升級） | `server/src/sim/step.ts`；指令 `commands.ts` |
+| 招商／改裝繼承／科技 | `server/src/sim/{leasing,chainStore,tech}.ts`、`shared/src/game/{convert,tech}.ts` |
+| 事業規則／模擬／畫面 | `shared/src/game/deep/`／`server/src/sim/deep/`／`client/src/screens/deep/` |
+| 遊戲內功能入口（分頁要同時改兩處） | `client/src/ui/hubs/GameHubs.tsx` `HUB_TABS`＋`client/src/ui/reveal.ts` `FEATURES` |
+| 平衡機器人與掃描 | `server/src/bots/`（`run.ts`＝`npm run sim`、各事業 `*sweep.ts`；用法寫在檔頭） |
+| 管理室 | `client/src/admin/`、`server/src/services/{adminViews,balance}.ts` |
+| Windows 驗證鏡像 | `scripts/mirror.ps1` |
 
 `img/`、`stage-ui/`、`*-shots/` 是截圖，不要讀。

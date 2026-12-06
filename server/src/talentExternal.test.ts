@@ -160,7 +160,7 @@ describe("集團 IPO：有藝人事務所的集團，資金守恆、發行價含
     let s = structuredClone(a.service.sync(target));
     for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
     s.level = 9;
-    s.totalRevenue = 2_000_000_000;
+    s.totalRevenue = 5_000_000_000;
     s.funds = 60_000_000_000;
     const day = Math.floor(s.tick / 288);
     s.reports = Array.from({ length: 7 }, (_, i) => ({ day: day - 7 + i, date: "", revenue: 10_000_000, rentIncome: 0, purchases: 0, fixed: 0, repairs: 0, profit: 1_000_000, groups: 0, units: 0, walkouts: 0, avgSat: {}, shops: [], localRep: { start: 0, end: 0 }, touristHeat: { start: 0, end: 0 }, events: [], headline: "", notes: [] })) as unknown as MallState["reports"];
