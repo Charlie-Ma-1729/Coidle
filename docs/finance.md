@@ -74,3 +74,6 @@
 - `server/src/finance.test.ts`：審查三類因素逐項、授信氣候、借還款與條款固定、利息帳目守恆、重整全流程（逾期→強制出租→凍結→還清→解除）、緊急授信、營業中斷險、手動進貨資金檢查、追趕等價。
 - `server/src/financeService.test.ts`：管事權限、`terms` 被伺服器覆蓋、融資頁、落後門檻。
 - `client/src/finance.test.tsx`：融資與保險頁；`reveal.test.ts`、`attention.test.ts` 補了新分頁與提醒。
+
+## 破產（2026-12-06）
+重組之上有三段式破產程序（預警→再生→清算→重開），見 `bankruptcy.md`。重組期間 `restructureBlock` 在再生程序中會擋；一次性展期指令 `extendLoans`（剩餘期數×2、不降息）。

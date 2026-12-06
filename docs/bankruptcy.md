@@ -192,3 +192,12 @@
 8. **展期協議**：一次、剩餘期數 ×2、不減息。
 
 以上全部定案，可依 §11 分期開工（P1 起）。
+
+## 13. 實作紀錄（2026-12-06，已完成、未部署）
+- 規則 `shared/src/game/bankruptcy.ts`；狀態機 `server/src/sim/bankruptcy.ts`（每日掛在 `taxDaily` 之後）；跨商場／帳號 `server/src/world/bankruptcy.ts`（否認權、終結作廢股份、使用者紀錄、重開出資）；API `GET /api/malls/:id/bankruptcy`、`POST .../pledge|unpledge|reopen`；畫面 `client/src/screens/Bankruptcy.tsx`（財務頁頂端）＋平面圖狀態演出（`stage/scene.ts` `buildNotice`：預警紅框、再生藍框、差押え封條＋管財人卡車、歇業遮板）。
+- DB：migration 尾端新增 `mall_payouts`、`reopen_pledges`、`user_bankruptcies`、`users.relief_used`。MallState 新欄位全為可選（`insolvency`／`distress`／`bankruptcyRecord`／`generation`），不升版。
+- 數字全在 `BANKRUPTCY` 常數；與 §12 一致。
+- **簡化／限制**：①否認權只追股息與回購，不含賣股給他人、集團金庫抽款，也沒有「追不回則冷卻加倍」；②易腐庫存與一般庫存同為 50% 回收；③重開是空白商場（無起始店面），舊日報丟棄；④簡易程序門檻約等於管財人費用下限 ¥200k；⑤個人破產次數只影響開辦費、不影響冷卻；⑥玩家債權人不手動投票（依 `peerMargin` 自動）；⑦REIT 分配需伺服器（純 sim 測試會丟失）。
+- 測試：`server/src/bankruptcy.test.ts`、`bankruptcyService.test.ts`；機器人 `server/src/bots/bankruptcysweep.ts`。
+- 機器人驗證（150 天×2 種子）：勤勞／偶爾／放著都沒進程序；亂搞型兩個種子都走到歇業（符合預期，亂搞本來就 broke）。人為砸到 -3 億的放著商場：預警→破產清算→歇業，約 d86→d104→d115（預警比預期晚，因現金負數天數需連續計）。
+- 未做：平面圖四階段的瀏覽器截圖（需伺服器上有破產狀態的商場，未在本 session 驗收）。
