@@ -37,6 +37,8 @@ export interface EnergyEnv {
   /** 付錢（n>0＝支出） */
   pay: (n: number) => void;
   credit: (n: number) => void;
+  /** 商場等級（資格 5、6 要 Lv7、Lv8；沒給＝不檢查，單元測試用） */
+  level?: () => number;
 }
 
 export const initEnergyDeep = (): EnergyDeep => ({ v: 1, rank: 0, rep: 10, sites: [], accProfit: 0, stats: { genKWh: 0, revenue: 0 } });
@@ -773,19 +775,20 @@ export function setSupply(e: EnergyDeep, args: Record<string, unknown>): Err {
 }
 
 /** 升級條件（暫定；第三期會把「研發完成」「集團資格」等接進來） */
-export const RANK_UP: { name: string; cost: number; need: string; ok: (e: EnergyDeep, day: number) => boolean }[] = [
+export const RANK_UP: { name: string; cost: number; need: string; /** 要商場幾級（沒寫＝不限） */ minLevel?: number; ok: (e: EnergyDeep, day: number) => boolean }[] = [
   { name: "發電事業者登錄", cost: vScale(3_000_000), need: "累計發電 15 萬度、能源信用 ≥ 20", ok: (e) => e.stats.genKWh >= 150_000 && e.rep >= 20 },
   { name: "特高壓併網事業者", cost: vScale(12_000_000), need: "累計發電 120 萬度、有場址運轉 ≥ 60 天", ok: (e, d) => e.stats.genKWh >= 1_200_000 && e.sites.some((s) => s.units.some((u) => d - u.since >= 60)) },
   { name: "蓄電・需給調整者", cost: vScale(18_000_000), need: "累計淨利（損益基礎）≥ ¥20M", ok: (e) => e.accProfit >= vScale(20_000_000) },
   { name: "FIP・避險資格", cost: vScale(30_000_000), need: "能源信用 ≥ 45", ok: (e) => e.rep >= 45 },
-  { name: "先進電源許可", cost: vScale(55_000_000), need: "累計發電 2,000 萬度、三種以上電源曾運轉", ok: (e) => e.stats.genKWh >= 20_000_000 && new Set(e.sites.flatMap((s) => s.units.map((u) => u.type))).size >= 3 },
-  { name: "小売電気事業者登録", cost: vScale(90_000_000), need: "取得先進電源許可滿 120 天、ESG 評級 A 以上", ok: (e, d) => d - (e.rankAt?.[5] ?? d) >= 120 && (esgGrade(e) === "A" || esgGrade(e) === "AA") },
+  { name: "先進電源許可", cost: vScale(55_000_000), minLevel: 7, need: "商場 Lv.7、累計發電 2,000 萬度、三種以上電源曾運轉", ok: (e) => e.stats.genKWh >= 20_000_000 && new Set(e.sites.flatMap((s) => s.units.map((u) => u.type))).size >= 3 },
+  { name: "小売電気事業者登録", cost: vScale(90_000_000), minLevel: 8, need: "商場 Lv.8、取得先進電源許可滿 120 天、ESG 評級 A 以上", ok: (e, d) => d - (e.rankAt?.[5] ?? d) >= 120 && (esgGrade(e) === "A" || esgGrade(e) === "AA") },
 ];
 export const MAX_RANK = RANK_UP.length;
 
 export function rankUp(e: EnergyDeep, env: EnergyEnv, day: number): Err {
   const step = RANK_UP[e.rank];
   if (!step) return "已經是目前最高的資格";
+  if (step.minLevel && env.level && env.level() < step.minLevel) return `商場要 Lv.${step.minLevel} 才能升到「${step.name}」`;
   if (!step.ok(e, day)) return `條件未達：${step.need}`;
   if (env.cash() < step.cost) return `現金不足：${yen(step.cost)}`;
   env.pay(step.cost);

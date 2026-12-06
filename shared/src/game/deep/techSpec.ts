@@ -14,8 +14,8 @@ export const TECH_SPEC: VentureSpec = {
   cost: TECH.openCost,
   minLevel: TECH.minLevel,
   assets: [
-    { id: "fc", name: "物流中心", icon: "🏭", unit: "座", cost: TECH.assetCost.fc, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 4)), hint: "一天能出 500 單，也決定會員人數的上限；出不去的單會變成晚到、傷口碑、讓會員流失" },
-    { id: "locker", name: "取貨櫃站", icon: "📦", unit: "座", cost: TECH.assetCost.locker, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 4)), hint: "設在商場裡的店內取貨：每單配送成本從 220 降到 120；商場有店才能全速運作，取貨的人還會順便逛商場（站前客流 +0.4%／座）" },
+    { id: "fc", name: "物流中心", icon: "🏭", unit: "座", cost: TECH.assetCost.fc, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 5)), hint: "一天能出 500 單，也決定會員人數的上限；出不去的單會變成晚到、傷口碑、讓會員流失" },
+    { id: "locker", name: "取貨櫃站", icon: "📦", unit: "座", cost: TECH.assetCost.locker, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 5)), hint: "設在商場裡的店內取貨：每單配送成本從 220 降到 120；商場有店才能全速運作，取貨的人還會順便逛商場（站前客流 +0.4%／座）" },
     { id: "hub", name: "支付營運中心", icon: "🏧", unit: "座", cost: TECH.assetCost.hub, refund: 0.3, max: (l) => Math.max(1, Math.min(2, l - 4)), hint: "自家支付要有營運中心才開得了：支撐 150 間外部加盟店，商場自己的店也算免費加盟" },
     { id: "tower", name: "基地台", icon: "📡", unit: "座", cost: TECH.assetCost.tower, refund: 0.3, max: (l) => Math.max(1, Math.min(2, l - 3)), hint: "每座最多 2,500 位訂閱戶，每天往上限慢慢長；每戶每日 ¥32，付給漫遊與回程網路 25%" },
     { id: "wifi", name: "館內網路節點", icon: "📶", unit: "個", cost: TECH.assetCost.wifi, refund: 0.3, max: (l) => Math.max(1, Math.min(2, l - 4)), hint: "涵蓋商場 8 間店，向被涵蓋的店收網路服務費，也讓站前客流 +0.3%／個；沒開分析的話就只是網路；有了它才能開大數據客流分析" },

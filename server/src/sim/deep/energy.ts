@@ -26,7 +26,7 @@ export function energySalt(): number {
 export const energyOf = (v: GState): EnergyDeep | undefined => v.deep?.energy as EnergyDeep | undefined;
 
 function envOf(s: MallState, v: GState): EnergyEnv {
-  return { seed: s.seed, salt: energySalt(), cash: () => walletOf(s, v), pay: (n) => pay(s, v, n), credit: (n) => credit(s, v, n) };
+  return { seed: s.seed, salt: energySalt(), cash: () => walletOf(s, v), pay: (n) => pay(s, v, n), credit: (n) => credit(s, v, n), level: () => s.level };
 }
 
 export const energySim: DeepSim = {

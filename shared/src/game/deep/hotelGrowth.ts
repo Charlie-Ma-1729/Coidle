@@ -32,8 +32,8 @@ export const GRADES: GradeDef[] = [
   { n: 3, id: "S3", name: "温泉付ホテル", star: 3, cap: 40, cost: vScale(10_000_000), level: 5, nights: 600, rating: 3.6, spring: true, unlock: "客房上限 40、大浴場與日歸り入浴、展望檜風呂客室" },
   { n: 4, id: "S4", name: "温泉旅館", star: 3.5, cap: 56, cost: vScale(18_000_000), level: 6, nights: 2500, rating: 3.9, analysis: true, compliance: 70, unlock: "客房上限 56、露天風呂付客室、企劃槽 2" },
   { n: 5, id: "S5", name: "老舗旅館", star: 4, cap: 72, cost: vScale(30_000_000), level: 7, nights: 8000, rating: 4.2, compliance: 80, cookLv: 3, unlock: "客房上限 72、企劃槽 3、常客上限 24" },
-  { n: 6, id: "S6", name: "名湯の宿", star: 4.5, cap: 90, cost: vScale(50_000_000), level: 8, nights: 20000, rating: 4.5, safeDays: 180, flowCert: true, unlock: "客房上限 90、雜誌報導與高端訪日團" },
-  { n: 7, id: "S7", name: "名旅館", star: 5, cap: 110, cost: vScale(80_000_000), level: 9, nights: 45000, rating: 4.7, rgi: 110, camps: 4, unlock: "客房上限 110、國際評鑑與品牌光環" },
+  { n: 6, id: "S6", name: "名湯の宿", star: 4.5, cap: 90, cost: vScale(50_000_000), level: 8, nights: 13000, rating: 4.5, safeDays: 180, flowCert: true, unlock: "客房上限 90、雜誌報導與高端訪日團" },
+  { n: 7, id: "S7", name: "名旅館", star: 5, cap: 110, cost: vScale(80_000_000), level: 8, nights: 18000, rating: 4.7, rgi: 110, camps: 4, unlock: "客房上限 110、國際評鑑與品牌光環" },
 ];
 export const REVIEW_DAYS = 7;
 export const gradeOf = (h: Pick<HotelDeep, "grade">): number => Math.min(7, Math.max(1, h.grade ?? 1));

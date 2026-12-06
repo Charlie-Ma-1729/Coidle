@@ -110,8 +110,8 @@ export const AD_STAGES: AdsStage[] = [
   { n: 3, name: "數位媒體", score: 800, level: 6 },
   { n: 4, name: "精準投放", score: 2500, level: 7 },
   { n: 5, name: "全通路媒體", score: 7000, level: 8 },
-  { n: 6, name: "聯播網", score: 16000, level: 9 },
-  { n: 7, name: "媒體集團", score: 40000, level: 10 },
+  { n: 6, name: "聯播網", score: 16000, level: 8 },
+  { n: 7, name: "媒體集團", score: 40000, level: 8 },
 ];
 export function stageOf(score: number, level: number): number {
   let n = 1;

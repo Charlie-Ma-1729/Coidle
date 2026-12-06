@@ -362,7 +362,7 @@ export const PERMITS: PermitDef[] = [
   { to: 4, name: "宅配網（拠点間輸送）", fee: vScale(12_000_000), days: 5, minLevel: 6, minRep: 0, minTrips: 0, minXp: { line: "freight", n: 30 } },
   { to: 5, name: "3PL・倉儲代行", fee: vScale(25_000_000), days: 6, minLevel: 7, minRep: 70, minTrips: 0, minXp: { line: "storage", n: 60 } },
   { to: 6, name: "利用運送（フォワーダー）", fee: vScale(40_000_000), days: 7, minLevel: 7, minRep: 80, minTrips: 20_000 },
-  { to: 7, name: "自動化物流", fee: vScale(80_000_000), days: 9, minLevel: 9, minRep: 80, minTrips: 20_000, minTechs: 6 },
-  { to: 8, name: "無人配送・離島網路", fee: vScale(150_000_000), days: 12, minLevel: 10, minRep: 80, minTrips: 20_000, holdDays: 60, noMajor: true },
+  { to: 7, name: "自動化物流", fee: vScale(80_000_000), days: 9, minLevel: 8, minRep: 80, minTrips: 20_000, minTechs: 6 },
+  { to: 8, name: "無人配送・離島網路", fee: vScale(150_000_000), days: 12, minLevel: 8, minRep: 80, minTrips: 20_000, holdDays: 60, noMajor: true },
 ];
 export const MAX_BASES_FEE_CAP = 0.04;

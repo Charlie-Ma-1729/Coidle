@@ -14,8 +14,8 @@ export const FOOD_SPEC: VentureSpec = {
   cost: FOOD.openCost,
   minLevel: FOOD.minLevel,
   assets: [
-    { id: "plant", name: "食品工廠", icon: "🏭", unit: "座", cost: FOOD.assetCost.plant, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 4)), hint: "每座一天最多做 1,200 份（加班 ×1.25）；產量越大，配方稀有度掉得越快（一座專供一個品牌約 30 天掉一級）" },
-    { id: "shelf", name: "通路櫃位", icon: "🛒", unit: "個", cost: FOOD.assetCost.shelf, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 4)), hint: "超市與百貨的專櫃：每個一天最多消化 500 份，年末禮盒、假日更好賣；知名度越高賣得越多" },
+    { id: "plant", name: "食品工廠", icon: "🏭", unit: "座", cost: FOOD.assetCost.plant, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 5)), hint: "每座一天最多做 1,200 份（加班 ×1.25）；產量越大，配方稀有度掉得越快（一座專供一個品牌約 30 天掉一級）" },
+    { id: "shelf", name: "通路櫃位", icon: "🛒", unit: "個", cost: FOOD.assetCost.shelf, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 5)), hint: "超市與百貨的專櫃：每個一天最多消化 500 份，年末禮盒、假日更好賣；知名度越高賣得越多" },
     { id: "outlet", name: "外食分店", icon: "🍜", unit: "間", cost: FOOD.assetCost.outlet, refund: 0.3, max: () => 4, hint: "在車站前開連鎖店（每集團最多 12 家、每站 1 家；單價依站分級）；每間一天用掉 90 份自有品牌，開太多會稀釋品牌" },
     // registerSpec 會把上限 ×capMult，這裡先除掉，實際上限固定為 labMax
     { id: "lab", name: "研發中心", icon: "🔬", unit: "級", cost: FOOD.assetCost.lab, refund: 0.3, max: () => FOOD.labMax / VENTURE.capMult, hint: "每級品牌上限 +1（3 → 10）、研發出來的品質較高；每 3 級多一條研發線" },

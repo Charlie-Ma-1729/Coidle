@@ -16,7 +16,7 @@ export const PHARMA_SPEC: VentureSpec = {
   cost: PH.openCost,
   minLevel: PH.minLevel,
   assets: [
-    { id: "store", name: "藥妝店", icon: "🏪", unit: "間", cost: PH.assetCost.store, refund: 0.3, max: (l) => Math.max(1, Math.min(4, l - 3)), hint: "每間有四個品類的貨架；開越多，商圈越被稀釋（第 n 間的需求 −3%×(n−1)）" },
+    { id: "store", name: "藥妝店", icon: "🏪", unit: "間", cost: PH.assetCost.store, refund: 0.3, max: (l) => Math.max(1, Math.min(4, l - 4)), hint: "每間有四個品類的貨架；開越多，商圈越被稀釋（第 n 間的需求 −3%×(n−1)）" },
     { id: "clinic", name: "診所", icon: "🩺", unit: "間", cost: PH.assetCost.clinic, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 4)), hint: "要先通過診所開設申報才能開；每間附 1 位醫師，一天最多看 36 位病人；處方會帶回自己的藥妝店" },
     { id: "depot", name: "配送倉", icon: "📦", unit: "座", cost: PH.assetCost.depot, refund: 0.3, max: (l) => Math.max(1, Math.min(2, l - 4)), hint: "集中採購讓進貨成本 −3%、貨架容量 +50%、耗損少一些（最多算 2 座）；店多了才划算" },
     { id: "lab", name: "研究所", icon: "🧪", unit: "間", cost: RND.assetCost, refund: 0.3, max: () => 1, hint: "每間研究所能同時進行 1 條研發（最多 3 條）；研發失敗的成本全沉沒，退不回來" },
