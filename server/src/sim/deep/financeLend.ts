@@ -46,6 +46,15 @@ export function lendReceive(s: MallState, v: GState, borrower: number, e: PeerOu
     d.interest += interest;
     b.interest += interest;
     if (rec.outstanding <= 0) delete d.loans[k];
+  } else if (e.k === "cut") {
+    // 民事再生：免除一部分本金（放款方虧這部分，借款記錄留著照新條件繼續還）
+    const cut = Math.min(rec.outstanding, Math.max(0, e.principal));
+    v.profit -= cut;
+    d.losses += cut;
+    b.loss += cut;
+    rec.outstanding -= cut;
+    addLog(s, "warn", `🏦 「${rec.name}」民事再生，債權被削減 ${money(cut)}（壞帳）。`);
+    if (rec.outstanding <= 0) delete d.loans[k];
   } else {
     const loss = rec.outstanding;
     v.profit -= loss;

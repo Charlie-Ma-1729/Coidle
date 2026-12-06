@@ -2,6 +2,7 @@
 // 全部是 (狀態, tick) 的決定性函式；授信氣候由伺服器在申請當下填進指令，之後固定寫進貸款。
 
 import {
+  BANKRUPTCY,
   BIZ_INSURANCE,
   CLIMATES,
   HISTORY_MAX,
@@ -58,6 +59,7 @@ function pushHistory(f: FinanceState, rec: FinanceState["history"][number]): voi
 
 /** 重整期間不能做的大額動作；可以做回傳 null，否則回傳原因 */
 export function restructureBlock(s: MallState): string | null {
+  if (s.insolvency?.stage === "rehab") return "民事再生期間，擴建、升級與大額研發全部凍結";
   return s.finance?.restructure ? "重整期間，擴建、升級與大額研發暫時凍結，還清貸款後才解除" : null;
 }
 
@@ -211,7 +213,7 @@ export function financeDaily(s: MallState): void {
 function insuranceDaily(s: MallState, f: FinanceState): void {
   const def = BIZ_INSURANCE[f.insurance] ?? BIZ_INSURANCE[0]!;
   if (def.premium > 0) {
-    const prem = def.premium * s.shops.filter((x) => x.mode === "direct").length;
+    const prem = Math.round(def.premium * s.shops.filter((x) => x.mode === "direct").length * (s.bankruptcyRecord && s.tick < s.bankruptcyRecord.until ? 1 + BANKRUPTCY.premiumUp : 1)); // 破產紀錄期保費加成
     if (prem > 0) {
       s.funds -= prem;
       s.today.fixed += prem;
@@ -254,7 +256,7 @@ function insuranceDaily(s: MallState, f: FinanceState): void {
 }
 
 function loansDaily(s: MallState, f: FinanceState): void {
-  if (f.loans.length === 0) return;
+  if (f.loans.length === 0 || s.insolvency?.stay) return; // 保全令：再生計畫生效前與破產期間不扣款、不計息
   // 先繳利率高的
   const order = f.loans.slice().sort((a, b) => b.dailyRate - a.dailyRate || a.id.localeCompare(b.id));
   let anyMissed = false;
@@ -303,7 +305,7 @@ function loansDaily(s: MallState, f: FinanceState): void {
 
 function restructureDaily(s: MallState, f: FinanceState): void {
   const rs = f.restructure;
-  if (!rs) return;
+  if (!rs || s.insolvency?.stay) return;
   if (f.loans.length === 0 && (f.peer?.length ?? 0) === 0) {
     // 保險起見（理論上 closeLoan 已處理）：沒有貸款就解除
     f.restructure = null;
@@ -374,7 +376,7 @@ function closePeer(s: MallState, f: FinanceState, loan: PeerLoan, outcome: "repa
 
 function peerDaily(s: MallState, f: FinanceState): void {
   const loans = f.peer;
-  if (!loans || loans.length === 0) return;
+  if (!loans || loans.length === 0 || s.insolvency?.stay) return;
   const day = dayOfTick(s.tick);
   let anyMissed = false;
   for (const loan of loans.slice().sort((a, b) => b.dailyRate - a.dailyRate || a.id.localeCompare(b.id))) {

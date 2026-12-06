@@ -46,7 +46,7 @@ export type CommandScope = "authority" | "fin" | "ops" | "free";
 
 const AUTHORITY = new Set([
   "buildShop", "cancelBuild", "closeShop", "moveShop", "convertShop", "enlargeShop", "clearLegacy", "expandZone", "buildFacility", "endFacilityLease", "setConcept",
-  "foundGroup", "renameGroup", "foundVenture", "renameVenture", "upgradeGroupFunds", "reviewChoice", "withdrawVenture",
+  "fileRehab", "fileBankruptcy", "submitPlan", "extendLoans", "foundGroup", "renameGroup", "foundVenture", "renameVenture", "upgradeGroupFunds", "reviewChoice", "withdrawVenture",
 ]);
 const FIN = new Set(["takeLoan", "repayLoan", "setInsurance", "setBizInsurance", "payBill", "groupTransfer", "tenderBid", "tenderWithdraw"]);
 const FREE = new Set(["touch"]);

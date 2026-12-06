@@ -19,7 +19,7 @@ export const COMMAND_NAMES: Record<string, string> = {
   tenderBid: "投標政府標案", tenderWithdraw: "撤回投標", reviewChoice: "回應事業考核", withdrawVenture: "撤出事業",
   setGuestPrefs: "改客訴處理偏好", startTech: "開始研發科技", techExperiment: "科技實驗抉擇", cancelTech: "取消科技研發",
   signTenant: "簽租戶", counterTenant: "向租戶還價", declineTenant: "婉拒租戶", resolveTenantAsk: "回應租戶要求", resolveRenewal: "處理租約續約", terminateLease: "提前解約", inviteTenant: "主動招商",
-  contribute: "認領團隊任務", setLease: "改出租設定", takeLoan: "借款", repayLoan: "還款", setBizInsurance: "改營業中斷險", payBill: "提前繳帳單",
+  contribute: "認領團隊任務", setLease: "改出租設定", takeLoan: "借款", fileRehab: "申請民事再生", fileBankruptcy: "申請破產", submitPlan: "提出再生計畫", extendLoans: "展期協議", repayLoan: "還款", setBizInsurance: "改營業中斷險", payBill: "提前繳帳單",
 };
 
 /** 指令裡的 action 欄位（事業深度動作另從各模組的 label 取） */

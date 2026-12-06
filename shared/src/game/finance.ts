@@ -196,6 +196,8 @@ export interface FinanceState {
   peerOut?: PeerOut[];
   peerBanUntil?: number;
   peerNextId?: number;
+  /** 已經用過展期協議 */
+  extended?: boolean;
 }
 
 /** 8.2 向玩家金融業借的款（借款方這一側）；每日還款與違約的結果寄給放款方（peerOut，伺服器取走並清空） */
@@ -218,7 +220,7 @@ export interface PeerOut {
   to: number;
   /** 借款序號（借款方的 PeerLoan.id） */
   id: string;
-  k: "pay" | "default";
+  k: "pay" | "default" | "cut";
   /** pay：本期還的本金與利息；default：被註銷的剩餘本金放在 principal */
   principal: number;
   interest: number;
@@ -293,6 +295,8 @@ export interface UnderwriteInput {
   recordScore: number;
   insured: boolean;
   restructuring: boolean;
+  /** 破產紀錄期內：評等上限 C、不能申請長期貸付 */
+  creditRecord?: boolean;
   /** 現有貸款中，這個產品是不是已經有一筆、還清後的冷卻剩多少 tick */
   tick: number;
 }
@@ -300,7 +304,7 @@ export interface UnderwriteInput {
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** 從商場狀態取審查快照 */
-export function underwriteInput(s: Pick<MallState, "level" | "funds" | "localRep" | "touristHeat" | "reports" | "shops" | "hours" | "tech" | "cleaningLevel" | "maintenanceLevel" | "tick" | "tax" | "inspections" | "legal" | "patrol" | "finance">): UnderwriteInput {
+export function underwriteInput(s: Pick<MallState, "level" | "funds" | "localRep" | "touristHeat" | "reports" | "shops" | "hours" | "tech" | "cleaningLevel" | "maintenanceLevel" | "tick" | "tax" | "inspections" | "legal" | "patrol" | "finance"> & { bankruptcyRecord?: { until: number } }): UnderwriteInput {
   const rs = s.reports.slice(-7);
   const n = rs.length;
   const avgRevenue = n ? rs.reduce((a, r) => a + r.revenue + r.rentIncome, 0) / n : 0;
@@ -326,6 +330,7 @@ export function underwriteInput(s: Pick<MallState, "level" | "funds" | "localRep
     recordScore: f?.score ?? SCORE_DEFAULT,
     insured: (f?.insurance ?? 0) > 0,
     restructuring: !!f?.restructure,
+    creditRecord: !!s.bankruptcyRecord && s.tick < s.bankruptcyRecord.until,
     tick: s.tick,
   };
 }
@@ -439,7 +444,8 @@ export function underwrite(i: UnderwriteInput, product: LoanProduct, climate: Cl
   const { factors, notes } = scoreFactors(i);
   const w = lender.weights;
   const score = Math.round(factors.ops * w.ops + factors.rep * w.rep + factors.credit * w.credit);
-  const grade = gradeOf(score);
+  const rawGrade = gradeOf(score);
+  const grade: Grade = i.creditRecord && (rawGrade === "A" || rawGrade === "B") ? "C" : rawGrade; // 破產紀錄期：評等上限 C
   const reasons: string[] = [];
   const base: Omit<Quote, "decision" | "limit" | "rate" | "reasons" | "available"> = { product, lender: def.lender, score, grade, factors, termDays: def.termDays, climate };
 
@@ -448,6 +454,7 @@ export function underwrite(i: UnderwriteInput, product: LoanProduct, climate: Cl
   const coolLeft = cleared === undefined ? 0 : cleared + LOAN_COOLDOWN_DAYS * TICKS_PER_DAY - i.tick;
   const decline = (why: string, available = true): Quote => ({ ...base, decision: "decline", limit: 0, rate: clampRate(def.baseRate + GRADE_RATE[grade] + eff.rateAdd), reasons: [why, ...reasons], available });
 
+  if (i.creditRecord && product === "long") return decline("有破產紀錄，紀錄期內不能申請長期貸付");
   if (i.level < def.minLevel) return decline(`商場要到 Lv.${def.minLevel} 才能申請「${def.name}」`, false);
   if (mine.length > 0) return decline(`「${def.name}」已經有一筆還沒還清`);
   if (coolLeft > 0) return decline(`剛還清不久，${Math.ceil(coolLeft / TICKS_PER_DAY)} 個遊戲日後才能再申請`);

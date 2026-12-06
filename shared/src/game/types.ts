@@ -4,6 +4,7 @@
 
 import type { FinanceState } from "./finance";
 import type { ReitState } from "./reit";
+import type { BankruptcyRecord, Distress, Insolvency } from "./bankruptcy";
 import type { MallSite } from "./site/site";
 import type { PlayerRival } from "./tender";
 import type { GroupState, VenturesState } from "./ventures";
@@ -1087,6 +1088,11 @@ export interface MallState {
   members?: MemberState;
   /** 金融：貸款、營業中斷險、重整（舊存檔沒有）。見 finance.ts */
   finance?: FinanceState;
+  /** 破產程序（預告／再生／清算／歇業；沒有麻煩時不存在）、支付不能計數器、破產紀錄與第幾期。見 bankruptcy.ts */
+  insolvency?: Insolvency;
+  distress?: Distress;
+  bankruptcyRecord?: BankruptcyRecord;
+  generation?: number;
   /** 售後租回的 REIT（舊存檔沒有）。見 reit.ts */
   reit?: ReitState;
   /** 商場位置（階段 7.5）；沒有＝位置係數全為中性 */

@@ -352,6 +352,14 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 還了一筆貸款`;
     case "setBizInsurance":
       return `${actor} 調整了營業中斷險`;
+    case "fileRehab":
+      return `${actor} 向法院申請了民事再生`;
+    case "fileBankruptcy":
+      return `${actor} 申請了破產`;
+    case "submitPlan":
+      return `${actor} 提出了再生計畫（清償率 ${cmd.rate}%）`;
+    case "extendLoans":
+      return `${actor} 與銀行協商了展期`;
     case "payBill":
       return `${actor} 提前繳了一筆稅金／帳單`;
     case "setSupplyPrefs":

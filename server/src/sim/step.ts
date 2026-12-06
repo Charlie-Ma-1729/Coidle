@@ -77,6 +77,7 @@ import { inventoryDaily } from "./inventory";
 import { legalDaily, resolveLegalDeadlines } from "./legal";
 import { earnPoints, membersDaily } from "./members";
 import { financeDaily, noteClosure } from "./finance";
+import { bankruptcyDaily } from "./bankruptcy";
 import { disasterDaily } from "./disaster";
 import { reitDaily } from "./reit";
 import { patrolDaily } from "./patrol";
@@ -884,6 +885,7 @@ function rollover(s: MallState, time: TimeInfo): void {
   s.today = newDayStats(time.day, { localRep: s.localRep, touristHeat: s.touristHeat });
   disasterDaily(s, time.day); // 區域災害（大型天災與大雪、強颱；位置功能關閉時什麼都不做）
   taxDaily(s, time, closedDay); // 稅務：累積損益、依日曆開帳單、到期自動扣款
+  bankruptcyDaily(s); // 破產程序：支付不能的監看、預告、再生、清算、歇業（要在日報與稅務之後）
 }
 
 function checkLevelUp(s: MallState): void {

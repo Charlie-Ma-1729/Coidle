@@ -71,6 +71,7 @@ import { resolveVoice } from "./voices";
 import { regularAction } from "./regulars";
 import { cancelContract, chooseSupplier, signContract } from "./suppliers";
 import { isForcedLease, repayLoan, restructureBlock, setBizInsurance, takeLoan } from "./finance";
+import { extendLoans, fileBankruptcy, fileRehab, insolvencyBlock, markSeen, submitPlan } from "./bankruptcy";
 import { payBillNow } from "./tax";
 import { rngForTick } from "./rng";
 import { bump, checkStarters, contribute, trackActor, type Actor } from "./meta";
@@ -138,6 +139,10 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
   const nameTaken = (n: string, exceptShopId?: string) =>
     s.shops.some((x) => x.id !== exceptShopId && x.name === n) || s.builds.some((b) => b.name === n);
 
+  markSeen(s);
+  // 破產程序（再生保全令、清算由管財人接管、歇業）：除了 touch 與破產指令本身，大部分指令不能做
+  const bkBlock = ["fileRehab", "fileBankruptcy", "submitPlan", "extendLoans"].includes(cmd.type) ? null : insolvencyBlock(s, cmd.type);
+  if (bkBlock) return err(bkBlock);
   // 重整期間（逾期或接受緊急授信）：擴建、升級、興建設施、科技立項暫時凍結
   const frozenTypes: string[] = ["buildShop", "expandZone", "buildFacility", "upgradeShop", "startTech"];
   if (frozenTypes.includes(cmd.type)) {
@@ -991,6 +996,30 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
 
     case "repayLoan": {
       const r = repayLoan(s, cmd.loanId, cmd.amount);
+      if (!r.ok) return err(r.error);
+      break;
+    }
+
+    case "fileRehab": {
+      const r = fileRehab(s);
+      if (!r.ok) return err(r.error);
+      break;
+    }
+
+    case "fileBankruptcy": {
+      const r = fileBankruptcy(s);
+      if (!r.ok) return err(r.error);
+      break;
+    }
+
+    case "submitPlan": {
+      const r = submitPlan(s, cmd.rate);
+      if (!r.ok) return err(r.error);
+      break;
+    }
+
+    case "extendLoans": {
+      const r = extendLoans(s);
       if (!r.ok) return err(r.error);
       break;
     }

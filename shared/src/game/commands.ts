@@ -139,5 +139,10 @@ export type Command =
   | { type: "repayLoan"; loanId: string; amount?: number }
   /** 營業中斷險：0＝退保 */
   | { type: "setBizInsurance"; level: number }
+  /** 破產與重整（見 docs/bankruptcy.md）：申請民事再生、申請破產、提出再生計畫（清償率 %）、一次展期協議 */
+  | { type: "fileRehab" }
+  | { type: "fileBankruptcy" }
+  | { type: "submitPlan"; rate: number }
+  | { type: "extendLoans" }
   /** 提前手動繳清一張稅金／保險帳單（uid＝Obligation.uid），不用等扣款日 */
   | { type: "payBill"; uid: string };
