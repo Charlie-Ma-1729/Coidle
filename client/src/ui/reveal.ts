@@ -84,7 +84,7 @@ export const FEATURES: FeatureDef[] = [
     tab: "loan",
     label: "融資與保險",
     unlockHint: "第一份日報出爐後出現（金融機構要看營運資料才能審查）",
-    visible: (s) => s.reports.length > 0 || (s.finance?.loans.length ?? 0) > 0 || !!s.finance?.restructure,
+    visible: (s) => s.reports.length > 0 || (s.finance?.loans.length ?? 0) > 0 || !!s.finance?.restructure || !!s.insolvency,
   },
   // 世界
   {
