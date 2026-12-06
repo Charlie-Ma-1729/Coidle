@@ -315,6 +315,8 @@ export interface DayStats {
   memberCost?: number;
   /** 今天發出的會員點數（負債，兌換時才算成本；舊存檔沒有） */
   memberIssued?: number;
+  /** 今天收到的友店點數清算款（算在 rentIncome 裡；舊存檔沒有） */
+  memberClearIn?: number;
   /** 其中今天花在法律糾紛的錢（和解金、判決金、律師費、過料，扣掉保險給付；也算在 repairs 裡。舊存檔沒有） */
   legalCost?: number;
   /** 其中今天付的貸款利息（也算在 repairs 裡；舊存檔沒有） */
@@ -843,6 +845,20 @@ export interface PatrolState {
 
 // ───────── 會員制（商場的點數卡） ─────────
 
+/** 集團共用會員報表的一列（持股過半的商場） */
+export interface GroupCardRow {
+  id: number;
+  name: string;
+  count: number;
+  pool: number;
+  points: number;
+  issued: number;
+  redeemed: number;
+  cross: number;
+  cleared: number;
+  linked: boolean;
+}
+
 export interface MemberState {
   /** 點數回饋率（%）：0＝不發點數；其他為 1／2／3／5 */
   rate: number;
@@ -856,6 +872,14 @@ export interface MemberState {
   /** 本月到期失效的點數累計（只是統計，給畫面看） */
   lastDayIssued: number;
   lastDayRedeemed: number;
+  /** 集團共用會員連結（集團持股過半時伺服器寫入；舊存檔沒有）。見 docs/group-membership.md */
+  link?: { groupId: number; rate: number; pool: number; since: number };
+  /** 今天兌換的點數中花在友店、等著寄清算信的金額（伺服器每輪取走） */
+  outbox?: number;
+  /** 昨天花在友店的兌換額／收到友店的清算款，以及累計（只是統計） */
+  lastDayCross?: number;
+  lastDayCleared?: number;
+  totalCleared?: number;
 }
 
 export interface GuestPrefs {
@@ -1098,6 +1122,11 @@ export interface MallState {
     needPref?: boolean;
     /** 上次結地租時的月份 */
     rentMonth?: number;
+    /** 集團共用會員的回饋率（%，掌權者設定；沒有／0＝不共用）與上次調整的 tick */
+    cardRate?: number;
+    cardAt?: number;
+    /** 共用會員報表：各持股過半商場的會員、點數與昨日流向 */
+    card?: GroupCardRow[];
     /** 各合併申報商場已經認列到的 consolidatedProfit */
     taxSeen?: Record<string, number>;
   };

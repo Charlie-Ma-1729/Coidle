@@ -24,6 +24,7 @@ import {
   ZONES,
   ZONE_BY_ID,
   memberShare,
+  effMembers,
   memberTier,
   regularLivesNear,
   regularTier,
@@ -234,8 +235,10 @@ export function Voices({ s }: { s: PublicMallState }) {
 
 export function Members({ s }: { s: PublicMallState }) {
   const m = s.members;
-  const rate = m?.rate ?? 0;
-  const count = m?.count ?? 0;
+  const eff = effMembers(m, s.tick);
+  const rate = eff?.rate ?? 0;
+  const count = eff?.count ?? 0;
+  const linked = !!m?.link;
   const tier = memberTier(count);
   const next = MEMBER_TIERS.find((t) => t.min > count);
   const share = Math.round(memberShare(count) * 100);
@@ -252,7 +255,8 @@ export function Members({ s }: { s: PublicMallState }) {
         <p class="small dim">
           消費累積點數、下次折抵。點數是商場欠客人的<b>負債</b>：發出去時不算成本，被兌換時才付錢；沒用完的點數慢慢失效。回饋率越高越吸引人入會，但成本也越高，邊際效益遞減。
         </p>
-        <div class="seg">
+        {linked && <p class="small">🏢 這座商場已加入<b>集團共用會員</b>：回饋率 {rate}% 由集團掌權者在集團首頁統一設定；人數 {count.toLocaleString("en-US")} 含友店加成 {(count - (m?.count ?? 0)).toLocaleString("en-US")} 人。</p>}
+        <div class="seg" style={linked ? { opacity: 0.5, pointerEvents: "none" } : undefined}>
           {MEMBER_RATES.map((r) => (
             <button key={r} class={rate === r ? "active" : ""} onClick={() => rate !== r && run({ type: "setMembership", rate: r }, r === 0 ? "停止發放點數" : `回饋率 ${r}%`)}>
               <b>{r === 0 ? "不發點數" : `${r}%`}</b>

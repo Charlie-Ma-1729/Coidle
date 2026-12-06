@@ -49,6 +49,7 @@ import { GuildCard } from "./GuildCard";
 import { RelationCard } from "./RelationCard";
 import { JvCard } from "./JvCard";
 import { GroupMgmtCard } from "./GroupMgmtCard";
+import { GroupCardCard } from "./GroupCard";
 
 /** 集團首頁：開設集團之後的新首頁。商場與每個事業都是一張卡，點進去就是各自的頁面 */
 export function GroupHome() {
@@ -129,6 +130,7 @@ export function GroupHome() {
       </div>
       {hq && <TownCard s={s} />}
       {hq && <HqCard hq={hq} />}
+      {hq && <GroupCardCard hq={hq} />}
       {hq && <OpenMallCard hq={hq} treasury={s.group.treasury ?? 0} />}
       {hq && (hq.wholly?.length ?? 0) > 0 && <SubsidiaryFundsCard hq={hq} treasury={s.group.treasury ?? 0} />}
       {hq?.malls === 0 && <p class="small">目前沒有持股過半的商場：現有事業照常營運，但不能開新事業。</p>}

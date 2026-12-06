@@ -1,3 +1,4 @@
+import { TICKS_PER_DAY } from "./data";
 import type { MemberState } from "./types";
 
 // 會員制：商場自己發行的點數卡（日本常見的ポイントカード）。
@@ -71,3 +72,72 @@ export const POINT_EXPIRE_PER_DAY = 0.004;
 export const POINT_REPORT_LIMIT = 10_000_000;
 /** 會員人數達到這個數，開始有個資外洩的風險 */
 export const MEMBER_PRIVACY_MIN = 300;
+
+// ───────── 集團共用會員（docs/group-membership.md） ─────────
+// 集團持股過半的商場共用一張會員卡：回饋率由集團掌權者統一設定；點數仍記在「發點數的那座商場」身上（它的負債、它兌換時付錢）。
+// 共用的好處：別座商場的會員有一部分也會來這裡消費（人數加成 → 等級、客流、新入會都看合計）；
+// 在友店兌換的那一部分，由發點數的商場把錢清算給友店（一進一出，集團內零和）。
+
+export const GROUP_CARD = {
+  /** 友店會員中，有多少比例也算「這座商場的會員」（跨店消費） */
+  crossShare: 0.4,
+  /** 友店帶來的加成人數上限＝max(下限, 自己人數 × 倍數)，小店不能靠大店直接坐上白金 */
+  poolCapMin: 150,
+  poolCapMult: 2,
+  /** 加入共用後，友店加成慢慢長滿的天數 */
+  rampDays: 7,
+  /** 每日兌換的點數中，最多多少比例花在友店 */
+  maxCross: 0.5,
+  /** 掌權者兩次調整回饋率至少間隔的遊戲日 */
+  rateCooldownDays: 1,
+} as const;
+
+/** 這座商場的共用會員連結（伺服器依持股寫進來；模擬只讀） */
+export interface GroupCardLink {
+  groupId: number;
+  /** 集團統一的回饋率（%） */
+  rate: number;
+  /** 友店加成人數（已套上限，還沒乘暖身比例） */
+  pool: number;
+  /** 加入共用的 tick */
+  since: number;
+}
+
+/** 目前實際算進來的友店加成人數（暖身期內按比例） */
+export function poolNow(link: Pick<GroupCardLink, "pool" | "since"> | undefined, tick: number, ticksPerDay: number): number {
+  if (!link || link.pool <= 0) return 0;
+  const ramp = Math.min(1, Math.max(0, (tick - link.since) / (GROUP_CARD.rampDays * ticksPerDay)));
+  return Math.floor(link.pool * ramp);
+}
+
+/** 友店加成上限 */
+export function poolCap(ownCount: number): number {
+  return Math.max(GROUP_CARD.poolCapMin, Math.round(ownCount * GROUP_CARD.poolCapMult));
+}
+
+/** 友店的會員人數換算成這座商場的加成人數 */
+export function poolOf(ownCount: number, peerCounts: number[]): number {
+  const raw = peerCounts.reduce((a, b) => a + Math.max(0, b), 0) * GROUP_CARD.crossShare;
+  return Math.floor(Math.min(raw, poolCap(ownCount)));
+}
+
+/** 跨店清算按權重（友店會員數）分給友店，整數、總和不變；權重全是 0 就平分。回傳和 weights 同長 */
+export function splitClearing(amount: number, weights: number[]): number[] {
+  const n = weights.length;
+  const total = Math.max(0, Math.round(amount));
+  if (n === 0 || total === 0) return weights.map(() => 0);
+  const w = weights.map((x) => Math.max(0, x));
+  const sum = w.reduce((a, b) => a + b, 0);
+  const out = w.map((x) => (sum > 0 ? Math.floor((total * x) / sum) : Math.floor(total / n)));
+  let rest = total - out.reduce((a, b) => a + b, 0);
+  const order = w.map((x, i) => i).sort((a, b) => w[b]! - w[a]! || a - b);
+  for (let k = 0; rest > 0; k = (k + 1) % n, rest--) out[order[k]!]! += 1;
+  return out;
+}
+
+/** 實際生效的會員狀況：共用會員時用集團回饋率、人數加上友店加成（等級、客流、熟客加成都看這個） */
+export function effMembers(m: MemberState | undefined, tick: number): { rate: number; count: number } | undefined {
+  if (!m) return undefined;
+  if (!m.link) return { rate: m.rate, count: m.count };
+  return { rate: m.link.rate, count: m.count + poolNow(m.link, tick, TICKS_PER_DAY) };
+}

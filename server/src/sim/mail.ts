@@ -175,6 +175,16 @@ export function applyMail(s: MallState, mail: Mail): void {
     case "cm_pay":
       applyCmPay(s, Math.round(num(p.dealId, 0, 1e9)), Math.round(num(p.amount, 0, 1e12)), p.ended === true);
       break;
+    // 集團共用會員：友店把「在這裡兌換的點數」清算過來（不算營收、不計稅，記在其他收入）
+    case "gcard_clear": {
+      const amount = Math.round(num(p.amount, 0, 1e11));
+      if (amount <= 0) break;
+      s.funds += amount;
+      s.today.rentIncome += amount;
+      s.today.memberClearIn = (s.today.memberClearIn ?? 0) + amount;
+      if (s.members) s.members.totalCleared = (s.members.totalCleared ?? 0) + amount;
+      break;
+    }
     case "funds_gift": {
       const amount = Math.round(num(p.amount, 0, 20_000_000));
       s.funds += amount;

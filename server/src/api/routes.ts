@@ -193,6 +193,10 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
       service.transferGroupFunds(id, user.id, Number(b.mallId), dir, Number(b.amount));
       return { ok: true };
     }
+    if (action === "card") {
+      service.setGroupCard(id, user.id, Number(b.rate));
+      return { ok: true };
+    }
     if (action === "hq") {
       service.setHqPref(id, user.id, str(b.pref, "總部縣", 1, 20));
       return { ok: true };

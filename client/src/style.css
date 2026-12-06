@@ -316,3 +316,7 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .company-card.alert { border-color: var(--amber); }
 .company-card.add { border-style: dashed; opacity: 0.9; }
 .venture-page { max-width: 900px; margin: 0 auto; padding: 14px 14px 40px; display: grid; gap: 12px; }
+
+.gcard-flow { width: 100%; max-height: 220px; color: var(--muted, #8a93a6); background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+.gcard-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; display: block; overflow-x: auto; }
+.gcard-table th, .gcard-table td { padding: 4px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }

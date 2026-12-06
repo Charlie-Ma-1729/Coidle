@@ -1,10 +1,12 @@
 import {
+  GROUP_CARD,
   MEMBER_RATES,
   MEMBER_TIERS,
   POINT_EXPIRE_PER_DAY,
   POINT_REDEEM_PER_DAY,
   memberShare,
   memberTier,
+  effMembers,
   newMemberState,
   signupRate,
   techFx,
@@ -24,8 +26,9 @@ export function membersOf(s: MallState): MemberState {
 /** 每筆直營店成交：會員消費依回饋率累積點數（點數是負債，兌換時才算成本） */
 export function earnPoints(s: MallState, revenue: number): void {
   const m = s.members;
-  if (!m || m.rate <= 0 || revenue <= 0) return;
-  const pts = revenue * memberShare(m.count) * (m.rate / 100);
+  const eff = effMembers(m, s.tick);
+  if (!m || !eff || eff.rate <= 0 || revenue <= 0) return;
+  const pts = revenue * memberShare(eff.count) * (eff.rate / 100);
   m.points += pts;
   m.totalIssued += pts;
   s.today.memberIssued = (s.today.memberIssued ?? 0) + pts;
@@ -33,6 +36,7 @@ export function earnPoints(s: MallState, revenue: number): void {
 
 export function setMembership(s: MallState, rate: number): MemberResult {
   if (!(MEMBER_RATES as readonly number[]).includes(rate)) return { ok: false, error: "回饋率無效" };
+  if (s.members?.link) return { ok: false, error: "這座商場已加入集團共用會員，回饋率由集團掌權者在集團首頁統一設定" };
   // 要先研發「會員與點數系統」；已經在發點數或有會員的舊存檔照舊可用
   const cur = s.members;
   if (!techFx(s.tech.done).memberCard && !((cur?.rate ?? 0) > 0 || (cur?.count ?? 0) > 0)) return { ok: false, error: "要先研發「會員與點數系統」科技" };
@@ -48,9 +52,10 @@ export function setMembership(s: MallState, rate: number): MemberResult {
 export function membersDaily(s: MallState): void {
   const m = s.members;
   if (!m) return;
-  const tierBefore = memberTier(m.count).id;
-  if (m.rate > 0) {
-    const n = Math.round(s.today.groups * signupRate(m.rate) * (1 - memberShare(m.count)));
+  const eff = effMembers(m, s.tick)!;
+  const tierBefore = memberTier(eff.count).id;
+  if (eff.rate > 0) {
+    const n = Math.round(s.today.groups * signupRate(eff.rate) * (1 - memberShare(eff.count)));
     m.count += n;
   } else {
     m.count = Math.floor(m.count * 0.997); // 不發點數，會員慢慢流失
@@ -62,7 +67,11 @@ export function membersDaily(s: MallState): void {
     s.today.memberCost = (s.today.memberCost ?? 0) + redeem;
     m.points -= redeem;
     m.totalRedeemed += redeem;
-  }
+    // 共用會員：一部分兌換發生在友店，由這裡把錢清算給友店（伺服器取走 outbox 寄信；這筆已經從 funds 扣掉了）
+    const cross = m.link ? Math.round(redeem * Math.min(GROUP_CARD.maxCross, (eff.count - m.count) / Math.max(1, eff.count))) : 0;
+    if (cross > 0) m.outbox = (m.outbox ?? 0) + cross;
+    m.lastDayCross = cross;
+  } else m.lastDayCross = 0;
   const expire = Math.round(m.points * POINT_EXPIRE_PER_DAY);
   if (expire > 0) {
     m.points -= expire;
@@ -70,9 +79,11 @@ export function membersDaily(s: MallState): void {
   }
   m.lastDayIssued = Math.round(s.today.memberIssued ?? 0);
   m.lastDayRedeemed = redeem;
-  const tier = memberTier(m.count);
+  m.lastDayCleared = Math.round(s.today.memberClearIn ?? 0);
+  const afterEff = effMembers(m, s.tick)!;
+  const tier = memberTier(afterEff.count);
   if (tier.id !== tierBefore && MEMBER_TIERS.findIndex((t) => t.id === tier.id) > MEMBER_TIERS.findIndex((t) => t.id === tierBefore)) {
-    addLog(s, "info", `🪪 會員數達 ${m.count.toLocaleString("en-US")} 人，升到「${tier.name}」！${tier.perk}`);
+    addLog(s, "info", `🪪 會員數達 ${afterEff.count.toLocaleString("en-US")} 人，升到「${tier.name}」！${tier.perk}`);
     if (s.today.systemNotes.length < 8) s.today.systemNotes.push(`會員升到「${tier.name}」。`);
   }
 }

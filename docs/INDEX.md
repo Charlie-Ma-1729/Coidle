@@ -40,6 +40,7 @@
 | 文件 | 內容 |
 |---|---|
 | `group-holding.md` | 集團控股公司（現行的集團架構） |
+| `group-membership.md` | 集團共用會員（持股過半商場共用回饋率與會員，點數負債記發行店） |
 | `group-world.md` | 集團世界原則（掛在商場上的舊制部分已被控股公司取代） |
 | `delegation.md` | 授權與核決 |
 | `venture-deep-framework.md` | 事業掛點與檔案所有權（新增／改事業先讀） |

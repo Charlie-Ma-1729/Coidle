@@ -100,7 +100,7 @@ export function buildReport(s: MallState): DailyReport {
   }
   if (s.members && s.members.count > 0) {
     const m = s.members;
-    notes.push(`🪪 會員 ${m.count.toLocaleString("en-US")} 人，今天發出點數 ${fmt(s.today.memberIssued ?? 0)}、兌換 ${fmt(s.today.memberCost ?? 0)}（未使用點數累計 ${fmt(m.points)}）。`);
+    notes.push(`🪪 會員 ${m.count.toLocaleString("en-US")} 人，今天發出點數 ${fmt(s.today.memberIssued ?? 0)}、兌換 ${fmt(s.today.memberCost ?? 0)}（未使用點數累計 ${fmt(m.points)}）${m.link ? `，集團共用會員（友店加成 ${m.link.pool.toLocaleString("en-US")} 人）` : ""}。`);
   }
   for (const c of s.legal?.cases ?? []) notes.push(`⚖️ 「${c.shopName}」的糾紛還在處理中，記得在期限內回應。`);
   if (d.reviews > 0) notes.push(`網路上多了 ${d.reviews} 則評價，平均 ${(d.starsSum / d.reviews).toFixed(1)} 顆星。`);

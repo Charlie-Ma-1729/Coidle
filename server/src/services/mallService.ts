@@ -198,6 +198,7 @@ import { VentureSaleService, valueOfVenture } from "../world/ventureSale";
 import { TenderRivalService } from "../world/tenderRivals";
 import { NearbyEventService } from "../world/nearbyEvents";
 import { GroupDealService } from "../world/groupDeals";
+import { GROUP_CARD, MEMBER_RATES, newMemberState, poolNow, poolOf, splitClearing, techFx, type GroupCardRow } from "@coidle/shared";
 import { BrandEntryService, type BrandEntryHost } from "../world/brandEntry";
 import { MediaService } from "../world/media";
 import { hash32 } from "../sim/rng";
@@ -1207,6 +1208,13 @@ export class MallService {
         const m = this.load(x.mall_id);
         return { id: x.mall_id, name: this.mallNameOf(x.mall_id), funds: Math.floor(m.funds), ...this.upstreamOf(m), ...(m.site ? { site: structuredClone(m.site) } : {}) };
       });
+    const cardRows: GroupCardRow[] = ids.map((id) => {
+      const m = this.load(id);
+      const mm = m.members;
+      return { id, name: this.mallNameOf(id), count: mm?.count ?? 0, pool: poolNow(mm?.link, m.tick, TICKS_PER_DAY), points: Math.round(mm?.points ?? 0), issued: mm?.lastDayIssued ?? 0, redeemed: mm?.lastDayRedeemed ?? 0, cross: mm?.lastDayCross ?? 0, cleared: mm?.lastDayCleared ?? 0, linked: !!mm?.link };
+    });
+    if ((next.hq.cardRate ?? 0) > 0 || cardRows.some((r) => r.count > 0)) next.hq.card = cardRows;
+    else delete next.hq.card;
     next.hq.list = this.holding.db
       .mallsOfGroup(gid)
       .filter((x) => x.shares * 2 > this.outstanding(x.mall_id))
@@ -1264,6 +1272,87 @@ export class MallService {
     // 沒變化就沿用原物件，避免每次同步都寫資料庫
     const sig = (x: MallState) => JSON.stringify([x.hq, x.level, x.totalRevenue, x.shops.length, x.workshop.dishes.length, x.members?.count, x.site]);
     return sig(next) === sig(s) ? s : next;
+  }
+
+  /** 集團共用會員（docs/group-membership.md）：把集團的回饋率與友店加成寫進商場的 members.link；不再過半或集團關掉就拿掉 */
+  private refreshGroupCard(mallId: number, s: MallState): MallState {
+    const gid = this.holding.controllingGroupOfMall(mallId);
+    const hq = gid === null ? null : this.repo.hqOfGroup(gid);
+    const rate = hq === null ? 0 : (this.load(hq).hq?.cardRate ?? 0);
+    const cur = s.members?.link;
+    if (gid === null || rate <= 0) {
+      if (!cur && !s.members?.outbox) return s;
+      const off = structuredClone(s);
+      delete off.members!.link;
+      delete off.members!.outbox; // 還沒寄出的友店清算作廢：那筆錢本來就當折扣吸收掉了
+      return off;
+    }
+    const peers = this.holding.db
+      .mallsOfGroup(gid)
+      .filter((x) => x.mall_id !== mallId && x.shares * 2 > this.outstanding(x.mall_id))
+      .map((x) => this.load(x.mall_id).members?.count ?? 0);
+    const pool = poolOf(s.members?.count ?? 0, peers);
+    const same = cur?.groupId === gid;
+    if (cur && same && cur.rate === rate && Math.abs(cur.pool - pool) < Math.max(5, cur.pool * 0.02)) return s;
+    const next = structuredClone(s);
+    next.members ??= newMemberState();
+    next.members.link = { groupId: gid, rate, pool, since: cur && same ? cur.since : next.tick };
+    return next;
+  }
+
+  /** 掌權者設定集團共用會員的回饋率（0＝關閉）。調整後各過半商場下次同步時生效 */
+  setGroupCard(groupId: number, userId: number, rate: number): void {
+    if (!GROUP_HOLDING.enabled) throw new ServiceError(403, "集團控股公司還沒有開放");
+    const hq = this.repo.hqOfGroup(groupId);
+    if (hq === null) throw new ServiceError(404, "找不到集團本部");
+    if (this.holding.controllerOf(groupId) !== userId) throw new ServiceError(403, "只有集團掌權者可以做這件事");
+    if (!(MEMBER_RATES as readonly number[]).includes(rate)) throw new ServiceError(400, "回饋率無效");
+    const cur = this.sync(hq).hq;
+    if ((cur?.cardRate ?? 0) === rate) throw new ServiceError(409, "已經是這個回饋率了");
+    const now = this.repo.serverTick(this.now());
+    if (cur?.cardAt !== undefined && now < cur.cardAt + GROUP_CARD.rateCooldownDays * TICKS_PER_DAY) throw new ServiceError(409, "回饋率剛調整過，隔一個遊戲日才能再調");
+    const ids = this.holding.db.mallsOfGroup(groupId).filter((x) => x.shares * 2 > this.outstanding(x.mall_id)).map((x) => x.mall_id);
+    if (ids.length === 0) throw new ServiceError(409, "旗下沒有持股過半的商場");
+    if (rate > 0 && !ids.some((id) => {
+      const m = this.load(id);
+      return techFx(m.tech.done).memberCard || (m.members?.count ?? 0) > 0 || (m.members?.rate ?? 0) > 0;
+    })) throw new ServiceError(409, "旗下至少要有一座商場研發過「會員與點數系統」");
+    this.mutate(hq, (s) => {
+      s.hq!.cardRate = rate;
+      s.hq!.cardAt = now;
+      s.today.systemNotes.length < 8 && s.today.systemNotes.push(rate === 0 ? "集團共用會員停止發放點數。" : `集團共用會員回饋率調整為 ${rate}%。`);
+    });
+    for (const id of ids) this.logActivity(id, "集團", rate === 0 ? "集團停止共用會員點數（各店退回自己的設定）" : `集團共用會員回饋率 ${rate}%`);
+    for (const id of ids) this.sync(id);
+    this.sync(hq);
+  }
+
+  /** 共用會員的跨店清算：各店在友店兌換的部分，按友店會員數分給友店（沒有友店就退回自己），寄帶 at_tick 的信 */
+  private settleGroupCards(): void {
+    if (!GROUP_HOLDING.enabled) return;
+    for (const g of this.holding.db.groups()) {
+      try {
+        const ids = this.holding.db.mallsOfGroup(g.id).filter((x) => x.shares * 2 > this.outstanding(x.mall_id)).map((x) => x.mall_id);
+        for (const id of ids) {
+          if (!(this.load(id).members?.outbox ?? 0)) continue;
+          let amount = 0;
+          this.mutate(id, (s) => {
+            amount = s.members?.outbox ?? 0;
+            if (s.members) delete s.members.outbox;
+          });
+          if (amount <= 0) continue;
+          const peers = ids.filter((x) => x !== id);
+          const targets = peers.length > 0 ? peers : [id];
+          const parts = splitClearing(amount, targets.map((t) => this.load(t).members?.count ?? 0));
+          const t = this.now();
+          targets.forEach((to, i) => {
+            if (parts[i]! > 0) this.repo.addMail(to, "gcard_clear", { amount: parts[i] }, t, t, this.repo.serverTick(t));
+          });
+        }
+      } catch (e) {
+        console.error("group card settle failed", e);
+      }
+    }
   }
 
   /** 持股過半的集團的事業快照（一個遊戲日更新一次）；不再過半就拿掉 */
@@ -2803,6 +2892,8 @@ export class MallService {
     // 集團本部讀過半商場的合計；過半商場讀本部事業的快照
     if (s.hq) s = this.refreshHq(s);
     else if (GROUP_HOLDING.enabled || s.groupVentures) s = this.refreshGroupVentures(mallId, s);
+    // 集團共用會員：持股過半的集團有開時，寫入統一的回饋率與友店加成；不再過半就拿掉
+    if (!s.hq && (GROUP_HOLDING.enabled || s.members?.link)) s = this.refreshGroupCard(mallId, s);
 
     // 久未上線：在「最後一次造訪 + N 天」那個精確時間點暫停
     const days = s.clock.idlePauseDays;
@@ -3409,6 +3500,7 @@ export class MallService {
       this.media.tick();
       this.ipo.tick();
       this.holding.tick();
+      this.settleGroupCards();
       this.book.tick();
       this.resolutions.tick();
       this.reit.tick();

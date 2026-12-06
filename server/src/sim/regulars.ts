@@ -29,6 +29,7 @@ import {
   categoryHasStock,
   kindHourMult,
   memberAffinityMult,
+  effMembers,
   memberTierIndex,
   regularLivesNear,
   siteOf,
@@ -118,7 +119,7 @@ function checkStories(s: MallState, reg: RegularState, def: RegularDef): void {
 
 export function gain(s: MallState, reg: RegularState, def: RegularDef, rawAmount: number): void {
   // 集點會員活動、會員制、「記住喜好」都讓關係升溫更快
-  const amount = rawAmount > 0 ? rawAmount * promoRegularGain(s) * techFx(s.tech.done).regularGainMult * memberAffinityMult(s.members) * (reg.knowsPrefs ? KNOWN_GAIN_MULT : 1) : rawAmount;
+  const amount = rawAmount > 0 ? rawAmount * promoRegularGain(s) * techFx(s.tech.done).regularGainMult * memberAffinityMult(effMembers(s.members, s.tick)) * (reg.knowsPrefs ? KNOWN_GAIN_MULT : 1) : rawAmount;
   reg.affinity = Math.min(100, Math.max(0, reg.affinity + amount));
   if (amount > 0) checkStories(s, reg, def);
 }
@@ -217,7 +218,7 @@ function visit(s: MallState, rng: Rng, reg: RegularState, def: RegularDef, p: Pe
   // 熟客階段以上會帶朋友一起來（朋友走正常成交，算這位熟客的貢獻）
   if (reg.affinity >= FRIEND_MIN_AFFINITY) {
     const kindFriend = def.kind ? REGULAR_KINDS[def.kind].friend : 1;
-    const pFriend = Math.min(0.5, 0.3 * (reg.affinity / 100) * kindFriend * (1 + 0.1 * memberTierIndex(s.members?.count ?? 0)));
+    const pFriend = Math.min(0.5, 0.3 * (reg.affinity / 100) * kindFriend * (1 + 0.1 * memberTierIndex(effMembers(s.members, s.tick)?.count ?? 0)));
     if (rng.chance(pFriend)) {
       const n = rng.chance(0.3) ? 2 : 1;
       for (let i = 0; i < n; i++) {

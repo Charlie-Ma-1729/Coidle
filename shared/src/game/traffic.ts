@@ -4,7 +4,7 @@ import { PERSONAS } from "./data";
 import { PROMO_BY_ID } from "./promotions";
 import { parkingTrafficMult } from "./facilities";
 import { tenantTrafficMult } from "./lease";
-import { memberTrafficMult } from "./members";
+import { effMembers, memberTrafficMult } from "./members";
 import { coopMult } from "./rivals";
 import { siteMix, siteOf, siteTraffic, stationZone } from "./site/site";
 import { regionTraffic } from "./site/regionCalendar";
@@ -65,7 +65,7 @@ export function trafficFactors(s: PublicMallState, persona: PersonaId): TrafficF
     { label: "事件", mult: events },
     { label: "行銷活動", mult: promoTraffic(s, persona) },
     { label: "聯名導客", mult: coopMult(s) },
-    { label: "會員", mult: memberTrafficMult(s.members) },
+    { label: "會員", mult: memberTrafficMult(effMembers(s.members, s.tick)) },
     { label: "科技", mult: techTrafficMult(s.tech.done, persona) },
     { label: "停車場", mult: parkingTrafficMult(s, persona) },
     { label: "招商品牌", mult: brands },

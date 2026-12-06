@@ -9,6 +9,7 @@ import {
   MAX_OPEN_CASES,
   MEDIATION_NOSHOW_FINE,
   MEMBER_PRIVACY_MIN,
+  effMembers,
   TICKS_PER_DAY,
   SMALL_CLAIM_LIMIT,
   defaultLegalOption,
@@ -184,7 +185,7 @@ export function legalDaily(s: MallState): void {
   const lax = Math.max(0, (50 - comp) / 50);
   const rng = createRng(hash32(s.seed ^ 0x1eca, s.tick));
   // 會員資料是個資：人數越多，外洩的風險越高
-  const memberCount = s.members?.count ?? 0;
+  const memberCount = effMembers(s.members, s.tick)?.count ?? 0;
   if (memberCount >= MEMBER_PRIVACY_MIN) {
     const holders = direct.filter((sh) => kindsOfShop(sh).includes("privacy"));
     if (holders.length > 0 && rng.chance(0.00004 * Math.sqrt(memberCount))) {
