@@ -25,6 +25,7 @@
 | `floor-open-plan.md`（大） | 樓層空地化、大店 |
 | `mall-site.md`（大） | 商場位置（站前）、地租、天災、地區參數 |
 | `finance.md` | 商場貸款、營業中斷險、重整 |
+| `bankruptcy.md` | 破產與商場重開（設計稿，未實作） |
 | `goals-achievements.md`／`content-expansion.md` | 目標成就／業態擴充 |
 
 ## 跨商場、股權、金融市場
