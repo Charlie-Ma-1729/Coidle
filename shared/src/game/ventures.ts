@@ -36,7 +36,7 @@ export const VENTURE_DEFS: VentureDef[] = [
     kind: "staffing",
     name: "人力派遣・教育",
     icon: "🧑‍🏫",
-    cost: Math.round(15_000_000 * VENTURE.scale * VENTURE.openMult),
+    cost: Math.round(5_000_000 * VENTURE.scale * VENTURE.openMult),
     minLevel: 4,
     blurb: "派遣業在四月新年度與年末補人最忙；補習班在新學期最旺。手上人力與班級要跟著季節調，閒置的人與教室照樣付錢。",
   },

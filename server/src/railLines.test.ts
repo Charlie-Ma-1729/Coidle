@@ -17,7 +17,7 @@ function mall(seed: number): MallState {
   let s = createInitialState(seed, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 9;
-  s.funds = 2_000_000_000;
+  s.funds = 4_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   s = apply(s, { type: "foundGroup", name: `集團${seed}` });
   s = apply(s, { type: "foundVenture", kind: "rail" });

@@ -9,7 +9,7 @@ import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GS
 
 export const RAIL = {
   /** 開辦費（鐵道事業許可、與沿線自治體協議） */
-  openCost: 30_000_000,
+  openCost: 70_000_000,
   /** 工期（遊戲日）：區間最久，車站次之，編成最快 */
   buildDays: { tracks: 20, stations: 12, trains: 6 } as Record<string, number>,
   /** 同時施工的案子上限 */

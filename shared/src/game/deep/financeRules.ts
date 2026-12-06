@@ -11,7 +11,7 @@ import { assetOf, lineMult, priceOf, type GCtx, type GDay, type GState } from ".
 
 export const FIN = {
   /** 開辦費（註冊時 ×scale×openMult） */
-  openCost: 30_000_000,
+  openCost: 65_000_000,
   minLevel: 7,
   /** 開辦時鎖定的準備金（已經放大；鎖在事業帳上、不能撥出、不能當開辦費花掉） */
   reserveBase: vScale(25_000_000),

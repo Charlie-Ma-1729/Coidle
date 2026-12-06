@@ -12,7 +12,7 @@ export type EstateBuilding = "housing" | "office";
 
 export const ESTATE = {
   /** 開辦費（宅建業登記、與開發區自治體的協議） */
-  openCost: 50_000_000,
+  openCost: 100_000_000,
   minLevel: 7,
   /** 同時施工的案子上限 */
   maxQueue: 3,

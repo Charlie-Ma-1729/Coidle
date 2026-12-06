@@ -34,7 +34,7 @@ async function world() {
   calm(a.service, A);
   set(a, A, { funds: 900_000_000, level: HOLDING.minLevel, totalRevenue: HOLDING.minRevenue });
   a.repo.vouchAllMembers();
-  a.repo.addCash(uid, HOLDING.fee + 5_000_000_000);
+  a.repo.addCash(uid, HOLDING.fee + 8_000_000_000);
   const h = a.service.holding;
   const app = h.createApp(uid, "測試集團", []);
   h.setContributions(app, uid, [{ mallId: A, shares: 10_000 }]);
@@ -62,7 +62,7 @@ describe("集團本部", () => {
     a.service.holding.requestCapital(gid, uid, 3_000_000_000);
     const cash = a.service.holding.view(gid, uid).cash; // 注資按整數股計價，零頭留在錢包
     expect(cash).toBeGreaterThan(2_999_000_000);
-    expect(cash + a.repo.walletOf(uid)).toBe(5_000_000_000);
+    expect(cash + a.repo.walletOf(uid)).toBe(8_000_000_000);
     const r = run({ type: "foundVenture", kind: "staffing" });
     expect(r.ok ? "" : r.error).toBe("");
     const spent = cash - a.service.sync(hq).group!.treasury!;
@@ -101,7 +101,7 @@ describe("集團本部", () => {
 
   it("本部買賣持股 100% 商場的地：地記在商場上、錢守恆、重新同步不會被蓋掉", async () => {
     const { a, uid, A, gid, hq, run } = await world();
-    a.service.holding.requestCapital(gid, uid, 4_000_000_000);
+    a.service.holding.requestCapital(gid, uid, 6_000_000_000);
     set(a, A, { site: { station: STATIONS[0]!.id, since: 0 }, level: 8 });
     a.service.sync(hq);
     const found = run({ type: "foundVenture", kind: "estate" });
