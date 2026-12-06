@@ -270,7 +270,7 @@ export interface StockSummaryView {
 }
 
 /** 錢包流水的種類 */
-export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend" | "ipo_buy" | "ipo_refund" | "book_buy" | "book_sell" | "book_refund" | "tob_escrow" | "tob_pay" | "tob_refund" | "reit_buy" | "reit_rent" | "reit_redeem" | "reit_sell" | "gift_tax" | "liquidation" | "group_fee" | "group_refund" | "group_capital";
+export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend" | "ipo_buy" | "ipo_refund" | "book_buy" | "book_sell" | "book_refund" | "tob_escrow" | "tob_pay" | "tob_refund" | "reit_buy" | "reit_rent" | "reit_redeem" | "reit_sell" | "gift_tax" | "liquidation" | "group_fee" | "group_refund" | "group_capital" | "clawback" | "reopen_pledge" | "reopen_refund" | "bankrupt_payout";
 
 export const LEDGER_LABEL: Record<LedgerKind, string> = {
   dividend: "收到股利",
@@ -299,6 +299,10 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   group_fee: "集團設立費",
   group_refund: "集團設立費退回",
   group_capital: "注資集團",
+  clawback: "破產否認權追回",
+  reopen_pledge: "商場重開出資",
+  reopen_refund: "重開出資退回",
+  bankrupt_payout: "破產配當",
 };
 
 /** 錢包的一筆流水（正＝進、負＝出） */

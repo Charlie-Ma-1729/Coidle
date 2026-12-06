@@ -46,7 +46,7 @@ export const ROUTE_NAMES: Record<string, string> = {
   "malls/:id/media": "提出作品首發", "malls/:id/media/:mid/accept": "接受作品首發", "malls/:id/media/:mid/decline": "婉拒作品首發", "malls/:id/media/:mid/list": "作品上架", "malls/:id/media/:mid/delist": "作品下架",
   "malls/:id/world/deals/commission": "發包事業委託", "malls/:id/world/deals/joint": "邀請聯合投標", "malls/:id/world/deals/:did/respond": "回應集團合作", "malls/:id/world/deals/:did/cancel": "取消集團合作",
   "ipo/:oid/order": "認購 IPO", "ipo/:oid/withdraw": "撤回 IPO 認購", "malls/:id/world/ipo": "發起 IPO", "malls/:id/world/ipo/:oid/cancel": "取消 IPO",
-  "reit/:mid/buy": "認購 REIT", "reit/:mid/force": "強制處理 REIT", "reit/:mid/ask": "掛賣 REIT", "reit/ask/:aid/cancel": "取消 REIT 掛賣", "reit/ask/:aid/buy": "買 REIT 掛賣單", "malls/:id/world/reit/offer": "發行 REIT（售後租回）", "malls/:id/world/reit/cancel": "取消 REIT 發行", "malls/:id/world/reit/redeem": "贖回 REIT",
+  "reit/:mid/buy": "認購 REIT", "reit/:mid/force": "強制處理 REIT", "reit/:mid/ask": "掛賣 REIT", "reit/ask/:aid/cancel": "取消 REIT 掛賣", "reit/ask/:aid/buy": "買 REIT 掛賣單", "malls/:id/world/reit/offer": "發行 REIT（售後租回）", "malls/:id/world/reit/cancel": "取消 REIT 發行", "malls/:id/world/reit/redeem": "贖回 REIT", "malls/:id/bankruptcy/pledge": "重開商場出資", "malls/:id/bankruptcy/unpledge": "取消重開出資", "malls/:id/bankruptcy/reopen": "重開商場",
   "malls/:id/resolutions": "提出股東會議案", "resolutions/:rid/vote": "股東會投票", "resolutions/:rid/withdraw": "撤回議案",
   "book/:mid/order": "股權限價單下單", "book/orders/:oid/cancel": "取消股權掛單",
   tob: "發起公開收購", "tob/:tid/tender": "應賣公開收購", "tob/:tid/accept": "接受公開收購條件", "tob/:tid/extend": "延長公開收購", "tob/:tid/raise": "公開收購加價", "tob/:tid/pill": "發動毒藥丸", "tob/:tid/withdraw": "撤回公開收購",

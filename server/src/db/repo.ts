@@ -1071,6 +1071,53 @@ export class Repo {
     return rows.map((r) => ({ id: r.id, kind: r.kind, amount: r.amount, balanceAfter: r.balance_after, note: r.note, at: r.at }));
   }
 
+  // ── 破產（docs/bankruptcy.md）
+  recordPayout(mallId: number, userId: number, kind: "dividend" | "buyback", amount: number, at: number): void {
+    if (amount > 0) this.db.prepare("INSERT INTO mall_payouts (mall_id, user_id, kind, amount, at) VALUES (?, ?, ?, ?, ?)").run(mallId, userId, kind, amount, at);
+  }
+  /** 這座商場在 sinceMs 之後付給股東、還沒被追回的款項（否認權） */
+  payoutsSince(mallId: number, sinceMs: number): { id: number; userId: number; amount: number }[] {
+    return (this.db.prepare("SELECT id, user_id, amount FROM mall_payouts WHERE mall_id = ? AND at >= ? AND clawed = 0 ORDER BY id").all(mallId, sinceMs) as unknown as { id: number; user_id: number; amount: number }[]).map((r) => ({ id: r.id, userId: r.user_id, amount: r.amount }));
+  }
+  markClawed(mallId: number): void {
+    this.db.prepare("UPDATE mall_payouts SET clawed = 1 WHERE mall_id = ?").run(mallId);
+  }
+  pledgesOf(mallId: number): { userId: number; amount: number; relief: boolean }[] {
+    return (this.db.prepare("SELECT user_id, amount, relief FROM reopen_pledges WHERE mall_id = ? ORDER BY user_id").all(mallId) as unknown as { user_id: number; amount: number; relief: number }[]).map((r) => ({ userId: r.user_id, amount: r.amount, relief: r.relief === 1 }));
+  }
+  setPledge(mallId: number, userId: number, amount: number, relief: boolean): void {
+    this.db.prepare("INSERT INTO reopen_pledges (mall_id, user_id, amount, relief) VALUES (?, ?, ?, ?) ON CONFLICT(mall_id, user_id) DO UPDATE SET amount = excluded.amount, relief = excluded.relief").run(mallId, userId, amount, relief ? 1 : 0);
+  }
+  deletePledge(mallId: number, userId: number): void {
+    this.db.prepare("DELETE FROM reopen_pledges WHERE mall_id = ? AND user_id = ?").run(mallId, userId);
+  }
+  clearPledges(mallId: number): void {
+    this.db.prepare("DELETE FROM reopen_pledges WHERE mall_id = ?").run(mallId);
+  }
+  userBankruptcy(userId: number): { count: number; untilMs: number } {
+    const r = this.db.prepare("SELECT count, until_ms FROM user_bankruptcies WHERE user_id = ?").get(userId) as { count: number; until_ms: number } | undefined;
+    return { count: r?.count ?? 0, untilMs: r?.until_ms ?? 0 };
+  }
+  bumpUserBankruptcy(userId: number, untilMs: number, now: number): number {
+    this.db.prepare("INSERT INTO user_bankruptcies (user_id, count, until_ms, last_ms) VALUES (?, 1, ?, ?) ON CONFLICT(user_id) DO UPDATE SET count = count + 1, until_ms = MAX(until_ms, excluded.until_ms), last_ms = excluded.last_ms").run(userId, untilMs, now);
+    return this.userBankruptcy(userId).count;
+  }
+  reliefUsed(userId: number): boolean {
+    return ((this.db.prepare("SELECT relief_used AS n FROM users WHERE id = ?").get(userId) as { n: number } | undefined)?.n ?? 0) === 1;
+  }
+  setReliefUsed(userId: number): void {
+    this.db.prepare("UPDATE users SET relief_used = 1 WHERE id = ?").run(userId);
+  }
+  /** 破產終結：這座商場的股份作廢（個人、集團、法人持股、庫藏股、出價與注資申請、法人持股資料表）；總股數歸零，重開時重新發行 */
+  voidMallShares(mallId: number): void {
+    this.db.prepare("DELETE FROM holdings WHERE mall_id = ?").run(mallId);
+    this.db.prepare("DELETE FROM share_offers WHERE mall_id = ?").run(mallId);
+    this.db.prepare("DELETE FROM capital_requests WHERE mall_id = ?").run(mallId);
+    this.db.prepare("DELETE FROM hgroup_malls WHERE mall_id = ?").run(mallId);
+    this.db.prepare("DELETE FROM mall_positions WHERE mall_id = ?").run(mallId);
+    this.db.prepare("DELETE FROM mall_positions WHERE company = ?").run(`m:${mallId}`);
+    this.db.prepare("UPDATE malls SET treasury_shares = 0, total_shares = 0 WHERE id = ?").run(mallId);
+  }
   /**
    * 在一個資料庫交易裡做事：丟錯就整個還原。
    * `node:sqlite` 是同步的，所以只要整段 fn 沒有 await，就不會被別的請求插進來。

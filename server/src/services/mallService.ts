@@ -206,6 +206,7 @@ import { IpoService } from "../world/ipo";
 import { HoldingService } from "../world/holding";
 import type { CorpHost } from "../world/book";
 import { ReitService } from "../world/reit";
+import { BankruptcyService } from "../world/bankruptcy";
 import { BookService } from "../world/book";
 import { ResolutionService } from "../world/resolutions";
 import { renameGroup } from "../sim/ventures";
@@ -507,6 +508,7 @@ export class MallService {
   readonly ipo: IpoService;
   readonly holding: HoldingService;
   readonly reit: ReitService;
+  readonly bankruptcy: BankruptcyService;
   readonly book: BookService;
   readonly resolutions: ResolutionService;
   readonly tob: TobService;
@@ -768,6 +770,18 @@ export class MallService {
       listing: (id) => this.listingOf(id),
       equityBlocker: (uid) => this.equityBlockerOf(uid),
       outstanding: (id) => this.outstanding(id),
+    });
+    this.bankruptcy = new BankruptcyService(repo, now, {
+      peek: (id) => this.sync(id),
+      mutate: (id, fn) => this.mutate(id, fn),
+      mallName: (id) => this.mallNameOf(id),
+      controllerOf: (id) => this.controllerOf(id),
+      assertAuthority: (id, uid, what) => this.assertAuthority(id, uid, what),
+      log: (id, actor, text) => this.logActivity(id, actor, text),
+      afterReopen: (id) => {
+        this.announceMembers(id);
+        this.refreshDirectory(id, this.load(id), this.now(), true);
+      },
     });
     this.reit = new ReitService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
@@ -1490,7 +1504,7 @@ export class MallService {
       return { dissolved: true };
     }
     // 退出要結清：股份先賣給其他股東或請商場回購，不能帶著股份走（被請出的才會留著股份）
-    if (this.repo.sharesOf(mallId, userId) > 0) throw new ServiceError(409, "離開前要先處理你的股份：賣給其他股東，或請商場回購");
+    if (this.repo.sharesOf(mallId, userId) > 0 && this.sync(mallId).insolvency?.stage !== "closed") throw new ServiceError(409, "離開前要先處理你的股份：賣給其他股東，或請商場回購");
     const before = this.controllerOf(mallId);
     this.repo.dropPendingOf(mallId, userId);
     this.repo.removeMember(mallId, userId, this.now());
@@ -1984,6 +1998,7 @@ export class MallService {
   transferShares(mallId: number, fromId: number, toId: number, shares: number): HoldingsView {
     this.assertNotHqEquity(mallId);
     this.assertEquityMall(mallId);
+    this.assertEquityOpen(mallId);
     MallService.wholeShares(shares);
     if (fromId === toId) throw new ServiceError(400, "不能轉給自己");
     const held = this.repo.sharesOf(mallId, fromId);
@@ -2092,6 +2107,7 @@ export class MallService {
   offerShares(mallId: number, fromId: number, toId: number, shares: number): ShareOfferView[] {
     this.assertNotHqEquity(mallId);
     this.assertEquityMall(mallId);
+    this.assertEquityOpen(mallId);
     MallService.wholeShares(shares);
     if (fromId === toId) throw new ServiceError(400, "不能賣給自己");
     if (this.repo.sharesOf(mallId, fromId) < shares) throw new ServiceError(400, `你只有 ${this.repo.sharesOf(mallId, fromId).toLocaleString()} 股`);
@@ -2127,6 +2143,7 @@ export class MallService {
       throw new ServiceError(404, "這份出價不存在或已經過期");
     }
     if (o.from_id !== userId && o.to_id !== userId) throw new ServiceError(403, "這不是你的出價");
+    if (accept) this.assertEquityOpen(o.mall_id);
     if (!accept) {
       this.repo.deleteOffer(offerId);
       return { mallId: o.mall_id };
@@ -2169,6 +2186,7 @@ export class MallService {
   buybackShares(mallId: number, userId: number, shares: number): HoldingsView {
     this.assertNotHqEquity(mallId);
     this.assertEquityMall(mallId);
+    this.assertEquityOpen(mallId);
     MallService.wholeShares(shares);
     const held = this.repo.sharesOf(mallId, userId);
     if (held < shares) throw new ServiceError(400, held > 0 ? `你只有 ${held.toLocaleString()} 股` : "你沒有這座商場的股份");
@@ -2194,6 +2212,7 @@ export class MallService {
       s.funds -= price;
     });
     this.repo.addCash(userId, price, this.ledger("buyback", `${this.mallNameOf(mallId)} ${shares.toLocaleString()} 股`));
+    this.repo.recordPayout(mallId, userId, "buyback", price, this.now()); // 否認權：破產前 28 遊戲日內的撤資可追回
     this.repo.setShares(mallId, userId, held - shares);
     this.repo.basisReduce(mallId, userId, shares);
     this.repo.setLastWithdraw(mallId, userId, this.now());
@@ -2205,6 +2224,13 @@ export class MallService {
     return this.holdings(mallId);
   }
 
+  /** 破產程序與重整期間：股利、撤資、股份轉讓與出價全部暫停（保全；不讓人在倒閉前把錢抽走） */
+  private assertEquityOpen(mallId: number): void {
+    const s = this.sync(mallId);
+    if (s.insolvency) throw new ServiceError(409, "破產程序進行中（預告、再生、清算或歇業），股利、撤資、股份轉讓與出價暫停");
+    if (s.finance?.restructure) throw new ServiceError(409, "重整期間不能發股利、撤資或轉讓股份，還清貸款後才解除");
+  }
+
   /** 可分配給股東的現金：商場現金加集團庫（分配制集團）；事業自己的現金不算 */
   private dividendPoolOf(s: MallState): number {
     return Math.max(0, Math.floor(s.funds)) + (s.group && s.group.treasury !== undefined ? Math.max(0, Math.floor(s.group.treasury)) : 0);
@@ -2214,6 +2240,7 @@ export class MallService {
   declareDividend(mallId: number, userId: number, amount: number, byVote = false): { view: HoldingsView; paid: number; tax: number } {
     this.assertNotHqEquity(mallId);
     this.assertEquityMall(mallId);
+    this.assertEquityOpen(mallId);
     if (!byVote) this.assertAuthority(mallId, userId, "宣布發股利"); // 股東會決議通過的股利由提案人名義發，不需要管事的權限（上限與冷卻照舊）
     if (typeof amount !== "number" || !Number.isInteger(amount) || amount < DIVIDEND_MIN) throw new ServiceError(400, `股利一次至少 ${DIVIDEND_MIN.toLocaleString()}（整數）`);
     this.assertCanInteract(mallId);
@@ -2252,7 +2279,10 @@ export class MallService {
     }
     for (const g of groupLines) this.addGroupTreasury(g.groupId, g.gross);
     const mallName = this.mallNameOf(mallId);
-    for (const l of split.lines) this.repo.addCash(l.userId, l.net, this.ledger("dividend", `${mallName}（稅前 ${l.gross.toLocaleString()}，扣稅 ${l.tax.toLocaleString()}）`));
+    for (const l of split.lines) {
+      this.repo.addCash(l.userId, l.net, this.ledger("dividend", `${mallName}（稅前 ${l.gross.toLocaleString()}，扣稅 ${l.tax.toLocaleString()}）`));
+      this.repo.recordPayout(mallId, l.userId, "dividend", l.net, this.now()); // 否認權
+    }
     this.repo.setLastDividendAt(mallId, this.now());
     const name = this.repo.userById(userId)?.display_name ?? "管理者";
     this.logActivity(mallId, name, `${name} 宣布發放股利 ${paidAll.toLocaleString()}（個人股東共扣所得稅 ${split.tax.toLocaleString()}${corpLines.length > 0 ? `；另有 ${corpLines.length} 家公司股東` : ""}）`);
@@ -2464,7 +2494,7 @@ export class MallService {
       return false;
     }
     const no = this.repo.mallsFounded(userId) + 1;
-    const fee = foundingFee(no);
+    const fee = Math.round(foundingFee(no) * this.bankruptcy.foundingMult(userId)); // 破產紀錄期內開辦費 +25%
     const cash = this.repo.walletOf(userId);
     if (cash < fee) throw new ServiceError(402, `你已經用過免費的起始資金了；再開一座商場要自己出資 ${fee.toLocaleString()}（從個人錢包），你目前有 ${cash.toLocaleString()}`);
     const levy = fee - FOUNDING_COST;
@@ -3512,6 +3542,7 @@ export class MallService {
       this.book.tick();
       this.resolutions.tick();
       this.reit.tick();
+      this.bankruptcy.tick();
       this.tob.tick();
       this.npcActor.tick();
     } catch (e) {

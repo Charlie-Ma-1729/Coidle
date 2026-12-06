@@ -86,6 +86,8 @@ export interface Insolvency {
   reitOwed?: number;
   /** 歇業中：可以重開的 tick */
   reopenAt?: number;
+  /** 伺服器已作廢股份、發完 REIT 配當 */
+  voided?: boolean;
 }
 
 /** 追蹤支付不能的計數器（每日更新；沒有麻煩時不存在） */

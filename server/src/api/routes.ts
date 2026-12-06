@@ -1159,6 +1159,24 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.logWorld(mallId, user.display_name, "贖回了全部 REIT，租約結束");
     return { reit: v };
   });
+  // ── 破產與重開（docs/bankruptcy.md）：程序本身走一般指令（fileRehab／fileBankruptcy／submitPlan／extendLoans），這裡是狀態、重開出資與重開
+  app.get("/api/malls/:id/bankruptcy", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    return { bankruptcy: service.bankruptcy.view(mallId, user.id) };
+  });
+  app.post("/api/malls/:id/bankruptcy/pledge", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    return { bankruptcy: service.bankruptcy.pledge(mallId, user.id, Number(b.amount), b.relief === true) };
+  });
+  app.post("/api/malls/:id/bankruptcy/unpledge", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    return { bankruptcy: service.bankruptcy.unpledge(mallId, user.id) };
+  });
+  app.post("/api/malls/:id/bankruptcy/reopen", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    return { bankruptcy: service.bankruptcy.reopen(mallId, user.id) };
+  });
   // ── 玩家商場二級市場（限價簿）
   app.get("/api/book", async (req) => {
     const user = requireUser(req, repo, now());

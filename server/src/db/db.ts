@@ -922,6 +922,33 @@ export const MIGRATIONS: string[] = [
     WHERE name NOT IN ('', '?') AND id NOT IN (SELECT id FROM malls)
     ORDER BY row DESC;
   `,
+  // 破產（docs/bankruptcy.md）：股利與撤資的付款紀錄（否認權追回用）、重開出資（託管）、使用者層的破產紀錄、再起金是否用過
+  `
+  CREATE TABLE mall_payouts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mall_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    clawed INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX idx_payouts_mall ON mall_payouts(mall_id, at);
+  CREATE TABLE reopen_pledges (
+    mall_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    relief INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (mall_id, user_id)
+  );
+  CREATE TABLE user_bankruptcies (
+    user_id INTEGER PRIMARY KEY,
+    count INTEGER NOT NULL DEFAULT 0,
+    until_ms INTEGER NOT NULL DEFAULT 0,
+    last_ms INTEGER NOT NULL DEFAULT 0
+  );
+  ALTER TABLE users ADD COLUMN relief_used INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDb(path: string): Db {
