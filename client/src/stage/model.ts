@@ -79,6 +79,8 @@ export interface StageFloor {
   description?: string;
   /** 尚未解鎖時，需要的商場等級；已解鎖為 null */
   lockedLevel?: number | null;
+  /** 破產程序（預告／再生／清算／歇業）：平面圖貼封條、顯示管財人與歇業告示（docs/bankruptcy.md） */
+  notice?: "warn" | "rehab" | "bankrupt" | "closed";
   /** 可擴建時的資訊；已達上限或未解鎖為 null */
   expand?: ExpandState | null;
 }
@@ -159,6 +161,8 @@ export function isShopActive(s: StageShop | null | undefined): s is StageShop {
 export function lotSignature(floor: StageFloor): string {
   return (
     (floor.lockedLevel ?? "") +
+    "|" +
+    (floor.notice ?? "") +
     "|" +
     floor.lots.map((l) => `${l.slot}:${l.legacy ? `${l.legacy.color}/${l.legacy.level}/${l.legacy.days}/${l.legacy.fromLease}` : ""}:${l.shop?.state ?? "-"}:${l.shop?.archetype ?? ""}:${l.shop?.color ?? ""}:${Math.round((l.shop?.progress ?? 0) * 20)}`).join("|")
   );

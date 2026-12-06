@@ -339,6 +339,45 @@ export const recordTicks = (count: number): number => BANKRUPTCY.recordDays * TI
 
 export const insolvencyBlocksCommands = (s: Pick<MallState, "insolvency">): boolean => s.insolvency?.stage === "bankrupt" || s.insolvency?.stage === "closed";
 
+// ───────── 給畫面的視圖（GET /api/malls/:id/bankruptcy） ─────────
+
+export interface PledgeView {
+  userId: number;
+  name: string;
+  amount: number;
+  relief: boolean;
+}
+
+export interface BankruptcyView {
+  mallId: number;
+  stage: "none" | InsolvencyStage;
+  /** 目前的資產（清算價值）、負債與判定 */
+  assets: number;
+  liabilities: number;
+  insolvent: boolean;
+  unable: string | null;
+  /** 清算預估：一般債權可拿回幾成 */
+  liqRate: number;
+  claims: Claim[];
+  result?: BankruptcyResult;
+  record: { count: number; untilTick: number; kind: string } | null;
+  generation: number;
+  /** 歇業中：重開條件 */
+  reopen?: {
+    cooldownLeftDays: number;
+    perMin: number;
+    perMax: number;
+    totalMin: number;
+    pledges: PledgeView[];
+    total: number;
+    reliefAvailable: boolean;
+    mine?: { amount: number; relief: boolean };
+    ready: boolean;
+  };
+  /** 這位玩家自己的破產紀錄（使用者層） */
+  userRecord?: { count: number; untilMs: number };
+}
+
 export const STAGE_LABEL: Record<InsolvencyStage, string> = { warn: "破產預告", rehab: "民事再生", bankrupt: "破產清算", closed: "歇業" };
 
 /** 還有多少債務、資產（給畫面用的小摘要） */

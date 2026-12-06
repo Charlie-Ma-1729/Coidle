@@ -130,6 +130,9 @@ export class StageScene {
   private agentSprites = new Map<number, Sprite>();
   private staffSprites: { s: Sprite; baseY: number; phase: number }[] = [];
   private markerSprites: { s: Sprite; baseY: number; phase: number }[] = [];
+  /** 破產程序的封條與告示（閃動）、清算期間來回載貨的管財人卡車 */
+  private noticeGfx: { g: Container; phase: number }[] = [];
+  private truck: { g: Container; x0: number; x1: number; y: number } | null = null;
   private labelTexts: { t: Text; wx: number; wy: number }[] = [];
   private selected: number | null = null;
   private slotsKey = "";
@@ -554,6 +557,8 @@ export class StageScene {
     this.agentSprites.clear();
     this.umbrellaSprites.clear();
     this.spritePool = [];
+    this.noticeGfx = [];
+    this.truck = null;
     this.fx.setWeather(this.weather.kind);
     this.fx.build(plan, !!this.floor.outdoor, !!this.floor.ground, this.floor.zoneId === "b1");
     this.syncShops();
@@ -614,10 +619,83 @@ export class StageScene {
         this.overlayLayer.addChild(dim);
       }
     }
+    this.buildNotice(plan);
     this.buildDynamic();
     this.updateSelect();
     // 精靈剛被清空：馬上依目前人潮補回，不要等下一幀（切樓層、施工進度更新時才不會閃）
     if (this.crowd) this.syncAgents(this.crowd.agents);
+  }
+
+  /** 破產程序的畫面：預告＝紅框閃爍、再生＝藍色框、清算＝黃黑封條＋管財人卡車來回載貨、歇業＝整層壓暗＋鐵門 */
+  private buildNotice(plan: FloorPlan): void {
+    const notice = this.floor?.notice;
+    if (!notice) return;
+    for (const room of plan.rooms) {
+      if (room.dead) continue;
+      const shop = this.shops.get(room.slot) ?? null;
+      const ox = room.x * TILE;
+      const oy = room.y * TILE;
+      const rw = ROOM_PX_W * (room.units ?? 1);
+      const hasShop = !!shop && shop.state !== "empty" && shop.state !== "building";
+      if (notice === "closed") {
+        const dim = new Graphics();
+        dim.rect(ox, oy, rw, ROOM_PX_H).fill({ color: 0x05060f, alpha: 0.62 });
+        // 鐵捲門：橫向細線
+        for (let y = oy + 6; y < oy + ROOM_PX_H - 4; y += 7) dim.rect(ox + 3, y, rw - 6, 2).fill({ color: 0x3a3f58, alpha: 0.55 });
+        this.overlayLayer.addChild(dim);
+        continue;
+      }
+      if (!hasShop) {
+        if (notice === "bankrupt") {
+          const dim = new Graphics();
+          dim.rect(ox, oy, rw, ROOM_PX_H).fill({ color: 0x14080c, alpha: 0.4 });
+          this.overlayLayer.addChild(dim);
+        }
+        continue;
+      }
+      const g = new Container();
+      g.position.set(ox + rw / 2, oy + ROOM_PX_H / 2);
+      if (notice === "bankrupt") {
+        // 黃黑封條斜貼在店面中央
+        const band = new Graphics();
+        const w = rw * 0.96;
+        band.rect(-w / 2, -8, w, 16).fill(0xf2c31b);
+        for (let x = -w / 2; x < w / 2; x += 16) band.poly([x, -8, x + 8, -8, x + 2, 8, x - 6, 8].map((v, i) => (i % 2 === 0 ? Math.min(Math.max(v, -w / 2), w / 2) : v))).fill(0x1b1b1b);
+        band.rect(-w / 2, -8, w, 16).stroke({ color: 0x1b1b1b, width: 1 });
+        g.addChild(band);
+        g.rotation = room.slot % 2 === 0 ? -0.16 : 0.16;
+        const dim = new Graphics();
+        dim.rect(ox, oy, rw, ROOM_PX_H).fill({ color: 0x120608, alpha: 0.3 });
+        this.overlayLayer.addChild(dim);
+      } else {
+        const frame = new Graphics();
+        const color = notice === "warn" ? 0xff5a5a : 0x5aa8ff;
+        frame.rect(-rw / 2 + 2, -ROOM_PX_H / 2 + 2, rw - 4, ROOM_PX_H - 4).stroke({ color, width: 3 });
+        g.addChild(frame);
+      }
+      this.overlayLayer.addChild(g);
+      this.noticeGfx.push({ g, phase: room.slot * 0.9 });
+    }
+    // 清算：管財人的卡車沿著第一排店面前來回載貨
+    if (notice === "bankrupt" && plan.rooms.length > 0) {
+      const live = plan.rooms.filter((r) => !r.dead);
+      const x0 = Math.min(...live.map((r) => r.x * TILE));
+      const x1 = Math.max(...live.map((r) => r.x * TILE + ROOM_PX_W * (r.units ?? 1)));
+      const row = live[0]!;
+      const y = row.y * TILE + ROOM_PX_H - 4;
+      const t = new Container();
+      const body = new Graphics();
+      body.roundRect(0, -22, 34, 22, 2).fill(0xe8e2cf).stroke({ color: 0x2a2630, width: 1 });
+      body.roundRect(34, -16, 14, 16, 2).fill(0x4f8fe3).stroke({ color: 0x2a2630, width: 1 });
+      body.circle(10, 1, 4).fill(0x1b1b1b);
+      body.circle(40, 1, 4).fill(0x1b1b1b);
+      for (let i = 0; i < 3; i++) body.rect(4 + i * 9, -18, 7, 8).fill(0xc9a46a).stroke({ color: 0x6b4a22, width: 1 });
+      t.addChild(body);
+      t.position.set(x0, y);
+      t.zIndex = y + 8;
+      this.peopleLayer.addChild(t);
+      this.truck = { g: t, x0, x1: x1 - 48, y };
+    }
   }
 
   private syncShops(): void {
@@ -697,7 +775,8 @@ export class StageScene {
       if (room.dead) continue;
       if (!shop || shop.state === "empty") {
         const lv = this.floor?.lockedLevel;
-        if (lv != null) mk(`Lv.${lv} 解鎖`, cx, ry + 64, { size: 12, fill: 0x8a90b8 });
+        if (this.floor?.notice === "closed") mk("歇業中", cx, ry + 62, { size: 14, fill: 0xff8a8a });
+        else if (lv != null) mk(`Lv.${lv} 解鎖`, cx, ry + 64, { size: 12, fill: 0x8a90b8 });
         else if (this.floor?.lots.find((l) => l.slot === room.slot)?.legacy) {
           const old = this.floor.lots.find((l) => l.slot === room.slot)!.legacy!;
           mk(`#${room.slot + 1} ${old.fromLease ? "★招商解約可接手" : "舊裝潢"}`, cx, ry + 49, { size: 12, fill: old.fromLease ? 0xffc83d : 0xc4d0ff });
@@ -714,6 +793,10 @@ export class StageScene {
         mk(`施工中 ${Math.round((shop.progress ?? 0) * 100)}%`, cx, ry + 52, { size: 12, fill: 0xffc857 });
       } else {
         mk(shop.name, cx, ry + 11, { size: 12, ...(shop.chain ? { fill: CHAIN_SIGN } : {}) });
+        const nt = this.floor?.notice;
+        if (nt === "bankrupt") mk("差押え", cx, ry + 38, { size: 13, fill: 0xff6a6a });
+        else if (nt === "rehab") mk("再生手続中", cx, ry + 38, { size: 12, fill: 0x7ab8ff });
+        else if (nt === "warn") mk("破產預告", cx, ry + 38, { size: 12, fill: 0xff9a9a });
         if (shop.state === "closed") mk("暫停營業", cx, ry + 62, { size: 13, fill: 0xff8a8a });
       }
     }
@@ -850,6 +933,16 @@ export class StageScene {
 
     for (const s of this.staffSprites) s.s.y = s.baseY + (Math.sin(this.animTime * 2 + s.phase) > 0.6 ? -1 : 0);
     for (const m of this.markerSprites) m.s.y = m.baseY + Math.round(Math.sin(this.time * 4 + m.phase) * 1.5);
+    for (const n of this.noticeGfx) n.g.alpha = 0.7 + 0.3 * Math.sin(this.time * 3 + n.phase);
+    if (this.truck) {
+      const t = this.truck;
+      const span = Math.max(1, t.x1 - t.x0);
+      const p = (this.animTime * 22) % (span * 2); // 來回
+      const x = p < span ? p : span * 2 - p;
+      t.g.x = t.x0 + x;
+      t.g.scale.x = p < span ? 1 : -1;
+      if (p >= span) t.g.x += 48;
+    }
     if (this.selectSprite.visible) this.selectSprite.alpha = 0.55 + 0.35 * Math.sin(this.time * 5);
     if (Math.floor(this.time * 2) !== Math.floor((this.time - dt) * 2)) this.updateNight();
   }

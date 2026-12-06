@@ -5,7 +5,7 @@
 //   ③ 重開：成員出資（錢包託管，或一次性的「再起金」）→ 重發股份 → 商場回到第 N+1 期
 // 資金守恆：追回款＝錢包 → 財團（商場現金）；REIT 配當＝商場財團 → 持有人錢包（模擬端已把這筆從商場現金扣掉）；重開出資＝錢包 → 新商場現金；
 // 再起金是唯一的新增來源（每帳號終生一次、只能用來重開出資）。
-import { BANKRUPTCY, INITIAL_SHARES, TICKS_PER_DAY, assess, claimsOf, liquidationRate, type BankruptcyResult, type Claim, type MallState } from "@coidle/shared";
+import { BANKRUPTCY, INITIAL_SHARES, TICKS_PER_DAY, assess, claimsOf, liquidationRate, type BankruptcyView, type MallState } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 import { reopenState } from "../sim/bankruptcy";
@@ -26,43 +26,6 @@ export const DAY_MS = 4 * 3_600_000;
 const LOOKBACK_MS = BANKRUPTCY.lookbackDays * DAY_MS;
 
 const led = (now: number, kind: "clawback" | "reopen_pledge" | "reopen_refund" | "bankrupt_payout" | "reit_redeem", note: string) => ({ kind, note, at: now });
-
-export interface PledgeView {
-  userId: number;
-  name: string;
-  amount: number;
-  relief: boolean;
-}
-
-export interface BankruptcyView {
-  mallId: number;
-  stage: "none" | "warn" | "rehab" | "bankrupt" | "closed";
-  /** 目前的資產（清算價值）、負債與判定 */
-  assets: number;
-  liabilities: number;
-  insolvent: boolean;
-  unable: string | null;
-  /** 清算預估：一般債權可拿回幾成 */
-  liqRate: number;
-  claims: Claim[];
-  result?: BankruptcyResult;
-  record: { count: number; untilTick: number; kind: string } | null;
-  generation: number;
-  /** 歇業中：重開條件 */
-  reopen?: {
-    cooldownLeftDays: number;
-    perMin: number;
-    perMax: number;
-    totalMin: number;
-    pledges: PledgeView[];
-    total: number;
-    reliefAvailable: boolean;
-    mine?: { amount: number; relief: boolean };
-    ready: boolean;
-  };
-  /** 這位玩家自己的破產紀錄（使用者層） */
-  userRecord?: { count: number; untilMs: number };
-}
 
 export class BankruptcyService {
   constructor(

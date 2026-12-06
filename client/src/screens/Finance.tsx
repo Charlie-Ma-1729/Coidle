@@ -23,6 +23,7 @@ import { confirmThen } from "../components/ConfirmHost";
 import { Btn, Card, Chip, Empty, Field } from "../components/ui";
 import { gameDeadline, money, num } from "../format";
 import { mallId, run, state, toast } from "../store";
+import { BankruptcyCard } from "./Bankruptcy";
 
 const GRADE_TONE = { A: "green", B: "green", C: "cyan", D: "amber", E: "red" } as const;
 const CLIMATE_TONE = { loose: "green", normal: "dim", tight: "amber" } as const;
@@ -310,6 +311,7 @@ export function Finance() {
 
   return (
     <>
+      <BankruptcyCard />
       <Card title="🏦 融資與保險">
         <div class="stack">
           <p class="small dim">

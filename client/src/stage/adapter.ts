@@ -160,6 +160,7 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
       outdoor: z.id === OUTDOOR_ZONE,
       links: FLOOR_LINKS[z.id] ?? [],
       lockedLevel: unlocked ? null : z.unlockLevel,
+      ...(s.insolvency ? { notice: s.insolvency.stage } : {}),
       expand: info && info.n < info.max ? { n: info.n, max: info.max, cost: info.cost, canBuy: info.canBuy, reason: info.reason } : null,
     };
   });

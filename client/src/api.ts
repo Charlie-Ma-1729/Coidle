@@ -37,6 +37,7 @@ import type {
   LedgerEntry,
   CorporateView,
   FinanceView,
+  BankruptcyView,
   MarketHistory,
   MarketNewsItem,
   MarketOrderView,
@@ -275,6 +276,11 @@ export const api = {
   command: (id: number, command: Command) => request<PublicMallState>("POST", `/api/malls/${id}/commands`, { command }),
   /** 融資與保險頁：各金融機構的授信氣候與每個產品的預審 */
   finance: (id: number) => request<FinanceView>("GET", `/api/malls/${id}/finance`),
+  /** 破產與重開（docs/bankruptcy.md） */
+  bankruptcy: (id: number) => request<{ bankruptcy: BankruptcyView }>("GET", `/api/malls/${id}/bankruptcy`),
+  bankruptcyPledge: (id: number, amount: number, relief: boolean) => request<{ bankruptcy: BankruptcyView }>("POST", `/api/malls/${id}/bankruptcy/pledge`, { amount, relief }),
+  bankruptcyUnpledge: (id: number) => request<{ bankruptcy: BankruptcyView }>("POST", `/api/malls/${id}/bankruptcy/unpledge`, {}),
+  bankruptcyReopen: (id: number) => request<{ bankruptcy: BankruptcyView }>("POST", `/api/malls/${id}/bankruptcy/reopen`, {}),
   clock: (id: number, patch: ClockPatch) => request<PublicMallState>("POST", `/api/malls/${id}/clock`, patch),
   setRole: (id: number, role: RoleId) => request<{ members: MemberInfo[] }>("POST", `/api/malls/${id}/role`, { role }),
   updateProfile: (displayName: string) => request<{ ok: true; displayName: string }>("POST", "/api/me/profile", { displayName }),
