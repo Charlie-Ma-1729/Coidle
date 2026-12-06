@@ -15,7 +15,7 @@ export const TECH = {
   openCost: 8_000_000,
   minLevel: 5,
   /** 資產單價基準（registerSpec 會 ×scale；server 這邊用 spec 上已放大的值） */
-  assetCost: { fc: 10_000_000, locker: 3_000_000, hub: 6_000_000, tower: 7_000_000, wifi: 3_000_000, buy: 9_000_000 } as Record<TechAssetId, number>,
+  assetCost: { fc: 15_000_000, locker: 1_500_000, hub: 6_000_000, tower: 7_000_000, wifi: 1_500_000, buy: 9_000_000 } as Record<TechAssetId, number>,
   /** 事業本體固定費、每座物流中心、每座取貨櫃站、每座支付營運中心（每日） */
   fixedDay: vScale(30_000),
   fcDay: vScale(25_000),

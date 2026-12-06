@@ -15,7 +15,7 @@ export const FOOD = {
   openCost: 9_000_000,
   minLevel: 5,
   /** 資產單價基準（registerSpec 會 ×scale）；外食分店實際單價再乘站分級 */
-  assetCost: { plant: 12_000_000, shelf: 4_000_000, outlet: 10_000_000, lab: 3_000_000 } as Record<FoodAssetId, number>,
+  assetCost: { plant: 18_000_000, shelf: 2_000_000, outlet: 10_000_000, lab: 3_000_000 } as Record<FoodAssetId, number>,
   /** 外食分店上限（每個集團 12 家、每站最多 1 家） */
   outletCap: 12,
   outletTierCost: { xl: 1.5, l: 1.2, m: 1, s: 0.8 } as Record<Station["tier"], number>,

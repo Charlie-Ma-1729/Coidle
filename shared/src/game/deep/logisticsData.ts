@@ -119,7 +119,7 @@ export interface VehicleDef {
 }
 export const VEHICLES: VehicleDef[] = [
   { id: "van", name: "軽バン（黒ナンバー）", icon: "🚐", price: vScale(1_200_000), slots: 4, classes: ["S", "M"], cargo: ["parcel", "fragile", "timed"], labor: vScale(9000), fixed: vScale(2500), fuel: vScale(900), permit: 1, bulk: 2.0, hint: "小件宅配主力；便宜但只跑短中程" },
-  { id: "ebike", name: "電動三輪宅配車", icon: "🛺", price: vScale(350_000), slots: 6, classes: ["S"], cargo: ["parcel"], labor: vScale(7000), fixed: vScale(500), fuel: vScale(150), permit: 1, bulk: 3.0, hint: "市區宅配；幾乎不燒油，只能跑市內短線" },
+  { id: "ebike", name: "電動三輪宅配車", icon: "🛺", price: vScale(175_000), slots: 6, classes: ["S"], cargo: ["parcel"], labor: vScale(7000), fixed: vScale(500), fuel: vScale(150), permit: 1, bulk: 3.0, hint: "市區宅配；幾乎不燒油，只能跑市內短線" },
   { id: "t2", name: "2t 箱型車", icon: "🚛", price: vScale(1_800_000), slots: 3.5, classes: ["S", "M"], cargo: ["parcel", "fragile", "timed"], labor: vScale(11_000), fixed: vScale(3500), fuel: vScale(1300), permit: 2, bulk: 1.3, hint: "中型車，短中程百搭" },
   { id: "trucks", name: "4t 貨車", icon: "🚚", price: vScale(2_400_000), slots: 3, classes: ["S", "M", "L"], cargo: ["fragile", "timed", "heavy"], labor: vScale(12_000), fixed: vScale(5000), fuel: vScale(1700), permit: 2, bulk: 1, hint: "（舊版的「貨車」）什麼都能跑一點的主力" },
   { id: "reefer", name: "冷凍冷藏車", icon: "🧊", price: vScale(3_600_000), slots: 3, classes: ["S", "M", "L"], cargo: ["cold", "frozen", "fragile", "timed", "heavy"], labor: vScale(12_500), fixed: vScale(7500), fuel: vScale(2000), permit: 3, bulk: 1, hint: "生鮮、冷凍、藥品的必備車；閒置時燒錢" },
@@ -167,7 +167,7 @@ export const WAREHOUSES: WarehouseDef[] = [
   { id: "wh_frozen", name: "冷凍倉庫", icon: "❄️", price: vScale(11_000_000), pallets: 100, rent: vScale(780), daily: vScale(62_000), permit: 3, demand: 90, hint: "電費重；租金高但需求少" },
   { id: "wh_hazmat", name: "危險品倉庫", icon: "☢️", price: vScale(6_000_000), pallets: 60, rent: vScale(900), daily: vScale(30_000), permit: 3, demand: 40, hint: "租金高；消防稽查事件率加倍" },
   { id: "wh_xdock", name: "越庫中心", icon: "🔀", price: vScale(8_000_000), pallets: 0, rent: vScale(0), daily: vScale(22_000), permit: 2, demand: 0, special: "xdock", hint: "不出租；車隊成交上限 +6%（回程空車減少）" },
-  { id: "wh_sort", name: "宅配分揀中心", icon: "📦", price: vScale(14_000_000), pallets: 0, rent: vScale(0), daily: vScale(40_000), permit: 4, demand: 0, special: "sort", hint: "不出租；宅配線產能 ×1.15、準點 +2 點（許可 P4）" },
+  { id: "wh_sort", name: "宅配分揀中心", icon: "📦", price: vScale(21_000_000), pallets: 0, rent: vScale(0), daily: vScale(40_000), permit: 4, demand: 0, special: "sort", hint: "不出租；宅配線產能 ×1.15、準點 +2 點（許可 P4）" },
 ];
 export const WAREHOUSE_BY_ID: Record<string, WarehouseDef> = Object.fromEntries(WAREHOUSES.map((w) => [w.id, w]));
 export const WAREHOUSE_REFUND = 0.3;

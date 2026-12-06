@@ -25,7 +25,7 @@ export const ESTATE = {
   /** 建物：造價、工期（遊戲日）、戶數（商辦＝樓層）、每戶每日租金、基礎入居率 */
   buildings: {
     housing: { name: "住宅大樓", cost: vScale(25_000_000), days: 40, units: 40, unitRent: vScale(2_000), baseOcc: 0.9 },
-    office: { name: "商辦大樓", cost: vScale(35_000_000), days: 55, units: 14, unitRent: vScale(7_200), baseOcc: 0.86 },
+    office: { name: "商辦大樓", cost: vScale(52_500_000), days: 55, units: 14, unitRent: vScale(7_200), baseOcc: 0.86 },
   } as Record<EstateBuilding, { name: string; cost: number; days: number; units: number; unitRent: number; baseOcc: number }>,
   /** 租金倍率的上限（超過客人直接嫌貴）；漲到 1 以上入居率快速下滑 */
   rentCap: 1.2,
@@ -334,7 +334,7 @@ export const ESTATE_SPEC: VentureSpec = {
   assets: [
     { id: "lots", name: "土地", icon: "🟫", unit: "塊", cost: 10_000_000, refund: 0.9, max: lotsMax, hint: `駅前 ¥${vScale(16)}M／住宅街 ¥${vScale(10)}M／郊外 ¥${vScale(6)}M（基準價，依縣調整：東京約 ×1.9、郊縣 ×0.6）；賣地依該縣地價指數，持有要繳稅` },
     { id: "housing", name: "住宅大樓", icon: "🏢", unit: "棟", cost: 25_000_000, refund: 0.6, max: lotsMax, hint: "工期 40 遊戲日；40 戶，春天最搶手" },
-    { id: "offices", name: "商辦大樓", icon: "🏬", unit: "棟", cost: 35_000_000, refund: 0.6, max: lotsMax, hint: "工期 55 遊戲日；14 層，駅前需求最強、郊外很難租" },
+    { id: "offices", name: "商辦大樓", icon: "🏬", unit: "棟", cost: 52_500_000, refund: 0.6, max: lotsMax, hint: "工期 55 遊戲日；14 層，駅前需求最強、郊外很難租" },
   ],
   prices: [{ id: "rent", label: "賃料倍率", hint: `租金越高入居率越低，×${ESTATE.rentCap} 以上沒有增益；入居率到 98% 就滿了` }],
   lines: [

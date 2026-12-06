@@ -56,7 +56,7 @@ describe("不動產：規則", () => {
   it("固定資產稅：地價＋建物造價（含施工中）× 年率 ÷ 360", () => {
     const vac: EstateLot = { id: "a", district: "town" };
     expect(lotTax(vac)).toBeCloseTo((vScale(10_000_000) * ESTATE.taxYear) / 360);
-    expect(lotTax({ ...vac, build: { kind: "office", start: 0, due: 9 } })).toBeCloseTo(((vScale(10_000_000) + vScale(35_000_000)) * ESTATE.taxYear) / 360);
+    expect(lotTax({ ...vac, build: { kind: "office", start: 0, due: 9 } })).toBeCloseTo(((vScale(10_000_000) + vScale(52_500_000)) * ESTATE.taxYear) / 360);
   });
 });
 

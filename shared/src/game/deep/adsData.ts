@@ -46,12 +46,12 @@ export interface AdsPlacement {
 
 export const PLACEMENTS: AdsPlacement[] = [
   { id: "screens", name: "天吊雙面屏", icon: "📺", cost: vScale(1_800_000), viewRate: 0.38, cpm: vScale(2900), noise: 0.5, opMult: 1, stage: 1, hint: "標準款（在上方的資產列買賣）" },
-  { id: "elevator", name: "電梯內屏", icon: "🛗", cost: vScale(900_000), viewRate: 0.18, cpm: vScale(4500), noise: 0.2, opMult: 0.6, stage: 1, hint: "受困式高注意、量少" },
+  { id: "elevator", name: "電梯內屏", icon: "🛗", cost: vScale(450_000), viewRate: 0.18, cpm: vScale(4500), noise: 0.2, opMult: 0.6, stage: 1, hint: "受困式高注意、量少" },
   { id: "foodcourt", name: "美食街桌面屏", icon: "🍜", cost: vScale(1_400_000), viewRate: 0.3, cpm: vScale(3200), noise: 0.4, opMult: 0.8, stage: 1, hint: "餐飲導客轉換高" },
   { id: "escalator", name: "電扶梯側板屏", icon: "🪜", cost: vScale(2_200_000), viewRate: 0.45, cpm: vScale(2800), noise: 0.6, opMult: 1.1, stage: 2, hint: "通勤與家庭" },
   { id: "parking", name: "停車場入口屏", icon: "🅿️", cost: vScale(1_600_000), viewRate: 0.22, cpm: vScale(2600), noise: 0.3, opMult: 0.8, stage: 2, outdoor: true, hint: "開車的家庭與在地客" },
   { id: "directory", name: "樓層導覽牌", icon: "🧭", cost: vScale(1_000_000), viewRate: 0.35, cpm: vScale(3000), noise: 0.3, opMult: 0.7, stage: 2, hint: "租戶友善" },
-  { id: "restroom", name: "洗手間鏡面屏", icon: "🪞", cost: vScale(700_000), viewRate: 0.2, cpm: vScale(4000), noise: 0.1, opMult: 0.6, stage: 3, hint: "高注意；酒類與金融不想上" },
+  { id: "restroom", name: "洗手間鏡面屏", icon: "🪞", cost: vScale(350_000), viewRate: 0.2, cpm: vScale(4000), noise: 0.1, opMult: 0.6, stage: 3, hint: "高注意；酒類與金融不想上" },
   { id: "kiosk", name: "互動導覽機", icon: "🕹️", cost: vScale(2_400_000), viewRate: 0.12, cpm: vScale(5500), noise: 0.2, opMult: 0.9, stage: 3, hint: "要靠 QR／NFC 互動技術才划算（第三期）" },
   { id: "entrance", name: "入口大型 LED 牆", icon: "🏙️", cost: vScale(4_500_000), viewRate: 0.7, cpm: vScale(3400), noise: 1.5, opMult: 1.6, stage: 4, outdoor: true, hint: "形象向；落雨曝光較低" },
   { id: "atrium", name: "中庭巨幕", icon: "🎞️", cost: vScale(6_000_000), viewRate: 0.55, cpm: vScale(3800), noise: 2, opMult: 1.6, stage: 4, hint: "活動直播檔；陳情風險高" },
