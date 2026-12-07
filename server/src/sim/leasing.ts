@@ -531,7 +531,12 @@ export function leasingDaily(s: MallState): void {
     }
     // 快到期：先給一份續約洽談
     if (!t.next && t.endTick - s.tick <= RENEW_EARLY_DAYS * TICKS_PER_DAY && !L.renewals.some((r) => r.shopId === shop.id)) {
-      const rent = Math.max(1000, Math.round((t.rent * (1 + clamp((t.satisfaction - 55) / 300, -0.05, 0.1))) / 100) * 100);
+      let rent = Math.max(1000, Math.round((t.rent * (1 + clamp((t.satisfaction - 55) / 300, -0.05, 0.1))) / 100) * 100);
+      // 大店：舊版用 3 倍估租金（實測營收只有 1.3 倍上下），續約時租金不超過新行情（同知名度、同升級次數），只降不升
+      if (shop.span && shop.span > 1) {
+        const fair = marketRent(shop.category) * leaseSpanMult(shop.span, shop.category) * (1.15 - 0.35 * (t.fame / 100)) * (1 + TENANT_UPGRADE.rentUp) ** Math.max(0, shop.level - 1);
+        rent = Math.max(1000, Math.min(rent, Math.round(fair / 100) * 100));
+      }
       L.renewals.push({ uid: nextId(s, "rn"), shopId: shop.id, brand: t.brand, rent, termDays: 60, deadlineTick: Math.max(t.endTick, s.tick + RENEWAL_TTL) });
       logLease(s, `「${t.brand}」的租約快到期了，來談續約（每日租金 ${money(rent)}）。`);
     }

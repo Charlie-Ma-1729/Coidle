@@ -56,3 +56,17 @@ describe("upgrade price is one number everywhere", () => {
     expect(big).toBeGreaterThan(small);
   });
 });
+
+import { leaseSpanMult, SPAN2_REV } from "./lease";
+describe("big-shop tenants (span 2)", () => {
+  it("revenue multiplier is the measured ratio, far below the old capacity x draw = 3", () => {
+    for (const [c, r] of Object.entries(SPAN2_REV)) {
+      expect(leaseSpanMult(2, c), c).toBe(r);
+      expect(r, c).toBeGreaterThan(1);
+      expect(r, c).toBeLessThan(2);
+    }
+    expect(leaseSpanMult(undefined, "karaoke")).toBe(1);
+    expect(leaseSpanMult(1, "karaoke")).toBe(1);
+    expect(leaseSpanMult(2, "no_such_category")).toBeGreaterThan(1);
+  });
+});

@@ -1,5 +1,5 @@
 import { CATEGORY_BY_ID, TICKS_PER_DAY, freshnessUpkeepPerDay } from "./data";
-import { spanDraw, spanFactor, type Span } from "./floor";
+import type { Span } from "./floor";
 import type { CategoryGroup, MallState, Tenant } from "./types";
 
 // 出租招商：品牌洽談 → 簽約 → 租戶自己裝修與營運 → 每日收租金與營業額抽成。
@@ -42,9 +42,23 @@ export const INVITE_FEE_DAYS = 3;
 export const INVITE_DELAY = Math.round(1.5 * TICKS_PER_DAY);
 /** 主動邀來的品牌知名度打的折（想要好品牌要靠升級與口碑） */
 export const INVITE_FAME_MULT = 0.9;
-/** 大店租戶：容量與吸客力都放大，租金與滿意度的營收基準也跟著放大（span 缺＝1 格，倍率 1） */
+/**
+ * 2 格大店租戶的營收 ÷ 1 格租戶的營收（實測：`server/src/bots/spanrev` 的做法，商場 Lv.3、知名度 55、滿意度 90，
+ * 同一組業態 1 格與 2 格各跑 3 個種子取平均，再略往上取整）。
+ * 營收的瓶頸是客流不是容量，所以遠小於「容量 ×2 × 吸客力 ×1.5 ＝ 3」；舊版直接乘 3，KTV 大店租金負擔比 73–85%、租戶賺不到錢。
+ * 正式商場 16 的 KTV 實際日營收約 ¥170–310 萬，和實測（¥200–250 萬）一致。
+ * 沒列的業態用 SPAN2_REV_DEFAULT。改了租戶加成、需求或大店規則後要重量。
+ */
+export const SPAN2_REV: Record<string, number> = {
+  grocery: 1.25, kids_play: 1.65, arcade_vr: 1.3, karaoke: 1.3, claw: 1.25, electronics: 1.15, camera: 1.3, art_gallery: 1.35, gym: 1.4,
+};
+export const SPAN2_REV_DEFAULT = 1.3;
+
+/** 大店租戶的營收（與租金、滿意度營收基準）是 1 格的幾倍（span 缺＝1 格，倍率 1；4 格目前不開放，照 2 格倍率的平方估） */
 export function leaseSpanMult(span: Span | undefined, category: string): number {
-  return !span || span === 1 ? 1 : spanFactor(span) * spanDraw(span, category);
+  if (!span || span === 1) return 1;
+  const r2 = SPAN2_REV[category] ?? SPAN2_REV_DEFAULT;
+  return span === 2 ? r2 : r2 * r2;
 }
 export function inviteFee(category: string, span?: Span, level = PASSIVE_LEASE_LEVEL): number {
   const early = level < PASSIVE_LEASE_LEVEL ? EARLY_INVITE_FEE_MULT : 1;
