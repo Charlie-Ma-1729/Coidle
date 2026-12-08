@@ -7,7 +7,8 @@ import {
   CATEGORY_BY_ID,
   FACILITY_SYNERGY,
   SYNERGY,
-  activeSynergies,
+  synergyKinds,
+  stackFactor,
   facilityTargets,
   mealKinds,
   synergyIdsOf,
@@ -474,12 +475,13 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
   const pull = tenantTrafficMult(s.shops.flatMap((x) => (x.mode === "lease" && x.tenant && !x.tenant.own && x.tenant.startTick <= s.tick ? [{ fame: x.tenant.fame, satisfaction: x.tenant.satisfaction, span: x.span }] : [])));
 
   // 附帶效益（見 shared/synergy.ts）：來客加成、餐期用餐客、順路消費
-  const active = activeSynergies(s);
+  const active = synergyKinds(s); // 效益 → 由幾種不同業態提供（遞減疊加；效益種類越多，來客加成上限越高）
   const meals = SYNERGY.mealHours.includes(time.hour) ? mealKinds(s) : 0;
   const foodShops = meals > 0 ? open.filter((x) => CATEGORY_BY_ID[x.category]?.group === "food") : [];
   const strollShops = active.has("stroll") ? open.filter((x) => synergyIdsOf(x.category).includes("stroll")) : [];
 
   // 多出來的客人一律排在正常客人之後才進店：只吃剩下的空位，不會擠掉原本的客人
+  const strollStack = stackFactor(active.get("stroll") ?? 0);
   const extras: { p: PersonaDef; shops: Shop[]; key: string }[] = [];
 
   for (const p of PERSONAS) {
@@ -498,7 +500,7 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
       else if (hit && hit.mode === "direct" && hit.level > 1 && rng.chance((SHOP_LEVEL_DRAW[hit.level] ?? 1) - 1)) units += serveGroup(s, rng, p, open, hit);
       // 順路消費：逛零售、娛樂的客人再去歇腳的店
       const group = hit ? CATEGORY_BY_ID[hit.category]?.group : undefined;
-      if (strollShops.length && (group === "retail" || group === "entertainment") && rng.chance(SYNERGY.strollChance)) extras.push({ p, shops: strollShops, key: "stroll" });
+      if (strollShops.length && (group === "retail" || group === "entertainment") && rng.chance(SYNERGY.strollChance * strollStack)) extras.push({ p, shops: strollShops, key: "stroll" });
     }
     if (meals > 0) {
       const extra = rng.poisson(lambda * SYNERGY.mealPerKind * meals);
