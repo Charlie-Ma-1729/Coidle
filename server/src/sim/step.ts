@@ -91,6 +91,7 @@ import { dailyOverhead, dailyWages, taxDaily } from "./tax";
 import { techAutoInspection, techDaily, techTick } from "./tech";
 import { syncWorkshop, workshopDaily, workshopTick, unlistDish } from "./workshop";
 import { rngForTick, type Rng } from "./rng";
+import { logFlow, tracked } from "./flow";
 import { categoryNoise, effectStrength, personaNoise } from "./dayNoise";
 import {
   addLog,
@@ -145,20 +146,20 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
   if (s.today.day !== time.day) rollover(s, time);
 
   completeBuilds(s);
-  stepFacilities(s);
+  tracked(s, "設施營運", () => stepFacilities(s));
   receiveDeliveries(s);
   expireModifiers(s);
   endPromos(s);
   startDuePromos(s);
-  suppliersTick(s);
-  resolveDeadlines(s, rng);
-  resolveInboxDeadlines(s);
-  resolveLegalDeadlines(s); // 法律糾紛逾期沒處理：依處理偏好自動應對
-  leasingTick(s); // 招商：邀約回音與新品牌隨時可能上門
-  workshopTick(s, rng);
-  techTick(s);
-  runDueInspections(s);
-  const spawned = maybeSpawnEvent(s, time, rng);
+  tracked(s, "進貨合約", () => suppliersTick(s));
+  tracked(s, "事件逾時自動處理", () => resolveDeadlines(s, rng));
+  tracked(s, "信件逾時處理", () => resolveInboxDeadlines(s));
+  tracked(s, "法務逾時處理", () => resolveLegalDeadlines(s)); // 法律糾紛逾期沒處理：依處理偏好自動應對
+  tracked(s, "招商", () => leasingTick(s)); // 招商：邀約回音與新品牌隨時可能上門
+  tracked(s, "菜單工坊", () => workshopTick(s, rng));
+  tracked(s, "科技", () => techTick(s));
+  tracked(s, "稽查", () => runDueInspections(s));
+  const spawned = tracked(s, "事件", () => maybeSpawnEvent(s, time, rng));
   let notice = maybeSpawnInspection(s, rng);
   if (notice && techAutoInspection(s, notice.uid)) notice = null; // 已經自動處理，不需要暫停等人
   shareStock(s);
@@ -177,9 +178,9 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
   upkeep(s, rng, open);
 
   s.tick = t + 1;
-
   // 工程到了完工時刻就立刻交屋：否則畫面 tick＝完工 tick（進度 100%）時店還沒生出來，要再等一個 tick 才開張
   completeBuilds(s);
+
   // 沒人在場時遇到「放著會吃大虧」的事件或稽查預告：時鐘停在這裡等人處理
   let halt = false;
   if (spawned?.uid && spawned.def.attention === "pause" && ctx.nobodyPresent && s.clock.pauseOnEvents) {
@@ -480,10 +481,10 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
   const active = synergyKinds(s); // 效益 → 由幾種不同業態提供（遞減疊加；效益種類越多，來客加成上限越高）
   const meals = SYNERGY.mealHours.includes(time.hour) ? mealKinds(s) : 0;
   const foodShops = meals > 0 ? open.filter((x) => CATEGORY_BY_ID[x.category]?.group === "food") : [];
+  const strollStack = stackFactor(active.get("stroll") ?? 0);
   const strollShops = active.has("stroll") ? open.filter((x) => synergyIdsOf(x.category).includes("stroll")) : [];
 
   // 多出來的客人一律排在正常客人之後才進店：只吃剩下的空位，不會擠掉原本的客人
-  const strollStack = stackFactor(active.get("stroll") ?? 0);
   const extras: { p: PersonaDef; shops: Shop[]; key: string }[] = [];
 
   for (const p of PERSONAS) {
@@ -810,6 +811,7 @@ function hqRollover(s: MallState, time: TimeInfo): void {
     const rent = hq.rentMonth === undefined ? 0 : hqRent(hq.pref);
     if (rent > 0) {
       s.funds -= rent;
+      logFlow(s, "總部地租", -rent);
       s.today.fixed += rent;
       addLog(s, "info", `總部地租 ¥${rent.toLocaleString("en-US")} 已從集團庫扣款。`);
     }
@@ -862,21 +864,21 @@ function rollover(s: MallState, time: TimeInfo): void {
   workshopDaily(s); // 菜單新鮮度退流行、招牌帶來口碑
   techDaily(s); // 科技帶來的口碑、AI 副手自動更新菜單
   syncWorkshop(s);
-  membersDaily(s); // 會員：新入會、兌換點數（成本）、點數失效、升級
-  reitDaily(s); // REIT：售後租回的租金（算進今天的日報）
-  financeDaily(s); // 金融：營業中斷險保費與理賠、貸款還款與逾期、重整（利息與理賠要算進今天的日報）
-  venturesDaily(s, time); // 事業：營收與成本進今天的日報（要在日報之前）
-  regularsDaily(s); // 熟客：久沒上門的漸漸疏遠、老主顧帶來口碑、意見與人生大事
+  tracked(s, "會員兌換", () => membersDaily(s)); // 會員：新入會、兌換點數（成本）、點數失效、升級
+  tracked(s, "REIT 租金", () => reitDaily(s)); // REIT：售後租回的租金（算進今天的日報）
+  tracked(s, "金融（保費、還款、利息）", () => financeDaily(s)); // 金融：營業中斷險保費與理賠、貸款還款與逾期、重整（利息與理賠要算進今天的日報）
+  tracked(s, "事業結算", () => venturesDaily(s, time)); // 事業：營收與成本進今天的日報（要在日報之前）
+  tracked(s, "熟客", () => regularsDaily(s)); // 熟客：久沒上門的漸漸疏遠、老主顧帶來口碑、意見與人生大事
   generateDailyReviews(s); // 今天客人的感受 → 幾則線上評價（先於日報，才算得進去）
   s.reports.push(buildReport(s));
   if (s.reports.length > MAX_REPORTS) s.reports.splice(0, s.reports.length - MAX_REPORTS);
 
-  metaDaily(s, time); // 目標驗收、團隊事件、成就與線索（也在各店當日統計重置之前）
-  leasingDaily(s); // 招商：新品牌來洽談、租戶滿意度、續約（要在各店當日統計重置之前）
-  facilityDaily(s); // 設施：設備損耗、營運商租金與滿意度、新營運商上門
+  tracked(s, "目標與任務獎勵", () => metaDaily(s, time)); // 目標驗收、團隊事件、成就與線索（也在各店當日統計重置之前）
+  tracked(s, "招商結算", () => leasingDaily(s)); // 招商：新品牌來洽談、租戶滿意度、續約（要在各店當日統計重置之前）
+  tracked(s, "設施結算", () => facilityDaily(s)); // 設施：設備損耗、營運商租金與滿意度、新營運商上門
   checkLevelUp(s);
-  patrolDaily(s); // 巡店：沒處理的問題造成影響、惡化、冒出新問題
-  legalDaily(s); // 保險費、管理不善的商場可能收到請求書（要在各店當日統計重置之前）
+  tracked(s, "巡店", () => patrolDaily(s)); // 巡店：沒處理的問題造成影響、惡化、冒出新問題
+  tracked(s, "法務與保險費", () => legalDaily(s)); // 保險費、管理不善的商場可能收到請求書（要在各店當日統計重置之前）
   inventoryDaily(s); // 日均銷量、放太久的貨會壞（要在各店當日統計重置之前）
   s.valuationAnchor = mallBookValue(s); // 股權估值的收盤錨點（隔天價格最多從這裡浮動 ±PRICE_DAILY_BAND）
   for (const shop of s.shops) {
@@ -887,9 +889,9 @@ function rollover(s: MallState, time: TimeInfo): void {
   }
   const closedDay = s.today;
   s.today = newDayStats(time.day, { localRep: s.localRep, touristHeat: s.touristHeat });
-  disasterDaily(s, time.day); // 區域災害（大型天災與大雪、強颱；位置功能關閉時什麼都不做）
-  taxDaily(s, time, closedDay); // 稅務：累積損益、依日曆開帳單、到期自動扣款
-  bankruptcyDaily(s); // 破產程序：支付不能的監看、預告、再生、清算、歇業（要在日報與稅務之後）
+  tracked(s, "災害", () => disasterDaily(s, time.day)); // 區域災害（大型天災與大雪、強颱；位置功能關閉時什麼都不做）
+  tracked(s, "稅務", () => taxDaily(s, time, closedDay)); // 稅務：累積損益、依日曆開帳單、到期自動扣款
+  tracked(s, "破產程序", () => bankruptcyDaily(s)); // 破產程序：支付不能的監看、預告、再生、清算、歇業（要在日報與稅務之後）
 }
 
 function checkLevelUp(s: MallState): void {

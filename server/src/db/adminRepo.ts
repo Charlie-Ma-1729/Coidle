@@ -61,6 +61,18 @@ export class AdminRepo {
   userLedger(id: number): Row[] {
     return this.q("SELECT at, kind, amount, balance_after, note FROM wallet_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 100", id);
   }
+  /** 錢包流水依類型加總：進帳、出帳、筆數 */
+  userLedgerAgg(id: number): Row[] {
+    return this.q("SELECT kind, SUM(CASE WHEN amount > 0 THEN amount ELSE 0 END) AS inflow, SUM(CASE WHEN amount < 0 THEN -amount ELSE 0 END) AS outflow, COUNT(*) AS n FROM wallet_ledger WHERE user_id = ? GROUP BY kind", id);
+  }
+  /** 錢包餘額走勢（舊的在前，最多 400 筆） */
+  userBalanceSeries(id: number): { at: number; balance: number }[] {
+    const rows = this.q("SELECT at, balance_after AS balance FROM wallet_ledger WHERE user_id = ? ORDER BY id DESC LIMIT 400", id) as { at: number; balance: number }[];
+    return rows.reverse();
+  }
+  userLedgerN(id: number, limit: number): Row[] {
+    return this.q("SELECT at, kind, amount, balance_after, note FROM wallet_ledger WHERE user_id = ? ORDER BY id DESC LIMIT ?", id, limit);
+  }
   userStocks(id: number): Row[] {
     return this.q("SELECT company, shares, cost_total FROM stock_positions WHERE user_id = ? ORDER BY cost_total DESC", id);
   }

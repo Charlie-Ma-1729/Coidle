@@ -409,7 +409,7 @@ export interface WeatherSummary {
 }
 
 /** 傳給玩家的狀態：不含亂數種子與內部冷卻／累積表 */
-export type PublicMallState = Omit<MallState, "seed" | "cooldowns" | "grievances"> & {
+export type PublicMallState = Omit<MallState, "seed" | "cooldowns" | "grievances" | "flows"> & {
   /** 送出這份狀態那一刻的伺服器基準 tick（測試商場不受夾限，沒有）。畫面用它算出商場和伺服器差多少 */
   serverTick?: number;
 };
@@ -1147,7 +1147,19 @@ export interface MallState {
   today: DayStats;
   reports: DailyReport[];
   log: LogEntry[];
+  /** 資金流水暫存（伺服器存檔時搬進資料庫並清空；管理室「逐筆收支」用，不影響模擬；舊存檔沒有） */
+  flows?: FlowEntry[];
   nextId: number;
+}
+
+/** 一筆資金進出：a>0 入帳、a<0 支出；n＝合併了幾次；note／by 是玩家指令的細節與操作者 */
+export interface FlowEntry {
+  t: number;
+  k: string;
+  a: number;
+  n?: number;
+  note?: string;
+  by?: string;
 }
 
 // ───────── 研發工坊 ─────────

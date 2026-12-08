@@ -1792,6 +1792,18 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return { sections: views.user(id) };
   });
 
+  app.get("/api/admin/finance/users", async () => ({ users: views.usersFinance() }));
+  app.get("/api/admin/finance/users/:id", async (req) => {
+    const id = idParam(req);
+    if (!repo.userById(id)) throw new ServiceError(404, "找不到這位使用者");
+    return views.userFinance(id);
+  });
+  app.get("/api/admin/finance/malls/:id", async (req) => {
+    const id = idParam(req);
+    if (!repo.mallById(id)) throw new ServiceError(404, "商場不存在");
+    return views.mallFinance(id);
+  });
+
   type TrackQuery = { kind?: string; format?: string; days?: string; mall?: string; user?: string; action?: string; failed?: string; before?: string; limit?: string };
   const intOf = (v?: string) => (v && Number.isInteger(Number(v)) ? Number(v) : undefined);
   const daysOf = (q: TrackQuery, d: number) => Math.min(3650, Math.max(1, intOf(q.days) ?? d));

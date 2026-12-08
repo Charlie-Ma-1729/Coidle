@@ -186,6 +186,7 @@ import { addLog } from "../sim/state";
 import { ensureWorldSalt } from "../sim/deep/salt";
 import { ventureLab } from "../sim/ventureLab";
 import { applyMail } from "../sim/mail";
+import { tracked } from "../sim/flow";
 import { deriveAlerts } from "../sim/alerts";
 import { WorldService } from "../world/world";
 import { AllianceService } from "../world/alliances";
@@ -2852,6 +2853,15 @@ export class MallService {
   }
 
   private persist(mallId: number, s: MallState): void {
+    // 資金流水：搬進資料庫再清空暫存（測試商場不記，直接丟掉）
+    if (s.flows?.length) {
+      try {
+        if (!this.repo.isSandbox(mallId)) this.repo.addMallFlows(mallId, s.flows);
+        s.flows = [];
+      } catch (e) {
+        console.error(`mall flows save failed for ${mallId}`, e);
+      }
+    }
     this.repo.saveState(mallId, s.tick, JSON.stringify(s), this.now());
     this.recordBalance(mallId, s);
     this.onPersist?.(mallId, s);
@@ -2901,7 +2911,7 @@ export class MallService {
       }
       if (cur.tick < m.atTick) break;
       if (cur === s) cur = structuredClone(s);
-      applyMail(cur, m);
+      tracked(cur, "往來與貿易（信件）", () => applyMail(cur, m));
       this.repo.markMailDelivered([m.id]);
     }
     return isPaused(cur.clock) ? cur : advanceTo(cur, target, ctx, server);
@@ -2923,7 +2933,7 @@ export class MallService {
     const due = this.repo.dueMail(mallId, nowMs);
     if (due.length > 0) {
       s = structuredClone(s);
-      for (const m of due) applyMail(s, m);
+      for (const m of due) tracked(s, "往來與貿易（信件）", () => applyMail(s, m));
       this.repo.markMailDelivered(due.map((m) => m.id));
     }
 

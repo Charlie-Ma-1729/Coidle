@@ -1,6 +1,7 @@
 import { useState } from "preact/hooks";
 import { adminApi, type AdminUser, type Overview } from "./adminApi";
-import { ago, Badge, Card, confirmBox, Empty, fmtDateFull, Ico, promptBox, secretBox } from "./kit";
+import { ago, Badge, Card, confirmBox, Empty, fmtDateFull, Ico, promptBox, secretBox, Seg } from "./kit";
+import { UserFinancePanel } from "./FinancePanels";
 import { errMsg, toast } from "../store";
 import { ViewTab } from "./SectionsView";
 
@@ -8,6 +9,7 @@ import { ViewTab } from "./SectionsView";
 export function UsersTab(props: { ov: Overview; reload: () => Promise<void> }) {
   const [q, setQ] = useState("");
   const [detail, setDetail] = useState<number | null>(null);
+  const [dtab, setDtab] = useState<"fin" | "log">("fin");
   const mallsOf = (uid: number) => props.ov.malls.filter((m) => m.members_list.some((x) => x.userId === uid));
   const users = props.ov.users.filter((u) => !q || `${u.username} ${u.display_name}`.toLowerCase().includes(q.toLowerCase()));
 
@@ -101,6 +103,8 @@ export function UsersTab(props: { ov: Overview; reload: () => Promise<void> }) {
   };
 
   if (detail !== null) {
+    const u = props.ov.users.find((x) => x.id === detail);
+    const ms = mallsOf(detail);
     return (
       <>
         <div class="ad-row">
@@ -108,9 +112,19 @@ export function UsersTab(props: { ov: Overview; reload: () => Promise<void> }) {
             <Ico n="back" />
             回使用者列表
           </button>
-          <h2>{props.ov.users.find((u) => u.id === detail)?.display_name ?? `#${detail}`}</h2>
+          <h2>{u?.display_name ?? `#${detail}`}</h2>
+          {u && <small class="dim">{u.username}・註冊 {fmtDateFull(u.created_at)}・最後上線 {ago(u.last_seen_at)}</small>}
+          <span class="ad-spacer" />
+          {ms.map((m) => (
+            <Badge key={m.id} tone={m.sandbox ? "amber" : "cyan"}>
+              {m.name}
+            </Badge>
+          ))}
         </div>
-        <ViewTab path={`/view/users/${detail}`} />
+        <div class="ad-row">
+          <Seg value={dtab} options={[["fin", "財務"], ["log", "商場與動作紀錄"]]} onChange={setDtab} />
+        </div>
+        {dtab === "fin" ? <UserFinancePanel id={detail} /> : <ViewTab path={`/view/users/${detail}`} />}
       </>
     );
   }

@@ -57,7 +57,7 @@ describe("追蹤器", () => {
 
     expect((await s.app.inject({ method: "GET", url: "/api/admin/track/actions", headers: s.headers })).statusCode).toBe(403);
     const { headers } = await overseerLogin(s, T0 + 2 * 86_400_000);
-    for (const url of ["/api/admin/dashboard", "/api/admin/track/actions", "/api/admin/track/malls", "/api/admin/track/ventures", "/api/admin/track/economy", "/api/admin/view/groups", "/api/admin/view/stocks", "/api/admin/view/equity", "/api/admin/view/inter-mall", `/api/admin/view/malls/${mallId}`, "/api/admin/view/users/1"]) {
+    for (const url of ["/api/admin/dashboard", "/api/admin/track/actions", "/api/admin/track/malls", "/api/admin/track/ventures", "/api/admin/track/economy", "/api/admin/view/groups", "/api/admin/view/stocks", "/api/admin/view/equity", "/api/admin/view/inter-mall", `/api/admin/view/malls/${mallId}`, "/api/admin/view/users/1", `/api/admin/finance/malls/${mallId}`, "/api/admin/finance/users", "/api/admin/finance/users/1"]) {
       const res = await s.app.inject({ method: "GET", url, headers });
       expect(res.statusCode, `${url} ${res.body}`).toBe(200);
     }

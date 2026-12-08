@@ -949,6 +949,22 @@ export const MIGRATIONS: string[] = [
   );
   ALTER TABLE users ADD COLUMN relief_used INTEGER NOT NULL DEFAULT 0;
   `,
+  // 平衡數據：每日收支明細（租金收入、維修、設施成本、投資損益），給管理室畫商場財務用
+  `ALTER TABLE balance_daily ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}';`,
+  // 商場資金流水（逐筆收支）：模擬引擎記下每次資金進出的原因，存檔時搬進來；測試商場不記
+  `
+  CREATE TABLE mall_flows (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mall_id INTEGER NOT NULL,
+    tick INTEGER NOT NULL,
+    label TEXT NOT NULL,
+    amount REAL NOT NULL,
+    n INTEGER NOT NULL DEFAULT 1,
+    note TEXT NOT NULL DEFAULT '',
+    by_name TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX idx_mall_flows ON mall_flows(mall_id, id);
+  `,
 ];
 
 export function openDb(path: string): Db {

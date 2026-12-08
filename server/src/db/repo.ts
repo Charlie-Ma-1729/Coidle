@@ -207,6 +207,8 @@ export interface BalanceRow {
   avg_sat: number | null;
   price_ratio: number | null;
   detail_json: string;
+  /** 每日收支明細（JSON；舊資料是 "{}"）：rent／repairs／invest／facCost／facRev */
+  extra_json?: string;
 }
 
 export class Repo {
@@ -1396,10 +1398,20 @@ export class Repo {
   addBalanceDay(r: BalanceRow): void {
     this.db
       .prepare(
-        `INSERT OR REPLACE INTO balance_daily (mall_id, day, recorded_at, level, shops, members, funds, revenue, profit, purchases, fixed, groups, units, walkouts, lost_capacity, stockouts, price_walks, local_rep, tourist_heat, avg_sat, price_ratio, detail_json)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT OR REPLACE INTO balance_daily (mall_id, day, recorded_at, level, shops, members, funds, revenue, profit, purchases, fixed, groups, units, walkouts, lost_capacity, stockouts, price_walks, local_rep, tourist_heat, avg_sat, price_ratio, detail_json, extra_json)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(r.mall_id, r.day, r.recorded_at, r.level, r.shops, r.members, r.funds, r.revenue, r.profit, r.purchases, r.fixed, r.groups, r.units, r.walkouts, r.lost_capacity, r.stockouts, r.price_walks, r.local_rep, r.tourist_heat, r.avg_sat, r.price_ratio, r.detail_json);
+      .run(r.mall_id, r.day, r.recorded_at, r.level, r.shops, r.members, r.funds, r.revenue, r.profit, r.purchases, r.fixed, r.groups, r.units, r.walkouts, r.lost_capacity, r.stockouts, r.price_walks, r.local_rep, r.tourist_heat, r.avg_sat, r.price_ratio, r.detail_json, r.extra_json ?? "{}");
+  }
+  // ── 商場資金流水
+  addMallFlows(mallId: number, flows: { t: number; k: string; a: number; n?: number; note?: string; by?: string }[]): void {
+    const ins = this.db.prepare("INSERT INTO mall_flows (mall_id, tick, label, amount, n, note, by_name) VALUES (?, ?, ?, ?, ?, ?, ?)");
+    for (const f of flows) ins.run(mallId, f.t, f.k, f.a, f.n ?? 1, f.note ?? "", f.by ?? "");
+    // 每座商場只留最近 5000 筆
+    this.db.prepare("DELETE FROM mall_flows WHERE mall_id = ? AND id <= (SELECT MAX(id) - 5000 FROM mall_flows WHERE mall_id = ?)").run(mallId, mallId);
+  }
+  mallFlows(mallId: number, limit: number): { tick: number; label: string; amount: number; n: number; note: string; by_name: string }[] {
+    return this.db.prepare("SELECT tick, label, amount, n, note, by_name FROM mall_flows WHERE mall_id = ? ORDER BY id DESC LIMIT ?").all(mallId, limit) as never;
   }
   balanceRows(fromDay: number, toDay: number, mallId?: number): BalanceRow[] {
     return this.db

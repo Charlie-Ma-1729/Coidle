@@ -1,4 +1,5 @@
-import { techFx } from "@coidle/shared";
+import { actionLabel, techFx } from "@coidle/shared";
+import { logFlow } from "./flow";
 import {
   CATEGORY_BY_ID,
   FACILITY_BY_KIND,
@@ -123,7 +124,14 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
   const invalid: CommandResult = { ok: false, error: "指令格式不正確" };
   if (unsafeInput(cmd)) return invalid;
   try {
-    return runValidated(state, cmd, actor);
+    const r = runValidated(state, cmd, actor);
+    if (r.ok) {
+      // 資金流水：這個指令讓資金變了多少（開店、升級、研發、進貨、還款…），記下誰做的
+      const c = cmd as unknown as Record<string, unknown>;
+      const detail = ["name", "category", "shopId", "id", "techId", "kind", "product", "amount"].flatMap((k) => (typeof c[k] === "string" || typeof c[k] === "number" ? [String(c[k])] : [])).slice(0, 3).join("・");
+      logFlow(r.state, actionLabel(`cmd.${cmd.type}`), r.state.funds - state.funds, { note: detail || cmd.type, ...(actor ? { by: actor.name } : {}), merge: false });
+    }
+    return r;
   } catch (e) {
     if (!(e instanceof TypeError)) throw e;
     console.warn("指令格式錯誤", cmd.type, e.message);

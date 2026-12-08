@@ -1,8 +1,9 @@
-import { CATEGORY_BY_ID, FACILITY_BY_KIND, STATION_BY_ID, TECH_BY_ID, TICKS_PER_DAY, specOfKey, stockGroupOf, actionLabel, PERSONAS, ROLES, type MallState } from "@coidle/shared";
+import { LEDGER_LABEL, CATEGORY_BY_ID, FACILITY_BY_KIND, STATION_BY_ID, TECH_BY_ID, TICKS_PER_DAY, specOfKey, stockGroupOf, actionLabel, PERSONAS, ROLES, type MallState } from "@coidle/shared";
 import { AdminRepo, type Row } from "../db/adminRepo";
 import type { Repo } from "../db/repo";
 import type { MallService } from "./mallService";
 import type { Tracker } from "./tracker";
+import { reportExtra, type BalanceExtra } from "./balance";
 
 // 管理室的唯讀畫面資料。統一回傳「區塊」：標題＋欄位＋列，畫面用同一個元件畫。
 
@@ -35,6 +36,7 @@ const facts = (tab: string, id: string, title: string, items: [string, string | 
 /** 資料表裡的英文代碼 → 中文（只套在下面列的欄位） */
 const CODE_KEYS = new Set(["status", "side", "kind", "type", "role", "ops", "fin", "phase"]);
 const CODE_NAMES: Record<string, string> = {
+  ...LEDGER_LABEL, // 股利、撤資、注資… 錢包流水類型一律中文
   open: "進行中", closed: "已結束", pending: "待處理", filled: "已成交", cancelled: "已取消", canceled: "已取消", rejected: "已駁回", approved: "已核准", accepted: "已接受", declined: "已婉拒", active: "生效中", ended: "已結束", expired: "已過期", done: "已完成", passed: "已通過", failed: "未通過", settled: "已結算", announced: "已公告", withdrawn: "已撤回", success: "成功",
   buy: "買進", sell: "賣出", funds: "匯款", goods: "送貨", commission: "事業委託", joint: "聯合投標", gm: "總經理", view: "只能檢視", operate: "經辦", decide: "可決定", none: "無",
   open_build: "開店", upgrade: "翻新", move: "搬遷", convert: "改建", enlarge: "擴大",
@@ -184,6 +186,99 @@ export class AdminViews {
       sec("使用者", "ledger", "錢包流水（最近 100 筆）", "at:時間:time|kind:類型|amount:金額:yen|balance_after:餘額:yen|note:備註", db.userLedger(id)),
       sec("使用者", "actions", "最近動作（最近 100 筆）", "ts:時間:time|action:動作|ok:成功:bool|error:失敗原因", this.tracker.db.actions({ user: id, limit: 100 }).map((a) => ({ ts: a.ts, action: actionLabel(a.action), ok: a.ok, error: a.error }))),
     ];
+  }
+
+  /** 全部玩家的個人財務總覽（現金＋最近一次資產快照） */
+  usersFinance() {
+    return this.repo
+      .allUsers()
+      .filter((u) => u.role !== "overseer")
+      .map((u) => {
+        const snaps = this.repo.wealthSnapshots(u.id, 8);
+        const last = snaps[snaps.length - 1];
+        const first = snaps.length >= 2 ? snaps[0] : undefined;
+        const cash = this.db.userWallet(u.id);
+        const total = (last ? last.total - last.cash : 0) + cash;
+        const firstTotal = first ? first.total : null;
+        return {
+          id: u.id,
+          name: u.display_name,
+          username: u.username,
+          cash,
+          stakes: last?.stakes ?? 0,
+          stocks: last?.stocks ?? 0,
+          corporate: last?.corporate ?? 0,
+          total,
+          change: firstTotal === null ? null : total - firstTotal,
+          snapDays: snaps.length,
+          lastSeen: u.last_seen_at,
+          malls: this.db.userMalls(u.id).length,
+        };
+      })
+      .sort((a, b) => b.total - a.total);
+  }
+
+  /** 單一玩家的財務詳情：資產走勢、現金流水分類、各項資產 */
+  userFinance(id: number) {
+    const db = this.db;
+    const snaps = this.repo.wealthSnapshots(id, 400);
+    let wealth: ReturnType<MallService["wealth"]> | null = null;
+    try {
+      wealth = this.service.wealth(id);
+    } catch {
+      wealth = null;
+    }
+    const kindName = (k: unknown): string => (LEDGER_LABEL as Record<string, string>)[String(k)] ?? String(k);
+    const agg = db.userLedgerAgg(id).map((r) => ({ kind: String(r.kind), label: kindName(r.kind), inflow: Number(r.inflow), outflow: Number(r.outflow), n: Number(r.n) }));
+    return {
+      cash: db.userWallet(id),
+      wealth: wealth && { cash: wealth.cash, portfolio: wealth.portfolio, corporate: wealth.corporate, total: wealth.totalValue, stakes: wealth.stakes.map((s) => ({ mall: s.mallName, shares: s.shares, pct: s.pct, value: s.value })), groups: wealth.groups ?? [] },
+      snapshots: snaps,
+      balanceSeries: db.userBalanceSeries(id),
+      ledgerAgg: agg.sort((a, b) => b.inflow + b.outflow - (a.inflow + a.outflow)),
+      ledger: db.userLedgerN(id, 200).map((r) => ({ at: Number(r.at), kind: String(r.kind), label: kindName(r.kind), amount: Number(r.amount), balance: Number(r.balance_after), note: String(r.note ?? "") })),
+      malls: db.userMalls(id).map((r) => ({ id: Number(r.mall_id), mall: String(r.mall), role: ROLES.find((x) => x.id === r.role)?.name ?? String(r.role), owner: !!r.is_owner, shares: Number(r.shares ?? 0), activeDays: Number(r.active_days ?? 0), lastActive: Number(r.last_active_at ?? 0) })),
+      stocks: withCompany(db.userStocks(id)),
+    };
+  }
+
+  /** 單一商場的財務：每日資金走勢（沒有紀錄的日子用利潤倒推）與收支明細 */
+  mallFinance(id: number) {
+    const s = this.service.peek(id);
+    const rows = this.repo.balanceRows(0, 1e9, id).slice(-400);
+    const byReport = new Map((s?.reports ?? []).map((r) => [r.day, r]));
+    const parse = (j?: string): Partial<BalanceExtra> => {
+      try {
+        return JSON.parse(j || "{}") as Partial<BalanceExtra>;
+      } catch {
+        return {};
+      }
+    };
+    const days = rows.map((r) => {
+      const e = { ...(byReport.has(r.day) ? reportExtra(byReport.get(r.day)!) : {}), ...parse(r.extra_json) };
+      return { day: r.day, revenue: r.revenue, profit: r.profit, purchases: r.purchases, fixed: r.fixed, rent: e.rent ?? 0, repairs: e.repairs ?? 0, invest: e.invest ?? 0, facCost: e.facCost ?? 0, facRev: e.facRev ?? 0, funds: r.funds as number | null, est: false };
+    });
+    // 資金：有記錄就用；沒有的從現在往回用「前一天資金＝今天資金－今天利潤」推（標示為推算）
+    let cur = s?.funds ?? 0;
+    for (let i = days.length - 1; i >= 0; i--) {
+      const d = days[i]!;
+      if (d.funds !== null) cur = d.funds;
+      else {
+        d.funds = Math.round(cur);
+        d.est = true;
+      }
+      cur -= d.profit;
+    }
+    return {
+      funds: s?.funds ?? null,
+      level: s?.level ?? null,
+      days,
+      /** 逐筆資金流水（新的在前；從這個功能上線後才有紀錄） */
+      flows: this.repo.mallFlows(id, 1000).map((f) => ({ tick: f.tick, day: Math.floor(f.tick / TICKS_PER_DAY), label: f.label, amount: f.amount, n: f.n, note: f.note, by: f.by_name })),
+      loans: (s?.finance?.loans ?? []).map((l) => ({ product: l.product, outstanding: l.outstanding, rate: l.dailyRate })),
+      bills: (s?.tax.bills ?? []).map((b) => ({ label: b.label, amount: b.amount, paid: b.paid, lateFee: b.lateFee })),
+      builds: (s?.builds ?? []).map((b) => ({ kind: CODE_NAMES[b.kind] ?? b.kind, cost: b.cost, left: s ? daysLeft(b.completeTick, s.tick) : 0 })),
+    };
   }
 
   stocks(): Section[] {

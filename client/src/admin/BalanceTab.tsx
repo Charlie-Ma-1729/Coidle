@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { CATEGORY_BY_ID } from "@coidle/shared";
 import { adminApi, type BalanceRow, type BalanceShop } from "./adminApi";
 import { LineChart } from "./LineChart";
+import { MallFinancePanel, UserFinanceDetail, UsersFinanceCard } from "./FinancePanels";
 import { Card, Empty, Ico, Seg, Stat, fmtMoney } from "./kit";
 import { errMsg, toast } from "../store";
 
@@ -38,6 +39,7 @@ export function BalanceTab() {
   const [days, setDays] = useState<number>(60);
   const [mall, setMall] = useState<number>(0);
   const [data, setData] = useState<{ malls: { id: number; name: string; sandbox: number }[]; rows: BalanceRow[] } | null>(null);
+  const [user, setUser] = useState<{ id: number; name: string } | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -90,6 +92,8 @@ export function BalanceTab() {
   const arrivals = sumBy(last7, (r) => r.groups + r.walkouts);
   const n7 = last7.length || 1;
 
+  if (user) return <UserFinanceDetail id={user.id} name={`${user.name} 的財務`} onBack={() => setUser(null)} backLabel="回平衡數據" />;
+
   return (
     <>
       <div class="ad-row">
@@ -116,6 +120,13 @@ export function BalanceTab() {
           JSON
         </a>
       </div>
+
+      {mall ? (
+        <>
+          <h3>商場財務</h3>
+          <MallFinancePanel id={mall} />
+        </>
+      ) : null}
 
       {rows.length === 0 ? (
         <Card>
@@ -276,6 +287,8 @@ export function BalanceTab() {
           </Card>
         </>
       )}
+
+      <UsersFinanceCard onOpen={(id, name) => setUser({ id, name })} />
     </>
   );
 }

@@ -52,6 +52,26 @@ export function balanceRow(mallId: number, r: DailyReport, s: MallState, members
     avg_sat: sats.length ? Math.round((sats.reduce((a, b) => a + b, 0) / sats.length) * 1000) / 1000 : null,
     price_ratio: ratio === null ? null : Math.round(ratio * 1000) / 1000,
     detail_json: JSON.stringify(detail),
+    extra_json: JSON.stringify(reportExtra(r)),
+  };
+}
+
+/** 日報裡不在 balance_daily 固定欄位的收支項目 */
+export interface BalanceExtra {
+  rent: number; // 租金收入
+  repairs: number; // 維修
+  invest: number; // 投資損益
+  facCost: number; // 大型設施成本
+  facRev: number; // 大型設施營收
+}
+export function reportExtra(r: DailyReport): BalanceExtra {
+  const fac = r.facilities ?? [];
+  return {
+    rent: Math.round(r.rentIncome ?? 0),
+    repairs: Math.round(r.repairs ?? 0),
+    invest: Math.round(r.invest ?? 0),
+    facCost: Math.round(fac.reduce((a, f) => a + f.cost, 0)),
+    facRev: Math.round(fac.reduce((a, f) => a + f.revenue, 0)),
   };
 }
 

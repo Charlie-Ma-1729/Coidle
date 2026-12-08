@@ -3,6 +3,54 @@ import { request } from "../api";
 
 // 管理室（Overseer）用的 API：全部走登入 cookie，伺服器端會檢查 role 並留下稽核紀錄。
 
+export interface UserFinanceRow {
+  id: number;
+  name: string;
+  username: string;
+  cash: number;
+  stakes: number;
+  stocks: number;
+  corporate: number;
+  total: number;
+  change: number | null;
+  snapDays: number;
+  lastSeen: number;
+  malls: number;
+}
+export interface UserFinanceDetail {
+  cash: number;
+  wealth: { cash: number; portfolio: number; corporate: number; total: number; stakes: { mall: string; shares: number; pct: number; value: number }[]; groups: { groupId: number; name: string; shares: number; pct: number; value: number }[] } | null;
+  snapshots: { day: number; cash: number; stakes: number; stocks: number; corporate: number; total: number }[];
+  balanceSeries: { at: number; balance: number }[];
+  ledgerAgg: { kind: string; label: string; inflow: number; outflow: number; n: number }[];
+  ledger: { at: number; kind: string; label: string; amount: number; balance: number; note: string }[];
+  malls: { id: number; mall: string; role: string; owner: boolean; shares: number; activeDays: number; lastActive: number }[];
+  stocks: { company: string; shares: number; cost_total: number }[];
+}
+export interface MallFinanceDay {
+  day: number;
+  revenue: number;
+  profit: number;
+  purchases: number;
+  fixed: number;
+  rent: number;
+  repairs: number;
+  invest: number;
+  facCost: number;
+  facRev: number;
+  funds: number | null;
+  est: boolean;
+}
+export interface MallFinance {
+  funds: number | null;
+  level: number | null;
+  days: MallFinanceDay[];
+  flows: { tick: number; day: number; label: string; amount: number; n: number; note: string; by: string }[];
+  loans: { product: string; outstanding: number; rate: number }[];
+  bills: { label: string; amount: number; paid: number; lateFee: number }[];
+  builds: { kind: string; cost: number; left: number }[];
+}
+
 export interface AdminUser {
   id: number;
   username: string;
