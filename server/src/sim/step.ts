@@ -178,6 +178,8 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
 
   s.tick = t + 1;
 
+  // 工程到了完工時刻就立刻交屋：否則畫面 tick＝完工 tick（進度 100%）時店還沒生出來，要再等一個 tick 才開張
+  completeBuilds(s);
   // 沒人在場時遇到「放著會吃大虧」的事件或稽查預告：時鐘停在這裡等人處理
   let halt = false;
   if (spawned?.uid && spawned.def.attention === "pause" && ctx.nobodyPresent && s.clock.pauseOnEvents) {
