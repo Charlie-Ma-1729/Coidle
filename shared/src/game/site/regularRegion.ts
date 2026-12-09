@@ -11,6 +11,7 @@ import { RR_KS } from "./regionalRegulars/ks";
 import { RR_KY } from "./regionalRegulars/ky";
 import { RR_TH } from "./regionalRegulars/th";
 import { RR_TK } from "./regionalRegulars/tk";
+import { STORY_PATCH } from "./regionalRegulars/storyPatch";
 
 /** [名字, 初見線索 hint, 簡介 bio, 第一段故事標題, 第一段內文, 第二段標題, 第二段內文] */
 export type LocalRegularRow = [string, string, string, string, string, string, string];
@@ -33,13 +34,17 @@ export function localRegular(def: RegularDef, zone: SiteZoneId | undefined): Reg
   const key = `${zone}:${def.id}`;
   const hit = cache.get(key);
   if (hit && hit.base === def) return hit.out;
-  const out = build(def, row);
+  const out = build(def, row, STORY_PATCH[zone]?.[def.id]);
   cache.set(key, { base: def, out });
   return out;
 }
 
-function build(def: RegularDef, row: LocalRegularRow): RegularDef {
-  const [name, hint, bio, t1, x1, t2, x2] = row;
+function build(def: RegularDef, row: LocalRegularRow, patch?: [string, string, string, string]): RegularDef {
+  const [name, hint, bio] = row;
+  const t1 = patch?.[0] || row[3];
+  const x1 = patch?.[1] || row[4];
+  const t2 = patch?.[2] || row[5];
+  const x2 = patch?.[3] || row[6];
   return {
     ...def,
     name,

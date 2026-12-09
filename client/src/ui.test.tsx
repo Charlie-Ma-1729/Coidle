@@ -1205,7 +1205,7 @@ describe("舊總覽／樓層的行為，在新位置的等價驗證", () => {
     const it = buildAttention(store.state.value!, 1).find((i) => i.id.startsWith("supplier:"))!;
     expect(it.title).toContain("浪花水產");
     expect(it.title).toContain("出貨吃緊");
-    expect(it.target).toEqual({ kind: "hub", hub: "operate", tab: "supply" });
+    expect(it.target).toMatchObject({ kind: "hub", hub: "operate", tab: "supply" });
   });
 
   it("客人事件與評價歸在「客人」樞紐，不混進其他提醒", async () => {

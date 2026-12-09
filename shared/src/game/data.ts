@@ -394,6 +394,7 @@ export const INITIAL_SHOPS: { category: string; name: string }[] = [
 export const EVENTS: EventDef[] = [
   {
     id: "rainy_season",
+    scope: "region",
     category: "weather",
     title: "連日大雨",
     text: "梅雨季，雨連下了好幾天。出門的人少了，不過躲雨的客人會晃進地下街。",
@@ -405,6 +406,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "typhoon_warning",
+    scope: "region",
     category: "weather",
     title: "颱風接近",
     text: "氣象局發布警報，颱風預計傍晚登陸，風雨可能持續將近兩天。要提早閉館，還是照常營業？",
@@ -434,6 +436,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "cold_wave",
+    scope: "region",
     category: "weather",
     title: "寒流來襲",
     text: "氣溫驟降，熱湯與熱飲突然成了熱門。",
@@ -445,6 +448,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "heat_wave",
+    scope: "region",
     category: "weather",
     title: "酷暑",
     text: "連續高溫，大家都往有冷氣的地方鑽。冷飲賣到手軟，空調也辛苦了。",
@@ -456,6 +460,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "team_win",
+    scope: "region",
     category: "crowd",
     title: "主場球隊逆轉勝",
     text: "附近球場傳來歡呼聲，散場的球迷湧進街上，每個人都想找個地方慶祝。",
@@ -483,6 +488,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "airport_chaos",
+    scope: "region",
     category: "crowd",
     title: "機場班機大亂",
     text: "航班延誤，私鐵線湧進一大批拖著行李箱的旅客，餓著肚子找地方吃東西。",
@@ -492,6 +498,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "tower_lights",
+    scope: "region",
     category: "festival",
     title: "老塔點燈活動",
     text: "街角那座老塔今晚有特別的燈光秀，霓虹把整條街染成粉紅色。",
@@ -531,6 +538,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "power_outage",
+    scope: "region",
     category: "facility",
     title: "停電",
     text: "整區忽然陷入黑暗。備用電源啟動前，大家只能先暫停營業。",
@@ -566,6 +574,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "ingredient_up",
+    scope: "region",
     category: "supply",
     title: "食材漲價",
     text: "盤商來電：今年天氣影響收成，進貨價要漲三成。",
@@ -575,6 +584,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "ingredient_sale",
+    scope: "region",
     category: "supply",
     title: "產地直送特賣",
     text: "盤商手上有一批貨急著出清，這幾天進貨價特別便宜。",
@@ -586,7 +596,7 @@ export const EVENTS: EventDef[] = [
     id: "tip_jar",
     category: "luck",
     title: "常客留下小費罐",
-    text: "一位老常客臨走前在櫃台放了一個信封：「給你們加油，おおきに。」",
+    text: "一位老常客臨走前在櫃台放了一個信封：「給你們加油，謝謝你們。」",
     weight: 1.5,
     cooldownTicks: 288 * 4,
     effects: [{ t: "funds", amount: 80_000 }, { t: "index", which: "localRep", amount: 1 }],
@@ -594,6 +604,7 @@ export const EVENTS: EventDef[] = [
   // 「連假人潮」已經由日本日曆取代（shared/game/calendar.ts：國定假日、連休、黃金週、盂蘭盆、年末年始都是固定日期），不再擲骰
   {
     id: "summer_festival",
+    scope: "region",
     category: "festival",
     title: "夏日祭典",
     text: "街坊的祭典開始了，鼓聲從遠處傳來，穿浴衣的人潮在商場間穿梭。",
@@ -609,6 +620,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "film_premiere",
+    scope: "nation",
     category: "crowd",
     title: "大片首映",
     text: "話題大片首映，戲院外排了長長的隊伍，連隔壁的店都跟著沾光。",
@@ -623,6 +635,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "fashion_sale",
+    scope: "region",
     category: "market",
     title: "換季大特賣",
     text: "季末換季，服飾與選物店掛出折扣牌，整層樓都是提著紙袋的人。",
@@ -637,13 +650,15 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "year_end_countdown",
+    scope: "nation",
+    fixedDate: [12, 31],
     category: "festival",
     title: "跨年倒數",
     text: "新的一年即將到來，人們聚在一起倒數，整座商場一起熱鬧。",
     weight: 2,
     cooldownTicks: 288 * 20,
     needsZone: "plaza",
-    when: { months: [12] },
+    when: { months: [12], hours: [20, 24] },
     effects: [
       { t: "traffic", persona: "all", mult: 1.5, ticks: 96 },
       { t: "index", which: "localRep", amount: 2 },
@@ -795,6 +810,7 @@ export const EVENTS: EventDef[] = [
   // ───────── 供應商戲劇（對象是你目前的主力供應商） ─────────
   {
     id: "grain_price_hike",
+    scope: "supplier",
     category: "supply",
     title: "{供應商:grain}宣布漲價",
     text: "麵粉行情上漲，{供應商:grain}的老闆打電話來：「下個月起要漲兩成五，不好意思啦。」",
@@ -814,6 +830,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "produce_scandal",
+    scope: "supplier",
     category: "supply",
     title: "{供應商:produce}爆出醜聞",
     text: "新聞報導你的蔬果供應商{供應商:produce}被查到農藥殘留，雖然你拿到的批次沒事，客人們已經開始竊竊私語。",
@@ -832,6 +849,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: "meat_feud",
+    scope: "supplier",
     category: "supply",
     title: "{供應商:meat}和{對手:meat}鬧翻了",
     text: "你的肉品供應商{供應商:meat}和老對手{對手:meat}在市場上吵起來，雙方都逼你「選邊站」。",

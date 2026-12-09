@@ -67,7 +67,7 @@ import {
 } from "@coidle/shared";
 import { nameDraw, shopNameScore, teamTrafficMult, TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, hqRent, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
-import { expireModifiers, maybeSpawnEvent, resolveDeadlines } from "./events";
+import { expireModifiers, maybeSpawnEvent, resolveDeadlines, spawnWorldEvents } from "./events";
 import { generateDailyReviews, noteGrievance, resolveInboxDeadlines } from "./guests";
 import { inspectionAtRisk, maybeSpawnInspection, runDueInspections } from "./inspections";
 import { effectivePrice, endPromos, noteSale, promoFatigueDaily, promoSatBonus, promoTraffic, startDuePromos } from "./promos";
@@ -159,7 +159,7 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
   tracked(s, "菜單工坊", () => workshopTick(s, rng));
   tracked(s, "科技", () => techTick(s));
   tracked(s, "稽查", () => runDueInspections(s));
-  const spawned = tracked(s, "事件", () => maybeSpawnEvent(s, time, rng));
+  const spawned = tracked(s, "事件", () => spawnWorldEvents(s, t, time, rng) ?? maybeSpawnEvent(s, time, rng));
   let notice = maybeSpawnInspection(s, rng);
   if (notice && techAutoInspection(s, notice.uid)) notice = null; // 已經自動處理，不需要暫停等人
   shareStock(s);

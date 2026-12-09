@@ -426,8 +426,8 @@ describe("pause on important events (service level)", () => {
       const { owner, id } = await setup(a);
       // 手動把狀態調成 8 月初
       const s = a.service["load"](id);
-      s.tick = AUG;
-      s.clock.anchorTick = AUG;
+      s.tick = AUG + (attempt % 3) * 25 * TICKS_PER_DAY;
+      s.clock.anchorTick = s.tick;
       s.clock.anchorRealMs = a.clock.t;
       s.seed = attempt + 1;
       s.clock.pauseOnEvents = true; // 這組測試正是要測遇事暫停
@@ -435,8 +435,10 @@ describe("pause on important events (service level)", () => {
       a.repo.setNotifyPrefs(1, id, { cats: { hold: true } }, a.clock.t); // 通知預設全關，要玩家開了才會送
       if (present) a.service.addConnection(id, 1);
       else s.clock.lastVisitRealMs = a.clock.t - 2 * HOUR; // 最近沒人操作
-      for (let day = 0; day < 40; day++) {
-        a.clock.t += 4 * HOUR;
+      // 颱風事件有固定的發生時刻、待決只有 2 個遊戲小時：有人在場時要逐小時看，才抓得到它還沒被預設處理掉的那一刻
+      const stepsPerDay = present ? 24 : 1;
+      for (let day = 0; day < 40 * stepsPerDay; day++) {
+        a.clock.t += (4 * HOUR) / stepsPerDay;
         a.service.tickAll();
         const cur = a.service.getState(id, false);
         if (cur.pending.some((p) => p.defId === "typhoon_warning") || cur.clock.holds.events.length > 0) return { a, owner, id, sent };

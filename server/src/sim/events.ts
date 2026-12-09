@@ -1,4 +1,4 @@
-import { fillSupplyText, EVENTS, EVENT_BY_ID, SIGNING_COMPLAINT, FAMILY_ORDER, PERSONA_BY_ID, familyShopCount, techFx, weatherAllows, weatherNeedOf, type EffectSpec, type EventDef, type MallState, type PersonaId } from "@coidle/shared";
+import { fillSupplyText, chosenSupplier, localEvent, worldEventsAtTick, zoneOfSite, EVENTS, EVENT_BY_ID, SIGNING_COMPLAINT, FAMILY_ORDER, PERSONA_BY_ID, familyShopCount, techFx, weatherAllows, weatherNeedOf, type EffectSpec, type EventDef, type MallState, type PersonaId } from "@coidle/shared";
 import type { Rng } from "./rng";
 import { applyLegalRisk } from "./legal";
 import { noteClosure } from "./finance";
@@ -162,18 +162,42 @@ export interface Spawned {
 }
 
 export function maybeSpawnEvent(s: MallState, time: TimeInfo, rng: Rng): Spawned | null {
-  if (!rng.chance(EVENT_RATE_PER_TICK)) return null;
-  const pool = EVENTS.filter((e) => eligible(s, e, time));
+  // 共同事件改走排程後，個別事件只占原本的那一份頻率（總量不變）
+  let all = 0;
+  let own = 0;
+  for (const e of EVENTS) {
+    all += e.weight;
+    if (!e.scope) own += e.weight;
+  }
+  if (!rng.chance(EVENT_RATE_PER_TICK * (all > 0 ? own / all : 1))) return null;
+  const pool = EVENTS.filter((e) => !e.scope && eligible(s, e, time)); // 共同事件走 spawnWorldEvents
   if (pool.length === 0) return null;
   const idx = rng.weighted(pool.map((e) => e.weight));
   const def = pool[idx];
   return def ? { def, uid: spawnEvent(s, def, rng) } : null;
 }
 
+/**
+ * 共同事件：同區／全國／同一家供應商的商場在同一個 tick 一起遇到（排程見 shared/worldEvents.ts）。
+ * 每座商場仍用自己的條件把關（冷卻、有沒有那個區域、有沒有用那家供應商、天氣…），不符合就略過。
+ */
+export function spawnWorldEvents(s: MallState, tick: number, time: TimeInfo, rng: Rng): Spawned | null {
+  const hits = worldEventsAtTick(tick, zoneOfSite(s.site) ?? "kt");
+  let out: Spawned | null = null;
+  for (const h of hits) {
+    if (h.def.scope === "supplier" && h.def.needsFamily && h.def.needsFamily !== "any" && chosenSupplier(s, h.def.needsFamily)?.def.id !== h.supplierId) continue;
+    if (!eligible(s, h.def, time)) continue;
+    const uid = spawnEvent(s, h.def, rng);
+    if (!out || (uid && !out.uid)) out = { def: h.def, uid };
+  }
+  return out;
+}
+
 export function spawnEvent(s: MallState, def: EventDef, rng: Rng): string | null {
   s.cooldowns[def.id] = s.tick + def.cooldownTicks;
-  const title = fillSupplyText(def.title, s);
-  const text = fillSupplyText(def.text, s);
+  const loc = localEvent(def, zoneOfSite(s.site));
+  const title = fillSupplyText(loc.title, s);
+  const text = fillSupplyText(loc.text, s);
   addLog(s, "event", `【${title}】${text}`);
   s.today.events.push(title);
   noteSeen(s, def.id);
@@ -181,7 +205,7 @@ export function spawnEvent(s: MallState, def: EventDef, rng: Rng): string | null
     // 儲能電池接手供電：不停業、冷藏庫存也保得住
     addLog(s, "info", "🔋 儲能電池立刻接手供電，所有店面照常營業，庫存也沒有受損。");
   } else {
-    applyEffects(s, def.effects, rng);
+    applyEffects(s, loc.temp === undefined ? def.effects : def.effects.map((e) => (e.t === "weather" ? { ...e, temp: loc.temp! } : e)), rng);
   }
   if (!def.choice) return null;
   const uid = nextId(s, "ev");

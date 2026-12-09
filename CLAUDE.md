@@ -15,6 +15,7 @@
 - **Pixi Application（2026-11-30）**：全站不要為事業／設施另開 Application 再隨手 `destroy`（v8 批次池全域共用，會讓同頁其他場景出錯）；能畫進既有場景就畫進去，必須獨立畫布時用 `ui/pixiLife.ts` 的 `retireApp`。見 `docs/venture-deep-framework.md`。
 - **成本與事業規模**：旋鈕全在 `shared/src/game/economy.ts`（`vScale`／`vCap`／`VENTURE_REV`），新事業一律讀它、不要寫死金額。升級節奏目標見下方「調平衡速查」。
 - **商場位置（見 `docs/mall-site.md`，已完成上線）**：商場只能在車站站前（真實站名；畫面不寫「JR」；精選 160 站、每站有容量）；位置欄位是「不點名真實地點」的例外；地租月結、搬遷花大錢。新事業先讀 `siteOf(mall)`，沒有位置就當全國均值。總開關 `SITE_FEATURE.enabled`（`shared/src/game/site/assign.ts`）。
+- **事件在地化與共同觸發（2026-12-10，見 `docs/regional-regulars.md`）**：事件用實際地名／祭典／設施（品牌不點名，與股市、車站同屬「點名真實地點」的例外）；區域／全國／同供應商事件是共同事件（`EventDef.scope`，`shared/src/game/worldEvents.ts` 排程），慶生等個別事件各自隨機。
 - 全面漲價不能是最優解：標價 > 參考價 1.2 倍客人嫌貴走掉（`PRICE_TOLERANCE`）；已驗證各業態最佳都在 ×1.2，數值不調。
 
 ## 結構（TypeScript monorepo，Node ≥22.13、Fastify 5、`node:sqlite`、Preact＋signals＋Vite、PixiJS、Vitest）

@@ -275,6 +275,14 @@ export interface EventDef {
    * "pause"＝預設處理很貴／來不及就損失大（必須有選項）；預設 "auto"＝照常用預設處理繼續營運。
    */
   attention?: "auto" | "pause";
+  /**
+   * 共同事件（跟現實一樣：同一件事同一時間影響所有符合條件的商場，不是每座各自擲骰）：
+   * "region"＝同氣候區的商場一起遇到、"nation"＝全國一起、"supplier"＝用同一家主力供應商的商場一起（要有 needsFamily）。
+   * 排程是伺服器 tick 的純函式（shared/worldEvents.ts）；沒寫＝每座商場各自隨機（慶生、失物招領之類的個別小事）。
+   */
+  scope?: "region" | "nation" | "supplier";
+  /** 每年固定日期發生（月、日）；只搭配 scope 使用，時段看 when.hours（預設晚上 20–23 點） */
+  fixedDate?: [number, number];
   /** 事件發生當下立即套用 */
   effects: EffectSpec[];
   /** 有選項的事件：逾時未回應就採預設選項 */

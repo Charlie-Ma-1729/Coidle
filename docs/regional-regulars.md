@@ -24,3 +24,15 @@
 - 事件文字可寫 `{供應商:meat}`、`{對手:meat}`（`shared/src/game/supplyText.ts`），出現時換成玩家實際在用的供應商與其同業對手；結果存在 `pending[].title/text`，事件卡、待辦中心、暫停橫幅、推播都用它。
 - 待辦中心的供應商預警／狀況，點下去直接跳到那個貨品家族的供應商頁（`target.supplyFam`）。
 - 常客心聲現在直接列在「客人 → 客訴與評價 → 待處理」，不必再跑去熟客頁。
+
+## 補寫故事與會員制削弱（2026-12-10）
+- 原本只換名字的常客（上班族、家庭、學生等類型），逐區補寫兩段故事：`site/regionalRegulars/storyPatch.ts`（`regularRegion.ts` 的 `build` 套用；空字串＝沿用區域表）。
+- 會員制略削弱：`memberTrafficMult` 係數 0.12→0.085、每級 0.01→0.007、`memberAffinityMult` 0.5→0.35（原本 3%～5% 回饋 300 天資金比不發多 54%～79%）。
+
+## 事件在地化與共同事件（2026-12-10）
+- **使用者明確要求**：既然做了整個日本，事件不要是抽象的，要用實際地名／祭典／設施／方言（品牌與企業仍不點名）。這是「商場內容不點名真實地點」的又一個例外，與股市、車站同類。
+- **在地化**：`shared/src/game/eventRegional.ts` 的 `EVENT_LOCAL[事件id][區]`（標題 t、內文 x、機率倍率 w、skip、月份 months、氣溫 temp）；`spawnEvent` 用 `localEvent(def, zone)` 取字，待決事件把改過的字存在 `PendingChoice.title/text`。沒登錄＝原文；沒有位置的商場當關東。
+- **共同事件**（現實裡大家同時遇到）：`EventDef.scope` = `region`（同氣候區）／`nation`（全國，可搭 `fixedDate`，例如跨年倒數 12/31 晚上）／`supplier`（主力供應商相同，漲價、醜聞、鬧翻）。排程是伺服器 tick 的純函式（`shared/src/game/worldEvents.ts`，和供應衝擊同一套做法，商場落後也不會漏）；各商場用自己的條件把關（冷卻、有沒有區域、主力供應商是不是那家、天氣），不符合就略過。伺服器入口 `spawnWorldEvents`（`sim/events.ts`），`step.ts` 每 tick 先查共同事件再擲個別事件。
+- **個別事件**（慶生、失物招領、走失、貴客、過敏、名人、小費罐、對手促銷…）沒有 `scope`，仍各座商場自己隨機；個別事件池的總頻率照原本比例縮成「個別那一份」，總量不變。
+- 目前 `scope` 清單：region＝連日大雨／颱風／寒流／酷暑／球隊逆轉勝／點燈／機場大亂／夏日祭／換季特賣／停電／食材漲價／產地特賣；nation＝大片首映／跨年倒數；supplier＝麵粉漲價／蔬果醜聞／肉品鬧翻。新增事件要共同觸發就加 `scope`，並在 `EVENT_LOCAL` 補各區文字。
+- 頻率：`worldEvents.ts` 的 `RATE_PER_WEIGHT_DAY`（0.025，約等於原本個別隨機時單座商場感受到的頻率）。

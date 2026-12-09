@@ -54,14 +54,14 @@ export function memberTrafficMult(m: Pick<MemberState, "rate" | "count"> | undef
   if (!m || m.count <= 0) return 1;
   const share = memberShare(m.count);
   const active = m.rate > 0 ? Math.sqrt(m.rate / 3) : 0.3;
-  const tierBonus = 0.01 * memberTierIndex(m.count);
-  return 1 + 0.12 * share * active + (m.rate > 0 ? tierBonus : 0);
+  const tierBonus = 0.007 * memberTierIndex(m.count);
+  return 1 + 0.085 * share * active + (m.rate > 0 ? tierBonus : 0);
 }
 
 /** 熟客關係成長倍率（會員多、有發點數時，熟客更黏） */
 export function memberAffinityMult(m: Pick<MemberState, "rate" | "count"> | undefined): number {
   if (!m || m.rate <= 0) return 1;
-  return 1 + 0.5 * memberShare(m.count);
+  return 1 + 0.35 * memberShare(m.count);
 }
 
 /** 每日兌換比例：欠客人的點數，每天有這麼多被用掉 */

@@ -116,6 +116,8 @@ export * from "./game/entryProviders";
 export * from "./game/brands";
 export * from "./game/shopName";
 export * from "./game/teamwork";
+export * from "./game/eventRegional";
+export * from "./game/worldEvents";
 export * from "./game/expansion";
 export * from "./game/facilities";
 export * from "./game/perks";
