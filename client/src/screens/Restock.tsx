@@ -99,6 +99,34 @@ function RuleEditor({ label, shops }: { label: string; shops: Shop[] }) {
   );
 }
 
+/** 統一補貨預算：一個倍率管全部的店，新開的店也照這個倍率起算 */
+function BudgetEditor({ s, shops }: { s: PublicMallState; shops: Shop[] }) {
+  const cur = s.supply.budgetMult ?? 1;
+  const [mult, setMult] = useState(cur);
+  const total = shops.reduce((a, x) => a + x.restock.dailyBudget, 0);
+  const bad = !(mult >= 0.5 && mult <= 20);
+  const apply = () =>
+    confirmThen(`把全部 ${shops.length} 間店的每日採購預算改成基準的 ×${mult}？
+各店目前的預算會依比例調整，之後新開的店也照這個倍率。`, () =>
+      run({ type: "setRestockBudget", mult }, `補貨預算倍率已調成 ×${mult}`),
+    );
+  return (
+    <div class="stack">
+      <p class="small dim">現在倍率 ×{cur}・全部店每日預算合計 {money(total)}。店越開越多、越升級，預算不夠就會缺貨；在這裡一次調高，新開的店也會跟著。</p>
+      <div class="two-col">
+        <Field label="預算倍率（0.5–20）" hint="×1＝各業態的基準預算">
+          <NumberInput value={mult} onChange={setMult} step={0.5} min={0.5} />
+        </Field>
+        <div style={{ alignSelf: "end" }}>
+          <Btn kind="primary" disabled={bad || mult === cur} onClick={apply}>
+            套用到全部店
+          </Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ShopRow({ s, shop }: { s: PublicMallState; shop: Shop }) {
   const cat = CATEGORY_BY_ID[shop.category]!;
   const incoming = shop.incoming.reduce((a, b) => a + b.qty, 0);
@@ -176,6 +204,10 @@ export function Restock() {
         <details style={{ marginTop: "8px" }}>
           <summary>全部樓層一起設定</summary>
           <RuleEditor label="全部樓層" shops={all} />
+        </details>
+        <details style={{ marginTop: "8px" }}>
+          <summary>統一補貨預算</summary>
+          <BudgetEditor s={s} shops={all} />
         </details>
       </Card>
       {/* 一次只看一層：樓層一多就不用一直往下滑。快沒貨的樓層標 ⚠，預設先看有警訊的那層 */}

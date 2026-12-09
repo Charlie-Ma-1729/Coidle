@@ -38,6 +38,7 @@ import {
   midEventView,
   PERSONA_IDS,
   REGULAR_BY_ID,
+  regularOf,
   REGULAR_SIGNATURE_BONUS,
   RND_CANCEL_REFUND,
   RND_TICKS,
@@ -127,8 +128,8 @@ function clueMet(s: MallState, c: ClueCond): boolean {
   }
 }
 
-function clueSource(c: ClueCond): string {
-  if (c.t === "regular") return REGULAR_BY_ID[c.id]?.name ?? "常客";
+function clueSource(c: ClueCond, s?: MallState): string {
+  if (c.t === "regular") return (s ? regularOf(s, c.id) : REGULAR_BY_ID[c.id])?.name ?? "常客";
   if (c.t === "supplier") return "供應商";
   return "市井傳聞";
 }
@@ -218,8 +219,8 @@ export function syncWorkshop(s: MallState): void {
     r.clues.forEach((c, i) => {
       const id = `${r.id}:${i}`;
       if (have.has(id) || !clueMet(s, c.cond)) return;
-      ws.clues.push({ id, tick: s.tick, source: clueSource(c.cond), text: c.text, solved: ws.discovered.includes(r.id) });
-      if (!silent) addLog(s, "info", `💡 新線索（${clueSource(c.cond)}）：${c.text}`);
+      ws.clues.push({ id, tick: s.tick, source: clueSource(c.cond, s), text: c.text, solved: ws.discovered.includes(r.id) });
+      if (!silent) addLog(s, "info", `💡 新線索（${clueSource(c.cond, s)}）：${c.text}`);
     });
   }
 }
@@ -745,7 +746,7 @@ export function listDish(s: MallState, shopId: string, dishId: string, slotIndex
     const reg = regId ? s.regulars.find((x) => x.id === regId) : undefined;
     if (reg?.met) {
       reg.affinity = Math.min(100, reg.affinity + REGULAR_SIGNATURE_BONUS);
-      addLog(s, "info", `💞 「${REGULAR_BY_ID[reg.id]?.name}」${WORKSHOP_INFO[CATEGORY_BY_ID[shop.category]?.group ?? "food"].regularJoy}，開心得不得了！`);
+      addLog(s, "info", `💞 「${regularOf(s, reg.id)?.name}」${WORKSHOP_INFO[CATEGORY_BY_ID[shop.category]?.group ?? "food"].regularJoy}，開心得不得了！`);
     }
   }
   dish.listedCount++;

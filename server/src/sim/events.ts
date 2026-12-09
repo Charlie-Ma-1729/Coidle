@@ -1,4 +1,4 @@
-import { EVENTS, EVENT_BY_ID, SIGNING_COMPLAINT, FAMILY_ORDER, PERSONA_BY_ID, familyShopCount, techFx, weatherAllows, weatherNeedOf, type EffectSpec, type EventDef, type MallState, type PersonaId } from "@coidle/shared";
+import { fillSupplyText, EVENTS, EVENT_BY_ID, SIGNING_COMPLAINT, FAMILY_ORDER, PERSONA_BY_ID, familyShopCount, techFx, weatherAllows, weatherNeedOf, type EffectSpec, type EventDef, type MallState, type PersonaId } from "@coidle/shared";
 import type { Rng } from "./rng";
 import { applyLegalRisk } from "./legal";
 import { noteClosure } from "./finance";
@@ -172,8 +172,10 @@ export function maybeSpawnEvent(s: MallState, time: TimeInfo, rng: Rng): Spawned
 
 export function spawnEvent(s: MallState, def: EventDef, rng: Rng): string | null {
   s.cooldowns[def.id] = s.tick + def.cooldownTicks;
-  addLog(s, "event", `【${def.title}】${def.text}`);
-  s.today.events.push(def.title);
+  const title = fillSupplyText(def.title, s);
+  const text = fillSupplyText(def.text, s);
+  addLog(s, "event", `【${title}】${text}`);
+  s.today.events.push(title);
   noteSeen(s, def.id);
   if (def.id === "power_outage" && techFx(s.tech.done).outageShield) {
     // 儲能電池接手供電：不停業、冷藏庫存也保得住
@@ -183,7 +185,7 @@ export function spawnEvent(s: MallState, def: EventDef, rng: Rng): string | null
   }
   if (!def.choice) return null;
   const uid = nextId(s, "ev");
-  s.pending.push({ uid, defId: def.id, deadlineTick: s.tick + def.choice.deadlineTicks });
+  s.pending.push({ uid, defId: def.id, deadlineTick: s.tick + def.choice.deadlineTicks, ...(title !== def.title ? { title } : {}), ...(text !== def.text ? { text } : {}) });
   return uid;
 }
 
@@ -210,7 +212,8 @@ export function resolveChoice(s: MallState, uid: string, optionId: string | null
       addLog(s, "event", "簽售會排隊排到走道上，有客人抱怨（口碑小幅下降）。");
     }
   }
-  addLog(s, "event", byDefault ? `【${def.title}】沒人回應，採預設處理：${option.label}` : `【${def.title}】已處理：${option.label}`);
+  const shown = pending.title ?? def.title;
+  addLog(s, "event", byDefault ? `【${shown}】沒人回應，採預設處理：${option.label}` : `【${shown}】已處理：${option.label}`);
   return true;
 }
 

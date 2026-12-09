@@ -65,7 +65,7 @@ import {
   upkeepCostPerDay,
   upkeepTarget,
 } from "@coidle/shared";
-import { TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, hqRent, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
+import { nameDraw, shopNameScore, teamTrafficMult, TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, hqRent, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
 import { expireModifiers, maybeSpawnEvent, resolveDeadlines } from "./events";
 import { generateDailyReviews, noteGrievance, resolveInboxDeadlines } from "./guests";
@@ -492,7 +492,7 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
     const daily = p.dailyBase * (time.offDay ? p.weekendMult : 1);
     const lambda =
       TRAFFIC_COMPENSATION *
-      ((daily * share) / TICKS_PER_HOUR) * indexFactor(s, p) * divMult * trafficMult(s, p.id, s.tick) * personaNoise(s, p.id, s.tick) * promoTraffic(s, p.id) * coopMult(s) * techTrafficMult(s.tech.done, p.id) * parkingTrafficMult(s, p.id) * pull;
+      ((daily * share) / TICKS_PER_HOUR) * indexFactor(s, p) * divMult * trafficMult(s, p.id, s.tick) * personaNoise(s, p.id, s.tick) * promoTraffic(s, p.id) * coopMult(s) * teamTrafficMult(s) * techTrafficMult(s.tech.done, p.id) * parkingTrafficMult(s, p.id) * pull;
     const n = rng.poisson(lambda);
     for (let i = 0; i < n; i++) {
       units += serveGroup(s, rng, p, open);
@@ -586,7 +586,8 @@ function pickShop(s: MallState, rng: Rng, p: PersonaDef, shops: Shop[], withOuts
     const qualityF = 0.6 + 0.8 * shopQuality(shop) * supplierQualityFactor(s, shop.category);
     const queueF = 1 - 0.5 * Math.min(1, shop.served / shopCapacity(shop, s));
     const fameF = shop.tenant ? 1 + 0.004 * shop.tenant.fame : 1;
-    return dupF * d * priceF * qualityF * queueF * (1 + MENU_APPEAL_WEIGHT * menuAppeal(shop, p.id)) * fameF * (shop.span ? spanDraw(shop.span, shop.category) : 1);
+    const nameF = nameDraw(shopNameScore(shop, cat.name));
+    return nameF * dupF * d * priceF * qualityF * queueF * (1 + MENU_APPEAL_WEIGHT * menuAppeal(shop, p.id)) * fameF * (shop.span ? spanDraw(shop.span, shop.category) : 1);
   });
   if (withOutside) weights.push(OUTSIDE_WEIGHT);
   const idx = rng.weighted(weights);

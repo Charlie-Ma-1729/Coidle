@@ -23,7 +23,7 @@ import { gameDeadline, gameDuration, money } from "../format";
 import { PERSONA_ICONS } from "../icons";
 import { run, state } from "../store";
 import { Legal } from "./Legal";
-import { Regulars } from "./Regulars";
+import { Regulars, VoiceCard } from "./Regulars";
 
 const MOOD: Record<WalkVoice["mood"], { icon: string; label: string; tone: "green" | "amber" | "red" | "cyan" }> = {
   happy: { icon: "😄", label: "開心", tone: "green" },
@@ -208,6 +208,10 @@ export function TodoCard({ s }: { s: PublicMallState }) {
           ))}
           {reviews.map((r) => (
             <ReviewCard key={r.uid} s={s} item={r} />
+          ))}
+          {/* 常客心聲也算在待處理的數字裡，就直接在這裡回應，不用再跑去熟客頁找 */}
+          {(s.voices ?? []).map((v) => (
+            <VoiceCard key={v.uid} s={s} v={v} />
           ))}
         </div>
       )}

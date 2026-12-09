@@ -21,9 +21,9 @@ export function EventChoiceCard({ s, p }: { s: PublicMallState; p: PendingChoice
   return (
     <div class="alert">
       <h4>
-        {def.category === "guest" ? "🙋" : "⚡"} {def.title} <span class="dim small">（{gameDeadline(p.deadlineTick, s.tick)} 前回覆）</span>
+        {def.category === "guest" ? "🙋" : "⚡"} {p.title ?? def.title} <span class="dim small">（{gameDeadline(p.deadlineTick, s.tick)} 前回覆）</span>
       </h4>
-      <p class="small">{def.text}</p>
+      <p class="small">{p.text ?? def.text}</p>
       <div class="row">
         {def.choice.options.map((o) => (
           <Btn key={o.id} small kind={o.id === def.choice!.defaultOption ? "ghost" : "primary"} onClick={() => pickEventOption(p.uid, o, "已處理")}>

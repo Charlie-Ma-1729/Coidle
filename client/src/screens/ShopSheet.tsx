@@ -23,6 +23,8 @@ import {
   PRICE_MIN,
   PRICE_HARD_MAX,
   SHOP_NAME_MAX,
+  nameDraw,
+  shopNameScore,
   BRAND_TIER_NAME,
   brandByName,
   TERMINATE_PENALTY,
@@ -496,6 +498,16 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
                 改名
               </Btn>
             </div>
+            {(() => {
+              const sc = shopNameScore(shop, CATEGORY_BY_ID[shop.category]?.name ?? "");
+              const ai = shop.nameScore?.by === "ai" && shop.nameScore.name === shop.name;
+              return (
+                <p class="small dim">
+                  🏷️ 店名評分 {Math.round(sc * 100)} 分・這間店客流 +{((nameDraw(sc) - 1) * 100).toFixed(1)}%
+                  {ai ? `（AI 評語：${shop.nameScore?.note ?? "不錯的名字"}）` : sc > 0 ? "（暫以規則評分，AI 稍後會再評）" : "（取一個自己的店名會有小小加成）"}
+                </p>
+              );
+            })()}
             <Btn
               small
               kind="danger"

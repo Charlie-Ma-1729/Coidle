@@ -2,7 +2,7 @@ import {
   CATEGORY_BY_ID,
   LIFE_EVENT_BY_ID,
   LIFE_GIFT_COST,
-  REGULAR_BY_ID,
+  regularOf,
   VOICE_ADOPT,
   VOICE_AFFINITY,
   type MallState,
@@ -24,7 +24,7 @@ export function resolveVoice(s: MallState, uid: string, optionId: string): Voice
   const v = voices[at];
   if (!v) return { ok: false, error: "這件事已經處理過了" };
   const reg = s.regulars.find((r) => r.id === v.regularId);
-  const def = REGULAR_BY_ID[v.regularId];
+  const def = regularOf(s, v.regularId);
   if (!reg || !def) {
     voices.splice(at, 1);
     return { ok: false, error: "找不到這位熟客" };

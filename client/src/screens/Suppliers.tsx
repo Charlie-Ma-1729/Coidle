@@ -269,9 +269,14 @@ export function Suppliers({ part = "all" }: { part?: "all" | "list" | "events" }
   const s = state.value;
   // 從事件「去換供應商」跳過來時，先看那一種貨品；讀到就清掉
   const [fam, setFam] = useState<SupplyFamily | null>(() => FAMILY_ORDER.find((f) => f === supplyFocus.value) ?? null);
+  // 已經停在供應商頁時（待辦中心再點一次別的貨品），也要跟著切過去
+  const focusNow = supplyFocus.value;
   useEffect(() => {
-    if (supplyFocus.value) supplyFocus.value = null;
-  }, []);
+    if (!focusNow) return;
+    const f = FAMILY_ORDER.find((x) => x === focusNow);
+    if (f) setFam(f);
+    supplyFocus.value = null;
+  }, [focusNow]);
   if (!s) return null;
   const used = FAMILY_ORDER.filter((f) => familyShopCount(s, f) > 0);
   const unused = FAMILY_ORDER.filter((f) => familyShopCount(s, f) === 0);

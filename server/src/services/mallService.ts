@@ -199,6 +199,7 @@ import { VentureSaleService, valueOfVenture } from "../world/ventureSale";
 import { TenderRivalService } from "../world/tenderRivals";
 import { NearbyEventService } from "../world/nearbyEvents";
 import { GroupDealService } from "../world/groupDeals";
+import { ruleNameScore } from "@coidle/shared";
 import { GROUP_CARD, MEMBER_RATES, newMemberState, poolNow, poolOf, splitClearing, techFx, type GroupCardRow } from "@coidle/shared";
 import { BrandEntryService, type BrandEntryHost } from "../world/brandEntry";
 import { MediaService } from "../world/media";
@@ -258,6 +259,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 把商場的定位改為「${CONCEPT_BY_ID[cmd.id as ConceptId]?.name ?? "新定位"}」`;
     case "setRestock":
       return `${actor} 修改了「${shopName(cmd.shopId)}」的自動補貨規則`;
+    case "setRestockBudget":
+      return `${actor} 把全商場的補貨預算倍率調成 ×${cmd.mult}`;
     case "setRestockMany":
       return `${actor} 批次修改了 ${cmd.shopIds.length} 間店的自動補貨規則`;
     case "orderStock":
@@ -941,6 +944,38 @@ export class MallService {
   /** 商場多了一位經營者之後：和它變成關係企業的商場，既有的聯名協議一律結束 */
   private afterMemberAdded(mallId: number): void {
     this.alliances.endRelated(mallId);
+  }
+
+  /** 還沒有 AI 評分的自訂店名（只看記憶體裡已載入的商場、直營、非預設名、非連鎖品牌；一次最多 limit 個，給 AI 離線批次評分用） */
+  nameScoreJobs(limit = 12): { mallId: number; shopId: string; name: string; categoryName: string }[] {
+    const out: { mallId: number; shopId: string; name: string; categoryName: string }[] = [];
+    for (const [mallId, s] of this.cache) {
+      if (this.repo.isSandbox(mallId)) continue;
+      for (const sh of s.shops) {
+        if (sh.mode !== "direct" || sh.tenant) continue;
+        const cat = CATEGORY_BY_ID[sh.category];
+        if (!cat || ruleNameScore(sh.name, cat.name) === 0) continue; // 預設名、連鎖品牌不用評
+        if (sh.nameScore?.by === "ai" && sh.nameScore.name === sh.name) continue;
+        out.push({ mallId, shopId: sh.id, name: sh.name, categoryName: cat.name });
+        if (out.length >= limit) return out;
+      }
+    }
+    return out;
+  }
+
+  /** 把 AI 的店名評分寫回商場（名字已經又改過就略過）；回傳套用幾間 */
+  applyNameScores(items: { mallId: number; shopId: string; name: string; score: number; note?: string }[]): number {
+    let n = 0;
+    for (const it of items) {
+      const sh = this.cache.get(it.mallId)?.shops.find((x) => x.id === it.shopId);
+      if (!sh || sh.name !== it.name) continue;
+      this.mutate(it.mallId, (m) => {
+        const t = m.shops.find((x) => x.id === it.shopId);
+        if (t && t.name === it.name) t.nameScore = { name: it.name, score: it.score, by: "ai", ...(it.note ? { note: it.note } : {}) };
+      });
+      n++;
+    }
+    return n;
   }
 
   /** 對商場做一次同步修改（複製→修改→存檔→廣播）；fn 丟出錯誤就整個取消 */

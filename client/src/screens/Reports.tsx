@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import { CATEGORY_BY_ID, FACILITY_BY_KIND, PERSONAS, WEEKDAY_NAMES, timeInfo } from "@coidle/shared";
+import { CATEGORY_BY_ID, FACILITY_BY_KIND, PERSONAS, WEEKDAY_NAMES, dayOfTick, timeInfo } from "@coidle/shared";
 import { Card, Chip, Empty, Meter } from "../components/ui";
 import { money, moneyShort, num, signed } from "../format";
 import { categoryIcon, PERSONA_ICONS } from "../icons";
@@ -32,8 +32,15 @@ export function Reports() {
     }),
   );
   const allGroups = PERSONAS.reduce((a, p) => a + (byPersona[p.id] ?? 0), 0);
+  // 舊日報沒有記房東收入：那天之前就租出去的店，用現在的租約回推
+  const shops = r.shops.map((sh) => {
+    if (sh.leaseIncome !== undefined) return sh;
+    const cur = s.shops.find((x) => x.id === sh.id);
+    if (cur?.mode !== "lease" || !cur.tenant || dayOfTick(cur.tenant.startTick) >= r.day) return sh;
+    return { ...sh, leaseIncome: Math.round(sh.revenue * cur.commission + cur.rent) };
+  });
   const ranking = [
-    ...r.shops.map((sh) => ({ id: sh.id, icon: categoryIcon(sh.category), name: sh.name, kind: `${CATEGORY_BY_ID[sh.category]?.name ?? ""}${sh.leaseIncome === undefined ? "" : "・出租"}`, revenue: sh.leaseIncome ?? sh.revenue, extra: sh.leaseIncome === undefined ? "" : `租戶營業額 ${moneyShort(sh.revenue)}`, warn: sh.stockouts > 0 ? `缺${sh.stockouts}` : "" })),
+    ...shops.map((sh) => ({ id: sh.id, icon: categoryIcon(sh.category), name: sh.name, kind: `${CATEGORY_BY_ID[sh.category]?.name ?? ""}${sh.leaseIncome === undefined ? "" : "・出租"}`, revenue: sh.leaseIncome ?? sh.revenue, extra: sh.leaseIncome === undefined ? "" : `租戶營業額 ${moneyShort(sh.revenue)}`, warn: sh.stockouts > 0 ? `缺${sh.stockouts}` : "" })),
     ...(r.facilities ?? []).map((f) => {
       const legacy = FACILITY_BY_KIND[f.kind]?.legacyCategory ?? "";
       const count = f.kind === "parking" ? "" : f.visitors > 0 ? `${num(f.visitors)}${f.kind === "conference" || f.kind === "event_space" ? (f.leased ? " 人次" : " 場") : " 人次"}` : "";
@@ -144,7 +151,7 @@ export function Reports() {
           </div>
         </Card>
 
-        <Card title={r.facilities?.length ? "店鋪與設施排行" : "店鋪排行"} right={r.shops.some((x) => x.leaseIncome !== undefined) ? <span class="small dim">出租店依你的收入</span> : undefined}>
+        <Card title={r.facilities?.length ? "店鋪與設施排行" : "店鋪排行"} right={shops.some((x) => x.leaseIncome !== undefined) ? <span class="small dim">出租店依你的收入</span> : undefined}>
           <div class="stack">
             {ranking.map((x) => (
               <div class="row between small" key={x.id}>

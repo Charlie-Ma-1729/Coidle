@@ -15,8 +15,8 @@ import {
   MEMBER_PRIVACY_MIN,
   MEMBER_RATES,
   MEMBER_TIERS,
-  PERSONA_BY_ID,
   POINT_REPORT_LIMIT,
+  PERSONA_BY_ID,
   REGULAR_BY_ID,
   REGULAR_KINDS,
   VOICE_ADOPT,
@@ -27,6 +27,7 @@ import {
   effMembers,
   memberTier,
   regularLivesNear,
+  regularOf,
   regularTier,
   siteOf,
   techFx,
@@ -170,7 +171,7 @@ function RegularCard({ s, r, def }: { s: PublicMallState; r: RegularState; def: 
 
 // ───────── 熟客的話 ─────────
 
-function VoiceCard({ s, v }: { s: PublicMallState; v: RegularVoice }) {
+export function VoiceCard({ s, v }: { s: PublicMallState; v: RegularVoice }) {
   const topic = VOICE_TOPICS[v.topic];
   const life = v.topic === "life" ? LIFE_EVENT_BY_ID[v.detail ?? ""] : undefined;
   const adopt = v.topic === "life" ? null : VOICE_ADOPT[v.topic];
@@ -271,6 +272,12 @@ export function Members({ s }: { s: PublicMallState }) {
           <span>
             未使用點數 <b>{money(m?.points ?? 0)}</b>
           </span>
+          {((m?.deposit ?? 0) > 0 || (m?.depositReq ?? 0) > 0) && (
+            <span>
+              供託金 <b>{money(m?.deposit ?? 0)}</b>
+              <span class="dim">（資金決済法：基準日餘額 ≥ {money(POINT_REPORT_LIMIT)} 供託一半，自動處理）</span>
+            </span>
+          )}
           <span class="dim">
             昨日發出 {money(m?.lastDayIssued ?? 0)}・兌換 {money(m?.lastDayRedeemed ?? 0)}
           </span>
@@ -281,7 +288,6 @@ export function Members({ s }: { s: PublicMallState }) {
         <p class="small dim">
           {tier.icon} {tier.name}：{tier.perk}
         </p>
-        {(m?.points ?? 0) >= POINT_REPORT_LIMIT && <p class="small neg">⚠ 未使用點數累計超過 {money(POINT_REPORT_LIMIT)}：依資金決済法，自家型點數要辦理申報與供託（遊戲中只做提示）。</p>}
         {count >= MEMBER_PRIVACY_MIN && <p class="small dim">🔓 會員資料是個資（個人情報保護法）：人數越多，外洩風險越高，外洩會引發法律糾紛。</p>}
       </div>
     </Card>
@@ -325,7 +331,7 @@ export function Regulars({ part = "all" }: { part?: "all" | "roster" | "voices" 
               ))}
             </div>
             {shown.map((r) => {
-              const def = REGULAR_BY_ID[r.id];
+              const def = regularOf(s, r.id);
               return def ? <RegularCard key={r.id} s={s} r={r} def={def} /> : null;
             })}
           </div>
@@ -336,7 +342,7 @@ export function Regulars({ part = "all" }: { part?: "all" | "roster" | "voices" 
             <ul>
               {unmet.map((r) => (
                 <li key={r.id} class="small dim">
-                  🔒 {REGULAR_BY_ID[r.id]?.hint}
+                  🔒 {regularOf(s, r.id)?.hint}
                 </li>
               ))}
             </ul>

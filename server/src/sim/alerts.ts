@@ -31,7 +31,7 @@ export function deriveAlerts(before: MallState, after: MallState): NotifyAlert[]
     const pending = after.pending.find((p) => p.uid === uid);
     const def = pending ? EVENT_BY_ID[pending.defId] : undefined;
     const notice = after.inspections.pending.find((p) => p.uid === uid);
-    const title = def?.title ?? (notice ? `${INSPECTIONS[notice.kind].name}預告` : null);
+    const title = pending?.title ?? def?.title ?? (notice ? `${INSPECTIONS[notice.kind].name}預告` : null);
     if (!title) continue;
     held.add(uid);
     add({ cat: "hold", title: `⏸ 商場已暫停：${title}`, body: "有一件重要的事需要你決定，處理後時間會自動繼續。" }, counts);
@@ -42,7 +42,7 @@ export function deriveAlerts(before: MallState, after: MallState): NotifyAlert[]
   for (const p of after.pending) {
     if (knownEv.has(p.uid) || held.has(p.uid)) continue;
     const def = EVENT_BY_ID[p.defId];
-    add({ cat: "event", title: `⚡ ${def?.title ?? "新事件"}`, body: "有一件事等你決定處理方式，不處理的話到期會照預設方式處理。" }, counts);
+    add({ cat: "event", title: `⚡ ${p.title ?? def?.title ?? "新事件"}`, body: "有一件事等你決定處理方式，不處理的話到期會照預設方式處理。" }, counts);
   }
 
   // 研發中途出狀況（還沒選處理方式的新事件）

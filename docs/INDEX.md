@@ -19,6 +19,7 @@
 | `japan-law.md` | 稅、稽查、法規 |
 | `supply.md` | 供應商、補貨、倉儲、供應衝擊 |
 | `regulars-patrol.md` | 熟客、會員點數、巡店 |
+| `regional-regulars.md` | 常客地區化、店名 AI 評分、共營加成、統一補貨預算、事件顯示實際供應商 |
 | `workshop-play.md` | 研發工坊與科技立項 |
 | `tech-leasing.md` | 科技樹、招商 |
 | `facilities.md` | 停車場、影城等大型設施 |

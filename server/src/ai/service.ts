@@ -3,9 +3,9 @@ import { CATEGORIES, EVENTS, REGULARS, registerEvents, registerRegulars, type Ev
 import type { Repo } from "../db/repo";
 import type { BrandFlavor, FlavorGroup, FlavorMood, FlavorSource, FlavorTier } from "../sim/flavor";
 import { checkBrand, checkDish, checkEvent, checkNews, checkRegular, checkReview, NEWS_MOODS, REVIEW_TIERS, type Checked } from "./content";
-import { SIMILAR_LIMIT, textSimilarity } from "./validate";
+import { checkText, SIMILAR_LIMIT, textSimilarity } from "./validate";
 import { chat, extractJson, LlmError, type ChatMessage, type ChatResult } from "./openrouter";
-import { brandPrompt, dishPrompt, eventPrompt, newsPrompt, regularPrompt, reviewPrompt } from "./prompts";
+import { brandPrompt, dishPrompt, eventPrompt, nameScorePrompt, newsPrompt, regularPrompt, reviewPrompt } from "./prompts";
 
 // AI 內容服務：離線批次生成 → 嚴格驗證 → 內容池。
 // 絕不在玩家操作當下呼叫模型；預算耗盡或沒有金鑰就什麼都不做，遊戲照常用手寫內容。
@@ -33,6 +33,18 @@ const SAFETY = 0.85;
 const DAILY_SHARE = 0.08;
 /** 內容池目標數量 */
 export const TARGETS = { newsPerMood: 12, reviewsPerTier: 12, eventsOpen: 4, eventsMax: 40, brandsTotal: 168, dishesTotal: 120, regularsOpen: 2, regularsMax: 12 } as const;
+
+export interface NameJob {
+  mallId: number;
+  shopId: string;
+  name: string;
+  categoryName: string;
+}
+export interface NameResult extends NameJob {
+  /** 0–1 */
+  score: number;
+  note?: string;
+}
 
 export type ChatFn = (o: Parameters<typeof chat>[0]) => Promise<ChatResult>;
 export type ContentKind = "news" | "review" | "event" | "brand" | "dish" | "regular";
@@ -335,6 +347,49 @@ export class ContentService {
     const rt = this.repo.contentCount("regular", "active") + rp;
     if (rp < TARGETS.regularsOpen && rt < TARGETS.regularsMax) return this.generate("regular", 3);
     return null;
+  }
+
+  // ───────── 店名評分（離線批次） ─────────
+  /** 評一批店名（不在玩家操作當下呼叫；呼叫端由 MallService.nameScoreJobs 挑出還沒評分的，一次最多 12 個）。預算不夠回傳 error，下次再試 */
+  async scoreNames(all: NameJob[]): Promise<{ results: NameResult[]; costUsd: number; error?: string } | null> {
+    if (!this.enabled || all.length === 0 || this.busy) return null;
+    const jobs = all.slice(0, 12);
+    const messages = nameScorePrompt(jobs.map((j, i) => ({ i, name: j.name, category: j.categoryName })));
+    const maxTokens = 900;
+    const why = this.allowed(this.estimate(messages, maxTokens));
+    if (why) return { results: [], costUsd: 0, error: why };
+    this.busy = true;
+    try {
+      let r: ChatResult;
+      try {
+        r = await this.chatFn({ apiKey: this.cfg.apiKey!, model: this.cfg.model, messages, maxTokens, json: true });
+      } catch (e) {
+        const msg = e instanceof LlmError ? e.message : "未知錯誤";
+        this.repo.addLedger({ ts: this.now(), purpose: "shopname", model: this.cfg.model, promptTokens: 0, completionTokens: 0, costUsd: 0, ok: false, note: msg.slice(0, 200) });
+        this.repo.setMeta("ai_fail_until", String(this.now() + 3_600_000));
+        return { results: [], costUsd: 0, error: msg };
+      }
+      const cost = r.costUsd ?? this.estimate(messages, r.completionTokens || maxTokens);
+      const results: NameResult[] = [];
+      try {
+        const j = extractJson(r.text) as { items?: { i?: unknown; score?: unknown; note?: unknown }[] };
+        for (const it of Array.isArray(j?.items) ? j.items : []) {
+          const job = typeof it.i === "number" ? jobs[it.i] : undefined;
+          if (!job || typeof it.score !== "number" || !Number.isFinite(it.score)) continue;
+          // 名字本身不合格（真實地名／品牌、不當字眼）一律 0 分；分數與評語都由伺服器夾限、驗證
+          const bad = checkText(job.name, { min: 1, max: 12 });
+          const score = bad ? 0 : Math.round(Math.min(1, Math.max(0, it.score / 10)) * 100) / 100;
+          const note = typeof it.note === "string" && !checkText(it.note, { min: 2, max: 24 }) ? it.note.trim() : bad ? "這個名字不適合當招牌" : undefined;
+          results.push({ ...job, score, ...(note ? { note } : {}) });
+        }
+      } catch {
+        /* 解析失敗：這批留在佇列，下次再試 */
+      }
+      this.repo.addLedger({ ts: this.now(), purpose: "shopname", model: r.model, promptTokens: r.promptTokens, completionTokens: r.completionTokens, costUsd: cost, ok: results.length > 0, note: `評 ${results.length}／${jobs.length}` });
+      return { results, costUsd: cost };
+    } finally {
+      this.busy = false;
+    }
   }
 
   // ───────── 管理 ─────────

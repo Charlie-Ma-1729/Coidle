@@ -124,7 +124,7 @@ export function makeShop(s: MallState, category: string, name: string, slot: num
       enabled: true,
       min: 100,
       target: 350,
-      dailyBudget: Math.round((unitCost(cat) * 450) / 1000) * 1000,
+      dailyBudget: Math.round((unitCost(cat) * 450 * (s.supply?.budgetMult ?? 1)) / 1000) * 1000,
     },
     spentToday: 0,
     rent: cat.wage * 3,

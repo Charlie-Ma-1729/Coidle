@@ -14,6 +14,8 @@ export type Command =
   | { type: "setRestock"; shopId: string; rule: Partial<RestockRule> }
   /** 統一補貨頁：把同一組規則套到多間店（例如整層樓） */
   | { type: "setRestockMany"; shopIds: string[]; rule: Partial<RestockRule> }
+  /** 統一調整補貨預算：把所有要自己進貨的店的每日預算依新舊倍率比例縮放，並記住倍率給之後的新店用 */
+  | { type: "setRestockBudget"; mult: number }
   | { type: "orderStock"; shopId: string; qty: number; /** 急件：貴三成、交期縮短 */ rush?: boolean }
   | { type: "setCleaning"; level: 0 | 1 | 2 }
   | { type: "setMaintenance"; level: 0 | 1 | 2 }

@@ -11,7 +11,7 @@ import {
   MID_BY_ID,
   LEGAL_KINDS,
   LEGAL_STAGES,
-  REGULAR_BY_ID,
+  regularOf,
   SHOCK_KINDS,
   INSPECTIONS,
   STARTER_QUESTS,
@@ -98,7 +98,7 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
         title: `${k.icon}「${c.def.name}」${k.warnText || `即將${k.label}`}`,
         detail: `${SUPPLY_FAMILIES[fam].name}的主力供應商，約${gameDeadline(sh.startTick, s.tick)}起受影響（全服同步）。可以先囤貨、簽長約或換供應商。`,
         cta: "看供應商",
-        target: { kind: "hub", hub: "operate", tab: "supply" },
+        target: { kind: "hub", hub: "operate", tab: "supply", supplyFam: fam },
       });
     } else if (c && c.st.status !== "ok" && c.st.statusUntil > s.tick) {
       const label = sh ? `${SHOCK_KINDS[sh.kind].label}中` : { shortage: "出貨吃緊", strike: "罷工中", closed: "已倒閉", cold: "和你鬧翻了" }[c.st.status];
@@ -109,7 +109,7 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
         title: `${SUPPLY_FAMILIES[fam].icon}「${c.def.name}」${label}`,
         detail: `${SUPPLY_FAMILIES[fam].name}的主力供應商。`,
         cta: "看供應商",
-        target: { kind: "hub", hub: "operate", tab: "supply" },
+        target: { kind: "hub", hub: "operate", tab: "supply", supplyFam: fam },
       });
     }
   }
@@ -122,7 +122,8 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
   for (const n of s.inspections.pending) {
     if (s.clock.holds.events.includes(n.uid)) continue; // 已因此暫停的稽查，頂部橫幅有顯示
     const def = INSPECTIONS[n.kind];
-    add({ id: `inspection:${n.uid}`, severity: "decision", icon: "event", title: `${def.authority}預告：${def.name}`, detail: `${gameDeadline(n.inspectTick, s.tick)} 到訪。${n.prep === null ? "還沒備戰。" : "已備戰。"}`, cta: n.prep === null ? "備戰" : "看看", target: { kind: "inspection", uid: n.uid } });
+    // 已經備戰就不再亮紅點（降為一般資訊，仍可點進去看）
+    add({ id: `inspection:${n.uid}`, severity: n.prep === null ? "decision" : "info", icon: "event", title: `${def.authority}預告：${def.name}`, detail: `${gameDeadline(n.inspectTick, s.tick)} 到訪。${n.prep === null ? "還沒備戰。" : "已備戰。"}`, cta: n.prep === null ? "備戰" : "看看", target: { kind: "inspection", uid: n.uid } });
   }
 
   for (const p of s.pending) {
@@ -133,7 +134,7 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
       id: `event:${p.uid}`,
       severity: "decision",
       icon: def.category === "guest" ? "face" : "event",
-      title: def.title,
+      title: p.title ?? def.title,
       detail: `${gameDeadline(p.deadlineTick, s.tick)} 前回覆；沒回應就會「${dflt ?? "套用預設"}」。`,
       cta: "決定",
       target: { kind: "event", uid: p.uid },
@@ -164,7 +165,7 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
       id: `voice:${v.uid}`,
       severity: "opportunity",
       icon: "face",
-      title: `🏮 ${REGULAR_BY_ID[v.regularId]?.name ?? "熟客"}有話想說`,
+      title: `🏮 ${regularOf(s, v.regularId)?.name ?? "熟客"}有話想說`,
       detail: clip(v.text, 36),
       cta: "回應",
       target: { kind: "hub", hub: "guests", tab: "inbox" },

@@ -34,6 +34,7 @@ import {
   categoryHasStock,
   conceptChangeCost,
   cleanShopName,
+  ruleNameScore,
   SHOP_NAME_MAX,
   licenseOf,
   TICKS_PER_DAY,
@@ -250,6 +251,20 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
         shop.restock = next;
       }
       if (done.length === 0) return err("這些店都不需要自己補貨");
+      break;
+    }
+
+    // 統一預算：依新舊倍率等比例縮放每間店的每日預算（各店個別微調的比例保留）
+    case "setRestockBudget": {
+      if (typeof cmd.mult !== "number" || !Number.isFinite(cmd.mult) || cmd.mult < 0.5 || cmd.mult > 20) return err("倍率要在 0.5 到 20 之間");
+      const mult = Math.round(cmd.mult * 20) / 20;
+      const ratio = mult / (s.supply.budgetMult ?? 1);
+      for (const shop of s.shops) {
+        const cat = CATEGORY_BY_ID[shop.category];
+        if (!cat || !categoryHasStock(cat) || shop.mode === "lease") continue;
+        shop.restock.dailyBudget = Math.max(0, Math.round((shop.restock.dailyBudget * ratio) / 1000) * 1000);
+      }
+      s.supply.budgetMult = mult;
       break;
     }
 
@@ -962,6 +977,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       if (!n) return err(`店名要 1–${SHOP_NAME_MAX} 個字`);
       if (nameTaken(n, shop.id)) return err("已經有同名的店了");
       shop.name = n;
+      shop.nameScore = { name: n, score: ruleNameScore(n, CATEGORY_BY_ID[shop.category]?.name ?? ""), by: "rule" };
       break;
     }
 

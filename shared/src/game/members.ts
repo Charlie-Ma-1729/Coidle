@@ -68,8 +68,14 @@ export function memberAffinityMult(m: Pick<MemberState, "rate" | "count"> | unde
 export const POINT_REDEEM_PER_DAY = 0.06;
 /** 每日失效比例（沒用完的點數慢慢過期） */
 export const POINT_EXPIRE_PER_DAY = 0.004;
-/** 累計未使用點數超過這個金額，要依資金決済法辦理（文字提示） */
+/** 基準日（3 月底、9 月底）未使用點數餘額達到這個金額，要把餘額的一半供託（資金決済法；自動處理） */
 export const POINT_REPORT_LIMIT = 10_000_000;
+/** 供託比例：餘額的一半（算整個餘額，不是只算超過門檻的部分） */
+export const POINT_DEPOSIT_RATIO = 0.5;
+/** 這個月日是不是基準日（3/31、9/30） */
+export const isDepositBaseDate = (m: number, d: number): boolean => (m === 3 && d === 31) || (m === 9 && d === 30);
+/** 某個基準日該供託多少 */
+export const depositRequired = (points: number): number => (points >= POINT_REPORT_LIMIT ? Math.floor(points * POINT_DEPOSIT_RATIO) : 0);
 /** 會員人數達到這個數，開始有個資外洩的風險 */
 export const MEMBER_PRIVACY_MIN = 300;
 

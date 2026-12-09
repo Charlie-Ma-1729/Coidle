@@ -3,6 +3,10 @@ import {
   MEMBER_RATES,
   MEMBER_TIERS,
   POINT_EXPIRE_PER_DAY,
+  calendarDay,
+  dayOfTick,
+  depositRequired,
+  isDepositBaseDate,
   POINT_REDEEM_PER_DAY,
   memberShare,
   memberTier,
@@ -77,6 +81,7 @@ export function membersDaily(s: MallState): void {
     m.points -= expire;
     m.totalExpired += expire;
   }
+  depositDaily(s, m);
   m.lastDayIssued = Math.round(s.today.memberIssued ?? 0);
   m.lastDayRedeemed = redeem;
   m.lastDayCleared = Math.round(s.today.memberClearIn ?? 0);
@@ -85,5 +90,34 @@ export function membersDaily(s: MallState): void {
   if (tier.id !== tierBefore && MEMBER_TIERS.findIndex((t) => t.id === tier.id) > MEMBER_TIERS.findIndex((t) => t.id === tierBefore)) {
     addLog(s, "info", `🪪 會員數達 ${afterEff.count.toLocaleString("en-US")} 人，升到「${tier.name}」！${tier.perk}`);
     if (s.today.systemNotes.length < 8) s.today.systemNotes.push(`會員升到「${tier.name}」。`);
+  }
+}
+
+/**
+ * 供託金（資金決済法，全自動）：3/31、9/30 兩個基準日，未使用點數餘額 ≥ 1,000 萬就要供託餘額的一半。
+ * 基準日只重算「應供託額」；之後每天把差額從資金鎖進供託（資金不夠就先鎖得到的，隔天再補），餘額降下來多出的部分自動退回。
+ */
+function depositDaily(s: MallState, m: MemberState): void {
+  const day = dayOfTick(s.tick);
+  const cal = calendarDay(day);
+  if (isDepositBaseDate(cal.m, cal.d) && m.depositDay !== day) {
+    m.depositDay = day;
+    const was = m.depositReq ?? 0;
+    m.depositReq = depositRequired(m.points);
+    if (m.depositReq !== was) {
+      addLog(s, "info", m.depositReq > 0 ? `🏛️ 基準日：未使用點數 ${Math.round(m.points).toLocaleString("en-US")} 圓，依資金決済法供託一半（${m.depositReq.toLocaleString("en-US")} 圓）。` : "🏛️ 基準日：未使用點數低於門檻，供託金可以退回。");
+    }
+  }
+  const req = m.depositReq ?? 0;
+  const have = m.deposit ?? 0;
+  if (have < req) {
+    const put = Math.min(req - have, Math.max(0, Math.floor(s.funds)));
+    if (put > 0) {
+      s.funds -= put;
+      m.deposit = have + put;
+    }
+  } else if (have > req) {
+    s.funds += have - req;
+    m.deposit = req;
   }
 }

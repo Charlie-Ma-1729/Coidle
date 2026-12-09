@@ -16,7 +16,7 @@ import {
   MAX_OPEN_VOICES,
   PERSONA_BY_ID,
   REGULARS,
-  REGULAR_BY_ID,
+  regularOf,
   REGULAR_DRIFT_AFTER_TICKS,
   REGULAR_KINDS,
   REGULAR_START_AFFINITY,
@@ -131,7 +131,7 @@ export function runRegulars(s: MallState, rng: Rng, time: TimeInfo, open: Shop[]
   let units = 0;
   const station = siteOf(s.site);
   for (const reg of s.regulars) {
-    const def = REGULAR_BY_ID[reg.id];
+    const def = regularOf(s, reg.id);
     if (!def) continue;
     if (!regularLivesNear(def, station, reg.met)) continue; // 這一站不是他住的地方（沒遇見過的才會被擋）
     const cands = open.filter((x) => x.category === def.fav || x.category === def.alt);
@@ -254,7 +254,7 @@ export function regularsDaily(s: MallState): void {
   const maxFans = Math.floor(MAX_FAN_IDX / FAN_DAILY_IDX);
   for (const reg of s.regulars) {
     if (!reg.met) continue;
-    const def = REGULAR_BY_ID[reg.id];
+    const def = regularOf(s, reg.id);
     if (!def) continue;
     if (s.tick - reg.lastVisitTick > REGULAR_DRIFT_AFTER_TICKS && reg.affinity > 5) {
       reg.affinity = Math.max(5, reg.affinity - 0.5);
@@ -317,7 +317,7 @@ function voicesDaily(s: MallState): void {
   for (const v of voices.slice()) {
     if (v.deadlineTick > s.tick) continue;
     const reg = s.regulars.find((r) => r.id === v.regularId);
-    const def = REGULAR_BY_ID[v.regularId];
+    const def = regularOf(s, v.regularId);
     voices.splice(voices.indexOf(v), 1);
     if (reg && def) gain(s, reg, def, VOICE_AFFINITY.ignore);
   }
@@ -327,7 +327,7 @@ function voicesDaily(s: MallState): void {
     if (voices.length >= MAX_OPEN_VOICES) return;
     if (!reg.met || reg.affinity < VOICE_MIN_AFFINITY || s.tick - reg.lastVisitTick > 288 * 4) continue;
     if (voices.some((v) => v.regularId === reg.id)) continue;
-    const def = REGULAR_BY_ID[reg.id];
+    const def = regularOf(s, reg.id);
     if (!def) continue;
     const kindVoice = def.kind ? REGULAR_KINDS[def.kind].voice : 1;
     if (!rng.chance(0.03 * kindVoice * (0.5 + reg.affinity / 100))) continue;
@@ -354,7 +354,7 @@ export function regularHelp(s: MallState, shop: Shop): number {
   let w = 0;
   for (const reg of s.regulars) {
     if (!reg.met || reg.affinity < HELP_MIN_AFFINITY) continue;
-    const def = REGULAR_BY_ID[reg.id];
+    const def = regularOf(s, reg.id);
     if (!def || (def.fav !== shop.category && def.alt !== shop.category)) continue;
     w += def.kind ? REGULAR_KINDS[def.kind].help : 1;
   }
@@ -365,7 +365,7 @@ export function regularHelp(s: MallState, shop: Shop): number {
 export function recordHelp(s: MallState, shop: Shop): void {
   for (const reg of s.regulars) {
     if (!reg.met || reg.affinity < HELP_MIN_AFFINITY) continue;
-    const def = REGULAR_BY_ID[reg.id];
+    const def = regularOf(s, reg.id);
     if (def && (def.fav === shop.category || def.alt === shop.category)) contribOf(reg).help++;
   }
 }
@@ -373,7 +373,7 @@ export function recordHelp(s: MallState, shop: Shop): void {
 /** 和熟客互動：打招呼、記住喜好、送小禮 */
 export function regularAction(s: MallState, regularId: string, action: string): GuestResult {
   const reg = s.regulars.find((r) => r.id === regularId);
-  const def = REGULAR_BY_ID[regularId];
+  const def = regularOf(s, regularId);
   if (!reg || !def) return { ok: false, error: "找不到這位熟客" };
   if (!reg.met) return { ok: false, error: "你還沒認識這位客人" };
 

@@ -21,7 +21,7 @@ import { facilitySpec } from "./facilityspec";
 import { BuildSheet } from "../screens/BuildSheet";
 import { ShopSheet } from "../screens/ShopSheet";
 import { PersonalHost } from "../screens/Personal";
-import { hubRequest, invites, leaveMall, mallId, openPersonal, personalPage, worldFocus, sitePickerOpen, mallInfo, myMalls, noShares, online, refreshInvites, refreshMallInfo, run, setClock, spectating, state, toast, user } from "../store";
+import { hubRequest, invites, leaveMall, mallId, openPersonal, personalPage, worldFocus, sitePickerOpen, mallInfo, myMalls, noShares, online, refreshInvites, refreshMallInfo, run, setClock, spectating, state, supplyFocus, toast, user } from "../store";
 import { shownSpeed, speedLocked, timeFlow, useLiveMinute } from "../serverTime";
 import { locateShop, toStageModel } from "./adapter";
 import type { AttentionItem, HubId } from "./model";
@@ -181,6 +181,7 @@ function StageGameInner() {
         return gotoShop(t.shopId);
       case "hub":
         worldFocus.value = t.focus ?? null;
+        if (t.supplyFam) supplyFocus.value = t.supplyFam;
         return openHub(t.hub, t.tab);
       case "inspection":
         return setPending({ kind: "inspection", uid: t.uid });

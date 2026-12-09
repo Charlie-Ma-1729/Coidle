@@ -58,9 +58,9 @@ export function buildReport(s: MallState): DailyReport {
   const weather = summarizeWeatherDay(d.wx, d.temp);
   const weatherNote = weather ? weatherReportNote(weather, s.crew?.cleaners === undefined ? s.cleaningLevel : 0) : null;
   if (weatherNote) notes.push(weatherNote);
-  // 冠軍店比營業額；出租店的營業額是租戶的，要寫清楚
-  const best = shops.slice().sort((a, b) => b.revenue - a.revenue)[0];
-  if (best && best.revenue > 0) notes.push(`「${best.name}」是今日冠軍店，${best.leaseIncome === undefined ? `賣了 ${fmt(best.revenue)}` : `租戶賣了 ${fmt(best.revenue)}（你收 ${fmt(best.leaseIncome)}）`}。`);
+  // 冠軍店比你實際進帳的錢：出租店算房東收入，不算租戶營業額
+  const best = shops.slice().sort((a, b) => (b.leaseIncome ?? b.revenue) - (a.leaseIncome ?? a.revenue))[0];
+  if (best && best.revenue > 0) notes.push(`「${best.name}」是今日冠軍店，${best.leaseIncome === undefined ? `賣了 ${fmt(best.revenue)}` : `出租收入 ${fmt(best.leaseIncome)}`}。`);
   for (const sh of shops) {
     if (sh.stockouts >= 3) notes.push(`「${sh.name}」缺貨 ${sh.stockouts} 次，客人只好跑去別家了。`);
     if (sh.lost >= 5) notes.push(`「${sh.name}」忙不過來，${sh.lost} 組客人排不到位子。`);

@@ -35,6 +35,7 @@ import {
   type PersonaId,
 } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, migrateState, stepTick, type Command } from "./sim";
+import { makeShop } from "./sim/state";
 import { applyEffects, spawnEvent } from "./sim/events";
 import { createRng } from "./sim/rng";
 import { inventoryDaily } from "./sim/inventory";
@@ -655,5 +656,30 @@ describe("統一補貨：setRestockMany", () => {
     expect(fails(s0, { type: "setRestockMany", shopIds: ids, rule: { min: 500, target: 100 } })).toBe(true);
     expect(fails(s0, { type: "setRestockMany", shopIds: [], rule: { enabled: false } })).toBe(true);
     expect(fails(s0, { type: "setRestockMany", shopIds: ["nope"], rule: { enabled: false } })).toBe(true);
+  });
+});
+
+describe("統一補貨預算：setRestockBudget", () => {
+  it("依倍率等比例縮放所有要進貨的店，記住倍率；新店照倍率起算；不合理的倍率被拒絕", () => {
+    const s0 = createInitialState(1, START);
+    const stocked = s0.shops.filter((x) => x.mode === "direct" && categoryHasStock(CATEGORY_BY_ID[x.category]!));
+    expect(stocked.length).toBeGreaterThan(0);
+    const before = stocked.map((x) => x.restock.dailyBudget);
+    const s = apply(s0, { type: "setRestockBudget", mult: 2 });
+    expect(s.supply.budgetMult).toBe(2);
+    stocked.forEach((x, i) => {
+      const now = s.shops.find((y) => y.id === x.id)!.restock.dailyBudget;
+      expect(Math.abs(now - before[i]! * 2)).toBeLessThanOrEqual(1000);
+    });
+    // 再調回 1：回到原本（以 1000 為單位的誤差內）
+    const back = apply(s, { type: "setRestockBudget", mult: 1 });
+    stocked.forEach((x, i) => expect(Math.abs(back.shops.find((y) => y.id === x.id)!.restock.dailyBudget - before[i]!)).toBeLessThanOrEqual(1000));
+    // 新店照倍率起算
+    const a = makeShop(s0, "ramen", "A", 99);
+    const b = makeShop(s, "ramen", "B", 99);
+    expect(b.restock.dailyBudget).toBeGreaterThanOrEqual(a.restock.dailyBudget * 2 - 1000);
+    expect(fails(s0, { type: "setRestockBudget", mult: 0 })).toBe(true);
+    expect(fails(s0, { type: "setRestockBudget", mult: 99 })).toBe(true);
+    expect(fails(s0, { type: "setRestockBudget", mult: Number.NaN })).toBe(true);
   });
 });

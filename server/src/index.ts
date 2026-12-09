@@ -24,6 +24,16 @@ const sampler = setInterval(() => metrics.sample(), 60_000);
 // AI 內容：每 30 分鐘看一次內容池，不足就（在預算內）補一批；沒有金鑰就什麼都不做
 const aiTimer = setInterval(() => void content.topUp().then((r) => r && console.log("[ai]", r.kind, r.ok ? `收 ${r.accepted}` : `略過：${r.error ?? "無新內容"}`, `$${r.costUsd.toFixed(5)}`)), 30 * 60_000);
 setTimeout(() => void content.topUp(), 20_000);
+// 玩家自訂店名：離線批次請 AI 評分，結果寫回商場（好店名小幅加客流）；沒有金鑰、預算不夠就維持規則分
+const nameTimer = setInterval(
+  () =>
+    void content.scoreNames(service.nameScoreJobs(12)).then((r) => {
+      if (!r) return;
+      const n = service.applyNameScores(r.results);
+      if (n > 0 || r.error) console.log("[ai] 店名評分", r.error ? `略過：${r.error}` : `評 ${n} 間`, `$${r.costUsd.toFixed(5)}`);
+    }),
+  10 * 60_000,
+);
 // 股市：每 10 秒處理到期的預約單與配息（買賣與列表前也會先處理，所以不依賴這個排程的準時）
 const marketTimer = setInterval(() => {
   try {
@@ -45,6 +55,7 @@ const shutdown = async () => {
   clearInterval(trackTimer);
   clearInterval(marketTimer);
   clearInterval(aiTimer);
+  clearInterval(nameTimer);
   await app.close();
   process.exit(0);
 };

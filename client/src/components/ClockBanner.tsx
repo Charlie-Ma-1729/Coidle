@@ -55,8 +55,8 @@ export function ClockBanner() {
           return (
             <div class="cb-event" key={p.uid}>
               <div>
-                <b>{def.title}</b>
-                <p class="small dim">{def.text}</p>
+                <b>{p.title ?? def.title}</b>
+                <p class="small dim">{p.text ?? def.text}</p>
               </div>
               <div class="row">
                 {def.choice.options.map((o) => (

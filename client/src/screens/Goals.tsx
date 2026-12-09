@@ -2,6 +2,8 @@ import {
   GOAL_BY_ID,
   TEAM_EVENT_BY_ID,
   WEEK_BONUS_MULT,
+  activeHands,
+  teamTrafficMult,
   goalLabel,
   goalProgress,
   type GoalPeriod,
@@ -89,6 +91,15 @@ function Board({ s }: { s: PublicMallState }) {
     .sort((a, b) => b.actions + b.tasks * 5 - (a.actions + a.tasks * 5));
   return (
     <Card title="🙌 隊員貢獻" right={<span class="small dim">每個人都有貢獻</span>}>
+      {(() => {
+        const hands = activeHands(s);
+        return (
+          <p class="small">
+            👥 共營加成：近 3 天有 <b>{hands}</b> 位成員在經營，商場客流 <b>+{Math.round((teamTrafficMult(s) - 1) * 100)}%</b>
+            <span class="dim">（每多一位活躍成員 +3%，最多 4 位 +9%；單人經營不變）</span>
+          </p>
+        );
+      })()}
       {rows.length === 0 ? (
         <Empty>還沒有紀錄。</Empty>
       ) : (

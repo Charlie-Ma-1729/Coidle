@@ -796,8 +796,8 @@ export const EVENTS: EventDef[] = [
   {
     id: "grain_price_hike",
     category: "supply",
-    title: "製麵所宣布漲價",
-    text: "麵粉行情上漲，製麵所老闆打電話來：「下個月起要漲兩成五，不好意思啦。」",
+    title: "{供應商:grain}宣布漲價",
+    text: "麵粉行情上漲，{供應商:grain}的老闆打電話來：「下個月起要漲兩成五，不好意思啦。」",
     weight: 1.6,
     cooldownTicks: 288 * 9,
     needsFamily: "grain",
@@ -815,8 +815,8 @@ export const EVENTS: EventDef[] = [
   {
     id: "produce_scandal",
     category: "supply",
-    title: "青果供應商爆出醜聞",
-    text: "新聞報導你的蔬果供應商被查到農藥殘留，雖然你拿到的批次沒事，客人們已經開始竊竊私語。",
+    title: "{供應商:produce}爆出醜聞",
+    text: "新聞報導你的蔬果供應商{供應商:produce}被查到農藥殘留，雖然你拿到的批次沒事，客人們已經開始竊竊私語。",
     weight: 1.2,
     cooldownTicks: 288 * 12,
     needsFamily: "produce",
@@ -833,8 +833,8 @@ export const EVENTS: EventDef[] = [
   {
     id: "meat_feud",
     category: "supply",
-    title: "兩家肉商鬧翻了",
-    text: "你的肉品供應商和另一家老對手在市場上吵起來，雙方都逼你「選邊站」。",
+    title: "{供應商:meat}和{對手:meat}鬧翻了",
+    text: "你的肉品供應商{供應商:meat}和老對手{對手:meat}在市場上吵起來，雙方都逼你「選邊站」。",
     weight: 1,
     cooldownTicks: 288 * 14,
     needsFamily: "meat",

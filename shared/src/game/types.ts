@@ -123,6 +123,8 @@ export interface ShopDayStats {
 }
 
 export interface Shop {
+  /** 自訂店名的評分（小獎勵：好店名多一點客流；舊存檔沒有＝臨時用規則分，見 shopName.ts） */
+  nameScore?: import("./shopName").NameScore;
   /** 這間店不用 AI 動態定價（手動改價會設起來） */
   autoPriceOff?: boolean;
   id: string;
@@ -293,6 +295,9 @@ export interface PendingChoice {
   uid: string;
   defId: string;
   deadlineTick: number;
+  /** 事件出現當下把「{供應商:x}」代稱換成實際供應商名後的標題／內文（沒有代稱就沒這欄；舊存檔也沒有） */
+  title?: string;
+  text?: string;
 }
 
 export interface LogEntry {
@@ -598,6 +603,8 @@ export interface SupplyState {
   autoFallback: boolean;
   /** 每種貨品玩家指定的首選備用供應商（沒指定就挑最划算的；舊存檔沒有） */
   backup?: Record<string, string>;
+  /** 全商場統一的補貨預算倍率（1＝各業態的基準預算；新店開張時照這個倍率起算；舊存檔沒有＝1） */
+  budgetMult?: number;
 }
 
 export interface NewsItem {
@@ -875,6 +882,12 @@ export interface MemberState {
   lastDayRedeemed: number;
   /** 集團共用會員連結（集團持股過半時伺服器寫入；舊存檔沒有）。見 docs/group-membership.md */
   link?: { groupId: number; rate: number; pool: number; since: number };
+  /** 供託金（資金決済法）：基準日算出應供託額後，從資金鎖進來；仍是商場的資產但不能動用（舊存檔沒有＝0） */
+  deposit?: number;
+  /** 最近一次基準日算出的應供託額（餘額 ≥ POINT_REPORT_LIMIT 時＝餘額的一半，否則 0） */
+  depositReq?: number;
+  /** 最近一次處理的基準日（遊戲日序），避免同一天重複算 */
+  depositDay?: number;
   /** 今天兌換的點數中花在友店、等著寄清算信的金額（伺服器每輪取走） */
   outbox?: number;
   /** 昨天花在友店的兌換額／收到友店的清算款，以及累計（只是統計） */
