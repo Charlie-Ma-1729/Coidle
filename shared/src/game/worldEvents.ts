@@ -9,6 +9,7 @@ import { calendarDay } from "./calendar";
 import { EVENT_LOCAL } from "./eventRegional";
 import { SITE_ZONES, SITE_ZONE_IDS, type SiteZoneId } from "./site/zones";
 import { SUPPLIERS } from "./supply";
+import { dayWeather, isWet } from "./weather";
 import { dayOfTick } from "./time";
 import type { EventDef } from "./types";
 
@@ -21,6 +22,7 @@ const RATE_PER_WEIGHT_DAY = 0.025;
 export interface WorldEventHit {
   def: EventDef;
   tick: number;
+  /** 區域事件發生的氣候區；沒有位置的商場（全國基準天氣）是 undefined 加上 def.scope === "region" */
   zone?: SiteZoneId;
   supplierId?: string;
 }
@@ -69,6 +71,37 @@ function fireTick(def: EventDef, keyId: string, weightMult: number, months: numb
   return dayStartTick(day) + Math.floor((h0 + r() * (h1 - h0)) * TICKS_PER_HOUR);
 }
 
+const MONTH_BASE_TEMP = [6, 6, 10, 15, 20, 23, 27, 29, 25, 19, 13, 8];
+
+/**
+ * 天氣觸發的事件（天氣是唯一真相）：這一天這區的天氣符合條件才發生，不擲骰。
+ * 回傳當天發生的 tick（本地時間幾點），沒有就 null。
+ */
+function weatherFireTick(def: EventDef, zone: SiteZoneId | undefined, months: number[] | undefined, day: number): number | null {
+  const cal = calendarDay(day);
+  if (months && !months.includes(cal.m)) return null;
+  const w = dayWeather(day, zone);
+  const base = (MONTH_BASE_TEMP[cal.m - 1] ?? 15) + (zone ? SITE_ZONES[zone].tempOffset : 0);
+  let ok = false;
+  let hour = 9;
+  switch (def.trigger) {
+    case "typhoon":
+      ok = w.typhoon?.day === 0;
+      hour = 8 + (day % 3); // 登陸前的上午預警（風雨最早 12 點起）
+      break;
+    case "rain_streak":
+      ok = isWet(w) && isWet(dayWeather(day - 1, zone)) && isWet(dayWeather(day - 2, zone)) && !isWet(dayWeather(day - 3, zone));
+      break;
+    case "cold":
+      ok = w.temp <= base - 3 && dayWeather(day - 1, zone).temp > base - 3;
+      break;
+    case "heat":
+      ok = w.temp >= base + 3 && dayWeather(day - 1, zone).temp < base + 3;
+      break;
+  }
+  return ok ? dayStartTick(day) + hour * TICKS_PER_HOUR : null;
+}
+
 const dayCache = new Map<number, WorldEventHit[]>();
 
 /** 第 day 天（伺服器日）會發生的所有共同事件（已排好、不含各商場自己的條件） */
@@ -78,12 +111,13 @@ export function worldEventsOnDay(day: number): WorldEventHit[] {
   const out: WorldEventHit[] = [];
   for (const def of SHARED_EVENTS) {
     if (def.scope === "region") {
-      for (const zone of SITE_ZONE_IDS) {
-        const l = EVENT_LOCAL[def.id]?.[zone];
+      // 加上「沒有位置」（全國基準天氣）的商場；它沒有區域改寫
+      for (const zone of [...SITE_ZONE_IDS, undefined]) {
+        const l = zone ? EVENT_LOCAL[def.id]?.[zone] : undefined;
         if (l?.skip) continue;
-        const wm = (l?.w ?? 1) * (def.id === "typhoon_warning" ? SITE_ZONES[zone].typhoon : 1);
-        const t = fireTick(def, zone, wm, l?.months ?? def.when?.months, day);
-        if (t !== null) out.push({ def, tick: t, zone });
+        const months = l?.months ?? def.when?.months;
+        const t = def.trigger ? weatherFireTick(def, zone, months, day) : fireTick(def, zone ?? "base", l?.w ?? 1, months, day);
+        if (t !== null) out.push({ def, tick: t, ...(zone ? { zone } : {}) });
       }
     } else if (def.scope === "nation") {
       const t = fireTick(def, "nation", 1, def.when?.months, day);
@@ -101,10 +135,10 @@ export function worldEventsOnDay(day: number): WorldEventHit[] {
   return out;
 }
 
-/** 這個 tick 發生、且與這個區域有關的共同事件（供應商事件不分區，由商場自己比對主力供應商） */
-export function worldEventsAtTick(tick: number, zone: SiteZoneId): WorldEventHit[] {
+/** 這個 tick 發生、且與這個區域有關的共同事件（zone 是 undefined＝沒有位置的商場；供應商事件不分區，由商場自己比對主力供應商） */
+export function worldEventsAtTick(tick: number, zone: SiteZoneId | undefined): WorldEventHit[] {
   const day = dayOfTick(tick);
   const all = worldEventsOnDay(day);
   if (all.length === 0) return all;
-  return all.filter((h) => h.tick === tick && (h.zone === undefined || h.zone === zone));
+  return all.filter((h) => h.tick === tick && (h.def.scope !== "region" || h.zone === zone));
 }

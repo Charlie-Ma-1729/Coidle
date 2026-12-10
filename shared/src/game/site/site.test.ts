@@ -73,18 +73,17 @@ import { SITE_ZONE_IDS, zoneOfSite, zoneTouristSeason } from "./zones";
 
 describe("區域天氣（7.5b）", () => {
   const days = Array.from({ length: 720 }, (_, i) => 20000 + i);
-  it("沒給區域＝與舊版逐位元相同；關東區是基準（偏移 0、係數 1）", () => {
+  it("沒給區域＝與舊版逐位元相同（全國基準）；各區有自己的天氣系統", () => {
     for (const d of days) {
       expect(dayWeather(d, undefined)).toEqual(dayWeather(d));
-      expect(dayWeather(d, "kt")).toEqual(dayWeather(d));
-      expect(weatherAt(d, 9, "kt")).toEqual(weatherAt(d, 9));
+      expect(weatherAt(d, 9, undefined)).toEqual(weatherAt(d, 9));
     }
   });
   it("各區天氣不同：北海道較冷、九州較暖、颱風天數九州＞北海道", () => {
     const avg = (z: Parameters<typeof dayWeather>[1]) => days.reduce((a, d) => a + dayWeather(d, z).temp, 0) / days.length;
     expect(avg("hk")).toBeLessThan(avg("kt") - 4);
     expect(avg("ky")).toBeGreaterThan(avg("kt") + 2);
-    const storms = (z: Parameters<typeof dayWeather>[1]) => days.filter((d) => dayWeather(d, z).kind === "storm").length;
+    const storms = (z: Parameters<typeof dayWeather>[1]) => days.filter((d) => dayWeather(d, z).typhoon !== undefined).length;
     expect(storms("ky")).toBeGreaterThan(storms("hk"));
     expect(new Set(SITE_ZONE_IDS.map((z) => days.map((d) => dayWeather(d, z).temp).join())).size).toBe(8);
   });

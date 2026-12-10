@@ -281,6 +281,11 @@ export interface EventDef {
    * 排程是伺服器 tick 的純函式（shared/worldEvents.ts）；沒寫＝每座商場各自隨機（慶生、失物招領之類的個別小事）。
    */
   scope?: "region" | "nation" | "supplier";
+  /**
+   * 天氣觸發（只搭配 scope: "region"）：不擲骰，直接看這區的天氣——
+   * typhoon＝這區颱風登陸當天上午、rain_streak＝連下滿三天雨的那天、cold＝氣溫驟降的那天、heat＝氣溫驟升的那天。
+   */
+  trigger?: "typhoon" | "rain_streak" | "cold" | "heat";
   /** 每年固定日期發生（月、日）；只搭配 scope 使用，時段看 when.hours（預設晚上 20–23 點） */
   fixedDate?: [number, number];
   /** 事件發生當下立即套用 */

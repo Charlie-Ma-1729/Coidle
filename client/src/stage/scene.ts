@@ -448,11 +448,11 @@ export class StageScene {
 
   /** 天氣變了（日期換天、事件強制天氣）：更新特效、天色、燈光與人潮疏密 */
   setWeather(w: Weather): void {
-    if (w.kind === this.weather.kind && w.temp === this.weather.temp) return;
+    if (w.kind === this.weather.kind && w.temp === this.weather.temp && !!w.snow === !!this.weather.snow) return;
     this.weather = w;
     this.crowd?.setWeather(w);
     for (const c of this.crowds.values()) c.crowd.setWeather(w);
-    this.fx.setWeather(w.kind);
+    this.fx.setWeather(w.kind, !!w.snow);
     this.updateNight();
   }
 
@@ -559,7 +559,7 @@ export class StageScene {
     this.spritePool = [];
     this.noticeGfx = [];
     this.truck = null;
-    this.fx.setWeather(this.weather.kind);
+    this.fx.setWeather(this.weather.kind, !!this.weather.snow);
     this.fx.build(plan, !!this.floor.outdoor, !!this.floor.ground, this.floor.zoneId === "b1");
     this.syncShops();
 

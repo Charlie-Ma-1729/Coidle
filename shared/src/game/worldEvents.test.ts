@@ -4,6 +4,9 @@ import { EVENT_LOCAL, localEvent } from "./eventRegional";
 import { SITE_ZONE_IDS } from "./site/zones";
 import { SHARED_EVENTS, worldEventsAtTick, worldEventsOnDay } from "./worldEvents";
 import { calendarDay } from "./calendar";
+import { dayWeather } from "./weather";
+import { zoneShocksStartingOnDay } from "./supplyShock";
+import { SITE_FEATURE } from "./site/assign";
 import { dayOfTick, timeInfo } from "./time";
 
 describe("共同事件排程", () => {
@@ -12,7 +15,7 @@ describe("共同事件排程", () => {
     for (let d = 0; d < 400; d++) {
       for (const h of worldEventsOnDay(d)) {
         seen++;
-        const again = worldEventsAtTick(h.tick, h.zone ?? "kt").filter((x) => x.def.id === h.def.id && x.supplierId === h.supplierId);
+        const again = worldEventsAtTick(h.tick, h.zone).filter((x) => x.def.id === h.def.id && x.supplierId === h.supplierId);
         expect(again.length).toBe(1);
         expect(dayOfTick(h.tick)).toBe(d);
       }
@@ -62,12 +65,58 @@ describe("共同事件排程", () => {
       expect(z, def.id).toBeTruthy();
     }
     const base = EVENTS.find((e) => e.id === "cold_wave")!;
-    expect(localEvent(base, "hk").temp).toBe(-9);
     expect(localEvent(base, undefined).text).toBe(base.text);
     expect(localEvent(base, "ky").text).not.toBe(localEvent(base, "hk").text);
     for (const id of Object.keys(EVENT_LOCAL)) {
       expect(EVENTS.some((e) => e.id === id), id).toBe(true);
       for (const l of Object.values(EVENT_LOCAL[id]!)) expect(JSON.stringify(l)).not.toMatch(/JR|NHK|Uber/);
     }
+  });
+
+  it("天氣是唯一真相：颱風事件與供應商颱風衝擊都只在那一區真的有颱風的日子", () => {
+    let ty = 0;
+    let shocks = 0;
+    for (let d = 0; d < 1100; d++) {
+      for (const h of worldEventsOnDay(d)) {
+        if (h.def.id !== "typhoon_warning") continue;
+        ty++;
+        expect(dayWeather(d, h.zone).typhoon?.day).toBe(0);
+      }
+      for (const zone of SITE_ZONE_IDS) {
+        const w = dayWeather(d, zone);
+        const sh = zoneShocksStartingOnDay(d).filter((x) => x.kind === "typhoon" && x.zone === zone);
+        if (sh.length) {
+          shocks++;
+          expect(w.typhoon?.day === 0 || (w.kind === "storm" && w.snow)).toBe(true);
+        }
+      }
+    }
+    expect(ty).toBeGreaterThan(5);
+    expect(shocks).toBeGreaterThan(3);
+  });
+
+  it("氣候：北海道冬天下雪、關東冬天比北陸乾；北海道沒有梅雨雨量；雪季才有暴風雪", () => {
+    const count = (zone: "hk" | "hs" | "kt", pred: (m: number) => boolean) => {
+      let snow = 0;
+      let wet = 0;
+      let n = 0;
+      for (let d = 0; d < 1460; d++) {
+        const c = calendarDay(d);
+        if (!pred(c.m)) continue;
+        n++;
+        const w = dayWeather(d, zone);
+        if (w.kind === "rain" || w.kind === "storm") wet++;
+        if (w.snow) snow++;
+      }
+      return { snow, wet, n };
+    };
+    const winter = (m: number) => m === 12 || m === 1 || m === 2;
+    const hk = count("hk", winter);
+    const hs = count("hs", winter);
+    const kt = count("kt", winter);
+    expect(hk.snow).toBeGreaterThan(40);
+    expect(hs.wet).toBeGreaterThan(kt.wet * 2);
+    expect(count("kt", (m) => m >= 6 && m <= 9).snow).toBe(0);
+    expect(SITE_FEATURE.enabled).toBeTypeOf("boolean");
   });
 });

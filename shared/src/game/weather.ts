@@ -1,8 +1,11 @@
 /**
- * 天氣：由「遊戲日期」決定（純函式，沒有存檔狀態），所有商場同一天的天氣相同。
+ * 天氣：由「遊戲日期＋氣候區」決定（純函式，沒有存檔狀態），同一區的商場同一天的天氣相同。
  *  - 依月份有不同的雨量、颱風與氣溫（梅雨季多雨、夏秋有颱風、冬天冷）
- *  - 雨天與颱風天只在一天中的某幾個小時下，其餘時間是陰天
- *  - 事件（連日大雨、颱風、寒流、酷暑）可以用 `weather` 修飾值強制覆寫一段時間
+ *  - 各區的晴雨部分獨立（全國同一個天氣系統／同一帶／各區自己三種來源混合），冬天日本海側多雪、太平洋側乾晴
+ *  - 雪季低溫的降水是雪；雪季偶爾有暴風雪
+ *  - 颱風只有一個來源：全國一條路徑，依各區的颱風係數決定登陸哪幾區，由西南往東北晚一到兩天
+ *  - 天氣是唯一真相：天氣事件（連日大雨、颱風、寒流、酷暑）與供應商的颱風／風雪衝擊都依這裡的天氣觸發
+ *  - Overseer 仍可以用 `weather` 修飾值強制覆寫一段時間
  * 天氣會影響：各客群的客流、各業態的需求（冷熱、雨天）、B1／1F 兩個對外樓層的相對人潮。
  * 伺服器模擬與前端（畫面、預報）共用這裡的規則。
  */
@@ -15,6 +18,15 @@ export interface Weather {
   kind: WeatherKind;
   /** 氣溫（°C，整數） */
   temp: number;
+  /** 下的是雪（只在雨或暴風雨時有意義；暴風雨＋雪＝暴風雪） */
+  snow?: boolean;
+}
+
+/** 天氣的中文名（含雪：雪、暴風雪） */
+export function weatherName(w: Pick<Weather, "kind" | "snow">): string {
+  if (w.snow && w.kind === "rain") return "雪";
+  if (w.snow && w.kind === "storm") return "暴風雪";
+  return WEATHER_NAMES[w.kind];
 }
 
 export const WEATHER_NAMES: Record<WeatherKind, string> = { clear: "晴", cloudy: "陰", rain: "雨", storm: "暴風雨" };
@@ -53,6 +65,28 @@ function roll(day: number, depth = 0): number {
   return rnd(day, 1);
 }
 
+/** 同上，但用另一組鹽（某一帶或某一區自己的天氣系統） */
+function rollS(day: number, salt: number, depth = 0): number {
+  if (depth < 6 && rnd(day, salt + 7) < 0.45) return rollS(day - 1, salt, depth + 1);
+  return rnd(day, salt + 1);
+}
+
+const ZI: Record<SiteZoneId, number> = { hk: 0, th: 1, kt: 2, hs: 3, tk: 4, ks: 5, cs: 6, ky: 7 };
+/** 相鄰的一帶：北日本／東日本／西日本（同一帶的天氣常常一起變） */
+const BELT: Record<SiteZoneId, number> = { hk: 0, th: 0, kt: 1, hs: 1, tk: 1, ks: 2, cs: 2, ky: 2 };
+/** 冬季（12–2 月）的降水倍率：日本海側（北海道、東北、北陸、山陰）雪多，太平洋側（關東、東海）乾燥晴朗 */
+const WINTER_WET: Record<SiteZoneId, number> = { hk: 1.6, th: 1.4, kt: 0.45, hs: 2.2, tk: 0.55, ks: 0.8, cs: 1.2, ky: 0.9 };
+/** 颱風路徑由西南往東北：比九州晚幾天才到 */
+const TYPHOON_LAG: Record<SiteZoneId, number> = { ky: 0, cs: 0, ks: 0, tk: 0, hs: 1, kt: 1, th: 1, hk: 2 };
+
+/** 區域的天氣擲骰：約三分之一跟全國同一個天氣系統、三分之一跟同一帶、其餘是這區自己的 */
+function zoneRoll(day: number, zone: SiteZoneId): number {
+  const pick = rnd(day, 300 + ZI[zone]);
+  if (pick < 0.34) return roll(day);
+  if (pick < 0.68) return rollS(day, 400 + BELT[zone] * 10);
+  return rollS(day, 500 + ZI[zone] * 10);
+}
+
 export interface DayWeather extends Weather {
   /** 下雨（或颱風）的時段：[from, to) 小時；晴／陰天為 null */
   window: [number, number] | null;
@@ -65,14 +99,36 @@ export interface DayWeather extends Weather {
  * 往前找最近 3 天內有沒有颱風開始。回傳這一天是第幾天、共幾天，以及那天的風雨時段。
  */
 function typhoonOn(day: number, zone?: SiteZoneId): { day: number; days: number; window: [number, number] } | null {
+  if (zone) return zoneTyphoonOn(day, zone);
   for (let back = 0; back < 3; back++) {
     const d0 = day - back;
-    const p = (MONTH_STORM[monthOfDay(d0) - 1]! * (zone ? SITE_ZONES[zone].typhoon : 1)) / TYPHOON_AVG_DAYS;
+    const p = MONTH_STORM[monthOfDay(d0) - 1]! / TYPHOON_AVG_DAYS;
     if (p <= 0 || rnd(d0, 21) >= p) continue;
     const days = 2 + Math.floor(rnd(d0, 22) * 2); // 2 或 3 天
     if (back >= days) continue;
     const from = back === 0 ? 12 + Math.floor(rnd(d0, 23) * 6) : 0; // 第一天 12–17 點起
     const to = back === days - 1 ? 8 + Math.floor(rnd(d0, 24) * 8) : 24; // 最後一天 8–15 點結束
+    return { day: back, days, window: [from, to] };
+  }
+  return null;
+}
+
+/**
+ * 區域的颱風：全國同一條路徑（與全國基準同一個擲骰），依區域的颱風係數決定這一區有沒有被掃到；
+ * 西南的區先到，關東、東北晚一天，北海道晚兩天。
+ */
+function zoneTyphoonOn(day: number, zone: SiteZoneId): { day: number; days: number; window: [number, number] } | null {
+  const lag = TYPHOON_LAG[zone];
+  const hitP = Math.min(0.95, 0.65 * SITE_ZONES[zone].typhoon);
+  for (let back = 0; back < 3; back++) {
+    const ns = day - back - lag; // 颱風在全國基準開始的那天
+    const p = MONTH_STORM[monthOfDay(ns) - 1]! / TYPHOON_AVG_DAYS;
+    if (p <= 0 || rnd(ns, 21) >= p) continue;
+    if (rnd(ns, 40 + ZI[zone]) >= hitP) continue;
+    const days = 2 + Math.floor(rnd(ns, 22) * 2);
+    if (back >= days) continue;
+    const from = back === 0 ? 12 + Math.floor(rnd(ns, 23) * 6) : 0;
+    const to = back === days - 1 ? 8 + Math.floor(rnd(ns, 24) * 8) : 24;
     return { day: back, days, window: [from, to] };
   }
   return null;
@@ -88,14 +144,17 @@ export function dayWeather(day: number, zone?: SiteZoneId): DayWeather {
     const temp = Math.round(MONTH_TEMP[m]! - 1 + (rnd(day, 5) - 0.5) * 4 + (z?.tempOffset ?? 0));
     return { kind: "storm", temp, window: ty.window, typhoon: { day: ty.day, days: ty.days } };
   }
-  const x = roll(day);
+  const x = zone ? zoneRoll(day, zone) : roll(day);
   const rainy = z && (m === 5 || m === 6) ? Math.max(0.3, z.rainy) : 1;
-  const rain = MONTH_RAIN[m]! * rainy;
+  const winter = zone && (m === 11 || m === 0 || m === 1) ? WINTER_WET[zone] : 1;
+  const rain = Math.min(0.75, MONTH_RAIN[m]! * rainy * winter);
   let kind: WeatherKind;
   if (x < rain) kind = "rain";
-  else kind = rnd(day, 3) < CLOUDY_SHARE ? "cloudy" : "clear";
+  else kind = rnd(day, zone ? 3 + 1000 * (ZI[zone] + 1) : 3) < CLOUDY_SHARE ? "cloudy" : "clear";
 
-  let temp = MONTH_TEMP[m]! + (rnd(day, 5) - 0.5) * 7 + (z?.tempOffset ?? 0);
+  // 氣溫：全國基準＋各區自己的一半起伏（同一帶的冷暖會一起變）
+  const swing = zone ? (rnd(day, 5) * 0.4 + rnd(day, 600 + BELT[zone]) * 0.35 + rnd(day, 700 + ZI[zone]) * 0.25) : rnd(day, 5);
+  let temp = MONTH_TEMP[m]! + (swing - 0.5) * 7 + (z?.tempOffset ?? 0);
   if (kind === "rain") temp -= 2;
   else if (kind === "clear") temp += 1.5;
   temp = Math.round(temp);
@@ -105,14 +164,19 @@ export function dayWeather(day: number, zone?: SiteZoneId): DayWeather {
     const from = 4 + Math.floor(rnd(day, 11) * 9); // 4–12 點開始
     window = [from, Math.min(24, from + 6 + Math.floor(rnd(day, 12) * 11))];
   }
-  return { kind, temp, window };
+  // 雪：雪季低溫（或任何地方冬天夠冷）的降水；雪季偶爾變成暴風雪
+  const snow = !!zone && kind === "rain" && (temp <= 1 || (z!.snowMonths.includes(m + 1) && temp <= 3));
+  if (snow && z!.snowMonths.includes(m + 1) && rnd(day, 800 + ZI[zone!]) < 0.12) {
+    return { kind: "storm", temp, window: [Math.min(window![0], 10), 24], snow: true };
+  }
+  return snow ? { kind, temp, window, snow } : { kind, temp, window };
 }
 
 /** 某一天某個小時的實際天氣（雨、颱風只在時段內，時段外是陰天） */
 export function weatherAt(day: number, hour: number, zone?: SiteZoneId): Weather {
   const d = dayWeather(day, zone);
   if (d.window && (hour < d.window[0] || hour >= d.window[1])) return { kind: "cloudy", temp: d.temp };
-  return { kind: d.kind, temp: d.temp };
+  return d.snow ? { kind: d.kind, temp: d.temp, snow: true } : { kind: d.kind, temp: d.temp };
 }
 
 let cache: { s: unknown; tick: number; n: number; z: string | undefined; w: Weather } | null = null;
@@ -160,12 +224,12 @@ export function weatherNeedOf(def: Pick<EventDef, "category" | "title" | "text" 
 }
 
 /** 此刻的天氣符不符合事件的條件。事件強制的連日大雨本身就是「連日」，不用再看前一天。 */
-export function weatherAllows(need: "wet" | "wet_streak" | null, s: Pick<MallState, "tick" | "modifiers">): boolean {
+export function weatherAllows(need: "wet" | "wet_streak" | null, s: Pick<MallState, "tick" | "modifiers"> & { site?: MallState["site"] }): boolean {
   if (need === null) return true;
   if (!isWet(weatherNow(s))) return false;
   if (need === "wet") return true;
   if (s.modifiers.some((m) => m.kind === "weather" && m.endTick > s.tick && (m.weather === "rain" || m.weather === "storm"))) return true;
-  return isWet({ kind: dayWeather(timeInfo(s.tick).day - 1).kind, temp: 0 });
+  return isWet({ kind: dayWeather(timeInfo(s.tick).day - 1, zoneOfSite(s.site)).kind, temp: 0 });
 }
 
 // ───────── 對遊戲的影響 ─────────

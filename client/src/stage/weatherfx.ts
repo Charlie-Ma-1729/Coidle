@@ -36,6 +36,8 @@ export class WeatherFx {
   private drops: Drop[] = [];
 
   private kind: WeatherKind = "clear";
+  /** 下的是雪（雨絲換成慢慢飄的雪片、積水換成積雪） */
+  private snow = false;
   private perf: PerfLevel = 0;
   private plan: FloorPlan | null = null;
   private outdoor = false;
@@ -98,9 +100,10 @@ export class WeatherFx {
     this.rebuild();
   }
 
-  setWeather(kind: WeatherKind): void {
-    if (kind === this.kind && this.plan) return;
+  setWeather(kind: WeatherKind, snow = false): void {
+    if (kind === this.kind && snow === this.snow && this.plan) return;
     this.kind = kind;
+    this.snow = snow;
     this.nextFlash = nextFlashDelay(kind, this.rnd());
     this.rebuild();
   }
@@ -133,7 +136,7 @@ export class WeatherFx {
         const px = e.at.x * TILE;
         const py = e.at.y * TILE + 10;
         const rx = e.kind === "street" || e.kind === "rail" ? 16 : 13;
-        this.puddles.ellipse(px, py, rx, 5).fill({ color: 0x6fa8d8, alpha: 0.38 });
+        this.puddles.ellipse(px, py, rx, 5).fill({ color: this.snow ? 0xf2f6ff : 0x6fa8d8, alpha: this.snow ? 0.7 : 0.38 });
         this.puddles.ellipse(px - 3, py - 1, rx * 0.5, 2).fill({ color: 0xdff2ff, alpha: 0.35 });
       }
     }
@@ -178,11 +181,12 @@ export class WeatherFx {
     const cfg = FX[this.kind];
     const z = this.rnd();
     d.area = area;
-    d.speed = baseSpeed * (0.75 + z * 0.5);
-    d.s.height = this.kind === "storm" ? 9 : 7;
-    d.s.rotation = -Math.atan(cfg.slant);
-    d.s.tint = 0xcfe6ff;
-    d.s.alpha = 0.42 + z * 0.45;
+    d.speed = baseSpeed * (0.75 + z * 0.5) * (this.snow ? 0.22 : 1);
+    d.s.width = this.snow ? 2.2 : 1.2;
+    d.s.height = this.snow ? 2.2 : this.kind === "storm" ? 9 : 7;
+    d.s.rotation = this.snow ? 0 : -Math.atan(cfg.slant);
+    d.s.tint = this.snow ? 0xffffff : 0xcfe6ff;
+    d.s.alpha = this.snow ? 0.7 + z * 0.3 : 0.42 + z * 0.45;
     d.s.x = area.x + this.rnd() * area.w;
     d.s.y = anywhere ? area.y + this.rnd() * area.h : area.y - 8;
   }

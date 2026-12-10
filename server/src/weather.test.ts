@@ -50,12 +50,14 @@ describe("weather in the simulation", () => {
   it("the weather events no longer carry their own traffic/demand numbers (no double counting)", () => {
     for (const id of ["rainy_season", "cold_wave", "heat_wave"]) {
       const e = EVENT_BY_ID[id]!;
-      expect(e.effects.some((x) => x.t === "weather"), id).toBe(true);
+      // 天氣是唯一真相：這些事件由天氣觸發，不再強制天氣
+      expect(e.trigger, id).toBeDefined();
+      expect(e.effects.some((x) => x.t === "weather"), id).toBe(false);
       expect(e.effects.some((x) => x.t === "traffic" || x.t === "demand"), id).toBe(false);
     }
     const typhoon = EVENT_BY_ID.typhoon_warning!;
     for (const o of typhoon.choice!.options) {
-      expect(o.effects.some((x) => x.t === "weather" && x.kind === "storm"), o.id).toBe(true);
+      expect(o.effects.some((x) => x.t === "weather"), o.id).toBe(false);
       expect(o.effects.some((x) => x.t === "traffic"), o.id).toBe(false);
     }
   });
@@ -158,13 +160,9 @@ describe("weather in the simulation", () => {
     expect(r.reports[idx + 1]?.weather?.kind).toBe("storm");
   });
 
-  it("the typhoon event forces storm weather for almost two days either way you answer", () => {
-    for (const id of ["close", "open"]) {
-      const opt = EVENT_BY_ID.typhoon_warning!.choice!.options.find((o) => o.id === id)!;
-      const w = opt.effects.find((e) => e.t === "weather") as { ticks: number } | undefined;
-      expect(w, id).toBeDefined();
-      expect(w!.ticks).toBeGreaterThan(TICKS_PER_DAY * 1.5);
-    }
+  it("the typhoon warning is triggered by the zone's real typhoon weather, and no longer forces weather itself", () => {
+    expect(EVENT_BY_ID.typhoon_warning!.trigger).toBe("typhoon");
+    for (const o of EVENT_BY_ID.typhoon_warning!.choice!.options) expect(o.effects.some((e) => e.t === "weather"), o.id).toBe(false);
   });
 
   it("is deterministic: the same seed and date give the same results", () => {

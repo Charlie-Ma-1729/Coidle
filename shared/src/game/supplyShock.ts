@@ -1,8 +1,9 @@
-import { TICKS_PER_DAY } from "./data";
+import { GAME_UTC_OFFSET_HOURS, TICKS_PER_DAY, TICKS_PER_HOUR } from "./data";
+import { dayWeather } from "./weather";
 import { SUPPLIERS } from "./supply";
 import { SITE_FEATURE } from "./site/assign";
 import { SUPPLIER_ZONE, ZONE_SHOCK } from "./site/supplyRegion";
-import { SITE_ZONES, SITE_ZONE_IDS, type SiteZoneId } from "./site/zones";
+import { SITE_ZONE_IDS, type SiteZoneId } from "./site/zones";
 import type { ShockKind, SupplierShock, SupplyFamily } from "./types";
 
 // 全服供應衝擊：罷工、颱風、食安回收、海關延誤……同一家供應商出事，所有用它的商場都會受影響。
@@ -176,6 +177,8 @@ export function shocksStartingOnDay(day: number): WorldShock[] {
   const count = (r() < 0.5 ? 1 : 0) + (r() < 0.2 ? 1 : 0) + (r() < 0.12 ? 1 : 0);
   for (let i = 0; i < count; i++) {
     const kind = SHOCK_KIND_ORDER[pickWeighted(r, SHOCK_KIND_ORDER.map((k) => SHOCK_KINDS[k].weight))]!;
+    // 颱風／風雪改由各區的天氣決定（zoneShocksStartingOnDay）；位置功能關閉時沒有區域，才維持全國隨機
+    if (kind === "typhoon" && SITE_FEATURE.enabled) continue;
     const def = SHOCK_KINDS[kind];
     const pool = SUPPLIERS.filter((x) => !def.families || def.families.includes(x.family));
     // 可靠度低的供應商更容易出事
@@ -226,10 +229,32 @@ export function zoneShocksStartingOnDay(day: number): WorldShock[] {
   if (hit) return hit;
   const r = stream(mix(ZONE_SHOCK_SEED, day + 7_000_001));
   const out: WorldShock[] = [];
+  // 颱風／風雪：天氣是唯一真相——這一區颱風登陸（或雪季出現暴風雪）的那天，同區的供應商一起受影響
+  const tdef = SHOCK_KINDS.typhoon;
+  for (const zone of SITE_ZONE_IDS) {
+    const w = dayWeather(day, zone);
+    const blizzard = w.kind === "storm" && w.snow && dayWeather(day - 1, zone).kind !== "storm";
+    if (!(w.typhoon?.day === 0 || blizzard)) continue;
+    const z = stream(mix(ZONE_SHOCK_SEED ^ 0x77, day * 8 + SITE_ZONE_IDS.indexOf(zone)));
+    const dayStart = day * TICKS_PER_DAY - GAME_UTC_OFFSET_HOURS * TICKS_PER_HOUR;
+    const startTick = dayStart + (w.window?.[0] ?? 12) * TICKS_PER_HOUR;
+    const lead = Math.round(between(z, tdef.warn));
+    const days = w.typhoon ? w.typhoon.days : 1 + Math.floor(z() * 2);
+    const fill = Math.round(between(z, tdef.fill) * 100) / 100;
+    for (const sup of SUPPLIERS) {
+      if (SUPPLIER_ZONE[sup.id] !== zone || (tdef.families && !tdef.families.includes(sup.family))) continue;
+      out.push({ id: `w${day}.${zone}.${sup.id}`, supplierId: sup.id, family: sup.family, kind: "typhoon", warnTick: Math.max(0, startTick - lead), startTick, endTick: startTick + days * TICKS_PER_DAY, fill, zone });
+    }
+  }
   if (r() < ZONE_SHOCK.perDay) {
     const kind = ZONE_KINDS[r() < 0.5 ? 0 : 1]!;
+    if (kind === "typhoon") {
+      if (zoneDayCache.size > 400) zoneDayCache.clear();
+      zoneDayCache.set(day, out);
+      return out;
+    }
     const def = SHOCK_KINDS[kind];
-    const zone = SITE_ZONE_IDS[pickWeighted(r, SITE_ZONE_IDS.map((z) => (kind === "typhoon" ? SITE_ZONES[z].typhoon : 1)))]!;
+    const zone = SITE_ZONE_IDS[pickWeighted(r, SITE_ZONE_IDS.map((z) => 1))]!;
     const startTick = day * TICKS_PER_DAY + Math.floor(r() * TICKS_PER_DAY);
     const lead = Math.round(between(r, def.warn));
     const days = def.days[0] + Math.floor(r() * (def.days[1] - def.days[0] + 1));

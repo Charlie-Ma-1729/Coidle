@@ -29,7 +29,7 @@ import {
   presetOfSpeed,
   techFx,
   timeInfo,
-  WEATHER_NAMES,
+  WEATHER_NAMES, weatherName,
   calendarTrafficAverage,
   dayWeather,
   weatherAt,
@@ -163,7 +163,7 @@ export function HoursCards() {
               const w = i === 0 ? weatherNow(s) : weatherAt(ti.day, h, zoneOfSite(s.site));
               const v = (hourlyTraffic(wk)[h] ?? 0) * weatherTrafficAverage(w) * calendarTrafficAverage(ti.day);
               const mx = Math.max(...hourlyTraffic(wk)) * 1.1;
-              return <div class="bar" key={i} title={`${h}:00　${WEATHER_NAMES[w.kind]}　${Math.round((v / mx) * 100)}%`} style={{ height: `${Math.max(4, Math.min(100, (v / mx) * 100))}%` }} />;
+              return <div class="bar" key={i} title={`${h}:00　${weatherName(w)}　${Math.round((v / mx) * 100)}%`} style={{ height: `${Math.max(4, Math.min(100, (v / mx) * 100))}%` }} />;
             })}
           </div>
           <p class="small dim">柱子越高人越多（已含天氣與日曆）；尖峰前把庫存補好、人手排滿。</p>

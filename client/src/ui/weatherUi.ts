@@ -1,4 +1,4 @@
-import { WEATHER_NAMES, isCold, isHot, type DayWeather, type Weather, type WeatherSummary } from "@coidle/shared";
+import { WEATHER_NAMES, isCold, isHot, weatherName, type DayWeather, type Weather, type WeatherSummary } from "@coidle/shared";
 import type { GlyphKey } from "../stage/glyphs";
 
 /** 天氣對應的圖示 */
@@ -9,7 +9,7 @@ export function weatherGlyph(w: Weather): GlyphKey {
 /** 例如「雨・19°」「晴・酷暑 36°」 */
 export function weatherLabel(w: Weather): string {
   const tag = isHot(w) ? "酷暑" : isCold(w) ? "寒流" : "";
-  return `${WEATHER_NAMES[w.kind]}${tag ? "・" + tag : ""}・${w.temp}°`;
+  return `${weatherName(w)}${tag ? "・" + tag : ""}・${w.temp}°`;
 }
 
 export const WEATHER_EMOJI: Record<Weather["kind"], string> = { clear: "☀️", cloudy: "☁️", rain: "☔", storm: "🌀" };
@@ -34,11 +34,13 @@ function windowText(d: DayWeather): string {
 export function forecastText(d: DayWeather): string {
   const hot = isHot(d) ? "，酷暑" : isCold(d) ? "，寒流" : "";
   const ty = d.typhoon ? `・颱風第 ${d.typhoon.day + 1}／${d.typhoon.days} 天` : "";
-  return `${WEATHER_NAMES[d.kind]}${windowText(d)}・${d.temp}°${hot}${ty}`;
+  return `${weatherName(d)}${windowText(d)}・${d.temp}°${hot}${ty}`;
 }
 
 /** 預報有颱風或大雨時，給營運上的建議 */
 export function forecastAdvice(d: DayWeather): string | null {
+  if (d.kind === "storm" && d.snow) return "暴風雪要來了：路面結冰、客流大減，考慮提早閉館，並讓 B1 與室內店面多備貨。";
+  if (d.kind === "rain" && d.snow) return "會下雪：家庭、觀光客減少；熱湯、火鍋與室內店面會變好，屋頂與市集別排活動。";
   if (d.kind === "storm") return "颱風要來了：考慮提早閉館，並讓 B1 與室內店面多備貨。";
   if (d.kind === "rain") return "會下雨：家庭、觀光客減少；咖啡、拉麵與室內娛樂會變好，屋頂與市集別排活動。";
   if (isHot(d)) return "會很熱：冷飲、甜點要多備貨，火鍋與關東煮可以少備。";

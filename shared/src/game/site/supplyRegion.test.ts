@@ -32,7 +32,7 @@ describe("供應商產地與距離（7.5f）", () => {
       const l = zoneShocksStartingOnDay(d);
       if (!l.length) continue;
       found++;
-      expect(new Set(l.map((x) => x.zone)).size).toBe(1);
+      // 同一天可能有好幾區（颱風同時掃過）；但同一區的供應商才會一起受影響
       for (const x of l) expect(SUPPLIER_ZONE[x.supplierId]).toBe(x.zone);
     }
     expect(found).toBeGreaterThan(10);

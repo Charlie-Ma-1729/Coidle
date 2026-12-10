@@ -182,7 +182,7 @@ export function maybeSpawnEvent(s: MallState, time: TimeInfo, rng: Rng): Spawned
  * 每座商場仍用自己的條件把關（冷卻、有沒有那個區域、有沒有用那家供應商、天氣…），不符合就略過。
  */
 export function spawnWorldEvents(s: MallState, tick: number, time: TimeInfo, rng: Rng): Spawned | null {
-  const hits = worldEventsAtTick(tick, zoneOfSite(s.site) ?? "kt");
+  const hits = worldEventsAtTick(tick, zoneOfSite(s.site));
   let out: Spawned | null = null;
   for (const h of hits) {
     if (h.def.scope === "supplier" && h.def.needsFamily && h.def.needsFamily !== "any" && chosenSupplier(s, h.def.needsFamily)?.def.id !== h.supplierId) continue;
@@ -205,7 +205,7 @@ export function spawnEvent(s: MallState, def: EventDef, rng: Rng): string | null
     // 儲能電池接手供電：不停業、冷藏庫存也保得住
     addLog(s, "info", "🔋 儲能電池立刻接手供電，所有店面照常營業，庫存也沒有受損。");
   } else {
-    applyEffects(s, loc.temp === undefined ? def.effects : def.effects.map((e) => (e.t === "weather" ? { ...e, temp: loc.temp! } : e)), rng);
+    applyEffects(s, def.effects, rng);
   }
   if (!def.choice) return null;
   const uid = nextId(s, "ev");
