@@ -5,7 +5,7 @@ import {
   POINT_EXPIRE_PER_DAY,
   calendarDay,
   dayOfTick,
-  depositRequired,
+  depositShare,
   isDepositBaseDate,
   POINT_REDEEM_PER_DAY,
   memberShare,
@@ -103,7 +103,7 @@ function depositDaily(s: MallState, m: MemberState): void {
   if (isDepositBaseDate(cal.m, cal.d) && m.depositDay !== day) {
     m.depositDay = day;
     const was = m.depositReq ?? 0;
-    m.depositReq = depositRequired(m.points);
+    m.depositReq = depositShare(m.points, m.link?.peerPoints);
     if (m.depositReq !== was) {
       addLog(s, "info", m.depositReq > 0 ? `🏛️ 基準日：未使用點數 ${Math.round(m.points).toLocaleString("en-US")} 圓，依資金決済法供託一半（${m.depositReq.toLocaleString("en-US")} 圓）。` : "🏛️ 基準日：未使用點數低於門檻，供託金可以退回。");
     }

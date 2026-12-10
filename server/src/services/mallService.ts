@@ -1350,11 +1350,18 @@ export class MallService {
       .filter((x) => x.mall_id !== mallId && x.shares * 2 > this.outstanding(x.mall_id))
       .map((x) => this.load(x.mall_id).members?.count ?? 0);
     const pool = poolOf(s.members?.count ?? 0, peers);
+    // 供託金門檻按集團合計：把同集團其他共用會員商場的未使用點數也算進來
+    const peerPoints = Math.round(
+      this.holding.db
+        .mallsOfGroup(gid)
+        .filter((x) => x.mall_id !== mallId && x.shares * 2 > this.outstanding(x.mall_id))
+        .reduce((a, x) => a + Math.max(0, this.load(x.mall_id).members?.points ?? 0), 0),
+    );
     const same = cur?.groupId === gid;
-    if (cur && same && cur.rate === rate && Math.abs(cur.pool - pool) < Math.max(5, cur.pool * 0.02)) return s;
+    if (cur && same && cur.rate === rate && Math.abs(cur.pool - pool) < Math.max(5, cur.pool * 0.02) && Math.abs((cur.peerPoints ?? 0) - peerPoints) < Math.max(200_000, (cur.peerPoints ?? 0) * 0.05)) return s;
     const next = structuredClone(s);
     next.members ??= newMemberState();
-    next.members.link = { groupId: gid, rate, pool, since: cur && same ? cur.since : next.tick };
+    next.members.link = { groupId: gid, rate, pool, since: cur && same ? cur.since : next.tick, peerPoints };
     return next;
   }
 

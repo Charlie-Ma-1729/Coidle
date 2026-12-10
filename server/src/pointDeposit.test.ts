@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TICKS_PER_DAY, calendarDay, depositRequired, newMemberState, mallBookValue, POINT_REPORT_LIMIT } from "@coidle/shared";
+import { TICKS_PER_DAY, calendarDay, depositRequired, depositShare, newMemberState, mallBookValue, POINT_REPORT_LIMIT } from "@coidle/shared";
 import { createInitialState } from "./sim";
 import { membersDaily } from "./sim/members";
 
@@ -65,5 +65,26 @@ describe("點數供託金", () => {
     expect(s.members!.depositReq).toBe(0);
     expect(s.members!.deposit ?? 0).toBe(0);
     expect(s.funds).toBeGreaterThan(fundsBefore);
+  });
+
+  it("集團共用會員：門檻按集團合計，各座按點數比例分攤", () => {
+    // 單座 600 萬沒到門檻；但集團合計 1,200 萬（對方 600 萬）→ 要供託 600 萬，本座分攤 300 萬
+    expect(depositShare(6_000_000, 0)).toBe(0);
+    expect(depositShare(6_000_000, 6_000_000)).toBe(3_000_000);
+    expect(depositShare(2_000_000, 10_000_000)).toBe(1_000_000);
+    expect(depositShare(0, 20_000_000)).toBe(0);
+    // 各座分攤加總＝集團應供託額
+    const a = depositShare(7_000_000, 5_000_000);
+    const b = depositShare(5_000_000, 7_000_000);
+    expect(Math.abs(a + b - depositRequired(12_000_000))).toBeLessThanOrEqual(1);
+  });
+
+  it("共用會員的商場基準日按集團合計鎖定", () => {
+    const base = dayOf(3, 31);
+    const s = at(base, 6_000_000, 100_000_000);
+    s.members!.link = { groupId: 1, rate: 3, pool: 0, since: 0, peerPoints: 6_000_000 };
+    membersDaily(s);
+    expect(s.members!.depositReq).toBeGreaterThan(2_500_000);
+    expect(s.members!.deposit).toBe(s.members!.depositReq);
   });
 });

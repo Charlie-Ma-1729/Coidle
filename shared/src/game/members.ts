@@ -75,6 +75,15 @@ export const POINT_DEPOSIT_RATIO = 0.5;
 /** 這個月日是不是基準日（3/31、9/30） */
 export const isDepositBaseDate = (m: number, d: number): boolean => (m === 3 && d === 31) || (m === 9 && d === 30);
 /** 某個基準日該供託多少 */
+/**
+ * 這座商場基準日該供託多少：共用會員的集團，門檻按「集團合計」的未使用點數判斷（現實裡按發行者合計；
+ * 這裡集團共用一張卡就視為同一個發行者），應供託額再按各商場的點數比例分攤，各自從自己的資金鎖。
+ */
+export function depositShare(own: number, peerPoints = 0): number {
+  const total = own + Math.max(0, peerPoints);
+  if (own <= 0 || total <= 0) return 0;
+  return Math.floor(depositRequired(total) * (own / total));
+}
 export const depositRequired = (points: number): number => (points >= POINT_REPORT_LIMIT ? Math.floor(points * POINT_DEPOSIT_RATIO) : 0);
 /** 會員人數達到這個數，開始有個資外洩的風險 */
 export const MEMBER_PRIVACY_MIN = 300;
@@ -107,6 +116,8 @@ export interface GroupCardLink {
   pool: number;
   /** 加入共用的 tick */
   since: number;
+  /** 同集團其他共用會員商場的未使用點數合計（供託金門檻按集團合計算） */
+  peerPoints?: number;
 }
 
 /** 目前實際算進來的友店加成人數（暖身期內按比例） */

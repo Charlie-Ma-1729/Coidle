@@ -894,7 +894,7 @@ export interface MemberState {
   lastDayIssued: number;
   lastDayRedeemed: number;
   /** 集團共用會員連結（集團持股過半時伺服器寫入；舊存檔沒有）。見 docs/group-membership.md */
-  link?: { groupId: number; rate: number; pool: number; since: number };
+  link?: { groupId: number; rate: number; pool: number; since: number; /** 同集團其他共用會員商場的未使用點數合計（伺服器同步時寫入；供託金門檻按集團合計算；舊存檔沒有＝0） */ peerPoints?: number };
   /** 供託金（資金決済法）：基準日算出應供託額後，從資金鎖進來；仍是商場的資產但不能動用（舊存檔沒有＝0） */
   deposit?: number;
   /** 最近一次基準日算出的應供託額（餘額 ≥ POINT_REPORT_LIMIT 時＝餘額的一半，否則 0） */
