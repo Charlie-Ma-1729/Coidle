@@ -6,8 +6,8 @@ import type { Shop } from "./types";
 
 /** 滿分店名最多多吸引多少客人（加在選店權重上） */
 export const NAME_DRAW_MAX = 0.04;
-/** AI 評分規則版本：改了評分標準就加一，已評過的店名會重新排隊評分（2＝真實地名可用、山寨諧音不扣分） */
-export const NAME_SCORE_VERSION = 2;
+/** AI 評分規則版本：改了評分標準就加一，已評過的店名會重新排隊評分（2＝真實地名可用、山寨諧音不扣分；3＝用梗的出處判斷業態、拼法不同不算真實品牌） */
+export const NAME_SCORE_VERSION = 3;
 /** 規則評分的上限；超過這個只有 AI 能給 */
 export const RULE_NAME_CAP = 0.5;
 
