@@ -46,4 +46,4 @@
 - 沒有位置的商場：天氣、天氣事件都用全國基準（`zone` 為 undefined）。
 
 ## 店名 AI 評分規則（2026-12-10 修正）
-真實地名（車站、街區、城市）可以用、不扣分；直接用真實品牌／連鎖店名才給 0–2 分；只是諧音、惡搞、山寨風的名字照一般標準評。提示詞在 `server/src/ai/prompts.ts` 的 `nameScorePrompt`。
+真實地名（車站、街區、城市）可以用、不扣分；直接用真實品牌／連鎖店名才給 0–2 分；只是諧音、惡搞、山寨風的名字照一般標準評。提示詞在 `server/src/ai/prompts.ts` 的 `nameScorePrompt`。伺服器驗證改用 `checkText(..., { allowPlaces: true })`（之前真實地名會被驗證直接打 0 分）；提示詞明講諧音／改字／山寨梗（例：30嵐、ほんきどーて）可拿 6–9 分。評分標準改版用 `NAME_SCORE_VERSION`（`shopName.ts`），舊版評過的店名會自動重新排隊。另：事件不點名通天閣／新世界（老街原型周邊，`validate.ts` 的 `SENSITIVE_PLACES`），關西點燈改中之島。

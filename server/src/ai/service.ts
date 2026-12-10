@@ -377,7 +377,7 @@ export class ContentService {
           const job = typeof it.i === "number" ? jobs[it.i] : undefined;
           if (!job || typeof it.score !== "number" || !Number.isFinite(it.score)) continue;
           // 名字本身不合格（不當字眼；直接用真實品牌由 AI 判 0–2 分，真實地名與山寨諧音可以）一律 0 分；分數與評語都由伺服器夾限、驗證
-          const bad = checkText(job.name, { min: 1, max: 12 });
+          const bad = checkText(job.name, { min: 1, max: 12, allowPlaces: true }); // 店名可以用真實地名（敏感地名、真實企業與品牌仍擋）
           const score = bad ? 0 : Math.round(Math.min(1, Math.max(0, it.score / 10)) * 100) / 100;
           const note = typeof it.note === "string" && !checkText(it.note, { min: 2, max: 24 }) ? it.note.trim() : bad ? "這個名字不適合當招牌" : undefined;
           results.push({ ...job, score, ...(note ? { note } : {}) });

@@ -199,7 +199,7 @@ import { VentureSaleService, valueOfVenture } from "../world/ventureSale";
 import { TenderRivalService } from "../world/tenderRivals";
 import { NearbyEventService } from "../world/nearbyEvents";
 import { GroupDealService } from "../world/groupDeals";
-import { ruleNameScore } from "@coidle/shared";
+import { NAME_SCORE_VERSION, ruleNameScore } from "@coidle/shared";
 import { GROUP_CARD, MEMBER_RATES, newMemberState, poolNow, poolOf, splitClearing, techFx, type GroupCardRow } from "@coidle/shared";
 import { BrandEntryService, type BrandEntryHost } from "../world/brandEntry";
 import { MediaService } from "../world/media";
@@ -955,7 +955,7 @@ export class MallService {
         if (sh.mode !== "direct" || sh.tenant) continue;
         const cat = CATEGORY_BY_ID[sh.category];
         if (!cat || ruleNameScore(sh.name, cat.name) === 0) continue; // 預設名、連鎖品牌不用評
-        if (sh.nameScore?.by === "ai" && sh.nameScore.name === sh.name) continue;
+        if (sh.nameScore?.by === "ai" && sh.nameScore.name === sh.name && (sh.nameScore.v ?? 1) >= NAME_SCORE_VERSION) continue;
         out.push({ mallId, shopId: sh.id, name: sh.name, categoryName: cat.name });
         if (out.length >= limit) return out;
       }
@@ -971,7 +971,7 @@ export class MallService {
       if (!sh || sh.name !== it.name) continue;
       this.mutate(it.mallId, (m) => {
         const t = m.shops.find((x) => x.id === it.shopId);
-        if (t && t.name === it.name) t.nameScore = { name: it.name, score: it.score, by: "ai", ...(it.note ? { note: it.note } : {}) };
+        if (t && t.name === it.name) t.nameScore = { name: it.name, score: it.score, by: "ai", v: NAME_SCORE_VERSION, ...(it.note ? { note: it.note } : {}) };
       });
       n++;
     }
