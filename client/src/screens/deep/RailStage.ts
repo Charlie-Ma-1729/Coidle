@@ -4,7 +4,7 @@ import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
-import { H, LINE_Y, SLOTS, W, X0, X1, boundaryX, daylight, nextFreeBoundary, platformCrowd, slotsToDraw, stationBoundaries, trainPos, trainSpeed, trainsOnScreen, type StageInput } from "./RailStage.sim";
+import { gateLights, H, LINE_Y, SLOTS, W, X0, X1, boundaryX, daylight, nextFreeBoundary, platformCrowd, slotsToDraw, stationBoundaries, trainPos, trainSpeed, trainsOnScreen, type StageInput } from "./RailStage.sim";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -182,6 +182,26 @@ export class RailStage {
         g.rect(s.x - 8, LINE_Y + 12, 16 * s.prog, 2).fill(0x4fd1c5);
       }
     });
+    // 交通卡：每座車站的閘門，持卡乘客刷卡時綠燈閃一下；第一座車站旁多一個發卡櫃台（藍色小亭）
+    const lights = gateLights(inp.cardCounters ?? 0, inp.cardShare ?? 0);
+    if (lights > 0) {
+      bounds.forEach((b, si) => {
+        const gx = boundaryX(b) + 12;
+        g.rect(gx, LINE_Y - 8, 3, 8).fill(0x5b6a86);
+        g.rect(gx - 1, LINE_Y - 10, 5, 3).fill(0x2a3550);
+        for (let k = 0; k < lights; k++) {
+          const flash = Math.sin(this.t * (3 + k) + si * 1.7 + k * 2.1) > 0.35;
+          g.rect(gx, LINE_Y - 9 + k * 0, 1, 1).fill(0x2a3550);
+          g.circle(gx + 1.5, LINE_Y - 9, 1 + (flash ? 1 : 0)).fill(flash ? 0x5bff9a : 0x2f6b4a, flash ? 1 : 0.7);
+        }
+      });
+      if (bounds.length > 0) {
+        const cx = boundaryX(bounds[0]!) - 24;
+        g.rect(cx, LINE_Y - 14, 9, 14).fill(0x2f6fd0);
+        g.rect(cx + 1, LINE_Y - 12, 7, 4).fill(nightLit ? 0xffe9a3 : 0xdfe9ff);
+        g.rect(cx + 2, LINE_Y - 6, 5, 2).fill(0x9fd0ff);
+      }
+    }
     // 月台上的乘客
     const crowd = platformCrowd(inp.riders, bounds.length, this.minute);
     for (let si = 0; si < bounds.length; si++) {

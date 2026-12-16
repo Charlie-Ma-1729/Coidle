@@ -8,6 +8,9 @@ export const RAIL_DEEP: DeepModule = {
     cancelBuild: { label: "中止施工（退 50% 工程款）", scope: "fin" },
     setService: { label: "調整班次密度" },
     setContract: { label: "站前導流契約（協力費換商場客流）", scope: "fin" },
+    buyCounter: { label: "增設交通卡發卡櫃台", scope: "fin" },
+    setCard: { label: "交通卡折扣檔位" },
+    nameCard: { label: "替交通卡命名" },
   },
   lockLegacyAssets: true,
 };

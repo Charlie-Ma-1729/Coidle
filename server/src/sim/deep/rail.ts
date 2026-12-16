@@ -4,6 +4,8 @@
 // 錢一律走 wallet；工程款發包時一次付清（退場只退 50%）；颱風日工期順延一天。
 import {
   ALL_VENTURE_BY_KIND,
+  CARD_TRANSIT,
+  cleanCardName,
   RAIL,
   RAIL_LINE_BY_ID,
   SPECS,
@@ -27,7 +29,7 @@ type Err = string | null;
 type Asset = "tracks" | "stations" | "trains";
 const ASSETS: Asset[] = ["tracks", "stations", "trains"];
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
-const specAsset = (id: Asset) => SPECS.rail!.assets.find((a) => a.id === id)!;
+const specAsset = (id: Asset | "counter") => SPECS.rail!.assets.find((a) => a.id === id)!;
 
 const railOf = (v: GState): RailDeep => {
   v.deep ??= {};
@@ -186,6 +188,34 @@ export const railSim: DeepSim = {
         const n = Number(args.tier);
         if (n !== 0 && n !== 1 && n !== 2) return "契約等級要是 0、1、2";
         st.contract = n;
+        return null;
+      }
+      case "buyCounter": {
+        const def = specAsset("counter");
+        const have = v.assets.counter ?? 0;
+        if (s.level < CARD_TRANSIT.minLevel) return `商場 Lv${CARD_TRANSIT.minLevel} 才能設交通卡發卡櫃台`;
+        if (have >= def.max(s.level)) return `以現在的規模，${def.name}最多 ${def.max(s.level)} ${def.unit}`;
+        if (!st.line || (v.assets.tracks ?? 0) < 1) return "要先取得路線並蓋好區間，才能發行交通卡";
+        if (walletOf(s, v) < def.cost) return `資金不足（${def.name} ${money(def.cost)}）`;
+        pay(s, v, def.cost);
+        s.today.fixed += def.cost;
+        v.profit -= def.cost;
+        v.assets.counter = have + 1;
+        st.card ??= { tier: 1, share: 0 };
+        return null;
+      }
+      case "setCard": {
+        const n = Number(args.tier);
+        if (n !== 0 && n !== 1 && n !== 2) return "折扣檔位要是 0、1、2";
+        if (!(v.assets.counter ?? 0)) return "還沒有發卡櫃台";
+        (st.card ??= { share: 0 }).tier = n;
+        return null;
+      }
+      case "nameCard": {
+        const name = cleanCardName(args.name);
+        if (name === null) return `卡名要 1–${CARD_TRANSIT.nameMax} 字，不能有特殊符號`;
+        if (!(v.assets.counter ?? 0)) return "還沒有發卡櫃台";
+        (st.card ??= { tier: 1, share: 0 }).name = name;
         return null;
       }
       default:

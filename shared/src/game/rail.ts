@@ -5,6 +5,7 @@ import { VENTURE, vScale } from "./economy";
 import { railLineDemand, type RailNetState, type RailQueueItem } from "./railLines";
 import { priceFactor } from "./facilityOps";
 import { railPkgLift } from "./synergy";
+import { cardEffect, cardStepShare, type RailCard } from "./railCard";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState, type VentureSpec } from "./ventureKit";
 
 export const RAIL = {
@@ -51,6 +52,8 @@ export interface RailDeep extends RailNetState {
   /** 協同收入（廣告車廂看板租金、飯店套票分潤）：inbox＝還沒入帳的暫存，earned＝累計 */
   inbox?: { ads?: number; pkg?: number };
   earned?: { ads?: number; pkg?: number };
+  /** 交通卡（可選；docs/venture-transit-card.md）。沒有發卡櫃台就沒有效果 */
+  card?: RailCard;
 }
 export const railOf = (v: { deep?: Record<string, unknown> }): RailDeep => (v.deep?.rail as RailDeep | undefined) ?? {};
 export const serviceOf = (v: GState): 1 | 2 | 3 => railOf(v).service ?? 2;
@@ -86,8 +89,11 @@ export function railDay(v: GState, c: GCtx): GDay {
   const pf = priceFactor(Math.min(priceOf(v, "fare"), RAIL.fareCap));
   const price = Math.min(priceOf(v, "fare"), RAIL.fareCap);
   const scale = scaleOf(c) * railLineDemand(v); // 路線需求倍率：沿線人口與市況（railLines.ts）
-  const commuters = running ? commuterBase(stations, tracks) * (off ? 0.4 : 1) * (rain >= 8 ? 0.95 : 1) * scale * pf * (1 + (c.railEstateLift ?? 0)) : 0;
-  const leisure = running ? stations * RAIL.leisurePerStation * leisureSeason(c.day) * (off ? 1.6 : 0.6) * (rain >= 8 ? 0.6 : 1) * scale * pf * railPkgLift(c.railPkgHotels ?? 0) : 0;
+  const counters = assetOf(v, "counter");
+  const card = railOf(v).card;
+  const fx = cardEffect(card, counters); // 交通卡：持卡乘客搭得多、運賃打折（沒有櫃台＝全 1）
+  const commuters = running ? commuterBase(stations, tracks) * (off ? 0.4 : 1) * (rain >= 8 ? 0.95 : 1) * scale * pf * (1 + (c.railEstateLift ?? 0)) * fx.demandMult : 0;
+  const leisure = running ? stations * RAIL.leisurePerStation * leisureSeason(c.day) * (off ? 1.6 : 0.6) * (rain >= 8 ? 0.6 : 1) * scale * pf * railPkgLift(c.railPkgHotels ?? 0) * fx.demandMult : 0;
   const cap = running && !suspended ? capacityOf(trains, tracks, service) : 0;
   const demand = suspended ? 0 : commuters + leisure;
   const riders = Math.min(demand, cap);
@@ -95,18 +101,23 @@ export function railDay(v: GState, c: GCtx): GDay {
   const cRiders = commuters * share;
   const lRiders = leisure * share;
   const active = [cRiders > 0 ? "commuter" : "", lRiders > 0 ? "leisure" : ""].filter(Boolean);
-  const gross = (cRiders * lineMult(v, "commuter", active) + lRiders * lineMult(v, "leisure", active) * 1.15) * RAIL.fare * price; // 行楽客的平均乘距較長
+  const gross = (cRiders * lineMult(v, "commuter", active) + lRiders * lineMult(v, "leisure", active) * 1.15) * RAIL.fare * price * fx.fareMult; // 行楽客的平均乘距較長
   const base = tracks * RAIL.trackCost + stations * RAIL.stationCost + trains * RAIL.trainCost * RAIL.serviceCost[service]! * (suspended ? 0.4 : 1);
   const fee = RAIL.contractFee[contractOf(v)]!;
   const assetsValue = (tracks * 6_000_000 + stations * 3_000_000 + trains * 5_000_000) * VENTURE.scale;
   const dep = assetsValue * RAIL.depreciation;
-  const cost = (running || tracks + stations + trains > 0 ? base + RAIL.fixedCost : 0) + (running ? fee : 0) + dep + multiLineFee(active, gross);
+  const cost = (running || tracks + stations + trains > 0 ? base + RAIL.fixedCost : 0) + (running ? fee : 0) + dep + multiLineFee(active, gross) + fx.upkeep;
+  const swipes = riders * fx.share;
+  if (card) {
+    card.share = cardStepShare(card.share ?? 0, counters); // 隔天的持卡比例
+    card.swipes = r(swipes);
+  }
   return {
     day: c.day,
     revenue: r(gross),
     cost: r(cost),
     noncash: r(dep),
-    m: { riders: r(riders), util: cap > 0 ? Math.min(1, riders / cap) : 0, commuters: r(cRiders), leisure: r(lRiders), cap: r(cap), susp: suspended ? 1 : 0, estLift: Math.round((c.railEstateLift ?? 0) * 1000) / 1000 },
+    m: { riders: r(riders), util: cap > 0 ? Math.min(1, riders / cap) : 0, commuters: r(cRiders), leisure: r(lRiders), cap: r(cap), susp: suspended ? 1 : 0, estLift: Math.round((c.railEstateLift ?? 0) * 1000) / 1000, cardShare: Math.round(fx.share * 1000) / 1000, swipes: r(swipes) },
   };
 }
 
@@ -123,6 +134,7 @@ export const RAIL_SPEC: VentureSpec = {
     { id: "tracks", name: "區間（軌道）", icon: "🛤️", unit: "段", cost: 6_000_000, refund: 0.2, max: (l) => Math.min(8, Math.max(0, l - 3)), hint: "工期 20 遊戲日；沒有區間連起來的車站沒有客" },
     { id: "stations", name: "車站", icon: "🚉", unit: "座", cost: 3_000_000, refund: 0.2, max: (l) => Math.min(9, Math.max(0, l - 3) + 1), hint: "工期 12 遊戲日；最多比區間多 1 座，越後面的車站客流越少" },
     { id: "trains", name: "車輛編成", icon: "🚆", unit: "編成", cost: 5_000_000, refund: 0.25, max: (l) => Math.min(16, 2 * Math.max(0, l - 3)), hint: "工期 6 遊戲日；運能不足就載不完，過剩就是空車燒錢" },
+    { id: "counter", name: "交通卡發卡櫃台", icon: "💳", unit: "座", cost: 3_000_000, refund: 0, max: () => 1, hint: "商場 Lv7 起可設；每座撐 25% 的乘客持卡（最多 75%）；要有櫃台才有交通卡，持卡乘客搭得多但運賃打折，櫃台每天有維持費" },
   ],
   prices: [{ id: "fare", label: "運賃倍率", hint: `鐵道運賃是認可制，最高只能 ×${RAIL.fareCap}；越貴客人越少` }],
   lines: [
@@ -135,6 +147,7 @@ export const RAIL_SPEC: VentureSpec = {
     { id: "commuters", label: "通勤客（人）", fmt: "int" },
     { id: "leisure", label: "行楽客（人）", fmt: "int" },
     { id: "estLift", label: "沿線大樓通勤加成", fmt: "pct" },
+    { id: "cardShare", label: "交通卡持卡乘客", fmt: "pct" },
   ],
   eventPct: 7,
   events: [

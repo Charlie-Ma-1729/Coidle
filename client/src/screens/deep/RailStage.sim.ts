@@ -33,6 +33,9 @@ export interface StageInput {
   pkgHotels?: number;
   /** 反向連動：沿線（同縣車站）有加成的不動產大樓棟數 */
   estBuildings?: number;
+  /** 交通卡：發卡櫃台座數、持卡乘客比例 0–1（沒有櫃台＝0，場景不畫閘門刷卡燈） */
+  cardCounters?: number;
+  cardShare?: number;
 }
 
 export function snapshotOf(v: GState, ctx: { day: number; minute: number; weather: WeatherKind }, eventPending: boolean): StageInput {
@@ -52,8 +55,13 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number; weathe
     util: v.last?.m.util ?? 0,
     suspended: (v.last?.m.susp ?? 0) > 0 || ctx.weather === "storm",
     event: eventPending,
+    cardCounters: assetOf(v, "counter"),
+    cardShare: v.last?.m.cardShare ?? 0,
   };
 }
+
+/** 一座車站的閘門上有幾顆刷卡亮燈（0–3）：依持卡比例；沒有櫃台就是 0 */
+export const gateLights = (counters: number, share: number): number => (counters <= 0 || share <= 0 ? 0 : Math.max(1, Math.min(3, Math.ceil(share * 4))));
 
 /** 第 i 條邊界（0..SLOTS）的 x */
 export const boundaryX = (i: number): number => X0 + ((X1 - X0) * i) / SLOTS;

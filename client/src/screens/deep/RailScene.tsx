@@ -1,5 +1,5 @@
 // 私鐵（rail）的專屬畫面：沿線動態場景＋工程與營運面板。規則見 shared/src/game/rail.ts；設計見 docs/venture-rail.md。
-import { estateRailBuildingsOf, estateRailLiftOf, ESTATE_RAIL, railSummary, SYN, type GState, calendarDay, dayOfTick, dayWeather, railOf, RAIL, RAIL_LINE_BY_ID, railCanExtend, railNetOf, railPlannedSegs, RAIL_NODE_BY_ID as NODE_BY_ID, timeInfo, assetOf, type RailLineView } from "@coidle/shared";
+import { estateRailBuildingsOf, estateRailLiftOf, ESTATE_RAIL, railSummary, SYN, type GState, calendarDay, dayOfTick, dayWeather, railOf, RAIL, RAIL_LINE_BY_ID, railCanExtend, railNetOf, railPlannedSegs, RAIL_NODE_BY_ID as NODE_BY_ID, timeInfo, assetOf, type RailLineView, CARD_TRANSIT, SPECS, cardEffect, cardOfRail, cardTargetShare, cleanCardName } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api";
 import { Btn, Card, Chip } from "../../components/ui";
@@ -161,6 +161,7 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      <CardPanel s={s} v={v} act={act} />
       <Card title="🤝 事業協同" right={<Chip tone={adBoards + syn.pkgHotels > 0 || estLift > 0 ? "green" : "dim"}>{adBoards + syn.pkgHotels > 0 || estLift > 0 ? "有合作" : "尚無合作"}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -198,5 +199,71 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
     </>
+  );
+}
+
+/** 交通卡：卡名、發卡櫃台、折扣檔位（規則見 shared/src/game/railCard.ts） */
+function CardPanel({ s, v, act }: { s: DeepSceneProps["s"]; v: GState; act: (a: string, args: Record<string, unknown>, ok: string) => unknown }) {
+  const st = railOf(v);
+  const card = cardOfRail(v);
+  const counters = assetOf(v, "counter");
+  const def = SPECS.rail!.assets.find((a) => a.id === "counter")!;
+  const max = def.max(s.level);
+  const tier = card?.tier ?? 1;
+  const fx = cardEffect(card, counters);
+  const [name, setName] = useState(card?.name ?? "");
+  const locked = s.level < CARD_TRANSIT.minLevel ? `商場 Lv${CARD_TRANSIT.minLevel} 起可設` : !st.line || assetOf(v, "tracks") < 1 ? "要先取得路線並蓋好區間" : counters >= max ? "已達上限" : null;
+  return (
+    <Card title={`💳 ${card?.name ?? "交通卡"}`} right={<Chip tone={counters > 0 ? "green" : "dim"}>{counters > 0 ? `持卡 ${Math.round(fx.share * 100)}%` : "尚未發行"}</Chip>}>
+      <div class="stack">
+        <div class="kv-grid">
+          <div>
+            <small class="dim">發卡櫃台</small>
+            <b>
+              {counters}／{max} 座
+            </b>
+          </div>
+          <div>
+            <small class="dim">持卡乘客</small>
+            <b>{Math.round(fx.share * 100)}%（目標 {Math.round(cardTargetShare(counters) * 100)}%）</b>
+          </div>
+          <div>
+            <small class="dim">昨日刷卡</small>
+            <b>{(card?.swipes ?? 0).toLocaleString("en-US")} 次</b>
+          </div>
+          <div>
+            <small class="dim">櫃台維持費</small>
+            <b>{money(fx.upkeep)}／日</b>
+          </div>
+        </div>
+        <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <Btn small kind="primary" disabled={!!locked} onClick={() => act("buyCounter", {}, "已增設發卡櫃台")}>
+            {locked ?? `增設發卡櫃台 ${money(def.cost)}`}
+          </Btn>
+        </div>
+        {counters > 0 && (
+          <>
+            <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              <input class="input" value={name} maxLength={CARD_TRANSIT.nameMax} placeholder="替交通卡取個名字" onInput={(e) => setName((e.target as HTMLInputElement).value)} />
+              <Btn small disabled={!cleanCardName(name) || name.trim() === (card?.name ?? "")} onClick={() => act("nameCard", { name }, "已命名")}>
+                命名
+              </Btn>
+            </div>
+            <b class="small">折扣檔位</b>
+            <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+              {([0, 1, 2] as const).map((n) => (
+                <Btn key={n} small kind={tier === n ? "primary" : "ghost"} onClick={() => act("setCard", { tier: n }, "已調整折扣")}>
+                  {CARD_TRANSIT.tierNames[n]}
+                </Btn>
+              ))}
+            </div>
+            <p class="small dim">
+              持卡乘客搭得多（需求 +{Math.round(CARD_TRANSIT.lift[tier]! * 100)}%×持卡率）、但運賃打折（−{Math.round(CARD_TRANSIT.discount[tier]! * 100)}%×持卡率）。運能吃緊時多出來的客人載不動，折扣就是純虧；折扣越高不代表越賺。
+            </p>
+          </>
+        )}
+        {counters === 0 && <p class="small dim">交通卡要有發卡櫃台才發行：每座櫃台讓 25% 乘客改用卡（最多 75%），持卡乘客搭得多、運賃打折。卡名自己取。</p>}
+      </div>
+    </Card>
   );
 }

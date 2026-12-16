@@ -69,6 +69,7 @@ export * from "./game/ventures";
 export * from "./game/ventureKit";
 export * from "./game/ventureSpecs";
 export * from "./game/rail";
+export * from "./game/railCard";
 export * from "./game/estate";
 export * from "./game/site/stations";
 export * from "./game/site/zones";

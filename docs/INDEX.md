@@ -51,6 +51,7 @@
 | `venture-{logistics,hotel,ads,energy}.md`（大） | 各事業規則＋實作紀錄 |
 | `venture-{rail,estate,talent,pharma,tech,food,finance}.md` | 各事業 |
 | `venture-synergy.md`／`venture-jv.md` | 事業協同／合資 |
+| `venture-transit-card.md` | 私鐵交通卡與點數互通（設計草案，未動工） |
 | `group-interaction.md`（大） | 標案、事業間委託、聯合投標、公會、事業出售 |
 | `fiction-world.md` | 虛構企業登記簿、選舉日程 |
 | `talent-roster.md` | 藝人名冊內容池 |
