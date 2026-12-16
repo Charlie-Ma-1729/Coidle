@@ -512,7 +512,20 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
     const drawn = rng.poisson(lambda * (synergyTrafficMult(active, p.id, time.hour, time.offDay) - 1));
     for (let i = 0; i < drawn; i++) extras.push({ p, shops: open, key: "traffic" });
   }
-  units += runRegulars(s, rng, time, open, recordSale);
+  // 熟客上門的機率照各客群的吸引力比例：口碑／熱度、區域人流、活動、科技、停車對該客群越有利，那群的熟客越常來（以來客量加權平均為 1，整體熟客量不變）
+  const rawAppeal: Record<string, number> = {};
+  let appealNum = 0;
+  let appealDen = 0;
+  for (const p of PERSONAS) {
+    const a = indexFactor(s, p) * trafficMult(s, p.id, s.tick) * promoTraffic(s, p.id) * techTrafficMult(s.tech.done, p.id) * parkingTrafficMult(s, p.id);
+    rawAppeal[p.id] = a;
+    appealNum += a * p.dailyBase;
+    appealDen += p.dailyBase;
+  }
+  const appealMean = appealDen > 0 && appealNum > 0 ? appealNum / appealDen : 1;
+  const appeal: Record<string, number> = {};
+  for (const id of Object.keys(rawAppeal)) appeal[id] = clamp((rawAppeal[id] ?? appealMean) / appealMean, 0.4, 2);
+  units += runRegulars(s, rng, time, open, recordSale, appeal);
   // 多出來的份數不算進清潔與設備損耗（只加不減）
   for (const e of extras) extraGroup(s, rng, e.p, e.shops, e.key);
   return units;

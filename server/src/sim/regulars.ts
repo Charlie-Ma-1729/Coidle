@@ -127,7 +127,7 @@ export function gain(s: MallState, reg: RegularState, def: RegularDef, rawAmount
 /** 每個 tick：每位常客有小機率上門（頻率隨親密度、專屬座位、平假日與時段而變） */
 const FACILITY_CATEGORIES = new Set(FACILITY_DEFS.map((d) => d.legacyCategory).filter((c): c is string => !!c && c !== "parking"));
 
-export function runRegulars(s: MallState, rng: Rng, time: TimeInfo, open: Shop[], sale: SaleFn): number {
+export function runRegulars(s: MallState, rng: Rng, time: TimeInfo, open: Shop[], sale: SaleFn, appeal?: Record<string, number>): number {
   let units = 0;
   const station = siteOf(s.site);
   for (const reg of s.regulars) {
@@ -139,7 +139,7 @@ export function runRegulars(s: MallState, rng: Rng, time: TimeInfo, open: Shop[]
     if (cands.length === 0 && !facCat) continue;
     const p = PERSONA_BY_ID[def.persona];
     const share = (time.offDay ? p.weekendHourShare : p.hourShare)[time.hour] ?? 0;
-    const perDay = (0.35 + (0.9 * reg.affinity) / 100) * (reg.knowsPrefs ? KNOWN_VISIT_MULT : 1) * kindHourMult(def.kind, time.hour, time.offDay) * (time.offDay ? Math.sqrt(p.weekendMult) : 1);
+    const perDay = (0.35 + (0.9 * reg.affinity) / 100) * (reg.knowsPrefs ? KNOWN_VISIT_MULT : 1) * kindHourMult(def.kind, time.hour, time.offDay) * (time.offDay ? Math.sqrt(p.weekendMult) : 1) * (appeal?.[def.persona] ?? 1);
     const prob = Math.min(0.5, (perDay * share) / TICKS_PER_HOUR);
     if (!rng.chance(prob)) continue;
     units += facCat ? visitFacility(s, rng, reg, def, p, facCat) : visit(s, rng, reg, def, p, cands, sale);

@@ -20,7 +20,9 @@ import {
   type RegularState,
 } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, migrateState, stepTick, type Command } from "./sim";
-import { regularsDaily } from "./sim/regulars";
+import { regularsDaily, runRegulars } from "./sim/regulars";
+import { createRng, hash32 } from "./sim/rng";
+import { timeInfo } from "./sim/time";
 
 const START = (Date.UTC(2027, 2, 2) - 9 * 3_600_000) / (TICK_MINUTES * 60_000);
 const DAY = TICKS_PER_DAY;
@@ -108,6 +110,31 @@ describe("meeting regulars", () => {
     s = advanceTo(s, START + 14 * DAY);
     expect(s.shops.some((x) => x.category === "udon")).toBe(true);
     expect(reg(s, "obaa").met || reg(s, "tanaka").met).toBe(true);
+  });
+});
+
+describe("persona appeal scales regular visits", () => {
+  it("regulars of a more attractive persona come more often; no map = unchanged", () => {
+    const count = (appeal?: Record<string, number>) => {
+      const s = createInitialState(3, START);
+      const r = meet(s, "afu", 35);
+      const def = REGULARS.find((d) => d.id === "afu")!;
+      const noop = (_s: MallState, _r: unknown, _p: unknown, _shop: unknown, _c: unknown, qty: number) => qty;
+      for (const shop of s.shops) shop.stock = 999_999;
+      for (let t = START; t < START + 20 * DAY; t++) {
+        s.tick = t;
+        const open = s.shops.filter((x) => x.closedUntilTick <= t);
+        runRegulars(s, createRng(hash32(t, 7)), timeInfo(t), open, noop, appeal);
+      }
+      void def;
+      return r.visits;
+    };
+    const none = count();
+    const low = count({ local: 0.4, commuter: 0.4, student: 0.4, family: 0.4, tourist: 0.4, couple: 0.4 });
+    const high = count({ local: 2, commuter: 2, student: 2, family: 2, tourist: 2, couple: 2 });
+    expect(high).toBeGreaterThan(low);
+    expect(none).toBeGreaterThan(low);
+    expect(high).toBeGreaterThan(none);
   });
 });
 
