@@ -71,7 +71,7 @@ self.addEventListener("push", (event) => {
   } catch {
     data = { title: "Coidle", body: event.data ? event.data.text() : "" };
   }
-  const title = typeof data.title === "string" && data.title ? data.title.slice(0, 80) : "Coidle";
+  const title = typeof data.title === "string" && data.title ? data.title.slice(0, 120) : "Coidle";
   const body = typeof data.body === "string" ? data.body.slice(0, 200) : "";
   event.waitUntil(
     self.registration.showNotification(title, {

@@ -454,6 +454,8 @@ describe("pause on important events (service level)", () => {
     expect(isPaused(frozen.clock)).toBe(true);
     expect(sent.length).toBeGreaterThanOrEqual(1);
     expect(sent[0]).toContain("商場已暫停"); // 可能是颱風，也可能是供應商缺貨／稽查預告
+    expect(JSON.parse(sent[0]!).title).toMatch(/^【.+】/); // 標題要帶商場名，多商場玩家才分得出是哪一家
+    expect(JSON.parse(sent[0]!).title).toContain(`【${a.service["mallNameOf"](id)}】`);
 
     // 時間一直過去，狀態不動（事件期限也不會流失）
     a.clock.t += 50 * HOUR;

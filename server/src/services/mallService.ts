@@ -2287,6 +2287,7 @@ export class MallService {
     if (!byVote) this.assertAuthority(mallId, userId, "宣布發股利"); // 股東會決議通過的股利由提案人名義發，不需要管事的權限（上限與冷卻照舊）
     if (typeof amount !== "number" || !Number.isInteger(amount) || amount < DIVIDEND_MIN) throw new ServiceError(400, `股利一次至少 ${DIVIDEND_MIN.toLocaleString()}（整數）`);
     this.assertCanInteract(mallId);
+    sweepEscrow(this.repo, `m:${mallId}`, this.now(), (g) => this.mutate(mallId, (s) => { s.funds += g; })); // 逾期未領的休眠股利退回商場
     const last = this.repo.lastDividendAt(mallId);
     if (last > 0 && this.now() < last + DIVIDEND_COOLDOWN_MS) throw new ServiceError(409, "還在冷卻中，兩次股利之間要隔 2 天（約 12 遊戲日）");
     const cap = Math.floor(this.dividendPoolOf(this.sync(mallId)) * DIVIDEND_MAX_CASH_PCT);
@@ -2322,14 +2323,14 @@ export class MallService {
     }
     for (const g of groupLines) this.addGroupTreasury(g.groupId, g.gross);
     const mallName = this.mallNameOf(mallId);
-    for (const l of split.lines) {
-      this.repo.addCash(l.userId, l.net, this.ledger("dividend", `${mallName}（稅前 ${l.gross.toLocaleString()}，扣稅 ${l.tax.toLocaleString()}）`));
-      this.repo.recordPayout(mallId, l.userId, "dividend", l.net, this.now()); // 否認權
-    }
+    // 長期未上線（≥ 10 天）的股東：股利進託管、回來才能領（docs/group-inactive-holders.md）
+    const pay = payDividendLines(this.repo, `m:${mallId}`, mallName, split.lines, this.now(), (l) => `${mallName}（稅前 ${l.gross.toLocaleString()}，扣稅 ${l.tax.toLocaleString()}）`, (l) =>
+      this.repo.recordPayout(mallId, l.userId, "dividend", l.net, this.now()), // 否認權
+    );
     this.repo.setLastDividendAt(mallId, this.now());
     const name = this.repo.userById(userId)?.display_name ?? "管理者";
-    this.logActivity(mallId, name, `${name} 宣布發放股利 ${paidAll.toLocaleString()}（個人股東共扣所得稅 ${split.tax.toLocaleString()}${corpLines.length > 0 ? `；另有 ${corpLines.length} 家公司股東` : ""}）`);
-    return { view: this.holdings(mallId), paid: paidAll, tax: split.tax };
+    this.logActivity(mallId, name, `${name} 宣布發放股利 ${paidAll.toLocaleString()}（個人股東共扣所得稅 ${pay.tax.toLocaleString()}${pay.escrowCount > 0 ? `；${pay.escrowCount} 位長期未上線的股東股利 ${pay.escrowed.toLocaleString()} 進託管` : ""}${corpLines.length > 0 ? `；另有 ${corpLines.length} 家公司股東` : ""}）`);
+    return { view: this.holdings(mallId), paid: paidAll, tax: pay.tax };
   }
 
   // ── 注資換股：成員從個人錢包拿錢投入商場，照帳面價值每股的價格換股份
@@ -3093,7 +3094,13 @@ export class MallService {
   private announceAlerts(mallId: number, before: MallState, after: MallState): void {
     if (!this.notifier || this.repo.isSandbox(mallId)) return;
     const alerts = deriveAlerts(before, after);
-    if (alerts.length > 0) this.notifier.notifyAlerts(mallId, alerts);
+    if (alerts.length > 0) this.notifier.notifyAlerts(mallId, this.tagAlerts(mallId, alerts));
+  }
+
+  /** 推播標題冠上商場名（【商場名】…），多商場玩家一眼分辨是哪一家 */
+  private tagAlerts(mallId: number, alerts: NotifyAlert[]): NotifyAlert[] {
+    const name = this.mallNameOf(mallId);
+    return alerts.map((a) => ({ ...a, title: `【${name}】${a.title}` }));
   }
 
   /** 玩家開啟畫面：記下造訪；若是因為久未上線而暫停，現在恢復（不補算暫停期間） */
@@ -3256,7 +3263,7 @@ export class MallService {
   /** 推播給一個人（他要在通知設定開「核決申請」） */
   private notifyUser(mallId: number, userId: number, title: string, body: string): void {
     if (this.repo.isSandbox(mallId)) return;
-    this.notifier?.notifyAlerts(mallId, [{ cat: "approval", title, body, userId }]);
+    this.notifier?.notifyAlerts(mallId, this.tagAlerts(mallId, [{ cat: "approval", title, body, userId }]));
   }
 
   /** 我被限制時的授權等級（掌權者與沒被授權的人回 undefined＝畫面照常） */
