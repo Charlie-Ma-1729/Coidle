@@ -212,7 +212,7 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
             ③ 支付：商場自己的店算免費加盟（現在 {link} 間），不用開拓團隊就有基本支付額。
             ④ 取貨比例越高配送越便宜（宅配每單 ¥{TECH.shipCost}、取貨 ¥{TECH.pickCost}）。
           </p>
-          <p class="small dim">⑤ 館內網路：站前客流 +{(wifiTrafficOf(wifi, wifi > 0 ? (d.ana ?? 0) : 0) * 100).toFixed(1)}%（每個 +{(TECH.wifiTraffic * 100).toFixed(1)}%、最多 +{(TECH.wifiTrafficCap * 100).toFixed(1)}%，進階分析更好；和取貨櫃站合併後仍夾在 +4%）。⑥ 採購中心：商場工坊的研發費折扣（見上）。點數互通預留給階段 8.1，現在還沒啟用。</p>
+          <p class="small dim">⑤ 館內網路：站前客流 +{(wifiTrafficOf(wifi, wifi > 0 ? (d.ana ?? 0) : 0) * 100).toFixed(1)}%（每個 +{(TECH.wifiTraffic * 100).toFixed(1)}%、最多 +{(TECH.wifiTrafficCap * 100).toFixed(1)}%，進階分析更好；和取貨櫃站合併後仍夾在 +4%）。⑥ 採購中心：商場工坊的研發費折扣（見上）。點數互通已開放：和私鐵的交通卡互通，開關在「方案」卡。</p>
         </div>
       </Card>
     </>

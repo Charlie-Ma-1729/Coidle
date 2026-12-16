@@ -151,7 +151,7 @@ export interface TechDeep {
   /** 所在站對基地台的影響（server 每日寫入；沒有位置＝沒有這兩個欄位＝1）：訂閱戶上限倍率、維護費倍率 */
   towerSub?: number;
   towerUp?: number;
-  /** 預留給階段 8.1：集團點數互通（目前不啟用） */
+  /** 點數互通（與私鐵交通卡；見 docs/venture-transit-card.md）：開了、對方也開才成立 */
   interop?: 0 | 1;
   /** 點數互通的私鐵持卡比例（伺服器每日寫入；沒開或沒夥伴＝0） */
   railShare?: number;
