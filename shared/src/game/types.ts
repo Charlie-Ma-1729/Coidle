@@ -406,7 +406,11 @@ export interface DailyReport {
   /** price／refPrice／level／priceWalks 是平衡分析用的（舊日報沒有） */
   /** 大型設施當天的成績（舊日報沒有）。revenue＝自營營收，招商則是租金＋抽成 */
   facilities?: { kind: string; name: string; leased: boolean; revenue: number; cost: number; visitors: number; turned: number; personas?: Partial<Record<PersonaId, number>> }[];
-  shops: { id: string; name: string; category: CategoryId; revenue: number; units: number; stockouts: number; lost: number; level?: number; price?: number; refPrice?: number; priceWalks?: number; /** 出租店：房東當天收入（抽成＋日租）；revenue 仍是租戶營業額 */ leaseIncome?: number }[];
+  shops: { id: string; name: string; category: CategoryId; revenue: number; units: number; stockouts: number; lost: number; level?: number; price?: number; refPrice?: number; priceWalks?: number; /** 出租店：房東當天收入（抽成＋日租）；revenue 仍是租戶營業額 */ leaseIncome?: number; /** 各店損益（舊日報沒有）：賣出成本、薪資、淨損益、最主要的原因 */ cost?: number; wage?: number; net?: number; reason?: string }[];
+  /** 損益拆項（舊日報沒有）：每一筆收入與支出各來自哪裡，加總剛好等於上方的數字 */
+  pl?: ReportPl;
+  /** 為什麼今天賺／賠：由多到少的原因（舊日報沒有） */
+  why?: ReportWhy[];
   localRep: { start: number; end: number };
   touristHeat: { start: number; end: number };
   events: string[];
@@ -417,6 +421,43 @@ export interface DailyReport {
   weather?: WeatherSummary;
   /** 當天各客群的來客組數（集團本部彙整旗下商場用；舊日報沒有） */
   groupsByPersona?: Record<PersonaId, number>;
+}
+
+export interface ReportLine {
+  label: string;
+  amount: number;
+  /** 補充說明（一句話） */
+  hint?: string;
+}
+
+export interface ReportPl {
+  /** 營收來源：直營店、自營設施、其他 */
+  revenueParts: ReportLine[];
+  /** 租金與抽成來源 */
+  rentParts: ReportLine[];
+  /** 賣出商品的成本（估計） */
+  stockCost: number;
+  /** 進貨花的錢（變成庫存，不算當天虧損） */
+  stockBought: number;
+  /** 變動與一次性支出（扣掉進貨）的來源 */
+  otherParts: ReportLine[];
+  /** 固定成本來源 */
+  fixedParts: ReportLine[];
+  /** 其中打烊時段花掉的 */
+  fixedClosed: number;
+  /** 維修與罰款、利息、法務等來源 */
+  repairParts: ReportLine[];
+  /** 營運損益（進貨換成賣出成本）；profit 則是現金損益 */
+  operating: number;
+  /** 毛利率：（營收 − 賣出成本 − 服務耗材）÷ 營收；沒有營收就沒有 */
+  grossMargin?: number;
+  /** 損益兩平：固定成本＋維修要賣多少營收才打平（用今天的毛利率推算） */
+  breakEven?: number;
+}
+
+export interface ReportWhy {
+  tone: "good" | "bad" | "info";
+  text: string;
 }
 
 /** 日報記錄的天氣：整天的主要天氣、氣溫，以及各種天氣各幾小時 */

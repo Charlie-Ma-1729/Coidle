@@ -1,10 +1,102 @@
 import { useState } from "preact/hooks";
-import { CATEGORY_BY_ID, FACILITY_BY_KIND, PERSONAS, WEEKDAY_NAMES, dayOfTick, timeInfo } from "@coidle/shared";
+import { CATEGORY_BY_ID, FACILITY_BY_KIND, PERSONAS, WEEKDAY_NAMES, dayLedger, dayOfTick, timeInfo, type DailyReport, type ReportLine } from "@coidle/shared";
 import { Card, Chip, Empty, Meter } from "../components/ui";
 import { money, moneyShort, num, signed } from "../format";
 import { categoryIcon, PERSONA_ICONS } from "../icons";
 import { state } from "../store";
 import { WEATHER_EMOJI, reportWeatherText } from "../ui/weatherUi";
+
+const WHY_ICON = { good: "🟢", bad: "🔴", info: "🔹" } as const;
+
+function Parts({ title, total, parts, sign }: { title: string; total: number; parts: ReportLine[]; sign: "+" | "−" }) {
+  if (total === 0 && parts.length === 0) return null;
+  return (
+    <>
+      <div>
+        <span>
+          {sign} {title}
+        </span>
+        <b>{money(total)}</b>
+      </div>
+      {parts.length > 1 &&
+        parts.map((p) => (
+          <div class="sub" key={p.label}>
+            <span>{p.label}</span>
+            <b>{money(p.amount)}</b>
+          </div>
+        ))}
+    </>
+  );
+}
+
+/** 一天的損益拆項：收入從哪來、錢花去哪，加總等於當天利潤 */
+function PlCard({ r }: { r: DailyReport }) {
+  const pl = r.pl;
+  const lg = dayLedger({ revenue: r.revenue, rentIncome: r.rentIncome, purchases: r.purchases, fixed: r.fixed, repairs: r.repairs, stockBought: r.stockBought, stockCost: r.stockCost, fixedClosed: pl?.fixedClosed });
+  const invest = r.invest ?? 0;
+  const signedMoney = (n: number) => `${n > 0 ? "+" : ""}${money(n)}`;
+  const costs = pl ? [...pl.otherParts, ...pl.fixedParts, ...pl.repairParts].filter((x) => x.amount > 0) : [];
+  const costMax = Math.max(1, lg.stockCost, ...costs.map((x) => x.amount));
+  return (
+    <Card title="損益明細" right={<span class="small dim">錢從哪來、花去哪</span>}>
+      <div class="ledger">
+        <Parts title="營收" total={lg.revenue} parts={pl?.revenueParts ?? []} sign="+" />
+        {lg.rentIncome > 0 && <Parts title="租金與抽成" total={lg.rentIncome} parts={pl?.rentParts ?? []} sign="+" />}
+        <div>
+          <span>− 賣出商品的成本（賣掉的貨，不是進的貨）</span>
+          <b>{money(lg.stockCost)}</b>
+        </div>
+        {lg.otherCosts > 0 && <Parts title="其他變動支出" total={lg.otherCosts} parts={pl?.otherParts ?? []} sign="−" />}
+        <Parts title="固定成本" total={lg.fixed} parts={pl?.fixedParts ?? []} sign="−" />
+        {lg.fixedClosed > 0 && (
+          <div class="sub">
+            <span>其中打烊時段花的</span>
+            <b>{money(lg.fixedClosed)}</b>
+          </div>
+        )}
+        {lg.repairs !== 0 && <Parts title="維修、利息與罰款" total={lg.repairs} parts={pl?.repairParts ?? []} sign="−" />}
+        <div class="total">
+          <span>營運損益</span>
+          <b class={lg.operating >= 0 ? "pos" : "neg"}>{signedMoney(lg.operating)}</b>
+        </div>
+        {invest !== 0 && (
+          <div>
+            <span>＋ 投資損益（賣股與配息）</span>
+            <b>{signedMoney(invest)}</b>
+          </div>
+        )}
+        {lg.stockBought > 0 && (
+          <div class="sub">
+            <span>今天進貨（變成庫存，不算虧損）</span>
+            <b>{money(lg.stockBought)}</b>
+          </div>
+        )}
+        <div class="total">
+          <span>現金變化（資金實際增減）</span>
+          <b class={r.profit >= 0 ? "pos" : "neg"}>{signedMoney(r.profit)}</b>
+        </div>
+      </div>
+      {pl?.grossMargin !== undefined && (
+        <p class="small dim" style={{ marginTop: "8px" }}>
+          毛利率 {Math.round(pl.grossMargin * 100)}%{pl.breakEven !== undefined ? `・今天要賣到 ${money(pl.breakEven)} 才打平（實際 ${money(r.revenue)}）` : ""}
+        </p>
+      )}
+      {costs.length > 1 && (
+        <div class="stack" style={{ marginTop: "8px" }}>
+          <div class="small dim">支出排行</div>
+          {[{ label: "賣出商品成本", amount: lg.stockCost }, ...costs]
+            .filter((x) => x.amount > 0)
+            .sort((a, b) => b.amount - a.amount)
+            .slice(0, 6)
+            .map((x) => (
+              <Meter key={x.label} label={x.label} value={(x.amount / costMax) * 100} hint={moneyShort(x.amount)} tone="amber" />
+            ))}
+        </div>
+      )}
+      {!pl && <p class="small dim" style={{ marginTop: "8px" }}>這天的日報是舊格式，沒有記錄各項來源；之後的日報會附上完整拆項。</p>}
+    </Card>
+  );
+}
 
 export function Reports() {
   const s = state.value;
@@ -40,11 +132,11 @@ export function Reports() {
     return { ...sh, leaseIncome: Math.round(sh.revenue * cur.commission + cur.rent) };
   });
   const ranking = [
-    ...shops.map((sh) => ({ id: sh.id, icon: categoryIcon(sh.category), name: sh.name, kind: `${CATEGORY_BY_ID[sh.category]?.name ?? ""}${sh.leaseIncome === undefined ? "" : "・出租"}`, revenue: sh.leaseIncome ?? sh.revenue, extra: sh.leaseIncome === undefined ? "" : `租戶營業額 ${moneyShort(sh.revenue)}`, warn: sh.stockouts > 0 ? `缺${sh.stockouts}` : "" })),
+    ...shops.map((sh) => ({ id: sh.id, icon: categoryIcon(sh.category), name: sh.name, kind: `${CATEGORY_BY_ID[sh.category]?.name ?? ""}${sh.leaseIncome === undefined ? "" : "・出租"}`, revenue: sh.leaseIncome ?? sh.revenue, extra: sh.leaseIncome === undefined ? "" : `租戶營業額 ${moneyShort(sh.revenue)}`, warn: sh.stockouts > 0 ? `缺${sh.stockouts}` : "", net: sh.net, reason: sh.reason })),
     ...(r.facilities ?? []).map((f) => {
       const legacy = FACILITY_BY_KIND[f.kind]?.legacyCategory ?? "";
       const count = f.kind === "parking" ? "" : f.visitors > 0 ? `${num(f.visitors)}${f.kind === "conference" || f.kind === "event_space" ? (f.leased ? " 人次" : " 場") : " 人次"}` : "";
-      return { id: `fac:${f.kind}`, icon: categoryIcon(legacy), name: f.name, kind: f.leased ? "設施・招商" : "設施", revenue: f.revenue, extra: [count, f.cost > 0 ? `成本 ${moneyShort(f.cost)}` : ""].filter(Boolean).join("・"), warn: f.turned >= 20 ? "客滿" : "" };
+      return { id: `fac:${f.kind}`, icon: categoryIcon(legacy), name: f.name, kind: f.leased ? "設施・招商" : "設施", revenue: f.revenue, extra: [count, f.cost > 0 ? `成本 ${moneyShort(f.cost)}` : ""].filter(Boolean).join("・"), warn: f.turned >= 20 ? "客滿" : "", net: undefined as number | undefined, reason: undefined as string | undefined };
     }),
   ].sort((a, b) => b.revenue - a.revenue);
 
@@ -123,6 +215,20 @@ export function Reports() {
         </div>
       </Card>
 
+      {r.why && r.why.length > 0 && (
+        <Card title={r.profit >= 0 ? "為什麼今天賺錢" : "為什麼今天虧錢"} right={<span class="small dim">原因與建議</span>}>
+          <ul class="why-list" style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: "6px" }}>
+            {r.why.map((w, i) => (
+              <li key={i} class="small">
+                {WHY_ICON[w.tone]} {w.text}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <PlCard r={r} />
+
       {r.groupsByPersona && allGroups > 0 && (
         <Card title="當日客群比例" right={<span class="small dim">{r.facilities?.length ? "依接待組數・含設施" : "依接待組數"}</span>}>
           <div class="stack">
@@ -158,9 +264,11 @@ export function Reports() {
                 <span>
                   {x.icon} {x.name}
                   <span class="dim"> {x.kind}{x.extra ? `・${x.extra}` : ""}</span>
+                  {x.reason && <div class="dim" style={{ fontSize: "0.85em" }}>{x.reason}</div>}
                 </span>
                 <span>
                   <b>{moneyShort(x.revenue)}</b>
+                  {x.net !== undefined && <span class={x.net >= 0 ? "pos" : "neg"}> 淨{x.net >= 0 ? "賺" : "虧"} {moneyShort(Math.abs(x.net))}</span>}
                   {x.warn && <span class="neg"> {x.warn}</span>}
                 </span>
               </div>
