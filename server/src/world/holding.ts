@@ -1,6 +1,7 @@
 // 集團控股公司（docs/group-holding.md 第 1–4 節）：成立、加入、退出、股利、旗下商場的持股。
 // 規則在 shared/src/game/holding.ts。集團在商場裡是「一位股東」，持股記在 hgroup_malls（不在 holdings）。
 // 錢的去處：設立費（錢包預扣／商場現金）離開遊戲；注資、股利、回購都只在錢包 ↔ 集團庫之間移動。
+import { offlineOf, payDividendLines, sweepEscrow } from "./escrow";
 import {
   BUYBACK_DISCOUNT,
   BUYBACK_MAX_CASH_PCT,
@@ -150,7 +151,7 @@ export class HoldingService {
       cash: this.host.cash(g.id),
       value: this.host.cash(g.id) + malls.reduce((a, m) => a + m.value, 0),
       controllerId: ctrl,
-      holders: holders.map((h) => ({ userId: h.user_id, name: h.name, shares: h.shares, pct: sharePct(h.shares, g.total_shares), isController: h.user_id === ctrl })),
+      holders: holders.map((h) => ({ userId: h.user_id, name: h.name, shares: h.shares, pct: sharePct(h.shares, g.total_shares), isController: h.user_id === ctrl, ...offlineOf(this.repo, h.user_id, this.now()) })),
       malls,
       myShares: holders.find((h) => h.user_id === userId)?.shares ?? 0,
       dividendReadyAt: g.last_dividend_at > 0 && this.now() < g.last_dividend_at + DIVIDEND_COOLDOWN_MS ? g.last_dividend_at + DIVIDEND_COOLDOWN_MS : 0,
@@ -596,16 +597,24 @@ export class HoldingService {
     this.isController(groupId, userId);
     if (whole(amount, "金額") < DIVIDEND_MIN) fail(400, `股利一次至少 ${yen(DIVIDEND_MIN)}`);
     if (g.last_dividend_at > 0 && this.now() < g.last_dividend_at + DIVIDEND_COOLDOWN_MS) fail(409, "還在冷卻中，兩次股利之間要隔 2 天（真實時間）");
+    sweepEscrow(this.repo, `g:${groupId}`, this.now(), (b) => this.returnEscrow(groupId, b)); // 逾期未領的休眠股利退回集團庫
     const cap = Math.floor(this.host.cash(groupId) * DIVIDEND_MAX_CASH_PCT);
     if (amount > cap) fail(409, `一次最多發集團庫的 30%（目前 ${yen(cap)}）`);
     const split = splitDividend(amount, g.total_shares, this.db.holders(groupId).map((h) => ({ userId: h.user_id, shares: h.shares })));
     if (split.paid <= 0) fail(409, "金額太小，分不到任何一位股東");
+    let tax = 0;
     this.repo.tx(() => {
       this.host.addCash(groupId, -split.paid);
-      for (const l of split.lines) this.repo.addCash(l.userId, l.net, this.ledger("dividend", `集團「${g.name}」（稅前 ${l.gross.toLocaleString()}，扣稅 ${l.tax.toLocaleString()}）`));
+      // 長期未上線（≥ 10 天）的股東：股利進託管、回來才能領（docs/group-inactive-holders.md）
+      tax = payDividendLines(this.repo, `g:${groupId}`, `集團「${g.name}」`, split.lines, this.now(), (l) => `集團「${g.name}」（稅前 ${l.gross.toLocaleString()}，扣稅 ${l.tax.toLocaleString()}）`).tax;
       this.db.setLastDividend(groupId, this.now());
     });
-    return { paid: split.paid, tax: split.tax };
+    return { paid: split.paid, tax };
+  }
+
+  /** 逾期未領的託管股利退回集團庫（錢本來就是集團庫付出的） */
+  returnEscrow(groupId: number, gross: number): void {
+    if (gross > 0) this.host.addCash(groupId, gross);
   }
 
   // ───────── 授權 ─────────

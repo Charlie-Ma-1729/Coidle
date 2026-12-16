@@ -550,6 +550,15 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return service.respondCapital(rid, user.id, body(req).accept === true);
   });
 
+  // 長期未上線期間被託管的股利：回來按領取才進錢包（docs/group-inactive-holders.md）
+  app.get("/api/me/escrow", async (req) => {
+    const user = requireUser(req, repo, now());
+    return { entries: service.escrowOf(user.id) };
+  });
+  app.post("/api/me/escrow/claim", async (req) => {
+    const user = requireUser(req, repo, now());
+    return service.claimEscrow(user.id);
+  });
   app.get("/api/me/wealth", async (req) => {
     const user = requireUser(req, repo, now());
     return service.wealth(user.id);

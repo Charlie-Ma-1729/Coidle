@@ -965,6 +965,19 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_mall_flows ON mall_flows(mall_id, id);
   `,
+  `
+  -- 長期未上線股東的股利託管（docs/group-inactive-holders.md）：領取時才扣稅；逾期整筆回原公司
+  CREATE TABLE dividend_escrow (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scope TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    gross INTEGER NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_escrow_user ON dividend_escrow(user_id);
+  CREATE INDEX idx_escrow_scope ON dividend_escrow(scope);
+  `,
 ];
 
 export function openDb(path: string): Db {

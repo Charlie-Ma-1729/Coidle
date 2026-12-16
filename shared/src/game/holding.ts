@@ -51,6 +51,8 @@ export interface HoldingHolderView {
   shares: number;
   pct: number;
   isController: boolean;
+  /** 距上次上線幾天（≥ 7 才帶；畫面標示「N 天未上線」，≥ 10 天股利進託管） */
+  daysOffline?: number;
 }
 
 export interface HoldingMallView {

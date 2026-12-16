@@ -1,4 +1,4 @@
-import { EQUITY_TEXT, MARKET_TEXT, ymdOfDay, type PersonalEquityView, type WealthPoint, type WealthView } from "@coidle/shared";
+import { EQUITY_TEXT, MARKET_TEXT, ymdOfDay, type EscrowEntry, type PersonalEquityView, type WealthPoint, type WealthView } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api";
 import { moneyShort } from "../../format";
@@ -54,6 +54,19 @@ export function Overview(props: { wealth: WealthView | null; equity: PersonalEqu
       alive = false;
     };
   }, [w?.totalValue]);
+  const [escrow, setEscrow] = useState<EscrowEntry[]>([]);
+  const [claimMsg, setClaimMsg] = useState("");
+  useEffect(() => {
+    api.escrow().then((r) => setEscrow(r.entries)).catch(() => undefined);
+  }, [w?.totalValue]);
+  const claim = () =>
+    api
+      .claimEscrow()
+      .then((r) => {
+        setClaimMsg(`已領取 ${r.count} 筆，稅後入帳 ${r.net.toLocaleString()}（扣稅 ${r.tax.toLocaleString()}）`);
+        setEscrow([]);
+      })
+      .catch((e) => setClaimMsg(String(e?.message ?? e)));
   if (!w) return <p class="st-hint">讀取中…</p>;
   // 商場估值已含法人持股的市價；這裡把它拆出來單獨顯示，加總不變
   const stakes = Math.max(0, w.stakes.reduce((a, s) => a + s.value, 0) - w.corporate);
@@ -101,6 +114,29 @@ export function Overview(props: { wealth: WealthView | null; equity: PersonalEqu
         ))}
         <p class="st-hint">商場持股只算商場帳上現金乘以持股比例，店面與設備還不計價；股票用現在的股價算。</p>
       </div>
+
+      {(escrow.length > 0 || claimMsg) && (
+        <div class="st-sec">
+          <h4>託管中的股利</h4>
+          {escrow.length > 0 && (
+            <>
+              <p class="st-hint">你有一段時間沒上線，這些股利先替你保管；按「領取」才進錢包（領取時才扣 20% 所得稅），超過 180 天沒領會退回公司。</p>
+              <div class="st-list">
+                {escrow.map((e) => (
+                  <div class="st-li" key={e.id}>
+                    <span class="grow">{e.name}</span>
+                    <b>{moneyShort(e.gross)}</b>
+                  </div>
+                ))}
+              </div>
+              <button class="st-btn" onClick={claim}>
+                全部領取（{moneyShort(escrow.reduce((a, e) => a + e.gross, 0))} 稅前）
+              </button>
+            </>
+          )}
+          {claimMsg && <p class="st-hint">{claimMsg}</p>}
+        </div>
+      )}
 
       <div class="st-sec">
         <h4>資產走勢</h4>

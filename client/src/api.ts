@@ -1,4 +1,5 @@
 import type {
+  EscrowEntry,
   MediaView,
   BrandEntryView,
   BrandTarget,
@@ -303,6 +304,8 @@ export const api = {
   marketNews: (limit = 40) => request<{ items: MarketNewsItem[] }>("GET", `/api/market/news?limit=${limit}`),
   orderStock: (key: string, side: "buy" | "sell", shares: number) => request<MarketOrderView>("POST", `/api/market/${encodeURIComponent(key)}/order`, { side, shares }),
   cancelOrder: (id: number) => request<MarketOrderView>("POST", `/api/market/orders/${id}/cancel`),
+  escrow: () => request<{ entries: EscrowEntry[] }>("GET", "/api/me/escrow"),
+  claimEscrow: () => request<{ net: number; tax: number; count: number }>("POST", "/api/me/escrow/claim"),
   wealthHistory: () => request<{ points: WealthPoint[] }>("GET", "/api/me/wealth/history"),
   corporate: () => request<CorporateView>("GET", "/api/me/corporate"),
   corporateTrade: (mallId: number, key: string, side: "buy" | "sell", shares: number) => request<TradeResult>("POST", `/api/malls/${mallId}/portfolio/${encodeURIComponent(key)}/${side}`, { shares }),

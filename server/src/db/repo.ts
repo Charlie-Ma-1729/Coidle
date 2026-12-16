@@ -1073,6 +1073,23 @@ export class Repo {
     return rows.map((r) => ({ id: r.id, kind: r.kind, amount: r.amount, balanceAfter: r.balance_after, note: r.note, at: r.at }));
   }
 
+  // ── 長期未上線股東（docs/group-inactive-holders.md）
+  lastSeenOf(userId: number): number {
+    return (this.db.prepare("SELECT last_seen_at AS t FROM users WHERE id = ?").get(userId) as { t: number } | undefined)?.t ?? 0;
+  }
+  addEscrow(scope: string, userId: number, gross: number, name: string, at: number): void {
+    if (gross > 0) this.db.prepare("INSERT INTO dividend_escrow (scope, user_id, gross, name, created_at) VALUES (?, ?, ?, ?, ?)").run(scope, userId, gross, name, at);
+  }
+  escrowOfUser(userId: number): { id: number; scope: string; name: string; gross: number; createdAt: number }[] {
+    return (this.db.prepare("SELECT id, scope, name, gross, created_at FROM dividend_escrow WHERE user_id = ? ORDER BY id").all(userId) as unknown as { id: number; scope: string; name: string; gross: number; created_at: number }[]).map((r) => ({ id: r.id, scope: r.scope, name: r.name, gross: r.gross, createdAt: r.created_at }));
+  }
+  escrowOfScope(scope: string): { id: number; userId: number; gross: number; createdAt: number }[] {
+    return (this.db.prepare("SELECT id, user_id, gross, created_at FROM dividend_escrow WHERE scope = ? ORDER BY id").all(scope) as unknown as { id: number; user_id: number; gross: number; created_at: number }[]).map((r) => ({ id: r.id, userId: r.user_id, gross: r.gross, createdAt: r.created_at }));
+  }
+  deleteEscrow(id: number): void {
+    this.db.prepare("DELETE FROM dividend_escrow WHERE id = ?").run(id);
+  }
+
   // ── 破產（docs/bankruptcy.md）
   recordPayout(mallId: number, userId: number, kind: "dividend" | "buyback", amount: number, at: number): void {
     if (amount > 0) this.db.prepare("INSERT INTO mall_payouts (mall_id, user_id, kind, amount, at) VALUES (?, ?, ?, ?, ?)").run(mallId, userId, kind, amount, at);

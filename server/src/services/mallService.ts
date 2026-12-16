@@ -189,6 +189,7 @@ import { applyMail } from "../sim/mail";
 import { tracked } from "../sim/flow";
 import { deriveAlerts } from "../sim/alerts";
 import { WorldService } from "../world/world";
+import { claimEscrow, escrowViews, offlineOf, payDividendLines, sweepEscrow } from "../world/escrow";
 import { AllianceService } from "../world/alliances";
 import { TradeService } from "../world/trade";
 import { CompeteService } from "../world/compete";
@@ -2012,7 +2013,7 @@ export class MallService {
     return {
       total,
       relatedAt: Math.ceil(total * RELATED_STAKE_PCT),
-      holders: holders.map((h) => ({ ...h, pct: sharePct(h.shares, total), isController: isControlling(h.shares, total) })),
+      holders: holders.map((h) => ({ ...h, pct: sharePct(h.shares, total), isController: isControlling(h.shares, total), ...offlineOf(this.repo, h.userId, this.now()) })),
       people: [...people.values()],
       treasury: this.repo.treasuryOf(mallId),
       ...(this.repo.mallHoldersOf(`m:${mallId}`).length > 0 ? { corporate: this.repo.mallHoldersOf(`m:${mallId}`).map((c) => ({ mallId: c.mallId, mallName: this.mallNameOf(c.mallId), shares: c.shares, pct: sharePct(c.shares, total) })) } : {}),
@@ -2331,6 +2332,28 @@ export class MallService {
     const name = this.repo.userById(userId)?.display_name ?? "管理者";
     this.logActivity(mallId, name, `${name} 宣布發放股利 ${paidAll.toLocaleString()}（個人股東共扣所得稅 ${pay.tax.toLocaleString()}${pay.escrowCount > 0 ? `；${pay.escrowCount} 位長期未上線的股東股利 ${pay.escrowed.toLocaleString()} 進託管` : ""}${corpLines.length > 0 ? `；另有 ${corpLines.length} 家公司股東` : ""}）`);
     return { view: this.holdings(mallId), paid: paidAll, tax: pay.tax };
+  }
+
+  // ── 長期未上線股東的股利託管（docs/group-inactive-holders.md）
+  escrowOf(userId: number) {
+    this.sweepEscrowFor(userId);
+    return escrowViews(this.repo, userId);
+  }
+
+  /** 逾期（180 天）的託管整筆退回原商場／集團（領取與查看前先做，所以逾期的一定領不到） */
+  private sweepEscrowFor(userId: number): void {
+    for (const scope of new Set(this.repo.escrowOfUser(userId).map((e) => e.scope))) {
+      const id = Number(scope.slice(2));
+      if (scope.startsWith("m:")) sweepEscrow(this.repo, scope, this.now(), (g) => this.mutate(id, (s) => { s.funds += g; }));
+      else if (scope.startsWith("g:")) sweepEscrow(this.repo, scope, this.now(), (g) => this.holding.returnEscrow(id, g));
+    }
+  }
+
+  claimEscrow(userId: number): { net: number; tax: number; count: number } {
+    this.sweepEscrowFor(userId);
+    return claimEscrow(this.repo, userId, this.now(), (scope, net) => {
+      if (scope.startsWith("m:")) this.repo.recordPayout(Number(scope.slice(2)), userId, "dividend", net, this.now()); // 否認權
+    });
   }
 
   // ── 注資換股：成員從個人錢包拿錢投入商場，照帳面價值每股的價格換股份

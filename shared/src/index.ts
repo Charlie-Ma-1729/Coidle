@@ -10,6 +10,7 @@ export * from "./game/hours";
 export * from "./game/calendar";
 export * from "./game/concept";
 export * from "./game/equity";
+export * from "./game/dormancy";
 export * from "./game/holding";
 export * from "./game/valuation";
 export * from "./game/ma";

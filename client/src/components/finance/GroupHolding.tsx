@@ -251,6 +251,7 @@ function GroupCard(props: { group: HoldingView; meId: number; stakes: Stakes; ac
             <span class="grow">
               {h.name}
               {h.isController ? "（掌權）" : ""}
+              {h.daysOffline !== undefined ? `（${h.daysOffline} 天未上線）` : ""}
             </span>
             <span>{h.pct}%</span>
             {boss && !h.isController && (
