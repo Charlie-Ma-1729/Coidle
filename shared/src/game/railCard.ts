@@ -29,7 +29,7 @@ export const CARD_TRANSIT = {
    *    金融把「當天兌換點數」的 redeemShare 結算給私鐵（金融記成本、私鐵下次結算記營收；集團總現金不變）；
    *  - 科技：支付額 ×(1+pay×持卡比例)。
    */
-  interop: { liftFinance: 0.03, liftTech: 0.02, recruit: 0.15, spend: 0.1, pay: 0.08, redeemShare: 0.05 },
+  interop: { liftFinance: 0.01, liftTech: 0.005, recruit: 0.15, spend: 0.1, pay: 0.08, redeemShare: 0.05 },
 } as const;
 
 export type CardTransitTier = 0 | 1 | 2;

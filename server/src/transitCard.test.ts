@@ -242,6 +242,16 @@ describe("交通卡：點數互通", () => {
     }
   });
 
+  it("一邊中途撤退（關掉開關）：之後不再結算，已結算的款項不追回", () => {
+    let s = pair(true, true);
+    s = advanceTo(s, s.tick + 2 * TICKS_PER_DAY);
+    const before = fin(s).railPaidTotal ?? 0;
+    expect(before).toBeGreaterThan(0);
+    s = apply(s, { type: "ventureAct", kind: "finance", action: "setInterop", args: { on: false } });
+    s = advanceTo(s, s.tick + 3 * TICKS_PER_DAY);
+    expect(fin(s).railPaidTotal ?? 0).toBe(before);
+  });
+
   it("互通的好處：金融卡友招募與刷卡額變多、私鐵需求提升加成；沒有夥伴時私鐵沒有加成", () => {
     const mk = (railShare: number, interop: 0 | 1) => ({
       assets: { center: 2 },
