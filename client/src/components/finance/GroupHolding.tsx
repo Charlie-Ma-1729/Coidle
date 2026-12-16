@@ -4,6 +4,7 @@ import { request } from "../../api";
 import { moneyShort } from "../../format";
 import { errMsg, groupPage, leaveMall, openMall, toast } from "../../store";
 import { Btn, Empty, Field } from "../ui";
+import { askText } from "../ConfirmHost";
 
 /** 集團控股公司（docs/group-holding.md 第 1–4 節）：成立申請、股東、旗下商場、集團庫。總開關關閉時整個分頁不出現 */
 
@@ -254,6 +255,18 @@ function GroupCard(props: { group: HoldingView; meId: number; stakes: Stakes; ac
               {h.daysOffline !== undefined ? `（${h.daysOffline} 天未上線）` : ""}
             </span>
             <span>{h.pct}%</span>
+            {(h.daysOffline ?? 0) >= 10 && h.userId !== meId && g.holders.some((x) => x.userId === meId) && (
+              <Btn
+                small
+                onClick={async () => {
+                  const t = await askText(`承接 ${h.name} 的股份：要承接幾股？（每天最多他持股的 10%，價格照集團估值）`, "");
+                  const n = Math.floor(Number(t ?? ""));
+                  if (t && n >= 1) await act(url("takeover"), { sellerId: h.userId, shares: n });
+                }}
+              >
+                承接
+              </Btn>
+            )}
             {boss && !h.isController && (
               <>
                 {(["view", "operate", "decide"] as PermLevel[]).map((lv) => (

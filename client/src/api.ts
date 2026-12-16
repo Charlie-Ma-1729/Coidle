@@ -304,6 +304,8 @@ export const api = {
   marketNews: (limit = 40) => request<{ items: MarketNewsItem[] }>("GET", `/api/market/news?limit=${limit}`),
   orderStock: (key: string, side: "buy" | "sell", shares: number) => request<MarketOrderView>("POST", `/api/market/${encodeURIComponent(key)}/order`, { side, shares }),
   cancelOrder: (id: number) => request<MarketOrderView>("POST", `/api/market/orders/${id}/cancel`),
+  takeoverInfo: (id: number, sellerId: number) => request<{ dormant: boolean; room: number; price: number; perShare: number }>("GET", `/api/malls/${id}/takeover/${sellerId}`),
+  takeOver: (id: number, sellerId: number, shares: number) => request<{ mallId: number; paid: number }>("POST", `/api/malls/${id}/takeover`, { sellerId, shares }),
   escrow: () => request<{ entries: EscrowEntry[] }>("GET", "/api/me/escrow"),
   claimEscrow: () => request<{ net: number; tax: number; count: number }>("POST", "/api/me/escrow/claim"),
   wealthHistory: () => request<{ points: WealthPoint[] }>("GET", "/api/me/wealth/history"),

@@ -69,6 +69,11 @@ import {
   dayOfTick,
   CONTROLLER_TITLE,
   DIVIDEND_COOLDOWN_MS,
+  DORMANT_DAYS,
+  DORMANT_WARN_DAYS,
+  TAKEOVER,
+  dormancyOf,
+  takeoverRoom,
   DIVIDEND_MAX_CASH_PCT,
   DIVIDEND_MIN,
   FOUNDING_COST,
@@ -828,7 +833,7 @@ export class MallService {
       hasGroup: (id) => !!this.sync(id).group,
       outstanding: (id) => this.outstanding(id),
       votingShares: (id, uid) => this.votingShares(id, uid),
-      controllerOf: (id) => this.controllerOf(id),
+      controllerOf: (id) => this.activeControllerOf(id),
       isMember: (id, uid) => !!this.repo.member(id, uid),
       userName: (uid) => this.repo.userById(uid)?.display_name ?? "股東",
       equityBlocker: (uid) => this.equityBlockerOf(uid),
@@ -1568,7 +1573,19 @@ export class MallService {
     // 持股過半的集團：它的掌權者就是這座商場的管事者（docs/group-holding.md 第 4 節）
     const gid = this.holding.controllingGroupOfMall(mallId);
     if (gid !== null) return this.holding.controllerOf(gid);
-    return authorityMember(this.repo.members(mallId))?.userId ?? null; // 實際控制人 → 股東會選任的管事者（必須還是現任成員）→ 創辦人
+    // 實際控制人長期未上線（≥ 10 天）時視同不在：股東會選任者（沒有就創辦人）先管事；他一上線就自動恢復（docs/group-inactive-holders.md 第二期 B）
+    const ms = this.repo.members(mallId).map((m) => (m.isController && this.isDormant(m.userId) ? { ...m, isController: false } : m));
+    return authorityMember(ms)?.userId ?? null; // 實際控制人 → 股東會選任的管事者（必須還是現任成員）→ 創辦人
+  }
+
+  private isDormant(userId: number): boolean {
+    return dormancyOf(this.repo.lastSeenOf(userId), this.now()) === "dormant";
+  }
+
+  /** 實際控制人，但長期未上線的當作沒有（股東會「選任管事者」可以提案與執行） */
+  private activeControllerOf(mallId: number): number | null {
+    const c = this.controllerOf(mallId);
+    return c !== null && this.isDormant(c) ? null : c;
   }
 
   /** 要有權限才能做：有實際控制人就是他，沒有就是股東會選任的管事者，再沒有就是創辦人 */
@@ -1599,7 +1616,7 @@ export class MallService {
 
   /** 股東會通過「選任管事者」：只在沒人持股過半時有意義；之後有人持股過半，他自然優先（authorityOf 先看實際控制人） */
   private appointExec(mallId: number, userId: number): void {
-    if (this.controllerOf(mallId) !== null) throw new ServiceError(409, "已經有人持股過半，不需要選任");
+    if (this.activeControllerOf(mallId) !== null) throw new ServiceError(409, "已經有人持股過半，不需要選任");
     if (!this.repo.member(mallId, userId)) throw new ServiceError(409, "被選任的人已經不是現任成員");
     this.repo.setExec(mallId, userId, this.now());
     const name = this.repo.userById(userId)?.display_name ?? "成員";
@@ -2334,6 +2351,20 @@ export class MallService {
     return { view: this.holdings(mallId), paid: paidAll, tax: pay.tax };
   }
 
+  private readonly reminded = new Set<string>();
+  /** 7 天沒上線的股東：對每座持股的商場送一次提醒（要玩家自己開「你有一陣子沒上線了」這一類推播；同一次離線只提醒一次） */
+  private remindDormant(): void {
+    const now = this.now();
+    const DAY = 86_400_000;
+    for (const r of this.repo.holdersLastSeenBetween(now - DORMANT_DAYS * DAY, now - DORMANT_WARN_DAYS * DAY)) {
+      const key = `${r.userId}:${r.lastSeen}`;
+      if (this.reminded.has(`${key}:${r.mallId}`)) continue;
+      this.reminded.add(`${key}:${r.mallId}`);
+      this.notifier?.notifyAlerts(r.mallId, this.tagAlerts(r.mallId, [{ cat: "dormancy", userId: r.userId, title: "💤 你有 7 天沒上線了", body: `再 ${DORMANT_DAYS - DORMANT_WARN_DAYS} 天沒上線，你的股利會先由系統保管，股份也可能被活躍的股東承接。` }]));
+    }
+    if (this.reminded.size > 5000) this.reminded.clear();
+  }
+
   // ── 長期未上線股東的股利託管（docs/group-inactive-holders.md）
   escrowOf(userId: number) {
     this.sweepEscrowFor(userId);
@@ -2354,6 +2385,59 @@ export class MallService {
     return claimEscrow(this.repo, userId, this.now(), (scope, net) => {
       if (scope.startsWith("m:")) this.repo.recordPayout(Number(scope.slice(2)), userId, "dividend", net, this.now()); // 否認權
     });
+  }
+
+  // ── 休眠股優先承接（docs/group-inactive-holders.md 第二期 E）
+  /** 這位休眠股東的持股現在還能被承接多少股 */
+  takeoverInfo(mallId: number, sellerId: number, buyerId: number): { dormant: boolean; room: number; price: number; perShare: number } {
+    const total = this.outstanding(mallId);
+    const seen = this.repo.lastSeenOf(sellerId);
+    const scope = `m:${mallId}`;
+    const hold = this.repo.sharesOf(mallId, sellerId);
+    const r = takeoverRoom(hold, this.repo.takenSince(scope, sellerId, seen), this.repo.takenSince(scope, sellerId, Math.max(seen, this.now() - 86_400_000), buyerId), total);
+    const perShare = stakeValue(1, this.valueOf(mallId), total);
+    return { dormant: this.isDormant(sellerId), room: r.room, price: perShare, perShare };
+  }
+
+  takeOverDormant(mallId: number, buyerId: number, sellerId: number, shares: number): { mallId: number; paid: number } {
+    this.assertNotHqEquity(mallId);
+    this.assertEquityMall(mallId);
+    this.assertEquityOpen(mallId);
+    MallService.wholeShares(shares);
+    if (buyerId === sellerId) throw new ServiceError(400, "不能承接自己的股份");
+    if (!this.isDormant(sellerId)) throw new ServiceError(409, `對方不是長期未上線的股東（要連續 ${DORMANT_DAYS} 天以上沒上線）`);
+    const buyer = this.repo.member(mallId, buyerId);
+    if (!buyer) throw new ServiceError(403, "只有這座商場的成員可以承接");
+    const mine = this.repo.members(mallId).find((m) => m.userId === buyerId);
+    if (!mine || this.now() - (mine.lastActiveAt ?? 0) > TAKEOVER.buyerOpsDays * 86_400_000) throw new ServiceError(403, `承接者要近 ${TAKEOVER.buyerOpsDays} 天內在這座商場下過營運指令`);
+    this.assertEquityEligible(buyerId, "你");
+    this.assertSharesFree(mallId, sellerId, shares);
+    const info = this.takeoverInfo(mallId, sellerId, buyerId);
+    if (info.room <= 0) throw new ServiceError(409, "這位股東的持股目前沒有可承接的額度（持股要 ≥ 5%；每天最多 10%、整段休眠期最多 50%）");
+    if (shares > info.room) throw new ServiceError(409, `一次最多只能承接 ${info.room.toLocaleString()} 股`);
+    const total = this.outstanding(mallId);
+    const price = stakeValue(shares, this.valueOf(mallId), total);
+    if (this.repo.walletOf(buyerId) < price) throw new ServiceError(402, `你的錢包只有 ${this.repo.walletOf(buyerId).toLocaleString()}，不夠付 ${price.toLocaleString()}`);
+    const before = this.controllerOf(mallId);
+    const mallName = this.mallNameOf(mallId);
+    // 已上市商場：賣方的證券所得稅照一般成交算（沒上市不課）
+    const issuePx = this.repo.lastIpoPrice(mallId);
+    let saleTax = 0;
+    if (issuePx !== null) {
+      const gain = bookSaleTax(price, 0, basisFor(this.repo.basisOf(mallId, sellerId), this.repo.sharesOf(mallId, sellerId), shares, issuePx)).gain;
+      saleTax = this.repo.settleInvTax(sellerId, gameYearAt(this.now(), this.serverClock), gain);
+      this.repo.basisReduce(mallId, sellerId, shares);
+      this.repo.basisAdd(mallId, buyerId, shares, price, this.now());
+    }
+    this.repo.addCash(buyerId, -price, this.ledger("share_buy", `${mallName} ${shares.toLocaleString()} 股（承接長期未上線股東）`));
+    this.repo.addEscrow(`m:${mallId}`, sellerId, Math.max(0, price - saleTax), `${mallName} ${shares.toLocaleString()} 股被承接的價款`, this.now(), "sale");
+    this.moveShares(mallId, sellerId, buyerId, shares, total);
+    this.repo.addTakeover(`m:${mallId}`, sellerId, buyerId, shares, price, this.now());
+    const seller = this.repo.userById(sellerId)?.display_name ?? "股東";
+    const name = this.repo.userById(buyerId)?.display_name ?? "股東";
+    this.logActivity(mallId, name, `${name} 承接長期未上線的 ${seller} 的 ${shares.toLocaleString()} 股（${sharePct(shares, total)}%），價款 ${price.toLocaleString()} 進對方的託管（回來才能領）`);
+    this.noteControl(mallId, before);
+    return { mallId, paid: price };
   }
 
   // ── 注資換股：成員從個人錢包拿錢投入商場，照帳面價值每股的價格換股份
@@ -3623,6 +3707,7 @@ export class MallService {
       this.settleGroupCards();
       this.book.tick();
       this.resolutions.tick();
+      this.remindDormant();
       this.reit.tick();
       this.bankruptcy.tick();
       this.tob.tick();

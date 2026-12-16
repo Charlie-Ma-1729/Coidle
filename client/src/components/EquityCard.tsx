@@ -4,7 +4,7 @@ import { api } from "../api";
 import { Btn, Card, Chip, Empty } from "./ui";
 import { moneyShort } from "../format";
 import { errMsg, mallId, mallInfo, openPersonal, toast, user } from "../store";
-import { confirmThen } from "./ConfirmHost";
+import { askText, confirmThen } from "./ConfirmHost";
 import { ReitIssuerBlock } from "./ReitPanels";
 
 const whole = (v: string) => Math.floor(Number(v));
@@ -54,6 +54,19 @@ export function EquityCard() {
       setBusy(false);
     }
   };
+  // 承接長期未上線（≥ 10 天）股東的股份：價款照估值，進對方託管（docs/group-inactive-holders.md）
+  const takeOver = async (sellerId: number, name: string) => {
+    try {
+      const i = await api.takeoverInfo(id, sellerId);
+      if (i.room <= 0) return toast("這位股東目前沒有可承接的額度（持股要 ≥ 5%；每天最多 10%、整段休眠期最多 50%）", "error");
+      const t = await askText(`承接 ${name} 的股份（最多 ${i.room.toLocaleString()} 股，每股約 ${moneyShort(i.perShare)}）。要承接幾股？`, String(i.room));
+      const n = whole(t ?? "");
+      if (!t || !(n >= 1)) return;
+      await run(() => api.takeOver(id, sellerId, n), `已承接 ${n.toLocaleString()} 股`);
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+  };
   const capNum = whole(capital);
   const capEst = view && capNum >= 1 ? sharesForCapital(capNum, view.equityValue ?? view.mallCash, view.total) : null;
   const divMax = view?.dividendMax ?? 0;
@@ -76,6 +89,11 @@ export function EquityCard() {
                     {m?.isOwner && <Chip tone="amber">創辦人</Chip>} {!h.isMember && <Chip tone="dim">已離開</Chip>} {h.daysOffline !== undefined && <Chip tone={h.daysOffline >= 10 ? "red" : "amber"}>{h.daysOffline} 天未上線</Chip>} {h.shares >= view.relatedAt && <Chip tone="amber">≥20%</Chip>}
                   </div>
                   <div class="small">
+                    {(h.daysOffline ?? 0) >= 10 && h.userId !== me.id && !!myMember && (
+                      <Btn small disabled={busy} onClick={() => void takeOver(h.userId, h.displayName)}>
+                        承接
+                      </Btn>
+                    )}{" "}
                     <b>{h.pct}%</b> <span class="dim">（{h.shares.toLocaleString()} 股）</span>
                   </div>
                 </div>

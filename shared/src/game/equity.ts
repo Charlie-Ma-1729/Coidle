@@ -305,7 +305,7 @@ export const LEDGER_LABEL: Record<LedgerKind, string> = {
   reopen_pledge: "商場重開出資",
   reopen_refund: "重開出資退回",
   bankrupt_payout: "破產配當",
-  escrow_claim: "領取託管股利（稅後）",
+  escrow_claim: "領取託管款項（稅後）",
 };
 
 /** 錢包的一筆流水（正＝進、負＝出） */

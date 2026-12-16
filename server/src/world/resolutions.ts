@@ -1,7 +1,7 @@
 // 股東會（階段 6.2）：持股 ≥ 5% 的股東可以提議案，所有個人股東照持股比例投票；規則在 shared/src/game/shareholder.ts。
 // 議案四種：集團改名、發放股利、選任管事者（沒人持股過半時）、解散集團（特別決議）。通過就由 host 執行。
 // 公司（商場）持有的股份不投票（只領股利與清算款）；庫藏股不算。表決權重＝結算當下每位投票人的持股（投完票再把股份轉走，權重跟著走，不會重複計）。
-import { RESOLUTION, RESOLUTION_KIND, canPropose, resolutionPayloadError, tally, type ResolutionKind, type ResolutionView, type ResolutionsView } from "@coidle/shared";
+import { dormancyOf, RESOLUTION, RESOLUTION_KIND, canPropose, resolutionPayloadError, tally, type ResolutionKind, type ResolutionView, type ResolutionsView } from "@coidle/shared";
 import type { Repo, ResolutionRow } from "../db/repo";
 import { ServiceError } from "../services/errors";
 
@@ -40,7 +40,9 @@ export class ResolutionService {
 
   /** 有投票權的股數：流通股 − 公司持有 */
   eligible(mallId: number): number {
-    return Math.max(1, this.host.outstanding(mallId) - this.repo.mallSharesTotal(`m:${mallId}`));
+    // 長期未上線（≥ 10 天）的個人股東這段期間不計入分母：他們沒辦法投票，不該讓活躍股東的議案永遠過不了（docs/group-inactive-holders.md 第二期 B）
+    const dormant = this.repo.holdingsOfMall(mallId).filter((h) => dormancyOf(this.repo.lastSeenOf(h.userId), this.now()) === "dormant").reduce((a, h) => a + h.shares, 0);
+    return Math.max(1, this.host.outstanding(mallId) - this.repo.mallSharesTotal(`m:${mallId}`) - dormant);
   }
 
   private counts(r: ResolutionRow): { yes: number; no: number } {

@@ -209,6 +209,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     else if (action === "contribute") service.holding.requestContribute(id, user.id, contribList(b.contributions));
     else if (action === "buyback") service.holding.buyback(id, user.id, Number(b.shares));
     else if (action === "dividend") service.holding.declareDividend(id, user.id, Number(b.amount));
+    else if (action === "takeover") service.holding.takeOverDormant(id, user.id, Number(b.sellerId), Number(b.shares));
     else if (action === "perm") service.holding.setPerm(id, user.id, Number(b.userId), (b.perm ?? null) as never);
     else throw new ServiceError(404, "沒有這個操作");
     return holdingOverview(user.id);
@@ -558,6 +559,18 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.post("/api/me/escrow/claim", async (req) => {
     const user = requireUser(req, repo, now());
     return service.claimEscrow(user.id);
+  });
+  // 承接長期未上線股東的股份（docs/group-inactive-holders.md 第二期 E）
+  app.get("/api/malls/:id/takeover/:sellerId", async (req) => {
+    const user = requireUser(req, repo, now());
+    const p = req.params as { id: string; sellerId: string };
+    return service.takeoverInfo(mallIdOf(p), Number(p.sellerId), user.id);
+  });
+  app.post("/api/malls/:id/takeover", async (req) => {
+    const user = requireUser(req, repo, now());
+    const b = body(req);
+    if (typeof b.sellerId !== "number" || typeof b.shares !== "number") throw new ServiceError(400, "參數無效");
+    return service.takeOverDormant(mallIdOf(req.params), user.id, b.sellerId, b.shares);
   });
   app.get("/api/me/wealth", async (req) => {
     const user = requireUser(req, repo, now());

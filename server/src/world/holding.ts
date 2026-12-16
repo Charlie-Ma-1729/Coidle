@@ -1,6 +1,7 @@
 // 集團控股公司（docs/group-holding.md 第 1–4 節）：成立、加入、退出、股利、旗下商場的持股。
 // 規則在 shared/src/game/holding.ts。集團在商場裡是「一位股東」，持股記在 hgroup_malls（不在 holdings）。
 // 錢的去處：設立費（錢包預扣／商場現金）離開遊戲；注資、股利、回購都只在錢包 ↔ 集團庫之間移動。
+import { DORMANT_DAYS, dormancyOf, proxyOf, takeoverRoom } from "@coidle/shared";
 import { offlineOf, payDividendLines, sweepEscrow } from "./escrow";
 import {
   BUYBACK_DISCOUNT,
@@ -119,6 +120,56 @@ export class HoldingService {
   }
   private isController(groupId: number, userId: number): void {
     if (this.controllerOf(groupId) !== userId) fail(403, "只有集團掌權者可以做這件事");
+  }
+  /** 掌權者長期未上線（≥ 10 天）時的代行者：只能做發股利與核准加入／出讓申請（docs/group-inactive-holders.md 第二期 B） */
+  proxyOf(groupId: number): number | null {
+    const g = this.db.group(groupId);
+    if (!g) return null;
+    const holders = this.db.holders(groupId).map((h) => ({ userId: h.user_id, shares: h.shares, lastSeenAt: this.repo.lastSeenOf(h.user_id) }));
+    return proxyOf(this.controllerOf(groupId), holders, g.total_shares, this.now());
+  }
+  private isControllerOrProxy(groupId: number, userId: number): void {
+    if (this.controllerOf(groupId) === userId || this.proxyOf(groupId) === userId) return;
+    fail(403, "只有集團掌權者（或掌權者長期未上線時的代行者）可以做這件事");
+  }
+
+  /** 承接長期未上線（≥ 10 天）的集團股東的股份；價格＝集團估值每股，價款進對方的託管（docs/group-inactive-holders.md 第二期 E） */
+  takeoverInfo(groupId: number, sellerId: number, buyerId: number): { dormant: boolean; room: number; perShare: number } {
+    const g = this.mustGroup(groupId);
+    const scope = `g:${groupId}`;
+    const seen = this.repo.lastSeenOf(sellerId);
+    const hold = this.db.holder(groupId, sellerId)?.shares ?? 0;
+    const room = takeoverRoom(hold, this.repo.takenSince(scope, sellerId, seen), this.repo.takenSince(scope, sellerId, Math.max(seen, this.now() - 86_400_000), buyerId), g.total_shares).room;
+    return { dormant: dormancyOf(seen, this.now()) === "dormant", room, perShare: this.valueOf(groupId) / g.total_shares };
+  }
+
+  takeOverDormant(groupId: number, buyerId: number, sellerId: number, shares: number): { paid: number } {
+    this.assertOn();
+    const g = this.mustGroup(groupId);
+    this.gate(buyerId);
+    whole(shares, "股數");
+    if (buyerId === sellerId) fail(400, "不能承接自己的股份");
+    const info = this.takeoverInfo(groupId, sellerId, buyerId);
+    if (!info.dormant) fail(409, `對方不是長期未上線的股東（要連續 ${DORMANT_DAYS} 天以上沒上線）`);
+    const me = this.db.holder(groupId, buyerId);
+    if (!me) fail(403, "只有集團股東可以承接");
+    if (dormancyOf(this.repo.lastSeenOf(buyerId), this.now()) !== "active") fail(403, "承接者自己也要近期上線");
+    if (info.room <= 0) fail(409, "這位股東的持股目前沒有可承接的額度（持股要 ≥ 5%；每天最多 10%、整段休眠期最多 50%）");
+    if (shares > info.room) fail(409, `一次最多只能承接 ${info.room.toLocaleString()} 股`);
+    const price = Math.floor((this.valueOf(groupId) * shares) / g.total_shares);
+    if (this.repo.walletOf(buyerId) < price) fail(402, "你的錢包不夠");
+    const have = me!.shares;
+    const sellerShares = this.db.holder(groupId, sellerId)?.shares ?? 0;
+    this.assertCap(groupId, buyerId, have + shares, g.total_shares);
+    this.repo.tx(() => {
+      this.repo.addCash(buyerId, -price, this.ledger("share_buy", `承接集團「${g.name}」${shares} 股（長期未上線股東）`));
+      this.repo.addEscrow(`g:${groupId}`, sellerId, price, `集團「${g.name}」${shares} 股被承接的價款`, this.now(), "sale");
+      this.db.setHolder(groupId, sellerId, sellerShares - shares);
+      this.db.setHolder(groupId, buyerId, have + shares, this.now());
+      this.repo.addTakeover(`g:${groupId}`, sellerId, buyerId, shares, price, this.now());
+    });
+    this.syncMembers(groupId);
+    return { paid: price };
   }
 
   /** 在這座商場持股過半的集團（總開關關閉＝沒有） */
@@ -437,9 +488,10 @@ export class HoldingService {
   requests(groupId: number, userId: number): { id: number; kind: HRequestRow["kind"]; userId: number; userName: string; data: unknown; expiresAt: number }[] {
     this.assertOn();
     const ctrl = this.controllerOf(groupId);
+    const mayDecide = ctrl === userId || this.proxyOf(groupId) === userId;
     return this.db
       .requests(groupId, this.now())
-      .filter((r) => ctrl === userId || r.user_id === userId || (r.kind === "sale" && (JSON.parse(r.data_json) as SaleData).to === userId))
+      .filter((r) => mayDecide || r.user_id === userId || (r.kind === "sale" && (JSON.parse(r.data_json) as SaleData).to === userId))
       .map((r) => ({ id: r.id, kind: r.kind, userId: r.user_id, userName: this.userName(r.user_id), data: JSON.parse(r.data_json) as unknown, expiresAt: r.expires_at }));
   }
 
@@ -492,7 +544,7 @@ export class HoldingService {
       this.db.deleteRequest(r.id);
       return;
     }
-    this.isController(r.group_id, userId);
+    this.isControllerOrProxy(r.group_id, userId);
     if (!accept) {
       this.db.deleteRequest(r.id);
       return;
@@ -594,7 +646,7 @@ export class HoldingService {
   declareDividend(groupId: number, userId: number, amount: number): { paid: number; tax: number } {
     this.assertOn();
     const g = this.mustGroup(groupId);
-    this.isController(groupId, userId);
+    this.isControllerOrProxy(groupId, userId);
     if (whole(amount, "金額") < DIVIDEND_MIN) fail(400, `股利一次至少 ${yen(DIVIDEND_MIN)}`);
     if (g.last_dividend_at > 0 && this.now() < g.last_dividend_at + DIVIDEND_COOLDOWN_MS) fail(409, "還在冷卻中，兩次股利之間要隔 2 天（真實時間）");
     sweepEscrow(this.repo, `g:${groupId}`, this.now(), (b) => this.returnEscrow(groupId, b)); // 逾期未領的休眠股利退回集團庫

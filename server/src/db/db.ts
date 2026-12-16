@@ -973,8 +973,20 @@ export const MIGRATIONS: string[] = [
     user_id INTEGER NOT NULL,
     gross INTEGER NOT NULL,
     name TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'dividend',
     created_at INTEGER NOT NULL
   );
+  -- 休眠股優先承接的成交紀錄（上限看「賣方最後一次上線之後」累計）
+  CREATE TABLE dormant_takeovers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scope TEXT NOT NULL,
+    seller_id INTEGER NOT NULL,
+    buyer_id INTEGER NOT NULL,
+    shares INTEGER NOT NULL,
+    price INTEGER NOT NULL,
+    at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_takeover_seller ON dormant_takeovers(scope, seller_id);
   CREATE INDEX idx_escrow_user ON dividend_escrow(user_id);
   CREATE INDEX idx_escrow_scope ON dividend_escrow(scope);
   `,

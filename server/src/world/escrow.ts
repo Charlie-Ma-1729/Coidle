@@ -59,7 +59,7 @@ export function sweepEscrow(repo: Repo, scope: string, now: number, giveBack: (g
 }
 
 export function escrowViews(repo: Repo, userId: number): EscrowEntry[] {
-  return repo.escrowOfUser(userId).map((e) => ({ ...e, expiresAt: e.createdAt + ESCROW_EXPIRE_DAYS * DAY_MS }));
+  return repo.escrowOfUser(userId).map((e) => ({ ...e, expiresAt: e.kind === "sale" ? 0 : e.createdAt + ESCROW_EXPIRE_DAYS * DAY_MS }));
 }
 
 /** 領取全部未逾期的託管；逾期的先由 sweep 退回（呼叫端處理）。回傳稅後入帳與稅 */
@@ -68,8 +68,8 @@ export function claimEscrow(repo: Repo, userId: number, now: number, onClaim?: (
   let tax = 0;
   let count = 0;
   for (const e of repo.escrowOfUser(userId)) {
-    if (escrowExpired(e.createdAt, now)) continue;
-    const t = Math.round(e.gross * DIVIDEND_TAX_RATE);
+    if (e.kind === "dividend" && escrowExpired(e.createdAt, now)) continue;
+    const t = e.kind === "sale" ? 0 : Math.round(e.gross * DIVIDEND_TAX_RATE); // 承接價款在成交時已處理稅，領取不再扣
     const n = e.gross - t;
     repo.addCash(userId, n, { kind: "escrow_claim" as LedgerKind, note: `${e.name}（稅前 ${e.gross.toLocaleString()}，扣稅 ${t.toLocaleString()}）`, at: now });
     repo.deleteEscrow(e.id);

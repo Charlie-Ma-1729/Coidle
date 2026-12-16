@@ -44,7 +44,7 @@ async function mallWorld(a: App) {
   a.service.joinMall(A.inviteCode, bob.id, "ops", 8);
   a.repo.vouchAllMembers();
   a.service.transferShares(A.mallId, alice.id, bob.id, 2500);
-  return { alice, bob, A: A.mallId };
+  return { alice, bob, A: A.mallId, code: A.inviteCode };
 }
 
 describe("商場股利：休眠股東進託管", () => {
@@ -145,5 +145,169 @@ describe("集團股利：休眠股東進託管", () => {
     const c1 = cash();
     expect(a.service.claimEscrow(bob.id).count).toBe(0);
     expect(cash() - c1).toBe(esc2);
+  });
+});
+
+describe("休眠股優先承接（商場）", () => {
+  it("承接者付全額估值、價款進賣方託管；每日 10%、累計 50%；賣方回來才能領", async () => {
+    const a = make();
+    const w = await mallWorld(a); // alice 7500、bob 2500
+    const carol = await reg(a, "carol");
+    a.service.joinMall(w.code, carol.id, "ops", 8);
+    a.repo.vouchAllMembers();
+    a.repo.addCash(carol.id, 100_000_000);
+    seen(a, carol.id, clock.t);
+    a.repo.db.prepare("UPDATE memberships SET last_active_at = ? WHERE user_id = ? AND mall_id = ?").run(clock.t, carol.id, w.A);
+    // 賣方還沒休眠：不行
+    seen(a, w.bob.id, clock.t - 3 * DAY);
+    expect(() => a.service.takeOverDormant(w.A, carol.id, w.bob.id, 10)).toThrow(/長期未上線/);
+    seen(a, w.bob.id, clock.t - 11 * DAY);
+    const info = a.service.takeoverInfo(w.A, w.bob.id, carol.id);
+    expect(info).toMatchObject({ dormant: true, room: 250 });
+    expect(() => a.service.takeOverDormant(w.A, carol.id, w.bob.id, 251)).toThrow(/一次最多/);
+    const before = a.repo.walletOf(carol.id);
+    const r = a.service.takeOverDormant(w.A, carol.id, w.bob.id, 250);
+    expect(before - a.repo.walletOf(carol.id)).toBe(r.paid);
+    expect(a.repo.sharesOf(w.A, w.bob.id)).toBe(2250);
+    expect(a.repo.sharesOf(w.A, carol.id)).toBe(250);
+    // 價款進託管（全額，不扣稅），錢不會憑空增加
+    const esc = a.service.escrowOf(w.bob.id);
+    expect(esc).toMatchObject([{ kind: "sale", gross: r.paid }]);
+    expect(a.repo.walletOf(w.bob.id)).toBe(0);
+    // 同一天再買不行；隔天可以，累計到 50% 為止
+    expect(() => a.service.takeOverDormant(w.A, carol.id, w.bob.id, 1)).toThrow(/沒有可承接|一次最多/);
+    for (let d = 0; d < 4; d++) {
+      clock.t += DAY + 1000;
+      seen(a, carol.id, clock.t);
+      a.repo.db.prepare("UPDATE memberships SET last_active_at = ? WHERE user_id = ? AND mall_id = ?").run(clock.t, carol.id, w.A);
+      a.service.takeOverDormant(w.A, carol.id, w.bob.id, 250);
+    }
+    expect(a.repo.sharesOf(w.A, w.bob.id)).toBe(1250); // 留下一半
+    clock.t += DAY + 1000;
+    seen(a, carol.id, clock.t);
+    a.repo.db.prepare("UPDATE memberships SET last_active_at = ? WHERE user_id = ? AND mall_id = ?").run(clock.t, carol.id, w.A);
+    expect(() => a.service.takeOverDormant(w.A, carol.id, w.bob.id, 1)).toThrow();
+    // 賣方回來：領到全額（託管不逾期、無稅）
+    const total = a.service.escrowOf(w.bob.id).reduce((x, e) => x + e.gross, 0);
+    seen(a, w.bob.id, clock.t);
+    expect(a.service.claimEscrow(w.bob.id)).toMatchObject({ net: total, tax: 0, count: 5 });
+    expect(a.repo.walletOf(w.bob.id)).toBe(total);
+    // 賣方回來之後，額度重算（不是休眠者了，不能再承接）
+    expect(() => a.service.takeOverDormant(w.A, carol.id, w.bob.id, 1)).toThrow(/長期未上線/);
+  });
+
+  it("沒有近期營運指令的人不能承接", async () => {
+    const a = make();
+    const w = await mallWorld(a);
+    seen(a, w.bob.id, clock.t - 20 * DAY);
+    a.repo.db.prepare("UPDATE memberships SET last_active_at = ? WHERE user_id = ? AND mall_id = ?").run(clock.t - 30 * DAY, w.alice.id, w.A);
+    expect(() => a.service.takeOverDormant(w.A, w.alice.id, w.bob.id, 10)).toThrow(/營運指令/);
+  });
+});
+
+describe("掌權者休眠：集團代行與承接", () => {
+  async function group(a: App) {
+    GROUP_HOLDING.enabled = true;
+    const alice = await reg(a, "alice");
+    const bob = await reg(a, "bob");
+    const A = a.service.createMall(alice.id, "甲商場").mallId;
+    const B = a.service.createMall(bob.id, "乙商場").mallId;
+    calm(a.service, A, B);
+    setMall(a, A, { funds: 900_000_000, level: HOLDING.minLevel, totalRevenue: HOLDING.minRevenue });
+    setMall(a, B, { funds: 450_000_000 });
+    a.repo.vouchAllMembers();
+    a.repo.addCash(alice.id, HOLDING.fee);
+    a.repo.addCash(bob.id, HOLDING.fee);
+    const h = a.service.holding;
+    const app = h.createApp(alice.id, "測試集團", [bob.id]);
+    h.setContributions(app, alice.id, [{ mallId: A, shares: 10_000 }]);
+    h.setContributions(app, bob.id, [{ mallId: B, shares: 10_000 }]);
+    h.confirm(app, alice.id);
+    const id = h.confirm(app, bob.id)!;
+    (h as unknown as { host: { addCash: (id: number, n: number) => void } }).host.addCash(id, 100_000_000);
+    return { alice, bob, id, h };
+  }
+
+  it("掌權者活躍時，別人不能代行；休眠 10 天後活躍股東可發股利，休眠者那份進託管", async () => {
+    const a = make();
+    const { alice, bob, id, h } = await group(a);
+    const ctrl = h.controllerOf(id)!;
+    const other = ctrl === alice.id ? bob.id : alice.id;
+    seen(a, ctrl, clock.t);
+    seen(a, other, clock.t);
+    expect(h.proxyOf(id)).toBeNull();
+    expect(() => h.declareDividend(id, other, 1_000_000)).toThrow(/掌權者/);
+    seen(a, ctrl, clock.t - 12 * DAY);
+    expect(h.proxyOf(id)).toBe(other);
+    const w0 = a.repo.walletOf(ctrl);
+    const r = h.declareDividend(id, other, 1_000_000);
+    expect(r.paid).toBe(1_000_000);
+    expect(a.repo.walletOf(ctrl)).toBe(w0); // 休眠的掌權者沒有拿到錢包款
+    expect(a.service.escrowOf(ctrl).length).toBe(1);
+    // 掌權者以外的事（設定授權）代行者仍不能做
+    expect(() => h.setPerm(id, other, ctrl, null)).toThrow(/掌權者/);
+    // 掌權者回來：代行立即消失
+    seen(a, ctrl, clock.t);
+    expect(h.proxyOf(id)).toBeNull();
+  });
+
+  it("承接集團股份：照估值付、進託管、受 10% 單日上限", async () => {
+    const a = make();
+    const { alice, bob, id, h } = await group(a);
+    seen(a, alice.id, clock.t - 15 * DAY);
+    seen(a, bob.id, clock.t);
+    a.repo.addCash(bob.id, 500_000_000);
+    const hold = h.db.holder(id, alice.id)!.shares;
+    const info = h.takeoverInfo(id, alice.id, bob.id);
+    expect(info.dormant).toBe(true);
+    expect(info.room).toBe(Math.floor(hold / 10));
+    expect(() => h.takeOverDormant(id, bob.id, alice.id, info.room + 1)).toThrow(/一次最多/);
+    const w0 = a.repo.walletOf(bob.id);
+    const r = h.takeOverDormant(id, bob.id, alice.id, info.room);
+    expect(w0 - a.repo.walletOf(bob.id)).toBe(r.paid);
+    expect(h.db.holder(id, alice.id)!.shares).toBe(hold - info.room);
+    expect(a.service.escrowOf(alice.id)).toMatchObject([{ kind: "sale", gross: r.paid }]);
+  });
+});
+
+describe("休眠者的表決權與管事權（商場）", () => {
+  it("休眠股不計入股東會分母；休眠的實際控制人讓位給股東會選任者，回來就恢復", async () => {
+    const a = make();
+    const w = await mallWorld(a); // alice 7500（實際控制人）、bob 2500
+    seen(a, w.alice.id, clock.t);
+    seen(a, w.bob.id, clock.t);
+    const res = (a.service as unknown as { resolutions: { eligible(id: number): number } }).resolutions;
+    expect(res.eligible(w.A)).toBe(10_000);
+    seen(a, w.bob.id, clock.t - 12 * DAY);
+    expect(res.eligible(w.A)).toBe(7_500);
+    // 選任 bob 為管事者；alice 活躍時仍是她管事，休眠時換成 bob，回來又是她
+    a.repo.setExec(w.A, w.bob.id, clock.t);
+    expect(a.service.authorityOf(w.A)).toBe(w.alice.id);
+    seen(a, w.bob.id, clock.t);
+    seen(a, w.alice.id, clock.t - 12 * DAY);
+    expect(a.service.authorityOf(w.A)).toBe(w.bob.id);
+    seen(a, w.alice.id, clock.t);
+    expect(a.service.authorityOf(w.A)).toBe(w.alice.id);
+  });
+});
+
+describe("7 天未上線提醒", () => {
+  it("對持股的玩家送一次（含商場名），同一次離線不重送；活躍或已休眠的不送", async () => {
+    const a = make();
+    const w = await mallWorld(a);
+    const sent: { cat: string; userId?: number; title: string }[] = [];
+    (a.service as unknown as { notifier: unknown }).notifier = { notifyAlerts: (_m: number, list: typeof sent) => sent.push(...list) };
+    const remind = () => (a.service as unknown as { remindDormant(): void }).remindDormant();
+    seen(a, w.alice.id, clock.t);
+    seen(a, w.bob.id, clock.t - 8 * DAY);
+    remind();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ cat: "dormancy", userId: w.bob.id });
+    expect(sent[0]!.title).toContain("【");
+    remind();
+    expect(sent).toHaveLength(1);
+    seen(a, w.bob.id, clock.t - 11 * DAY); // 已經休眠：不再提醒
+    remind();
+    expect(sent).toHaveLength(1);
   });
 });

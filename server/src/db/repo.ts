@@ -1077,14 +1077,28 @@ export class Repo {
   lastSeenOf(userId: number): number {
     return (this.db.prepare("SELECT last_seen_at AS t FROM users WHERE id = ?").get(userId) as { t: number } | undefined)?.t ?? 0;
   }
-  addEscrow(scope: string, userId: number, gross: number, name: string, at: number): void {
-    if (gross > 0) this.db.prepare("INSERT INTO dividend_escrow (scope, user_id, gross, name, created_at) VALUES (?, ?, ?, ?, ?)").run(scope, userId, gross, name, at);
+  addEscrow(scope: string, userId: number, gross: number, name: string, at: number, kind: "dividend" | "sale" = "dividend"): void {
+    if (gross > 0) this.db.prepare("INSERT INTO dividend_escrow (scope, user_id, gross, name, kind, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(scope, userId, gross, name, kind, at);
   }
-  escrowOfUser(userId: number): { id: number; scope: string; name: string; gross: number; createdAt: number }[] {
-    return (this.db.prepare("SELECT id, scope, name, gross, created_at FROM dividend_escrow WHERE user_id = ? ORDER BY id").all(userId) as unknown as { id: number; scope: string; name: string; gross: number; created_at: number }[]).map((r) => ({ id: r.id, scope: r.scope, name: r.name, gross: r.gross, createdAt: r.created_at }));
+  escrowOfUser(userId: number): { id: number; scope: string; name: string; gross: number; kind: "dividend" | "sale"; createdAt: number }[] {
+    return (this.db.prepare("SELECT id, scope, name, gross, kind, created_at FROM dividend_escrow WHERE user_id = ? ORDER BY id").all(userId) as unknown as { id: number; scope: string; name: string; gross: number; kind: "dividend" | "sale"; created_at: number }[]).map((r) => ({ id: r.id, scope: r.scope, name: r.name, gross: r.gross, kind: r.kind, createdAt: r.created_at }));
   }
   escrowOfScope(scope: string): { id: number; userId: number; gross: number; createdAt: number }[] {
-    return (this.db.prepare("SELECT id, user_id, gross, created_at FROM dividend_escrow WHERE scope = ? ORDER BY id").all(scope) as unknown as { id: number; user_id: number; gross: number; created_at: number }[]).map((r) => ({ id: r.id, userId: r.user_id, gross: r.gross, createdAt: r.created_at }));
+    return (this.db.prepare("SELECT id, user_id, gross, created_at FROM dividend_escrow WHERE scope = ? AND kind = 'dividend' ORDER BY id").all(scope) as unknown as { id: number; user_id: number; gross: number; created_at: number }[]).map((r) => ({ id: r.id, userId: r.user_id, gross: r.gross, createdAt: r.created_at }));
+  }
+  /** 最後上線在 (fromMs, toMs] 之間、持有商場股份的玩家（7 天提醒用） */
+  holdersLastSeenBetween(fromMs: number, toMs: number): { userId: number; mallId: number; lastSeen: number }[] {
+    return (this.db.prepare("SELECT h.user_id, h.mall_id, u.last_seen_at FROM holdings h JOIN users u ON u.id = h.user_id WHERE h.shares > 0 AND u.last_seen_at > ? AND u.last_seen_at <= ?").all(fromMs, toMs) as unknown as { user_id: number; mall_id: number; last_seen_at: number }[]).map((r) => ({ userId: r.user_id, mallId: r.mall_id, lastSeen: r.last_seen_at }));
+  }
+  addTakeover(scope: string, sellerId: number, buyerId: number, shares: number, price: number, at: number): void {
+    this.db.prepare("INSERT INTO dormant_takeovers (scope, seller_id, buyer_id, shares, price, at) VALUES (?, ?, ?, ?, ?, ?)").run(scope, sellerId, buyerId, shares, price, at);
+  }
+  /** 賣方最後一次上線（sinceMs）之後被承接的股數；buyerId 有給就只算這位承接者 */
+  takenSince(scope: string, sellerId: number, sinceMs: number, buyerId?: number): number {
+    const r = this.db
+      .prepare(`SELECT COALESCE(SUM(shares), 0) AS n FROM dormant_takeovers WHERE scope = ? AND seller_id = ? AND at > ?${buyerId === undefined ? "" : " AND buyer_id = ?"}`)
+      .get(...(buyerId === undefined ? [scope, sellerId, sinceMs] : [scope, sellerId, sinceMs, buyerId])) as { n: number };
+    return Number(r.n);
   }
   deleteEscrow(id: number): void {
     this.db.prepare("DELETE FROM dividend_escrow WHERE id = ?").run(id);
