@@ -2,6 +2,7 @@
 // 規則在 shared/src/game/deep/techRules.ts。錢一律走 wallet（和 ventureOps 同樣的記帳）。
 import { towerSiteOf, initTech, specOfKey, techDay, techOf, type GCtx, type GDay, type GState, type MallState, type TechAssetId } from "@coidle/shared";
 import { credit, walletOf } from "../wallet";
+import { interopRailShare } from "../synergy";
 import type { DeepSim } from "./index";
 
 type Err = string | null;
@@ -25,6 +26,7 @@ function refreshLinks(s: MallState, v: GState): void {
 /** 大數據分析只看已經發生的客流：每日結算時（日報之前）今天的來客組數 */
 function refreshMall(s: MallState, v: GState): void {
   techOf(v).mallGroups = s.today.groups;
+    techOf(v).railShare = techOf(v).interop === 1 ? interopRailShare(s) : 0; // 點數互通：私鐵持卡比例
 }
 
 export function build(s: MallState, v: GState, key: string, id: unknown, n: unknown): Err {
@@ -87,6 +89,10 @@ export const techSim: DeepSim = {
         return build(s, v, key, args.asset, args.n);
       case "sell":
         return sell(s, v, key, args.asset);
+      case "setInterop": {
+        d.interop = args.on === true || args.on === 1 ? 1 : 0;
+        return null;
+      }
       case "setPoints": {
         const n = tier(args.tier, 3);
         if (n === null) return "點數方案要是 0–3";

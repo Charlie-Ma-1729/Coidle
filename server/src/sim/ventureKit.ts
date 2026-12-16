@@ -30,6 +30,7 @@ import { commissionClientDaily, commissionProviderDaily } from "./commission";
 import { jvDaily } from "./jv";
 import { reviewDaily } from "./groupReview";
 import { credit, pay, walletOf } from "./wallet";
+import { railCardPartnersOf } from "./synergy";
 
 type Err = string | null;
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
@@ -183,7 +184,10 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
       const rs = railSummary(s.ventures as Record<string, GState | undefined>); // 協同：廣告看私鐵載客（車廂看板）、私鐵看有套票的飯店
       c.railRiders = rs.riders;
       c.railPkgHotels = rs.pkgHotels;
-      if (spec.kind === "rail") c.railEstateLift = estateRailLiftOf(s.ventures as Record<string, GState | undefined>); // 反向連動：不動產大樓帶來的通勤客
+      if (spec.kind === "rail") {
+        c.railEstateLift = estateRailLiftOf(s.ventures as Record<string, GState | undefined>); // 反向連動：不動產大樓帶來的通勤客
+        c.railCardPartners = railCardPartnersOf(s); // 交通卡點數互通：同集團開了互通的金融點數卡／科技支付
+      }
     }
     const raw = spec.day(v, c);
     const base = DEEP_SIM[spec.kind]?.daily?.(s, v, key, c, raw) ?? raw;

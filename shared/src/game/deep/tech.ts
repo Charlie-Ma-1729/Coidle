@@ -12,6 +12,7 @@ export const TECH_DEEP: DeepModule = {
     setSec: { label: "資安等級" },
     setPush: { label: "加盟店開拓團隊" },
     setAna: { label: "大數據客流分析等級" },
+    setInterop: { label: "支付與私鐵交通卡互通（開關）" },
   },
   lockLegacyAssets: true,
 };

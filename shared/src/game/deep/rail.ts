@@ -11,6 +11,7 @@ export const RAIL_DEEP: DeepModule = {
     buyCounter: { label: "增設交通卡發卡櫃台", scope: "fin" },
     setCard: { label: "交通卡折扣檔位" },
     nameCard: { label: "替交通卡命名" },
+    setCardInterop: { label: "交通卡點數互通（開關）" },
   },
   lockLegacyAssets: true,
 };

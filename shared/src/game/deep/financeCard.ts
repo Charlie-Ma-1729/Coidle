@@ -6,6 +6,7 @@
 //  - 與商場既有「會員制點數卡」串接（集團版）：商場有會員時卡友招募更順。
 import { vScale } from "../economy";
 import { memberShare } from "../members";
+import { CARD_TRANSIT } from "../railCard";
 import type { MallFx } from "../ventureKit";
 import { FIN, financeOf, finSeason, reserveOf } from "./financeRules";
 
@@ -54,6 +55,13 @@ export interface CardState {
   mallGroups?: number;
   mallMembers?: number;
   lastSpend?: number;
+  /** 點數互通（金融端的開關；私鐵交通卡也要開才成立） */
+  interop?: 0 | 1;
+  /** 互通的私鐵持卡比例（伺服器每日寫入；沒開或沒夥伴＝0） */
+  railShare?: number;
+  /** 今天結算給私鐵的點數款（成本；每日結算時算好）與累計 */
+  railPaid?: number;
+  railPaidTotal?: number;
 }
 
 export const newCard = (): CardState => ({ tier: 0, holders: 0, liab: 0, issued: 0, redeemed: 0, expired: 0 });
@@ -79,10 +87,11 @@ export function cardDay(
   const reserve = reserveOf(v);
   const tier = c.tier;
   const canSignUp = centers > 0 && reserve >= FIN.reserveBase;
-  const signup = canSignUp ? (CARD.signupBase + CARD.signupPerGroup * (c.mallGroups ?? 0)) * CARD.signupMult[tier]! * (1 + memberShare(c.mallMembers ?? 0)) : 0;
+  const ix = c.interop === 1 ? Math.max(0, Math.min(1, c.railShare ?? 0)) : 0; // 互通：私鐵持卡比例
+  const signup = canSignUp ? (CARD.signupBase + CARD.signupPerGroup * (c.mallGroups ?? 0)) * CARD.signupMult[tier]! * (1 + memberShare(c.mallMembers ?? 0)) * (1 + CARD_TRANSIT.interop.recruit * ix) : 0;
   c.holders = Math.max(0, Math.min(cap, c.holders * (1 - CARD.churn) + signup));
   c.holders = Math.round(c.holders * 10) / 10;
-  const spend = c.holders * CARD.spendPerHolder * finSeason(day);
+  const spend = c.holders * CARD.spendPerHolder * finSeason(day) * (1 + CARD_TRANSIT.interop.spend * ix);
   c.capped = c.liab > liabLimit(reserve);
   const rate = c.capped ? 0 : CARD_TIERS[tier]!;
   const issued = spend * rate;
@@ -93,8 +102,9 @@ export function cardDay(
   c.redeemed += redeemed;
   c.expired += expired;
   c.lastSpend = spend;
+  c.railPaid = ix > 0 ? redeemed * CARD_TRANSIT.interop.redeemShare : 0; // 互通：當天兌換點數的一部分在私鐵折抵運賃，結算給私鐵
   const revenue = spend * CARD.interchange;
-  const cost = issued * (1 - CARD.expectedExpire) + c.holders * CARD.opsPerHolder + centers * CARD.centerUpkeep;
+  const cost = issued * (1 - CARD.expectedExpire) + c.holders * CARD.opsPerHolder + centers * CARD.centerUpkeep + (c.railPaid ?? 0);
   return { revenue, cost, m: { holders: c.holders, spend, liab: c.liab, issued } };
 }
 

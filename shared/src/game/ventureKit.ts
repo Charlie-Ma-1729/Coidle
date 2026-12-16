@@ -75,6 +75,8 @@ export interface GCtx {
   railPkgHotels?: number;
   /** 同集團不動產（駅前／住宅街完工大樓）帶給私鐵的通勤加成（0–0.1；私鐵用） */
   railEstateLift?: number;
+  /** 私鐵交通卡接得上的互通夥伴（同集團金融點數卡／科技支付；私鐵用） */
+  railCardPartners?: { finance?: boolean; tech?: boolean };
   /** 同集團不動產各縣完工大樓帶給飯店的商務客加成（飯店用；見 estateHotelByPref） */
   hotelEstate?: Partial<Record<string, { buildings: number; lift: number }>>;
   /** 同集團物流有冷藏倉庫（藥妝用） */

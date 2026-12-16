@@ -50,8 +50,8 @@ export interface RailDeep extends RailNetState {
   /** 站前導流契約 0 無／1 標準／2 加強 */
   contract?: 0 | 1 | 2;
   /** 協同收入（廣告車廂看板租金、飯店套票分潤）：inbox＝還沒入帳的暫存，earned＝累計 */
-  inbox?: { ads?: number; pkg?: number };
-  earned?: { ads?: number; pkg?: number };
+  inbox?: { ads?: number; pkg?: number; card?: number };
+  earned?: { ads?: number; pkg?: number; card?: number };
   /** 交通卡（可選；docs/venture-transit-card.md）。沒有發卡櫃台就沒有效果 */
   card?: RailCard;
 }
@@ -91,7 +91,7 @@ export function railDay(v: GState, c: GCtx): GDay {
   const scale = scaleOf(c) * railLineDemand(v); // 路線需求倍率：沿線人口與市況（railLines.ts）
   const counters = assetOf(v, "counter");
   const card = railOf(v).card;
-  const fx = cardEffect(card, counters); // 交通卡：持卡乘客搭得多、運賃打折（沒有櫃台＝全 1）
+  const fx = cardEffect(card, counters, c.railCardPartners); // 交通卡：持卡乘客搭得多、運賃打折（沒有櫃台＝全 1）
   const commuters = running ? commuterBase(stations, tracks) * (off ? 0.4 : 1) * (rain >= 8 ? 0.95 : 1) * scale * pf * (1 + (c.railEstateLift ?? 0)) * fx.demandMult : 0;
   const leisure = running ? stations * RAIL.leisurePerStation * leisureSeason(c.day) * (off ? 1.6 : 0.6) * (rain >= 8 ? 0.6 : 1) * scale * pf * railPkgLift(c.railPkgHotels ?? 0) * fx.demandMult : 0;
   const cap = running && !suspended ? capacityOf(trains, tracks, service) : 0;

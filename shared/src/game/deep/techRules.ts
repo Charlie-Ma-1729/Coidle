@@ -5,6 +5,7 @@
 // 金額一律 vScale；上限 registerSpec 會乘 capMult。設計見 docs/venture-tech.md。
 import { calendarDay } from "../calendar";
 import { vScale } from "../economy";
+import { CARD_TRANSIT } from "../railCard";
 import { SIGNALS, chipCycle } from "../market/signals";
 import { lineMult, multiLineFee, priceOf, ventureFx, type GCtx, type GDay, type GState } from "../ventureKit";
 
@@ -152,6 +153,8 @@ export interface TechDeep {
   towerUp?: number;
   /** 預留給階段 8.1：集團點數互通（目前不啟用） */
   interop?: 0 | 1;
+  /** 點數互通的私鐵持卡比例（伺服器每日寫入；沒開或沒夥伴＝0） */
+  railShare?: number;
 }
 
 export const techOf = (v: GState): TechDeep => {
@@ -264,7 +267,7 @@ export function techDay(v: GState, c: GCtx): TechDayOut {
   const ext = hubs > 0 ? Math.min(hubCapOf(hubs), d.ext ?? 0) : 0;
   const merchants = hubs > 0 ? ext + link : 0;
   const net = 1 + TECH.netBoost * Math.min(1, users / TECH.userRef);
-  const payVol = merchants * TECH.payVol * paySeason(c.day) * net;
+  const payVol = merchants * TECH.payVol * paySeason(c.day) * net * (1 + (d.interop === 1 ? CARD_TRANSIT.interop.pay * Math.max(0, Math.min(1, d.railShare ?? 0)) : 0));
   const payRev = payVol * TECH.payTake;
   const fraudLoss = payVol * TECH.fraud * TECH.secFraud[sec]!;
   const payVar = payVol * TECH.payIc + fraudLoss;

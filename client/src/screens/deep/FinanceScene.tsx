@@ -1,7 +1,7 @@
 // 金融業（finance）的專屬畫面：銀行街景動態場景＋營運報表＋鎖定準備金（追加）＋之後各期要接的子事業預告。
 // 規則見 shared/src/game/deep/financeRules.ts；設計見 docs/venture-finance.md。分行與手續費倍率在下方的共用面板調整。
 import { useEffect, useState } from "preact/hooks";
-import { CARD, CARD_TIER_NAMES, FIN, LEND, cardCapacity, cardView, dayOfTick, dayWeather, exposureLimit, exposureOf, finSeason, insView, lendLimit, lendOutstanding, lendView, liabLimit, lossRatio, reserveOf, timeInfo, type LendRec, type PolicyView } from "@coidle/shared";
+import { CARD, CARD_TIER_NAMES, CARD_TRANSIT, FIN, LEND, cardCapacity, cardView, dayOfTick, dayWeather, exposureLimit, exposureOf, finSeason, insView, lendLimit, lendOutstanding, lendView, liabLimit, lossRatio, reserveOf, timeInfo, type LendRec, type PolicyView } from "@coidle/shared";
 import { api } from "../../api";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
@@ -109,6 +109,14 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
                 {CARD_TIER_NAMES[t]}
               </Btn>
             ))}
+          </div>
+          <div class="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+            <Btn small kind={card.interop === 1 ? "primary" : "ghost"} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setInterop", args: { on: card.interop !== 1 } }, card.interop === 1 ? "已停止互通" : "已開啟互通")}>
+              🔗 與私鐵交通卡互通：{card.interop === 1 ? "開" : "關"}
+            </Btn>
+            <span class="small dim">
+              私鐵那邊也要開才成立。互通時卡友招募與刷卡額變多；當天兌換點數的 {pct(CARD_TRANSIT.interop.redeemShare)} 在私鐵折抵運賃，款項結算給私鐵（你的成本）。累計結算 {money(card.railPaidTotal ?? 0)}。
+            </span>
           </div>
         </div>
       </Card>

@@ -163,9 +163,9 @@ export const railSim: DeepSim = {
     }
     // 協同收入：廣告的車廂看板租金、飯店的套票分潤（付款方已記成本，這裡記營收）
     const ib = st.inbox;
-    const extra = Math.round((ib?.ads ?? 0) + (ib?.pkg ?? 0));
+    const extra = Math.round((ib?.ads ?? 0) + (ib?.pkg ?? 0) + (ib?.card ?? 0));
     if (ib && extra !== 0) {
-      st.earned = { ads: (st.earned?.ads ?? 0) + (ib.ads ?? 0), pkg: (st.earned?.pkg ?? 0) + (ib.pkg ?? 0) };
+      st.earned = { ads: (st.earned?.ads ?? 0) + (ib.ads ?? 0), pkg: (st.earned?.pkg ?? 0) + (ib.pkg ?? 0), card: (st.earned?.card ?? 0) + (ib.card ?? 0) };
       delete st.inbox;
       return { ...base, revenue: base.revenue + extra };
     }
@@ -209,6 +209,11 @@ export const railSim: DeepSim = {
         if (n !== 0 && n !== 1 && n !== 2) return "折扣檔位要是 0、1、2";
         if (!(v.assets.counter ?? 0)) return "還沒有發卡櫃台";
         (st.card ??= { share: 0 }).tier = n;
+        return null;
+      }
+      case "setCardInterop": {
+        if (!(v.assets.counter ?? 0)) return "還沒有發卡櫃台";
+        (st.card ??= { tier: 1, share: 0 }).interop = args.on === true || args.on === 1 ? 1 : 0;
         return null;
       }
       case "nameCard": {

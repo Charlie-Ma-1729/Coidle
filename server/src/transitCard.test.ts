@@ -5,6 +5,10 @@ import {
   RAIL,
   SPECS,
   STARTER_QUESTS,
+  TICKS_PER_DAY,
+  cardDay,
+  cardView,
+  cardOf as finCardOf,
   cardEffect,
   cardStepShare,
   cardTargetShare,
@@ -15,7 +19,7 @@ import {
   type GState,
   type MallState,
 } from "@coidle/shared";
-import { applyCommand, createInitialState, type Command } from "./sim";
+import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
 import { grantLicense } from "./sim/deep/rail";
 
 const START = (Date.UTC(2027, 3, 1) - 9 * 3_600_000) / 300_000;
@@ -31,7 +35,7 @@ const fails = (s: MallState, c: Command): string => {
 const v = (s: MallState): GState => (s.ventures as Record<string, GState>).rail!;
 const actCmd = (action: string, args: Record<string, unknown> = {}): Command => ({ type: "ventureAct", kind: "rail", action, args });
 const act = (s: MallState, action: string, args: Record<string, unknown> = {}): MallState => apply(s, actCmd(action, args));
-type Card = { name?: string; tier?: number; share?: number; swipes?: number };
+type Card = { name?: string; tier?: number; share?: number; swipes?: number; interop?: number };
 const cardOf = (s: MallState): Card | undefined => (v(s).deep!.rail as { card?: Card }).card;
 
 function base(level = 9): MallState {
@@ -195,5 +199,78 @@ describe("交通卡：動作與資金守恆", () => {
     expect(a.revenue).toBeLessThanOrEqual(Math.round(b.revenue * maxGain));
     expect(a.cost).toBeGreaterThan(b.cost); // 櫃台維持費
     expect(RAIL.fareCap).toBe(1.2); // 運賃認可上限不被交通卡改動
+  });
+});
+
+describe("交通卡：點數互通", () => {
+  /** 金融（有卡友、點數負債）＋私鐵（2 座櫃台、持卡 50%）同集團 */
+  function pair(railOn: boolean, finOn: boolean): MallState {
+    let s = base();
+    s = apply(s, { type: "groupTransfer", from: "mall", to: "treasury", amount: 50_000_000_000 });
+    s = apply(s, { type: "foundVenture", kind: "finance" });
+    s = apply(s, { type: "groupTransfer", from: "treasury", to: "finance", amount: 5_000_000_000 });
+    s = apply(s, { type: "ventureOps", kind: "finance", assets: { center: 1 } });
+    const g = v(s);
+    g.assets.tracks = 4;
+    g.assets.stations = 5;
+    g.assets.trains = 6;
+    g.assets.counter = 2;
+    Object.assign(g.deep!.rail as object, { segs: 4, nodes: ["kotou.0", "kotou.1", "kotou.2", "kotou.3", "kotou.4"] });
+    (g.deep!.rail as { card?: Card }).card = { tier: 1, share: 0.5, interop: railOn ? 1 : 0 };
+    const f = (s.ventures as Record<string, GState>).finance!;
+    Object.assign(finCardOf(f), { tier: 2, holders: 5000, liab: 50_000_000, interop: finOn ? 1 : 0 });
+    return s;
+  }
+  const fin = (s: MallState) => cardView((s.ventures as Record<string, GState>).finance!) as unknown as { railPaidTotal?: number; railShare?: number; holders: number };
+  const rail = (s: MallState) => v(s).deep!.rail as { inbox?: { card?: number }; earned?: { card?: number } };
+
+  it("雙方都開：金融結算給私鐵的點數款＝私鐵收到的（inbox＋earned），一毛不差", () => {
+    let s = pair(true, true);
+    s = advanceTo(s, s.tick + 3 * TICKS_PER_DAY);
+    const paid = fin(s).railPaidTotal ?? 0;
+    expect(paid).toBeGreaterThan(0);
+    expect(Math.round((rail(s).earned?.card ?? 0) + (rail(s).inbox?.card ?? 0))).toBe(paid);
+    expect(fin(s).railShare).toBeGreaterThan(0.3);
+  });
+
+  it("只有一邊開：不結算、金融不被扣", () => {
+    for (const [r, f] of [[true, false], [false, true]] as const) {
+      let s = pair(r, f);
+      s = advanceTo(s, s.tick + 3 * TICKS_PER_DAY);
+      expect(fin(s).railPaidTotal ?? 0).toBe(0);
+      expect((rail(s).earned?.card ?? 0) + (rail(s).inbox?.card ?? 0)).toBe(0);
+    }
+  });
+
+  it("互通的好處：金融卡友招募與刷卡額變多、私鐵需求提升加成；沒有夥伴時私鐵沒有加成", () => {
+    const mk = (railShare: number, interop: 0 | 1) => ({
+      assets: { center: 2 },
+      deep: { finance: { reserve: 1e12, card: { tier: 2, holders: 5000, liab: 0, issued: 0, redeemed: 0, expired: 0, mallGroups: 3000, interop, railShare } } },
+    });
+    const a = mk(0.5, 1);
+    const b = mk(0.5, 0);
+    const ra = cardDay(a, 100);
+    const rb = cardDay(b, 100);
+    expect(ra.m.spend).toBeGreaterThan(rb.m.spend);
+    expect(ra.m.holders).toBeGreaterThan(rb.m.holders);
+    // 私鐵端
+    const card = { tier: 1 as const, share: 0.5, interop: 1 as const };
+    expect(cardEffect(card, 2, { finance: true }).demandMult).toBeGreaterThan(cardEffect(card, 2, {}).demandMult);
+    expect(cardEffect({ ...card, interop: 0 }, 2, { finance: true, tech: true }).demandMult).toBe(cardEffect(card, 2, {}).demandMult);
+    expect(CARD_TRANSIT.interop.redeemShare).toBeLessThan(0.2); // 結算比例小：不讓金融變成純付款方
+  });
+
+  it("開關動作：私鐵要有櫃台；金融與科技可開關", () => {
+    let s = base();
+    expect(fails(s, actCmd("setCardInterop", { on: true }))).toMatch(/還沒有發卡櫃台/);
+    v(s).assets.tracks = 1;
+    s = act(s, "buyCounter");
+    s = act(s, "setCardInterop", { on: true });
+    expect(cardOf(s)).toMatchObject({ interop: 1 });
+    s = act(s, "setCardInterop", { on: false });
+    expect(cardOf(s)).toMatchObject({ interop: 0 });
+    let p = pair(false, false);
+    p = apply(p, { type: "ventureAct", kind: "finance", action: "setInterop", args: { on: true } });
+    expect(cardView((p.ventures as Record<string, GState>).finance!)).toMatchObject({ interop: 1 });
   });
 });

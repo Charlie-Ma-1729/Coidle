@@ -3,6 +3,7 @@
 // 8.1a 以後的點數負債、保險承保額都會要求準備金不低於某個比例（見 docs/venture-finance.md）。
 import { insuranceDay } from "./financeIns";
 import { lendDay } from "./financeLend";
+import { payRail, interopRailShare, railCardOpen } from "../synergy";
 import { FIN, LEND, cardDay, cardOf, financeOf, insOf, lendOf, lendOutstanding, reserveOf, type CardTier, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
 import { walletOf } from "../wallet";
 import type { DeepSim } from "./index";
@@ -31,7 +32,14 @@ export const financeSim: DeepSim = {
     card.mallMembers = s.members?.count ?? 0;
     insuranceDay(s, v, c.day, key);
     lendDay(s, v, key, c.day);
+    card.railShare = card.interop === 1 ? interopRailShare(s) : 0; // 點數互通：私鐵持卡比例
     const k = cardDay(v, c.day);
+    // 互通結算：當天在私鐵折抵運賃的兌換點數，付給私鐵（金融記成本、私鐵下次結算記營收；沒有開互通的私鐵就不付、成本也扣回）
+    const owed = Math.round(card.railPaid ?? 0);
+    const paid = owed > 0 ? payRail(s, "card", owed, undefined, railCardOpen) : 0;
+    card.railPaid = paid;
+    card.railPaidTotal = (card.railPaidTotal ?? 0) + paid;
+    k.cost -= owed - paid;
     const out: GDay = {
       day: base.day,
       revenue: base.revenue + Math.round(k.revenue),
@@ -43,6 +51,11 @@ export const financeSim: DeepSim = {
   },
   act(s, v, _key, action, args) {
     switch (action) {
+      case "setInterop": {
+        const on = args.on === true || args.on === 1;
+        cardOf(v).interop = on ? 1 : 0;
+        return null;
+      }
       case "topUpReserve":
         return topUpReserve(s, v, args.amount);
       case "setIns": {

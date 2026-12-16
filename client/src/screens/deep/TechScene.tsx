@@ -1,6 +1,6 @@
 // 科技・電商支付（tech）的專屬畫面：街景動態場景＋電商與支付報表＋設施＋方案（點數、配送費、促銷、資安、開拓團隊）＋與商場的連動。
 // 規則見 shared/src/game/deep/techRules.ts；設計見 docs/venture-tech.md。
-import { SPECS, TECH, siteOf, techNews, buysOf, chipCycle, dayOfTick, dayWeather, ecSeason, fcOf, hubCapOf, hubsOf, lockerTrafficOf, lockersOf, procureDiscount, rdCostMult, rdDiscount, techOf, timeInfo, towersOf, userCapOf, wifiCoverOf, wifiOf, wifiTrafficOf, ventureFx, type TechAssetId } from "@coidle/shared";
+import { CARD_TRANSIT, SPECS, TECH, siteOf, techNews, buysOf, chipCycle, dayOfTick, dayWeather, ecSeason, fcOf, hubCapOf, hubsOf, lockerTrafficOf, lockersOf, procureDiscount, rdCostMult, rdDiscount, techOf, timeInfo, towersOf, userCapOf, wifiCoverOf, wifiOf, wifiTrafficOf, ventureFx, type TechAssetId } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -134,6 +134,15 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           <div class="stack">
             <b class="small">⭐ 點數還元（占電商成交額；負債、有失效率）</b>
             {tiers(d.points ?? 0, "setPoints", ["不發", ...[1, 2, 3].map((n) => `${n} 級 ${(TECH.pointRate[n]! * 100).toFixed(1)}%`)], "已調整點數方案")}
+          </div>
+          <div class="stack">
+            <b class="small">🔗 與私鐵交通卡互通（需要支付營運中心）</b>
+            <div class="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              <Btn small kind={d.interop === 1 ? "primary" : "ghost"} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setInterop", args: { on: d.interop !== 1 } }, d.interop === 1 ? "已停止互通" : "已開啟互通")}>
+                互通：{d.interop === 1 ? "開" : "關"}
+              </Btn>
+              <span class="small dim">私鐵那邊也要開才成立；乘客用交通卡搭車，支付額最多多 {Math.round(CARD_TRANSIT.interop.pay * 100)}%（乘持卡比例）。</span>
+            </div>
           </div>
           <div class="stack">
             <b class="small">🚚 配送費</b>

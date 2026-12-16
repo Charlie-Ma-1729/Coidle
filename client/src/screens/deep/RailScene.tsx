@@ -1,5 +1,5 @@
 // 私鐵（rail）的專屬畫面：沿線動態場景＋工程與營運面板。規則見 shared/src/game/rail.ts；設計見 docs/venture-rail.md。
-import { estateRailBuildingsOf, estateRailLiftOf, ESTATE_RAIL, railSummary, SYN, type GState, calendarDay, dayOfTick, dayWeather, railOf, RAIL, RAIL_LINE_BY_ID, railCanExtend, railNetOf, railPlannedSegs, RAIL_NODE_BY_ID as NODE_BY_ID, timeInfo, assetOf, type RailLineView, CARD_TRANSIT, SPECS, cardEffect, cardOfRail, cardTargetShare, cleanCardName } from "@coidle/shared";
+import { estateRailBuildingsOf, estateRailLiftOf, ESTATE_RAIL, railSummary, SYN, type GState, calendarDay, dayOfTick, dayWeather, railOf, RAIL, RAIL_LINE_BY_ID, railCanExtend, railNetOf, railPlannedSegs, RAIL_NODE_BY_ID as NODE_BY_ID, timeInfo, assetOf, type RailLineView, CARD_TRANSIT, SPECS, cardEffect, cardOfRail, cardTargetShare, cleanCardName, railCardPartnersFrom } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api";
 import { Btn, Card, Chip } from "../../components/ui";
@@ -210,7 +210,8 @@ function CardPanel({ s, v, act }: { s: DeepSceneProps["s"]; v: GState; act: (a: 
   const def = SPECS.rail!.assets.find((a) => a.id === "counter")!;
   const max = def.max(s.level);
   const tier = card?.tier ?? 1;
-  const fx = cardEffect(card, counters);
+  const partners = railCardPartnersFrom(s.ventures as Record<string, GState | undefined>);
+  const fx = cardEffect(card, counters, partners);
   const [name, setName] = useState(card?.name ?? "");
   const locked = s.level < CARD_TRANSIT.minLevel ? `商場 Lv${CARD_TRANSIT.minLevel} 起可設` : !st.line || assetOf(v, "tracks") < 1 ? "要先取得路線並蓋好區間" : counters >= max ? "已達上限" : null;
   return (
@@ -248,6 +249,14 @@ function CardPanel({ s, v, act }: { s: DeepSceneProps["s"]; v: GState; act: (a: 
               <Btn small disabled={!cleanCardName(name) || name.trim() === (card?.name ?? "")} onClick={() => act("nameCard", { name }, "已命名")}>
                 命名
               </Btn>
+            </div>
+            <div class="row" style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}>
+              <Btn small kind={card?.interop === 1 ? "primary" : "ghost"} onClick={() => act("setCardInterop", { on: card?.interop !== 1 }, card?.interop === 1 ? "已停止互通" : "已開啟互通")}>
+                🔗 點數互通：{card?.interop === 1 ? "開" : "關"}
+              </Btn>
+              <span class="small dim">
+                {card?.interop !== 1 ? "開了之後，同集團的金融點數卡、科技支付也開互通，持卡乘客搭得更多。" : partners.finance || partners.tech ? `夥伴：${[partners.finance ? "金融點數卡" : "", partners.tech ? "科技支付" : ""].filter(Boolean).join("、")}（需求再 +${Math.round(((partners.finance ? CARD_TRANSIT.interop.liftFinance : 0) + (partners.tech ? CARD_TRANSIT.interop.liftTech : 0)) * 100)}%×持卡率）。累計收到點數結算 ${money(st.earned?.card ?? 0)}` : "還沒有夥伴：到金融或科技事業頁也開啟互通（金融要有卡友、科技要有支付營運中心）。"}
+              </span>
             </div>
             <b class="small">折扣檔位</b>
             <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
