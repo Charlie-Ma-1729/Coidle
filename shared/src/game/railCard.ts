@@ -4,6 +4,7 @@
 //  - 持卡乘客的比例 share 逐日往目標靠攏；持卡乘客搭乘多一些（需求提升），但運賃打折。
 //  - 折扣最高檔不是最優解：折扣成長比需求提升快，而且需求提升被運能夾住（運能滿了折扣純虧）。
 //  - 折扣只是私鐵少收錢，不是任何人多得；不新增現金來源（守恆）。
+import { findBrandWord } from "./brandWords";
 import { vScale } from "./economy";
 import { cleanGroupName } from "./ventures";
 
@@ -57,7 +58,8 @@ export const cardOfRail = (v: { deep?: Record<string, unknown> }): RailCard | un
 /** 卡名檢查：1–12 字（沿用集團名稱的字元規則） */
 export function cleanCardName(raw: unknown): string | null {
   const t = cleanGroupName(raw);
-  return t !== null && [...t].length <= CARD_TRANSIT.nameMax ? t : null;
+  if (t === null || [...t].length > CARD_TRANSIT.nameMax) return null;
+  return findBrandWord(t) ? null : t;
 }
 
 /** 發卡櫃台數對應的目標持卡比例 */

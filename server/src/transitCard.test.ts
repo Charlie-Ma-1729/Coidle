@@ -139,6 +139,11 @@ describe("交通卡：規則", () => {
     expect(cleanCardName("一二三四五六七八九十一二三")).toBeNull();
     expect(cleanCardName(5)).toBeNull();
   });
+
+  it("卡名不能含真實品牌（全形／大小寫／空白皆擋），但一般字不誤殺", () => {
+    for (const bad of ["Suica2", "ＰＡＳＭＯ", "小田急卡", "J R 卡", "my-line pay"]) expect(cleanCardName(bad), bad).toBeNull();
+    for (const ok of ["湖東ICカード", "海風卡", "Jrsey", "Deadline"]) expect(cleanCardName(ok), ok).not.toBeNull();
+  });
 });
 
 describe("交通卡：動作與資金守恆", () => {
