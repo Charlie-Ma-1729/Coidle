@@ -252,3 +252,24 @@ describe("virtual players: retention tracker", () => {
     expect(new Set(lifes)).toEqual(new Set([0, 3]));
   });
 });
+
+describe("virtual players: stock investing", () => {
+  it("buys listed stocks with idle wallet cash within 10% per day, through the same market API", () => {
+    const a = make();
+    const vId = a.service.virtual.addManual({ policy: "diligent", malls: 1 });
+    a.repo.addCash(vId, 50_000_000);
+    a.service.market.list(vId); // 記下 v2 價格序列的起點，之後才有「已上市」
+    clock.t += 30 * HOUR;
+    let opened = false;
+    for (let i = 0; i < 12 * 24 * 10 && !opened; i++) {
+      clock.t += 5 * 60_000;
+      opened = a.service.market.status().open;
+    }
+    expect(opened).toBe(true);
+    for (let i = 0; i < 30; i++) a.service.virtual.visit(vId);
+    const pos = a.repo.positionsOfUser(vId);
+    expect(pos.length).toBeGreaterThan(0);
+    const spent = pos.reduce((s, p) => s + p.costTotal, 0);
+    expect(spent).toBeLessThanOrEqual(50_000_000 * VIRTUAL.buyCapShare * 1.05);
+  });
+});

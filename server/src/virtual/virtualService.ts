@@ -16,6 +16,7 @@ import {
   makePersona,
   mulberry,
   nextVisitAt,
+  type GState,
   npcAcceptsAlliance,
   reanchor,
   stationCapacity,
@@ -429,7 +430,9 @@ export class VirtualService {
     this.repo.touchSeen(userId, nowMs);
     this.repo.setLastSeen(userId, nowMs);
     this.maybeExpand(userId, user, persona, mallIds, rnd);
+    this.maybeInvest(userId, persona, rnd);
     this.maybeGroup(userId, persona, mallIds);
+    this.driveGroup(userId, user, rnd);
     this.repo.setVirtualNext(userId, nextVisitAt(persona, nowMs, rnd));
     this.log(userId, mallIds[0] ?? 0, "visit", `${commands} 個指令，${mallIds.length} 座商場`);
     return { commands, malls: mallIds.length };
@@ -460,6 +463,39 @@ export class VirtualService {
       this.svc.declareDividend(mallId, userId, Math.floor(s.funds * 0.2));
     } catch {
       // 冷卻中或上限
+    }
+  }
+
+  /**
+   * 買賣股票：錢包扣掉「下一座商場的開辦費」後的閒錢才動，每天最多用 10%（VIRTUAL.buyCapShare），
+   * 只買已上市的個股，休市就不動；賺超過 25% 或虧超過 20% 時有一半機率賣掉一檔。和真人走同一條 buy／sell。
+   */
+  private maybeInvest(userId: number, p: VirtualPersona, rnd: () => number): void {
+    if (rnd() > 0.35 + p.ambition * 0.3) return;
+    const market = this.svc.market;
+    try {
+      if (!market.status().open) return;
+      const view = market.list(userId);
+      const reserve = p.maxMalls > this.repo.virtualMallIds(userId).length ? foundingFee(this.repo.mallsFounded(userId) + 1) * 1.3 : 0;
+      const idle = view.wallet - reserve;
+      const room = view.wallet * VIRTUAL.buyCapShare - view.boughtToday;
+      const budget = Math.min(idle, room);
+      const pf = market.portfolio(userId);
+      const loser = pf.positions.find((x) => (x.pnlPct >= 25 || x.pnlPct <= -20) && rnd() < 0.5);
+      if (loser) {
+        market.sell(userId, loser.key, loser.shares);
+        this.log(userId, 0, "stock", `賣 ${loser.name} ${loser.shares} 股（${loser.pnlPct}%）`);
+        return;
+      }
+      if (budget < 50_000) return;
+      const cands = view.rows.filter((r) => r.listed && r.price > 0 && r.price * 10 <= budget);
+      if (cands.length === 0) return;
+      const r = cands[Math.floor(rnd() * cands.length) % cands.length]!;
+      const shares = Math.max(1, Math.min(1000, Math.floor((budget * (0.3 + rnd() * 0.5)) / r.price)));
+      market.buy(userId, r.key, shares);
+      this.log(userId, 0, "stock", `買 ${r.name} ${shares} 股`);
+    } catch (e) {
+      if (!(e instanceof ServiceError)) console.error("virtual invest failed", e);
     }
   }
 
@@ -495,6 +531,46 @@ export class VirtualService {
       this.log(userId, best.id, "group", `成立集團「${name}」`);
     } catch (e) {
       if (!(e instanceof ServiceError)) console.error("virtual group failed", e);
+    }
+  }
+
+  /**
+   * 集團事業：總部商場的集團庫夠錢就依序開辦物流／廣告／旅宿／電力，撥款並買起步資產（和事業實驗室同一套指令、
+   * 同樣經過 runCommand 的權限與規則，被擋就等下次）。每次上線最多推進一步，且只有 40% 機率動手，節奏近似真人。
+   */
+  private driveGroup(userId: number, user: { id: number; displayName: string }, rnd: () => number): void {
+    const hq = this.repo.virtualMallIds(userId).find((id) => this.repo.groupOfHq(id) !== null);
+    if (hq === undefined || rnd() > 0.4) return;
+    const run = (cmd: Command): boolean => {
+      try {
+        return this.svc.runCommand(hq, user, cmd).ok;
+      } catch {
+        return false;
+      }
+    };
+    const s = this.svc.peek(hq);
+    if (!s?.group) return;
+    const ventures = (s.ventures ?? {}) as Record<string, GState>;
+    const kinds = ["logistics", "ads", "hotel", "energy"] as const;
+    const next = kinds.find((k) => !ventures[k]);
+    if (next) {
+      if (run({ type: "foundVenture", kind: next })) this.log(userId, hq, "venture", `開辦事業 ${next}`);
+      return;
+    }
+    // 已開辦的事業：缺資金就從集團庫撥一筆，再買起步資產
+    for (const k of kinds) {
+      const v = (this.svc.peek(hq)?.ventures as Record<string, GState> | undefined)?.[k];
+      if (!v) continue;
+      const treasury = this.svc.peek(hq)?.group?.treasury ?? 0;
+      if (treasury > 0 && (v.cash ?? 0) < 50_000_000 && run({ type: "groupTransfer", from: "treasury", to: k, amount: Math.floor(treasury * 0.25) })) {
+        this.log(userId, hq, "venture", `撥款給 ${k}`);
+        return;
+      }
+      const assets: Record<string, number> | undefined = k === "logistics" ? { trucks: 6 } : k === "ads" ? { screens: 6 } : undefined;
+      if (assets && Object.values(v.assets ?? {}).every((n) => !n) && run({ type: "ventureOps", kind: k, assets })) {
+        this.log(userId, hq, "venture", `添購 ${k} 資產`);
+        return;
+      }
     }
   }
 
