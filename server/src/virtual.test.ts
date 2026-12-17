@@ -273,3 +273,35 @@ describe("virtual players: stock investing", () => {
     expect(spent).toBeLessThanOrEqual(50_000_000 * VIRTUAL.buyCapShare * 1.05);
   });
 });
+
+describe("virtual players: no leaks in what players can read", () => {
+  it("player-facing endpoints never mention virtual/NPC/legacy, even after the virtual player acted", async () => {
+    const a = make();
+    const reg = await a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "leak1", password: "password123", displayName: "leak1" } });
+    const c = reg.cookies.find((x) => x.name === "coidle_sid")!;
+    const headers = { cookie: `coidle_sid=${c.value}` };
+    const uid = a.repo.userByName("leak1")!.id;
+    const { mallId } = a.service.createMall(uid, "洩漏測試商場");
+    const vId = a.service.virtual.addManual({ policy: "diligent", displayName: "ゆうき", mallName: "潮見廣場2", malls: 2 });
+    const vMall = a.repo.virtualMallIds(vId)[0]!;
+    clock.t += COMPETE_NEWBIE_MS + HOUR;
+    a.service.sync(mallId);
+    a.service.virtual.visit(vId);
+    a.service.alliances.propose(mallId, `m:${vMall}`).length;
+    const urls = ["/api/world", "/api/groups", "/api/market", "/api/market/news", "/api/book", "/api/ipo", "/api/reit", "/api/tob", "/api/sites", "/api/me", "/api/me/equity", "/api/me/wealth", "/api/me/corporate",
+      `/api/malls/${mallId}`, `/api/malls/${mallId}/state`, `/api/malls/${mallId}/activity`, `/api/malls/${mallId}/world/alliances`, `/api/malls/${mallId}/world/relations`, `/api/malls/${mallId}/world/deals`, `/api/malls/${mallId}/world/rail-lines`,
+      `/api/malls/${mallId}/brand-entries`, `/api/malls/${mallId}/holdings`, `/api/malls/${mallId}/shares/offers`, `/api/malls/${mallId}/world/jv`, `/api/malls/${mallId}/world/sales`, `/api/malls/${mallId}/media`];
+    const bad: string[] = [];
+    for (const u of urls) {
+      const r = await a.app.inject({ method: "GET", url: u, headers });
+      const body = r.body;
+      if (/virtual|"npc"|NPC|legacy|"n:/i.test(body)) bad.push(`${u} → ${(body.match(/.{30}(virtual|"npc"|NPC|legacy|"n:).{30}/i) ?? [body.slice(0, 80)])[0]}`);
+    }
+    expect(bad).toEqual([]);
+    // 直接用玩家身分去讀虛擬商場的內部資料：和讀任何別人的商場一樣被擋
+    for (const u of [`/api/malls/${vMall}/state`, `/api/malls/${vMall}/finance`, `/api/malls/${vMall}/perms`]) {
+      const r = await a.app.inject({ method: "GET", url: u, headers });
+      expect([401, 403, 404]).toContain(r.statusCode);
+    }
+  });
+});
