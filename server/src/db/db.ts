@@ -990,6 +990,28 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX idx_escrow_user ON dividend_escrow(user_id);
   CREATE INDEX idx_escrow_scope ON dividend_escrow(scope);
   `,
+  `
+  -- 虛擬玩家（docs/virtual-players.md）：帳號是 users（role='virtual'），這裡只存機器人要記的事；不被任何玩家 API 讀取
+  CREATE TABLE virtual_players (
+    user_id INTEGER PRIMARY KEY,
+    persona_json TEXT NOT NULL,
+    plan_json TEXT NOT NULL DEFAULT '{}',
+    next_at INTEGER NOT NULL DEFAULT 0,
+    state TEXT NOT NULL DEFAULT 'active',
+    born_at INTEGER NOT NULL,
+    source TEXT NOT NULL DEFAULT 'auto',
+    legacy_npc TEXT
+  );
+  CREATE TABLE virtual_actions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    mall_id INTEGER NOT NULL DEFAULT 0,
+    action TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT ''
+  );
+  CREATE INDEX idx_virtual_actions ON virtual_actions(user_id, ts DESC);
+  `,
 ];
 
 export function openDb(path: string): Db {

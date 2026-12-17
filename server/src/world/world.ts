@@ -139,7 +139,7 @@ export class WorldService {
           level: p.level,
           mallId: p.mall_id,
           revenue30: p.revenue30,
-          eligible: p.created_at <= end - SEASON_MIN_AGE_MS && p.revenue30 > 0,
+          eligible: p.created_at <= end - SEASON_MIN_AGE_MS && p.revenue30 > 0 && !this.repo.isVirtualMall(p.mall_id), // 虛擬玩家上榜、不領獎（docs/virtual-players.md §5.4）
         })),
         ...NPC_MALLS.filter((n) => !this.npc.overrides()[n.id]?.hidden).map((n) => {
           const e = npcEntry(n, end, this.npc.overrides()[n.id], this.npc.pace());

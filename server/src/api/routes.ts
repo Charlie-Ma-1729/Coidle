@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { NPC_STATION, SITE_FEATURE, SITE_ZONES, zoneOfSite, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, unsafeInput,type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
+import { NPC_CONVERTED, NPC_STATION, SITE_FEATURE, SITE_ZONES, zoneOfSite, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, unsafeInput,type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
 import type { ContentService, ContentKind } from "../ai/service";
 import { hashPassword, hashToken, newInviteCode, newSessionToken, verifyPassword } from "../auth/password";
 import type { Config } from "../config";
@@ -249,7 +249,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const user = repo.userByName(username);
     // 帳號不存在時也跑一次雜湊，避免用回應時間猜帳號
     // Overseer 只能用金鑰登入；這裡一律當成帳號或密碼錯誤
-    const ok = user && user.role !== "overseer" ? await verifyPassword(password, user.pass_hash) : (await hashPassword(password), false);
+    const ok = user && user.role !== "overseer" && user.role !== "virtual" ? await verifyPassword(password, user.pass_hash) : (await hashPassword(password), false);
     if (!ok || !user) {
       const cur = f && f.resetAt > now() ? f : { n: 0, resetAt: now() + 10 * 60_000 };
       cur.n++;
@@ -294,7 +294,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.get("/api/me", async (req): Promise<MeResponse> => {
     const user = requireUser(req, repo, now());
     return {
-      user: { id: user.id, username: user.username, displayName: user.display_name, role: user.role },
+      user: { id: user.id, username: user.username, displayName: user.display_name, role: user.role === "overseer" ? "overseer" : "player" },
       malls: repo.mallsOfUser(user.id).map((m) => ({ id: m.id, name: m.name, role: m.role, isOwner: m.is_owner === 1 })),
     };
   });
@@ -1507,7 +1507,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
       (byStation[row.station] ??= []).push(repo.mallById(row.mallId)?.name ?? `#${row.mallId}`);
       (idsByStation[row.station] ??= []).push(row.mallId); // 玩家商場排在前面，索引和 malls 對齊
     }
-    for (const [npc, st] of Object.entries(NPC_STATION)) (byStation[st] ??= []).push(`${npc}（世界商場）`);
+    for (const [npc, st] of Object.entries(NPC_STATION)) if (!NPC_CONVERTED.has(npc)) (byStation[st] ??= []).push(`${npc}（世界商場）`);
     return {
       enabled: SITE_FEATURE.enabled,
       required: list.required,
@@ -1718,6 +1718,51 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     };
     note(req, "npc.act", `npc:${id}`, { ...act });
     return { message: service.npcActor.manual(id, act) };
+  });
+
+  // ── 虛擬玩家（docs/virtual-players.md）：清單、設定（人數上限／每日自動加入）、手動加入、凍結／淘汰、立刻上線
+  app.get("/api/admin/virtual", async () => ({
+    settings: service.virtual.settings(),
+    players: service.virtual.list(),
+    pending: service.virtual.pending(),
+    recent: service.virtual.recent(80),
+    joined24h: repo.virtualRows().filter((r) => r.born_at > now() - 86_400_000 && r.source === "auto").length,
+  }));
+  app.post("/api/admin/virtual/settings", async (req) => {
+    const b = body(req) as Record<string, unknown>;
+    const patch = {
+      ...(typeof b.enabled === "boolean" ? { enabled: b.enabled } : {}),
+      ...(typeof b.maxPlayers === "number" ? { maxPlayers: b.maxPlayers } : {}),
+      ...(typeof b.joinPerDay === "number" ? { joinPerDay: b.joinPerDay } : {}),
+    };
+    const out = service.virtual.setSettings(patch);
+    note(req, "virtual.settings", "", { ...patch });
+    return out;
+  });
+  app.post("/api/admin/virtual/add", async (req) => {
+    const b = body(req) as Record<string, unknown>;
+    const policy = b.policy === "diligent" || b.policy === "periodic" || b.policy === "lazy" || b.policy === "chaotic" ? b.policy : undefined;
+    const userId = service.virtual.addManual({
+      policy,
+      displayName: typeof b.displayName === "string" ? b.displayName.slice(0, 20) : undefined,
+      mallName: typeof b.mallName === "string" ? b.mallName.slice(0, 30) : undefined,
+      malls: typeof b.malls === "number" ? b.malls : undefined,
+    });
+    note(req, "virtual.add", `virtual:${userId}`, { policy: policy ?? "random" });
+    return { userId };
+  });
+  app.post("/api/admin/virtual/:id/state", async (req) => {
+    const id = Number((req.params as { id: string }).id);
+    const st = (body(req) as { state?: string }).state;
+    if (st !== "active" && st !== "idle" && st !== "retired") throw new ServiceError(400, "狀態只能是 active／idle／retired");
+    service.virtual.setState(id, st);
+    note(req, "virtual.state", `virtual:${id}`, { state: st });
+    return { ok: true };
+  });
+  app.post("/api/admin/virtual/:id/visit", async (req) => {
+    const id = Number((req.params as { id: string }).id);
+    note(req, "virtual.visit", `virtual:${id}`);
+    return service.virtual.visitNow(id);
   });
 
   // ── 營運與玩家數據

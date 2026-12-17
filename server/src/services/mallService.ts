@@ -199,6 +199,7 @@ import { AllianceService } from "../world/alliances";
 import { TradeService } from "../world/trade";
 import { CompeteService } from "../world/compete";
 import { NpcActor } from "../world/npcActor";
+import { VirtualService } from "../virtual/virtualService";
 import { RelationService } from "../world/relations";
 import { JvService } from "../world/jv";
 import { VentureSaleService, valueOfVenture } from "../world/ventureSale";
@@ -504,6 +505,8 @@ export class MallService {
   readonly nearby: NearbyEventService;
   /** NPC 商場的自動出手與回覆 */
   readonly npcActor: NpcActor;
+  /** 虛擬玩家（docs/virtual-players.md）：對外沒有任何標示，只有管理室看得到 */
+  readonly virtual: VirtualService;
   readonly relations: RelationService;
   /** 合資事業 */
   readonly jv: JvService;
@@ -599,6 +602,7 @@ export class MallService {
       },
     });
     this.npcActor.nearby = this.nearby;
+    this.virtual = new VirtualService(repo, this, now);
     this.relations = new RelationService(repo, now);
     this.relations.expand = (key) => this.groupKeys(key);
     this.npcActor.relationOf = (a, b) => this.relations.value(a, b);
@@ -1739,6 +1743,16 @@ export class MallService {
   siteRequired(): boolean {
     if (!SITE_FEATURE.enabled) return false;
     return this.now() >= this.siteLaunchMs() + SITE_ANNOUNCE_MS;
+  }
+  /** 虛擬玩家選站用：各站使用數 */
+  virtualSiteUsed(): Record<string, number> {
+    return this.siteUsed();
+  }
+  /** 虛擬玩家回填歷史後，把算好的狀態放進這座商場（快取＋存檔＋名錄） */
+  installState(mallId: number, s: MallState): void {
+    this.cache.set(mallId, s);
+    this.persist(mallId, s);
+    this.refreshDirectory(mallId, s, this.now(), true);
   }
   /** 各站使用數（真人商場＋NPC） */
   private siteUsed(): Record<string, number> {
@@ -3038,7 +3052,7 @@ export class MallService {
       last = this.repo.lastBalanceDay(mallId);
       this.balanceLast.set(mallId, last);
     }
-    if (newest.day <= last || this.repo.isSandbox(mallId)) return;
+    if (newest.day <= last || this.repo.isSandbox(mallId) || this.repo.isVirtualMall(mallId)) return; // 虛擬玩家不進平衡數據
     const members = this.repo.memberCount(mallId);
     for (const r of s.reports) {
       if (r.day > last) this.repo.addBalanceDay(balanceRow(mallId, r, s, members, r === newest, this.now()));
@@ -3712,6 +3726,7 @@ export class MallService {
       this.bankruptcy.tick();
       this.tob.tick();
       this.npcActor.tick();
+      this.virtual.tick();
     } catch (e) {
       console.error("world tick failed", e);
     }

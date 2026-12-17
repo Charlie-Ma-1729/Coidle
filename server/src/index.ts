@@ -11,6 +11,9 @@ try {
 const clockOffsetMs = Number(process.env.DEV_CLOCK_OFFSET_HOURS ?? 0) * 3_600_000;
 const { app, service, repo, config, content, metrics, tracker } = buildApp({ now: () => Date.now() + clockOffsetMs });
 
+// 虛擬玩家：啟動後在背景回填起始 10 位（8 位舊 NPC 就地轉換）；總開關與人數上限在管理室
+service.virtual.autoStart = true;
+
 // 排程：每 30 秒把所有商場推進到「現在」——玩家離線時商場照樣營業
 const timedTick = () => {
   const t0 = performance.now();

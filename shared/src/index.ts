@@ -140,3 +140,5 @@ export interface HealthResponse {
 }
 
 export * from "./game/deep/hotelLinks";
+export * from "./game/virtual";
+export * from "./game/brandWords";

@@ -15,12 +15,13 @@ import { LiveTab } from "./LiveTab";
 import { MallsTab } from "./MallsTab";
 import { MarketTab } from "./MarketTab";
 import { NpcTab } from "./NpcTab";
+import { VirtualTab } from "./VirtualTab";
 import { UsersTab } from "./UsersTab";
 import { DialogHost, Ico, type IconName } from "./kit";
 import { errMsg, logout, myMalls, openMall, toast, user } from "../store";
 import "./admin.css";
 
-type Tab = "dash" | "actions" | "trends" | "balance" | "malls" | "sites" | "groups" | "users" | "npc" | "market" | "equity" | "intermall" | "events" | "ai" | "live" | "audit";
+type Tab = "dash" | "actions" | "trends" | "balance" | "malls" | "sites" | "groups" | "users" | "npc" | "virtual" | "market" | "equity" | "intermall" | "events" | "ai" | "live" | "audit";
 interface TabDef {
   id: Tab;
   label: string;
@@ -49,6 +50,7 @@ const GROUPS: { title: string; tabs: TabDef[] }[] = [
       { id: "groups", label: "集團與事業", icon: "npc", title: "集團與事業", desc: "集團、股東、旗下商場與各事業現況（唯讀）。" },
       { id: "users", label: "使用者", icon: "users", title: "使用者", desc: "搜尋帳號、看錢包與最近動作、重設密碼、登出裝置、刪除帳號。" },
       { id: "npc", label: "NPC 商場", icon: "npc", title: "NPC 商場", desc: "玩家分不出誰是 NPC；在這裡調整、操控它們出手。" },
+      { id: "virtual", label: "虛擬玩家", icon: "npc", title: "虛擬玩家", desc: "真實模擬的 AI 經營者（商場、集團、持股都是真的）；人數上限、每日加入量、手動加入。" },
     ],
   },
   {
@@ -189,6 +191,7 @@ export function Console() {
           {tab === "intermall" && <ViewTab path="/view/inter-mall" />}
           {tab === "users" && (ov ? <UsersTab ov={ov} reload={reload} /> : loading)}
           {tab === "npc" && (ov ? <NpcTab ov={ov} reload={reload} /> : loading)}
+          {tab === "virtual" && (ov ? <VirtualTab ov={ov} reload={reload} /> : loading)}
           {tab === "events" && (ov ? <EventsTab ov={ov} /> : loading)}
           {tab === "market" && (
             <>

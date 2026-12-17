@@ -28,9 +28,15 @@ export const NPC_STATION: Record<string, string> = {
 /** 各站被 NPC 佔掉的名額 */
 export function npcOccupancy(): Record<string, number> {
   const out: Record<string, number> = {};
-  for (const st of Object.values(NPC_STATION)) out[st] = (out[st] ?? 0) + 1;
+  for (const [id, st] of Object.entries(NPC_STATION)) if (!NPC_CONVERTED.has(id)) out[st] = (out[st] ?? 0) + 1;
   return out;
 }
+
+/**
+ * 已經轉成虛擬玩家（真正的商場，自己佔 mall_sites）的舊 NPC：不再用固定表佔名額，免得重複計算。
+ * 由伺服器的虛擬玩家服務在啟動與轉換時填入（docs/virtual-players.md §2.4）。
+ */
+export const NPC_CONVERTED = new Set<string>();
 
 /** 站還有名額嗎（used 已含 NPC 與真人商場） */
 export const stationHasRoom = (st: Station, used: Record<string, number>): boolean => (used[st.id] ?? 0) < stationCapacity(st);

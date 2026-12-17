@@ -42,20 +42,40 @@ export interface BotRun {
 /** 偏好順序貼近真人：正式資料裡玩家很快就蓋高單價的鞋、服飾、卡拉 OK、夾娃娃機 */
 const PREFERRED = ["shoes", "fashion", "karaoke", "claw", "select_shop", "takoyaki", "kushikatsu", "ramen", "kissaten", "udon", "bubble_tea", "curry", "sweets", "drugstore", "brunch", "italian", "cinema", "arcade_vr", "yakiniku", "sushi", "izakaya", "gym", "spa", "gyoza", "onigiri", "taiyaki", "convenience", "cosmetics", "bowling", "claw", "anime_goods", "camera", "nail", "yoga", "tonkatsu", "craft_beer", "food_truck", "capsule_hotel"];
 
+/** 錄製模式（虛擬玩家用）：機器人在複本上決策，成功的指令會被記下，由控制器再逐一用真玩家的指令路徑重放 */
+let recorder: Command[] | null = null;
+
 function tryApply(s: MallState, cmd: Command): MallState {
   const r = applyCommand(s, cmd, { id: "bot", name: "機器人" });
+  if (r.ok) recorder?.push(cmd);
   return r.ok ? r.state : s;
+}
+
+/**
+ * 替一座商場規劃「這次上線要下哪些指令」：決策程式和平衡模擬完全相同（diligentDay／chaoticDay），
+ * 但不改傳進來的狀態，只回傳指令清單。收件匣（客訴、評價）不處理：交給引擎依離線偏好自動處理，和真人離線時一樣。
+ */
+export function planVisit(kind: "diligent" | "periodic" | "lazy" | "chaotic", state: MallState, rnd: () => number, features: Partial<Features> = {}): Command[] {
+  recorder = [];
+  try {
+    const copy = structuredClone(state);
+    if (kind === "chaotic") chaoticDay(copy, rnd);
+    else diligentDay(copy, rnd, { ...ALL, venture: false, ...(kind === "lazy" ? { expand: rnd() < 0.35, research: false, promo: rnd() < 0.2, tech: rnd() < 0.3 } : {}), ...features }, true);
+    return recorder;
+  } finally {
+    recorder = null;
+  }
 }
 
 /** 勤勞玩家的一天：處理待辦、擴張、研發、促銷 */
 export interface Features { expand: boolean; promo: boolean; research: boolean; regulars: boolean; refresh: boolean; upkeep: boolean; tech: boolean; lease: boolean; /** 蓋大型設施：省略／true＝全部種類都蓋；false＝不蓋；陣列＝只蓋這幾種（平衡掃描用） */ facility?: boolean | string[]; /** 集團與事業（階段 3，預設不開，不影響既有平衡數字）：設立集團、開辦人力派遣・教育、依商場規模調人力、報價 ×1.2、專攻派遣 */ venture?: boolean; /** 大型設施的營運策略（平衡掃描用）：停車政策、價格倍率、加值服務、排最熱的片、是否招商；省略＝預設（免費、原價、不開加值、平均片、自營），但設備老舊時會維護 */ ops?: { parking?: "free" | "validate" | "paid"; price?: number; extra?: boolean; bestFilm?: boolean; leaseAll?: boolean } }
 const ALL: Features = { expand: true, promo: true, research: true, regulars: true, refresh: true, upkeep: true, tech: true, lease: true };
 
-function diligentDay(s0: MallState, rnd: () => number, f: Features = ALL): MallState {
+function diligentDay(s0: MallState, rnd: () => number, f: Features = ALL, planning = false): MallState {
   const expand = f.expand;
   let s = s0;
   if (s.pending.length > 0 || s.inspections.pending.some((p) => p.prep === null)) s = tryApply(s, { type: "resolveAllDefault" });
-  for (const it of s.inbox.slice()) {
+  for (const it of planning ? [] : s.inbox.slice()) {
     const c = structuredClone(s);
     if (resolveInbox(c, it.uid, null).ok) s = c;
   }

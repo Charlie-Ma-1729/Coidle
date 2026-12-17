@@ -2,7 +2,7 @@ import { invTaxStep, type InvTaxYear } from "@coidle/shared";
 import { DEFAULT_SERVER_CLOCK, INITIAL_SHARES, normalizeNotifyPrefs, serverTickAt, type ActivityEntry, type EquityStanding, type LedgerEntry, type LedgerKind, type MemberInfo, type MemberPerm, type NotifyPrefs, type PermDomain, type PermLevel, type RoleId, type ServerClock } from "@coidle/shared";
 import type { Db } from "./db";
 
-export type UserRole = "player" | "overseer";
+export type UserRole = "player" | "overseer" | "virtual";
 
 export interface SaleRow {
   id: number;
@@ -233,6 +233,65 @@ export class Repo {
       .prepare("INSERT INTO users (username, username_lc, display_name, pass_hash, created_at, role) VALUES (?, ?, ?, ?, ?, 'overseer')")
       .run(username, username.toLowerCase(), displayName, keyHash, now);
     return Number(r.lastInsertRowid);
+  }
+  // ── 虛擬玩家（docs/virtual-players.md）：帳號是 role='virtual' 的 users；登入永遠失敗（密碼雜湊不是合法格式）
+  createVirtualUser(username: string, displayName: string, now: number): number {
+    const r = this.db
+      .prepare("INSERT INTO users (username, username_lc, display_name, pass_hash, created_at, last_seen_at, role) VALUES (?, ?, ?, '!', ?, ?, 'virtual')")
+      .run(username, username.toLowerCase(), displayName, now, now);
+    return Number(r.lastInsertRowid);
+  }
+  /** 把一位虛擬玩家與他的商場「註冊時間」往前挪（回填歷史用） */
+  backdate(userId: number, mallId: number, at: number): void {
+    this.db.prepare("UPDATE users SET created_at = ? WHERE id = ?").run(at, userId);
+    this.db.prepare("UPDATE malls SET created_at = ? WHERE id = ?").run(at, mallId);
+    this.db.prepare("UPDATE mall_directory SET created_at = ? WHERE mall_id = ?").run(at, mallId);
+    this.db.prepare("UPDATE memberships SET joined_at = ? WHERE mall_id = ? AND user_id = ?").run(at, mallId, userId);
+  }
+  setLastSeen(userId: number, at: number): void {
+    this.db.prepare("UPDATE users SET last_seen_at = ? WHERE id = ?").run(at, userId);
+  }
+  insertVirtual(r: { userId: number; persona: unknown; nextAt: number; bornAt: number; source: string; legacyNpc?: string }): void {
+    this.db
+      .prepare("INSERT INTO virtual_players (user_id, persona_json, plan_json, next_at, state, born_at, source, legacy_npc) VALUES (?, ?, '{}', ?, 'active', ?, ?, ?)")
+      .run(r.userId, JSON.stringify(r.persona), r.nextAt, r.bornAt, r.source, r.legacyNpc ?? null);
+  }
+  virtualRows(): { user_id: number; persona_json: string; plan_json: string; next_at: number; state: string; born_at: number; source: string; legacy_npc: string | null; display_name: string; last_seen_at: number }[] {
+    return this.db
+      .prepare("SELECT v.user_id, v.persona_json, v.plan_json, v.next_at, v.state, v.born_at, v.source, v.legacy_npc, u.display_name, u.last_seen_at FROM virtual_players v JOIN users u ON u.id = v.user_id ORDER BY v.user_id")
+      .all() as never;
+  }
+  setVirtualState(userId: number, state: string): void {
+    this.db.prepare("UPDATE virtual_players SET state = ? WHERE user_id = ?").run(state, userId);
+  }
+  setVirtualNext(userId: number, nextAt: number, plan?: unknown): void {
+    if (plan === undefined) this.db.prepare("UPDATE virtual_players SET next_at = ? WHERE user_id = ?").run(nextAt, userId);
+    else this.db.prepare("UPDATE virtual_players SET next_at = ?, plan_json = ? WHERE user_id = ?").run(nextAt, JSON.stringify(plan), userId);
+  }
+  setVirtualPersona(userId: number, persona: unknown): void {
+    this.db.prepare("UPDATE virtual_players SET persona_json = ? WHERE user_id = ?").run(JSON.stringify(persona), userId);
+  }
+  addVirtualAction(r: { ts: number; userId: number; mallId: number; action: string; detail: string }): void {
+    this.db.prepare("INSERT INTO virtual_actions (ts, user_id, mall_id, action, detail) VALUES (?, ?, ?, ?, ?)").run(r.ts, r.userId, r.mallId, r.action, r.detail);
+    this.db.prepare("DELETE FROM virtual_actions WHERE id < (SELECT MAX(id) FROM virtual_actions) - 5000").run();
+  }
+  virtualActions(limit: number, userId?: number): { id: number; ts: number; user_id: number; mall_id: number; action: string; detail: string }[] {
+    return (userId === undefined
+      ? this.db.prepare("SELECT * FROM virtual_actions ORDER BY id DESC LIMIT ?").all(limit)
+      : this.db.prepare("SELECT * FROM virtual_actions WHERE user_id = ? ORDER BY id DESC LIMIT ?").all(userId, limit)) as never;
+  }
+  virtualActionCount(sinceMs: number, action?: string): number {
+    const r = (action === undefined
+      ? this.db.prepare("SELECT COUNT(*) AS n FROM virtual_actions WHERE ts >= ?").get(sinceMs)
+      : this.db.prepare("SELECT COUNT(*) AS n FROM virtual_actions WHERE ts >= ? AND action = ?").get(sinceMs, action)) as { n: number };
+    return r.n;
+  }
+  /** 這座商場（或集團本部）是不是虛擬玩家經營的（創辦人是 role='virtual'）；統計與平衡數據要排除 */
+  isVirtualMall(mallId: number): boolean {
+    return !!this.db.prepare("SELECT 1 AS x FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.mall_id = ? AND m.is_owner = 1 AND u.role = 'virtual' LIMIT 1").get(mallId);
+  }
+  virtualMallIds(userId: number): number[] {
+    return (this.db.prepare("SELECT mall_id AS id FROM memberships WHERE user_id = ? ORDER BY mall_id").all(userId) as { id: number }[]).map((r) => r.id);
   }
   overseers(): UserRow[] {
     return this.db.prepare("SELECT id, username, display_name, pass_hash, role FROM users WHERE role = 'overseer' ORDER BY id").all() as unknown as UserRow[];
