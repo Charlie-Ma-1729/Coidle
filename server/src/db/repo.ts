@@ -1432,6 +1432,12 @@ export class Repo {
     return this.db.prepare("SELECT id, ts, attacker, target_key, persona FROM attacks WHERE id > ? AND target_key LIKE 'n:%' ORDER BY id LIMIT 50").all(afterId) as never;
   }
 
+  /** 真人玩家（排除管理者、虛擬玩家、測試帳號）的註冊與最後上線時間：留存追蹤用 */
+  realPlayerSpans(): { created_at: number; last_seen_at: number }[] {
+    return this.db
+      .prepare("SELECT created_at, last_seen_at FROM users WHERE role = 'player' AND last_seen_at > 0 AND id NOT IN (SELECT ms.user_id FROM memberships ms JOIN malls m ON m.id = ms.mall_id WHERE m.sandbox = 1)")
+      .all() as never;
+  }
   /** 對虛擬商場出手的紀錄（編號大於 afterId），回敬用 */
   attacksAgainstMalls(afterId: number, mallIds: number[]): { id: number; ts: number; attacker: number; target_key: string; persona: string }[] {
     if (mallIds.length === 0) return [];

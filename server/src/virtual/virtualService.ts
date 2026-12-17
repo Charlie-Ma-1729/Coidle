@@ -195,7 +195,7 @@ export class VirtualService {
   private enqueue(o: { source: string; days: number; legacyNpc?: string; mallName?: string; policy?: VirtualPolicy; strong?: boolean; displayName?: string }): void {
     const seed = (this.mix(`${o.source}:${o.legacyNpc ?? this.seq}:${this.now()}`) ^ ++this.seq) >>> 0;
     const rnd = mulberry(seed);
-    const persona = makePersona(rnd, { policy: o.policy, strong: o.strong });
+    const persona = makePersona(rnd, { policy: o.policy, strong: o.strong, lifespanPool: this.retention().pool });
     const names = this.freshNames(rnd, o.mallName, o.displayName);
     const nowMs = this.now();
     const startMs = nowMs - o.days * REAL_MS_PER_GAME_DAY;
@@ -359,7 +359,7 @@ export class VirtualService {
     const nowMs = this.now();
     const seed = (this.mix(`manual:${this.seq}:${nowMs}`) ^ ++this.seq) >>> 0;
     const rnd = mulberry(seed);
-    const persona = makePersona(rnd, { policy: o.policy });
+    const persona = makePersona(rnd, { policy: o.policy, lifespanPool: this.retention().pool });
     if (o.malls !== undefined) persona.maxMalls = clampInt(o.malls, 1, VIRTUAL.maxMallsHard, 1);
     const names = this.freshNames(rnd, o.mallName?.trim() || undefined, o.displayName?.trim() || undefined);
     const userId = this.createAccount(names.displayName, nowMs);
@@ -506,6 +506,48 @@ export class VirtualService {
   pending(): { name: string; days: number; done: number; source: string }[] {
     return this.jobs.map((j) => ({ name: j.mallName, days: j.days, done: j.d, source: j.source }));
   }
+
+  /**
+   * 真人留存追蹤：每位真人玩家「註冊到最後上線」的天數。7 天內還上線的算還在玩（棄坑日 0＝長期），
+   * 其餘算已離開（棄坑日＝玩了幾天，至少 2）。真人 ≥20 位且已離開 ≥8 位時，新虛擬玩家的棄坑日改從這份分布抽，
+   * 不夠時沿用預設比例。每 10 分鐘重算一次。
+   */
+  retention(): { players: number; active: number; churned: number; calibrated: boolean; medianDays: number; leave14d: number; leave60d: number; pool: number[] } {
+    const t = this.now();
+    if (this.retCache && t - this.retCache.at < 600_000) return this.retCache.v;
+    const rows = this.repo.realPlayerSpans();
+    const DAYMS = 86_400_000;
+    const pool: number[] = [];
+    const lifes: number[] = [];
+    let active = 0;
+    for (const r of rows) {
+      const idle = (t - r.last_seen_at) / DAYMS;
+      const life = Math.max(0, (r.last_seen_at - r.created_at) / DAYMS);
+      if (idle <= 7) {
+        active++;
+        pool.push(0);
+      } else {
+        lifes.push(life);
+        pool.push(Math.max(2, Math.round(life)));
+      }
+    }
+    lifes.sort((a, b) => a - b);
+    const churned = lifes.length;
+    const calibrated = rows.length >= 20 && churned >= 8;
+    const v = {
+      players: rows.length,
+      active,
+      churned,
+      calibrated,
+      medianDays: churned ? Math.round(lifes[Math.floor(churned / 2)]! * 10) / 10 : 0,
+      leave14d: rows.length ? Math.round((lifes.filter((x) => x <= 14).length / rows.length) * 100) : 0,
+      leave60d: rows.length ? Math.round((lifes.filter((x) => x <= 60).length / rows.length) * 100) : 0,
+      pool: calibrated ? pool : [],
+    };
+    this.retCache = { at: t, v };
+    return v;
+  }
+  private retCache: { at: number; v: ReturnType<VirtualService["retention"]> } | null = null;
 
   list(): VirtualRowView[] {
     return this.repo.virtualRows().map((r) => {

@@ -34,6 +34,7 @@ interface Data {
   pending: { name: string; days: number; done: number; source: string }[];
   recent: { id: number; ts: number; userId: number; mallId: number; action: string; detail: string }[];
   joined24h: number;
+  retention?: { players: number; active: number; churned: number; calibrated: boolean; medianDays: number; leave14d: number; leave60d: number };
 }
 
 const POLICY: Record<string, string> = { diligent: "全勤強敵", periodic: "週期型", lazy: "偷懶型", chaotic: "混亂型" };
@@ -73,6 +74,14 @@ export function VirtualTab(props: { ov: Overview; reload: () => Promise<void> })
   const active = d.players.filter((p) => p.state === "active").length;
   return (
     <>
+      {d.retention && (
+        <Card title="真人留存追蹤" desc="新虛擬玩家的「棄坑日」依真人實際玩多久來抽；真人 ≥20 位且已離開 ≥8 位才會啟用校正，之前用預設比例。">
+          <div class="ad-muted">
+            真人 {d.retention.players} 位・7 天內還在玩 {d.retention.active} 位・已離開 {d.retention.churned} 位・離開者中位數玩 {d.retention.medianDays} 天・14 天內離開 {d.retention.leave14d}%・60 天內離開 {d.retention.leave60d}%・
+            <b>{d.retention.calibrated ? "已用真人資料校正" : "資料不足，用預設比例"}</b>
+          </div>
+        </Card>
+      )}
       <Card title="虛擬玩家設定" desc="玩家看不出這些是 AI 經營的：商場、集團、持股、車站都是真的。人數上限與每日自動加入量改了立刻生效（不用重啟）。">
         <div class="ad-row" style={{ gap: "22px", flexWrap: "wrap" }}>
           <Switch checked={d.settings.enabled} onChange={(v) => void run(() => adminApi.post("/virtual/settings", { enabled: v }), v ? "已開啟" : "已暫停（所有虛擬玩家停止下指令，商場照引擎跑）")} label="啟用（緊急暫停）" />

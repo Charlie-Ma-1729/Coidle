@@ -1726,6 +1726,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     players: service.virtual.list(),
     pending: service.virtual.pending(),
     recent: service.virtual.recent(80),
+    retention: (({ pool: _p, ...r }) => r)(service.virtual.retention()),
     joined24h: repo.virtualRows().filter((r) => r.born_at > now() - 86_400_000 && r.source === "auto").length,
   }));
   app.post("/api/admin/virtual/settings", async (req) => {

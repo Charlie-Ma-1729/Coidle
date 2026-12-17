@@ -229,3 +229,26 @@ describe("virtual players: social actions through the same rules as players", ()
     expect(() => a.service.virtual.social.react()).not.toThrow();
   });
 });
+
+describe("virtual players: retention tracker", () => {
+  it("falls back to defaults with few real players, calibrates from real lifespans when enough", () => {
+    const a = make();
+    expect(a.service.virtual.retention().calibrated).toBe(false);
+    const ins = a.repo.db.prepare("INSERT INTO users (username, username_lc, display_name, pass_hash, created_at, last_seen_at, role) VALUES (?, ?, ?, 'x', ?, ?, 'player')");
+    const DAYMS = 86_400_000;
+    for (let i = 0; i < 30; i++) {
+      // 前 12 位只玩 3 天就離開，其餘持續上線
+      const created = clock.t - 40 * DAYMS;
+      ins.run(`r${i}`, `r${i}`, `r${i}`, created, i < 12 ? created + 3 * DAYMS : clock.t - DAYMS);
+    }
+    clock.t += 11 * 60_000;
+    const r = a.service.virtual.retention();
+    expect(r.calibrated).toBe(true);
+    expect(r.churned).toBe(12);
+    expect(r.active).toBe(18);
+    expect(r.medianDays).toBe(3);
+    const rnd = mulberry(5);
+    const lifes = Array.from({ length: 200 }, () => makePersona(rnd, { lifespanPool: r.pool }).lifespanDays);
+    expect(new Set(lifes)).toEqual(new Set([0, 3]));
+  });
+});

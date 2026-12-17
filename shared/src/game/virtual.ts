@@ -68,7 +68,7 @@ export function mulberry(seed: number): () => number {
 const pick = <T>(rnd: () => number, xs: readonly T[]): T => xs[Math.floor(rnd() * xs.length) % xs.length]!;
 
 /** 抽一個人格：強度分層約 10% 全勤強敵、30% 週期型、40% 偷懶型、20% 混亂 */
-export function makePersona(rnd: () => number, opts: { policy?: VirtualPolicy; strong?: boolean } = {}): VirtualPersona {
+export function makePersona(rnd: () => number, opts: { policy?: VirtualPolicy; strong?: boolean; lifespanPool?: number[] } = {}): VirtualPersona {
   const r = rnd();
   const policy: VirtualPolicy = opts.policy ?? (opts.strong ? "diligent" : r < 0.1 ? "diligent" : r < 0.4 ? "periodic" : r < 0.8 ? "lazy" : "chaotic");
   const ambition = Math.round(rnd() * 100) / 100;
@@ -85,6 +85,8 @@ export function makePersona(rnd: () => number, opts: { policy?: VirtualPolicy; s
     wantsGroup: policy !== "chaotic" && ambition > 0.55 && rnd() < 0.7,
     // 約 1/3 兩週內棄坑、1/3 兩個月內、其餘長期（正式資料校正前的預設，見 docs/virtual-players.md §5.3）
     lifespanDays: (() => {
+      // 真人資料夠多時，從真人的實際「玩多久」抽（0＝長期不棄坑）
+      if (opts.lifespanPool && opts.lifespanPool.length >= 20) return opts.lifespanPool[Math.floor(rnd() * opts.lifespanPool.length) % opts.lifespanPool.length]!;
       const q = rnd();
       return q < 0.33 ? 4 + Math.floor(rnd() * 10) : q < 0.66 ? 14 + Math.floor(rnd() * 46) : 0;
     })(),
