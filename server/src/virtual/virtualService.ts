@@ -84,9 +84,14 @@ interface Job {
   startMs: number;
   /** 做完後落後伺服器的遊戲日數（之後靠追趕速度追上） */
   lagDays: number;
+  /** 重建既有舊 NPC 的歷史：做完只換狀態，不建新帳號 */
+  rebuild?: { userId: number; mallId: number; persona: VirtualPersona };
 }
 
-const clampInt = (v: unknown, lo: number, hi: number, fallback: number): number => {
+/** meta 鍵前綴：已用新規則重建過歷史的舊 NPC */
+const REBUILT_KEY = "virtual:legacyRebuilt:";
+
+const clampInt =(v: unknown, lo: number, hi: number, fallback: number): number => {
   const n = typeof v === "number" && Number.isFinite(v) ? Math.round(v) : fallback;
   return Math.min(hi, Math.max(lo, n));
 };
@@ -189,23 +194,31 @@ export class VirtualService {
     for (const def of NPC_MALLS) {
       if (done.has(def.id) || this.jobs.some((j) => j.legacyNpc === def.id)) continue;
       const r = mulberry(this.mix(def.id));
-      let days: number;
-      let lagDays = 0;
-      if (this.legacyDays) {
-        days = this.legacyDays[0] + Math.floor(r() * (this.legacyDays[1] - this.legacyDays[0] + 1));
-      } else {
-        // 活滿伺服器已營運的天數（以最早的商場為準），再落後 5～80 天：轉換後等級不會突然掉光，彼此也有差距
-        const first = this.repo.allMalls().filter((m) => !m.sandbox).reduce((a, m) => Math.min(a, m.created_at), this.now());
-        const age = Math.min(this.legacyAgeCap, Math.max(30, Math.floor((this.now() - first) / REAL_MS_PER_GAME_DAY)));
-        lagDays = this.legacyLag[0] + Math.floor(r() * (this.legacyLag[1] - this.legacyLag[0] + 1));
-        lagDays = Math.min(lagDays, Math.max(0, age - 10));
-        days = age - lagDays;
-      }
+      const { days, lagDays } = this.legacySpan(def.id);
       this.enqueue({ source: "legacy", days, lagDays, legacyNpc: def.id, mallName: def.name, policy: def.id === "skyline" || def.id === "harbor" ? "diligent" : undefined });
+    }
+    // 先前用舊規則（只回填 30～60 日）轉換的舊 NPC：用新規則重建一次歷史（保留帳號、商場、位置，只換遊戲狀態）
+    for (const row of have) {
+      if (!row.legacy_npc || this.repo.getMeta(`${REBUILT_KEY}${row.legacy_npc}`)) continue;
+      const mallId = this.repo.virtualMallIds(row.user_id)[0];
+      if (mallId === undefined) continue;
+      const { days, lagDays } = this.legacySpan(row.legacy_npc);
+      this.enqueue({ source: "legacy", days, lagDays, legacyNpc: row.legacy_npc, rebuild: { userId: row.user_id, mallId, persona: JSON.parse(row.persona_json) as VirtualPersona } });
     }
     const target = Math.min(VIRTUAL.startCount, set.maxPlayers);
     const pending = this.jobs.length;
     for (let i = have.length + pending; i < target; i++) this.enqueue({ source: "starter", days: Math.floor(this.rng() * (this.starterDays + 1)) });
+  }
+
+  /** 舊 NPC 轉換要回填幾日、之後落後幾日 */
+  private legacySpan(id: string): { days: number; lagDays: number } {
+    const r = mulberry(this.mix(id));
+    if (this.legacyDays) return { days: this.legacyDays[0] + Math.floor(r() * (this.legacyDays[1] - this.legacyDays[0] + 1)), lagDays: 0 };
+    // 活滿伺服器已營運的天數（以最早的商場為準），再落後 5～80 天：轉換後等級不會突然掉光，彼此也有差距
+    const first = this.repo.allMalls().filter((m) => !m.sandbox).reduce((a, m) => Math.min(a, m.created_at), this.now());
+    const age = Math.min(this.legacyAgeCap, Math.max(30, Math.floor((this.now() - first) / REAL_MS_PER_GAME_DAY)));
+    const lag = Math.min(this.legacyLag[0] + Math.floor(r() * (this.legacyLag[1] - this.legacyLag[0] + 1)), Math.max(0, age - 10));
+    return { days: age - lag, lagDays: lag };
   }
 
   private mix(s: string): number {
@@ -215,11 +228,11 @@ export class VirtualService {
   }
 
   /** 排一份「先在記憶體裡玩 N 遊戲日」的工作；做完才建立帳號與商場，所以名錄上不會出現玩到一半的狀態 */
-  private enqueue(o: { source: string; days: number; lagDays?: number; legacyNpc?: string; mallName?: string; policy?: VirtualPolicy; strong?: boolean; displayName?: string }): void {
+  private enqueue(o: { source: string; days: number; lagDays?: number; rebuild?: Job["rebuild"]; legacyNpc?: string; mallName?: string; policy?: VirtualPolicy; strong?: boolean; displayName?: string }): void {
     const seed = (this.mix(`${o.source}:${o.legacyNpc ?? this.seq}:${this.now()}`) ^ ++this.seq) >>> 0;
     const rnd = mulberry(seed);
-    const persona = makePersona(rnd, { policy: o.policy, strong: o.strong, lifespanPool: this.retention().pool });
-    const names = this.freshNames(rnd, o.mallName, o.displayName);
+    const persona = o.rebuild?.persona ?? makePersona(rnd, { policy: o.policy, strong: o.strong, lifespanPool: this.retention().pool });
+    const names = o.rebuild ? { displayName: "", mallName: "" } : this.freshNames(rnd, o.mallName, o.displayName);
     const nowMs = this.now();
     const lagDays = o.lagDays ?? 0;
     const startMs = nowMs - (o.days + lagDays) * REAL_MS_PER_GAME_DAY;
@@ -228,7 +241,7 @@ export class VirtualService {
     state.clock.speed = DEFAULT_CATCHUP_SPEED;
     // 每個工作自己的亂數序列
     const r = createRng(seed ^ 0x9e3779b9);
-    this.jobs.push({ persona, displayName: names.displayName, mallName: names.mallName, days: o.days, seed, state, d: 0, rnd: () => r.next(), source: o.source, legacyNpc: o.legacyNpc, startMs, lagDays });
+    this.jobs.push({ persona, displayName: names.displayName, mallName: names.mallName, days: o.days, seed, state, d: 0, rnd: () => r.next(), source: o.source, legacyNpc: o.legacyNpc, startMs, lagDays, rebuild: o.rebuild });
   }
 
   private freshNames(rnd: () => number, mallName?: string, displayName?: string): { displayName: string; mallName: string } {
@@ -292,6 +305,19 @@ export class VirtualService {
   private finishJob(job: Job): void {
     const nowMs = this.now();
     const spanMs = (job.days + job.lagDays) * REAL_MS_PER_GAME_DAY;
+    if (job.rebuild) {
+      const { userId, mallId } = job.rebuild;
+      const s = job.state;
+      s.clock.speed = DEFAULT_CATCHUP_SPEED;
+      s.clock.lag = job.lagDays * TICKS_PER_DAY;
+      reanchor(s.clock, s.tick, nowMs);
+      this.svc.installState(mallId, s);
+      this.repo.backdate(userId, mallId, nowMs - spanMs);
+      this.repo.setVirtualBorn(userId, nowMs - spanMs);
+      if (job.legacyNpc) this.repo.setMeta(`${REBUILT_KEY}${job.legacyNpc}`, String(nowMs));
+      this.log(userId, mallId, "join", `重建歷史 ${job.days} 遊戲日、落後 ${job.lagDays} 日追趕（${job.persona.policy}）`);
+      return;
+    }
     const userId = this.createAccount(job.displayName, nowMs - spanMs);
     if (job.legacyNpc) {
       NPC_CONVERTED.add(job.legacyNpc);

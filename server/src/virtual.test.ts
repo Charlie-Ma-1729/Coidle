@@ -133,6 +133,26 @@ describe("virtual players: legacy NPC conversion", () => {
     expect(keys.some((k) => /^m:90\d\d$/.test(k))).toBe(false);
     expect(publicKey("m:1")).toBe("m:1");
   });
+
+  it("rebuilds already-converted legacy malls once, keeping account and mall ids", () => {
+    const a = make();
+    const v = a.service.virtual;
+    v.autoStart = true;
+    v.legacyDays = [1, 2];
+    v.starterDays = 1;
+    v.setSettings({ joinPerDay: 0 });
+    for (let i = 0; i < 100 && (v.pending().length > 0 || a.repo.virtualRows().length < 10); i++) v.tick();
+    const before = a.repo.virtualRows().filter((r) => r.legacy_npc).map((r) => ({ id: r.user_id, mall: a.repo.virtualMallIds(r.user_id)[0] }));
+    expect(before.length).toBe(NPC_MALLS.length);
+    v.legacyDays = [3, 3];
+    (v as unknown as { starterChecked: boolean }).starterChecked = false;
+    for (let i = 0; i < 100 && (v.pending().length > 0 || !a.repo.getMeta(`virtual:legacyRebuilt:${NPC_MALLS[0]!.id}`)); i++) v.tick();
+    for (let i = 0; i < 100 && v.pending().length > 0; i++) v.tick();
+    const after = a.repo.virtualRows().filter((r) => r.legacy_npc).map((r) => ({ id: r.user_id, mall: a.repo.virtualMallIds(r.user_id)[0] }));
+    expect(after).toEqual(before);
+    for (const n of NPC_MALLS) expect(a.repo.getMeta(`virtual:legacyRebuilt:${n.id}`)).toBeTruthy();
+    expect(a.repo.virtualRows().length).toBe(10);
+  });
 });
 
 describe("virtual players: personas", () => {

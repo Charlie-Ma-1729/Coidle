@@ -268,6 +268,9 @@ export class Repo {
     if (plan === undefined) this.db.prepare("UPDATE virtual_players SET next_at = ? WHERE user_id = ?").run(nextAt, userId);
     else this.db.prepare("UPDATE virtual_players SET next_at = ?, plan_json = ? WHERE user_id = ?").run(nextAt, JSON.stringify(plan), userId);
   }
+  setVirtualBorn(userId: number, bornAt: number): void {
+    this.db.prepare("UPDATE virtual_players SET born_at = ? WHERE user_id = ?").run(bornAt, userId);
+  }
   setVirtualPersona(userId: number, persona: unknown): void {
     this.db.prepare("UPDATE virtual_players SET persona_json = ? WHERE user_id = ?").run(JSON.stringify(persona), userId);
   }
