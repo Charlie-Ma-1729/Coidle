@@ -1,5 +1,5 @@
 import type { Climate, LoanProduct } from "./finance";
-import type { RestockRule, RndPace, SlotKind, TechPlan } from "./types";
+import type { GuestPrefs, RestockRule, RndPace, ReviewReplyId, SlotKind, TechPlan } from "./types";
 
 /** 玩家指令：前端送出、伺服器驗證並套用 */
 export type Command =
@@ -117,7 +117,7 @@ export type Command =
   | { type: "listDish"; shopId: string; dishId: string; slotIndex?: number }
   | { type: "unlistDish"; shopId: string; slotIndex: number }
   | { type: "discardDish"; dishId: string }
-  | { type: "setGuestPrefs"; complaintStance?: "soft" | "balanced" | "firm"; autoReplyReviews?: boolean }
+  | { type: "setGuestPrefs"; complaintStance?: "soft" | "balanced" | "firm"; autoReplyReviews?: boolean; reviewByStars?: Record<string, ReviewReplyId>; complaint?: NonNullable<GuestPrefs["complaint"]>; legal?: NonNullable<GuestPrefs["legal"]> }
   /** 科技樹：研發、取消（退回一半費用） */
   | { type: "startTech"; id: string; /** 立項配置（沒有＝標準） */ plan?: TechPlan }
   | { type: "techExperiment"; id: string; optionId: string; /** 數據判讀的答案（沒有＝沒判讀） */ analysis?: number[] }

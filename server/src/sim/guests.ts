@@ -20,7 +20,8 @@ import {
   techFx,
   complaintCost,
   complaintIdx,
-  defaultComplaintOption,
+  autoComplaintOption,
+  autoReviewReply,
   reviewIdx,
   reviewTextsFor,
   walkTextsFor,
@@ -116,7 +117,7 @@ export function resolveInbox(s: MallState, uid: string, optionId: string | null)
   if (item.kind === "complaint") {
     const shop = s.shops.find((x) => x.id === item.shopId);
     const price = shop?.price ?? 1000;
-    let opt = optionId ?? defaultComplaintOption(item.tone ?? "sincere", s.guestPrefs.complaintStance);
+    let opt: string = optionId ?? autoComplaintOption(item.tone ?? "sincere", price, s.guestPrefs);
     if (!COMPLAINT_OPTIONS.some((o) => o.id === opt)) return { ok: false, error: "處理方式無效" };
     let cost = complaintCost(opt, price);
     if (cost > s.funds) {
@@ -140,7 +141,7 @@ export function resolveInbox(s: MallState, uid: string, optionId: string | null)
   // 評價
   const stars = item.stars ?? 3;
   let reply: ReviewReplyId | "auto" | null;
-  if (byDefault) reply = s.guestPrefs.autoReplyReviews ? "auto" : null;
+  if (byDefault) reply = autoReviewReply(stars, s.guestPrefs);
   else if (REVIEW_REPLIES.some((r) => r.id === optionId)) reply = optionId as ReviewReplyId;
   else return { ok: false, error: "回覆方式無效" };
   if (reply !== null) applyPersonaIndex(s, item.persona, reviewIdx(reply, stars));

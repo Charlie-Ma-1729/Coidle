@@ -954,7 +954,14 @@ export interface GuestPrefs {
   complaintStance: Stance;
   /** 評價沒人回時，自動送出禮貌的回覆 */
   autoReplyReviews: boolean;
+  /** 評價依星數自動回覆（鍵 "1"–"5"；沒設的星數沿用 autoReplyReviews）。ignore＝不回覆 */
+  reviewByStars?: Record<string, ReviewReplyId>;
+  /** 一般客訴：客人語氣正常／強勢索討各自的自動處理；cap＝單筆花費上限（0／未設＝不限，超過改道歉） */
+  complaint?: { normal?: "apologize" | "comp" | "refund" | "decline"; demanding?: "apologize" | "comp" | "refund" | "decline"; cap?: number };
+  /** 法律糾紛：依請求金額分級的方針；cap＝每階段自動花費上限（0／未設＝不限，超過改自己處理） */
+  legal?: { small?: LegalPlanId; mid?: LegalPlanId; large?: LegalPlanId; cap?: number };
 }
+export type LegalPlanId = "settle" | "self" | "lawyer" | "hard";
 
 /** 追趕速度檔位（倍率相對於伺服器基準時間 TIME_SCALE；已追上伺服器時一律是 1×） */
 export type SpeedId = "turbo" | "rapid" | "brisk" | "standard";

@@ -1,4 +1,4 @@
-import { actionLabel, techFx } from "@coidle/shared";
+import { actionLabel, techFx, type ReviewReplyId } from "@coidle/shared";
 import { logFlow } from "./flow";
 import {
   CATEGORY_BY_ID,
@@ -890,6 +890,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
     }
 
     case "setGuestPrefs": {
+      const okCap = (v: unknown) => v === undefined || (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= 1_000_000_000_000);
       if (cmd.complaintStance !== undefined) {
         if (!["soft", "balanced", "firm"].includes(cmd.complaintStance)) return err("處理偏好無效");
         s.guestPrefs.complaintStance = cmd.complaintStance;
@@ -897,6 +898,26 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       if (cmd.autoReplyReviews !== undefined) {
         if (typeof cmd.autoReplyReviews !== "boolean") return err("設定無效");
         s.guestPrefs.autoReplyReviews = cmd.autoReplyReviews;
+      }
+      if (cmd.reviewByStars !== undefined) {
+        const out: Record<string, ReviewReplyId> = {};
+        for (const [k, v] of Object.entries(cmd.reviewByStars)) {
+          if (!["1", "2", "3", "4", "5"].includes(k) || !["polite", "funny", "sincere", "ignore"].includes(v)) return err("評價設定無效");
+          out[k] = v;
+        }
+        s.guestPrefs.reviewByStars = out;
+      }
+      if (cmd.complaint !== undefined) {
+        const c = cmd.complaint;
+        const okOpt = (v: unknown) => v === undefined || ["apologize", "comp", "refund", "decline"].includes(v as string);
+        if (typeof c !== "object" || c === null || !okOpt(c.normal) || !okOpt(c.demanding) || !okCap(c.cap)) return err("客訴設定無效");
+        s.guestPrefs.complaint = { normal: c.normal, demanding: c.demanding, cap: c.cap ? Math.round(c.cap) : undefined };
+      }
+      if (cmd.legal !== undefined) {
+        const l = cmd.legal;
+        const okPlan = (v: unknown) => v === undefined || ["settle", "self", "lawyer", "hard"].includes(v as string);
+        if (typeof l !== "object" || l === null || !okPlan(l.small) || !okPlan(l.mid) || !okPlan(l.large) || !okCap(l.cap)) return err("法律糾紛設定無效");
+        s.guestPrefs.legal = { small: l.small, mid: l.mid, large: l.large, cap: l.cap ? Math.round(l.cap) : undefined };
       }
       break;
     }

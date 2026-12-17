@@ -12,7 +12,7 @@ import {
   effMembers,
   TICKS_PER_DAY,
   SMALL_CLAIM_LIMIT,
-  defaultLegalOption,
+  autoLegalOption,
   insurancePayout,
   issueEvidencePenalty,
   issueLegalHazard,
@@ -296,7 +296,7 @@ export function resolveLegal(s: MallState, uid: string, optionId: string | null)
   const c = legalOf(s).cases.find((x) => x.uid === uid);
   if (!c) return { ok: false, error: "這件案子已經結束了" };
   if (c.pending) return { ok: false, error: "手續進行中，要等結果出來才能進行下一步" };
-  const id = optionId ?? defaultLegalOption(c.stage, s.guestPrefs.complaintStance);
+  const id = optionId ?? autoLegalOption(c, s.guestPrefs);
   const opt = legalOptions(c).find((o) => o.id === id);
   if (!opt) return { ok: false, error: "處理方式無效" };
   if (optionId !== null && opt.cost > s.funds) return { ok: false, error: "資金不足" };
@@ -318,7 +318,7 @@ function execLegal(s: MallState, uid: string, optionId: string | null, lenient =
   delete c.pending;
   const byDefault = optionId === null;
   const options = legalOptions(c);
-  let opt = options.find((o) => o.id === (optionId ?? defaultLegalOption(c.stage, s.guestPrefs.complaintStance)));
+  let opt = options.find((o) => o.id === (optionId ?? autoLegalOption(c, s.guestPrefs)));
   if (!opt) return { ok: false, error: "處理方式無效" };
   if (opt.cost > s.funds) {
     if (!byDefault && !lenient) return { ok: false, error: "資金不足" };

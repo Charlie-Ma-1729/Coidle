@@ -3,7 +3,7 @@ import {
   LEGAL_KINDS,
   LEGAL_STAGES,
   SMALL_CLAIM_LIMIT,
-  defaultLegalOption,
+  autoLegalOption,
   legalOptions,
   type ClosedCase,
   type LawsuitCase,
@@ -41,7 +41,7 @@ function StageBar({ c }: { c: LawsuitCase }) {
 function CaseCard({ s, c }: { s: PublicMallState; c: LawsuitCase }) {
   const def = LEGAL_KINDS[c.kind];
   const opts = legalOptions(c);
-  const fallback = opts.find((o) => o.id === defaultLegalOption(c.stage, s.guestPrefs.complaintStance));
+  const fallback = opts.find((o) => o.id === autoLegalOption(c, s.guestPrefs));
   const waiting = c.pending ? opts.find((o) => o.id === (c.pending!.optionId ?? fallback?.id)) : undefined;
   return (
     <div class="alert red">

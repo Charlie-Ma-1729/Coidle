@@ -53,6 +53,7 @@
 | `venture-{rail,estate,talent,pharma,tech,food,finance}.md` | 各事業 |
 | `venture-synergy.md`／`venture-jv.md` | 事業協同／合資 |
 | `venture-transit-card.md` | 私鐵交通卡與點數互通（已完成並部署；文首有完成度總表與待辦） |
+| `offline-prefs.md` | 離線時客訴／評價／法律糾紛的細部自動處理設定（已完成，未部署） |
 | `group-interaction.md`（大） | 標案、事業間委託、聯合投標、公會、事業出售 |
 | `fiction-world.md` | 虛構企業登記簿、選舉日程 |
 | `talent-roster.md` | 藝人名冊內容池 |

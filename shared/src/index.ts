@@ -26,6 +26,7 @@ export * from "./game/floor";
 export * from "./game/cancelBuild";
 export * from "./game/helpers";
 export * from "./game/guests";
+export * from "./game/guestAuto";
 export * from "./game/patrol";
 export * from "./game/legal";
 export * from "./game/finance";

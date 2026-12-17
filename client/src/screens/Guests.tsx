@@ -7,7 +7,10 @@ import {
   STANCES,
   WALK_SITUATIONS,
   complaintCost,
-  defaultComplaintOption,
+  COMPLAINT_CHOICES,
+  LEGAL_PLANS,
+  LEGAL_TIERS,
+  autoComplaintOption,
   guestTodoCount,
   isHourOpen,
   isPaused,
@@ -15,6 +18,7 @@ import {
   timeInfo,
   type InboxItem,
   type PublicMallState,
+  type ReviewReplyId,
   type WalkVoice,
 } from "@coidle/shared";
 import { EventChoiceCard } from "../components/EventCards";
@@ -120,7 +124,7 @@ function ComplaintCard({ s, item }: { s: PublicMallState; item: InboxItem }) {
   const cause = item.cause ? COMPLAINT_CAUSES[item.cause] : undefined;
   const tone = item.tone ? COMPLAINT_TONES[item.tone] : undefined;
   const price = shop?.price ?? 1000;
-  const fallback = COMPLAINT_OPTIONS.find((o) => o.id === defaultComplaintOption(item.tone ?? "sincere", s.guestPrefs.complaintStance));
+  const fallback = COMPLAINT_OPTIONS.find((o) => o.id === autoComplaintOption(item.tone ?? "sincere", price, s.guestPrefs));
   return (
     <div class="alert red">
       <div class="row between">
@@ -244,22 +248,93 @@ export function ReviewLog({ s }: { s: PublicMallState }) {
 }
 
 export function GuestPrefs({ s }: { s: PublicMallState }) {
+  const p = s.guestPrefs;
+  const optLabel = (id: string) => COMPLAINT_OPTIONS.find((o) => o.id === id)?.label ?? id;
+  const sel = (value: string, opts: { v: string; l: string }[], onChange: (v: string) => void) => (
+    <select value={value} onChange={(e) => onChange((e.target as HTMLSelectElement).value)}>
+      {opts.map((o) => (
+        <option key={o.v} value={o.v}>
+          {o.l}
+        </option>
+      ))}
+    </select>
+  );
+  const complaintOpts = [{ v: "", l: "依上面的偏好" }, ...COMPLAINT_CHOICES.map((id) => ({ v: id, l: optLabel(id) }))];
+  const legalOpts = [{ v: "", l: "依上面的偏好" }, ...LEGAL_PLANS.map((o) => ({ v: o.id, l: `${o.label}：${o.hint}` }))];
+  const replyOpts = [{ v: "", l: "依「自動禮貌回覆」開關" }, ...REVIEW_REPLIES.map((r) => ({ v: r.id, l: r.id === "ignore" ? "不回覆" : r.label }))];
+  const setReview = (star: string, v: string) => {
+    const next = { ...(p.reviewByStars ?? {}) };
+    if (v) next[star] = v as ReviewReplyId;
+    else delete next[star];
+    run({ type: "setGuestPrefs", reviewByStars: next });
+  };
+  const setComplaint = (patch: Partial<NonNullable<typeof p.complaint>>) => run({ type: "setGuestPrefs", complaint: { ...(p.complaint ?? {}), ...patch } });
+  const setLegal = (patch: Partial<NonNullable<typeof p.legal>>) => run({ type: "setGuestPrefs", legal: { ...(p.legal ?? {}), ...patch } });
+  const capInput = (value: number | undefined, onSet: (n: number) => void) => (
+    <input
+      type="number"
+      min={0}
+      step={1000}
+      value={value ?? 0}
+      style={{ width: 120 }}
+      onChange={(e) => {
+        const n = Number((e.target as HTMLInputElement).value);
+        if (Number.isFinite(n) && n >= 0) onSet(Math.round(n));
+      }}
+    />
+  );
   return (
     <Card title="⚙️ 離線時的處理偏好">
       <div class="stack">
-        <p class="small dim">你不在的時候，客訴會依這個偏好自動處理。</p>
+        <p class="small dim">你不在的時候，客訴、評價與法律糾紛會依這些偏好自動處理。細項沒設就照下面的整體偏好。</p>
         <div class="seg">
           {STANCES.map((st) => (
-            <button key={st.id} class={s.guestPrefs.complaintStance === st.id ? "active" : ""} onClick={() => run({ type: "setGuestPrefs", complaintStance: st.id })}>
+            <button key={st.id} class={p.complaintStance === st.id ? "active" : ""} onClick={() => run({ type: "setGuestPrefs", complaintStance: st.id })}>
               <b>{st.label}</b>
               <small>{st.hint}</small>
             </button>
           ))}
         </div>
         <label class="row">
-          <input type="checkbox" checked={s.guestPrefs.autoReplyReviews} onChange={(e) => run({ type: "setGuestPrefs", autoReplyReviews: (e.target as HTMLInputElement).checked })} />
+          <input type="checkbox" checked={p.autoReplyReviews} onChange={(e) => run({ type: "setGuestPrefs", autoReplyReviews: (e.target as HTMLInputElement).checked })} />
           <span>評價沒人回時，自動送出禮貌的感謝回覆</span>
         </label>
+
+        <h4>一般客訴</h4>
+        <label class="row between">
+          <span>客人語氣正常</span>
+          {sel(p.complaint?.normal ?? "", complaintOpts, (v) => setComplaint({ normal: (v || undefined) as never }))}
+        </label>
+        <label class="row between">
+          <span>強勢索討的客人</span>
+          {sel(p.complaint?.demanding ?? "", complaintOpts, (v) => setComplaint({ demanding: (v || undefined) as never }))}
+        </label>
+        <label class="row between">
+          <span>單筆自動花費上限（0＝不限，超過改道歉）</span>
+          {capInput(p.complaint?.cap, (n) => setComplaint({ cap: n }))}
+        </label>
+        <p class="small dim">婉拒會讓一般客人不滿（人氣 −0.9），也更容易被升級成法律糾紛；只建議對強勢索討者使用。</p>
+
+        <h4>評價（依星數）</h4>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <label key={n} class="row between">
+            <span>{"★".repeat(n)}</span>
+            {sel(p.reviewByStars?.[String(n)] ?? "", replyOpts, (v) => setReview(String(n), v))}
+          </label>
+        ))}
+
+        <h4>法律糾紛（依請求金額）</h4>
+        {LEGAL_TIERS.map((t) => (
+          <label key={t.id} class="row between">
+            <span>{t.label}</span>
+            {sel(p.legal?.[t.id] ?? "", legalOpts, (v) => setLegal({ [t.id]: v || undefined }))}
+          </label>
+        ))}
+        <label class="row between">
+          <span>每階段自動花費上限（0＝不限，超過改自己處理）</span>
+          {capInput(p.legal?.cap, (n) => setLegal({ cap: n }))}
+        </label>
+        <p class="small dim">自動花費包含示談金、和解金與律師費。資金不足時一律退回不花錢的選項。敗訴的賠償由判決決定，不受上限約束。</p>
       </div>
     </Card>
   );
