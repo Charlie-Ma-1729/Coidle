@@ -70,6 +70,7 @@
 | `future-industries.md`（大） | 未來產業提案（未做） |
 | `roadmap-extensions.md` | 新玩法必守的不變量 |
 | `deploy/README.md` | 部署 |
+| `security-review.md` | 資安檢視（2026-12-17）：公開網址前的風險、必做清單、需決定事項 |
 
 ## 程式在哪（先看這裡，不要整棵樹搜尋）
 | 要找什麼 | 位置 |
