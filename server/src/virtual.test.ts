@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { NPC_CONVERTED, NPC_MALLS, VIRTUAL, WORLD_EPOCH_MS, makePersona, mulberry, nextVisitAt, publicKey } from "@coidle/shared";
+import { findBrandWord, makeDisplayName, makeGroupName, makeMallName, NPC_CONVERTED, NPC_MALLS, VIRTUAL, WORLD_EPOCH_MS, makePersona, mulberry, nextVisitAt, publicKey } from "@coidle/shared";
 import { buildApp } from "./app";
 import { COMPETE_NEWBIE_MS, type MallState } from "@coidle/shared";
 import { calm } from "./testutil";
@@ -303,5 +303,27 @@ describe("virtual players: no leaks in what players can read", () => {
       const r = await a.app.inject({ method: "GET", url: u, headers });
       expect([401, 403, 404]).toContain(r.statusCode);
     }
+  });
+});
+
+describe("virtual players: name pools", () => {
+  it("are varied, short, and free of real brand words", () => {
+    const rnd = mulberry(99);
+    const d = new Set<string>(), m = new Set<string>(), g = new Set<string>();
+    for (let i = 0; i < 6000; i++) {
+      d.add(makeDisplayName(rnd));
+      m.add(makeMallName(rnd));
+      g.add(makeGroupName(rnd));
+    }
+    expect(d.size).toBeGreaterThan(1200);
+    expect(m.size).toBeGreaterThan(1500);
+    expect(g.size).toBeGreaterThan(300);
+    for (const n of [...d, ...m, ...g]) {
+      expect(n.length).toBeGreaterThanOrEqual(2);
+      expect(n.length).toBeLessThanOrEqual(14);
+    }
+    // 品牌詞表命中的只占極少數（控制器另外會把命中的重抽）
+    const hit = [...d, ...m, ...g].filter((n) => findBrandWord(n)).length;
+    expect(hit / (d.size + m.size + g.size)).toBeLessThan(0.02);
   });
 });
