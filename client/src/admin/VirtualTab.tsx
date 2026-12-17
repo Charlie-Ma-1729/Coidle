@@ -34,7 +34,7 @@ interface Data {
   pending: { name: string; days: number; done: number; source: string }[];
   recent: { id: number; ts: number; userId: number; mallId: number; action: string; detail: string }[];
   joined24h: number;
-  retention?: { players: number; active: number; churned: number; calibrated: boolean; medianDays: number; leave14d: number; leave60d: number };
+  retention?: { players: number; active: number; churned: number; calibrated: boolean; medianDays: number; leave14d: number; leave60d: number; names?: { n: number; latin: number; kana: number; han: number; avgLen: number } };
 }
 
 const POLICY: Record<string, string> = { diligent: "全勤強敵", periodic: "週期型", lazy: "偷懶型", chaotic: "混亂型" };
@@ -79,6 +79,12 @@ export function VirtualTab(props: { ov: Overview; reload: () => Promise<void> })
           <div class="ad-muted">
             真人 {d.retention.players} 位・7 天內還在玩 {d.retention.active} 位・已離開 {d.retention.churned} 位・離開者中位數玩 {d.retention.medianDays} 天・14 天內離開 {d.retention.leave14d}%・60 天內離開 {d.retention.leave60d}%・
             <b>{d.retention.calibrated ? "已用真人資料校正" : "資料不足，用預設比例"}</b>
+            {d.retention.names && d.retention.names.n > 0 && (
+              <div>
+                真人暱稱風格：{d.retention.names.n} 個・拉丁 {d.retention.names.latin}・日文假名 {d.retention.names.kana}・漢字 {d.retention.names.han}・平均 {d.retention.names.avgLen} 字
+                {d.retention.names.n >= 20 ? "（新虛擬玩家的暱稱已依此分布）" : "（滿 20 個才會校正）"}
+              </div>
+            )}
           </div>
         </Card>
       )}

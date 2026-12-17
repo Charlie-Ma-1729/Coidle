@@ -327,3 +327,44 @@ describe("virtual players: name pools", () => {
     expect(hit / (d.size + m.size + g.size)).toBeLessThan(0.02);
   });
 });
+
+describe("virtual players: group ventures and downtime catch-up", () => {
+  it("founds a solo group when rich enough, then opens ventures and keeps running them", () => {
+    const a = make();
+    const vId = a.service.virtual.addManual({ policy: "diligent", malls: 1 });
+    const persona = { ...JSON.parse(a.repo.virtualRows()[0]!.persona_json), wantsGroup: true, lifespanDays: 0 };
+    a.repo.setVirtualPersona(vId, persona);
+    const mall = a.repo.virtualMallIds(vId)[0]!;
+    const s = structuredClone(a.service.sync(mall));
+    s.level = 6;
+    s.funds = 200_000_000_000;
+    s.totalRevenue = 20_000_000_000;
+    (a.service as unknown as { cache: Map<number, MallState> }).cache.set(mall, s);
+    a.service.installState(mall, s);
+    a.repo.addCash(vId, 5_000_000_000);
+    for (let i = 0; i < 60; i++) {
+      clock.t += 6 * HOUR;
+      a.service.virtual.visit(vId);
+    }
+    const acts = a.repo.virtualActions(200, vId).map((x) => x.action + ":" + x.detail);
+    expect(acts.some((x) => x.startsWith("group:"))).toBe(true);
+    expect(acts.filter((x) => x.startsWith("venture:開辦")).length).toBeGreaterThan(0);
+  }, 240_000);
+
+  it("after a day of downtime, due players drain at most maxPerTick per tick", () => {
+    const a = make();
+    for (let i = 0; i < 20; i++) a.service.virtual.addManual({ policy: "lazy", malls: 1 });
+    clock.t += 24 * HOUR;
+    const before = a.repo.virtualActionCount(0);
+    a.service.virtual.tick();
+    const visits = a.repo.virtualActions(500).filter((x) => x.action === "visit").length;
+    expect(visits).toBeLessThanOrEqual(VIRTUAL.maxPerTick);
+    expect(a.repo.virtualActionCount(0)).toBeGreaterThanOrEqual(before);
+    let ticks = 1;
+    while (a.repo.virtualActions(2000).filter((x) => x.action === "visit").length < 20 && ticks < 10) {
+      a.service.virtual.tick();
+      ticks++;
+    }
+    expect(ticks).toBeLessThanOrEqual(5);
+  });
+});

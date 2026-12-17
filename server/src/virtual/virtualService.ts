@@ -16,7 +16,12 @@ import {
   makePersona,
   mulberry,
   nextVisitAt,
+  scriptOf,
+  type NameStyle,
   type GState,
+  SPECS,
+  dayOfTick,
+  openOn,
   npcAcceptsAlliance,
   reanchor,
   stationCapacity,
@@ -213,8 +218,8 @@ export class VirtualService {
     const userNames = new Set(this.repo.allUsers().map((u) => u.display_name));
     let mall = mallName ?? makeMallName(rnd);
     for (let i = 0; i < 30 && (mallNames.has(mall) || (!mallName && findBrandWord(mall))); i++) mall = makeMallName(rnd);
-    let disp = displayName ?? makeDisplayName(rnd);
-    for (let i = 0; i < 30 && (userNames.has(disp) || (!displayName && findBrandWord(disp))); i++) disp = makeDisplayName(rnd);
+    let disp = displayName ?? makeDisplayName(rnd, this.retention().nameStyle);
+    for (let i = 0; i < 30 && (userNames.has(disp) || (!displayName && findBrandWord(disp))); i++) disp = makeDisplayName(rnd, this.retention().nameStyle);
     return { displayName: disp, mallName: mall };
   }
 
@@ -407,6 +412,7 @@ export class VirtualService {
       this.log(userId, 0, "abandon", `${persona.lifespanDays} 天後棄坑`);
       return { commands: 0, malls: 0 };
     }
+    this.repo.vouchUser(userId);
     const user = { id: userId, displayName: row.display_name };
     const rnd = mulberry((this.mix(`${userId}:${nowMs}`) ^ row.next_at) >>> 0);
     let commands = 0;
@@ -571,6 +577,35 @@ export class VirtualService {
         this.log(userId, hq, "venture", `添購 ${k} 資產`);
         return;
       }
+      // 日常經營：報價調到略高於基準（客人在 ×1.2 內都接受，見 PRICE_TOLERANCE），現金寬裕就加買一單位資產（買到規模上限為止）
+      const spec = SPECS[k];
+      if (!spec) continue;
+      const cur = this.svc.peek(hq)?.ventures as Record<string, GState> | undefined;
+      const vs = cur?.[k];
+      if (!vs) continue;
+      const want = Object.fromEntries(spec.prices.map((x) => [x.id, 1.1 + Math.floor(rnd() * 3) * 0.04]));
+      if (spec.prices.some((x) => Math.abs((vs.prices?.[x.id] ?? 1) - want[x.id]!) > 0.05) && run({ type: "ventureOps", kind: k, prices: want })) {
+        this.log(userId, hq, "venture", `調整 ${k} 報價`);
+        return;
+      }
+      // 標案：有開放的標案就照預算的 80%～95% 投一份（不談合；被規則擋下就等下次）
+      const stNow = this.svc.peek(hq);
+      const day = stNow ? dayOfTick(stNow.tick) : 0;
+      const open = openOn(day, k).filter((t) => !vs.tn?.bids?.[t.id]);
+      if (open.length > 0 && rnd() < 0.5) {
+        const t = open[Math.floor(rnd() * open.length) % open.length]!;
+        for (const f of [0.8 + rnd() * 0.15, 0.95]) {
+          if (run({ type: "tenderBid", kind: k, tenderId: t.id, price: Math.round(t.budget * f) })) {
+            this.log(userId, hq, "venture", `投標「${t.title}」`);
+            return;
+          }
+        }
+      }
+      const grow = spec.assets.find((a) => (vs.assets?.[a.id] ?? 0) > 0 && (vs.assets?.[a.id] ?? 0) < a.max(this.svc.peek(hq)?.level ?? 1) && (vs.cash ?? 0) > a.cost * 3);
+      if (grow && run({ type: "ventureOps", kind: k, assets: { [grow.id]: (vs.assets[grow.id] ?? 0) + 1 } })) {
+        this.log(userId, hq, "venture", `加買 ${k} ${grow.name}`);
+        return;
+      }
     }
   }
 
@@ -588,7 +623,7 @@ export class VirtualService {
    * 其餘算已離開（棄坑日＝玩了幾天，至少 2）。真人 ≥20 位且已離開 ≥8 位時，新虛擬玩家的棄坑日改從這份分布抽，
    * 不夠時沿用預設比例。每 10 分鐘重算一次。
    */
-  retention(): { players: number; active: number; churned: number; calibrated: boolean; medianDays: number; leave14d: number; leave60d: number; pool: number[] } {
+  retention(): { players: number; active: number; churned: number; calibrated: boolean; medianDays: number; leave14d: number; leave60d: number; pool: number[]; nameStyle?: NameStyle; names: { n: number; latin: number; kana: number; han: number; avgLen: number } } {
     const t = this.now();
     if (this.retCache && t - this.retCache.at < 600_000) return this.retCache.v;
     const rows = this.repo.realPlayerSpans();
@@ -610,7 +645,14 @@ export class VirtualService {
     lifes.sort((a, b) => a - b);
     const churned = lifes.length;
     const calibrated = rows.length >= 20 && churned >= 8;
+    // 真人暱稱風格：字種分布與平均長度（≥20 位才用來校正新虛擬玩家的暱稱）
+    const real = this.repo.realDisplayNames();
+    const cnt = { latin: 0, kana: 0, han: 0 };
+    for (const n of real) cnt[scriptOf(n)]++;
+    const names = { n: real.length, ...cnt, avgLen: real.length ? Math.round((real.reduce((a, s) => a + [...s].length, 0) / real.length) * 10) / 10 : 0 };
     const v = {
+      names,
+      nameStyle: real.length >= 20 ? cnt : undefined,
       players: rows.length,
       active,
       churned,

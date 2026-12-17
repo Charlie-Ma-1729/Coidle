@@ -433,6 +433,10 @@ export class Repo {
       .run(day, mallId, userId, day);
   }
   /** 把所有現有成員視為達標（測試與管理用；正式環境只有 migration 那一次） */
+  /** 虛擬玩家由伺服器控制、不計平衡數據（沒有 balance_daily 營收），股權防濫用門檻直接視為已擔保 */
+  vouchUser(userId: number): void {
+    this.db.prepare("UPDATE memberships SET vouched = 1 WHERE user_id = ? AND vouched = 0").run(userId);
+  }
   vouchAllMembers(): void {
     this.db.prepare("UPDATE memberships SET vouched = 1").run();
   }
@@ -1432,6 +1436,10 @@ export class Repo {
     return this.db.prepare("SELECT id, ts, attacker, target_key, persona FROM attacks WHERE id > ? AND target_key LIKE 'n:%' ORDER BY id LIMIT 50").all(afterId) as never;
   }
 
+  /** 真人玩家的暱稱（風格校正用，只取字種與長度統計，不外送） */
+  realDisplayNames(): string[] {
+    return (this.db.prepare("SELECT display_name FROM users WHERE role = 'player' AND last_seen_at > 0 LIMIT 2000").all() as { display_name: string }[]).map((r) => r.display_name);
+  }
   /** 真人玩家（排除管理者、虛擬玩家、測試帳號）的註冊與最後上線時間：留存追蹤用 */
   realPlayerSpans(): { created_at: number; last_seen_at: number }[] {
     return this.db

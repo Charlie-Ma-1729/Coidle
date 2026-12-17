@@ -1,3 +1,4 @@
+import POOL from "./virtual.names.json";
 // 虛擬玩家（docs/virtual-players.md）：純函式與旋鈕。伺服器的控制器（server/src/virtual/）使用；
 // 畫面上完全不會出現「虛擬」「NPC」字樣，只有管理室看得到。
 
@@ -114,7 +115,34 @@ const HANDLE_B = ["shop", "mall", "san", "kun", "chan", "market", "_t", "77", "0
 const TW = ["小雨", "阿哲", "晴天", "大熊", "米粒", "夜貓", "阿宏", "海豚", "冬瓜", "小綠", "老陳", "泡芙", "阿豪", "月見", "鯨魚", "阿凱", "小魚", "布丁", "柚子", "阿德", "咖啡", "小橘", "阿翔", "雲朵", "拿鐵", "阿傑", "麻糬", "小白", "阿嘉", "星星", "阿福", "芒果", "奶茶", "小黑", "阿哲哥", "蘋果", "豆花", "阿龍", "彩虹", "小花", "阿志", "蝸牛", "阿偉", "企鵝", "小太陽", "薯條", "阿忠", "小夏", "鹽酥雞", "阿明", "檸檬", "小山", "阿隆", "抹茶", "阿銘", "小熊", "波波", "阿杰", "年糕", "小安", "肉圓", "蛋餅", "阿森", "小玉", "貓咪", "阿成", "起司"];
 
 /** 虛擬玩家的暱稱（風格與真人暱稱的混合，長度 2–10 字） */
-export function makeDisplayName(rnd: () => number): string {
+export type NameScript = "latin" | "kana" | "han";
+/** 暱稱的主要字種（有假名算日文、有漢字算漢字、其餘算拉丁） */
+export function scriptOf(s: string): NameScript {
+  if (/[\u3040-\u30ff]/.test(s)) return "kana";
+  if (/[\u3400-\u9fff]/.test(s)) return "han";
+  return "latin";
+}
+/** 真人暱稱的字種分布（由伺服器統計後傳入；沒有就用預設的混合風格） */
+export interface NameStyle {
+  latin: number;
+  kana: number;
+  han: number;
+}
+export function makeDisplayName(rnd: () => number, style?: NameStyle): string {
+  // 有真人分布就照分布挑字種，再從（名字庫＋詞庫組合）裡抽該字種的名字
+  if (style) {
+    const total = style.latin + style.kana + style.han;
+    if (total > 0) {
+      const q = rnd() * total;
+      const want: NameScript = q < style.latin ? "latin" : q < style.latin + style.kana ? "kana" : "han";
+      for (let i = 0; i < 12; i++) {
+        const c = makeDisplayName(rnd);
+        if (scriptOf(c) === want) return c;
+      }
+    }
+  }
+  // 一半來自 AI 生成（Claude 審過）的名字庫，其餘由詞庫組合
+  if (POOL.nick.length > 0 && rnd() < 0.5) return pick(rnd, POOL.nick);
   const r = rnd();
   if (r < 0.28) return pick(rnd, GIVEN);
   if (r < 0.5) {
@@ -131,8 +159,10 @@ const GROUP_A = ["晨星", "北辰", "蒼穹", "朝日", "雲雀", "千代", "�
 const GROUP_B = ["控股", "集團", "商事", "企業", "開發", "實業", "Holdings", "Group", "興業", "產業", "商會", "ホールディングス", "総合"];
 
 export function makeMallName(rnd: () => number): string {
+  if (POOL.mall.length > 0 && rnd() < 0.5) return pick(rnd, POOL.mall);
   return pick(rnd, PLACE) + pick(rnd, MALL_SUFFIX);
 }
 export function makeGroupName(rnd: () => number): string {
+  if (POOL.group.length > 0 && rnd() < 0.5) return pick(rnd, POOL.group);
   return pick(rnd, GROUP_A) + pick(rnd, GROUP_B);
 }
