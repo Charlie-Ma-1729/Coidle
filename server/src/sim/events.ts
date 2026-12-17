@@ -1,4 +1,4 @@
-import { fillSupplyText, chosenSupplier, localEvent, worldEventsAtTick, zoneOfSite, EVENTS, EVENT_BY_ID, SIGNING_COMPLAINT, FAMILY_ORDER, PERSONA_BY_ID, familyShopCount, techFx, weatherAllows, weatherNeedOf, type EffectSpec, type EventDef, type MallState, type PersonaId } from "@coidle/shared";
+import { closeShop, fillSupplyText,chosenSupplier, localEvent, worldEventsAtTick, zoneOfSite, EVENTS, EVENT_BY_ID, SIGNING_COMPLAINT, FAMILY_ORDER, PERSONA_BY_ID, familyShopCount, techFx, weatherAllows, weatherNeedOf, type EffectSpec, type EventDef, type MallState, type PersonaId } from "@coidle/shared";
 import type { Rng } from "./rng";
 import { applyLegalRisk } from "./legal";
 import { noteClosure } from "./finance";
@@ -26,7 +26,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
  * 套用白名單效果。所有數值都會被夾限，
  * 即使效果來自 AI 生成的內容也不可能做出毀滅性的事。
  */
-export function applyEffects(s: MallState, effects: EffectSpec[], rng: Rng): void {
+export function applyEffects(s: MallState, effects: EffectSpec[], rng: Rng, reason?: string): void {
   const t = s.tick;
   for (const e of effects) {
     switch (e.t) {
@@ -67,7 +67,7 @@ export function applyEffects(s: MallState, effects: EffectSpec[], rng: Rng): voi
           }
         }
         for (const shop of targets.slice(0, count)) {
-          shop.closedUntilTick = Math.max(shop.closedUntilTick, t + ticks);
+          closeShop(s, shop, t + ticks, reason ? `${reason}，被迫暫停營業` : "突發事件，被迫暫停營業");
           noteClosure(s, shop, ticks); // 營業中斷險：意外停業才理賠
         }
         break;
@@ -205,7 +205,7 @@ export function spawnEvent(s: MallState, def: EventDef, rng: Rng): string | null
     // 儲能電池接手供電：不停業、冷藏庫存也保得住
     addLog(s, "info", "🔋 儲能電池立刻接手供電，所有店面照常營業，庫存也沒有受損。");
   } else {
-    applyEffects(s, def.effects, rng);
+    applyEffects(s, def.effects, rng, title);
   }
   if (!def.choice) return null;
   const uid = nextId(s, "ev");
@@ -228,7 +228,7 @@ export function resolveChoice(s: MallState, uid: string, optionId: string | null
   s.pending.splice(idx, 1);
   // 處理完這個事件，就解除它造成的暫停
   s.clock.holds.events = s.clock.holds.events.filter((u) => u !== uid);
-  applyEffects(s, option.effects, rng);
+  applyEffects(s, option.effects, rng, pending.title ?? def.title);
   if (pending.defId === "media_signing") {
     s.world.mediaStyle = option.id;
     if (option.id !== "ticket" && rng.chance(SIGNING_COMPLAINT)) {

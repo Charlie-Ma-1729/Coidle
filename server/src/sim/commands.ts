@@ -1,4 +1,4 @@
-import { actionLabel, techFx, type ReviewReplyId } from "@coidle/shared";
+import { actionLabel, closeShop, techFx, type ReviewReplyId } from "@coidle/shared";
 import { logFlow } from "./flow";
 import {
   CATEGORY_BY_ID,
@@ -498,7 +498,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       applyResize(s, shop.slot, 2, rp); // 先把旁邊的空格留給這間店
       const completeTick = s.tick + q.ticks;
       s.builds.push({ id: nextId(s, "bld"), kind: "enlarge", slot: shop.slot, shopId: shop.id, completeTick, startTick: s.tick, cost: q.cost });
-      shop.closedUntilTick = Math.max(shop.closedUntilTick, completeTick);
+      closeShop(s, shop, completeTick, "原地擴建大店施工中");
       addLog(s, "build", `「${shop.name}」開始原地擴成大店（擴建費 ¥${q.cost.toLocaleString("en-US")}，施工期間歇業）。`);
       if (instantBuildEnabled(s)) finishBuildsNow(s);
       break;
@@ -518,7 +518,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       s.funds -= q.cost;
       const completeTick = s.tick + q.ticks;
       s.builds.push({ id: nextId(s, "bld"), kind: "convert", slot: shop.slot, shopId: shop.id, category: to.id, completeTick, startTick: s.tick, cost: q.cost });
-      shop.closedUntilTick = Math.max(shop.closedUntilTick, completeTick);
+      closeShop(s, shop, completeTick, `改建成「${to.name}」施工中`);
       addLog(s, "build", `「${shop.name}」開始改建成「${to.name}」（改建費 ¥${q.cost.toLocaleString("en-US")}，施工期間歇業）。`);
       if (instantBuildEnabled(s)) finishBuildsNow(s);
       break;
@@ -544,7 +544,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       s.today.repairs += q.cost;
       const completeTick = s.tick + q.ticks;
       s.builds.push({ id: nextId(s, "bld"), kind: "move", slot: to.id, fromSlot: from.id, shopId: shop.id, completeTick, startTick: s.tick, cost: q.cost });
-      shop.closedUntilTick = Math.max(shop.closedUntilTick, completeTick);
+      closeShop(s, shop, completeTick, "搬遷中");
       addLog(s, "build", `「${shop.name}」開始搬遷（搬遷費 ¥${q.cost.toLocaleString("en-US")}，搬遷期間歇業）。`);
       if (instantBuildEnabled(s)) finishBuildsNow(s);
       break;

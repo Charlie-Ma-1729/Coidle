@@ -191,7 +191,7 @@ export function shopLedger(s: Pick<MallState, "hours" | "tech" | "tick">, shop: 
 
   const unitCost = cat ? cat.refPrice * cat.costRatio : 0;
   const hour = Math.floor(dayFraction * 24);
-  if (shop.closedUntilTick > s.tick) reasons.push({ tone: "bad", text: "設備故障，暫停營業中：沒有營收，但薪資照付。" });
+  if (shop.closedUntilTick > s.tick) reasons.push({ tone: "bad", text: `暫停營業中${shop.closedReason ? `（${shop.closedReason}）` : ""}：沒有營收，但薪資照付。` });
   if (cat && shop.price < unitCost) reasons.push({ tone: "bad", text: `標價 ${money(shop.price)} 低於每份成本約 ${money(unitCost)}，賣越多賠越多，快調高。` });
   if (shop.day.stockouts > 0) reasons.push({ tone: "bad", text: `缺貨 ${shop.day.stockouts} 次，客人跑去別家或直接走了（補貨量或預算不夠）。` });
   if ((shop.day.priceWalks ?? 0) >= 3 && cat) reasons.push({ tone: "bad", text: `${shop.day.priceWalks} 組客人嫌太貴走掉（標價是參考價的 ${(shop.price / cat.refPrice).toFixed(2)} 倍，超過約 1.2 倍客人會嫌貴）。` });

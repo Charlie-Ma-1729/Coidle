@@ -18,6 +18,7 @@ import {
   type InspectionPrep,
   type MallState,
 } from "@coidle/shared";
+import { closeShop } from "@coidle/shared";
 import { applyIndexDelta } from "./events";
 import type { GuestResult } from "./guests";
 import type { Rng } from "./rng";
@@ -127,7 +128,7 @@ export function resolveInspection(s: MallState, kind: InspectionKind, prep: Insp
   if (outcome === "suspend") {
     for (const shop of s.shops) {
       const isFood = CATEGORY_BY_ID[shop.category]?.group === "food";
-      if (def.suspends === "all" || isFood) shop.closedUntilTick = Math.max(shop.closedUntilTick, s.tick + SUSPEND_TICKS);
+      if (def.suspends === "all" || isFood) closeShop(s, shop, s.tick + SUSPEND_TICKS, `${def.name}不合格，被勒令停業整改`);
     }
   }
 

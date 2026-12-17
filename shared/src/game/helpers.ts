@@ -51,3 +51,16 @@ export function facilityScale(s: Pick<MallState, "shops">): number {
 export function shopIsClosed(s: Pick<MallState, "tick">, shop: Pick<Shop, "closedUntilTick">): boolean {
   return shop.closedUntilTick > s.tick;
 }
+
+/**
+ * 讓一間店暫停營業到 `until`，並記下原因。已經有更晚才結束的停業就保留原本的原因（它才是主因）。
+ */
+export function closeShop(s: Pick<MallState, "tick">, shop: Pick<Shop, "closedUntilTick" | "closedReason">, until: number, reason: string): void {
+  if (until > shop.closedUntilTick || shop.closedUntilTick <= s.tick) shop.closedReason = reason;
+  shop.closedUntilTick = Math.max(shop.closedUntilTick, until);
+}
+
+/** 暫停營業中的原因文字；舊存檔沒記錄時回傳 undefined */
+export function closedReasonOf(s: Pick<MallState, "tick">, shop: Pick<Shop, "closedUntilTick" | "closedReason">): string | undefined {
+  return shop.closedUntilTick > s.tick ? shop.closedReason : undefined;
+}

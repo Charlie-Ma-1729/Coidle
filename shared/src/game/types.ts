@@ -150,6 +150,8 @@ export interface Shop {
   commission: number;
   /** 故障／停電時暫停營業，直到此 tick 為止 */
   closedUntilTick: number;
+  /** 這次暫停營業的原因（店面面板會顯示）。舊存檔沒有；恢復營業後不再使用 */
+  closedReason?: string;
   /** 本 tick 已服務份數（內部使用，每 tick 重置） */
   served: number;
   day: ShopDayStats;

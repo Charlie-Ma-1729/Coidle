@@ -74,11 +74,11 @@ export function buildAttention(s: PublicMallState, userId?: string | number | nu
   const mergeClosed = closedShops.length >= CLOSED_MERGE_AT;
   if (mergeClosed) {
     const latest = Math.max(...closedShops.map((x) => x.closedUntilTick));
-    add({ id: "closed:many", severity: "urgent", icon: "wrench", title: `${closedShops.length} 間店暫停營業中`, detail: `最晚${gameDeadline(latest, s.tick)}恢復。`, cta: "看看", target: { kind: "hub", hub: "operate", tab: "facility" } });
+    add({ id: "closed:many", severity: "urgent", icon: "wrench", title: `${closedShops.length} 間店暫停營業中`, detail: `${[...new Set(closedShops.map((x) => x.closedReason).filter(Boolean))].slice(0, 2).join("、") || "多間店同時停業"}；最晚${gameDeadline(latest, s.tick)}恢復。`, cta: "看看", target: { kind: "hub", hub: "operate", tab: "facility" } });
   }
   for (const sh of s.shops) {
     if (sh.closedUntilTick > s.tick) {
-      if (!mergeClosed) add({ id: `closed:${sh.id}`, severity: "urgent", icon: "wrench", title: `「${sh.name}」暫停營業中`, detail: `預計${gameDeadline(sh.closedUntilTick, s.tick)}恢復。`, cta: "看看", target: { kind: "shop", shopId: sh.id } });
+      if (!mergeClosed) add({ id: `closed:${sh.id}`, severity: "urgent", icon: "wrench", title: `「${sh.name}」暫停營業中`, detail: `${sh.closedReason ? `${sh.closedReason}；` : ""}預計${gameDeadline(sh.closedUntilTick, s.tick)}恢復。`, cta: "看看", target: { kind: "shop", shopId: sh.id } });
     } else if (sh.mode === "direct" && sh.stock < 1 && ["food", "retail"].includes(CATEGORY_BY_ID[sh.category]?.group ?? "")) {
       add({ id: `stockout:${sh.id}`, severity: "urgent", icon: "box", title: `「${sh.name}」缺貨中`, detail: "沒有庫存就賣不出去。", cta: "補貨", target: { kind: "shop", shopId: sh.id } });
     }

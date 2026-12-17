@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EVENT_BY_ID, TECH_BY_ID, techFx } from "@coidle/shared";
+import { closeShop, closedReasonOf, EVENT_BY_ID, TECH_BY_ID, techFx } from "@coidle/shared";
 import { createInitialState } from "./sim";
 import { spawnEvent } from "./sim/events";
 import { createRng } from "./sim/rng";
@@ -24,7 +24,21 @@ describe("power outage", () => {
     for (const shop of s.shops) {
       expect(shop.closedUntilTick).toBe(s.tick + 12);
       expect(shop.stock).toBeLessThan(1000);
+      expect(shop.closedReason).toContain("停電"); // 暫停營業要寫原因
     }
+  });
+
+  it("keeps the reason of the longer closure and clears it for display after reopening", () => {
+    const s = setup([]);
+    const shop = s.shops[0]!;
+    closeShop(s, shop, s.tick + 100, "改建施工中");
+    closeShop(s, shop, s.tick + 12, "停電"); // 較短的不蓋掉主因
+    expect(shop.closedReason).toBe("改建施工中");
+    expect(closedReasonOf(s, shop)).toBe("改建施工中");
+    s.tick += 200;
+    expect(closedReasonOf(s, shop)).toBeUndefined();
+    closeShop(s, shop, s.tick + 5, "稽查停業"); // 已恢復營業後的新停業用新原因
+    expect(shop.closedReason).toBe("稽查停業");
   });
 
   it("keeps shops open and stock intact with the storage-battery tech", () => {

@@ -135,7 +135,8 @@ export function RealShopPanel(props: {
         {closed && (
           <div class="st-tip red">
             <span>
-              <b>暫停營業中</b>，預計{gameDeadline(shop.closedUntilTick, s.tick)}恢復。
+              <b>暫停營業中</b>
+              {shop.closedReason ? `：${shop.closedReason}` : ""}，預計{gameDeadline(shop.closedUntilTick, s.tick)}恢復。
             </span>
           </div>
         )}

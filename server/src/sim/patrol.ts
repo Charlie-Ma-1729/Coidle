@@ -24,6 +24,7 @@ import {
   type PatrolState,
   type Shop,
 } from "@coidle/shared";
+import { closeShop } from "@coidle/shared";
 import { applyIndexDelta } from "./events";
 import { chatVoiceFor } from "./guests";
 import { openCase } from "./legal";
@@ -231,7 +232,7 @@ function runIncident(s: MallState, issue: PatrolIssue, shop: Shop, rng: Rng): vo
   if (inc.fine) pay(inc.fine);
   if (inc.repair) pay(inc.repair);
   if (inc.rep) applyIndexDelta(s, "localRep", inc.rep);
-  if (inc.closeTicks) shop.closedUntilTick = Math.max(shop.closedUntilTick, s.tick + inc.closeTicks);
+  if (inc.closeTicks) closeShop(s, shop, s.tick + inc.closeTicks, `「${def.label}」沒及時處理釀成事故：${inc.text}`);
   if (inc.stockLossPct) shop.stock = Math.max(0, Math.floor(shop.stock * (1 - inc.stockLossPct)));
   if (inc.inspect) forceInspection(s, inc.inspect);
   if (inc.legal && rng.chance(inc.legal.p)) openCase(s, rng, shop, inc.legal.kind, null);

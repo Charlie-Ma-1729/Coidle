@@ -65,6 +65,7 @@ import {
   upkeepCostPerDay,
   upkeepTarget,
 } from "@coidle/shared";
+import { closeShop } from "@coidle/shared";
 import { nameDraw, shopNameScore, teamTrafficMult, TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, hqRent, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
 import { expireModifiers, maybeSpawnEvent, resolveDeadlines, spawnWorldEvents } from "./events";
@@ -793,7 +794,7 @@ function upkeep(s: MallState, rng: Rng, open: boolean): void {
   if (breakdownP > 0 && s.shops.length > 0 && rng.chance(breakdownP)) {
     const shop = s.shops[rng.int(0, s.shops.length - 1)];
     if (shop) {
-      shop.closedUntilTick = Math.max(shop.closedUntilTick, s.tick + 18);
+      closeShop(s, shop, s.tick + 18, "設備老舊故障，搶修中（維修費 ¥30,000）");
       noteClosure(s, shop, 18);
       s.funds -= 30_000;
       s.today.repairs += 30_000;
