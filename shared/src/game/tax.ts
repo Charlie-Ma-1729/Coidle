@@ -141,7 +141,7 @@ export interface LicenseDef {
 const FOOD: LicenseDef = { name: "飲食店營業許可", law: "食品衛生法（保健所許可、需有食品衛生責任者）", fee: 20_000, extraTicks: 24 };
 export const LICENSES: Record<string, LicenseDef> = {
   ...Object.fromEntries(
-    ["ramen", "takoyaki", "kushikatsu", "kissaten", "udon", "bubble_tea", "sweets", "curry", "brunch", "italian", "fastfood", "yakiniku", "sushi", "hotpot", "fine_dining", "gyoza", "onigiri", "taiyaki", "oden", "soba", "bakery", "karaage", "juice_bar", "tonkatsu", "unagi", "teppanyaki", "kaiseki"].map((c) => [c, FOOD]),
+    ["ramen", "takoyaki", "kushikatsu", "kissaten", "udon", "bubble_tea", "sweets", "curry", "brunch", "italian", "fastfood", "yakiniku", "sushi", "hotpot", "fine_dining", "gyoza", "onigiri", "taiyaki", "oden", "soba", "bakery", "karaage", "juice_bar", "tonkatsu", "unagi", "teppanyaki", "kaiseki", "yatai", "rooftop_cafe"].map((c) => [c, FOOD]),
   ),
   convenience: { name: "食品販售許可（含菸酒販售登記）", law: "食品衛生法（保健所）・酒稅法（稅務署）", fee: 25_000, extraTicks: 48 },
   food_truck: { name: "移動飲食店營業許可", law: "食品衛生法（各地保健所，車輛需檢查）", fee: 20_000, extraTicks: 24 },

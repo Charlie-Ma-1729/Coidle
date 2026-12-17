@@ -132,6 +132,17 @@ export const FAMILY_OF: Record<string, SupplyFamily> = {
   print_shop: "hospitality",
   travel_agency: "hospitality",
   laundry: "hospitality",
+  // ── 6F 活動廣場、7F 商務服務的新業態
+  yatai: "meat",
+  rooftop_cafe: "sweets",
+  garden_market: "produce",
+  mobile_shop: "tech",
+  suit_tailor: "apparel",
+  planetarium: "venue",
+  petting_zoo: "venue",
+  language_school: "culture",
+  quick_massage: "beauty",
+  tax_office: "hospitality",
 };
 
 export const SUPPLIERS: SupplierDef[] = [

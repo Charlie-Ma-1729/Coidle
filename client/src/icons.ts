@@ -83,6 +83,16 @@ const ICONS: Record<string, string> = {
   travel_agency: "🧳",
   luggage: "🧰",
   print_shop: "🖨️",
+  yatai: "🏮",
+  rooftop_cafe: "☕",
+  planetarium: "🌌",
+  petting_zoo: "🐐",
+  garden_market: "🪴",
+  language_school: "🗣️",
+  quick_massage: "💆",
+  tax_office: "🧾",
+  mobile_shop: "📱",
+  suit_tailor: "🤵",
 };
 
 export const categoryIcon = (id: string): string => ICONS[id] ?? "🏬";

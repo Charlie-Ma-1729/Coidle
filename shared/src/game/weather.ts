@@ -284,14 +284,14 @@ const COLD_DEMAND: Record<string, number> = {
 const RAIN_DEMAND: Record<string, number> = {
   kissaten: 1.15, ramen: 1.1, convenience: 1.12, drugstore: 1.05,
   cinema: 1.12, karaoke: 1.1, arcade_vr: 1.1, bowling: 1.08, escape_room: 1.08,
-  observatory: 0.5, beer_garden: 0.4, food_truck: 0.4, flea_market: 0.4,
+  observatory: 0.5, beer_garden: 0.4, food_truck: 0.4, flea_market: 0.4, yatai: 0.45, petting_zoo: 0.4, garden_market: 0.6, rooftop_cafe: 0.6, planetarium: 1.1,
   // 雨天宅在室內：逛書店、3C、遊戲與按摩；街頭逛街的衣飾、花與寫真變少
   bookstore: 1.12, electronics: 1.08, camera: 0.95, gamestore: 1.1, vinyl: 1.1, art_gallery: 1.1, spa: 1.1, coworking: 1.08, clinic: 1.08, nail: 1.05, salon: 1.05,
   fashion: 0.92, accessory: 0.95, florist: 0.95, photo_studio: 0.9, laundry: 0.9,
 };
-const STORM_DEMAND: Record<string, number> = { ...RAIN_DEMAND, observatory: 0.1, beer_garden: 0.1, food_truck: 0.1, flea_market: 0.1 };
+const STORM_DEMAND: Record<string, number> = { ...RAIN_DEMAND, observatory: 0.1, beer_garden: 0.1, food_truck: 0.1, flea_market: 0.1, yatai: 0.1, petting_zoo: 0.1, garden_market: 0.2, rooftop_cafe: 0.2 };
 const CLEAR_DEMAND: Record<string, number> = {
-  observatory: 1.25, beer_garden: 1.15, food_truck: 1.15, flea_market: 1.2,
+  observatory: 1.25, beer_garden: 1.15, food_truck: 1.15, flea_market: 1.2, yatai: 1.15, petting_zoo: 1.2, garden_market: 1.15, rooftop_cafe: 1.15,
   // 晴天出門逛街、拍照、約會；宅在家玩的業態略少
   fashion: 1.08, shoes: 1.08, accessory: 1.06, nail: 1.05, photo_studio: 1.1, camera: 1.08, florist: 1.05, popup: 1.06,
   bookstore: 0.95, gamestore: 0.95, cinema: 0.95, arcade_vr: 0.95,

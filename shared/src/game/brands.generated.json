@@ -3967,5 +3967,365 @@
   "fame": 68,
   "quality": 0.87,
   "blurb": "嚴選和紙與高級信封，提供代寫與禮品包裝，每一份寄出的心意都講究細節。"
+ },
+ {
+  "id": "yatai_g1",
+  "name": "屋台小路",
+  "category": "yatai",
+  "tier": "budget",
+  "fame": 40,
+  "quality": 0.6,
+  "blurb": "一路排開的小攤，隨手一串就能邊走邊吃。"
+ },
+ {
+  "id": "yatai_g2",
+  "name": "橫丁燈籠",
+  "category": "yatai",
+  "tier": "standard",
+  "fame": 54,
+  "quality": 0.74,
+  "blurb": "紅燈籠下的熟食攤，老客人總坐同一張摺凳。"
+ },
+ {
+  "id": "yatai_g3",
+  "name": "夜行屋台",
+  "category": "yatai",
+  "tier": "premium",
+  "fame": 66,
+  "quality": 0.84,
+  "blurb": "每一攤都有自己的招牌，一晚能吃完整條橫丁。"
+ },
+ {
+  "id": "rooftop_cafe_g1",
+  "name": "雲上小憩",
+  "category": "rooftop_cafe",
+  "tier": "budget",
+  "fame": 40,
+  "quality": 0.6,
+  "blurb": "頂樓的小咖啡座，風大時店員會幫你按住杯墊。"
+ },
+ {
+  "id": "rooftop_cafe_g2",
+  "name": "天台日和",
+  "category": "rooftop_cafe",
+  "tier": "standard",
+  "fame": 55,
+  "quality": 0.75,
+  "blurb": "靠窗的位子總是被預約，下午茶是招牌。"
+ },
+ {
+  "id": "rooftop_cafe_g3",
+  "name": "蒼穹珈琲",
+  "category": "rooftop_cafe",
+  "tier": "premium",
+  "fame": 68,
+  "quality": 0.85,
+  "blurb": "手沖咖啡配整面天際線，夕陽時分一位難求。"
+ },
+ {
+  "id": "planetarium_g1",
+  "name": "小星屋",
+  "category": "planetarium",
+  "tier": "budget",
+  "fame": 42,
+  "quality": 0.6,
+  "blurb": "小而美的圓頂劇場，二十分鐘一場，親子剛剛好。"
+ },
+ {
+  "id": "planetarium_g2",
+  "name": "銀河座",
+  "category": "planetarium",
+  "tier": "standard",
+  "fame": 56,
+  "quality": 0.75,
+  "blurb": "躺椅式座位搭配導覽員講解，散場時大家都在找北極星。"
+ },
+ {
+  "id": "planetarium_g3",
+  "name": "天球劇場",
+  "category": "planetarium",
+  "tier": "premium",
+  "fame": 68,
+  "quality": 0.86,
+  "blurb": "高解析圓頂投影與管弦樂現場演奏，一年四季換片。"
+ },
+ {
+  "id": "petting_zoo_g1",
+  "name": "小小牧場",
+  "category": "petting_zoo",
+  "tier": "budget",
+  "fame": 40,
+  "quality": 0.6,
+  "blurb": "山羊與兔子任你摸，餵食用的胡蘿蔔另外計價。"
+ },
+ {
+  "id": "petting_zoo_g2",
+  "name": "毛毛森林",
+  "category": "petting_zoo",
+  "tier": "standard",
+  "fame": 54,
+  "quality": 0.74,
+  "blurb": "分區飼養、動線友善，小朋友一整個下午都不想走。"
+ },
+ {
+  "id": "petting_zoo_g3",
+  "name": "綠野家族園",
+  "category": "petting_zoo",
+  "tier": "premium",
+  "fame": 66,
+  "quality": 0.84,
+  "blurb": "專業飼育員全程導覽，還有親子體驗課與生日派對。"
+ },
+ {
+  "id": "garden_market_g1",
+  "name": "小花圃",
+  "category": "garden_market",
+  "tier": "budget",
+  "fame": 38,
+  "quality": 0.6,
+  "blurb": "路邊的小花攤，一盆多肉幾百圓就能帶走。"
+ },
+ {
+  "id": "garden_market_g2",
+  "name": "綠手指市集",
+  "category": "garden_market",
+  "tier": "standard",
+  "fame": 52,
+  "quality": 0.74,
+  "blurb": "季節苗株與園藝工具一應俱全，附贈照顧小卡。"
+ },
+ {
+  "id": "garden_market_g3",
+  "name": "四季庭園舍",
+  "category": "garden_market",
+  "tier": "premium",
+  "fame": 64,
+  "quality": 0.85,
+  "blurb": "專業園藝師坐鎮，陽台改造與設計一次搞定。"
+ },
+ {
+  "id": "language_school_g1",
+  "name": "話吧教室",
+  "category": "language_school",
+  "tier": "budget",
+  "fame": 38,
+  "quality": 0.6,
+  "blurb": "小班會話課，一個月就敢開口跟外國客人搭話。"
+ },
+ {
+  "id": "language_school_g2",
+  "name": "環球語學堂",
+  "category": "language_school",
+  "tier": "standard",
+  "fame": 52,
+  "quality": 0.74,
+  "blurb": "多國語言任選，檢定衝刺班很有口碑。"
+ },
+ {
+  "id": "language_school_g3",
+  "name": "語夢學院",
+  "category": "language_school",
+  "tier": "premium",
+  "fame": 64,
+  "quality": 0.85,
+  "blurb": "外籍講師一對一，商務簡報與談判課程專門為主管開設。"
+ },
+ {
+  "id": "quick_massage_g1",
+  "name": "十分鐘舒壓",
+  "category": "quick_massage",
+  "tier": "budget",
+  "fame": 40,
+  "quality": 0.6,
+  "blurb": "午休短短十分鐘，肩頸就鬆開了。"
+ },
+ {
+  "id": "quick_massage_g2",
+  "name": "肩頸歇腳處",
+  "category": "quick_massage",
+  "tier": "standard",
+  "fame": 54,
+  "quality": 0.74,
+  "blurb": "按摩椅與熱敷並用，西裝族下班前的固定站。"
+ },
+ {
+  "id": "quick_massage_g3",
+  "name": "樂活整體院",
+  "category": "quick_massage",
+  "tier": "premium",
+  "fame": 66,
+  "quality": 0.85,
+  "blurb": "專業師傅手法紮實，一次就讓連續加班的疲勞退散。"
+ },
+ {
+  "id": "tax_office_g1",
+  "name": "街角稅務室",
+  "category": "tax_office",
+  "tier": "budget",
+  "fame": 36,
+  "quality": 0.62,
+  "blurb": "收據丟給我，申報我來搞定，適合小店家與自由工作者。"
+ },
+ {
+  "id": "tax_office_g2",
+  "name": "誠實會計所",
+  "category": "tax_office",
+  "tier": "standard",
+  "fame": 50,
+  "quality": 0.76,
+  "blurb": "帳務、登記、節稅一次處理，中小企業的好夥伴。"
+ },
+ {
+  "id": "tax_office_g3",
+  "name": "丸之內綜合事務所",
+  "category": "tax_office",
+  "tier": "premium",
+  "fame": 62,
+  "quality": 0.86,
+  "blurb": "稅務、法務、登記的聯合事務所，併購與上市諮詢也接。"
+ },
+ {
+  "id": "mobile_shop_g1",
+  "name": "通訊小舖",
+  "category": "mobile_shop",
+  "tier": "budget",
+  "fame": 38,
+  "quality": 0.6,
+  "blurb": "二手與空機一應俱全，換卡換方案十分鐘搞定。"
+ },
+ {
+  "id": "mobile_shop_g2",
+  "name": "連線專門店",
+  "category": "mobile_shop",
+  "tier": "standard",
+  "fame": 52,
+  "quality": 0.74,
+  "blurb": "各家電信方案比較給你看，不強迫簽長約。"
+ },
+ {
+  "id": "mobile_shop_g3",
+  "name": "次世代手機館",
+  "category": "mobile_shop",
+  "tier": "premium",
+  "fame": 66,
+  "quality": 0.84,
+  "blurb": "新機首日開賣、配件齊全，還有專人資料轉移服務。"
+ },
+ {
+  "id": "suit_tailor_g1",
+  "name": "街角裁縫",
+  "category": "suit_tailor",
+  "tier": "budget",
+  "fame": 36,
+  "quality": 0.6,
+  "blurb": "量身加修改，一件西裝也肯幫你修到合身。"
+ },
+ {
+  "id": "suit_tailor_g2",
+  "name": "銀座紳士服",
+  "category": "suit_tailor",
+  "tier": "standard",
+  "fame": 52,
+  "quality": 0.75,
+  "blurb": "從選布到出貨三次試穿，改到肩線剛剛好。"
+ },
+ {
+  "id": "suit_tailor_g3",
+  "name": "英倫手工坊",
+  "category": "suit_tailor",
+  "tier": "premium",
+  "fame": 66,
+  "quality": 0.86,
+  "blurb": "英式羊毛布與全手工縫製，一套西裝穿十年還是挺的。"
+ },
+ {
+  "id": "yatai_g4",
+  "name": "夜市橫丁組",
+  "category": "yatai",
+  "tier": "standard",
+  "fame": 52,
+  "quality": 0.72,
+  "blurb": "幾家老攤聯手搬進來，一次吃到好幾種鄉愁。"
+ },
+ {
+  "id": "rooftop_cafe_g4",
+  "name": "風之露台",
+  "category": "rooftop_cafe",
+  "tier": "standard",
+  "fame": 53,
+  "quality": 0.73,
+  "blurb": "靠欄杆的位子最搶手，風大時有店員送上薄毯。"
+ },
+ {
+  "id": "planetarium_g4",
+  "name": "月光天文館",
+  "category": "planetarium",
+  "tier": "standard",
+  "fame": 54,
+  "quality": 0.74,
+  "blurb": "親子導覽場次最熱門，散場時孩子都會拿到一張星座卡。"
+ },
+ {
+  "id": "petting_zoo_g4",
+  "name": "毛茸茸牧場",
+  "category": "petting_zoo",
+  "tier": "standard",
+  "fame": 52,
+  "quality": 0.73,
+  "blurb": "小兔與小羊的餵食時間表貼在門口，家長帶著小朋友準時報到。"
+ },
+ {
+  "id": "garden_market_g4",
+  "name": "花草日和",
+  "category": "garden_market",
+  "tier": "standard",
+  "fame": 50,
+  "quality": 0.72,
+  "blurb": "週末限定的花藝小課，買了苗株還能現場上盆。"
+ },
+ {
+  "id": "language_school_g4",
+  "name": "字母之森",
+  "category": "language_school",
+  "tier": "standard",
+  "fame": 50,
+  "quality": 0.73,
+  "blurb": "從日常會話到商務簡報，課表排得又密又彈性。"
+ },
+ {
+  "id": "quick_massage_g4",
+  "name": "歇腳按摩所",
+  "category": "quick_massage",
+  "tier": "standard",
+  "fame": 52,
+  "quality": 0.73,
+  "blurb": "十分鐘一輪的座椅式按摩，上班族午休的熟面孔。"
+ },
+ {
+  "id": "tax_office_g4",
+  "name": "春風事務所",
+  "category": "tax_office",
+  "tier": "standard",
+  "fame": 48,
+  "quality": 0.74,
+  "blurb": "專接個人與小型店家，記帳到申報一手包辦。"
+ },
+ {
+  "id": "mobile_shop_g4",
+  "name": "手機急診室",
+  "category": "mobile_shop",
+  "tier": "standard",
+  "fame": 50,
+  "quality": 0.72,
+  "blurb": "螢幕破了、電池老了，當場檢測當場換。"
+ },
+ {
+  "id": "suit_tailor_g4",
+  "name": "晨禮服屋",
+  "category": "suit_tailor",
+  "tier": "standard",
+  "fame": 50,
+  "quality": 0.74,
+  "blurb": "婚宴與面試的禮服一次到位，連領帶都幫你搭好。"
  }
 ]

@@ -191,8 +191,8 @@ export const ZONES: ZoneDef[] = [
   { id: "cul", name: "3C 與文創", tier: 4, slots: 8, maxExpand: 4, unlockLevel: 4, description: "電器旗艦、相機、動漫周邊、書店、唱片行與文創快閃市集。" },
   { id: "life", name: "生活服務", tier: 5, slots: 8, maxExpand: 4, unlockLevel: 5, description: "健身、SPA、診所、美容、托育與各種生活修繕。" },
   { id: "dining", name: "高樓層餐飲與夜間街區", tier: 6, slots: 10, maxExpand: 6, unlockLevel: 6, description: "景觀餐廳、燒肉、豬排、鰻魚飯、居酒屋橫丁與酒吧。" },
-  { id: "plaza", name: "活動廣場與展望台", tier: 7, slots: 4, maxExpand: 2, unlockLevel: 7, description: "屋頂花園、展望台、餐車與市集的大型活動檔期。" },
-  { id: "biz", name: "商務與旅宿", tier: 8, slots: 6, maxExpand: 2, unlockLevel: 8, description: "共享辦公、會議中心、旅館與旅客服務。" },
+  { id: "plaza", name: "活動廣場與展望台", tier: 7, slots: 4, maxExpand: 2, unlockLevel: 7, description: "空中庭園（有挑高遮棚的半露天）：展望台、星空劇場、觸摸動物園、屋台橫丁、空中咖啡座、園藝花市與市集的活動檔期。" },
+  { id: "biz", name: "商務服務", tier: 8, slots: 6, maxExpand: 2, unlockLevel: 8, description: "共享辦公、會議中心、行李寄放、旅行社與稅務、語言、通訊、訂製西裝等商務支援。" },
 ];
 export const ZONE_BY_ID = Object.fromEntries(ZONES.map((z) => [z.id, z]));
 
@@ -317,8 +317,13 @@ export const CATEGORIES: CategoryDef[] = [
   cat("event_space", "活動場地", "service", "plaza", 5000, 0.3, 2, { family: 0.5, couple: 0.5, student: 0.6, tourist: 0.5, local: 0.4 }, { buildCost: 1_800_000, facility: true }),
   cat("food_truck", "餐車廣場", "food", "plaza", 900, 0.32, 5, { tourist: 0.8, student: 0.8, family: 0.7, couple: 0.6, local: 0.5, commuter: 0.5 }),
   cat("flea_market", "跳蚤市集", "retail", "plaza", 1800, 0.5, 4, { tourist: 0.9, local: 0.7, family: 0.6, couple: 0.6, student: 0.6 }),
-  cat("beer_garden", "屋頂啤酒花園", "food", "plaza", 2200, 0.25, 5, { commuter: 0.9, tourist: 0.8, couple: 0.8, local: 0.6 }, { minLevel: 8 }),
-  // ── 商務與旅宿
+  cat("beer_garden", "空中啤酒花園", "food", "plaza", 2200, 0.25, 5, { commuter: 0.9, tourist: 0.8, couple: 0.8, local: 0.6 }, { minLevel: 8 }),
+  cat("yatai", "屋台橫丁", "food", "plaza", 1000, 0.32, 4, { tourist: 0.9, local: 0.7, commuter: 0.6, couple: 0.6, student: 0.6 }),
+  cat("rooftop_cafe", "空中咖啡座", "food", "plaza", 1200, 0.26, 4, { couple: 0.9, tourist: 0.7, local: 0.6, commuter: 0.5, family: 0.4 }),
+  cat("planetarium", "星空劇場", "entertainment", "plaza", 1600, 0.12, 5, { couple: 1, family: 0.8, tourist: 0.7, student: 0.5, local: 0.3 }, { minLevel: 8 }),
+  cat("petting_zoo", "觸摸動物園", "entertainment", "plaza", 900, 0.3, 6, { family: 1, couple: 0.5, tourist: 0.6, local: 0.5, student: 0.4 }),
+  cat("garden_market", "園藝花市", "retail", "plaza", 2200, 0.5, 3, { local: 0.8, couple: 0.6, family: 0.6, tourist: 0.5, commuter: 0.3 }),
+  // ── 商務服務（旅館本體已獨立成集團事業）
   cat("coworking", "共享辦公", "service", "biz", 1800, 0.15, 3, { commuter: 0.9, local: 0.4, student: 0.4 }),
   cat("conference", "會議中心", "service", "biz", 6000, 0.25, 1, { commuter: 0.7, local: 0.3 }, { facility: true }),
   cat("hotel", "旅館", "service", "biz", 12_000, 0.3, 1, { tourist: 1, couple: 0.5, commuter: 0.3 }, { buildCost: 3_000_000, buildTicks: 432, facility: true }),
@@ -326,6 +331,11 @@ export const CATEGORIES: CategoryDef[] = [
   cat("travel_agency", "旅行社", "service", "biz", 3000, 0.2, 2, { tourist: 0.5, commuter: 0.6, local: 0.5, family: 0.5 }),
   cat("luggage", "行李寄放", "service", "biz", 800, 0.05, 10, { tourist: 1, commuter: 0.4 }, { wage: 15_000, buildCost: 800_000, buildTicks: 144 }),
   cat("print_shop", "影印・郵務", "service", "biz", 600, 0.2, 6, { commuter: 0.8, student: 0.7, local: 0.5 }, { wage: 20_000, buildCost: 900_000 }),
+  cat("language_school", "語言教室", "service", "biz", 3800, 0.15, 3, { commuter: 0.7, student: 0.7, tourist: 0.4, local: 0.4 }),
+  cat("quick_massage", "快速按摩", "service", "biz", 2500, 0.18, 3, { commuter: 1, tourist: 0.6, local: 0.5 }),
+  cat("tax_office", "稅務・登記諮詢", "service", "biz", 6000, 0.12, 2, { commuter: 0.7, local: 0.5 }),
+  cat("mobile_shop", "手機通訊行", "retail", "biz", 15_000, 0.72, 2, { commuter: 0.7, student: 0.7, tourist: 0.6, local: 0.5 }),
+  cat("suit_tailor", "訂製西裝", "retail", "biz", 30_000, 0.6, 1, { commuter: 0.9, local: 0.4, tourist: 0.4 }),
 ];
 /** 升級店面的每級基本價：依該業態的蓋店費（賺得多的業態升級也貴） */
 export function upgradeBaseOf(categoryId: string): number {

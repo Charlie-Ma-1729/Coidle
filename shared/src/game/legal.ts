@@ -123,7 +123,7 @@ export const LEGAL_KINDS: Record<LegalKind, LegalKindDef> = {
     laws: ["民法415條（債務不履行）", "消費者契約法", "特定商取引法"],
     summary: "客人認為服務內容與契約不符，要求解約退費並賠償。",
     claim: [100_000, 900_000],
-    categories: ["coworking", "conference", "travel_agency", "event_space", "cram_school", "print_shop", "photo_studio"],
+    categories: ["coworking", "conference", "travel_agency", "event_space", "cram_school", "print_shop", "photo_studio", "language_school", "tax_office", "suit_tailor"],
     plaintiffs: FIRST_NAMES,
   },
 };

@@ -107,15 +107,15 @@ const EVS: Ev[] = [
     effects: [demand("hotpot", 2, 144), demand("yakiniku", 1.3, 144)] },
 
   // ───────── 活動廣場與展望台
-  { id: "z_plaza_concert", zone: "plaza", cat: "festival", title: "屋頂小型演唱會", text: "屋頂花園辦了一場小型演唱會，風很舒服，歌聲飄得很遠。要不要多開幾個攤位？",
+  { id: "z_plaza_concert", zone: "plaza", cat: "festival", title: "空中庭園小型演唱會", text: "空中庭園辦了一場小型演唱會，風很舒服，歌聲飄得很遠。要不要多開幾個攤位？",
     choice: { def: "stalls", options: [opt("stalls", "開放攤位、加派保全（花 3 萬）", funds(-30_000), traffic("all", 1.35, 96), idx("touristHeat", 1.0), idx("localRep", 0.8)), opt("plain", "只辦演唱會", traffic("all", 1.15, 96), idx("localRep", 0.4))] } },
   { id: "z_plaza_fireworks", zone: "plaza", cat: "festival", title: "夏日煙火大會", text: "遠處的河岸放起煙火，展望台成了最佳觀賞位，大家都舉起手機。", months: [7, 8],
     effects: [demand("observatory", 2, 96), traffic("couple", 1.4, 96), traffic("family", 1.3, 96), idx("touristHeat", 1.2)] },
   { id: "z_plaza_clear", zone: "plaza", cat: "luck", title: "難得的萬里晴空", text: "空氣透明，連遠方的山稜線都看得一清二楚，展望台人潮絡繹不絕。", weight: 1.1,
     effects: [demand("observatory", 1.7, 120), traffic("tourist", 1.2, 120)] },
-  { id: "z_plaza_wedding", zone: "plaza", cat: "guest", title: "屋頂婚禮", text: "一對新人想在屋頂花園辦一場小型婚禮，賓客五十人，想知道能不能配合。",
+  { id: "z_plaza_wedding", zone: "plaza", cat: "guest", title: "空中庭園婚禮", text: "一對新人想在空中庭園辦一場小型婚禮，賓客五十人，想知道能不能配合。",
     choice: { def: "host", options: [opt("host", "接下婚禮（花 5 萬準備，收入 20 萬）", funds(150_000), idx("localRep", 1.2), idx("touristHeat", 0.6)), opt("decline", "婉拒，維持開放")] } },
-  { id: "z_plaza_wind", zone: "plaza", cat: "weather", title: "強風，屋頂暫停開放", text: "風突然轉強，屋頂花園的盆栽都在搖晃，保全建議暫時封閉。", weight: 1,
+  { id: "z_plaza_wind", zone: "plaza", cat: "weather", title: "強風，空中庭園暫停開放", text: "風突然轉強，空中庭園的盆栽都在搖晃，保全建議暫時封閉。", weight: 1,
     choice: { def: "close", options: [opt("close", "暫時封閉（安全第一）", demand("observatory", 0.5, 72), idx("localRep", 0.2)), opt("open", "繼續開放，提醒客人小心", demand("observatory", 1.2, 72), idx("localRep", -1.0))] } },
 
   // ───────── 商務與旅宿

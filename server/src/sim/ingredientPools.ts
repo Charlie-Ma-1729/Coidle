@@ -9,9 +9,9 @@ export const FAMILIES: Record<string, string[]> = {
   // ── 餐飲
   noodle: ["ramen", "udon", "soba"],
   fried: ["kushikatsu", "karaage", "tonkatsu", "gyoza"],
-  street: ["takoyaki", "taiyaki", "oden", "onigiri", "gyoza"],
+  street: ["takoyaki", "taiyaki", "oden", "onigiri", "gyoza", "yatai"],
   rice: ["curry", "onigiri", "grocery"],
-  drink: ["bubble_tea", "juice_bar", "kissaten"],
+  drink: ["bubble_tea", "juice_bar", "kissaten", "rooftop_cafe"],
   sweet: ["sweets", "taiyaki", "bakery", "kissaten"],
   bake: ["bakery", "brunch"],
   western: ["brunch", "italian", "fastfood", "food_truck", "fine_dining"],
@@ -19,26 +19,26 @@ export const FAMILIES: Record<string, string[]> = {
   grill: ["yakiniku", "teppanyaki", "unagi", "izakaya"],
   pub: ["izakaya", "bar", "wine_bar", "craft_beer", "beer_garden", "hotpot"],
   // ── 零售
-  apparel: ["fashion", "shoes", "accessory"],
+  apparel: ["fashion", "shoes", "accessory", "suit_tailor"],
   beauty: ["cosmetics", "drugstore"],
   daily: ["convenience", "drugstore", "select_shop", "stationery"],
   hobby: ["toy_store", "anime_goods", "gamestore", "popup"],
-  tech: ["electronics", "camera", "gamestore"],
+  tech: ["electronics", "camera", "gamestore", "mobile_shop"],
   culture: ["bookstore", "vinyl", "stationery"],
-  market: ["popup", "flea_market", "select_shop"],
-  flora: ["florist"],
+  market: ["popup", "flea_market", "select_shop", "garden_market"],
+  flora: ["florist", "garden_market"],
   // ── 娛樂
-  screen: ["cinema", "observatory", "art_gallery"],
-  play: ["kids_play", "craft_studio", "claw"],
+  screen: ["cinema", "observatory", "art_gallery", "planetarium"],
+  play: ["kids_play", "craft_studio", "claw", "petting_zoo"],
   game: ["arcade_vr", "claw", "bowling", "escape_room"],
   music: ["karaoke", "live_house"],
   // ── 服務
-  body: ["gym", "yoga", "spa"],
-  care: ["clinic", "dental", "daycare", "cram_school"],
+  body: ["gym", "yoga", "spa", "quick_massage"],
+  care: ["clinic", "dental", "daycare", "cram_school", "language_school"],
   glam: ["salon", "nail", "photo_studio", "spa"],
   fix: ["laundry", "repair", "print_shop", "luggage", "parking"],
   stay: ["hotel", "capsule_hotel", "travel_agency"],
-  work: ["coworking", "conference", "event_space"],
+  work: ["coworking", "conference", "event_space", "tax_office"],
 };
 
 /** 把家族／業態 id 清單展開成業態 id 清單（排序、去重）。打錯字或跨群組直接丟錯，避免悄悄少一塊。 */

@@ -57,12 +57,12 @@ export const SYNERGIES: Record<SynergyId, SynergyDef> = {
   // 餐期人潮的提供者＝所有餐飲業態（見 synergyIdsOf），不列在 categories
   meal: { name: "餐期人潮", desc: "午晚餐時段多來用餐客，餐飲種類越多越多（4 種封頂）", categories: [] },
   daily: { name: "日常採買", desc: "上班族、在地客 +2%", categories: ["convenience", "grocery", "laundry", "print_shop", "repair"], traffic: [{ persona: "commuter", bonus: 0.02 }, { persona: "local", bonus: 0.02 }] },
-  stroll: { name: "逛街歇腳", desc: "逛零售、娛樂的客人有時順路再來消費一次", categories: ["bubble_tea", "sweets", "taiyaki", "juice_bar", "kissaten"] },
+  stroll: { name: "逛街歇腳", desc: "逛零售、娛樂的客人有時順路再來消費一次", categories: ["bubble_tea", "sweets", "taiyaki", "juice_bar", "kissaten", "rooftop_cafe"] },
   sight: { name: "觀光必去", desc: "觀光客 +2%", categories: ["drugstore", "takoyaki", "kushikatsu", "luggage", "travel_agency"], traffic: [{ persona: "tourist", bonus: 0.02 }] },
-  afterwork: { name: "下班之後", desc: "傍晚起上班族 +2%", categories: ["onigiri", "bakery", "izakaya", "bar", "craft_beer", "wine_bar", "gym"], traffic: [{ persona: "commuter", bonus: 0.02, fromHour: 17 }] },
-  family: { name: "親子安心", desc: "家庭客 +2.5%", categories: ["kids_play", "daycare", "toy_store", "cram_school"], traffic: [{ persona: "family", bonus: 0.025 }] },
-  date: { name: "約會去處", desc: "情侶 +2%", categories: ["florist", "art_gallery", "photo_studio", "observatory", "spa", "nail"], traffic: [{ persona: "couple", bonus: 0.02 }] },
-  school: { name: "放學聚集", desc: "學生 +2%", categories: ["claw", "arcade_vr", "bookstore", "stationery", "anime_goods"], traffic: [{ persona: "student", bonus: 0.02 }] },
+  afterwork: { name: "下班之後", desc: "傍晚起上班族 +2%", categories: ["onigiri", "bakery", "izakaya", "bar", "craft_beer", "wine_bar", "gym", "yatai", "quick_massage"], traffic: [{ persona: "commuter", bonus: 0.02, fromHour: 17 }] },
+  family: { name: "親子安心", desc: "家庭客 +2.5%", categories: ["kids_play", "daycare", "toy_store", "cram_school", "petting_zoo"], traffic: [{ persona: "family", bonus: 0.025 }] },
+  date: { name: "約會去處", desc: "情侶 +2%", categories: ["florist", "art_gallery", "photo_studio", "observatory", "spa", "nail", "planetarium", "garden_market"], traffic: [{ persona: "couple", bonus: 0.02 }] },
+  school: { name: "放學聚集", desc: "學生 +2%", categories: ["claw", "arcade_vr", "bookstore", "stationery", "anime_goods", "language_school", "mobile_shop"], traffic: [{ persona: "student", bonus: 0.02 }] },
   revisit: { name: "固定回訪", desc: "在地客 +1%", categories: ["clinic", "dental", "salon", "yoga"], traffic: [{ persona: "local", bonus: 0.01 }] },
   buzz: { name: "話題活動", desc: "假日全部客群 +1%", categories: ["popup", "flea_market", "live_house", "beer_garden"], traffic: [{ persona: "all", bonus: 0.01, offDayOnly: true }] },
 };
@@ -72,6 +72,7 @@ export const SYNERGY_NONE: readonly string[] = [
   "fashion", "select_shop", "cosmetics", "shoes", "accessory", "electronics", "camera", "gamestore", "vinyl",
   "karaoke", "escape_room", "craft_studio", "coworking",
   "parking", "cinema", "bowling", "hotel", "capsule_hotel", "conference", "event_space",
+  "tax_office", "suit_tailor",
 ];
 
 export interface FacilitySynergy {

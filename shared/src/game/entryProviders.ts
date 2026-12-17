@@ -16,10 +16,10 @@ export interface VentureEntry {
 /** 外食以外的事業可以開的業態 */
 export const ENTRY_TARGETS: Record<string, readonly string[]> = {
   pharma: ["drugstore", "cosmetics", "clinic"],
-  tech: ["print_shop"],
-  staffing: ["cram_school", "conference"],
-  hotel: ["hotel", "capsule_hotel"],
-  talent: ["event_space"],
+  tech: ["print_shop", "mobile_shop"],
+  staffing: ["cram_school", "conference", "language_school"],
+  hotel: ["hotel", "capsule_hotel", "quick_massage"],
+  talent: ["event_space", "planetarium"],
 };
 
 export interface EntryOption {
@@ -61,13 +61,13 @@ export function entryCapacity(kind: string, v: EntryVenture, cat: string): numbe
     case "pharma":
       return cat === "clinic" ? a.clinic ?? 0 : a.store ?? 0;
     case "tech":
-      return a.locker ?? 0;
+      return cat === "mobile_shop" ? Math.ceil((a.locker ?? 0) / 2) : a.locker ?? 0;
     case "staffing":
-      return cat === "conference" ? Math.floor(classes / 3) : Math.ceil(classes / 2);
+      return cat === "conference" ? Math.floor(classes / 3) : cat === "language_school" ? Math.ceil(classes / 3) : Math.ceil(classes / 2);
     case "hotel":
-      return Math.floor(hotelRooms(v) / 20);
+      return cat === "quick_massage" ? Math.floor(hotelRooms(v) / 30) : Math.floor(hotelRooms(v) / 20);
     case "talent":
-      return Math.floor(artistsOf(v as { deep?: Record<string, unknown> }).length / 3);
+      return Math.floor(artistsOf(v as { deep?: Record<string, unknown> }).length / (cat === "planetarium" ? 4 : 3));
     default:
       return null;
   }

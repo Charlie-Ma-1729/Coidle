@@ -104,18 +104,20 @@ const TENANT_REV_FACTOR = 1.5;
  * 差很大（行李寄放 0.5、美甲 3.8），租金與負擔估算要照業態走，不然冷門業態的租戶會被租金壓垮撤櫃。沒量過的業態用 TENANT_REV_FACTOR。
  */
 export const TENANT_REV_RATIO: Record<string, number> = {
-  ramen: 2.59, takoyaki: 2.45, kushikatsu: 1.81, kissaten: 2.08, grocery: 1.17, udon: 2.18, bubble_tea: 1.25,
-  sweets: 2.43, curry: 2.05, gyoza: 1.85, onigiri: 1.51, taiyaki: 1.98, oden: 1.97, soba: 1.70, bakery: 1.85,
-  karaage: 2.42, juice_bar: 1.88, fashion: 2.54, drugstore: 2.11, select_shop: 2.21, brunch: 2.31,
-  italian: 1.91, fastfood: 1.56, convenience: 1.63, cosmetics: 2.60, shoes: 2.58, accessory: 2.61,
-  toy_store: 2.22, florist: 2.72, kids_play: 1.32, arcade_vr: 1.64, karaoke: 1.65, claw: 1.51,
-  escape_room: 2.00, live_house: 1.12, craft_studio: 1.71, electronics: 2.11, bookstore: 3.43, stationery: 2.47,
-  popup: 3.20, camera: 1.01, anime_goods: 1.63, gamestore: 2.32, vinyl: 2.90, art_gallery: 2.43, gym: 2.03,
-  spa: 2.62, clinic: 3.31, salon: 3.77, daycare: 2.26, laundry: 2.97, nail: 3.91, yoga: 1.76, dental: 2.74,
-  cram_school: 1.98, photo_studio: 2.74, repair: 2.37, yakiniku: 2.72, sushi: 2.78, izakaya: 2.15, bar: 1.86,
-  fine_dining: 1.15, hotpot: 3.40, tonkatsu: 3.07, craft_beer: 1.46, unagi: 2.21, wine_bar: 1.63,
-  teppanyaki: 1.90, kaiseki: 1.33, observatory: 1.40, food_truck: 2.69, flea_market: 2.49, beer_garden: 1.81,
-  coworking: 1.55, travel_agency: 3.37, luggage: 0.61, print_shop: 1.72,
+  ramen: 2.81, takoyaki: 2.65, kushikatsu: 1.91, kissaten: 2.35, grocery: 1.29, udon: 2.56, bubble_tea: 1.53,
+  sweets: 2.64, curry: 2.22, gyoza: 1.96, onigiri: 1.59, taiyaki: 2.17, oden: 2.32, soba: 1.82, bakery: 1.97,
+  karaage: 2.57, juice_bar: 2.03, fashion: 2.69, drugstore: 2.28, select_shop: 2.42, brunch: 2.46,
+  italian: 2.26, fastfood: 1.67, convenience: 1.96, cosmetics: 2.70, shoes: 2.69, accessory: 2.63,
+  toy_store: 2.28, florist: 2.84, kids_play: 1.41, arcade_vr: 1.73, karaoke: 1.96, claw: 1.57,
+  escape_room: 2.13, live_house: 1.15, craft_studio: 1.97, electronics: 2.19, bookstore: 3.47, stationery: 2.51,
+  popup: 3.26, camera: 1.02, anime_goods: 1.70, gamestore: 2.42, vinyl: 2.89, art_gallery: 2.56, gym: 2.06,
+  spa: 2.71, clinic: 3.42, salon: 3.82, daycare: 2.31, laundry: 2.96, nail: 3.91, yoga: 1.60, dental: 2.78,
+  cram_school: 2.11, photo_studio: 2.79, repair: 2.54, yakiniku: 2.83, sushi: 2.90, izakaya: 2.45, bar: 1.97,
+  fine_dining: 1.35, hotpot: 3.51, tonkatsu: 3.21, craft_beer: 1.55, unagi: 2.21, wine_bar: 1.75,
+  teppanyaki: 2.09, kaiseki: 1.50, observatory: 1.45, food_truck: 2.79, flea_market: 2.57, beer_garden: 1.00,
+  yatai: 2.66, rooftop_cafe: 1.90, planetarium: 1.80, petting_zoo: 2.13, garden_market: 1.84, coworking: 1.64,
+  travel_agency: 3.75, luggage: 0.54, print_shop: 1.34, language_school: 1.88, quick_massage: 1.83,
+  tax_office: 2.37, mobile_shop: 3.63, suit_tailor: 2.86,
 };
 export const tenantRevRatio = (category: string): number => TENANT_REV_RATIO[category] ?? TENANT_REV_FACTOR;
 /** 平均抽成（8–14% 隨機的中間值，估算用） */
@@ -182,19 +184,21 @@ export function entryMarketRent(category: string): number {
 
 /** 各業態自營一級店實測營收 ÷ 基準營收（`server/src/bots/directrevsweep.ts`，條件同 TENANT_REV_RATIO；超市、便利商店調毛利前量的，營收不受成本比例影響）。「比一比」估算與行情租金都用它。沒量過的當 1。 */
 export const DIRECT_REV_RATIO: Record<string, number> = {
-  ramen: 1.42, takoyaki: 1.28, kushikatsu: 1.12, kissaten: 1.21, grocery: 0.81, udon: 1.31,
-  bubble_tea: 0.92, sweets: 1.26, curry: 1.23, gyoza: 1.09, onigiri: 1.02, taiyaki: 1.06,
-  oden: 1.22, soba: 1.03, bakery: 1.06, karaage: 1.23, juice_bar: 1.13, fashion: 1.20,
-  drugstore: 1.25, select_shop: 1.08, brunch: 1.26, italian: 1.18, fastfood: 0.94, convenience: 0.88,
-  cosmetics: 1.35, shoes: 1.17, accessory: 1.28, toy_store: 1.14, florist: 1.41, kids_play: 0.86,
-  arcade_vr: 1.03, karaoke: 1.15, claw: 1.06, escape_room: 1.17, live_house: 0.73, craft_studio: 1.02,
-  electronics: 1.05, bookstore: 1.59, stationery: 1.24, popup: 1.48, camera: 0.56, anime_goods: 0.98,
-  gamestore: 1.18, vinyl: 1.27, art_gallery: 1.29, gym: 1.16, spa: 1.23, clinic: 1.45,
-  salon: 1.54, daycare: 1.15, laundry: 1.44, nail: 1.54, yoga: 1.07, dental: 1.26,
-  cram_school: 1.08, photo_studio: 1.28, repair: 1.32, yakiniku: 1.39, sushi: 1.43, izakaya: 1.23,
-  bar: 1.13, fine_dining: 0.71, hotpot: 1.54, tonkatsu: 1.48, craft_beer: 0.98, unagi: 1.16,
-  wine_bar: 1.00, teppanyaki: 1.09, kaiseki: 0.85, observatory: 1.03, food_truck: 1.15, flea_market: 1.24,
-  beer_garden: 0.98, coworking: 0.94, travel_agency: 1.40, luggage: 0.43, print_shop: 1.03,
+  ramen: 1.40, takoyaki: 1.22, kushikatsu: 1.09, kissaten: 1.22, grocery: 0.82, udon: 1.30,
+  bubble_tea: 0.91, sweets: 1.27, curry: 1.22, gyoza: 1.08, onigiri: 1.03, taiyaki: 1.05,
+  oden: 1.20, soba: 1.04, bakery: 1.05, karaage: 1.19, juice_bar: 1.14, fashion: 1.20,
+  drugstore: 1.21, select_shop: 1.08, brunch: 1.24, italian: 1.18, fastfood: 0.94, convenience: 0.97,
+  cosmetics: 1.36, shoes: 1.17, accessory: 1.29, toy_store: 1.13, florist: 1.41, kids_play: 0.85,
+  arcade_vr: 1.05, karaoke: 1.15, claw: 1.08, escape_room: 1.18, live_house: 0.73, craft_studio: 1.01,
+  electronics: 1.06, bookstore: 1.57, stationery: 1.23, popup: 1.46, camera: 0.57, anime_goods: 0.98,
+  gamestore: 1.19, vinyl: 1.28, art_gallery: 1.31, gym: 1.17, spa: 1.26, clinic: 1.43,
+  salon: 1.53, daycare: 1.15, laundry: 1.44, nail: 1.56, yoga: 1.08, dental: 1.27,
+  cram_school: 1.10, photo_studio: 1.25, repair: 1.30, yakiniku: 1.39, sushi: 1.43, izakaya: 1.26,
+  bar: 1.14, fine_dining: 0.72, hotpot: 1.57, tonkatsu: 1.47, craft_beer: 0.99, unagi: 1.15,
+  wine_bar: 1.03, teppanyaki: 1.15, kaiseki: 0.85, observatory: 0.97, food_truck: 1.13, flea_market: 1.19,
+  beer_garden: 0.67, yatai: 1.25, rooftop_cafe: 1.08, planetarium: 1.04, petting_zoo: 1.15, garden_market: 1.01,
+  coworking: 0.96, travel_agency: 1.52, luggage: 0.38, print_shop: 0.86, language_school: 1.06, quick_massage: 1.05,
+  tax_office: 1.17, mobile_shop: 1.53, suit_tailor: 1.21,
 };
 
 /** 自己經營這個業態一間店一天大約賺多少（毛利 − 店員薪資，一級店；不含建置費與進貨週轉金、水電） */

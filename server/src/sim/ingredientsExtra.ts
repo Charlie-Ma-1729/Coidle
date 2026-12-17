@@ -318,4 +318,40 @@ const SERVICE: IngredientData[] = [
 
 // 供應商、常客解鎖的素材留在 recipes.ts；這裡的新素材都是起始或等級解鎖。
 
-export const EXTRA_INGREDIENTS: IngredientData[] = [...FOOD, ...RETAIL, ...ENTERTAINMENT, ...SERVICE];
+// ───────────────────────── 6F 活動廣場・7F 商務服務的新業態專用 ─────────────────────────
+const FLOORS_67: IngredientData[] = [
+  // ── 屋台橫丁
+  forFam("food", "yatai")("base", "f_yataiskewer", "屋台串物", "🍢", 2200, 1, { umami: 1, warm: 1, salty: 1 }, S, "炭火邊現烤現賣，煙一飄就有人停下腳步。", "屋台"),
+  forFam("food", "yatai")("method", "f_yataicoal", "炭火直烤", "🔥", 1500, 1, { aroma: 2, warm: 1 }, S, "橫丁裡最老的烤法，香味一路飄到街口。", "炭烤"),
+  // ── 空中咖啡座
+  forFam("food", "rooftop_cafe")("base", "f_skyblend", "高樓風味配方豆", "☕", 3200, 1, { aroma: 2, light: 1 }, S, "配合高處的風與光，特別調出來的清爽配方。", "高空"),
+  forFam("food", "rooftop_cafe")("special", "f_sunsetset", "夕陽下午茶組", "🌇", 2800, 2, { sweet: 1, aroma: 1, light: 1 }, L(3), "三層點心架配一壺茶，座位要提早訂。"),
+  // ── 園藝花市
+  forFam("retail", "garden_market")("base", "r_seedling", "季節苗株", "🌱", 3000, 1, { eco: 2, practical: 1 }, S, "買回家就能種，附一張照顧小卡。", "苗株"),
+  forFam("retail", "garden_market")("special", "r_pottery", "手捏花器", "🏺", 3500, 1, { classic: 1, local: 1, premium: 1 }, L(3), "每個都有一點不一樣的歪，才可愛。", "花器"),
+  // ── 手機通訊行
+  forFam("retail", "mobile_shop")("base", "r_handset", "最新機種", "📱", 12_000, 2, { tech: 2, trendy: 1 }, S, "開賣當天就有人排隊。", "新機"),
+  forFam("retail", "mobile_shop")("special", "r_simplan", "通訊方案", "📶", 4000, 1, { practical: 2, tech: 1 }, S, "資費講得清楚，才叫人安心簽約。", "方案"),
+  // ── 訂製西裝
+  forFam("retail", "suit_tailor")("base", "r_woolcloth", "英式羊毛布", "🧥", 9000, 2, { premium: 2, classic: 1 }, S, "紋路細緻，一摸就知道不一樣。", "羊毛"),
+  forFam("retail", "suit_tailor")("method", "r_measure", "量身打版", "📏", 4500, 1, { premium: 1, practical: 1, classic: 1 }, S, "三次試穿，改到肩線剛剛好。", "量身"),
+  // ── 星空劇場
+  forFam("entertainment", "planetarium")("base", "e_domefilm", "圓頂星象片", "🌌", 9000, 1, { visual: 2, relax: 1 }, S, "仰頭躺下，整個銀河在頭頂轉。", "星象"),
+  forFam("entertainment", "planetarium")("season", "e_liveguide", "星空導覽員", "🎙️", 4000, 1, { story: 2, social: 1 }, S, "邊講故事邊指星座，小朋友聽得入神。", "導覽"),
+  // ── 觸摸動物園
+  forFam("entertainment", "petting_zoo")("base", "e_goatrabbit", "山羊與兔子", "🐐", 7000, 1, { family: 2, relax: 1 }, S, "輕輕摸、慢慢餵，牠們比你還習慣。", "動物"),
+  forFam("entertainment", "petting_zoo")("season", "e_feedtime", "餵食時間", "🥕", 3000, 1, { family: 1, social: 1, story: 1 }, S, "每天固定三場，大家都擠在柵欄邊。", "餵食"),
+  // ── 語言教室
+  forFam("service", "language_school")("base", "v_lang_talk", "會話小班課", "🗣️", 5000, 1, { effective: 1, social: 1, personal: 1 }, S, "六個人一桌，不開口就沒辦法下課。", "會話"),
+  forFam("service", "language_school")("method", "v_lang_exam", "檢定衝刺班", "📝", 5500, 2, { effective: 2, quick: 1 }, L(3), "三個月拿下證書，講義厚得像磚頭。", "檢定"),
+  // ── 快速按摩
+  forFam("service", "quick_massage")("base", "v_chairmassage", "按摩椅快速放鬆", "💺", 3500, 1, { quick: 2, wellness: 1 }, S, "十五分鐘，午休結束前剛好回到座位。", "快按"),
+  forFam("service", "quick_massage")("special", "v_hotpack", "熱敷肩頸", "♨️", 3000, 1, { wellness: 2, warm: 1 }, S, "暖暖地敷在肩上，整個人都鬆了。", "熱敷"),
+  // ── 稅務・登記諮詢
+  forFam("service", "tax_office")("base", "v_taxfiling", "確定申報代辦", "🧾", 6000, 1, { effective: 2, calm: 1 }, S, "把一疊收據丟給他，就剩簽名。", "申報"),
+  forFam("service", "tax_office")("base", "v_bookkeep", "記帳代理", "📒", 5500, 1, { effective: 1, calm: 1, personal: 1 }, S, "每月把帳整理好，年底不用手忙腳亂。", "記帳"),
+  forFam("service", "tax_office")("base", "v_taxplan", "節稅規劃", "📊", 6500, 2, { effective: 2, tech: 1 }, S, "合法地少繳一點，就是賺到。", "節稅"),
+  forFam("service", "tax_office")("method", "v_registry", "公司登記協辦", "🏛️", 6500, 2, { effective: 1, personal: 1, calm: 1 }, L(3), "從章程到登記完成，一條龍。", "登記"),
+];
+
+export const EXTRA_INGREDIENTS: IngredientData[] = [...FOOD, ...RETAIL, ...ENTERTAINMENT, ...SERVICE, ...FLOORS_67];
