@@ -1432,6 +1432,19 @@ export class Repo {
     return this.db.prepare("SELECT id, ts, attacker, target_key, persona FROM attacks WHERE id > ? AND target_key LIKE 'n:%' ORDER BY id LIMIT 50").all(afterId) as never;
   }
 
+  /** 對虛擬商場出手的紀錄（編號大於 afterId），回敬用 */
+  attacksAgainstMalls(afterId: number, mallIds: number[]): { id: number; ts: number; attacker: number; target_key: string; persona: string }[] {
+    if (mallIds.length === 0) return [];
+    const marks = mallIds.map(() => "?").join(",");
+    return this.db.prepare(`SELECT id, ts, attacker, target_key, persona FROM attacks WHERE id > ? AND target_key IN (${marks}) ORDER BY id LIMIT 50`).all(afterId, ...mallIds.map((id) => `m:${id}`)) as never;
+  }
+  /** 虛擬商場收到的資金贈與（編號大於 afterId），回禮用 */
+  fundsGiftsToMalls(afterId: number, mallIds: number[]): { id: number; ts: number; from_mall: number; to_mall: number; amount: number }[] {
+    if (mallIds.length === 0) return [];
+    const marks = mallIds.map(() => "?").join(",");
+    return this.db.prepare(`SELECT id, ts, from_mall, to_mall, amount FROM trades WHERE id > ? AND kind = 'funds' AND to_mall IN (${marks}) ORDER BY id LIMIT 50`).all(afterId, ...mallIds) as never;
+  }
+
   // ── NPC 商場：覆寫與動態
   npcOverrideRows(): { npc_id: string; json: string; expires_at: number; updated_at: number }[] {
     return this.db.prepare("SELECT npc_id, json, expires_at, updated_at FROM npc_overrides").all() as never;

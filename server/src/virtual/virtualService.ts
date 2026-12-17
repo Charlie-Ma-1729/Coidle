@@ -16,6 +16,7 @@ import {
   makePersona,
   mulberry,
   nextVisitAt,
+  npcAcceptsAlliance,
   reanchor,
   stationCapacity,
   stationById,
@@ -30,6 +31,7 @@ import { planVisit } from "../bots/bots";
 import type { Repo } from "../db/repo";
 import type { MallService } from "../services/mallService";
 import { ServiceError } from "../services/errors";
+import { VirtualSocial } from "./social";
 import { advanceTo, applyCommand, createInitialState, createRng, type Command } from "../sim";
 
 // 虛擬玩家服務（docs/virtual-players.md）：帳號是 role='virtual' 的 users，商場與集團是真正的商場與集團，
@@ -88,6 +90,7 @@ export class VirtualService {
   private starterChecked = false;
   /** 測試用：可注入亂數 */
   rng: () => number = Math.random;
+  readonly social: VirtualSocial;
   /** 起始 10 位的自動建立：正式啟動（index.ts）才打開，測試預設關著（回填要跑好幾十遊戲日，很吃 CPU） */
   autoStart = false;
   /** 舊 NPC 轉換時回填的遊戲日範圍（測試可縮短） */
@@ -101,6 +104,13 @@ export class VirtualService {
     private readonly now: () => number,
   ) {
     this.syncConverted();
+    this.social = new VirtualSocial(repo, svc, now, (u, m, a, d) => this.log(u, m, a, d), (mallId) => this.ownerOfMall(mallId));
+  }
+
+  /** 這座商場的創辦人（虛擬玩家）；不是虛擬玩家的就是 null */
+  private ownerOfMall(mallId: number): number | null {
+    const r = this.repo.virtualRows().find((v) => this.repo.virtualMallIds(v.user_id).includes(mallId));
+    return r ? r.user_id : null;
   }
 
   // ───────── 設定（存資料庫，熱更新） ─────────
@@ -147,6 +157,7 @@ export class VirtualService {
       this.ensureStarters(set);
       this.stepJobs(2500);
       this.visitDue(set);
+      this.social.react();
       this.maybeJoin(set);
     } catch (e) {
       console.error("virtual tick failed", e);
@@ -413,6 +424,7 @@ export class VirtualService {
       }
       this.answerAlliances(mallId, rnd);
       this.maybeDividend(mallId, userId, rnd);
+      this.social.act(userId, mallId, persona, persona.visitsPerDay, rnd);
     }
     this.repo.touchSeen(userId, nowMs);
     this.repo.setLastSeen(userId, nowMs);
@@ -426,9 +438,14 @@ export class VirtualService {
   /** 回覆別人（真人或虛擬）的聯名邀請：過一陣子、依人格機率答應 */
   private answerAlliances(mallId: number, rnd: () => number): void {
     try {
+      const entries = this.svc.world.playerEntries();
+      const me = entries.find((e) => e.key === `m:${mallId}`);
       for (const a of this.svc.alliances.list(mallId)) {
         if (a.status !== "pending" || a.direction !== "in") continue;
-        this.svc.alliances.respond(mallId, a.id, rnd() < 0.8);
+        // 和舊 NPC 一樣：對方分數不能比自己低太多，再加一點個性（85%）
+        const partner = entries.find((e) => e.key === a.partnerKey);
+        const fits = !!me && !!partner && npcAcceptsAlliance(me.score, partner.score);
+        this.svc.alliances.respond(mallId, a.id, fits && rnd() < 0.85);
       }
     } catch {
       // 邀請剛被取消或過期

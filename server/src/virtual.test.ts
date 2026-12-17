@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { NPC_CONVERTED, NPC_MALLS, VIRTUAL, WORLD_EPOCH_MS, makePersona, mulberry, nextVisitAt, publicKey } from "@coidle/shared";
 import { buildApp } from "./app";
+import { COMPETE_NEWBIE_MS, type MallState } from "@coidle/shared";
 import { calm } from "./testutil";
 
 const HOUR = 3_600_000;
@@ -148,5 +149,83 @@ describe("virtual players: personas", () => {
       expect(at).toBeLessThan(WORLD_EPOCH_MS + 5 * DAY);
     }
     expect(kinds.size).toBe(4);
+  });
+});
+
+describe("virtual players: social actions through the same rules as players", () => {
+  const cacheOf = (a: ReturnType<typeof make>) => (a.service as unknown as { cache: Map<number, MallState> }).cache;
+  async function realMall(a: ReturnType<typeof make>, name: string) {
+    const res = await a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: name, password: "password123", displayName: name } });
+    expect(res.statusCode).toBe(200);
+    const id = a.repo.userByName(name)!.id;
+    const { mallId } = a.service.createMall(id, `${name}的商場`);
+    calm(a.service, mallId);
+    const s = structuredClone(a.service.sync(mallId));
+    s.funds = 20_000_000;
+    cacheOf(a).set(mallId, s);
+    return { id, mallId };
+  }
+
+  it("a virtual player acts on real malls (poach, invite…) and the action goes through the public APIs", async () => {
+    const a = make();
+    const real = await realMall(a, "p1");
+    const vId = a.service.virtual.addManual({ policy: "diligent" });
+    const vMall = a.repo.virtualMallIds(vId)[0]!;
+    calm(a.service, vMall);
+    const s = structuredClone(a.service.sync(vMall));
+    s.funds = 20_000_000;
+    cacheOf(a).set(vMall, s);
+    clock.t += COMPETE_NEWBIE_MS + HOUR;
+    a.service.sync(real.mallId);
+    a.service.sync(vMall);
+    const persona = { ...JSON.parse(a.repo.virtualRows()[0]!.persona_json), policy: "diligent" as const, visitsPerDay: 3 };
+    let n = 0;
+    for (let i = 0; i < 40 && n === 0; i++) {
+      a.service.virtual.social.act(vId, vMall, persona, 3, i % 2 === 0 ? () => 0 : () => 0.5 + i / 100);
+      n = a.repo.virtualActions(20, vId).filter((x) => ["poach", "propose", "joint", "rescue", "end"].includes(x.action)).length;
+      clock.t += HOUR;
+    }
+    expect(n).toBeGreaterThan(0);
+    // 對真人而言，這就是一座普通商場出手：搶客收到 poach_hit 信，邀請收到聯名邀請
+    const done = a.repo.virtualActions(20, vId).map((x) => x.action);
+    if (done.includes("poach")) {
+      const mails = a.repo.db.prepare("SELECT kind FROM mall_mailbox WHERE to_mall = ?").all(real.mallId) as { kind: string }[];
+      expect(mails.some((m) => m.kind === "poach_hit")).toBe(true);
+    }
+    if (done.includes("propose")) expect(a.service.alliances.list(real.mallId).some((v) => v.status === "pending" && v.direction === "in")).toBe(true);
+  });
+
+  it("answers alliance invites like the old NPCs (score gap and personality)", async () => {
+    const a = make();
+    const real = await realMall(a, "p2");
+    const vId = a.service.virtual.addManual({ policy: "diligent" });
+    const vMall = a.repo.virtualMallIds(vId)[0]!;
+    clock.t += COMPETE_NEWBIE_MS + HOUR;
+    a.service.sync(real.mallId);
+    a.service.sync(vMall);
+    a.service.alliances.propose(real.mallId, `m:${vMall}`);
+    expect(a.service.alliances.list(vMall).some((v) => v.status === "pending" && v.direction === "in")).toBe(true);
+    let answered = false;
+    for (let i = 0; i < 12 && !answered; i++) {
+      a.service.virtual.visit(vId);
+      answered = !a.service.alliances.list(vMall).some((v) => v.status === "pending");
+      clock.t += HOUR;
+    }
+    expect(answered).toBe(true);
+  });
+
+  it("react() reads new attacks and gifts without errors and moves its cursors", async () => {
+    const a = make();
+    const real = await realMall(a, "p3");
+    const vId = a.service.virtual.addManual({ policy: "diligent" });
+    const vMall = a.repo.virtualMallIds(vId)[0]!;
+    clock.t += COMPETE_NEWBIE_MS + HOUR;
+    a.service.sync(real.mallId);
+    a.service.sync(vMall);
+    a.service.trade.sendFunds(real.mallId, `m:${vMall}`, 100_000);
+    a.service.virtual.social.react();
+    expect(Number(a.repo.getMeta("virtual_trade_last") ?? 0)).toBeGreaterThan(0);
+    clock.t += 6 * HOUR;
+    expect(() => a.service.virtual.social.react()).not.toThrow();
   });
 });
