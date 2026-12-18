@@ -155,6 +155,24 @@ describe("virtual players: legacy NPC conversion", () => {
   });
 });
 
+describe("virtual players: clocks keep running", () => {
+  it("a visit un-pauses a stuck mall and turns off pause-on-events", () => {
+    const a = make();
+    const v = a.service.virtual;
+    const id = v.addManual({ policy: "diligent" });
+    const mallId = a.repo.virtualMallIds(id)[0]!;
+    const s = structuredClone(a.service.sync(mallId));
+    s.clock.pauseOnEvents = true;
+    s.clock.holds.manual = true;
+    a.service.installState(mallId, s);
+    expect(a.service.sync(mallId).clock.holds.manual).toBe(true);
+    v.visit(id);
+    const after = a.service.sync(mallId).clock;
+    expect(after.holds.manual).toBe(false);
+    expect(after.pauseOnEvents).toBe(false);
+  });
+});
+
 describe("virtual players: personas", () => {
   it("personas are varied and next visits are in the future", () => {
     const rnd = mulberry(7);

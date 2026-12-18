@@ -101,6 +101,7 @@ export class VirtualService {
   private jobs: Job[] = [];
   private seq = 0;
   private starterChecked = false;
+  private nextSweepAt = 0;
   /** 測試用：可注入亂數 */
   rng: () => number = Math.random;
   readonly social: VirtualSocial;
@@ -173,6 +174,7 @@ export class VirtualService {
     try {
       this.ensureStarters(set);
       this.stepJobs(2500);
+      this.sweepClocks();
       this.visitDue(set);
       this.social.react();
       this.maybeJoin(set);
@@ -239,6 +241,7 @@ export class VirtualService {
     const startTick = this.repo.serverTick(nowMs) - (o.days + lagDays) * TICKS_PER_DAY;
     const state = createInitialState(seed, startTick, startMs);
     state.clock.speed = DEFAULT_CATCHUP_SPEED;
+    state.clock.pauseOnEvents = false; // 離線照常，不因事件停下來等人
     // 每個工作自己的亂數序列
     const r = createRng(seed ^ 0x9e3779b9);
     this.jobs.push({ persona, displayName: names.displayName, mallName: names.mallName, days: o.days, seed, state, d: 0, rnd: () => r.next(), source: o.source, legacyNpc: o.legacyNpc, startMs, lagDays, rebuild: o.rebuild });
@@ -463,6 +466,7 @@ export class VirtualService {
     let commands = 0;
     const mallIds = this.repo.virtualMallIds(userId).filter((id) => this.repo.groupOfHq(id) === null);
     for (const mallId of mallIds) {
+      this.keepRunning(mallId, user);
       const s = this.svc.sync(mallId);
       const plan = planVisit(persona.policy, s, rnd);
       for (const cmd of plan) {
@@ -487,6 +491,34 @@ export class VirtualService {
     this.repo.setVirtualNext(userId, nextVisitAt(persona, nowMs, rnd));
     this.log(userId, mallIds[0] ?? 0, "visit", `${commands} 個指令，${mallIds.length} 座商場`);
     return { commands, malls: mallIds.length };
+  }
+
+  /**
+   * 讓虛擬商場「離線照常」：不要遇到事件／稽查就停下來等人（真人多半也是這樣設），
+   * 並解開已經卡住的暫停（事件、稽查預告、手動暫停）。否則商場會一直停到下次上線，落後越拉越大。
+   */
+  private keepRunning(mallId: number, user: { id: number; displayName: string }): void {
+    try {
+      let s = this.svc.sync(mallId);
+      if (s.clock.pauseOnEvents) this.svc.setClock(mallId, user, { pauseOnEvents: false });
+      s = this.svc.sync(mallId);
+      if (s.clock.holds.events.length > 0 || s.pending.length > 0) this.svc.runCommand(mallId, user, { type: "resolveAllDefault" });
+      s = this.svc.sync(mallId);
+      if (s.clock.holds.manual || s.clock.holds.idle || s.clock.holds.events.length > 0) this.svc.setClock(mallId, user, { paused: false });
+    } catch {
+      // 集團本部之類不能調時鐘的：略過
+    }
+  }
+
+  /** 每小時掃一次所有虛擬商場，解開卡住的暫停（不用等到下次上線） */
+  private sweepClocks(): void {
+    const nowMs = this.now();
+    if (nowMs < this.nextSweepAt) return;
+    this.nextSweepAt = nowMs + HOUR;
+    for (const r of this.activeRows()) {
+      const user = { id: r.user_id, displayName: r.display_name };
+      for (const mallId of this.repo.virtualMallIds(r.user_id).filter((id) => this.repo.groupOfHq(id) === null)) this.keepRunning(mallId, user);
+    }
   }
 
   /** 回覆別人（真人或虛擬）的聯名邀請：過一陣子、依人格機率答應 */
