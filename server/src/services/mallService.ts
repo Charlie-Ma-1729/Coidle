@@ -1526,7 +1526,15 @@ export class MallService {
   /** 成員名單（含此刻是否在這座商場）；給玩家看的一律走這裡 */
   members(mallId: number): MemberInfo[] {
     const room = this.presence.get(mallId);
-    return this.repo.members(mallId).map((m) => ({ ...m, online: (room?.get(m.userId) ?? 0) > 0 }));
+    const list = this.repo.members(mallId);
+    const sleeping = list.some((m) => m.isController && this.isDormant(m.userId));
+    const acting = sleeping ? this.authorityOf(mallId) : null;
+    return list.map((m) => ({
+      ...m,
+      online: (room?.get(m.userId) ?? 0) > 0,
+      ...(m.isController && sleeping && this.isDormant(m.userId) ? { dormant: true } : {}),
+      ...(acting !== null && m.userId === acting ? { acting: true } : {}),
+    }));
   }
 
   // ── 帳號與團隊管理

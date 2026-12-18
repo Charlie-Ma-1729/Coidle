@@ -105,7 +105,7 @@ export function Team({ part = "all" }: { part?: "all" | "team" | "controls" }) {
             {info.members.map((m) => (
               <div class="member" key={m.userId}>
                 <div>
-                  <b>{m.displayName}</b> {m.isController && <Chip tone="green">{CONTROLLER_TITLE}</Chip>} {!info.members.some((x) => x.isController) && m.isExec && <Chip tone="green">股東會選任</Chip>} {m.isOwner && <Chip tone="amber">創辦人</Chip>} {m.userId === user.value?.id && <Chip tone="pink">我</Chip>}
+                  <b>{m.displayName}</b> {m.isController && <Chip tone={m.dormant ? "amber" : "green"}>{m.dormant ? `${CONTROLLER_TITLE}（長期未上線，暫時讓位）` : CONTROLLER_TITLE}</Chip>} {m.acting && <Chip tone="green">暫時管事</Chip>} {!info.members.some((x) => x.isController && !x.dormant) && m.isExec && <Chip tone="green">股東會選任</Chip>} {m.isOwner && <Chip tone="amber">創辦人</Chip>} {m.userId === user.value?.id && <Chip tone="pink">我</Chip>}
                   <div class="small dim" title={m.lastActiveAt ? new Date(m.lastActiveAt).toLocaleString() : undefined}>
                     {presenceText(m, m.userId === user.value?.id)}
                   </div>

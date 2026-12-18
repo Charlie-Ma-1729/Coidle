@@ -303,7 +303,11 @@ function GroupCard(props: { group: HoldingView; meId: number; stakes: Stakes; ac
           <Btn small onClick={() => act(url("capital"), { amount: Number(amount) })}>
             注資換股
           </Btn>
-          <span class="small dim">掌權者離線 3 天以上時，現有股東每天在集團估值 5% 內的注資免核准</span>
+          <span class="small dim">
+            {g.capitalRoom != null
+              ? `掌權者已離線 3 天以上：你今天還能免核准直接注入 ${moneyShort(g.capitalRoom)}，超過的部分送申請`
+              : "掌權者離線 3 天以上時，現有股東每天在集團估值 5% 內的注資免核准"}
+          </span>
           {boss && (
             <Btn small onClick={() => act(url("dividend"), { amount: Number(amount) })}>
               發股利

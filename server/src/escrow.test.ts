@@ -270,6 +270,23 @@ describe("掌權者休眠：集團代行與承接", () => {
   });
 });
 
+describe("成員名單標示控制人休眠", () => {
+  it("控制人離線 ≥ 10 天：標 dormant，創辦人／選任者標 acting；回來就恢復", async () => {
+    const a = make();
+    const w = await mallWorld(a); // alice 75% 控制人＋創辦人
+    a.service.transferShares(w.A, w.alice.id, w.bob.id, 3000); // alice 45%、bob 55% → bob 是實際控制人
+    a.repo.vouchAllMembers();
+    seen(a, w.alice.id, clock.t);
+    seen(a, w.bob.id, clock.t - 12 * DAY);
+    const dormant = a.service.members(w.A);
+    expect(dormant.find((m) => m.userId === w.bob.id)).toMatchObject({ isController: true, dormant: true });
+    expect(dormant.find((m) => m.userId === w.alice.id)).toMatchObject({ acting: true });
+    seen(a, w.bob.id, clock.t);
+    const back = a.service.members(w.A);
+    expect(back.some((m) => m.dormant || m.acting)).toBe(false);
+  });
+});
+
 describe("掌權者離線：現有股東免核准直接注資", () => {
   it("商場：管事的人離線 ≥ 3 天、額度內直接成交；超額度、或沒離線夠久就變成申請（7 天有效）", async () => {
     const a = make();

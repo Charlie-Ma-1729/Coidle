@@ -492,7 +492,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const me = userFromRequest(req, repo, now());
     if (!(me && repo.sharesOf(mallId, me.id) > 0)) requireReader(req, mallId);
     const view = service.holdings(mallId);
-    return me ? { ...view, cashOutBlocker: service.equityBlockerOf(me.id) } : view;
+    return me ? { ...view, cashOutBlocker: service.equityBlockerOf(me.id), capitalRoom: service.capitalDirectRoom(mallId, me.id) } : view;
   });
 
   app.post("/api/malls/:id/shares/transfer", async (req) => {

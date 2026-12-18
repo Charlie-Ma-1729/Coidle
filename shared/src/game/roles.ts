@@ -21,6 +21,10 @@ export interface MemberInfo {
   isController?: boolean;
   /** 股東會選任的管事者（沒人持股過半時，取代創辦人；階段 6.2） */
   isExec?: boolean;
+  /** 實際控制人長期未上線（≥ 10 天）：權限暫時讓位，他一上線就恢復 */
+  dormant?: boolean;
+  /** 控制人休眠期間，暫時管事的人（股東會選任者，沒有就創辦人） */
+  acting?: boolean;
   joinedAt: number;
   /** 最後一次在「這座商場」的時間（伺服器毫秒）；在玩別座商場不算。0 或沒有＝還沒有紀錄（舊資料） */
   lastActiveAt?: number;

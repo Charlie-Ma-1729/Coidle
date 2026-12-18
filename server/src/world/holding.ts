@@ -206,6 +206,7 @@ export class HoldingService {
       malls,
       myShares: holders.find((h) => h.user_id === userId)?.shares ?? 0,
       dividendReadyAt: g.last_dividend_at > 0 && this.now() < g.last_dividend_at + DIVIDEND_COOLDOWN_MS ? g.last_dividend_at + DIVIDEND_COOLDOWN_MS : 0,
+      ...(this.capitalDirectInfo(g.id, userId) ? { capitalRoom: this.capitalDirectInfo(g.id, userId)!.room } : {}),
     };
   }
 

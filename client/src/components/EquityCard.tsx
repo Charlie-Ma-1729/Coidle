@@ -132,6 +132,7 @@ export function EquityCard() {
           <div class="stack">
             <b class="small">注資換股</b>
             <p class="small dim">{EQUITY_TEXT.capital}</p>
+            {view?.capitalRoom != null && <p class="small">管事的人已離線 3 天以上：你今天還能免核准直接注入 {moneyShort(view.capitalRoom)}，超過的部分送申請。</p>}
             <div class="row" style={{ gap: "6px", flexWrap: "wrap" }}>
               <input type="number" min={1} step={1} placeholder="投入金額" style={{ width: "140px" }} value={capital} onInput={(e) => setCapital((e.target as HTMLInputElement).value)} />
               <span class="small dim">{capEst ? (capEst.shares >= 1 ? `約換 ${capEst.shares.toLocaleString()} 股（花 ${moneyShort(capEst.cost)}）` : "這筆錢換不到 1 股") : ""}</span>

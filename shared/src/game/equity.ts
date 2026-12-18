@@ -203,6 +203,8 @@ export interface HoldingsView {
   corporate?: { mallId: number; mallName: string; shares: number; pct: number }[];
   /** 請求者目前不能撤資／轉讓／出價的原因（股權變現門檻）；null 或沒有＝可以。只有「看股權表」那支 API 會帶 */
   cashOutBlocker?: string | null;
+  /** 管事的人離線 ≥ 3 天時，請求者今天還能免核准直接注入多少；null 或沒有＝沒有這個管道（要走申請）。只有「看股權表」那支 API 會帶 */
+  capitalRoom?: number | null;
   /** 商場現金（四捨五入），算股利與回購的上限用 */
   mallCash: number;
   /** 商場估值（淨資產＋獲利溢價，夾進每日浮動帶）；回購、注資、出價的價錢都用它算。舊版伺服器沒有 */

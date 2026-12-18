@@ -80,6 +80,8 @@ export interface HoldingView {
   malls: HoldingMallView[];
   myShares: number;
   dividendReadyAt: number;
+  /** 掌權者離線 ≥ 3 天時，這位股東今天還能免核准直接注入多少；沒有或 null＝要走申請 */
+  capitalRoom?: number | null;
 }
 
 export interface HoldingAppMemberView {
