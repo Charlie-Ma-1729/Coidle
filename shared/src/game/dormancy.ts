@@ -18,6 +18,17 @@ export function dormancyOf(lastSeenAt: number, now: number): DormancyLevel {
   return d >= DORMANT_DAYS ? "dormant" : d >= DORMANT_WARN_DAYS ? "warned" : "active";
 }
 
+/**
+ * 掌權者離線太久時，現有股東的注資不用核准，直接照估值成交（價格公式不變）。
+ * afterDays：掌權者離線幾天以上；dailyPct：每位股東 24 小時內最多注入估值的百分之幾。
+ * 注資申請（要核准的）有效期拉長到 requestTtlDays，掌權者隔天回來還看得到。
+ */
+export const CAPITAL_DIRECT = { afterDays: 3, dailyPct: 5, requestTtlDays: 7 } as const;
+export const CAPITAL_REQUEST_TTL_MS = CAPITAL_DIRECT.requestTtlDays * DAY_MS;
+export const capitalDirectOpen = (controllerLastSeenAt: number, now: number): boolean => daysOffline(controllerLastSeenAt, now) >= CAPITAL_DIRECT.afterDays;
+/** 今天還能直接注入多少（valuation＝公司估值，usedToday＝這位股東 24 小時內已直接注入的金額） */
+export const capitalDirectRoom = (valuation: number, usedToday: number): number => Math.max(0, Math.floor((valuation * CAPITAL_DIRECT.dailyPct) / 100) - usedToday);
+
 export const escrowExpired = (createdAt: number, now: number): boolean => now - createdAt >= ESCROW_EXPIRE_DAYS * DAY_MS;
 
 /** 休眠股的優先承接（第二期 E）：賣方（休眠者）要持有 ≥ 5%；每位承接者每天 ≤ 賣方持股的 10%；整個休眠期累計 ≤ 50% */

@@ -221,3 +221,12 @@
 - **7 天提醒**：新增推播分類 `dormancy`（「💤 你有一陣子沒上線了」，緊急類；和其他推播一樣預設關閉、要玩家自己開）。世界 tick 對 7–10 天沒上線且持有商場股份的人，在每座持股的商場各送一次（標題帶【商場名】）。記憶體去重，伺服器重啟可能重送一次。
 - 守恆測試：`server/src/escrow.test.ts`（承接：買方錢包減少＝賣方託管增加、股份總和不變；領取不再課稅；集團代行發股利與承接）。
 - 已知缺口：商場畫面上的「管事者」標示（`members.isController`）在控制人休眠期間仍顯示原控制人，實際權限以伺服器為準；破產否認權對託管款的處理未定；商場股東會要先有集團才能提案（既有限制）；沒有常駐排程的逾期退回（見 §9）。
+
+## 11. 第三期：掌權者離線時的注資（2026-12-18）
+問題：注資要掌權者（商場是管事者）核准，申請 12 小時就過期；代行者要離線滿 10 天才出現，中間 1–10 天沒人能核准。
+- **申請有效期拉長**：集團申請（`HOLDING.appTtlMs`）與商場注資申請（`CAPITAL_REQUEST_TTL_MS`）都改 7 天。
+- **離線 ≥ 3 天，現有股東免核准直接注資**：價格公式不變（照估值換股）；每位股東每 24 小時最多注入估值的 5%，超過就照舊變申請；只限已持股者（新人、放持股換股、賣股仍要核准）；集團仍受「掌權另一集團者最多持 50%」限制。
+- 常數在 `shared/src/game/dormancy.ts` 的 `CAPITAL_DIRECT`（afterDays／dailyPct／requestTtlDays）。每日額度記在新表 `direct_capital`（`MIGRATIONS` 尾端新增）。
+- 程式：集團 `holding.ts` 的 `requestCapital`／`capitalDirectInfo`（`approve` 多一個內部用的 `direct` 參數）；商場 `mallService.ts` 的 `requestCapital`／`capitalDirectRoom`。
+- 測試：`escrow.test.ts`「掌權者離線：現有股東免核准直接注資」（含錢守恆）。
+- 尚未做：畫面只加了說明文字，沒有顯示「今天還剩多少額度」；`capitalDirectInfo` 已備好可接。

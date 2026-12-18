@@ -1,7 +1,7 @@
 // 集團控股公司（docs/group-holding.md 第 1–4 節）：成立、加入、退出、股利、旗下商場的持股。
 // 規則在 shared/src/game/holding.ts。集團在商場裡是「一位股東」，持股記在 hgroup_malls（不在 holdings）。
 // 錢的去處：設立費（錢包預扣／商場現金）離開遊戲；注資、股利、回購都只在錢包 ↔ 集團庫之間移動。
-import { DORMANT_DAYS, dormancyOf, proxyOf, takeoverRoom } from "@coidle/shared";
+import { DORMANT_DAYS, capitalDirectOpen, capitalDirectRoom, dormancyOf, proxyOf, takeoverRoom } from "@coidle/shared";
 import { offlineOf, payDividendLines, sweepEscrow } from "./escrow";
 import {
   BUYBACK_DISCOUNT,
@@ -516,7 +516,27 @@ export class HoldingService {
     whole(amount, "金額");
     if (this.repo.walletOf(userId) < amount) fail(402, "你的錢包不夠");
     const id = this.db.addRequest(groupId, userId, "capital", JSON.stringify({ amount }), this.now() + HOLDING.appTtlMs);
-    if (this.controllerOf(groupId) === userId) this.approve(id, userId, true);
+    if (this.controllerOf(groupId) === userId) {
+      this.approve(id, userId, true);
+      return;
+    }
+    // 掌權者離線 ≥ 3 天：現有股東在每日額度內的注資免核准，直接成交
+    const ctrl = this.controllerOf(groupId);
+    if (ctrl !== null && this.db.holder(groupId, userId) && capitalDirectOpen(this.repo.lastSeenOf(ctrl), this.now())) {
+      const scope = `g:${groupId}`;
+      const room = capitalDirectRoom(this.valueOf(groupId, "entry"), this.repo.directCapitalSince(scope, userId, this.now() - 86_400_000));
+      if (amount <= room) {
+        this.approve(id, userId, true, true);
+        this.repo.addDirectCapital(scope, userId, amount, this.now());
+      }
+    }
+  }
+
+  /** 現有股東今天還能免核准直接注入多少（掌權者離線 ≥ 3 天才有；否則 null） */
+  capitalDirectInfo(groupId: number, userId: number): { room: number } | null {
+    const ctrl = this.controllerOf(groupId);
+    if (ctrl === null || ctrl === userId || !this.db.holder(groupId, userId) || !capitalDirectOpen(this.repo.lastSeenOf(ctrl), this.now())) return null;
+    return { room: capitalDirectRoom(this.valueOf(groupId, "entry"), this.repo.directCapitalSince(`g:${groupId}`, userId, this.now() - 86_400_000)) };
   }
 
   requestContribute(groupId: number, userId: number, list: Contribution[]): void {
@@ -536,7 +556,7 @@ export class HoldingService {
   }
 
   /** 掌權者同意或拒絕；申請人自己拒絕＝撤回 */
-  approve(requestId: number, userId: number, accept: boolean): void {
+  approve(requestId: number, userId: number, accept: boolean, direct = false): void {
     this.assertOn();
     const r = this.mustRequest(requestId);
     const sale = r.kind === "sale" ? (JSON.parse(r.data_json) as SaleData) : null;
@@ -544,7 +564,7 @@ export class HoldingService {
       this.db.deleteRequest(r.id);
       return;
     }
-    this.isControllerOrProxy(r.group_id, userId);
+    if (!direct) this.isControllerOrProxy(r.group_id, userId); // direct 只由 requestCapital 在離線規則成立時內部呼叫
     if (!accept) {
       this.db.deleteRequest(r.id);
       return;

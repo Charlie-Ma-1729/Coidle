@@ -270,6 +270,72 @@ describe("掌權者休眠：集團代行與承接", () => {
   });
 });
 
+describe("掌權者離線：現有股東免核准直接注資", () => {
+  it("商場：管事的人離線 ≥ 3 天、額度內直接成交；超額度、或沒離線夠久就變成申請（7 天有效）", async () => {
+    const a = make();
+    const w = await mallWorld(a); // alice 75% 管事、bob 25%
+    a.repo.addCash(w.bob.id, 5_000_000_000);
+    seen(a, w.alice.id, clock.t - 2 * DAY);
+    expect(a.service.capitalDirectRoom(w.A, w.bob.id)).toBeNull();
+    expect(a.service.requestCapital(w.A, w.bob.id, 1_000_000).applied).toBe(false);
+    expect(a.service.capitalRequests(w.A)[0]!.expiresAt - clock.t).toBeGreaterThan(6 * DAY);
+    seen(a, w.alice.id, clock.t - 3 * DAY);
+    const room = a.service.capitalDirectRoom(w.A, w.bob.id)!;
+    expect(room).toBeGreaterThan(0);
+    const w0 = a.repo.walletOf(w.bob.id);
+    const f0 = funds(a, w.A);
+    const r = a.service.requestCapital(w.A, w.bob.id, room);
+    expect(r.applied).toBe(true);
+    expect(r.shares).toBeGreaterThan(0);
+    // 錢守恆：錢包少的 = 商場多的
+    expect(w0 - a.repo.walletOf(w.bob.id)).toBe(funds(a, w.A) - f0);
+    // 今天的額度用完，再投就變申請
+    expect(a.service.capitalDirectRoom(w.A, w.bob.id)).toBeLessThan(1_000_000);
+    expect(a.service.requestCapital(w.A, w.bob.id, 1_000_000).applied).toBe(false);
+  });
+
+  it("集團：掌權者離線 ≥ 3 天，現有股東額度內注資直接成交、錢進集團庫；超額度仍是申請", async () => {
+    const a = make();
+    const alice = await reg(a, "alice");
+    const bob = await reg(a, "bob");
+    GROUP_HOLDING.enabled = true;
+    const A = a.service.createMall(alice.id, "甲商場").mallId;
+    const B = a.service.createMall(bob.id, "乙商場").mallId;
+    calm(a.service, A, B);
+    setMall(a, A, { funds: 900_000_000, level: HOLDING.minLevel, totalRevenue: HOLDING.minRevenue });
+    setMall(a, B, { funds: 450_000_000 });
+    a.repo.vouchAllMembers();
+    a.repo.addCash(alice.id, HOLDING.fee);
+    a.repo.addCash(bob.id, HOLDING.fee);
+    const h = a.service.holding;
+    const app = h.createApp(alice.id, "測試集團", [bob.id]);
+    h.setContributions(app, alice.id, [{ mallId: A, shares: 10_000 }]);
+    h.setContributions(app, bob.id, [{ mallId: B, shares: 10_000 }]);
+    h.confirm(app, alice.id);
+    const id = h.confirm(app, bob.id)!;
+    const ctrl = h.controllerOf(id)!;
+    const other = ctrl === alice.id ? bob.id : alice.id;
+    a.repo.addCash(other, 50_000_000_000);
+    seen(a, other, clock.t);
+    seen(a, ctrl, clock.t - 2 * DAY);
+    expect(h.capitalDirectInfo(id, other)).toBeNull();
+    h.requestCapital(id, other, 1_000_000);
+    expect(h.requests(id, other).length).toBe(1);
+    expect(h.requests(id, other)[0]!.expiresAt - clock.t).toBeGreaterThan(6 * DAY);
+    seen(a, ctrl, clock.t - 3 * DAY);
+    const room = h.capitalDirectInfo(id, other)!.room;
+    expect(room).toBeGreaterThan(0);
+    const w0 = a.repo.walletOf(other);
+    h.requestCapital(id, other, Math.min(room, 1_000_000));
+    expect(w0 - a.repo.walletOf(other)).toBeGreaterThan(0);
+    // 超過額度 → 仍是待核准申請，錢包不動
+    const w1 = a.repo.walletOf(other);
+    h.requestCapital(id, other, room * 2);
+    expect(a.repo.walletOf(other)).toBe(w1);
+    expect(h.requests(id, other).length).toBe(2);
+  });
+});
+
 describe("休眠者的表決權與管事權（商場）", () => {
   it("休眠股不計入股東會分母；休眠的實際控制人讓位給股東會選任者，回來就恢復", async () => {
     const a = make();

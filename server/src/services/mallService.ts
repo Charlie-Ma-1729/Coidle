@@ -73,6 +73,9 @@ import {
   DORMANT_WARN_DAYS,
   TAKEOVER,
   dormancyOf,
+  CAPITAL_REQUEST_TTL_MS,
+  capitalDirectOpen,
+  capitalDirectRoom,
   takeoverRoom,
   DIVIDEND_MAX_CASH_PCT,
   DIVIDEND_MIN,
@@ -2478,9 +2481,25 @@ export class MallService {
     if (this.repo.walletOf(userId) < amount) throw new ServiceError(402, `你的錢包只有 ${this.repo.walletOf(userId).toLocaleString()}，不夠投入 ${amount.toLocaleString()}`);
     const est = sharesForCapital(amount, this.entryValueOf(mallId), this.outstanding(mallId));
     if (est.shares < 1) throw new ServiceError(400, `這筆錢換不到 1 股（每股約 ${Math.ceil(est.price).toLocaleString()}）`);
-    if (this.authorityOf(mallId) === userId) return { applied: true, shares: this.applyCapital(mallId, userId, amount) };
-    this.repo.setCapitalRequest(mallId, userId, amount, this.now() + OFFER_TTL_MS);
+    const auth = this.authorityOf(mallId);
+    if (auth === userId) return { applied: true, shares: this.applyCapital(mallId, userId, amount) };
+    // 管事的人離線 ≥ 3 天：現有股東在每日額度內的注資免核准，直接成交
+    const room = this.capitalDirectRoom(mallId, userId);
+    if (room !== null && amount <= room) {
+      const shares = this.applyCapital(mallId, userId, amount);
+      this.repo.addDirectCapital(`m:${mallId}`, userId, amount, this.now());
+      return { applied: true, shares };
+    }
+    this.repo.setCapitalRequest(mallId, userId, amount, this.now() + CAPITAL_REQUEST_TTL_MS);
     return { applied: false, shares: est.shares };
+  }
+
+  /** 這位股東今天還能免核准直接注入多少；管事的人沒離線太久、或他不是股東就是 null */
+  capitalDirectRoom(mallId: number, userId: number): number | null {
+    const auth = this.authorityOf(mallId);
+    if (auth === null || auth === userId || this.repo.sharesOf(mallId, userId) < 1) return null;
+    if (!capitalDirectOpen(this.repo.lastSeenOf(auth), this.now())) return null;
+    return capitalDirectRoom(this.entryValueOf(mallId), this.repo.directCapitalSince(`m:${mallId}`, userId, this.now() - 86_400_000));
   }
 
   /** 管事的人核准或拒絕。申請人也可以自己撤回（拒絕＝撤回） */

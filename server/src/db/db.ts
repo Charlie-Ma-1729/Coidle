@@ -1012,6 +1012,17 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_virtual_actions ON virtual_actions(user_id, ts DESC);
   `,
+  `
+  -- 掌權者離線時，現有股東免核准的直接注資紀錄（每人每日上限看這裡；docs/group-inactive-holders.md）
+  CREATE TABLE direct_capital (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scope TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_direct_capital ON direct_capital(scope, user_id, at);
+  `,
 ];
 
 export function openDb(path: string): Db {

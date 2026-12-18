@@ -1166,6 +1166,14 @@ export class Repo {
       .get(...(buyerId === undefined ? [scope, sellerId, sinceMs] : [scope, sellerId, sinceMs, buyerId])) as { n: number };
     return Number(r.n);
   }
+  addDirectCapital(scope: string, userId: number, amount: number, at: number): void {
+    this.db.prepare("INSERT INTO direct_capital (scope, user_id, amount, at) VALUES (?, ?, ?, ?)").run(scope, userId, amount, at);
+  }
+  /** 這位股東在 sinceMs 之後已免核准直接注入的金額 */
+  directCapitalSince(scope: string, userId: number, sinceMs: number): number {
+    const r = this.db.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM direct_capital WHERE scope = ? AND user_id = ? AND at > ?").get(scope, userId, sinceMs) as { n: number };
+    return Number(r.n);
+  }
   deleteEscrow(id: number): void {
     this.db.prepare("DELETE FROM dividend_escrow WHERE id = ?").run(id);
   }
