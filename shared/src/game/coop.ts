@@ -119,7 +119,7 @@ export const AFFIL_SHIP = {
   /** 距離加成與時間在這個公里數到頂 */
   farKm: 1000,
   /** 在途時間（遊戲小時）＝baseHours + 每 kmPerHour 公里 1 小時 */
-  baseHours: 4,
+  baseHours: 1,
   kmPerHour: 50,
   /** 任一邊沒有位置時當成這個距離 */
   unknownKm: 300,
