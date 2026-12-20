@@ -8,7 +8,7 @@ cd ~/文件/github/Coidle
 npm run admin -- create-overseer          # 建立帳號「overseer」並印出金鑰（只顯示這一次，請存到密碼管理器）
 npm run admin -- rotate-overseer-key      # 換一把新金鑰：舊金鑰與所有舊的登入立刻失效
 ```
-網站登入頁底下的「管理者金鑰登入」貼上金鑰。金鑰以 scrypt 雜湊存在資料庫；一般的帳號密碼登入對 Overseer 一律拒絕（金鑰不能當密碼用）。同一個位址連續輸錯 5 次會鎖 15 分鐘；成功與失敗都寫稽核。Overseer 不能改密碼、不能自刪、不能被管理後台刪除；「overseer」「admin」「root」「system」「npc」「gm」不能被一般註冊。
+網站登入頁的「帳號」留空、把金鑰貼進「密碼」框就能登入（2026-12-19 起沒有獨立的金鑰登入入口；帳號有填就走一般登入）。金鑰以 scrypt 雜湊存在資料庫；一般的帳號密碼登入對 Overseer 一律拒絕（金鑰不能當密碼用）。同一個位址連續輸錯 5 次會鎖 15 分鐘；成功與失敗都寫稽核。Overseer 不能改密碼、不能自刪、不能被管理後台刪除；「overseer」「admin」「root」「system」「npc」「gm」不能被一般註冊。
 
 `.env` 的 `ADMIN_TOKEN` 已經停用：所有 `/api/admin/*` 只認 Overseer 登入。伺服器上的 `npm run admin -- …` 指令列仍可用，並同樣寫入稽核紀錄。
 

@@ -444,7 +444,7 @@ describe("screens render with real simulated state", () => {
     expect(container.textContent).toContain("永久刪除帳號");
   });
 
-  it("login has a separate key mode for the Overseer, which signs in with the key only", async () => {
+  it("Overseer signs in by typing the key into the password box with the account left blank", async () => {
     const { api } = await import("./api");
     let sent = "";
     api.overseerLogin = async (key: string) => {
@@ -455,13 +455,8 @@ describe("screens render with real simulated state", () => {
     store.user.value = null;
     const { Auth } = await import("./screens/Auth");
     await mount(<Auth />);
-    expect(container.textContent).not.toContain("管理者金鑰：");
-    const toggle = Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "管理者金鑰登入") as HTMLButtonElement;
-    toggle.click();
-    await tick();
-    expect(container.textContent).toContain("管理者金鑰");
+    expect(container.textContent).not.toContain("管理者金鑰");
     expect(container.querySelectorAll('input[type="password"]').length).toBe(1);
-    expect(container.textContent).not.toContain("帳號");
     const input = container.querySelector('input[type="password"]') as HTMLInputElement;
     input.value = "ovs_secret-key";
     input.dispatchEvent(new Event("input", { bubbles: true }));
