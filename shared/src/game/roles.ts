@@ -42,6 +42,10 @@ export interface MallSummary {
   name: string;
   role: RoleId;
   isOwner: boolean;
+  /** 這座商場的時鐘現在是不是停著（沒進去看的商場也能一眼看出來）；舊伺服器沒有這個欄位 */
+  paused?: boolean;
+  /** 有幾件事因為遇事暫停在等人決定（事件、稽查預告） */
+  waiting?: number;
 }
 
 export interface ActivityEntry {

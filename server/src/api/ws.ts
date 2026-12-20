@@ -41,6 +41,13 @@ export function registerWs(app: FastifyInstance, deps: Deps): void {
     if (!room) rooms.set(mallId, (room = new Set()));
     room.add(socket);
     if (!spectate) {
+      // 先把離線這段補算完，再算「在場」：伺服器重啟或久沒人連線後，補算期間遇到的重要事件
+      // 要照「沒人在場」停住等這位玩家，不能因為他剛好連上就被預設處理掉、他卻什麼都沒看到
+      try {
+        service.sync(mallId);
+      } catch {
+        // 商場讀不到：後面的快照會回報錯誤
+      }
       service.addConnection(mallId, 1); // 有人在場：重要事件不必暫停時鐘
       if (user.role === "player") metrics.socketOpen(user.id);
       service.memberConnected(mallId, user.id); // 記下「這座商場」的在場時間，同場夥伴看得到

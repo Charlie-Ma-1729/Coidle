@@ -3134,6 +3134,16 @@ export class MallService {
     // 集團共用會員：持股過半的集團有開時，寫入統一的回饋率與友店加成；不再過半就拿掉
     if (!s.hq && (GROUP_HOLDING.enabled || s.members?.link)) s = this.refreshGroupCard(mallId, s);
 
+    // 自癒：暫停清單裡的事件／稽查預告已經不存在（被別的路徑處理掉了），就不該繼續卡著；
+    // 否則「恢復」按鈕只清手動暫停，這座商場會永遠停住、也沒有任何東西可以處理
+    if (s.clock.holds.events.length > 0) {
+      const live = (u: string) => s.pending.some((p) => p.uid === u) || s.inspections.pending.some((n) => n.uid === u);
+      if (s.clock.holds.events.some((u) => !live(u))) {
+        s = s === before ? structuredClone(s) : s;
+        s.clock.holds.events = s.clock.holds.events.filter(live);
+        if (!isPaused(s.clock)) reanchor(s.clock, s.tick, nowMs);
+      }
+    }
     // 久未上線：在「最後一次造訪 + N 天」那個精確時間點暫停
     const days = s.clock.idlePauseDays;
     if (days !== null && !isPaused(s.clock) && (this.connections.get(mallId) ?? 0) === 0) {

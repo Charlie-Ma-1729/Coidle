@@ -474,6 +474,17 @@ describe("pause on important events (service level)", () => {
     expect(a.service.getState(id, false).tick - resumedTick).toBe(TICKS_PER_DAY);
   });
 
+  it("drops a hold whose event no longer exists, so the clock cannot stay stuck", async () => {
+    const { a, id } = await driveToTyphoonPause(false);
+    const s = a.service["load"](id);
+    s.pending = []; // 事件被別的路徑處理掉，暫停清單卻還留著
+    s.inspections.pending = [];
+    expect(s.clock.holds.events.length).toBeGreaterThan(0);
+    a.service.sync(id);
+    expect(a.service.getState(id, false).clock.holds.events).toEqual([]);
+    expect(isPaused(a.service.getState(id, false).clock)).toBe(false);
+  });
+
   it("does not pause while a member is present (event stays visible for them to handle)", async () => {
     const { a, id } = await driveToTyphoonPause(true);
     const cur = a.service.getState(id, false);

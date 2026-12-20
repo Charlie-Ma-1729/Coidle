@@ -64,6 +64,7 @@ export function Lobby() {
                 <div class="row between" key={m.id}>
                   <div>
                     <b>{m.name}</b> {m.isOwner && <span class="chip chip-amber">創辦人</span>}
+                    {m.paused && <span class="chip chip-amber">{m.waiting ? `⏸ 暫停中・${m.waiting} 件事等你決定` : "⏸ 暫停中"}</span>}
                   </div>
                   <Btn kind="primary" small onClick={() => guard(() => openMall(m.id))}>
                     進入
