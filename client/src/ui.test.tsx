@@ -803,7 +803,7 @@ describe("screens render with real simulated state", () => {
     store.state.value = s;
     const { ClockBanner } = await import("./components/ClockBanner");
     await mount(<ClockBanner />);
-    expect(container.textContent).toContain("正在追趕伺服器時間");
+    expect(container.textContent).toContain("追趕中");
     expect(container.textContent).toContain("3 遊戲日");
     // 3 遊戲日 = 864 tick，6× 追趕：864/5 個伺服器 tick × (5/6) 分鐘 ≈ 144 分鐘
     expect(container.textContent).toContain("2.4 小時");

@@ -16,25 +16,32 @@ export function ClockBanner() {
   const s = state.value;
   // 單純暫停（手動／久未上線）只是小提示，可以點掉；每次打開畫面時若是暫停的就會跳出來，暫停結束後再暫停也會重新提示
   const [pauseDismissed, setPauseDismissed] = useState(false);
+  const [catchDismissed, setCatchDismissed] = useState(false);
   const paused = s ? isPaused(s.clock) : false;
   useEffect(() => {
     if (!paused) setPauseDismissed(false);
   }, [paused]);
   if (!s) return null;
   const lag = lagNow(s);
+  const catching = !isPaused(s.clock) && lag >= LAG_QUIET;
+  useEffect(() => {
+    if (!catching) setCatchDismissed(false);
+  }, [catching]);
   if (!isPaused(s.clock)) {
-    if (lag < LAG_QUIET) return null;
+    if (!catching || catchDismissed) return null;
     const mins = catchUpMinutes(lag, s.clock.speed);
+    // 追趕只是背景進度：縮成一小排、可以點 ✕ 關掉（追上後再落後會重新提示）
     return (
-      <div class="clock-banner">
-        <div class="cb-head">
-          <b>⏩ 正在追趕伺服器時間</b>
-          <span class="small dim">
-            還差 {lagText(lag)}
-            {Number.isFinite(mins) ? `，約 ${mins < 90 ? `${Math.max(1, Math.round(mins))} 分鐘` : `${(mins / 60).toFixed(1)} 小時`}追上` : "（追趕速度已是 1×，追不上；到設定調快一點）"}。
-            {lag > INTERACT_MAX_LAG_TICKS ? "追到落後 5 遊戲日以內，才能發起聯名、搶客、貿易。" : ""}
-          </span>
-        </div>
+      <div class="clock-banner pause-chip" role="status">
+        <b>⏩ 追趕中</b>
+        <span class="small dim">
+          還差 {lagText(lag)}
+          {Number.isFinite(mins) ? `，約 ${mins < 90 ? `${Math.max(1, Math.round(mins))} 分鐘` : `${(mins / 60).toFixed(1)} 小時`}追上` : "（追不上；到設定調快一點）"}
+          {lag > INTERACT_MAX_LAG_TICKS ? "・追到 5 遊戲日內才能聯名、搶客、貿易" : ""}
+        </span>
+        <button class="cb-close" type="button" aria-label="關閉提示" title="關閉提示" onClick={() => setCatchDismissed(true)}>
+          ✕
+        </button>
       </div>
     );
   }
