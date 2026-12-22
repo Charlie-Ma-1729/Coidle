@@ -1,6 +1,7 @@
 import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
   ROWDY_MIN_LEVEL,
   SMEAR_MIN_LEVEL,
+  TROLL_MIN_LEVEL,
 } from "@coidle/shared";
 import { logFlow } from "./flow";
 import {
@@ -313,6 +314,13 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       else s.intel = cmd.level;
       break;
     }
+
+    case "setLegal":
+      if (!UNDERCURRENT.enabled) return err("尚未開放");
+      if (![0, 1, 2].includes(cmd.level)) return err("等級無效");
+      if (s.level < TROLL_MIN_LEVEL) return err(`商場 Lv.${TROLL_MIN_LEVEL} 才能設法務部`);
+      s.legalDept = cmd.level;
+      break;
 
     case "setMaintenance":
       if (![0, 1, 2].includes(cmd.level)) return err("等級無效");

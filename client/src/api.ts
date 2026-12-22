@@ -52,8 +52,7 @@ import type {
   TradeResult,
   PublicMallState,
   RoleId,
-  SpeedId,
-} from "@coidle/shared";
+  SpeedId, MoleReport } from "@coidle/shared";
 
 export interface SiteStation {
   id: string;
@@ -270,6 +269,9 @@ export const api = {
   compete: (id: number, target: string, persona: string) => request<{ cost: number; target: string; persona: string; hurt: boolean }>("POST", `/api/malls/${id}/world/compete`, { target, persona }),
   rowdy: (id: number, target: string) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/rowdy`, { target }),
   smear: (id: number, target: string, topic: string) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/smear`, { target, topic }),
+  troll: (id: number, target: string | null) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/troll`, { target }),
+  disclose: (id: number) => request<{ cost: number }>("POST", `/api/malls/${id}/world/disclose`, {}),
+  mole: (id: number, target: string) => request<{ cost: number; target: string; report: MoleReport | null }>("POST", `/api/malls/${id}/world/mole`, { target }),
   jointPromo: (id: number, aid: number) => request<{ alliances: AllianceView[]; cost: number }>("POST", `/api/malls/${id}/world/alliance/${aid}/joint`, {}),
   contentEvents: () => request<{ events: EventDef[] }>("GET", "/api/content/events"),
   contentRegulars: () => request<{ regulars: RegularDef[] }>("GET", "/api/content/regulars"),

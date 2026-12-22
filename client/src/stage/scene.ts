@@ -1044,6 +1044,17 @@ export class StageScene {
         if (Math.sin(t * 7 + i * 2.6) > 0.85) g.star(x - 11, y - 16, 4, 9, 3).fill(0xffffff);
       }
     }
+    // 水軍：左側大門上方不斷冒出評價泡泡
+    if (sec.reviews) {
+      for (let i = 0; i < 4; i++) {
+        const rise = (t * 0.45 + i * 0.25) % 1;
+        const x = 22 + i * 17;
+        const y = laneY - 18 - rise * 46;
+        const a = 1 - rise;
+        g.roundRect(x - 9, y - 7, 18, 13, 3).fill({ color: sec.reviews.good ? 0xfff2b8 : 0xffd0d0, alpha: a });
+        g.star(x, y - 0.5, 5, 4.5, 2).fill({ color: sec.reviews.good ? 0xe0a000 : 0x9a3a3a, alpha: a });
+      }
+    }
     if (sec.guard > 0 || rowdy?.caught) {
       const n = Math.max(1, Math.min(2, sec.guard));
       for (let i = 0; i < n; i++) {

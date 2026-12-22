@@ -1,4 +1,4 @@
-import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, SMEAR_FAKE, WEEKLY_MULT } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, SMEAR_FAKE, WEEKLY_MULT, TROLL_PRAISE, TROLL_HIT, TROLL_EXPOSED_REP } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
@@ -133,17 +133,50 @@ export function applyMail(s: MallState, mail: Mail): void {
       notice(s, weekly ? `📰 週刊跟進報導「${def.headline}」，事情鬧大了。` : real ? `📣 網路上有人爆料「${def.headline}」，不少人信了。` : `📣 有人散布「${def.headline}」的說法，多數人不太相信。`);
       break;
     }
+    // 水軍：灌自己好評，或被人灌負評
+    case "troll_praise":
+    case "troll_hit": {
+      const good = mail.kind === "troll_praise";
+      const d = good ? TROLL_PRAISE : TROLL_HIT;
+      const k = good ? 1 : num(p.c, 0, 1) * Math.min(1, Math.max(0.3, num(p.damage, 0, 1)));
+      const rng = createRng(hash32(s.seed ^ 0x2b20, s.tick));
+      applyEffects(
+        s,
+        [
+          { t: "traffic", persona: "all", mult: 1 + (d.trafficMult - 1) * k, ticks: d.ticks },
+          { t: "index", which: "localRep", amount: d.rep * k },
+        ],
+        rng,
+      );
+      s.trolls = { until: s.tick + d.ticks, good };
+      notice(s, good ? "📱 網路上突然多了很多好評。" : "📱 網路上突然湧出一批負評，看起來像有組織的。");
+      break;
+    }
     // 警方查出金主：被鬧的一方收到通知與賠償
     case "rowdy_solved": {
       const comp = Math.round(num(p.comp, 0, 1e12));
       s.funds += comp;
+      if (p.kind === "troll" || p.kind === "mole") {
+        const what = p.kind === "troll" ? "那批負評" : "收買員工打聽內情";
+        notice(s, `🚔 查出${what}是「${str(p.who, 30) || "某商場"}」幹的${comp > 0 ? `，對方賠償 ¥${comp.toLocaleString("en-US")}` : ""}。`);
+        break;
+      }
       notice(s, `🚔 ${p.kind === "smear" ? "查出爆料的幕後" : "警方查出鬧場"}是「${str(p.who, 30) || "某商場"}」${p.kind === "smear" ? "" : "指使的"}${comp > 0 ? `，對方賠償 ¥${comp.toLocaleString("en-US")}` : ""}。`);
       break;
     }
     // 出手者事跡敗露（賠償已由伺服器扣過）
     case "rowdy_exposed": {
       const rng = createRng(hash32(s.seed ^ 0x2b1e, s.tick));
-      applyEffects(s, [{ t: "index", which: "localRep", amount: EXPOSED_REP }], rng);
+      const troll = p.kind === "troll" || p.kind === "troll_praise";
+      applyEffects(s, [{ t: "index", which: "localRep", amount: troll ? TROLL_EXPOSED_REP : EXPOSED_REP }], rng);
+      if (troll) {
+        notice(s, "📰 雇水軍假裝一般客人寫評價的事被公開了，商場口碑重挫。");
+        break;
+      }
+      if (p.kind === "mole") {
+        notice(s, `🚨 安排在「${str(p.who, 30) || "對方商場"}」的內鬼被抓包，商場口碑受損。`);
+        break;
+      }
       notice(s, p.kind === "smear" ? `🚔 爆料「${str(p.who, 30) || "對方商場"}」的幕後被查出是我們，商場口碑受損。` : `🚔 派人到「${str(p.who, 30) || "對方商場"}」鬧場的事被警方查出來了，商場口碑受損。`);
       break;
     }

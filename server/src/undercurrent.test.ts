@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { COMPETE_NEWBIE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
+import { COMPETE_NEWBIE_MS, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { applyCommand } from "./sim/commands";
 import { calm } from "./testutil";
@@ -120,3 +120,39 @@ describe("做文章", () => {
   });
 });
 
+
+describe("水軍、法務、內線", () => {
+  it("灌好評每天一次，被揭發口碑重挫", async () => {
+    const { a, malls, rnd } = await setup([4, 4]);
+    rnd.v = 0;
+    a.service.compete.troll(malls[0]!, null);
+    const up = a.service.sync(malls[0]!).localRep;
+    expect(() => a.service.compete.troll(malls[0]!, null)).toThrow();
+    clock.t += POLICE_MS + 1000;
+    a.service.compete.tickIncidents();
+    expect(a.service.sync(malls[0]!).localRep).toBeLessThan(up);
+  });
+
+  it("被洗負評後請律師追查，查到會通知是誰", async () => {
+    const { a, malls, rnd } = await setup([4, 4]);
+    rnd.v = 0.99;
+    a.service.compete.troll(malls[0]!, `m:${malls[1]}`);
+    rnd.v = 0;
+    a.service.compete.disclose(malls[1]!);
+    expect(() => a.service.compete.disclose(malls[1]!)).toThrow();
+    clock.t += DISCLOSE_MS + 1000;
+    a.service.compete.tickIncidents();
+    expect(JSON.stringify(a.service.sync(malls[1]!).world.notices)).toContain("商場0");
+  });
+
+  it("收買內線：成功拿到情報，失敗曝光", async () => {
+    const ok = await setup([4, 4]);
+    ok.rnd.v = 0;
+    expect(ok.a.service.compete.mole(ok.malls[0]!, `m:${ok.malls[1]}`).report).not.toBeNull();
+    const bad = await setup([4, 4]);
+    bad.rnd.v = 0.99;
+    expect(bad.a.service.compete.mole(bad.malls[0]!, `m:${bad.malls[1]}`).report).toBeNull();
+    bad.a.service.compete.tickIncidents();
+    expect(JSON.stringify(bad.a.service.sync(bad.malls[1]!).world.notices)).toContain("商場0");
+  });
+});

@@ -1132,6 +1132,10 @@ export interface MallState {
   /** 公關部、情報室級別（暗潮湧動；沒有＝0） */
   pr?: number;
   intel?: number;
+  /** 法務部級別 */
+  legalDept?: number;
+  /** 水軍正在洗版（畫面用） */
+  trolls?: { until: number; good: boolean };
   /** 最近一次被爆料（畫面用）：tick < until 時門口有記者 */
   smear?: { from: number; until: number; weekly: boolean };
   /** 最近一次被人鬧場（畫面用）：tick < until 時場內有奧客 */

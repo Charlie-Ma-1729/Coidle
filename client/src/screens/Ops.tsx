@@ -37,7 +37,7 @@ import {
   weatherNow,
   weatherTrafficAverage,
   PRICE_TOLERANCE,
-  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf } from "@coidle/shared";
+  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf, TROLL_MIN_LEVEL, LEGAL_DEPTS, legalOf, DISCLOSE_COST, trollCost } from "@coidle/shared";
 import { CalendarCard } from "../ui/CalendarCard";
 import { ConceptCard } from "../ui/ConceptCard";
 import { FacilityCard } from "../ui/FacilityCard";
@@ -48,7 +48,8 @@ import { InspectionCard } from "../components/InspectionCard";
 import { SiteCard } from "../components/SiteCard";
 import { Btn, Card, Chip, Field, Meter } from "../components/ui";
 import { lagText, money } from "../format";
-import { run, setClock, state } from "../store";
+import { api } from "../api";
+import { mallId, run, setClock, state, toast } from "../store";
 import { fullTimeText, lagDetail, lagNow, serverExtraMinutes, serverTickNow, shownSpeed, speedLocked, useLiveExtra, useTicker } from "../serverTime";
 
 
@@ -340,6 +341,50 @@ function PrIntelCards() {
   );
 }
 
+/** 法務部與自家水軍（暗潮湧動） */
+function LegalCard() {
+  const s = state.value;
+  const [busy, setBusy] = useState(false);
+  if (!s || !UNDERCURRENT.enabled || s.level < TROLL_MIN_LEVEL) return null;
+  const level = legalOf(s);
+  const call = async (fn: (id: number) => Promise<unknown>, ok: string) => {
+    const id = mallId.value;
+    if (id === null || busy) return;
+    setBusy(true);
+    try {
+      await fn(id);
+      toast(ok, "ok");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "失敗了", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="⚖️ 法務部" right={<span class="small dim">{money(LEGAL_DEPTS[level]!.wage)}/日</span>}>
+      <div class="seg">
+        {LEGAL_DEPTS.map((x, lv) => (
+          <button key={x.name} class={level === lv ? "active" : ""} onClick={() => run({ type: "setLegal", level: lv as 0 | 1 | 2 })}>
+            <b>{x.name}</b>
+          </button>
+        ))}
+      </div>
+      <p class="small dim">
+        追查匿名爆料與負評的成功率 {Math.round(LEGAL_DEPTS[level]!.discloseP * 100)}%；求償金額 ×{LEGAL_DEPTS[level]!.damages}。查到了會另外通知，查不到就沒有下文。
+      </p>
+      <div class="row">
+        <Btn small disabled={busy} onClick={() => void call((id) => api.disclose(id), "律師開始追查了")}>
+          🔍 追查最近的匿名貼文 {money(DISCLOSE_COST)}
+        </Btn>
+        <Btn small disabled={busy} onClick={() => void call((id) => api.troll(id, null), "水軍開始寫好評了")}>
+          ⭐ 雇人寫好評 {money(trollCost(s.level))}
+        </Btn>
+      </div>
+      <p class="small dim">雇人假裝客人寫好評一旦被揭發，口碑重挫。</p>
+    </Card>
+  );
+}
+
 /** 清潔、設備維護、稽查與每日固定成本。 */
 export function FacilityCards() {
   const s = state.value;
@@ -352,6 +397,7 @@ export function FacilityCards() {
     <>
       <GuardCard />
       <PrIntelCards />
+      <LegalCard />
       <FacilityCard />
       <div class="grid two">
         <CrewCard kind="cleaning" />

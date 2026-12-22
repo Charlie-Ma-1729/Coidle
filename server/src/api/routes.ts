@@ -811,7 +811,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     if (/\/world\/(jv|sales|deals|rail-lines|guild)/.test(route)) deny();
     if (route.endsWith("/trade/funds")) {
       if (perm.fin !== "decide") deny();
-    } else if (/\/(compete|rowdy|smear|scout|joint)$/.test(route)) {
+    } else if (/\/(compete|rowdy|smear|troll|disclose|mole|scout|joint)$/.test(route)) {
       if (perm.ops !== "decide") deny(); // 直接花錢、沒有走核決額度的營運操作
     } else if (/\/world\/(alliance|trade)/.test(route)) {
       if (perm.ops === "view" || perm.ops === "none") deny();
@@ -824,7 +824,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const { user } = write ? requireOperator(req, mallId) : requireReader(req, mallId);
     if (write) service.assertInWorld(mallId);
     if (write && req.method !== "GET") assertDelegated(mallId, user.id, req.routeOptions.url ?? "");
-    if (write && /\/world\/(alliance|attack|rowdy|smear|scout|trade)/.test(req.routeOptions.url ?? "")) service.assertNotHq(mallId);
+    if (write && /\/world\/(alliance|attack|rowdy|smear|troll|disclose|mole|scout|trade)/.test(req.routeOptions.url ?? "")) service.assertNotHq(mallId);
     return { user, mallId };
   };
   app.get("/api/malls/:id/world/alliances", async (req) => {
@@ -887,6 +887,27 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const b = body(req);
     const r = service.compete.smear(mallId, service.world.resolve(str(b.target, "target", 3, 40)), str(b.topic, "topic", 3, 12), user.id);
     service.logWorld(mallId, user.display_name, `找人爆了「${r.target}」的料（花費 ¥${r.cost.toLocaleString("en-US")}）`);
+    return r;
+  });
+  app.post("/api/malls/:id/world/troll", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const key = b.target === undefined || b.target === null ? null : service.world.resolve(str(b.target, "target", 3, 40));
+    const r = service.compete.troll(mallId, key, user.id);
+    service.logWorld(mallId, user.display_name, key === null ? `雇水軍灌自己好評（花費 ¥${r.cost.toLocaleString("en-US")}）` : `雇水軍洗「${r.target}」的負評（花費 ¥${r.cost.toLocaleString("en-US")}）`);
+    return r;
+  });
+  app.post("/api/malls/:id/world/disclose", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const r = service.compete.disclose(mallId);
+    service.logWorld(mallId, user.display_name, `委任律師追查匿名貼文（花費 ¥${r.cost.toLocaleString("en-US")}）`);
+    return r;
+  });
+  app.post("/api/malls/:id/world/mole", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const r = service.compete.mole(mallId, service.world.resolve(str(b.target, "target", 3, 40)), user.id);
+    service.logWorld(mallId, user.display_name, `向「${r.target}」的員工打聽內情（花費 ¥${r.cost.toLocaleString("en-US")}）`);
     return r;
   });
   app.post("/api/malls/:id/world/scout", async (req) => {

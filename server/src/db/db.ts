@@ -1040,6 +1040,10 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX idx_incidents_due ON incidents(done, solve_at);
   CREATE INDEX idx_incidents_attacker ON incidents(attacker, ts);
   `,
+  `
+  -- 暗潮湧動：已經提出過發信者情報開示的紀錄
+  ALTER TABLE incidents ADD COLUMN asked INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function openDb(path: string): Db {

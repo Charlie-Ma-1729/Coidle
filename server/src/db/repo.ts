@@ -1747,6 +1747,16 @@ export class Repo {
   incidentsDue(now: number): { id: number; kind: string; attacker: number; target_key: string; cost: number }[] {
     return this.db.prepare("SELECT id, kind, attacker, target_key, cost FROM incidents WHERE done = 0 AND solve_at > 0 AND solve_at <= ? ORDER BY id LIMIT 100").all(now) as never;
   }
+  /** 這座商場還沒查出幕後、也沒提過開示的匿名貼文（爆料與負評水軍），最新的一件 */
+  disclosable(targetKey: string, since: number): { id: number } | undefined {
+    return this.db.prepare("SELECT id FROM incidents WHERE target_key = ? AND kind IN ('smear', 'troll') AND asked = 0 AND done = 0 AND solve_at = 0 AND ts > ? ORDER BY id DESC LIMIT 1").get(targetKey, since) as never;
+  }
+  askIncident(id: number, solveAt: number): void {
+    this.db.prepare("UPDATE incidents SET asked = 1, solve_at = ? WHERE id = ?").run(solveAt, id);
+  }
+  countIncidents(attacker: number, kind: string, since: number): number {
+    return Number((this.db.prepare("SELECT COUNT(*) AS n FROM incidents WHERE attacker = ? AND kind = ? AND ts > ?").get(attacker, kind, since) as { n: number }).n);
+  }
   closeIncident(id: number): void {
     this.db.prepare("UPDATE incidents SET done = 1 WHERE id = ?").run(id);
   }

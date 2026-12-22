@@ -120,6 +120,8 @@ export interface StageSecurity {
   rowdy?: { caught: boolean };
   /** 被爆料：門口有記者 */
   press?: { weekly: boolean };
+  /** 水軍洗版：門口上方冒出一堆評價泡泡 */
+  reviews?: { good: boolean };
 }
 
 export interface StageModel {

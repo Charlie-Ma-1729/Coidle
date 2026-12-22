@@ -1,4 +1,4 @@
-import { CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, PERSONAS, categoryHasStock, npcAcceptsAlliance, type DirectoryEntry, type VirtualPersona, UNDERCURRENT, ROWDY_MIN_LEVEL, SMEAR_MIN_LEVEL, SMEAR_TOPICS } from "@coidle/shared";
+import { CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, PERSONAS, categoryHasStock, npcAcceptsAlliance, type DirectoryEntry, type VirtualPersona, UNDERCURRENT, ROWDY_MIN_LEVEL, SMEAR_MIN_LEVEL, SMEAR_TOPICS, TROLL_MIN_LEVEL } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import type { MallService } from "../services/mallService";
 import { ServiceError } from "../services/errors";
@@ -106,6 +106,19 @@ export class VirtualSocial {
       }
     }
 
+    if (UNDERCURRENT.enabled && mine && mine.level >= TROLL_MIN_LEVEL && p.policy === "chaotic") {
+      const marks = hit.filter((e) => e.level >= TROLL_MIN_LEVEL);
+      cands.push({
+        w: 6,
+        name: "troll",
+        run: () => {
+          const target = marks.length > 0 && rnd() < 0.5 ? pick(marks) : null;
+          this.svc.compete.troll(mallId, target?.key ?? null, userId);
+          return target ? `洗負評 → ${target.name}` : "灌好評";
+        },
+      });
+    }
+
     const views = this.svc.alliances.list(mallId);
     const known = new Set(views.map((v) => v.partnerKey));
     const friends = this.entries().filter((e) => e.key !== me.key && !known.has(e.key) && npcAcceptsAlliance(me.score, e.score) && Math.abs(e.score - me.score) <= 8);
@@ -188,7 +201,7 @@ export class VirtualSocial {
     for (const a of attacks) {
       const mallId = Number(a.target_key.slice(2));
       if (!set.has(mallId) || this.isVirtual(a.attacker) || a.attacker <= 0) continue;
-      if (a.persona === "rowdy" || a.persona === "smear") continue; // 鬧場與爆料是匿名的，不知道是誰就不會回敬
+      if (a.persona === "rowdy" || a.persona === "smear" || a.persona === "troll" || a.persona === "mole") continue; // 鬧場與爆料是匿名的，不知道是誰就不會回敬
       if (this.hash(a.id, 33) % 1000 >= RETALIATE_P * 1000) continue;
       this.queue.push({ at: a.ts + (1 + (this.hash(a.id, 44) % 5)) * HOUR, mallId, kind: "retaliate", target: a.attacker, persona: a.persona });
     }

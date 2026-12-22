@@ -190,6 +190,8 @@ import {
   liquidate,
   guardOf,
   GUARDS,
+  LEGAL_DEPTS,
+  legalOf,
   PR_DEPTS,
   INTEL_DEPTS,
   prOf,
@@ -270,6 +272,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 把公關部調成「${PR_DEPTS[cmd.level]?.name ?? ""}」`;
     case "setIntel":
       return `${actor} 把情報室調成「${INTEL_DEPTS[cmd.level]?.name ?? ""}」`;
+    case "setLegal":
+      return `${actor} 把法務部調成「${LEGAL_DEPTS[cmd.level]?.name ?? ""}」`;
     case "setGuard":
       return `${actor} 把保全部調成「${GUARDS[cmd.level]?.name ?? ""}」`;
     case "touch":
@@ -593,6 +597,7 @@ export class MallService {
       intelLevel: (id) => intelOf(this.sync(id)),
       prLevel: (id) => prOf(this.sync(id)),
       smearTrue: (id, topic) => smearTrue(this.sync(id), topic),
+      legalLevel: (id) => legalOf(this.sync(id)),
     });
     this.nearby = new NearbyEventService(repo, this.world, now, {
       deliver: (id) => {

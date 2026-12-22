@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
@@ -186,6 +186,7 @@ function CompetePanel({ entry, shieldedUntil, scoutedUntil, onDone, defaultPerso
       )}
       {allowed && <RowdyButton entry={entry} shielded={shielded} onDone={onDone} />}
       {allowed && <SmearButton entry={entry} shielded={shielded} onDone={onDone} />}
+      {allowed && <TrollMoleRow entry={entry} shielded={shielded} onDone={onDone} />}
     </div>
   );
 }
@@ -254,6 +255,45 @@ function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shiel
         </Btn>
       </div>
       <span class="small dim">料是真的才傷得到人；捏造的沒什麼人信，還容易被查出是你放的。</span>
+    </div>
+  );
+}
+
+/** 水軍與內鬼（暗潮湧動） */
+function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntry; shielded: boolean; onDone: () => void }) {
+  const s = state.value!;
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState<MoleReport | null>(null);
+  if (!UNDERCURRENT.enabled || s.level < TROLL_MIN_LEVEL || entry.level < TROLL_MIN_LEVEL) return null;
+  const run = async (fn: (id: number) => Promise<void>) => {
+    const id = mallId.value;
+    if (id === null || busy) return;
+    setBusy(true);
+    try {
+      await fn(id);
+      onDone();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "失敗了", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="stack">
+      <div class="row">
+        <Btn small kind="danger" disabled={busy || shielded} onClick={() => void run(async (id) => toast(`「${(await api.troll(id, entry.key)).target}」的負評開始湧出`, "ok"))}>
+          📱 洗負評 {moneyShort(trollCost(s.level))}
+        </Btn>
+        <Btn small kind="danger" disabled={busy || shielded} onClick={() => void run(async (id) => { const r = await api.mole(id, entry.key); setReport(r.report); toast(r.report ? "打聽到了" : "被抓包了", r.report ? "ok" : "error"); })}>
+          🕵️ 收買內線 {moneyShort(moleCost(s.level))}
+        </Btn>
+      </div>
+      {report && (
+        <p class="small">
+          內線回報：{report.topics.length ? `現在爆「${SMEAR_TOPICS.filter((t) => report.topics.includes(t.id)).map((t) => t.name).join("、")}」會是真的` : "目前沒什麼把柄"}；{GUARDS[report.guard]!.name}、{PR_DEPTS[report.pr]!.name}、{INTEL_DEPTS[report.intel]!.name}。
+        </p>
+      )}
+      <span class="small dim">洗負評被查到是雇人寫的，口碑會重挫。收買內線失敗會當場曝光。</span>
     </div>
   );
 }

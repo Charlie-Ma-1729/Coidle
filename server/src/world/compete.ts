@@ -31,6 +31,17 @@ import {
   PR_DEPTS,
   FAKE_TRACE_BONUS,
   type SmearTopic,
+  TROLL_MIN_LEVEL,
+  trollCost,
+  TROLL_PRAISE_TRACE_P,
+  TROLL_TRACE_MULT,
+  LEGAL_DEPTS,
+  DISCLOSE_COST,
+  DISCLOSE_WINDOW_MS,
+  DISCLOSE_MS,
+  moleCost,
+  MOLE_SUCCESS_P,
+  type MoleReport,
 } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
@@ -56,6 +67,7 @@ export interface CompeteHost {
   guardLevel?(mallId: number): number;
   intelLevel?(mallId: number): number;
   prLevel?(mallId: number): number;
+  legalLevel?(mallId: number): number;
   /** 爆料內容在這座商場是否屬實 */
   smearTrue?(mallId: number, topic: SmearTopic): boolean;
   /** 保全抓人、警方偵辦用的亂數（測試可換掉） */
@@ -73,6 +85,8 @@ export interface CompeteResult {
 /** attacks 表裡鬧場那一筆的客群欄（只用來算冷卻與保護期） */
 export const ROWDY_PERSONA = "rowdy";
 export const SMEAR_PERSONA = "smear";
+export const TROLL_PERSONA = "troll";
+export const MOLE_PERSONA = "mole";
 
 const keyToId = (key: string): number | null => (/^m:\d+$/.test(key) ? Number(key.slice(2)) : null);
 
@@ -226,6 +240,83 @@ export class CompeteService {
     return { cost, target: target.name };
   }
 
+  /** 水軍：沒給對象＝灌自己好評（每真實日一次）；給對象＝灌負評（和搶客共用冷卻與保護期） */
+  troll(mallId: number, targetKey: string | null, userId = 0): { cost: number; target: string } {
+    if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
+    this.host.assertCanInteract?.(mallId);
+    const me = this.host.snapshot(mallId);
+    if (me.level < TROLL_MIN_LEVEL) throw new ServiceError(400, `商場 Lv.${TROLL_MIN_LEVEL} 才能用水軍`);
+    const t = this.now();
+    const cost = trollCost(me.level);
+    if (targetKey === null) {
+      if (this.repo.countIncidents(mallId, "troll_praise", t - 86_400_000) > 0) throw new ServiceError(400, "今天已經灌過好評了，太密集會穿幫");
+      if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
+      const traced = this.rnd() < TROLL_PRAISE_TRACE_P;
+      this.repo.addIncident({ ts: t, kind: "troll_praise", attacker: mallId, userId, targetKey: `m:${mallId}`, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
+      this.repo.addMail(mallId, "troll_praise", {}, t, t, this.repo.serverTick(t));
+      this.host.deliver(mallId);
+      return { cost, target: "" };
+    }
+    const target = this.world.entries().find((e) => e.key === targetKey);
+    if (!target) throw new ServiceError(404, "找不到這座商場");
+    if (target.level < TROLL_MIN_LEVEL) throw new ServiceError(400, "對方規模還太小，沒有多少評價可以洗");
+    const why = this.blocker(mallId, target, me.level);
+    if (why) throw new ServiceError(400, why);
+    if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
+    this.repo.addAttack(t, mallId, targetKey, TROLL_PERSONA);
+    const targetId = keyToId(targetKey);
+    const traced = targetId !== null && this.rnd() < INTEL_DEPTS[this.host.intelLevel?.(targetId) ?? 0]!.traceP * TROLL_TRACE_MULT;
+    this.repo.addIncident({ ts: t, kind: "troll", attacker: mallId, userId, targetKey, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
+    if (targetId !== null) {
+      const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage;
+      this.repo.addMail(targetId, "troll_hit", { damage, c: competeCoef(this.repo, `m:${mallId}`, targetKey) }, t, t, this.repo.serverTick(t));
+      this.host.deliver(targetId);
+    }
+    return { cost, target: target.name };
+  }
+
+  /** 發信者情報開示：請律師追查最近一件匿名貼文。花錢花時間，不一定查得到 */
+  disclose(mallId: number): { cost: number } {
+    if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
+    const me = this.host.snapshot(mallId);
+    if (me.level < TROLL_MIN_LEVEL) throw new ServiceError(400, `商場 Lv.${TROLL_MIN_LEVEL} 才能走法律途徑`);
+    const t = this.now();
+    const hit = this.repo.disclosable(`m:${mallId}`, t - DISCLOSE_WINDOW_MS);
+    if (!hit) throw new ServiceError(400, "最近沒有可以追查的匿名貼文");
+    if (!this.host.spend(mallId, DISCLOSE_COST)) throw new ServiceError(400, "資金不足");
+    const found = this.rnd() < LEGAL_DEPTS[this.host.legalLevel?.(mallId) ?? 0]!.discloseP;
+    this.repo.askIncident(hit.id, found ? t + DISCLOSE_MS : 0);
+    return { cost: DISCLOSE_COST };
+  }
+
+  /** 內鬼：收買對方員工打聽內情。失敗就是被抓包，出手者曝光 */
+  mole(mallId: number, targetKey: string, userId = 0): { cost: number; target: string; report: MoleReport | null } {
+    if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
+    const target = this.world.entries().find((e) => e.key === targetKey);
+    if (!target) throw new ServiceError(404, "找不到這座商場");
+    this.host.assertCanInteract?.(mallId);
+    const me = this.host.snapshot(mallId);
+    if (me.level < TROLL_MIN_LEVEL) throw new ServiceError(400, `商場 Lv.${TROLL_MIN_LEVEL} 才能安排內鬼`);
+    if (target.level < TROLL_MIN_LEVEL) throw new ServiceError(400, "對方規模還太小，沒有什麼好打聽的");
+    const why = this.blocker(mallId, target, me.level);
+    if (why) throw new ServiceError(400, why);
+    const cost = moleCost(me.level);
+    if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
+    const t = this.now();
+    this.repo.addAttack(t, mallId, targetKey, MOLE_PERSONA);
+    const targetId = keyToId(targetKey);
+    const ok = this.rnd() < MOLE_SUCCESS_P;
+    this.repo.addIncident({ ts: t, kind: "mole", attacker: mallId, userId, targetKey, cost, caught: !ok, solveAt: ok ? 0 : t });
+    if (!ok) return { cost, target: target.name, report: null };
+    const report: MoleReport = {
+      topics: targetId === null ? [] : SMEAR_TOPICS.filter((x) => this.host.smearTrue?.(targetId, x.id)).map((x) => x.id),
+      guard: targetId === null ? 0 : (this.host.guardLevel?.(targetId) ?? 0),
+      pr: targetId === null ? 0 : (this.host.prLevel?.(targetId) ?? 0),
+      intel: targetId === null ? 0 : (this.host.intelLevel?.(targetId) ?? 0),
+    };
+    return { cost, target: target.name, report };
+  }
+
   /** 排程：警方偵辦有結果的案子 */
   tickIncidents(): void {
     if (!UNDERCURRENT.enabled) return;
@@ -235,7 +326,14 @@ export class CompeteService {
       const targetId = keyToId(i.target_key);
       const attacker = this.repo.mallById(i.attacker);
       if (targetId === null || !attacker) continue;
-      const comp = this.host.spend(i.attacker, i.cost) ? i.cost : 0;
+      // 灌自己好評被揭發：只有自己受罰
+      if (i.kind === "troll_praise") {
+        this.repo.addMail(i.attacker, "rowdy_exposed", { kind: i.kind }, t, t, this.repo.serverTick(t));
+        this.host.deliver(i.attacker);
+        continue;
+      }
+      const amount = Math.round(i.cost * LEGAL_DEPTS[this.host.legalLevel?.(targetId) ?? 0]!.damages);
+      const comp = this.host.spend(i.attacker, amount) ? amount : 0;
       const at = this.repo.serverTick(t);
       this.repo.addMail(targetId, "rowdy_solved", { who: attacker.name, comp, kind: i.kind }, t, t, at);
       this.repo.addMail(i.attacker, "rowdy_exposed", { who: this.repo.mallById(targetId)?.name ?? "", kind: i.kind }, t, t, at);

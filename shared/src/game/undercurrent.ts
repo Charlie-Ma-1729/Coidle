@@ -76,4 +76,42 @@ export const FAKE_TRACE_BONUS = 0.3;
 export const prOf = (s: { pr?: number }): PrLevel => (s.pr === 1 || s.pr === 2 || s.pr === 3 ? s.pr : 0);
 export const intelOf = (s: { intel?: number }): IntelLevel => (s.intel === 1 || s.intel === 2 ? s.intel : 0);
 /** 暗潮各部門的每日薪水 */
-export const deptWages = (s: { guard?: number; pr?: number; intel?: number }): number => guardWage(s) + (UNDERCURRENT.enabled ? PR_DEPTS[prOf(s)]!.wage + INTEL_DEPTS[intelOf(s)]!.wage : 0);
+export const deptWages = (s: { guard?: number; pr?: number; intel?: number; legalDept?: number }): number => guardWage(s) + legalWage(s) + (UNDERCURRENT.enabled ? PR_DEPTS[prOf(s)]!.wage + INTEL_DEPTS[intelOf(s)]!.wage : 0);
+
+// ───────── 水軍、法務部、內鬼（L4） ─────────
+export const TROLL_MIN_LEVEL = 4;
+export const TROLL_COST_PER_LEVEL = 400_000;
+export const trollCost = (level: number): number => TROLL_COST_PER_LEVEL * Math.max(1, level);
+/** 灌自己好評：每真實日一次 */
+export const TROLL_PRAISE = { trafficMult: 1.03, ticks: 288, rep: 2 };
+export const TROLL_HIT = { trafficMult: 0.97, ticks: 288, rep: -3 };
+/** 灌好評被揭發的機率；灌對方負評被查到的機率＝對方情報室 × 這個倍率 */
+export const TROLL_PRAISE_TRACE_P = 0.15;
+export const TROLL_TRACE_MULT = 0.6;
+/** ステマ被公開：口碑重挫 */
+export const TROLL_EXPOSED_REP = -8;
+
+export type LegalLevel = 0 | 1 | 2;
+export const LEGAL_DEPTS: readonly { name: string; wage: number; discloseP: number; damages: number }[] = [
+  { name: "沒有法務", wage: 0, discloseP: 0.2, damages: 1 },
+  { name: "顧問律師", wage: 35_000, discloseP: 0.45, damages: 1.5 },
+  { name: "法務部", wage: 90_000, discloseP: 0.7, damages: 2 },
+];
+export const legalOf = (s: { legalDept?: number }): LegalLevel => (s.legalDept === 1 || s.legalDept === 2 ? s.legalDept : 0);
+export const legalWage = (s: { legalDept?: number }): number => (UNDERCURRENT.enabled ? LEGAL_DEPTS[legalOf(s)]!.wage : 0);
+/** 發信者情報開示：費用、可追查的期限、所需時間 */
+export const DISCLOSE_COST = 800_000;
+export const DISCLOSE_WINDOW_MS = 3 * 86_400_000;
+export const DISCLOSE_MS = 12 * 3_600_000;
+
+export const MOLE_COST_PER_LEVEL = 300_000;
+export const moleCost = (level: number): number => MOLE_COST_PER_LEVEL * Math.max(1, level);
+export const MOLE_SUCCESS_P = 0.7;
+export interface MoleReport {
+  /** 現在爆料會屬實的題材 */
+  topics: SmearTopic[];
+  guard: number;
+  pr: number;
+  intel: number;
+}
+

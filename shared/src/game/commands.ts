@@ -22,6 +22,7 @@ export type Command =
   | { type: "setGuard"; level: 0 | 1 | 2 | 3 }
   | { type: "setPr"; level: 0 | 1 | 2 | 3 }
   | { type: "setIntel"; level: 0 | 1 | 2 }
+  | { type: "setLegal"; level: 0 | 1 | 2 }
   | { type: "setCrew"; kind: "cleaning" | "maintenance"; staff: number }
   | {
       type: "buildShop";
