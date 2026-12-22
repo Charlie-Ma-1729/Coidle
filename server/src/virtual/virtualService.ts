@@ -39,6 +39,7 @@ import type { MallService } from "../services/mallService";
 import { ServiceError } from "../services/errors";
 import { VirtualSocial } from "./social";
 import { advanceTo, applyCommand, createInitialState, createRng, type Command } from "../sim";
+import { shadowPlan } from "./shadowPlan";
 
 // 虛擬玩家服務（docs/virtual-players.md）：帳號是 role='virtual' 的 users，商場與集團是真正的商場與集團，
 // 由這裡的控制器照人格「上線」下指令（走 MallService.runCommand，和真人同一條路）。畫面不會有任何「虛擬」字樣。
@@ -468,7 +469,7 @@ export class VirtualService {
     for (const mallId of mallIds) {
       this.keepRunning(mallId, user);
       const s = this.svc.sync(mallId);
-      const plan = planVisit(persona.policy, s, rnd);
+      const plan = [...planVisit(persona.policy, s, rnd), ...shadowPlan(persona.policy, s)];
       for (const cmd of plan) {
         if (rnd() < persona.mistake) continue;
         try {

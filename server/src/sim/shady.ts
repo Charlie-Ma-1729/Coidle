@@ -1,4 +1,4 @@
-import { HQ_LEGAL, POLITICS, PEEK_CAUGHT_P, PEEK_COST_RATE, PEEK_FINE_MULT, openBid, specOfKey, tenderById, dayOfTick, BRIBE_TRAIL_DAYS, BRIBE_TRAIL_P, CUT_FINE_DAYS, CUT_REP, cutDefOf, CATEGORY_BY_ID, EXPOSE_REP, GANG_EXPOSE_P, OFFICIAL_AUDIT_MULT, OFFICIAL_EXPOSE_P, TIE_FEE, directPenalty, gangFee, stationById, ACCT_DEPTS, AUDIT_DAILY_P, AUDIT_PENALTY, AUDIT_REP, EVASION, SEIZURE_DAILY_P, SEIZURE_FINE_DAYS, SEIZURE_REP, SEIZURE_STOCK, TICKS_PER_DAY, UNDERCURRENT, type DayStats, type MallState } from "@coidle/shared";
+import { HQ_LEGAL, POLITICS, PEEK_CAUGHT_P, PEEK_COST_RATE, PEEK_FINE_MULT, openBid, specOfKey, tenderById, dayOfTick, HIDDEN_LAPSE_DAYS, BRIBE_TRAIL_DAYS, BRIBE_TRAIL_P, CUT_FINE_DAYS, CUT_REP, cutDefOf, CATEGORY_BY_ID, EXPOSE_REP, GANG_EXPOSE_P, OFFICIAL_AUDIT_MULT, OFFICIAL_EXPOSE_P, TIE_FEE, directPenalty, gangFee, stationById, ACCT_DEPTS, AUDIT_DAILY_P, AUDIT_PENALTY, AUDIT_REP, EVASION, SEIZURE_DAILY_P, SEIZURE_FINE_DAYS, SEIZURE_REP, SEIZURE_STOCK, TICKS_PER_DAY, UNDERCURRENT, type DayStats, type MallState } from "@coidle/shared";
 import { applyIndexDelta } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
@@ -47,6 +47,7 @@ export function shadyDaily(s: MallState, day: number, closed: DayStats): void {
     sh.hidden = (sh.hidden ?? 0) + hide * 0.3 + tax;
     sh.hiddenTier = Math.max(sh.hiddenTier ?? 0, tier) as 1 | 2 | 3;
   }
+  if (sh.hidden) sh.hidden *= 1 - 1 / HIDDEN_LAPSE_DAYS;
   // 2. 查緝：做得越大越容易被盯上；會計部降低機率
   if ((sh.hidden ?? 0) > 0) {
     const rng = createRng(hash32(s.seed ^ 0x7a3d, day));
@@ -86,7 +87,7 @@ export function penalizedDirectly(s: MallState): boolean {
 }
 
 function officialExposed(s: MallState): void {
-  const fine = pay(s, TIE_FEE.official * 60);
+  const fine = pay(s, TIE_FEE.official * 250);
   applyIndexDelta(s, "localRep", EXPOSE_REP.official);
   scandalize(s, dayOfTick(s.tick));
   s.ties = { ...s.ties, official: false, guild: false, bribedUntil: 0 };
@@ -107,7 +108,7 @@ export function tiesDaily(s: MallState, day: number): void {
     pay(s, gangFee(t.gang, day));
     if (!rng.chance(GANG_EXPOSE_P)) return;
     if (penalizedDirectly(s)) {
-      const fine = pay(s, TIE_FEE.gang * 30);
+      const fine = pay(s, TIE_FEE.gang * 150);
       applyIndexDelta(s, "localRep", EXPOSE_REP.gangPenalty);
       s.ties = { ...s.ties, gang: undefined, guild: false };
       say(s, `🚨 支付保護費被查獲，本館位在重點取締區域，直接裁罰 ${yen(fine)}。`);

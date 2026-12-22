@@ -134,14 +134,14 @@ export const SMUGGLE_MIN_LEVEL = 3;
 export const SMUGGLE: readonly { name: string; cost: number; risk: string }[] = [
   { name: "正規進貨", cost: 1, risk: "無" },
   { name: "水貨", cost: 0.96, risk: "無" },
-  { name: "來路不明", cost: 0.87, risk: "中" },
-  { name: "走私仿冒", cost: 0.74, risk: "高" },
+  { name: "來路不明", cost: 0.91, risk: "中" },
+  { name: "走私仿冒", cost: 0.78, risk: "高" },
 ];
 export const smuggleCostMult = (s: { shady?: ShadyState }): number => (UNDERCURRENT.enabled ? SMUGGLE[s.shady?.smuggle ?? 0]!.cost : 1);
 export const SEIZURE_DAILY_P = [0, 0, 0.01, 0.03] as const;
 export const SEIZURE_REP = [0, 0, -4, -8] as const;
 export const SEIZURE_STOCK = 0.4;
-export const SEIZURE_FINE_DAYS = 3;
+export const SEIZURE_FINE_DAYS = 5;
 
 export const TAX_MIN_LEVEL = 5;
 export const EVASION: readonly { name: string; hide: number; risk: string }[] = [
@@ -155,6 +155,8 @@ export const AUDIT_PENALTY = [0, 0.1, 0.35, 0.4] as const;
 export const AUDIT_REP = [0, 0, -3, -8] as const;
 /** 修正申告：自己先補繳，只加延滯稅 */
 export const AMEND_RATE = 1.03;
+/** 時效：帳外的漏稅每天有 1/N 過了追徵期。沒有這條，早晚被查到＝逃稅必虧 */
+export const HIDDEN_LAPSE_DAYS = 200;
 export const ACCT_DEPTS: readonly { name: string; wage: number; risk: number }[] = [
   { name: "沒有會計部", wage: 0, risk: 1 },
   { name: "記帳士", wage: 30_000, risk: 0.8 },

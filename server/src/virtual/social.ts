@@ -1,4 +1,4 @@
-import { CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, PERSONAS, categoryHasStock, npcAcceptsAlliance, type DirectoryEntry, type VirtualPersona, UNDERCURRENT, ROWDY_MIN_LEVEL, SMEAR_MIN_LEVEL, SMEAR_TOPICS, TROLL_MIN_LEVEL } from "@coidle/shared";
+import { CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, PERSONAS, categoryHasStock, npcAcceptsAlliance, type DirectoryEntry, type VirtualPersona, UNDERCURRENT, ROWDY_MIN_LEVEL, SMEAR_MIN_LEVEL, SMEAR_TOPICS, TROLL_MIN_LEVEL, TAX_MIN_LEVEL } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import type { MallService } from "../services/mallService";
 import { ServiceError } from "../services/errors";
@@ -74,7 +74,7 @@ export class VirtualSocial {
     }
 
     if (UNDERCURRENT.enabled && (p.policy === "chaotic" || p.policy === "diligent") && this.levelOf(mallId) >= ROWDY_MIN_LEVEL) {
-      const marks = hit.filter((e) => e.level >= ROWDY_MIN_LEVEL);
+      const marks = hit.filter((e) => e.level >= ROWDY_MIN_LEVEL && this.fresh(e.key));
       if (marks.length > 0) {
         cands.push({
           w: p.policy === "chaotic" ? 12 : 4,
@@ -82,6 +82,7 @@ export class VirtualSocial {
           run: () => {
             const target = pick(marks);
             this.svc.compete.rowdy(mallId, target.key, userId);
+            this.markCovert(target.key);
             return `鬧場 → ${target.name}`;
           },
         });
@@ -90,7 +91,7 @@ export class VirtualSocial {
 
     const mine = this.svc.peek(mallId);
     if (UNDERCURRENT.enabled && mine && mine.level >= SMEAR_MIN_LEVEL && (p.policy === "chaotic" || p.policy === "diligent")) {
-      const marks = hit.filter((e) => e.level >= SMEAR_MIN_LEVEL);
+      const marks = hit.filter((e) => e.level >= SMEAR_MIN_LEVEL && this.fresh(e.key));
       if (marks.length > 0) {
         cands.push({
           w: p.policy === "chaotic" ? 8 : 3,
@@ -100,6 +101,7 @@ export class VirtualSocial {
             // 和真人一樣只看得到公開資料：缺貨看名錄，其餘用猜的
             const topic = target.stockouts > 0 ? "stockout" : pick([...SMEAR_TOPICS]).id;
             this.svc.compete.smear(mallId, target.key, topic, userId);
+            this.markCovert(target.key);
             return `爆料 ${topic} → ${target.name}`;
           },
         });
@@ -107,16 +109,34 @@ export class VirtualSocial {
     }
 
     if (UNDERCURRENT.enabled && mine && mine.level >= TROLL_MIN_LEVEL && p.policy === "chaotic") {
-      const marks = hit.filter((e) => e.level >= TROLL_MIN_LEVEL);
+      const marks = hit.filter((e) => e.level >= TROLL_MIN_LEVEL && this.fresh(e.key));
       cands.push({
         w: 6,
         name: "troll",
         run: () => {
           const target = marks.length > 0 && rnd() < 0.5 ? pick(marks) : null;
           this.svc.compete.troll(mallId, target?.key ?? null, userId);
+          if (target) this.markCovert(target.key);
           return target ? `洗負評 → ${target.name}` : "灌好評";
         },
       });
+    }
+
+    if (UNDERCURRENT.enabled && mine && mine.level >= TAX_MIN_LEVEL && p.policy === "diligent") {
+      const marks = hit.filter((e) => e.level >= TAX_MIN_LEVEL && this.fresh(e.key));
+      if (marks.length > 0) {
+        cands.push({
+          w: 3,
+          name: "probe",
+          run: () => {
+            const target = pick(marks);
+            const r = this.svc.compete.probe(mallId, target.key, userId);
+            this.markCovert(target.key);
+            if (r.tier >= 2) this.svc.compete.tip(mallId, target.key);
+            return `查帳 → ${target.name}`;
+          },
+        });
+      }
     }
 
     const views = this.svc.alliances.list(mallId);
@@ -183,6 +203,14 @@ export class VirtualSocial {
     } catch (e) {
       if (!(e instanceof ServiceError)) console.error("virtual social failed", e);
     }
+  }
+
+  /** 同一座真人商場每真實日最多被虛擬玩家暗算一次（所有虛擬玩家合計） */
+  private fresh(key: string): boolean {
+    return this.now() - Number(this.repo.getMeta(`uc_covert:${key}`) ?? -DAY) >= DAY;
+  }
+  private markCovert(key: string): void {
+    this.repo.setMeta(`uc_covert:${key}`, String(this.now()));
   }
 
   private levelOf(mallId: number): number {
