@@ -103,7 +103,10 @@ export function ShareholderMeeting(props: { mallId: number; /** 外面的卡片�
           <Row key={r.id} r={r} busy={busy} run={run} reload={load} />
         ))}
       </div>
-      {v.canPropose ? (
+      {v.canPropose && appointOnly && !props.members?.length ? (
+        // 股市頁拿不到成員名單，沒辦法在這裡提選任案
+        <p class="st-hint">要提選任管事者，請到這座商場的團隊頁。</p>
+      ) : v.canPropose ? (
         <div class="row" style={{ gap: "6px", flexWrap: "wrap", marginTop: "6px" }}>
           <select aria-label="議案類型" value={kind} onChange={(e) => setKind((e.target as HTMLSelectElement).value as ResolutionKind)}>
             {kinds.map((k) => (

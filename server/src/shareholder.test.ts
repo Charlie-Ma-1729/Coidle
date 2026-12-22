@@ -225,6 +225,7 @@ describe("6.2 股東會", () => {
     a.repo.addMember(mallId, carol.id, "ops", false, clock.t);
     // 創辦人 100%：有人過半，不開股東會
     expect(a.service.resolutionsOf(mallId, issuer.id)).toMatchObject({ canPropose: false, appointOnly: false });
+    expect(() => a.service.resolutions.propose(issuer.id, mallId, "appoint", { userId: bob.id })).toThrow(expect.objectContaining({ status: 403 }));
     a.repo.setShares(mallId, issuer.id, 1_000);
     a.repo.setShares(mallId, bob.id, 4_500);
     a.repo.setShares(mallId, carol.id, 4_500);

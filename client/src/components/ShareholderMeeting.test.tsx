@@ -121,6 +121,14 @@ describe("股東會卡", () => {
     expect(Array.from(container.querySelectorAll("button")).some((b) => b.textContent?.trim() === "撤回")).toBe(true);
   });
 
+  it("只能選任、又沒有成員名單（股市頁）：不顯示提案表單，改提示到團隊頁", async () => {
+    view = { mallId: 7, canPropose: true, proposeBlocked: null, eligible: 10_000, list: [], appointOnly: true };
+    stubFetch();
+    await mount({ mallId: 7 });
+    expect(container.textContent).toContain("團隊頁");
+    expect(container.querySelector("select")).toBeNull();
+  });
+
   it("mallOnly（團隊頁）：有集團或有人過半就不顯示；只能選任時只列選任管事者", async () => {
     view = { mallId: 7, canPropose: true, proposeBlocked: null, eligible: 10_000, list: [] };
     stubFetch();

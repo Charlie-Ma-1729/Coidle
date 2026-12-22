@@ -113,7 +113,7 @@ export class ResolutionService {
     const why = this.host.equityBlocker(userId);
     if (why) throw new ServiceError(403, why);
     const blocked = this.blockerFor(mallId, userId);
-    if (blocked) throw new ServiceError(blocked.startsWith("已經有") ? 429 : 403, blocked);
+    if (blocked) throw new ServiceError(blocked.startsWith("已經有一件") ? 429 : 403, blocked);
     if (kind !== "appoint" && !this.host.hasGroup(mallId)) throw new ServiceError(403, "沒有設立集團的商場，股東會只能選任管事者");
     const bad = resolutionPayloadError(kind, payload);
     if (bad) throw new ServiceError(400, bad);
