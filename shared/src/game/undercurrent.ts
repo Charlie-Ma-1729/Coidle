@@ -2,7 +2,7 @@
 
 export const UNDERCURRENT = {
   /** 總開關：整個更新完成並驗收前維持 false */
-  enabled: false,
+  enabled: true,
 };
 
 /** 派人鬧場與保全的解鎖等級 */
