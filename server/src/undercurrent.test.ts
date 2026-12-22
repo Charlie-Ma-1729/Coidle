@@ -91,3 +91,32 @@ describe("派人鬧場", () => {
     expect(dailyWages(r.state)).toBe(base + GUARDS[2]!.wage);
   });
 });
+
+describe("做文章", () => {
+  it("屬實的料傷得重、公關部壓低傷害；捏造的被查出來", async () => {
+    const { a, malls, rnd } = await setup();
+    rnd.v = 0.99;
+    const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+    const s = structuredClone(a.service.sync(malls[1]!));
+    s.cleanliness = 20;
+    s.localRep = 60;
+    s.pr = 3;
+    cache.set(malls[1]!, s);
+    a.service.compete.smear(malls[0]!, `m:${malls[1]}`, "dirty");
+    const after = a.service.sync(malls[1]!);
+    expect(after.smear).toBeDefined();
+    expect(60 - after.localRep).toBeGreaterThan(0);
+    expect(60 - after.localRep).toBeLessThan(4);
+    expect(JSON.stringify(after.world.notices)).not.toContain("商場0");
+  });
+
+  it("捏造的爆料在情報查不到時仍可能露餡", async () => {
+    const { a, malls, rnd } = await setup();
+    rnd.v = 0.1;
+    a.service.compete.smear(malls[0]!, `m:${malls[1]}`, "equipment");
+    clock.t += POLICE_MS + 1000;
+    a.service.compete.tickIncidents();
+    expect(JSON.stringify(a.service.sync(malls[1]!).world.notices)).toContain("商場0");
+  });
+});
+

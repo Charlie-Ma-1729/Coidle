@@ -1032,6 +1032,18 @@ export class StageScene {
         }
       }
     }
+    // 記者堵在右側大門口：舉著相機，閃光燈一閃一閃；週刊跟進時人更多
+    if (sec.press) {
+      const n = sec.press.weekly ? 5 : 3;
+      for (let i = 0; i < n; i++) {
+        const x = width - 30 - i * 20;
+        const y = laneY + (i % 2 === 0 ? -2 : 8);
+        person(x, y, 0x8a6a3a);
+        g.rect(x - 9, y - 15, 7, 5).fill(0x22222c);
+        g.circle(x - 9, y - 12.5, 1.8).fill(0x8ad0ff);
+        if (Math.sin(t * 7 + i * 2.6) > 0.85) g.star(x - 11, y - 16, 4, 9, 3).fill(0xffffff);
+      }
+    }
     if (sec.guard > 0 || rowdy?.caught) {
       const n = Math.max(1, Math.min(2, sec.guard));
       for (let i = 0; i < n; i++) {

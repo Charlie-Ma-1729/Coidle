@@ -1,4 +1,4 @@
-import { CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, PERSONAS, categoryHasStock, npcAcceptsAlliance, type DirectoryEntry, type VirtualPersona, UNDERCURRENT, ROWDY_MIN_LEVEL } from "@coidle/shared";
+import { CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, PERSONAS, categoryHasStock, npcAcceptsAlliance, type DirectoryEntry, type VirtualPersona, UNDERCURRENT, ROWDY_MIN_LEVEL, SMEAR_MIN_LEVEL, SMEAR_TOPICS } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import type { MallService } from "../services/mallService";
 import { ServiceError } from "../services/errors";
@@ -88,6 +88,24 @@ export class VirtualSocial {
       }
     }
 
+    const mine = this.svc.peek(mallId);
+    if (UNDERCURRENT.enabled && mine && mine.level >= SMEAR_MIN_LEVEL && (p.policy === "chaotic" || p.policy === "diligent")) {
+      const marks = hit.filter((e) => e.level >= SMEAR_MIN_LEVEL);
+      if (marks.length > 0) {
+        cands.push({
+          w: p.policy === "chaotic" ? 8 : 3,
+          name: "smear",
+          run: () => {
+            const target = pick(marks);
+            // 和真人一樣只看得到公開資料：缺貨看名錄，其餘用猜的
+            const topic = target.stockouts > 0 ? "stockout" : pick([...SMEAR_TOPICS]).id;
+            this.svc.compete.smear(mallId, target.key, topic, userId);
+            return `爆料 ${topic} → ${target.name}`;
+          },
+        });
+      }
+    }
+
     const views = this.svc.alliances.list(mallId);
     const known = new Set(views.map((v) => v.partnerKey));
     const friends = this.entries().filter((e) => e.key !== me.key && !known.has(e.key) && npcAcceptsAlliance(me.score, e.score) && Math.abs(e.score - me.score) <= 8);
@@ -170,7 +188,7 @@ export class VirtualSocial {
     for (const a of attacks) {
       const mallId = Number(a.target_key.slice(2));
       if (!set.has(mallId) || this.isVirtual(a.attacker) || a.attacker <= 0) continue;
-      if (a.persona === "rowdy") continue; // 鬧場是匿名的，不知道是誰就不會回敬
+      if (a.persona === "rowdy" || a.persona === "smear") continue; // 鬧場與爆料是匿名的，不知道是誰就不會回敬
       if (this.hash(a.id, 33) % 1000 >= RETALIATE_P * 1000) continue;
       this.queue.push({ at: a.ts + (1 + (this.hash(a.id, 44) % 5)) * HOUR, mallId, kind: "retaliate", target: a.attacker, persona: a.persona });
     }

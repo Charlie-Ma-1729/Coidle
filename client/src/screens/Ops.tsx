@@ -37,7 +37,7 @@ import {
   weatherNow,
   weatherTrafficAverage,
   PRICE_TOLERANCE,
-  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf } from "@coidle/shared";
+  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf } from "@coidle/shared";
 import { CalendarCard } from "../ui/CalendarCard";
 import { ConceptCard } from "../ui/ConceptCard";
 import { FacilityCard } from "../ui/FacilityCard";
@@ -308,6 +308,38 @@ function GuardCard() {
   );
 }
 
+/** 公關部與情報室（暗潮湧動） */
+function PrIntelCards() {
+  const s = state.value;
+  if (!s || !UNDERCURRENT.enabled || s.level < SMEAR_MIN_LEVEL) return null;
+  const pr = prOf(s);
+  const intel = intelOf(s);
+  return (
+    <>
+      <Card title="📢 公關部" right={<span class="small dim">{money(PR_DEPTS[pr]!.wage)}/日</span>}>
+        <div class="seg">
+          {PR_DEPTS.map((x, lv) => (
+            <button key={x.name} class={pr === lv ? "active" : ""} onClick={() => run({ type: "setPr", level: lv as 0 | 1 | 2 | 3 })}>
+              <b>{x.name}</b>
+            </button>
+          ))}
+        </div>
+        <p class="small dim">被爆料時，傷害剩 {Math.round(PR_DEPTS[pr]!.damage * 100)}%。</p>
+      </Card>
+      <Card title="🔎 情報室" right={<span class="small dim">{money(INTEL_DEPTS[intel]!.wage)}/日</span>}>
+        <div class="seg">
+          {INTEL_DEPTS.map((x, lv) => (
+            <button key={x.name} class={intel === lv ? "active" : ""} onClick={() => run({ type: "setIntel", level: lv as 0 | 1 | 2 })}>
+              <b>{x.name}</b>
+            </button>
+          ))}
+        </div>
+        <p class="small dim">有機會查出是誰在背後爆料（{Math.round(INTEL_DEPTS[intel]!.traceP * 100)}%；對方捏造時更容易）。</p>
+      </Card>
+    </>
+  );
+}
+
 /** 清潔、設備維護、稽查與每日固定成本。 */
 export function FacilityCards() {
   const s = state.value;
@@ -319,6 +351,7 @@ export function FacilityCards() {
   return (
     <>
       <GuardCard />
+      <PrIntelCards />
       <FacilityCard />
       <div class="grid two">
         <CrewCard kind="cleaning" />

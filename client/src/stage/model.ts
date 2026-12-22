@@ -118,6 +118,8 @@ export interface StageSecurity {
   guard: 0 | 1 | 2 | 3;
   /** 正在被鬧場 */
   rowdy?: { caught: boolean };
+  /** 被爆料：門口有記者 */
+  press?: { weekly: boolean };
 }
 
 export interface StageModel {

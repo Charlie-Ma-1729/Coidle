@@ -23,6 +23,14 @@ import {
   POLICE_SOLVE_P,
   ROWDY_MIN_LEVEL,
   rowdyCost,
+  SMEAR_TOPICS,
+  SMEAR_MIN_LEVEL,
+  smearCost,
+  WEEKLY_P,
+  INTEL_DEPTS,
+  PR_DEPTS,
+  FAKE_TRACE_BONUS,
+  type SmearTopic,
 } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
@@ -46,6 +54,10 @@ export interface CompeteHost {
   related?(a: number, b: number): boolean;
   /** 這座商場保全部的級別（暗潮湧動） */
   guardLevel?(mallId: number): number;
+  intelLevel?(mallId: number): number;
+  prLevel?(mallId: number): number;
+  /** 爆料內容在這座商場是否屬實 */
+  smearTrue?(mallId: number, topic: SmearTopic): boolean;
   /** 保全抓人、警方偵辦用的亂數（測試可換掉） */
   rnd?(): number;
 }
@@ -60,6 +72,7 @@ export interface CompeteResult {
 
 /** attacks 表裡鬧場那一筆的客群欄（只用來算冷卻與保護期） */
 export const ROWDY_PERSONA = "rowdy";
+export const SMEAR_PERSONA = "smear";
 
 const keyToId = (key: string): number | null => (/^m:\d+$/.test(key) ? Number(key.slice(2)) : null);
 
@@ -180,6 +193,39 @@ export class CompeteService {
     return { cost, target: target.name };
   }
 
+  /** 做文章（爆料）：拿對方的狀況放大。和搶客共用冷卻、每日次數與對方的保護期。出手者匿名。 */
+  smear(mallId: number, targetKey: string, topic: string, userId = 0): { cost: number; target: string } {
+    if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
+    const def = SMEAR_TOPICS.find((x) => x.id === topic);
+    if (!def) throw new ServiceError(400, "請選擇要爆什麼料");
+    const target = this.world.entries().find((e) => e.key === targetKey);
+    if (!target) throw new ServiceError(404, "找不到這座商場");
+    this.host.assertCanInteract?.(mallId);
+    const me = this.host.snapshot(mallId);
+    if (me.level < SMEAR_MIN_LEVEL) throw new ServiceError(400, `商場 Lv.${SMEAR_MIN_LEVEL} 才能做文章`);
+    if (target.level < SMEAR_MIN_LEVEL) throw new ServiceError(400, "對方規模還太小，沒有媒體會理");
+    const why = this.blocker(mallId, target, me.level);
+    if (why) throw new ServiceError(400, why);
+    const cost = smearCost(me.level);
+    if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
+
+    const t = this.now();
+    this.repo.addAttack(t, mallId, targetKey, SMEAR_PERSONA);
+    const targetId = keyToId(targetKey);
+    const real = targetId !== null && (this.host.smearTrue?.(targetId, def.id) ?? false);
+    const weekly = real && this.rnd() < WEEKLY_P;
+    const traceP = INTEL_DEPTS[targetId !== null ? (this.host.intelLevel?.(targetId) ?? 0) : 0]!.traceP + (real ? 0 : FAKE_TRACE_BONUS);
+    const traced = targetId !== null && this.rnd() < traceP;
+    this.repo.addIncident({ ts: t, kind: "smear", attacker: mallId, userId, targetKey, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
+    if (targetId !== null) {
+      const c = competeCoef(this.repo, `m:${mallId}`, targetKey);
+      const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage;
+      this.repo.addMail(targetId, "smear_hit", { topic: def.id, real, weekly, damage, c }, t, t, this.repo.serverTick(t));
+      this.host.deliver(targetId);
+    }
+    return { cost, target: target.name };
+  }
+
   /** 排程：警方偵辦有結果的案子 */
   tickIncidents(): void {
     if (!UNDERCURRENT.enabled) return;
@@ -191,8 +237,8 @@ export class CompeteService {
       if (targetId === null || !attacker) continue;
       const comp = this.host.spend(i.attacker, i.cost) ? i.cost : 0;
       const at = this.repo.serverTick(t);
-      this.repo.addMail(targetId, "rowdy_solved", { who: attacker.name, comp }, t, t, at);
-      this.repo.addMail(i.attacker, "rowdy_exposed", { who: this.repo.mallById(targetId)?.name ?? "" }, t, t, at);
+      this.repo.addMail(targetId, "rowdy_solved", { who: attacker.name, comp, kind: i.kind }, t, t, at);
+      this.repo.addMail(i.attacker, "rowdy_exposed", { who: this.repo.mallById(targetId)?.name ?? "", kind: i.kind }, t, t, at);
       this.host.deliver(targetId);
       this.host.deliver(i.attacker);
     }

@@ -1,5 +1,6 @@
 import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
   ROWDY_MIN_LEVEL,
+  SMEAR_MIN_LEVEL,
 } from "@coidle/shared";
 import { logFlow } from "./flow";
 import {
@@ -302,6 +303,16 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       if (s.level < ROWDY_MIN_LEVEL) return err(`商場 Lv.${ROWDY_MIN_LEVEL} 才能設保全部`);
       s.guard = cmd.level;
       break;
+
+    case "setPr":
+    case "setIntel": {
+      if (!UNDERCURRENT.enabled) return err("尚未開放");
+      if (!(cmd.type === "setPr" ? [0, 1, 2, 3] : [0, 1, 2]).includes(cmd.level)) return err("等級無效");
+      if (s.level < SMEAR_MIN_LEVEL) return err(`商場 Lv.${SMEAR_MIN_LEVEL} 才能設這個部門`);
+      if (cmd.type === "setPr") s.pr = cmd.level;
+      else s.intel = cmd.level;
+      break;
+    }
 
     case "setMaintenance":
       if (![0, 1, 2].includes(cmd.level)) return err("等級無效");

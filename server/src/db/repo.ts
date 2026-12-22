@@ -1744,8 +1744,8 @@ export class Repo {
     const r = this.db.prepare("INSERT INTO incidents (ts, kind, attacker, user_id, target_key, cost, caught, solve_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(i.ts, i.kind, i.attacker, i.userId, i.targetKey, i.cost, i.caught ? 1 : 0, i.solveAt);
     return Number(r.lastInsertRowid);
   }
-  incidentsDue(now: number): { id: number; attacker: number; target_key: string; cost: number }[] {
-    return this.db.prepare("SELECT id, attacker, target_key, cost FROM incidents WHERE done = 0 AND solve_at > 0 AND solve_at <= ? ORDER BY id LIMIT 100").all(now) as never;
+  incidentsDue(now: number): { id: number; kind: string; attacker: number; target_key: string; cost: number }[] {
+    return this.db.prepare("SELECT id, kind, attacker, target_key, cost FROM incidents WHERE done = 0 AND solve_at > 0 AND solve_at <= ? ORDER BY id LIMIT 100").all(now) as never;
   }
   closeIncident(id: number): void {
     this.db.prepare("UPDATE incidents SET done = 1 WHERE id = ?").run(id);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
@@ -185,6 +185,7 @@ function CompetePanel({ entry, shieldedUntil, scoutedUntil, onDone, defaultPerso
         </div>
       )}
       {allowed && <RowdyButton entry={entry} shielded={shielded} onDone={onDone} />}
+      {allowed && <SmearButton entry={entry} shielded={shielded} onDone={onDone} />}
     </div>
   );
 }
@@ -214,6 +215,45 @@ function RowdyButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shiel
         🥷 派人鬧場 {moneyShort(rowdyCost(s.level))}
       </Btn>
       <span class="small dim">讓對方客人與整潔度暫時下滑。被保全抓到、又讓警方查出來，要賠償並掉口碑。</span>
+    </div>
+  );
+}
+
+/** 做文章（暗潮湧動）：拿對方的狀況爆料 */
+function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shielded: boolean; onDone: () => void }) {
+  const s = state.value!;
+  const [busy, setBusy] = useState(false);
+  const [topic, setTopic] = useState<string>(entry.stockouts > 0 ? "stockout" : "dirty");
+  if (!UNDERCURRENT.enabled || s.level < SMEAR_MIN_LEVEL || entry.level < SMEAR_MIN_LEVEL) return null;
+  const go = async () => {
+    const id = mallId.value;
+    if (id === null || busy) return;
+    setBusy(true);
+    try {
+      const r = await api.smear(id, entry.key, topic);
+      toast(`「${r.target}」的料放出去了`, "ok");
+      onDone();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "失敗了", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="stack">
+      <div class="row">
+        <select aria-label="爆料內容" value={topic} onChange={(e) => setTopic((e.target as HTMLSelectElement).value)}>
+          {SMEAR_TOPICS.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </select>
+        <Btn small kind="danger" disabled={busy || shielded} onClick={() => void go()}>
+          📣 做文章 {moneyShort(smearCost(s.level))}
+        </Btn>
+      </div>
+      <span class="small dim">料是真的才傷得到人；捏造的沒什麼人信，還容易被查出是你放的。</span>
     </div>
   );
 }

@@ -1129,6 +1129,11 @@ export interface MallState {
   peakTourist: number;
 /** 保全部級別（暗潮湧動；沒有＝0） */
   guard?: number;
+  /** 公關部、情報室級別（暗潮湧動；沒有＝0） */
+  pr?: number;
+  intel?: number;
+  /** 最近一次被爆料（畫面用）：tick < until 時門口有記者 */
+  smear?: { from: number; until: number; weekly: boolean };
   /** 最近一次被人鬧場（畫面用）：tick < until 時場內有奧客 */
   rowdy?: { from: number; until: number; caught: boolean };
   cleanliness: number;
