@@ -108,7 +108,7 @@ export function specialView(kind: SpecialKind, x: SpecialState, ctx: { day: numb
     case "pharma":
       return {
         stats: [["授權金", yen(base * 8)], ["風險期", x.end ? `還有 ${left} 天` : "沒有"]],
-        actions: [{ id: "polish", label: "修飾數據，拿授權金", danger: true, disabled: !!x.end }, { id: "recall", label: `自主更正（${yen(base * 6)}）`, disabled: !x.end }],
+        actions: [{ id: "polish", label: "修飾數據，拿授權金", danger: true, disabled: !!x.end }, { id: "recall", label: `自主更正（${yen((x.stake ?? 0) * 1.2)}）`, disabled: !x.end }],
         ...(x.end ? { meter: { label: "風險期剩餘", value: left, max: 60 } } : {}),
       };
     case "food":
@@ -144,10 +144,10 @@ export function specialView(kind: SpecialKind, x: SpecialState, ctx: { day: numb
 }
 
 /** 做帳灌水的股權估值倍率 */
-export function specialValueMult(special: Record<string, SpecialState> | undefined): number {
+export function specialValueMult(special: Record<string, SpecialState> | undefined, day: number): number {
   if (!UNDERCURRENT.enabled || !special) return 1;
   let level = 0;
-  for (const [k, x] of Object.entries(special)) if (specialKindOf(k) === "finance") level = Math.max(level, x.mode ?? 0);
+  for (const [k, x] of Object.entries(special)) if (specialKindOf(k) === "finance") level = day > (x.start ?? 0) ? Math.max(level, x.mode ?? 0) : level;
   return 1 + level * 0.08;
 }
 

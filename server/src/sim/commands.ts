@@ -382,7 +382,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
     case "setPolitics": {
       if (!UNDERCURRENT.enabled) return err("尚未開放");
       if (!s.group) return err("要先設立集團");
-      const def = POLITICS[cmd.level];
+      const def = Number.isInteger(cmd.level) ? POLITICS[cmd.level] : undefined;
       if (!def) return err("指令格式不正確");
       if (cmd.level === 0) {
         delete s.politics;
@@ -399,7 +399,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
     case "setHqLegal": {
       if (!UNDERCURRENT.enabled) return err("尚未開放");
       if (!s.group) return err("要先設立集團");
-      if (!HQ_LEGAL[cmd.level]) return err("指令格式不正確");
+      if (![0, 1, 2].includes(cmd.level)) return err("指令格式不正確");
       s.hqLegal = cmd.level;
       break;
     }

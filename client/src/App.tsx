@@ -1,15 +1,33 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
+import type { ComponentType } from "preact";
 import { ConfirmHost } from "./components/ConfirmHost";
 import { Toasts } from "./components/ui";
 import { UpdateBanner } from "./components/UpdateBanner";
-import { Console } from "./admin/Console";
 import { Auth } from "./screens/Auth";
 import { Lobby } from "./screens/Lobby";
 import { StageGame } from "./stage/StageGame";
-import { StageDemo } from "./stage/StageScreen";
-import { FacilityDemo } from "./stage/FacilityDemo";
 import { GroupHome, VenturePage } from "./screens/GroupHome";
 import { authReady, bootstrap, groupPage, mallId, state, user } from "./store";
+
+// 管理室與開發用範例只有少數人會開，進到那個畫面才下載
+const loadConsole = () => import("./admin/Console").then((m) => m.Console);
+const loadStageDemo = () => import("./stage/StageScreen").then((m) => m.StageDemo);
+const loadFacilityDemo = () => import("./stage/FacilityDemo").then((m) => m.FacilityDemo);
+
+function Lazy({ load }: { load: () => Promise<ComponentType> }) {
+  const [C, setC] = useState<ComponentType | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let dead = false;
+    load().then(
+      (c) => !dead && setC(() => c),
+      () => !dead && setFailed(true),
+    );
+    return () => void (dead = true);
+  }, [load]);
+  if (C) return <C />;
+  return <p class="empty" style={{ paddingTop: "40vh" }}>{failed ? "載入失敗，請重新整理頁面" : "載入中…"}</p>;
+}
 
 /**
  * 入口。
@@ -18,8 +36,8 @@ import { authReady, bootstrap, groupPage, mallId, state, user } from "./store";
  * - 其餘：登入 → 選商場 → 畫面版（預設首頁）
  */
 export function App() {
-  if (typeof location !== "undefined" && location.hash === "#stage-demo") return <StageDemo />;
-  if (typeof location !== "undefined" && location.hash.startsWith("#facility-demo")) return <FacilityDemo />;
+  if (typeof location !== "undefined" && location.hash === "#stage-demo") return <Lazy load={loadStageDemo} />;
+  if (typeof location !== "undefined" && location.hash.startsWith("#facility-demo")) return <Lazy load={loadFacilityDemo} />;
   return <MainApp />;
 }
 
@@ -31,7 +49,7 @@ function MainApp() {
   let body;
   if (!authReady.value) body = <p class="empty" style={{ paddingTop: "40vh" }}>載入中…</p>;
   else if (!user.value) body = <Auth />;
-  else if (mallId.value === null && user.value.role === "overseer") body = <Console />;
+  else if (mallId.value === null && user.value.role === "overseer") body = <Lazy load={loadConsole} />;
   else if (mallId.value === null) body = <Lobby />;
   else if (state.value?.group && (groupPage.value === "home" || (state.value.hq && groupPage.value === "mall"))) body = <GroupHome />;
   else if (state.value?.group && groupPage.value !== "mall") body = <VenturePage vkey={groupPage.value} />;

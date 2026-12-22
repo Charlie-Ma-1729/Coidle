@@ -955,7 +955,8 @@ export class MallService {
 
   /** 給玩家的狀態：附上「這一刻」的伺服器 tick，畫面才能算出商場與伺服器差多少（測試商場不受夾限，不附） */
   private pub(mallId: number, s: MallState): PublicMallState {
-    return toPublic(s, this.serverFor(mallId) ? this.serverTick() : undefined);
+    const pub = toPublic(s, this.serverFor(mallId) ? this.serverTick() : undefined);
+    return UNDERCURRENT.enabled && !s.group && this.holding.controllingGroupOfMall(mallId) !== null ? { ...pub, inGroup: true } : pub;
   }
 
   /** 這座商場套用的伺服器時鐘；測試商場也一樣受夾限（只是不進名錄／賽季／聯名／貿易／搶客，也不記平衡數據），
@@ -2048,10 +2049,10 @@ export class MallService {
    */
   private valueOf(mallId: number, s?: MallState): number {
     const gid = this.repo.groupOfHq(mallId);
-    if (gid !== null) return Math.round(this.holding.valueOf(gid) * this.scandalOf(mallId, s) * specialValueMult((s ?? this.load(mallId)).special)); // 集團股份的價值＝旗下商場持股＋事業（本部）＋集團庫
+    if (gid !== null) return Math.round(this.holding.valueOf(gid) * this.scandalOf(mallId, s) * this.cookedOf(mallId, s)); // 集團股份的價值＝旗下商場持股＋事業（本部）＋集團庫
     try {
       const st = s ?? this.load(mallId);
-      return Math.round(clampToAnchor(mallBookValue(st), st.valuationAnchor) * marketConfidence(this.market.marketTrend()) * scandalMult(st.scandal, dayOfTick(st.tick)) * specialValueMult(st.special));
+      return Math.round(clampToAnchor(mallBookValue(st), st.valuationAnchor) * marketConfidence(this.market.marketTrend()) * scandalMult(st.scandal, dayOfTick(st.tick)) * specialValueMult(st.special, dayOfTick(st.tick)));
     } catch {
       return 0;
     }
@@ -2064,6 +2065,11 @@ export class MallService {
     } catch {
       return 1;
     }
+  }
+
+  private cookedOf(mallId: number, s?: MallState): number {
+    const st = s ?? this.load(mallId);
+    return specialValueMult(st.special, dayOfTick(st.tick));
   }
 
   /** 這座商場是不是某個集團的一部分 */

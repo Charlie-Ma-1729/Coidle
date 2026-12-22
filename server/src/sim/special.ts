@@ -57,6 +57,7 @@ export function specialAct(s: MallState, vkey: string, action: string, arg: numb
   switch (action) {
     case "mode":
       x.mode = arg;
+      if (kind === "finance") x.start = day;
       break;
     case "wash":
       x.inside = !x.inside;
@@ -106,10 +107,10 @@ export function specialAct(s: MallState, vkey: string, action: string, arg: numb
     }
     case "polish":
       specialMoney(s, v, base * 8);
-      Object.assign(x, { start: day, end: day + 60 });
+      Object.assign(x, { start: day, end: day + 60, stake: base * 8 });
       break;
     case "recall":
-      if (!need(base * 6)) return broke;
+      if (!need((x.stake ?? 0) * 1.2)) return broke;
       delete x.end;
       break;
     case "sellSecret":

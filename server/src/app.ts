@@ -57,7 +57,7 @@ export function buildApp(opts: BuildOptions = {}) {
   // 只信任本機的 nginx：trustProxy: true 會採信用戶端自己填的 X-Forwarded-For，登入失敗次數限制就能繞過
 
   app.register(cookie);
-  app.register(websocket);
+  app.register(websocket, { options: { maxPayload: 4 * 1024 } }); // 用戶端只會送很短的訊息
 
   app.setErrorHandler((err, _req, reply) => {
     if (err instanceof ServiceError) return reply.status(err.status).send({ error: err.message });

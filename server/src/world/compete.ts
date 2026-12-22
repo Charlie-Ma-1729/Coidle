@@ -29,7 +29,6 @@ import {
   WEEKLY_P,
   INTEL_DEPTS,
   PR_DEPTS,
-  FAKE_TRACE_BONUS,
   type SmearTopic,
   TROLL_MIN_LEVEL,
   trollCost,
@@ -227,6 +226,13 @@ export class CompeteService {
     return { cost, target: target.name };
   }
 
+  /** 這座商場當下可以被做文章的狀況（NPC 商場沒有內部狀況，一律沒有） */
+  smearIssues(targetKey: string): SmearTopic[] {
+    const id = keyToId(targetKey);
+    if (!UNDERCURRENT.enabled || id === null) return [];
+    return SMEAR_TOPICS.filter((x) => this.host.smearTrue?.(id, x.id)).map((x) => x.id);
+  }
+
   /** 做文章（爆料）：拿對方的狀況放大。和搶客共用冷卻、每日次數與對方的保護期。出手者匿名。 */
   smear(mallId: number, targetKey: string, topic: string, userId = 0): { cost: number; target: string } {
     if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
@@ -240,21 +246,22 @@ export class CompeteService {
     if (target.level < SMEAR_MIN_LEVEL) throw new ServiceError(400, "對方規模還太小，沒有媒體會理");
     const why = this.blocker(mallId, target, me.level);
     if (why) throw new ServiceError(400, why);
+    // 沒有這個狀況就做不了文章（不收費、不佔冷卻）
+    if (!this.smearIssues(targetKey).includes(def.id)) throw new ServiceError(400, `對方現在沒有「${def.name}」的狀況，沒有料可寫`);
     const cost = smearCost(me.level);
     if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
 
     const t = this.now();
     this.repo.addAttack(t, mallId, targetKey, SMEAR_PERSONA);
     const targetId = keyToId(targetKey);
-    const real = targetId !== null && (this.host.smearTrue?.(targetId, def.id) ?? false);
-    const weekly = real && this.rnd() < WEEKLY_P;
-    const traceP = INTEL_DEPTS[targetId !== null ? (this.host.intelLevel?.(targetId) ?? 0) : 0]!.traceP + (real ? 0 : FAKE_TRACE_BONUS);
+    const weekly = this.rnd() < WEEKLY_P;
+    const traceP = INTEL_DEPTS[targetId !== null ? (this.host.intelLevel?.(targetId) ?? 0) : 0]!.traceP;
     const traced = targetId !== null && this.rnd() < traceP;
     this.repo.addIncident({ ts: t, kind: "smear", attacker: mallId, userId, targetKey, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
     if (targetId !== null) {
       const c = competeCoef(this.repo, `m:${mallId}`, targetKey);
       const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage * (this.host.ties?.(targetId).guild ? GUILD_DAMAGE_MULT : 1);
-      this.repo.addMail(targetId, "smear_hit", { topic: def.id, real, weekly, damage, c }, t, t, this.repo.serverTick(t));
+      this.repo.addMail(targetId, "smear_hit", { topic: def.id, weekly, damage, c }, t, t, this.repo.serverTick(t));
       this.host.deliver(targetId);
     }
     return { cost, target: target.name };
@@ -329,7 +336,7 @@ export class CompeteService {
     this.repo.addIncident({ ts: t, kind: "mole", attacker: mallId, userId, targetKey, cost, caught: !ok, solveAt: ok ? 0 : t });
     if (!ok) return { cost, target: target.name, report: null };
     const report: MoleReport = {
-      topics: targetId === null ? [] : SMEAR_TOPICS.filter((x) => this.host.smearTrue?.(targetId, x.id)).map((x) => x.id),
+      topics: this.smearIssues(targetKey),
       guard: targetId === null ? 0 : (this.host.guardLevel?.(targetId) ?? 0),
       pr: targetId === null ? 0 : (this.host.prLevel?.(targetId) ?? 0),
       intel: targetId === null ? 0 : (this.host.intelLevel?.(targetId) ?? 0),

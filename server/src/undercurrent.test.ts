@@ -112,13 +112,19 @@ describe("做文章", () => {
     expect(JSON.stringify(after.world.notices)).not.toContain("商場0");
   });
 
-  it("捏造的爆料在情報查不到時仍可能露餡", async () => {
-    const { a, malls, rnd } = await setup();
-    rnd.v = 0.1;
-    a.service.compete.smear(malls[0]!, `m:${malls[1]}`, "equipment");
-    clock.t += POLICE_MS + 1000;
-    a.service.compete.tickIncidents();
-    expect(JSON.stringify(a.service.sync(malls[1]!).world.notices)).toContain("商場0");
+  it("名錄上只有真的出狀況的真人商場會標可爆的料（NPC 代號不會查到別人身上）", async () => {
+    const { a } = await setup();
+    const res = await a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "viewer1", password: "local-test-pass-1", displayName: "v" } });
+    const view = (await a.app.inject({ method: "GET", url: "/api/world", headers: { cookie: `coidle_sid=${res.cookies[0]!.value}` } })).json() as { entries: { key: string; issues?: string[] }[] };
+    for (const e of view.entries.filter((x) => a.service.world.resolve(x.key).startsWith("n:"))) expect(e.issues).toBeUndefined();
+  });
+
+  it("對方沒出這個狀況就做不了文章，也不收錢", async () => {
+    const { a, malls } = await setup();
+    const funds = a.service.sync(malls[0]!).funds;
+    expect(a.service.compete.smearIssues(`m:${malls[1]}`)).not.toContain("equipment");
+    expect(() => a.service.compete.smear(malls[0]!, `m:${malls[1]}`, "equipment")).toThrow("沒有料可寫");
+    expect(a.service.sync(malls[0]!).funds).toBe(funds);
   });
 });
 
@@ -239,12 +245,22 @@ describe("事業招式", () => {
     expect(cash(s, "estate")).toBe(10_000_000 - 300_000);
     expect(cash(s, "pharma")).toBe(10_000_000 + 800_000);
     expect(applyCommand(s, { type: "ventureSpecial", vkey: "ads", action: "job", arg: 0 }).ok).toBe(false);
-    expect(specialValueMult(s.special)).toBeCloseTo(1.16);
+    expect(specialValueMult(s.special, dayOfTick(s.tick))).toBe(1); // 剛打開還撐不了股價
+    expect(specialValueMult(s.special, dayOfTick(s.tick) + 1)).toBeCloseTo(1.16);
     const day = dayOfTick(s.tick);
     for (let d = day + 1; d <= day + 70; d++) specialDaily(s, d);
     expect(s.special!.estate!.end).toBeUndefined();
     expect(s.special!.rail!.end).toBeUndefined();
     expect(s.special!.pharma!.end).toBeUndefined();
+  });
+
+  it("修數據再立刻更正一定是虧的；亂填的等級不會把資金弄壞", async () => {
+    let s = await base();
+    const before = cash(s, "pharma");
+    s = act(act(s, "pharma", "polish"), "pharma", "recall");
+    expect(cash(s, "pharma")).toBeLessThan(before);
+    s.group = { name: "g", foundedTick: 0 } as MallState["group"];
+    for (const type of ["setPolitics", "setHqLegal"] as const) expect(applyCommand(s, { type, level: "length" as unknown as number }).ok).toBe(false);
   });
 
   it("醜聞可以靠藝人事業壓下來；沒有醜聞就不能按", async () => {

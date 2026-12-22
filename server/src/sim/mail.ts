@@ -1,4 +1,4 @@
-import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, SMEAR_FAKE, WEEKLY_MULT, TROLL_PRAISE, TROLL_HIT, TROLL_EXPOSED_REP } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_HIT, TROLL_EXPOSED_REP } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
@@ -117,9 +117,8 @@ export function applyMail(s: MallState, mail: Mail): void {
     case "smear_hit": {
       const def = SMEAR_TOPICS.find((x) => x.id === p.topic);
       if (!def) break;
-      const real = p.real === true;
-      const weekly = real && p.weekly === true;
-      const d = real ? SMEAR_HIT : SMEAR_FAKE;
+      const weekly = p.weekly === true;
+      const d = SMEAR_HIT;
       const k = num(p.c, 0, 1) * Math.min(1, Math.max(0.3, num(p.damage, 0, 1))) * (weekly ? WEEKLY_MULT : 1);
       const rng = createRng(hash32(s.seed ^ 0x2b1f, s.tick));
       applyEffects(
@@ -131,7 +130,7 @@ export function applyMail(s: MallState, mail: Mail): void {
         rng,
       );
       s.smear = { from: s.tick, until: s.tick + d.ticks, weekly };
-      notice(s, weekly ? `📰 週刊跟進報導「${def.headline}」，事情鬧大了。` : real ? `📣 網路上有人爆料「${def.headline}」，不少人信了。` : `📣 有人散布「${def.headline}」的說法，多數人不太相信。`);
+      notice(s, weekly ? `📰 週刊跟進報導「${def.headline}」，事情鬧大了。` : `📣 網路上有人爆料「${def.headline}」，不少人信了。`);
       break;
     }
     // 水軍：灌自己好評，或被人灌負評

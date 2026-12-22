@@ -244,6 +244,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const username = str(b.username, "帳號", 1, 40);
     const password = typeof b.password === "string" ? b.password : "";
     const key = `${req.ip}|${username.toLowerCase()}`;
+    if (failures.size > 5000) for (const [k, v] of failures) if (v.resetAt <= now()) failures.delete(k);
     const f = failures.get(key);
     if (f && f.resetAt > now() && f.n >= 8) throw new ServiceError(429, "嘗試次數過多，請稍後再試");
     const user = repo.userByName(username);
@@ -797,7 +798,12 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   // ── 跨商場世界：全服公開的商場名錄（真人商場＋NPC 商場）、排行榜與賽季。只有公開欄位。
   app.get("/api/world", async (req) => {
     requireUser(req, repo, now());
-    return { ...service.world.view(), events: service.nearby.publicActive() };
+    const view = service.world.view();
+    const entries = view.entries.map((e) => {
+      const issues = service.compete.smearIssues(service.world.resolve(e.key));
+      return issues.length ? { ...e, issues } : e;
+    });
+    return { ...view, entries, events: service.nearby.publicActive() };
   });
 
   /** 跨商場操作也要遵守集團內授權（permGate 只管遊戲指令）。沒被授權的成員維持現狀。見 docs/delegation.md */

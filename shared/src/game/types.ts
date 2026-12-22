@@ -476,6 +476,8 @@ export interface WeatherSummary {
 export type PublicMallState = Omit<MallState, "seed" | "cooldowns" | "grievances" | "flows"> & {
   /** 送出這份狀態那一刻的伺服器基準 tick（測試商場不受夾限，沒有）。畫面用它算出商場和伺服器差多少 */
   serverTick?: number;
+  /** 控股集團旗下的商場（本身沒有 group 欄位） */
+  inGroup?: boolean;
 };
 
 // ───────── 客人互動層 ─────────

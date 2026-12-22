@@ -225,8 +225,12 @@ function RowdyButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shiel
 function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shielded: boolean; onDone: () => void }) {
   const s = state.value!;
   const [busy, setBusy] = useState(false);
-  const [topic, setTopic] = useState<string>(entry.stockouts > 0 ? "stockout" : "dirty");
+  const [picked, setTopic] = useState<string>("");
   if (!UNDERCURRENT.enabled || s.level < SMEAR_MIN_LEVEL || entry.level < SMEAR_MIN_LEVEL) return null;
+  // 只列對方現在真的有的狀況；沒有就做不了文章
+  const issues = SMEAR_TOPICS.filter((t) => entry.issues?.includes(t.id));
+  if (issues.length === 0) return <span class="small dim">📣 對方目前沒出什麼狀況，沒有文章可做。</span>;
+  const topic = issues.some((t) => t.id === picked) ? picked : issues[0]!.id;
   const go = async () => {
     const id = mallId.value;
     if (id === null || busy) return;
@@ -245,7 +249,7 @@ function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shiel
     <div class="stack">
       <div class="row">
         <select aria-label="爆料內容" value={topic} onChange={(e) => setTopic((e.target as HTMLSelectElement).value)}>
-          {SMEAR_TOPICS.map((t) => (
+          {issues.map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
             </option>
@@ -255,7 +259,7 @@ function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shiel
           📣 做文章 {moneyShort(smearCost(s.level))}
         </Btn>
       </div>
-      <span class="small dim">料是真的才傷得到人；捏造的沒什麼人信，還容易被查出是你放的。</span>
+      <span class="small dim">趁對方出狀況時把事情鬧大。</span>
     </div>
   );
 }
@@ -324,7 +328,7 @@ function ProbeRow({ entry, onDone }: { entry: DirectoryEntry; onDone: () => void
         🧾 查帳 {moneyShort(probeCost(s.level))}
       </Btn>
       {tier !== null && <span class="small">{tier > 0 ? `帳很可疑，像是「${EVASION[tier]!.name}」` : "沒查到東西"}</span>}
-      {s.group && (
+      {(s.group || s.inGroup) && (
         <Btn small kind="danger" disabled={busy} onClick={() => void call(async (id) => { const r = await api.expose(id, entry.key); toast(r.real ? "料是真的，見報了" : "查無實據，反被求償", r.real ? "ok" : "error"); })}>
           📰 爆集團黑料 {moneyShort(EXPOSE_GROUP_COST)}
         </Btn>

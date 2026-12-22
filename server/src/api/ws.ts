@@ -54,6 +54,7 @@ export function registerWs(app: FastifyInstance, deps: Deps): void {
     }
 
     // 連上線先給一份最新狀態（同時算「有在照顧」）；用戶端之後也可送 {"type":"sync"} 重新取得
+    let lastSync = 0;
     const sendSnapshot = () => {
       socket.send(JSON.stringify({ type: "state", mallId, state: service.getState(mallId, !spectate) }));
       socket.send(JSON.stringify({ type: "members", mallId, members: service.members(mallId) }));
@@ -62,7 +63,11 @@ export function registerWs(app: FastifyInstance, deps: Deps): void {
     socket.on("message", (raw: unknown) => {
       try {
         const msg = JSON.parse(String(raw)) as { type?: string };
-        if (msg.type === "sync") sendSnapshot();
+        // 重送整份狀態很貴：一秒最多一次
+        if (msg.type === "sync" && Date.now() - lastSync >= 1000) {
+          lastSync = Date.now();
+          sendSnapshot();
+        }
       } catch {
         // 忽略無法解析的訊息
       }
@@ -72,6 +77,9 @@ export function registerWs(app: FastifyInstance, deps: Deps): void {
     socket.on("pong", () => (alive = true));
     const heartbeat = setInterval(() => {
       if (!alive) return socket.terminate();
+      // 連線期間被移出商場、登出或改密碼的人，不能繼續收資料
+      const still = userFromRequest(req, repo, now());
+      if (!still || (spectate ? still.role !== "overseer" : !repo.member(mallId, still.id))) return socket.close(4403, "forbidden");
       alive = false;
       socket.ping();
       if (!spectate) service.memberBeat(mallId, user.id);

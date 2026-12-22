@@ -21,7 +21,7 @@ export function GroupShadowCard({ s }: { s: PublicMallState }) {
           </Btn>
         ))}
       </div>
-      <p class="small">集團法務本部：出事時罰款較少、醜聞較快退燒。</p>
+      <p class="small">集團法務本部：本部與事業出事時罰款較少、醜聞較快退燒。</p>
       <div class="seg">
         {HQ_LEGAL.map((l, i) => (
           <Btn key={l.name} small kind={(s.hqLegal ?? 0) === i ? "primary" : undefined} onClick={() => run({ type: "setHqLegal", level: i })}>

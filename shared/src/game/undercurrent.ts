@@ -43,7 +43,7 @@ export const SMEAR_TOPICS: readonly { id: SmearTopic; name: string; headline: st
   { id: "service", name: "風評很差", headline: "附近居民的評價越來越差" },
   { id: "equipment", name: "設備老舊", headline: "設備老舊、令人不安" },
 ];
-/** 爆料是不是真的：看對方商場當下的狀況 */
+/** 對方商場當下有沒有這個狀況（有狀況才做得了文章） */
 export function smearTrue(s: { cleanliness: number; equipment: number; localRep: number; shops: { mode?: string; stock: number; tenant?: unknown }[] }, topic: SmearTopic): boolean {
   if (topic === "dirty") return s.cleanliness < 65;
   if (topic === "equipment") return s.equipment < 50;
@@ -51,10 +51,9 @@ export function smearTrue(s: { cleanliness: number; equipment: number; localRep:
   return s.shops.some((x) => x.mode === "direct" && !x.tenant && x.stock <= 0);
 }
 
-/** 有憑有據的爆料傷得重；捏造的幾乎沒用，出手者反而容易露餡 */
+/** 抓到狀況爆料的殺傷力 */
 export const SMEAR_HIT = { trafficMult: 0.95, ticks: 288, rep: -4 };
-export const SMEAR_FAKE = { trafficMult: 0.99, ticks: 144, rep: -1 };
-/** 週刊跟進：只會跟進真的料 */
+/** 週刊跟進 */
 export const WEEKLY_P = 0.2;
 export const WEEKLY_MULT = 1.5;
 
@@ -72,7 +71,6 @@ export const INTEL_DEPTS: readonly { name: string; wage: number; traceP: number 
   { name: "情報窗口", wage: 25_000, traceP: 0.2 },
   { name: "情報室", wage: 70_000, traceP: 0.4 },
 ];
-export const FAKE_TRACE_BONUS = 0.3;
 export const prOf = (s: { pr?: number }): PrLevel => (s.pr === 1 || s.pr === 2 || s.pr === 3 ? s.pr : 0);
 export const intelOf = (s: { intel?: number }): IntelLevel => (s.intel === 1 || s.intel === 2 ? s.intel : 0);
 /** 暗潮各部門的每日薪水 */
