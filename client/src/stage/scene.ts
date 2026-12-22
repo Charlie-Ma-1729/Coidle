@@ -1048,11 +1048,11 @@ export class StageScene {
     if (sec.reviews) {
       for (let i = 0; i < 4; i++) {
         const rise = (t * 0.45 + i * 0.25) % 1;
-        const x = 22 + i * 17;
+        const x = 26 + i * 23;
         const y = laneY - 18 - rise * 46;
-        const a = 1 - rise;
-        g.roundRect(x - 9, y - 7, 18, 13, 3).fill({ color: sec.reviews.good ? 0xfff2b8 : 0xffd0d0, alpha: a });
-        g.star(x, y - 0.5, 5, 4.5, 2).fill({ color: sec.reviews.good ? 0xe0a000 : 0x9a3a3a, alpha: a });
+        const a = Math.min(1, (1 - rise) * 1.8);
+        g.roundRect(x - 12, y - 9, 24, 17, 4).fill({ color: sec.reviews.good ? 0xfff2b8 : 0xffd0d0, alpha: a });
+        g.star(x, y - 0.5, 5, 6.5, 3).fill({ color: sec.reviews.good ? 0xe0a000 : 0x9a3a3a, alpha: a });
       }
     }
     if (sec.guard > 0 || rowdy?.caught) {
