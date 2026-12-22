@@ -854,6 +854,7 @@ function hqRollover(s: MallState, time: TimeInfo): void {
   s.funds += s.group?.treasury ?? 0;
   if (s.group) s.group.treasury = 0;
   taxDaily(s, time, closedDay);
+  shadyDaily(s, time.day, closedDay); // 集團本部：事業捷徑
   sweepHqFunds(s);
 }
 

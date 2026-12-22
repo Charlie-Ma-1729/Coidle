@@ -25,6 +25,7 @@ export type Command =
   | { type: "setLegal"; level: 0 | 1 | 2 }
   | { type: "setShady"; what: "evade" | "smuggle" | "acct"; level: 0 | 1 | 2 | 3 }
   | { type: "amendTax" }
+  | { type: "setCut"; vkey: string; on: boolean }
   | { type: "joinTie"; kind: "gang" | "official" | "guild" }
   | { type: "quitTie"; kind: "gang" | "official" | "guild"; confess?: boolean }
   | { type: "setCrew"; kind: "cleaning" | "maintenance"; staff: number }

@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { COMPETE_NEWBIE_MS, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, directPenalty, gangFee, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { applyCommand } from "./sim/commands";
-import { auditMall } from "./sim/shady";
+import { auditMall, cutsDaily } from "./sim/shady";
 import { calm } from "./testutil";
 
 const clock = { t: WORLD_EPOCH_MS + 86_400_000 };
@@ -207,6 +207,24 @@ describe("人脈", () => {
   it("有熟識官員才能請人關照對手", async () => {
     const { a, malls } = await setup([6, 6]);
     expect(() => a.service.compete.sic(malls[0]!, `m:${malls[1]}`)).toThrow();
+  });
+});
+
+describe("事業捷徑", () => {
+  it("每天多賺一份，查獲時停掉", async () => {
+    const { a, malls } = await setup();
+    const s = structuredClone(a.service.sync(malls[0]!));
+    (s as unknown as { ventures: unknown }).ventures = { hotel: { last: { revenue: 100_000 }, cash: 0 } };
+    const r = applyCommand(s, { type: "setCut", vkey: "hotel", on: true });
+    if (!r.ok) throw new Error(r.error);
+    let paid = 0;
+    for (let day = 1; day <= 2000 && r.state.cuts!.hotel; day++) {
+      cutsDaily(r.state, day);
+      paid++;
+    }
+    expect(paid).toBeGreaterThan(1);
+    expect(r.state.cuts!.hotel).toBeUndefined();
+    expect((r.state.ventures as unknown as { hotel: { cash: number } }).hotel.cash).toBe(paid * 15_000);
   });
 });
 

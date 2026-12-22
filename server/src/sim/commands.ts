@@ -5,6 +5,7 @@ import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
   SMUGGLE_MIN_LEVEL,
   TAX_MIN_LEVEL,
   AMEND_RATE,
+  cutDefOf,
   TIES_MIN_LEVEL,
   dayOfTick,
 } from "@coidle/shared";
@@ -363,6 +364,15 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
         s.ties = { ...s.ties, guild: true };
       } else if (cmd.kind === "gang") s.ties = { ...s.ties, gang: s.ties?.gang ?? day, guild: false };
       else s.ties = { ...s.ties, official: true, guild: false };
+      break;
+    }
+
+    case "setCut": {
+      if (!UNDERCURRENT.enabled) return err("尚未開放");
+      if (typeof cmd.vkey !== "string" || !cutDefOf(cmd.vkey) || !Object.hasOwn(s.ventures ?? {}, cmd.vkey)) return err("沒有這個事業");
+      s.cuts = { ...s.cuts };
+      if (cmd.on) s.cuts[cmd.vkey] = true;
+      else delete s.cuts[cmd.vkey];
       break;
     }
 

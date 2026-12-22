@@ -275,6 +275,7 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
     case "setLegal":
       return `${actor} 把法務部調成「${LEGAL_DEPTS[cmd.level]?.name ?? ""}」`;
     case "setShady":
+    case "setCut":
     case "joinTie":
     case "quitTie":
       return null; // 帳務與貨源不寫進隊友動態
@@ -510,7 +511,7 @@ export interface ClockPatch {
  * 所有操作都是同步的（node:sqlite），所以同一座商場不會有交錯的競態。
  */
 /** 集團本部能下的指令：事業、集團庫、標案 */
-const HQ_COMMANDS = new Set<Command["type"]>(["renameGroup", "foundVenture", "renameVenture", "reviewChoice", "withdrawVenture", "groupTransfer", "staffingOps", "ventureOps", "resolveVentureEvent", "ventureAct", "tenderBid", "tenderWithdraw", "resolveStaffingEvent"]);
+const HQ_COMMANDS = new Set<Command["type"]>(["renameGroup", "foundVenture", "renameVenture", "reviewChoice", "withdrawVenture", "groupTransfer", "staffingOps", "ventureOps", "resolveVentureEvent", "ventureAct", "tenderBid", "tenderWithdraw", "resolveStaffingEvent", "setCut"]);
 
 export class MallService {
   private cache = new Map<number, MallState>();

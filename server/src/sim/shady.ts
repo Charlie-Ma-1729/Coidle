@@ -1,4 +1,4 @@
-import { BRIBE_TRAIL_DAYS, BRIBE_TRAIL_P, CATEGORY_BY_ID, EXPOSE_REP, GANG_EXPOSE_P, OFFICIAL_AUDIT_MULT, OFFICIAL_EXPOSE_P, TIE_FEE, directPenalty, gangFee, stationById, ACCT_DEPTS, AUDIT_DAILY_P, AUDIT_PENALTY, AUDIT_REP, EVASION, SEIZURE_DAILY_P, SEIZURE_FINE_DAYS, SEIZURE_REP, SEIZURE_STOCK, TICKS_PER_DAY, UNDERCURRENT, type DayStats, type MallState } from "@coidle/shared";
+import { BRIBE_TRAIL_DAYS, BRIBE_TRAIL_P, CUT_FINE_DAYS, CUT_REP, cutDefOf, CATEGORY_BY_ID, EXPOSE_REP, GANG_EXPOSE_P, OFFICIAL_AUDIT_MULT, OFFICIAL_EXPOSE_P, TIE_FEE, directPenalty, gangFee, stationById, ACCT_DEPTS, AUDIT_DAILY_P, AUDIT_PENALTY, AUDIT_REP, EVASION, SEIZURE_DAILY_P, SEIZURE_FINE_DAYS, SEIZURE_REP, SEIZURE_STOCK, TICKS_PER_DAY, UNDERCURRENT, type DayStats, type MallState } from "@coidle/shared";
 import { applyIndexDelta } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
@@ -27,7 +27,9 @@ export function auditMall(s: MallState): boolean {
 }
 
 export function shadyDaily(s: MallState, day: number, closed: DayStats): void {
-  if (!UNDERCURRENT.enabled || s.hq) return;
+  if (!UNDERCURRENT.enabled) return;
+  cutsDaily(s, day);
+  if (s.hq) return;
   if (s.ties) tiesDaily(s, day);
   if (!s.shady) return;
   const sh = s.shady;
@@ -142,4 +144,26 @@ export function quitTie(s: MallState, kind: "gang" | "official" | "guild", day: 
   s.ties = { ...s.ties, official: false, bribedUntil: 0 };
   say(s, `🙇 主動向檢方說明，繳納 ${yen(fine)}，事情就此了結。`);
   return fine;
+}
+
+/** 事業的捷徑：每天多賺一點，偶爾被查獲（罰款、掉口碑、停掉捷徑） */
+export function cutsDaily(s: MallState, day: number): void {
+  for (const vkey of Object.keys(s.cuts ?? {})) {
+    const def = cutDefOf(vkey);
+    const v = (s.ventures as Record<string, { last?: { revenue?: number }; cash?: number; profit?: number } | undefined> | undefined)?.[vkey];
+    if (!def || !v) {
+      delete s.cuts![vkey];
+      continue;
+    }
+    const revenue = Math.max(0, v.last?.revenue ?? 0);
+    const extra = Math.round(revenue * def.gain);
+    if (v.cash !== undefined) v.cash += extra;
+    else s.funds += extra;
+    if (createRng(hash32(s.seed ^ 0x6b21, day * 131 + vkey.length + vkey.charCodeAt(0))).chance(def.expose)) {
+      pay(s, revenue * CUT_FINE_DAYS);
+      applyIndexDelta(s, "localRep", CUT_REP);
+      delete s.cuts![vkey];
+      say(s, `📰 ${def.news}。罰款、商譽受損，這條捷徑只能收手。`);
+    }
+  }
 }

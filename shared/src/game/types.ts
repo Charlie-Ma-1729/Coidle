@@ -1140,6 +1140,8 @@ export interface MallState {
   shady?: ShadyState;
   /** 官員、幫派、自治會（暗潮湧動） */
   ties?: TiesState;
+  /** 哪些事業正在走捷徑（事業 key → true） */
+  cuts?: Record<string, boolean>;
   /** 水軍正在洗版（畫面用） */
   trolls?: { until: number; good: boolean };
   /** 最近一次被爆料（畫面用）：tick < until 時門口有記者 */
