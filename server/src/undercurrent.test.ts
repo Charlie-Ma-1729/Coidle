@@ -23,7 +23,7 @@ async function setup(levels = [3, 3]) {
   const a = buildApp({ config: { dbPath: ":memory:" }, now: () => clock.t });
   opened.push(a);
   const users: { cookie: string; id: number }[] = [];
-  for (const name of ["alice", "bob"]) {
+  for (const name of ["alice", "bob", "carol"].slice(0, levels.length)) {
     const res = await a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: name, password: "password123", displayName: name } });
     const cookie = `coidle_sid=${res.cookies.find((x) => x.name === "coidle_sid")!.value}`;
     const me = (await a.app.inject({ method: "GET", url: "/api/me", headers: { cookie } })).json();
@@ -280,3 +280,24 @@ describe("集團層", () => {
   });
 });
 
+describe("針對對手的事業招式", () => {
+  async function actor() {
+    const ctx = await setup([6, 6, 6]);
+    (ctx.a.service as unknown as { mutate(id: number, fn: (s: MallState) => void): void }).mutate(ctx.malls[0]!, (s) => {
+      (s as unknown as { ventures: unknown }).ventures = { tech: { last: { revenue: 100_000 }, cash: 1_000_000 }, staffing: { last: { revenue: 100_000 }, cash: 1_000_000 } };
+    });
+    return ctx;
+  }
+
+  it("駭帳拿得到帳務，之後沿用出手冷卻；事業對不上不能用", async () => {
+    const { a, malls } = await actor();
+    expect(() => a.service.specialTarget(malls[0]!, "tech", "spy", `m:${malls[1]}`)).toThrow();
+    expect(a.service.specialTarget(malls[0]!, "tech", "hack", `m:${malls[1]}`).text).toContain("走私");
+    expect(() => a.service.specialTarget(malls[0]!, "tech", "hack", `m:${malls[2]}`)).toThrow("冷卻");
+  });
+
+  it("臥底拿得到部門與往來", async () => {
+    const { a, malls } = await actor();
+    expect(a.service.specialTarget(malls[0]!, "staffing", "spy", `m:${malls[2]}`).text).toContain("保全");
+  });
+});
