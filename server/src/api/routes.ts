@@ -811,7 +811,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     if (/\/world\/(jv|sales|deals|rail-lines|guild)/.test(route)) deny();
     if (route.endsWith("/trade/funds")) {
       if (perm.fin !== "decide") deny();
-    } else if (/\/(compete|rowdy|smear|troll|disclose|mole|probe|tip|sic|expose|scout|joint)$/.test(route)) {
+    } else if (/\/(compete|rowdy|smear|troll|disclose|mole|probe|tip|sic|expose|special|scout|joint)$/.test(route)) {
       if (perm.ops !== "decide") deny(); // 直接花錢、沒有走核決額度的營運操作
     } else if (/\/world\/(alliance|trade)/.test(route)) {
       if (perm.ops === "view" || perm.ops === "none") deny();
@@ -929,6 +929,13 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const b = body(req);
     const r = service.compete.sic(mallId, service.world.resolve(str(b.target, "target", 3, 40)));
     service.logWorld(mallId, user.display_name, `請人「關照」了「${r.target}」`);
+    return r;
+  });
+  app.post("/api/malls/:id/world/special", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const r = service.specialTarget(mallId, str(b.vkey, "vkey", 3, 40), str(b.action, "action", 3, 10), service.world.resolve(str(b.target, "target", 3, 40)));
+    service.logWorld(mallId, user.display_name, `透過事業對「${r.target}」出手`);
     return r;
   });
   app.post("/api/malls/:id/world/expose", async (req) => {

@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { COMPETE_NEWBIE_MS, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, directPenalty, gangFee, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
+import { COMPETE_NEWBIE_MS, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dayOfTick, specialValueMult, specialView, directPenalty, gangFee, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { applyCommand } from "./sim/commands";
-import { auditMall, cutsDaily, groupDaily, scandalize } from "./sim/shady";
+import { auditMall, groupDaily, scandalize } from "./sim/shady";
+import { specialDaily } from "./sim/special";
 import { calm } from "./testutil";
 
 const clock = { t: WORLD_EPOCH_MS + 86_400_000 };
@@ -210,21 +211,48 @@ describe("人脈", () => {
   });
 });
 
-describe("事業捷徑", () => {
-  it("每天多賺一份，查獲時停掉", async () => {
+describe("事業招式", () => {
+  const KINDS = ["finance", "logistics", "ads", "talent", "estate", "tech", "pharma", "food", "hotel", "rail", "energy", "staffing"] as const;
+  async function base() {
     const { a, malls } = await setup();
     const s = structuredClone(a.service.sync(malls[0]!));
-    (s as unknown as { ventures: unknown }).ventures = { hotel: { last: { revenue: 100_000 }, cash: 0 } };
-    const r = applyCommand(s, { type: "setCut", vkey: "hotel", on: true });
-    if (!r.ok) throw new Error(r.error);
-    let paid = 0;
-    for (let day = 1; day <= 2000 && r.state.cuts!.hotel; day++) {
-      cutsDaily(r.state, day);
-      paid++;
+    (s as unknown as { ventures: unknown }).ventures = Object.fromEntries(KINDS.map((k) => [k, { last: { revenue: 100_000 }, cash: 10_000_000 }]));
+    return s;
+  }
+  const cash = (s: MallState, k: string) => (s.ventures as unknown as Record<string, { cash: number }>)[k]!.cash;
+  const act = (s: MallState, vkey: string, action: string, arg = 0) => {
+    const r = applyCommand(s, { type: "ventureSpecial", vkey, action, arg });
+    if (!r.ok) throw new Error(`${vkey} ${action}: ${r.error}`);
+    return r.state;
+  };
+
+  it("十二個事業都有自己的畫面資料", () => {
+    for (const k of KINDS) {
+      const view = specialView(k, {}, { day: 1, base: 100_000, gang: false, scandal: false });
+      expect(view.actions.length + (view.targets?.length ?? 0)).toBeGreaterThan(0);
     }
-    expect(paid).toBeGreaterThan(1);
-    expect(r.state.cuts!.hotel).toBeUndefined();
-    expect((r.state.ventures as unknown as { hotel: { cash: number } }).hotel.cash).toBe(paid * 15_000);
+  });
+
+  it("每一招的錢和狀態照規則走", async () => {
+    let s = await base();
+    for (const [k, a, n] of [["finance", "mode", 2], ["logistics", "mode", 3], ["food", "mode", 2], ["staffing", "mode", 1], ["hotel", "mode", 1], ["tech", "mode", 1], ["energy", "mode", 1], ["estate", "start", 0], ["rail", "buy", 1], ["pharma", "polish", 0], ["ads", "job", 0]] as const) s = act(s, k, a, n);
+    expect(cash(s, "estate")).toBe(10_000_000 - 300_000);
+    expect(cash(s, "pharma")).toBe(10_000_000 + 800_000);
+    expect(applyCommand(s, { type: "ventureSpecial", vkey: "ads", action: "job", arg: 0 }).ok).toBe(false);
+    expect(specialValueMult(s.special)).toBeCloseTo(1.16);
+    const day = dayOfTick(s.tick);
+    for (let d = day + 1; d <= day + 70; d++) specialDaily(s, d);
+    expect(s.special!.estate!.end).toBeUndefined();
+    expect(s.special!.rail!.end).toBeUndefined();
+    expect(s.special!.pharma!.end).toBeUndefined();
+  });
+
+  it("醜聞可以靠藝人事業壓下來；沒有醜聞就不能按", async () => {
+    let s = await base();
+    expect(applyCommand(s, { type: "ventureSpecial", vkey: "talent", action: "suppress" }).ok).toBe(false);
+    s.scandal = dayOfTick(s.tick) + 5;
+    s = act(s, "talent", "suppress");
+    expect(s.special!.talent!.day).toBe(dayOfTick(s.tick));
   });
 });
 

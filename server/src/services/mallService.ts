@@ -1,3 +1,4 @@
+import { specialBase, specialMoney, specialWallet } from "../sim/special";
 import { randomInt } from "node:crypto";
 import {
   CATEGORY_BY_ID,
@@ -96,6 +97,10 @@ import {
   buybackPrice,
   clampToAnchor,
   scandalMult,
+  UNDERCURRENT,
+  specialValueMult,
+  specialDirty,
+  specialKindOf,
   marketConfidence,
   mallBookValue,
   ALL_VENTURE_BY_KIND,
@@ -276,7 +281,7 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
     case "setLegal":
       return `${actor} 把法務部調成「${LEGAL_DEPTS[cmd.level]?.name ?? ""}」`;
     case "setShady":
-    case "setCut":
+    case "ventureSpecial":
     case "setPolitics":
     case "setHqLegal":
     case "tenderPeek":
@@ -515,7 +520,7 @@ export interface ClockPatch {
  * 所有操作都是同步的（node:sqlite），所以同一座商場不會有交錯的競態。
  */
 /** 集團本部能下的指令：事業、集團庫、標案 */
-const HQ_COMMANDS = new Set<Command["type"]>(["renameGroup", "foundVenture", "renameVenture", "reviewChoice", "withdrawVenture", "groupTransfer", "staffingOps", "ventureOps", "resolveVentureEvent", "ventureAct", "tenderBid", "tenderWithdraw", "resolveStaffingEvent", "setCut", "setPolitics", "setHqLegal", "tenderPeek"]);
+const HQ_COMMANDS = new Set<Command["type"]>(["renameGroup", "foundVenture", "renameVenture", "reviewChoice", "withdrawVenture", "groupTransfer", "staffingOps", "ventureOps", "resolveVentureEvent", "ventureAct", "tenderBid", "tenderWithdraw", "resolveStaffingEvent", "ventureSpecial", "setPolitics", "setHqLegal", "tenderPeek"]);
 
 export class MallService {
   private cache = new Map<number, MallState>();
@@ -2043,10 +2048,10 @@ export class MallService {
    */
   private valueOf(mallId: number, s?: MallState): number {
     const gid = this.repo.groupOfHq(mallId);
-    if (gid !== null) return Math.round(this.holding.valueOf(gid) * this.scandalOf(mallId, s)); // 集團股份的價值＝旗下商場持股＋事業（本部）＋集團庫
+    if (gid !== null) return Math.round(this.holding.valueOf(gid) * this.scandalOf(mallId, s) * specialValueMult((s ?? this.load(mallId)).special)); // 集團股份的價值＝旗下商場持股＋事業（本部）＋集團庫
     try {
       const st = s ?? this.load(mallId);
-      return Math.round(clampToAnchor(mallBookValue(st), st.valuationAnchor) * marketConfidence(this.market.marketTrend()) * scandalMult(st.scandal, dayOfTick(st.tick)));
+      return Math.round(clampToAnchor(mallBookValue(st), st.valuationAnchor) * marketConfidence(this.market.marketTrend()) * scandalMult(st.scandal, dayOfTick(st.tick)) * specialValueMult(st.special));
     } catch {
       return 0;
     }
@@ -2066,13 +2071,67 @@ export class MallService {
     return !!this.sync(mallId).group || this.holding.controllingGroupOfMall(mallId) !== null;
   }
 
+  /** 事業招式裡「針對某個對手」的部分：錢從事業出、跟系統往來，只有醜聞會落到對方頭上 */
+  specialTarget(mallId: number, vkey: string, action: string, targetKey: string): { target: string; text: string } {
+    if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
+    const kind = specialKindOf(vkey);
+    const allowed: Record<string, string> = { leak: "talent", secret: "hotel", hack: "tech", spy: "staffing" };
+    if (!kind || allowed[action] !== kind) throw new ServiceError(400, "指令格式不正確");
+    const target = this.world.entries().find((e) => e.key === targetKey);
+    const targetId = targetKey.startsWith("m:") ? Number(targetKey.slice(2)) : null;
+    if (!target || targetId === null) throw new ServiceError(404, "找不到這座商場");
+    if (targetId === mallId) throw new ServiceError(400, "不能對自己出手");
+    this.assertCanInteract(mallId);
+    const why = this.compete.blocker(mallId, target, this.sync(mallId).level);
+    if (why) throw new ServiceError(400, why);
+    if ((action === "leak" || action === "secret") && !this.inGroup(targetId)) throw new ServiceError(400, "對方不是集團企業，沒有媒體想寫");
+
+    let problem = null as string | null;
+    this.mutate(mallId, (s) => {
+      const day = dayOfTick(s.tick);
+      const v = (s.ventures as unknown as Record<string, { cash?: number; last?: { revenue?: number } }> | undefined)?.[vkey];
+      const x = { ...s.special?.[vkey] };
+      if (!v) return void (problem = "沒有這個事業");
+      if (x.day === day) return void (problem = "今天已經出手過了");
+      if (action === "secret") {
+        if (!x.stock) return void (problem = "手上沒有把柄");
+        x.stock -= 1;
+      } else {
+        const cost = specialBase(s, vkey);
+        if (specialWallet(s, v) < cost) return void (problem = "資金不足");
+        specialMoney(s, v, -cost);
+      }
+      x.day = day;
+      s.special = { ...s.special, [vkey]: x };
+    });
+    if (problem) throw new ServiceError(400, problem);
+    this.repo.addAttack(this.now(), mallId, targetKey, "special");
+
+    const t = this.sync(targetId);
+    let text: string;
+    if (action === "hack") {
+      text = `帳務：走私第 ${t.shady?.smuggle ?? 0} 級、逃稅第 ${t.shady?.evade ?? 0} 級，帳外還沒補的稅約 ¥${Math.round(t.shady?.hidden ?? 0).toLocaleString("en-US")}。`;
+    } else if (action === "spy") {
+      const ties = [t.ties?.gang !== undefined ? "道上" : "", t.ties?.official ? "官員" : "", t.ties?.guild ? "自治會" : ""].filter(Boolean).join("、") || "沒有";
+      text = `內部：保全 ${t.guard ?? 0}、公關 ${t.pr ?? 0}、情報 ${t.intel ?? 0}、法務 ${t.legalDept ?? 0} 級，往來：${ties}。`;
+    } else if (this.groupDirt(targetId)) {
+      const at = this.now();
+      this.repo.addMail(targetId, "scandal", { real: true }, at, at, this.repo.serverTick(at));
+      this.sync(targetId);
+      text = "料是真的，已經見報。";
+    } else {
+      text = "查了半天，沒有能寫的東西。";
+    }
+    return { target: target.name, text };
+  }
+
   /** 爆得出料嗎：商場本身或集團本部有見不得人的事 */
   private groupDirt(mallId: number): boolean {
     const gid = this.holding.controllingGroupOfMall(mallId);
     const hq = gid === null ? null : this.repo.hqOfGroup(gid);
     return [mallId, ...(hq !== null && hq !== mallId ? [hq] : [])].some((id) => {
       const x = this.sync(id);
-      return Object.keys(x.cuts ?? {}).length > 0 || x.ties?.gang !== undefined || !!x.ties?.official || x.politics?.level === 2 || (x.shady?.hiddenTier ?? 0) > 0 || (x.shady?.smuggle ?? 0) > 0;
+      return specialDirty(x.special) || x.ties?.gang !== undefined || !!x.ties?.official || x.politics?.level === 2 || (x.shady?.hiddenTier ?? 0) > 0 || (x.shady?.smuggle ?? 0) > 0;
     });
   }
 

@@ -5,7 +5,6 @@ import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
   SMUGGLE_MIN_LEVEL,
   TAX_MIN_LEVEL,
   AMEND_RATE,
-  cutDefOf,
   upcomingElections,
   HQ_LEGAL,
   POLITICS,
@@ -14,6 +13,7 @@ import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
   dayOfTick,
 } from "@coidle/shared";
 import { logFlow } from "./flow";
+import { specialAct } from "./special";
 import { groupCash, groupPay, peekTender, quitTie } from "./shady";
 import {
   CATEGORY_BY_ID,
@@ -371,12 +371,11 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       break;
     }
 
-    case "setCut": {
+    case "ventureSpecial": {
       if (!UNDERCURRENT.enabled) return err("尚未開放");
-      if (typeof cmd.vkey !== "string" || !cutDefOf(cmd.vkey) || !Object.hasOwn(s.ventures ?? {}, cmd.vkey)) return err("沒有這個事業");
-      s.cuts = { ...s.cuts };
-      if (cmd.on) s.cuts[cmd.vkey] = true;
-      else delete s.cuts[cmd.vkey];
+      if (typeof cmd.vkey !== "string" || typeof cmd.action !== "string") return err("指令格式不正確");
+      const e = specialAct(s, cmd.vkey, cmd.action, typeof cmd.arg === "number" ? cmd.arg : 0, dayOfTick(s.tick));
+      if (e) return err(e);
       break;
     }
 

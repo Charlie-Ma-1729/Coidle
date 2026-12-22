@@ -28,7 +28,7 @@ export type Command =
   | { type: "setPolitics"; level: number }
   | { type: "setHqLegal"; level: number }
   | { type: "tenderPeek"; kind: string; tenderId: string }
-  | { type: "setCut"; vkey: string; on: boolean }
+  | { type: "ventureSpecial"; vkey: string; action: string; arg?: number }
   | { type: "joinTie"; kind: "gang" | "official" | "guild" }
   | { type: "quitTie"; kind: "gang" | "official" | "guild"; confess?: boolean }
   | { type: "setCrew"; kind: "cleaning" | "maintenance"; staff: number }

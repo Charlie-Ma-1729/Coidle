@@ -40,7 +40,7 @@ import { errMsg, groupPage, leaveMall, mallId, mallInfo, refreshMe, run, state, 
 import { Staffing } from "./Group";
 import { GroupTownView } from "./GroupTownView";
 import { VenturePanel } from "./VenturePanel";
-import { CutCard } from "../components/CutCard";
+import { SpecialCard } from "../components/SpecialCard";
 import { GroupShadowCard } from "../components/GroupShadowCard";
 import { TenderSummary } from "./TenderCard";
 import { JointTenderCard } from "./JointTenderCard";
@@ -507,7 +507,7 @@ export function VenturePage({ vkey }: { vkey: string }) {
       {back}
       <RenameRow vkey={vkey} name={(v as { name?: string }).name} fallback={spec ? instanceName(spec, vkey, v as GState) : "人力派遣・教育"} cash={(v as { cash?: number }).cash} />
       {spec ? <VenturePanel s={s} spec={spec} v={v as GState} vkey={vkey} /> : <Staffing s={s} v={v as StaffingState} />}
-      <CutCard s={s} vkey={vkey} />
+      <SpecialCard s={s} vkey={vkey} />
       {(v as { cash?: number }).cash !== undefined && <FundsCard s={s} to={vkey} from="treasury" />}
     </div>
   );

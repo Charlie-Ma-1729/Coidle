@@ -34,6 +34,7 @@ import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { leaveMall, run, state } from "../store";
 import { VenturePanel } from "./VenturePanel";
+import { SpecialCard } from "../components/SpecialCard";
 import { BrandEntryCard } from "../components/BrandEntryCard";
 import { StaffingStageView } from "./deep/StaffingStageView";
 
@@ -104,9 +105,21 @@ function Founded({ s }: { s: PublicMallState }) {
       {ALL_VENTURE_DEFS.map((def) => {
         const spec = SPECS[def.kind];
         const keys = instanceKeys(s.ventures, def.kind);
-        if (keys.length > 0 && spec) return keys.map((k) => <VenturePanel key={k} vkey={k} s={s} spec={spec} v={(s.ventures as Record<string, GState>)[k]!} />);
+        if (keys.length > 0 && spec)
+          return keys.map((k) => (
+            <div key={k} class="stack">
+              <VenturePanel vkey={k} s={s} spec={spec} v={(s.ventures as Record<string, GState>)[k]!} />
+              <SpecialCard s={s} vkey={k} />
+            </div>
+          ));
         const v = s.ventures?.[def.kind];
-        if (v) return <Staffing key={def.kind} s={s} v={v as StaffingState} />;
+        if (v)
+          return (
+            <div key={def.kind} class="stack">
+              <Staffing s={s} v={v as StaffingState} />
+              <SpecialCard s={s} vkey={def.kind} />
+            </div>
+          );
         const ok = s.level >= def.minLevel && s.funds >= def.cost;
         return (
           <Card key={def.kind} title={`${def.icon} ${def.name}`}>

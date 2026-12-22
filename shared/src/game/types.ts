@@ -9,6 +9,7 @@ import type { MallSite } from "./site/site";
 import type { PlayerRival } from "./tender";
 import type { GroupState, VenturesState } from "./ventures";
 
+import type { SpecialState } from "./special";
 import type { ShadyState, TiesState } from "./undercurrent";
 
 export type PersonaId = "tourist" | "local" | "commuter" | "family" | "student" | "couple";
@@ -1140,8 +1141,8 @@ export interface MallState {
   shady?: ShadyState;
   /** 官員、幫派、自治會（暗潮湧動） */
   ties?: TiesState;
-  /** 哪些事業正在走捷徑（事業 key → true） */
-  cuts?: Record<string, boolean>;
+  /** 各事業獨有玩法的狀態（事業 key → 狀態） */
+  special?: Record<string, SpecialState>;
   /** 醜聞持續到第幾個遊戲日（股權估值打折） */
   scandal?: number;
   /** 政界經營：等級與效期（下次投票日） */

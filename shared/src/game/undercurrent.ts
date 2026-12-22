@@ -204,36 +204,6 @@ export const SPECIAL_ZONE_PREFS: readonly string[] = ["osaka", "tokyo", "gunma",
 export const directPenalty = (station: { pref: string; type: string; tier: string } | undefined, hasFood: boolean): boolean =>
   !!station && hasFood && station.type === "shop" && (station.tier === "xl" || station.tier === "l") && SPECIAL_ZONE_PREFS.includes(station.pref);
 
-// ───────── 事業的捷徑（各事業獨有招式） ─────────
-export interface CutDef {
-  name: string;
-  desc: string;
-  /** 每天多賺的比例（以該事業當天營收計） */
-  gain: number;
-  /** 每個遊戲日被查獲的機率 */
-  expose: number;
-  /** 查獲時的新聞 */
-  news: string;
-}
-export const CUTS: Record<string, CutDef> = {
-  finance: { name: "做帳", desc: "粉飾財報、幫自家迂迴融資", gain: 0.3, expose: 0.008, news: "財報不實被查出來" },
-  logistics: { name: "夾帶", desc: "貨車裡順便帶些報不得關的東西", gain: 0.22, expose: 0.008, news: "貨車上查到走私品" },
-  ads: { name: "帶風向", desc: "接水軍的案子", gain: 0.2, expose: 0.007, news: "代操風向的帳號群被起底" },
-  talent: { name: "壓新聞", desc: "花錢把旗下藝人的醜聞壓下來", gain: 0.15, expose: 0.006, news: "壓醜聞的內幕上了週刊" },
-  estate: { name: "地上げ", desc: "用手段逼住戶搬走", gain: 0.25, expose: 0.007, news: "逼遷手段遭到告發" },
-  tech: { name: "賣資料", desc: "偷偷把客流資料賣出去", gain: 0.2, expose: 0.006, news: "客流資料外流案曝光" },
-  pharma: { name: "修數據", desc: "把試驗數據修得漂亮一點", gain: 0.25, expose: 0.005, news: "試驗數據造假被揭發" },
-  food: { name: "改標示", desc: "便宜原料掛上產地招牌", gain: 0.2, expose: 0.007, news: "產地偽裝被檢舉" },
-  hotel: { name: "密會包廂", desc: "提供不留紀錄的包廂，收封口費", gain: 0.15, expose: 0.005, news: "密會包廂遭記者直擊" },
-  rail: { name: "搶先買地", desc: "利用還沒公開的沿線計畫", gain: 0.15, expose: 0.005, news: "內部人炒地案爆發" },
-  energy: { name: "補紀錄", desc: "沒做的檢查照樣蓋章", gain: 0.2, expose: 0.005, news: "檢查紀錄造假曝光" },
-  staffing: { name: "假承攬", desc: "名為承攬、實為派遣", gain: 0.2, expose: 0.007, news: "偽裝承攬被勞動局查獲" },
-};
-export const cutDefOf = (vkey: string): CutDef | undefined => CUTS[vkey.split("#")[0]!];
-/** 查獲罰款＝最近一天營收的這個倍數；被查獲後這個事業的捷徑停掉 */
-export const CUT_FINE_DAYS = 20;
-export const CUT_REP = -6;
-
 // ───────── 集團層：醜聞、政界、標案黑幕、集團法務本部 ─────────
 /** 醜聞期間股權估值打折 */
 export const SCANDAL_VALUE_MULT = 0.9;
