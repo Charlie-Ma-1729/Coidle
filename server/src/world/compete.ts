@@ -46,6 +46,8 @@ import {
   GANG_ROWDY_BOOST,
   GANG_TRACE_MULT,
   GUILD_DAMAGE_MULT,
+  EXPOSE_GROUP_COST,
+  EXPOSE_GROUP_FINE,
   SIC_COST,
   TAX_MIN_LEVEL,
   probeCost,
@@ -81,6 +83,8 @@ export interface CompeteHost {
   evadeTier?(mallId: number): number;
   /** 和官員、幫派、自治會的關係 */
   ties?(mallId: number): TiesState;
+  inGroup?(mallId: number): boolean;
+  groupDirt?(mallId: number): boolean;
   /** 爆料內容在這座商場是否屬實 */
   smearTrue?(mallId: number, topic: SmearTopic): boolean;
   /** 保全抓人、警方偵辦用的亂數（測試可換掉） */
@@ -391,6 +395,28 @@ export class CompeteService {
       this.host.deliver(targetId);
     }
     return { target: target.name };
+  }
+
+  /** 爆對手集團的黑料：是真的就壓低對方股權估值，是假的自己賠錢上新聞 */
+  expose(mallId: number, targetKey: string): { target: string; real: boolean } {
+    if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
+    const target = this.world.entries().find((e) => e.key === targetKey);
+    if (!target) throw new ServiceError(404, "找不到這座商場");
+    this.host.assertCanInteract?.(mallId);
+    if (!this.host.inGroup?.(mallId)) throw new ServiceError(400, "要有集團才有媒體願意接你的料");
+    const targetId = keyToId(targetKey);
+    if (targetId === null || !this.host.inGroup(targetId)) throw new ServiceError(400, "對方不是集團企業");
+    const why = this.blocker(mallId, target, this.host.snapshot(mallId).level);
+    if (why) throw new ServiceError(400, why);
+    if (!this.host.spend(mallId, EXPOSE_GROUP_COST)) throw new ServiceError(400, "資金不足");
+    const t = this.now();
+    this.repo.addAttack(t, mallId, targetKey, SMEAR_PERSONA);
+    const real = this.host.groupDirt?.(targetId) ?? false;
+    const victim = real ? targetId : mallId;
+    if (!real) this.host.spend(mallId, EXPOSE_GROUP_FINE);
+    this.repo.addMail(victim, "scandal", { real }, t, t, this.repo.serverTick(t));
+    this.host.deliver(victim);
+    return { target: target.name, real };
   }
 
   /** 排程：警方偵辦有結果的案子 */

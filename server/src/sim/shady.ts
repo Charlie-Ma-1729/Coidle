@@ -1,4 +1,4 @@
-import { BRIBE_TRAIL_DAYS, BRIBE_TRAIL_P, CUT_FINE_DAYS, CUT_REP, cutDefOf, CATEGORY_BY_ID, EXPOSE_REP, GANG_EXPOSE_P, OFFICIAL_AUDIT_MULT, OFFICIAL_EXPOSE_P, TIE_FEE, directPenalty, gangFee, stationById, ACCT_DEPTS, AUDIT_DAILY_P, AUDIT_PENALTY, AUDIT_REP, EVASION, SEIZURE_DAILY_P, SEIZURE_FINE_DAYS, SEIZURE_REP, SEIZURE_STOCK, TICKS_PER_DAY, UNDERCURRENT, type DayStats, type MallState } from "@coidle/shared";
+import { HQ_LEGAL, POLITICS, PEEK_CAUGHT_P, PEEK_COST_RATE, PEEK_FINE_MULT, openBid, specOfKey, tenderById, dayOfTick, BRIBE_TRAIL_DAYS, BRIBE_TRAIL_P, CUT_FINE_DAYS, CUT_REP, cutDefOf, CATEGORY_BY_ID, EXPOSE_REP, GANG_EXPOSE_P, OFFICIAL_AUDIT_MULT, OFFICIAL_EXPOSE_P, TIE_FEE, directPenalty, gangFee, stationById, ACCT_DEPTS, AUDIT_DAILY_P, AUDIT_PENALTY, AUDIT_REP, EVASION, SEIZURE_DAILY_P, SEIZURE_FINE_DAYS, SEIZURE_REP, SEIZURE_STOCK, TICKS_PER_DAY, UNDERCURRENT, type DayStats, type MallState } from "@coidle/shared";
 import { applyIndexDelta } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
@@ -29,6 +29,7 @@ export function auditMall(s: MallState): boolean {
 export function shadyDaily(s: MallState, day: number, closed: DayStats): void {
   if (!UNDERCURRENT.enabled) return;
   cutsDaily(s, day);
+  groupDaily(s, day);
   if (s.hq) return;
   if (s.ties) tiesDaily(s, day);
   if (!s.shady) return;
@@ -87,6 +88,7 @@ export function penalizedDirectly(s: MallState): boolean {
 function officialExposed(s: MallState): void {
   const fine = pay(s, TIE_FEE.official * 60);
   applyIndexDelta(s, "localRep", EXPOSE_REP.official);
+  scandalize(s, dayOfTick(s.tick));
   s.ties = { ...s.ties, official: false, guild: false, bribedUntil: 0 };
   s.shady = { ...s.shady, auditUntil: s.tick + TICKS_PER_DAY };
   say(s, `⚖️ 行賄案立案偵辦，罰款 ${yen(fine)}，商場名聲重挫。`);
@@ -114,6 +116,7 @@ export function tiesDaily(s: MallState, day: number): void {
       say(s, "⚠️ 公安委員會發出勸告：停止與暴力團的往來。再被查到就會公開商場名稱。");
     } else {
       applyIndexDelta(s, "localRep", EXPOSE_REP.gangPublic);
+      scandalize(s, day);
       s.ties = { ...s.ties, gang: undefined, guild: false };
       say(s, "📰 不聽勸告、繼續往來，商場名稱被公開，往來廠商紛紛切割。");
     }
@@ -160,10 +163,67 @@ export function cutsDaily(s: MallState, day: number): void {
     if (v.cash !== undefined) v.cash += extra;
     else s.funds += extra;
     if (createRng(hash32(s.seed ^ 0x6b21, day * 131 + vkey.length + vkey.charCodeAt(0))).chance(def.expose)) {
-      pay(s, revenue * CUT_FINE_DAYS);
+      groupPay(s, revenue * CUT_FINE_DAYS * legalOf(s).fineMult);
+      scandalize(s, day);
       applyIndexDelta(s, "localRep", CUT_REP);
       delete s.cuts![vkey];
       say(s, `📰 ${def.news}。罰款、商譽受損，這條捷徑只能收手。`);
     }
   }
+}
+
+const legalOf = (s: MallState) => HQ_LEGAL[s.hqLegal ?? 0] ?? HQ_LEGAL[0]!;
+
+/** 出醜聞：股權估值打折幾天（有法務本部比較快收場） */
+export function scandalize(s: MallState, day: number): void {
+  s.scandal = Math.max(s.scandal ?? 0, day + legalOf(s).scandalDays);
+}
+
+/** 集團層的花費：本部從集團庫出，商場從自己的資金出。回傳實付 */
+export function groupPay(s: MallState, amount: number): number {
+  if (!s.hq || !s.group) return pay(s, amount);
+  const p = Math.min(Math.max(0, s.group.treasury ?? 0), Math.round(amount));
+  s.group.treasury = (s.group.treasury ?? 0) - p;
+  return p;
+}
+export const groupCash = (s: MallState): number => (s.hq ? (s.group?.treasury ?? 0) : s.funds);
+
+/** 集團法務本部的薪水、政界人脈的效期與東窗事發 */
+export function groupDaily(s: MallState, day: number): void {
+  if (!s.group) return;
+  const wage = legalOf(s).wage;
+  if (wage > 0) groupPay(s, wage);
+  const p = s.politics;
+  if (!p) return;
+  if (p.until <= day) {
+    delete s.politics;
+    say(s, "🗳️ 改選了，之前經營的政界人脈得重新來過。");
+    return;
+  }
+  const def = POLITICS[p.level];
+  if (def && def.expose > 0 && createRng(hash32(s.seed ^ 0x3fa9, day)).chance(def.expose)) {
+    groupPay(s, def.cost * 3 * legalOf(s).fineMult);
+    scandalize(s, day);
+    delete s.politics;
+    say(s, "📰 政治資金的流向被起底，集團上了版面。");
+  }
+}
+
+/** 打探標案底價：知道對手最高分，偶爾被抓 */
+export function peekTender(s: MallState, kind: string, tenderId: string, day: number): string | null {
+  const spec = specOfKey(kind);
+  const tender = tenderById(tenderId);
+  if (!spec || !Object.hasOwn(s.ventures ?? {}, kind) || !tender || tender.kind !== spec.kind || tender.closes < day) return "沒有這份可以投的標案";
+  const cost = Math.round(tender.budget * PEEK_COST_RATE);
+  if (groupCash(s) < cost) return "資金不足";
+  groupPay(s, cost);
+  if (createRng(hash32(s.seed ^ 0x51ee, day * 31 + tender.id.length + tender.closes)).chance(PEEK_CAUGHT_P)) {
+    groupPay(s, cost * PEEK_FINE_MULT * legalOf(s).fineMult);
+    scandalize(s, day);
+    say(s, `🚨 打探「${tender.title}」底價被發現，挨罰又上新聞。`);
+    return null;
+  }
+  const best = openBid(tender, { tenderId: tender.id, price: tender.budget, deposit: 0, quality: 0, credit: 0, at: day, nonce: 0 }).ranking.filter((x) => !x.player)[0];
+  say(s, best ? `🕵️ 「${tender.title}」：最有力的對手是 ${best.name}，評分約 ${best.score}。` : `🕵️ 「${tender.title}」目前沒有像樣的對手。`);
+  return null;
 }

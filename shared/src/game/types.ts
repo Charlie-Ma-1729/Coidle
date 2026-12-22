@@ -1142,6 +1142,12 @@ export interface MallState {
   ties?: TiesState;
   /** 哪些事業正在走捷徑（事業 key → true） */
   cuts?: Record<string, boolean>;
+  /** 醜聞持續到第幾個遊戲日（股權估值打折） */
+  scandal?: number;
+  /** 政界經營：等級與效期（下次投票日） */
+  politics?: { level: number; until: number };
+  /** 集團法務本部 */
+  hqLegal?: number;
   /** 水軍正在洗版（畫面用） */
   trolls?: { until: number; good: boolean };
   /** 最近一次被爆料（畫面用）：tick < until 時門口有記者 */

@@ -231,3 +231,28 @@ export const cutDefOf = (vkey: string): CutDef | undefined => CUTS[vkey.split("#
 /** 查獲罰款＝最近一天營收的這個倍數；被查獲後這個事業的捷徑停掉 */
 export const CUT_FINE_DAYS = 20;
 export const CUT_REP = -6;
+
+// ───────── 集團層：醜聞、政界、標案黑幕、集團法務本部 ─────────
+/** 醜聞期間股權估值打折 */
+export const SCANDAL_VALUE_MULT = 0.9;
+export const scandalMult = (scandalUntil: number | undefined, day: number): number => (UNDERCURRENT.enabled && (scandalUntil ?? 0) > day ? SCANDAL_VALUE_MULT : 1);
+/** 爆對手集團的黑料 */
+export const EXPOSE_GROUP_COST = 3_000_000;
+/** 爆的是假料：賠償金（散布不實消息影響股價） */
+export const EXPOSE_GROUP_FINE = 9_000_000;
+export const POLITICS = [
+  { name: "不沾政治", cost: 0, credit: 0, expose: 0 },
+  { name: "政治獻金", cost: 3_000_000, credit: 4, expose: 0 },
+  { name: "扶植人脈", cost: 8_000_000, credit: 10, expose: 0.003 },
+] as const;
+export const POLITICS_FALLBACK_DAYS = 90;
+export const HQ_LEGAL = [
+  { name: "沒有法務本部", wage: 0, fineMult: 1, scandalDays: 7 },
+  { name: "法務室", wage: 100_000, fineMult: 0.7, scandalDays: 5 },
+  { name: "法務本部", wage: 300_000, fineMult: 0.4, scandalDays: 3 },
+] as const;
+export const politicsCredit = (p: { level: number; until: number } | undefined, day: number): number => (UNDERCURRENT.enabled && p && p.until > day ? (POLITICS[p.level]?.credit ?? 0) : 0);
+export const PEEK_COST_RATE = 0.3;
+export const PEEK_CAUGHT_P = 0.05;
+export const PEEK_FINE_MULT = 5;
+export const TENDER_PEEK_HINT = "投標前可以花錢打探對手的底價（在標案清單裡）。";

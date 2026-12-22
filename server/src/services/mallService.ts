@@ -95,6 +95,7 @@ import {
   RELATED_STAKE_PCT,
   buybackPrice,
   clampToAnchor,
+  scandalMult,
   marketConfidence,
   mallBookValue,
   ALL_VENTURE_BY_KIND,
@@ -276,6 +277,9 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 把法務部調成「${LEGAL_DEPTS[cmd.level]?.name ?? ""}」`;
     case "setShady":
     case "setCut":
+    case "setPolitics":
+    case "setHqLegal":
+    case "tenderPeek":
     case "joinTie":
     case "quitTie":
       return null; // 帳務與貨源不寫進隊友動態
@@ -511,7 +515,7 @@ export interface ClockPatch {
  * 所有操作都是同步的（node:sqlite），所以同一座商場不會有交錯的競態。
  */
 /** 集團本部能下的指令：事業、集團庫、標案 */
-const HQ_COMMANDS = new Set<Command["type"]>(["renameGroup", "foundVenture", "renameVenture", "reviewChoice", "withdrawVenture", "groupTransfer", "staffingOps", "ventureOps", "resolveVentureEvent", "ventureAct", "tenderBid", "tenderWithdraw", "resolveStaffingEvent", "setCut"]);
+const HQ_COMMANDS = new Set<Command["type"]>(["renameGroup", "foundVenture", "renameVenture", "reviewChoice", "withdrawVenture", "groupTransfer", "staffingOps", "ventureOps", "resolveVentureEvent", "ventureAct", "tenderBid", "tenderWithdraw", "resolveStaffingEvent", "setCut", "setPolitics", "setHqLegal", "tenderPeek"]);
 
 export class MallService {
   private cache = new Map<number, MallState>();
@@ -607,6 +611,8 @@ export class MallService {
       legalLevel: (id) => legalOf(this.sync(id)),
       evadeTier: (id) => this.sync(id).shady?.hiddenTier ?? 0,
       ties: (id) => this.sync(id).ties ?? {},
+      inGroup: (id) => this.inGroup(id),
+      groupDirt: (id) => this.groupDirt(id),
     });
     this.nearby = new NearbyEventService(repo, this.world, now, {
       deliver: (id) => {
@@ -2037,13 +2043,37 @@ export class MallService {
    */
   private valueOf(mallId: number, s?: MallState): number {
     const gid = this.repo.groupOfHq(mallId);
-    if (gid !== null) return this.holding.valueOf(gid); // 集團股份的價值＝旗下商場持股＋事業（本部）＋集團庫
+    if (gid !== null) return Math.round(this.holding.valueOf(gid) * this.scandalOf(mallId, s)); // 集團股份的價值＝旗下商場持股＋事業（本部）＋集團庫
     try {
       const st = s ?? this.load(mallId);
-      return Math.round(clampToAnchor(mallBookValue(st), st.valuationAnchor) * marketConfidence(this.market.marketTrend()));
+      return Math.round(clampToAnchor(mallBookValue(st), st.valuationAnchor) * marketConfidence(this.market.marketTrend()) * scandalMult(st.scandal, dayOfTick(st.tick)));
     } catch {
       return 0;
     }
+  }
+
+  private scandalOf(mallId: number, s?: MallState): number {
+    try {
+      const st = s ?? this.load(mallId);
+      return scandalMult(st.scandal, dayOfTick(st.tick));
+    } catch {
+      return 1;
+    }
+  }
+
+  /** 這座商場是不是某個集團的一部分 */
+  private inGroup(mallId: number): boolean {
+    return !!this.sync(mallId).group || this.holding.controllingGroupOfMall(mallId) !== null;
+  }
+
+  /** 爆得出料嗎：商場本身或集團本部有見不得人的事 */
+  private groupDirt(mallId: number): boolean {
+    const gid = this.holding.controllingGroupOfMall(mallId);
+    const hq = gid === null ? null : this.repo.hqOfGroup(gid);
+    return [mallId, ...(hq !== null && hq !== mallId ? [hq] : [])].some((id) => {
+      const x = this.sync(id);
+      return Object.keys(x.cuts ?? {}).length > 0 || x.ties?.gang !== undefined || !!x.ties?.official || x.politics?.level === 2 || (x.shady?.hiddenTier ?? 0) > 0 || (x.shady?.smuggle ?? 0) > 0;
+    });
   }
 
   /** 商場淨資產（不含獲利溢價、不夾浮動帶）：撤資價的上限用它。傳 s 就用那份已同步的狀態 */

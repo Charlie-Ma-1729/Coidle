@@ -1,5 +1,5 @@
 import { useState } from "preact/hooks";
-import {
+import { UNDERCURRENT, PEEK_COST_RATE,
   TICKS_PER_DAY,
   homePrefOf,
   prefKm,
@@ -200,6 +200,11 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
         </p>
       )}
       {err && <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>{err}</p>}
+      {UNDERCURRENT.enabled && (
+        <Btn small onClick={() => run({ type: "tenderPeek", kind: vkey, tenderId: t.id }, "打探完了，看紀錄")}>
+          🕵️ 打探底價 {money(Math.round(t.budget * PEEK_COST_RATE))}
+        </Btn>
+      )}
       <Btn small kind="primary" disabled={!!err} onClick={() => run({ type: "tenderBid", kind: vkey, tenderId: t.id, price, ...(collude ? { collude: true } : {}) }, collude ? "已投標（談合）" : "已投標")}>
         投標
       </Btn>

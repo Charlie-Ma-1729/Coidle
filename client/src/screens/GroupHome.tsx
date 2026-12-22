@@ -41,6 +41,7 @@ import { Staffing } from "./Group";
 import { GroupTownView } from "./GroupTownView";
 import { VenturePanel } from "./VenturePanel";
 import { CutCard } from "../components/CutCard";
+import { GroupShadowCard } from "../components/GroupShadowCard";
 import { TenderSummary } from "./TenderCard";
 import { JointTenderCard } from "./JointTenderCard";
 import { IndustryCard } from "./IndustryCard";
@@ -135,6 +136,7 @@ export function GroupHome() {
       {hq && <OpenMallCard hq={hq} treasury={s.group.treasury ?? 0} />}
       {hq && (hq.wholly?.length ?? 0) > 0 && <SubsidiaryFundsCard hq={hq} treasury={s.group.treasury ?? 0} />}
       {hq?.malls === 0 && <p class="small">目前沒有持股過半的商場：現有事業照常營運，但不能開新事業。</p>}
+      <GroupShadowCard s={s} />
       <TenderSummary s={s} />
       <JointTenderCard s={s} />
       <ElectionCard s={s} />
@@ -173,6 +175,9 @@ function TownCard({ s }: { s: PublicMallState }) {
     treasury: s.group?.treasury ?? 0,
     malls: hq.list ?? [],
     ventures,
+    scandal: (s.scandal ?? 0) > day,
+    politics: s.politics && s.politics.until > day ? s.politics.level : 0,
+    legal: s.hqLegal ?? 0,
   };
   return (
     <Card title="🌆 集團街景">

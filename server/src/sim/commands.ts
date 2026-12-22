@@ -6,11 +6,15 @@ import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
   TAX_MIN_LEVEL,
   AMEND_RATE,
   cutDefOf,
+  upcomingElections,
+  HQ_LEGAL,
+  POLITICS,
+  POLITICS_FALLBACK_DAYS,
   TIES_MIN_LEVEL,
   dayOfTick,
 } from "@coidle/shared";
 import { logFlow } from "./flow";
-import { quitTie } from "./shady";
+import { groupCash, groupPay, peekTender, quitTie } from "./shady";
 import {
   CATEGORY_BY_ID,
   FACILITY_BY_KIND,
@@ -373,6 +377,39 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       s.cuts = { ...s.cuts };
       if (cmd.on) s.cuts[cmd.vkey] = true;
       else delete s.cuts[cmd.vkey];
+      break;
+    }
+
+    case "setPolitics": {
+      if (!UNDERCURRENT.enabled) return err("尚未開放");
+      if (!s.group) return err("要先設立集團");
+      const def = POLITICS[cmd.level];
+      if (!def) return err("指令格式不正確");
+      if (cmd.level === 0) {
+        delete s.politics;
+        break;
+      }
+      const day = dayOfTick(s.tick);
+      if (s.politics && s.politics.until > day && s.politics.level >= cmd.level) return err("這一屆已經打點過了");
+      if (groupCash(s) < def.cost) return err("資金不足");
+      groupPay(s, def.cost);
+      s.politics = { level: cmd.level, until: upcomingElections(day + 1, 12).find((e) => e.kind !== "by")?.vote ?? day + POLITICS_FALLBACK_DAYS };
+      break;
+    }
+
+    case "setHqLegal": {
+      if (!UNDERCURRENT.enabled) return err("尚未開放");
+      if (!s.group) return err("要先設立集團");
+      if (!HQ_LEGAL[cmd.level]) return err("指令格式不正確");
+      s.hqLegal = cmd.level;
+      break;
+    }
+
+    case "tenderPeek": {
+      if (!UNDERCURRENT.enabled) return err("尚未開放");
+      if (typeof cmd.kind !== "string" || typeof cmd.tenderId !== "string") return err("指令格式不正確");
+      const e = peekTender(s, cmd.kind, cmd.tenderId, dayOfTick(s.tick));
+      if (e) return err(e);
       break;
     }
 

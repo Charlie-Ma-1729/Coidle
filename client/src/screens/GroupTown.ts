@@ -103,6 +103,8 @@ export class GroupTown {
     this.lots(g, lay.ventures, day);
     for (let i = 0; i < Math.min(6, lay.moreMalls); i++) g.rect(338 + (i % 3) * 6, BACK_Y - 8 - Math.floor(i / 3) * 6, 4, 4).fill(GOLD);
 
+    this.shadows(g, inp);
+
     // 樹、路燈
     for (const x of [14, 84, 150, 207, 336]) {
       g.rect(x, BACK_Y - 5, 2, 8).fill(0x6a4a30);
@@ -190,6 +192,44 @@ export class GroupTown {
     g.rect(x + w / 2 - 1, top - 18, 1, 12).fill(0xc8ced8);
     const flag = inp.needPref ? 0xff4b4b : GOLD;
     g.rect(x + w / 2, top - 18 + Math.sin(this.t * 4) * 0.8, 10, 6).fill({ color: flag, alpha: inp.needPref ? 0.5 + 0.5 * Math.sin(this.t * 6) : 1 });
+  }
+
+  /** 檯面下的事（暗潮湧動）：法務本部的西裝人、政界的黑頭車與看板、醜聞時圍在總部門口的記者 */
+  private shadows(g: Graphics, inp: TownInput): void {
+    const cx = TOWER.x + TOWER.w / 2;
+    const foot = BACK_Y + 7;
+    const person = (x: number, y: number, body: number) => {
+      g.rect(x - 2, y - 7, 5, 7).fill(body);
+      g.circle(x + 0.5, y - 9, 2.5).fill(0xe8b896);
+    };
+    for (let i = 0; i < (inp.legal ?? 0) * 2; i++) {
+      const x = TOWER.x - 8 - i * 8;
+      person(x, foot, 0x2b2f3d);
+      g.rect(x + 3, foot - 3, 3, 3).fill(0x8a5a2b);
+    }
+    if (inp.politics) {
+      const bx = TOWER.x + TOWER.w + 10;
+      g.rect(bx + 1, BACK_Y - 26, 1, 26).fill(0x8a93a3);
+      g.rect(bx - 6, BACK_Y - 38, 16, 14).fill(0xf6f3d8);
+      g.circle(bx + 2, BACK_Y - 33, 3).fill(0xe8b896);
+      g.rect(bx - 4, BACK_Y - 28, 12, 2).fill(0xd8433a);
+      if (inp.politics >= 2) {
+        const y = BACK_Y + 16;
+        g.roundRect(cx + 16, y - 7, 30, 9, 3).fill(0x0c0c12).stroke({ width: 1, color: 0xc8ced8 });
+        g.roundRect(cx + 23, y - 12, 15, 6, 2).fill(0x16161f);
+        g.circle(cx + 22, y + 2, 2.5).fill(0x000000);
+        g.circle(cx + 40, y + 2, 2.5).fill(0x000000);
+      }
+    }
+    if (inp.scandal) {
+      for (let i = 0; i < 5; i++) {
+        const x = cx - 20 + i * 10 + Math.sin(this.t * 3 + i * 2) * 1.5;
+        const y = foot + 3 + (i % 2) * 3;
+        person(x, y, [0x6b4a32, 0x32506b, 0x55555f][i % 3]!);
+        g.rect(x + 2, y - 8, 4, 3).fill(0x111111);
+        if (Math.sin(this.t * 7 + i * 4) > 0.9) g.circle(x + 4, y - 7, 5).fill({ color: 0xffffff, alpha: 0.85 });
+      }
+    }
   }
 
   private mall(g: Graphics, s: TownSlot, i: number, night: boolean, day: number): void {

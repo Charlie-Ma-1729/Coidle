@@ -5,7 +5,7 @@ import { addLog } from "./state";
 import { applyCmPay } from "./commission";
 import { applyChainSettle } from "./chainStore";
 import { credit } from "./wallet";
-import { auditMall } from "./shady";
+import { scandalize, auditMall } from "./shady";
 
 // 跨商場的信件：伺服器層把「寄給這座商場、已到期」的信交給商場，由這裡轉成這座商場自己的變化。
 // 信件的內容全部經過伺服器驗證與夾限；模擬本身不知道對方是誰、也讀不到對方的狀態。
@@ -154,6 +154,10 @@ export function applyMail(s: MallState, mail: Mail): void {
       break;
     }
     // 有人向國稅局檢舉：帳上真的有問題才查得出東西
+    case "scandal":
+      scandalize(s, dayOfTick(s.tick));
+      notice(s, p.real === true ? "📰 集團的黑料被人爆給媒體，股權估值下跌。" : "⚖️ 爆出去的料查無實據，反被求償、上了新聞。");
+      break;
     case "tax_tip": {
       if (auditMall(s)) notice(s, p.official === true ? "📮 稅務單位突然對本館特別有興趣。" : "📮 有人向國稅局檢舉了本館。");
       break;

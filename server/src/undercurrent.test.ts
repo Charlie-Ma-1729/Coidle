@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { COMPETE_NEWBIE_MS, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, directPenalty, gangFee, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { applyCommand } from "./sim/commands";
-import { auditMall, cutsDaily } from "./sim/shady";
+import { auditMall, cutsDaily, groupDaily, scandalize } from "./sim/shady";
 import { calm } from "./testutil";
 
 const clock = { t: WORLD_EPOCH_MS + 86_400_000 };
@@ -225,6 +225,30 @@ describe("事業捷徑", () => {
     expect(paid).toBeGreaterThan(1);
     expect(r.state.cuts!.hotel).toBeUndefined();
     expect((r.state.ventures as unknown as { hotel: { cash: number } }).hotel.cash).toBe(paid * 15_000);
+  });
+});
+
+describe("集團層", () => {
+  it("政界打點到改選為止；法務本部讓醜聞短一點", async () => {
+    const { a, malls } = await setup();
+    const s = structuredClone(a.service.sync(malls[0]!));
+    s.group = { ...(s.group ?? { name: "測試", foundedTick: 0 }) } as MallState["group"];
+    s.funds = 50_000_000;
+    let r = applyCommand(s, { type: "setPolitics", level: 1 });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.politics!.until).toBeGreaterThan(0);
+    expect(applyCommand(r.state, { type: "setPolitics", level: 1 }).ok).toBe(false);
+    r = applyCommand(r.state, { type: "setHqLegal", level: 2 });
+    if (!r.ok) throw new Error(r.error);
+    scandalize(r.state, 10);
+    expect(r.state.scandal).toBe(13);
+    groupDaily(r.state, r.state.politics!.until);
+    expect(r.state.politics).toBeUndefined();
+  });
+
+  it("沒有集團不能爆別人集團的料", async () => {
+    const { a, malls } = await setup();
+    expect(() => a.service.compete.expose(malls[0]!, `m:${malls[1]}`)).toThrow();
   });
 });
 

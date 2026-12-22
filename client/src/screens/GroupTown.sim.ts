@@ -18,6 +18,10 @@ export interface TownInput {
   treasury: number;
   malls: { id: number; level: number; shops: number }[];
   ventures: { key: string; icon: string; net: number; event: boolean }[];
+  /** 檯面下：醜聞（記者圍總部）、政界人脈（黑頭車／競選看板）、法務本部 */
+  scandal?: boolean;
+  politics?: number;
+  legal?: number;
 }
 
 export interface TownSlot {
