@@ -69,6 +69,21 @@ export function checkText(text: unknown, rule: TextRule): string | null {
   return null;
 }
 
+/**
+ * 玩家店名的底線檢查（沒過就 0 分）。不能用 checkText：那是給 AI 產出內容的嚴格過濾（子字串比對），
+ * 會把「全家福」「大丸子」「Pineapple」、長串假名這類正常店名打成 0 分。
+ * 這裡只擋網址／聯絡方式、不當字眼、敏感地名，以及整個店名就是真實品牌；諧音與玩梗交給 AI 評。
+ */
+export function checkShopName(name: string): string | null {
+  const t = name.trim();
+  if (/https?:\/\/|www\.|@\w+\.\w+|\b\d{2,4}-\d{3,4}-\d{3,4}\b/i.test(t)) return "含有網址或聯絡方式";
+  const lower = t.toLowerCase();
+  for (const w of [...BAD_WORDS, ...SENSITIVE_PLACES]) if (lower.includes(w.toLowerCase())) return `含不當字眼「${w}」`;
+  const bare = lower.replace(/\s+/g, "");
+  for (const w of REAL_BRANDS) if (bare === w.toLowerCase().replace(/\s+/g, "")) return `就是真實品牌「${w}」`;
+  return null;
+}
+
 /** 兩段文字的雙字組重疊程度（0–1，取較短那段為分母）：用來擋掉「換個說法的同一件事」。無關的句子通常 < 0.1，同題材的常在 0.27 以上 */
 export function textSimilarity(a: string, b: string): number {
   const grams = (s: string): Set<string> => {

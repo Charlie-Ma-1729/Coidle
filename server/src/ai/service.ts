@@ -3,7 +3,7 @@ import { CATEGORIES, EVENTS, REGULARS, registerEvents, registerRegulars, type Ev
 import type { Repo } from "../db/repo";
 import type { BrandFlavor, FlavorGroup, FlavorMood, FlavorSource, FlavorTier } from "../sim/flavor";
 import { checkBrand, checkDish, checkEvent, checkNews, checkRegular, checkReview, NEWS_MOODS, REVIEW_TIERS, type Checked } from "./content";
-import { checkText, SIMILAR_LIMIT, textSimilarity } from "./validate";
+import { checkShopName, checkText, SIMILAR_LIMIT, textSimilarity } from "./validate";
 import { chat, extractJson, LlmError, type ChatMessage, type ChatResult } from "./openrouter";
 import { brandPrompt, dishPrompt, eventPrompt, nameScorePrompt, newsPrompt, regularPrompt, reviewPrompt } from "./prompts";
 
@@ -376,8 +376,8 @@ export class ContentService {
         for (const it of Array.isArray(j?.items) ? j.items : []) {
           const job = typeof it.i === "number" ? jobs[it.i] : undefined;
           if (!job || typeof it.score !== "number" || !Number.isFinite(it.score)) continue;
-          // 名字本身不合格（不當字眼；直接用真實品牌由 AI 判 0–2 分，真實地名與山寨諧音可以）一律 0 分；分數與評語都由伺服器夾限、驗證
-          const bad = checkText(job.name, { min: 1, max: 12, allowPlaces: true }); // 店名可以用真實地名（敏感地名、真實企業與品牌仍擋）
+          // 名字本身不合格（不當字眼、整個就是真實品牌）一律 0 分；其餘由 AI 判，分數與評語都由伺服器夾限、驗證
+          const bad = checkShopName(job.name);
           const score = bad ? 0 : Math.round(Math.min(1, Math.max(0, it.score / 10)) * 100) / 100;
           const note = typeof it.note === "string" && !checkText(it.note, { min: 2, max: 24 }) ? it.note.trim() : bad ? "這個名字不適合當招牌" : undefined;
           results.push({ ...job, score, ...(note ? { note } : {}) });
