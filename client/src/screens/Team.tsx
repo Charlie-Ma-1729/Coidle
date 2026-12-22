@@ -4,7 +4,8 @@ import { Btn, Card, Chip, Empty } from "../components/ui";
 import { AccountCard } from "../components/AccountCard";
 import { EquityCard } from "../components/EquityCard";
 import { Delegation } from "../components/Delegation";
-import { activity, errMsg, leaveMall, logout, mallId, mallInfo, refreshMe, toast, user } from "../store";
+import { ShareholderMeeting } from "../components/ShareholderMeeting";
+import { activity, errMsg, leaveMall, logout, mallId, mallInfo, refreshMallInfo, refreshMe, toast, user } from "../store";
 import { ask, askText, confirmThen } from "../components/ConfirmHost";
 
 const roleName = (id: string) => ROLES.find((r) => r.id === id)?.name ?? id;
@@ -99,6 +100,7 @@ export function Team({ part = "all" }: { part?: "all" | "team" | "controls" }) {
     <>
       {showTeam && (
         <>
+      <ShareholderMeeting mallOnly mallId={id} members={info.members.map((m) => ({ userId: m.userId, name: m.displayName }))} onChanged={() => refreshMallInfo()} />
       <div class="grid two">
         <Card title={`👥 團隊（${info.members.length}）`}>
           <div>

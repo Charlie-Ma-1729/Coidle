@@ -1,5 +1,6 @@
 // 股東會（階段 6.2）：持股 ≥ 5% 的股東可以提議案，所有個人股東照持股比例投票；規則在 shared/src/game/shareholder.ts。
 // 議案四種：集團改名、發放股利、選任管事者（沒人持股過半時）、解散集團（特別決議）。通過就由 host 執行。
+// 沒有設立集團的商場也有股東會，但只能提「選任管事者」（不然沒人過半時，大股東沒有任何換掉管事者的辦法）。
 // 公司（商場）持有的股份不投票（只領股利與清算款）；庫藏股不算。表決權重＝結算當下每位投票人的持股（投完票再把股份轉走，權重跟著走，不會重複計）。
 import { dormancyOf, RESOLUTION, RESOLUTION_KIND, canPropose, resolutionPayloadError, tally, type ResolutionKind, type ResolutionView, type ResolutionsView } from "@coidle/shared";
 import type { Repo, ResolutionRow } from "../db/repo";
@@ -8,6 +9,8 @@ import { ServiceError } from "../services/errors";
 export interface ResolutionHost {
   assertEquityMall(mallId: number): void;
   hasGroup(mallId: number): boolean;
+  /** 被某個集團持股過半（由集團掌權者管事，選任沒有意義） */
+  groupRun(mallId: number): boolean;
   outstanding(mallId: number): number;
   /** 表決權：個人持股＋自己掌權的集團持股 */
   votingShares(mallId: number, userId: number): number;
@@ -56,8 +59,13 @@ export class ResolutionService {
     return { yes, no };
   }
 
+  /** 沒有集團、又沒人持股過半的商場：股東會只用來選任管事者 */
+  private appointOnly(mallId: number): boolean {
+    return !this.host.hasGroup(mallId) && !this.host.groupRun(mallId) && this.host.controllerOf(mallId) === null;
+  }
+
   private blockerFor(mallId: number, userId: number): string | null {
-    if (!this.host.hasGroup(mallId)) return "這座商場還沒有設立集團，沒有股東會";
+    if (!this.host.hasGroup(mallId) && !this.appointOnly(mallId)) return "已經有人持股過半，由他管事，不需要開股東會";
     const mine = this.host.votingShares(mallId, userId);
     if (mine <= 0) return "你不是這座商場的股東";
     if (!canPropose(mine, this.eligible(mallId))) return `提案要持股至少 ${RESOLUTION.proposePct}%`;
@@ -95,7 +103,8 @@ export class ResolutionService {
         mineProposal: r.proposer === userId,
       };
     });
-    return { mallId, canPropose: blocked === null, proposeBlocked: blocked, eligible: this.eligible(mallId), list };
+    const appointOnly = !this.host.hasGroup(mallId) && (this.appointOnly(mallId) || list.some((r) => r.status === "open"));
+    return { mallId, canPropose: blocked === null, proposeBlocked: blocked, eligible: this.eligible(mallId), list, appointOnly };
   }
 
   propose(userId: number, mallId: number, kind: ResolutionKind, payload: { name?: string; amount?: number; userId?: number }): ResolutionsView {
@@ -105,6 +114,7 @@ export class ResolutionService {
     if (why) throw new ServiceError(403, why);
     const blocked = this.blockerFor(mallId, userId);
     if (blocked) throw new ServiceError(blocked.startsWith("已經有") ? 429 : 403, blocked);
+    if (kind !== "appoint" && !this.host.hasGroup(mallId)) throw new ServiceError(403, "沒有設立集團的商場，股東會只能選任管事者");
     const bad = resolutionPayloadError(kind, payload);
     if (bad) throw new ServiceError(400, bad);
     if (kind === "appoint") {

@@ -838,6 +838,7 @@ export class MallService {
       // 集團本部的股份就是集團股份：商場的股東會（含解散集團）不能用在它身上
       assertEquityMall: (id) => (this.assertNotHqEquity(id), this.assertEquityMall(id)),
       hasGroup: (id) => !!this.sync(id).group,
+      groupRun: (id) => this.holding.controllingGroupOfMall(id) !== null,
       outstanding: (id) => this.outstanding(id),
       votingShares: (id, uid) => this.votingShares(id, uid),
       controllerOf: (id) => this.activeControllerOf(id),

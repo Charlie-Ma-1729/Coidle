@@ -120,4 +120,17 @@ describe("股東會卡", () => {
     // 我提的議案才有「撤回」
     expect(Array.from(container.querySelectorAll("button")).some((b) => b.textContent?.trim() === "撤回")).toBe(true);
   });
+
+  it("mallOnly（團隊頁）：有集團或有人過半就不顯示；只能選任時只列選任管事者", async () => {
+    view = { mallId: 7, canPropose: true, proposeBlocked: null, eligible: 10_000, list: [] };
+    stubFetch();
+    await mount({ mallId: 7, mallOnly: true, members: [{ userId: 2, name: "bob" }] });
+    expect(container.textContent).toBe("");
+    view = { ...view, appointOnly: true };
+    await mount({ mallId: 7, mallOnly: true, members: [{ userId: 2, name: "bob" }] });
+    const opts = Array.from(container.querySelectorAll("select[aria-label='議案類型'] option")).map((o) => o.textContent ?? "");
+    expect(opts.length).toBe(1);
+    expect(opts[0]).toContain("選任管事者");
+    expect(container.querySelector("select[aria-label='被選任的成員']")).toBeTruthy();
+  });
 });

@@ -217,6 +217,25 @@ describe("6.2 股東會", () => {
     expect(a.service.authorityOf(target)).toBe(issuer.id);
   });
 
+  it("沒有集團的商場：沒人持股過半時可以投票選任管事者，但不能提別種議案", async () => {
+    const { a, issuer, inv } = await setup();
+    const [bob, carol] = [inv[0]!, inv[1]!];
+    const { mallId } = a.service.createMall(issuer.id, "沒有集團的商場");
+    a.repo.addMember(mallId, bob.id, "ops", false, clock.t);
+    a.repo.addMember(mallId, carol.id, "ops", false, clock.t);
+    // 創辦人 100%：有人過半，不開股東會
+    expect(a.service.resolutionsOf(mallId, issuer.id)).toMatchObject({ canPropose: false, appointOnly: false });
+    a.repo.setShares(mallId, issuer.id, 1_000);
+    a.repo.setShares(mallId, bob.id, 4_500);
+    a.repo.setShares(mallId, carol.id, 4_500);
+    expect(a.service.resolutionsOf(mallId, bob.id)).toMatchObject({ canPropose: true, appointOnly: true });
+    expect(() => a.service.resolutions.propose(bob.id, mallId, "dividend", { amount: 1_000_000 })).toThrow(/只能選任/);
+    const v = a.service.resolutions.propose(bob.id, mallId, "appoint", { userId: bob.id });
+    expect(a.service.authorityOf(mallId)).toBe(issuer.id);
+    a.service.resolutions.vote(carol.id, v.list[0]!.id, true);
+    expect(a.service.authorityOf(mallId)).toBe(bob.id);
+  });
+
   it("投票期結束：沒達法定出席的議案失效，冷卻中不能再提", async () => {
     const { a, issuer, inv, target } = await setup();
     a.repo.addMember(target, inv[0]!.id, "ops", false, clock.t);

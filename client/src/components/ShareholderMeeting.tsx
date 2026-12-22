@@ -2,7 +2,7 @@
 import { RESOLUTION, RESOLUTION_KIND, RESOLUTION_STATUS_TEXT, type ResolutionKind, type ResolutionView, type ResolutionsView } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../api";
-import { Btn, Chip } from "./ui";
+import { Btn, Card, Chip } from "./ui";
 import { moneyShort } from "../format";
 import { useAction } from "./finance/useAction";
 import { ask } from "./ConfirmHost";
@@ -56,7 +56,7 @@ function Row(props: { r: ResolutionView; busy: boolean; run: ReturnType<typeof u
   );
 }
 
-export function ShareholderMeeting(props: { mallId: number; /** 外面的卡片已經有標題 */ bare?: boolean; /** 現任成員（選任管事者要用；股市頁看不到成員就不給） */ members?: { userId: number; name: string }[]; onChanged?: () => unknown }) {
+export function ShareholderMeeting(props: { mallId: number; /** 外面的卡片已經有標題 */ bare?: boolean; /** 現任成員（選任管事者要用；股市頁看不到成員就不給） */ members?: { userId: number; name: string }[]; /** 商場團隊頁用：只在「沒有集團、只能選任管事者」時顯示（自帶卡片） */ mallOnly?: boolean; onChanged?: () => unknown }) {
   const [v, setV] = useState<ResolutionsView | null>(null);
   const [kind, setKind] = useState<ResolutionKind>("rename");
   const [text, setText] = useState("");
@@ -74,21 +74,29 @@ export function ShareholderMeeting(props: { mallId: number; /** 外面的卡片�
   useEffect(() => {
     void load();
   }, [props.mallId]);
-  if (!v) return null;
-  const kinds = (Object.keys(RESOLUTION_KIND) as ResolutionKind[]).filter((k) => k !== "appoint" || (props.members?.length ?? 0) > 0);
+  const appointOnly = !!v?.appointOnly;
+  useEffect(() => {
+    if (appointOnly) setKind("appoint");
+  }, [appointOnly]);
+  if (!v || (props.mallOnly && !appointOnly)) return null;
+  const kinds = (Object.keys(RESOLUTION_KIND) as ResolutionKind[]).filter((k) => (appointOnly ? k === "appoint" : k !== "appoint" || (props.members?.length ?? 0) > 0));
   const payload = kind === "rename" ? { name: text.trim() } : kind === "dividend" ? { amount: Math.floor(Number(amount)) } : kind === "appoint" ? { userId: Number(uid) } : {};
   const ready = kind === "rename" ? text.trim().length > 0 : kind === "dividend" ? Number(amount) >= 1 : kind === "appoint" ? Number(uid) > 0 : true;
   const submit = async () => {
     if (kind === "dissolve" && !(await ask("提出「解散集團」特別決議？", { danger: true, ok: "提出" }))) return;
     await run(() => api.resolutionPropose(props.mallId, kind, payload), "已提出議案");
   };
-  return (
+  const body = (
     <div class="st-sec" data-testid="shareholder-meeting">
-      {!props.bare && <h4>股東會</h4>}
-      <p class="st-hint">
-        持股 ≥ {RESOLUTION.proposePct}% 的股東可以提議案，所有個人股東照持股比例投票（1 真實日內）；掌權者持股過半時，普通決議（改名、股利、選任）會立刻通過，所以少數股東的保障是<b>資訊、提案權與特別決議的 2/3 門檻</b>。
-        選任管事者只在「沒有人持股過半」時有用。公司（商場）持有的股份不投票。
-      </p>
+      {!props.bare && !props.mallOnly && <h4>股東會</h4>}
+      {appointOnly ? (
+        <p class="st-hint">現在沒有人持股過半。持股 ≥ {RESOLUTION.proposePct}% 的股東可以提議選任管事者，所有個人股東照持股比例投票（1 真實日內）；沒有選任前由創辦人管事。</p>
+      ) : (
+        <p class="st-hint">
+          持股 ≥ {RESOLUTION.proposePct}% 的股東可以提議案，所有個人股東照持股比例投票（1 真實日內）；掌權者持股過半時，普通決議（改名、股利、選任）會立刻通過，所以少數股東的保障是<b>資訊、提案權與特別決議的 2/3 門檻</b>。
+          選任管事者只在「沒有人持股過半」時有用。公司（商場）持有的股份不投票。
+        </p>
+      )}
       {v.list.length === 0 && <p class="st-hint">還沒有議案。</p>}
       <div class="st-list">
         {v.list.map((r) => (
@@ -126,4 +134,5 @@ export function ShareholderMeeting(props: { mallId: number; /** 外面的卡片�
       )}
     </div>
   );
+  return props.mallOnly ? <Card title="🗳️ 股東會">{body}</Card> : body;
 }

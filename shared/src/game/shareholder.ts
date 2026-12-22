@@ -181,6 +181,8 @@ export interface ResolutionsView {
   proposeBlocked: string | null;
   eligible: number;
   list: ResolutionView[];
+  /** 沒有集團、沒人持股過半的商場：股東會只能選任管事者 */
+  appointOnly?: boolean;
 }
 
 export const RESOLUTION_STATUS_TEXT: Record<string, string> = { open: "投票中", passed: "通過", rejected: "否決", expired: "失效（出席不足）", withdrawn: "已撤回", failed: "通過但無法執行" };
