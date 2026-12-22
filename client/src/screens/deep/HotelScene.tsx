@@ -59,9 +59,9 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const act = (action: string, args: Record<string, unknown>, ok = "已更新") => run({ type: "ventureAct", kind: vkey, action, args }, ok);
   if (!h) {
     return (
-      <Card title="♨️ 升級為新版飯店">
+      <Card title="♨️ 升級飯店">
         <div class="stack">
-          <p class="small dim">這間飯店還是舊版：新版有預約日曆、收益管理、餐方案與通路。選一處溫泉地就升級（原有客房全部算雙床房）。</p>
+          <p class="small dim">這間飯店目前是簡易經營。升級後有預約日曆、收益管理、餐方案與通路。選一處溫泉地就升級（原有客房全部算雙床房）。</p>
           <div class="row">
             {SITE_IDS.map((id) => (
               <Btn key={id} small onClick={() => act("chooseSite", { site: id }, "已升級")}>

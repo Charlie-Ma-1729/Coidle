@@ -52,7 +52,7 @@ export const PLACEMENTS: AdsPlacement[] = [
   { id: "parking", name: "停車場入口屏", icon: "🅿️", cost: vScale(1_600_000), viewRate: 0.22, cpm: vScale(2600), noise: 0.3, opMult: 0.8, stage: 2, outdoor: true, hint: "開車的家庭與在地客" },
   { id: "directory", name: "樓層導覽牌", icon: "🧭", cost: vScale(1_000_000), viewRate: 0.35, cpm: vScale(3000), noise: 0.3, opMult: 0.7, stage: 2, hint: "租戶友善" },
   { id: "restroom", name: "洗手間鏡面屏", icon: "🪞", cost: vScale(350_000), viewRate: 0.2, cpm: vScale(4000), noise: 0.1, opMult: 0.6, stage: 3, hint: "高注意；酒類與金融不想上" },
-  { id: "kiosk", name: "互動導覽機", icon: "🕹️", cost: vScale(2_400_000), viewRate: 0.12, cpm: vScale(5500), noise: 0.2, opMult: 0.9, stage: 3, hint: "要靠 QR／NFC 互動技術才划算（第三期）" },
+  { id: "kiosk", name: "互動導覽機", icon: "🕹️", cost: vScale(2_400_000), viewRate: 0.12, cpm: vScale(5500), noise: 0.2, opMult: 0.9, stage: 3, hint: "要靠 QR／NFC 互動技術才划算" },
   { id: "entrance", name: "入口大型 LED 牆", icon: "🏙️", cost: vScale(4_500_000), viewRate: 0.7, cpm: vScale(3400), noise: 1.5, opMult: 1.6, stage: 4, outdoor: true, hint: "形象向；落雨曝光較低" },
   { id: "atrium", name: "中庭巨幕", icon: "🎞️", cost: vScale(6_000_000), viewRate: 0.55, cpm: vScale(3800), noise: 2, opMult: 1.6, stage: 4, hint: "活動直播檔；陳情風險高" },
   { id: "arcade", name: "老街拱廊看板", icon: "🏮", cost: vScale(2_800_000), viewRate: 0.4, cpm: vScale(3000), noise: 0.8, opMult: 1.1, stage: 5, outdoor: true, hint: "昭和復古風，需要屋外廣告物許可" },

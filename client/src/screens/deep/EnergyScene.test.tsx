@@ -32,7 +32,7 @@ const START = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
 describe("EnergyScene", () => {
   it("舊電力事業（沒有深度狀態）顯示說明、不壞", () => {
     const el = mount(base());
-    expect(el.textContent).toContain("舊版");
+    expect(el.textContent).toContain("簡易經營");
   });
   it("新事業：顯示資格、申請場址清單；有日報後畫出 24 小時曲線與明細", async () => {
     const e = initEnergyDeep();

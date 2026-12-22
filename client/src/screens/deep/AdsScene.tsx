@@ -164,7 +164,7 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
   if (!a) {
     return (
       <Card title="📺 媒體網">
-        <p class="dim">這個廣告事業還是舊版的簡易玩法。升級後有候選案、合約、曝光保證與更多種版位（不花錢，之後不能退回）。</p>
+        <p class="dim">這個廣告事業目前是簡易經營。升級後有候選案、合約、曝光保證與更多種版位（不花錢，之後不能退回）。</p>
         <Btn kind="primary" onClick={() => act("upgrade", {}, "已升級為媒體網")}>
           升級為媒體網
         </Btn>

@@ -136,7 +136,7 @@ export const hotelSim: DeepSim = {
       h.site = site;
       return null;
     }
-    if (!h) return "這間飯店還是舊版，先在「溫泉地」選一處升級";
+    if (!h) return "這間飯店要先升級：到「溫泉地」選一處";
     reconcileRooms(v, h);
     ensureP2(h, totalRooms(h), day);
     switch (action) {

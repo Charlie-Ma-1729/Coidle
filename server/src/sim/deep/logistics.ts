@@ -172,7 +172,7 @@ export const logisticsSim: DeepSim = {
   act(s, v, _key, action, args, day): Err {
     const st = lgOf(v);
     if (action === "upgrade") {
-      if (st) return "已經是新版調度系統";
+      if (st) return "調度系統已經啟用";
       v.deep ??= {};
       v.deep.logistics = newLogistics(logiHqOf(s));
       addLog(s, "info", "🚚 物流：升級調度系統，改用貨單撮合。");

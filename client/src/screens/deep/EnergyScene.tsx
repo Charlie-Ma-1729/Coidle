@@ -113,7 +113,7 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
     return () => clearInterval(id);
   }, [playing]);
   const act = (action: string, args: Record<string, unknown>, ok: string) => run({ type: "ventureAct", kind: vkey, action, args }, ok);
-  if (!st) return <Card title="⚡ 電廠"><p class="small dim">這間電力事業是舊版（沒有逐小時模擬），維持原本的簡易算法。</p></Card>;
+  if (!st) return <Card title="⚡ 電廠"><p class="small dim">這間電力事業目前是簡易經營，沒有逐小時明細。</p></Card>;
   const day = dayOf(s);
   const d = st.last;
   const next = RANK_UP[st.rank];

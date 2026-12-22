@@ -78,7 +78,7 @@ export function Delegation() {
             <Approvals list={recent} authority={false} onDecide={() => undefined} />
           </div>
         )}
-        <p class="small dim">同一個人同時是「營運」與「財務」的決裁者，等於沒有職能分離（現實的內控會要求分開），建議兩個職能分給不同的人。</p>
+        <p class="small dim">同一個人同時是「營運」與「財務」的決裁者，等於沒有職能分離，建議兩個職能分給不同的人。</p>
       </div>
     </Card>
   );

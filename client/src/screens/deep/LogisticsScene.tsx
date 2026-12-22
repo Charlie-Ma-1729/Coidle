@@ -26,7 +26,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
     return (
       <Card title="🚚 調度系統">
         <div class="stack">
-          <p class="small dim">這間物流還在用舊的簡易算法。升級後改成貨主貨單撮合：路線、車型、倉庫、薪資與維修都能調，車與貨（4t 貨車、冷藏倉庫）原樣保留。</p>
+          <p class="small dim">這間物流目前是簡易經營。升級後改成貨主貨單撮合：路線、車型、倉庫、薪資與維修都能調，車與貨（4t 貨車、冷藏倉庫）原樣保留。</p>
           <Btn kind="primary" small onClick={() => act("upgrade", {}, "已升級調度系統")}>升級調度系統</Btn>
         </div>
       </Card>

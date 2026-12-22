@@ -134,7 +134,7 @@ describe("hotel deep, phase 1", () => {
     const legacy = structuredClone(s);
     delete vOf(legacy).deep;
     expect(() => advanceTo(legacy, legacy.tick + 3 * DAY)).not.toThrow();
-    expect(fails(legacy, { type: "ventureAct", kind: "hotel", action: "setPolicy", args: { cancel: "flex" } })).toMatch(/舊版/);
+    expect(fails(legacy, { type: "ventureAct", kind: "hotel", action: "setPolicy", args: { cancel: "flex" } })).toMatch(/要先升級/);
     const up = act(legacy, "chooseSite", { site: "kinosaki" });
     expect(hx(up).site).toBe("kinosaki");
   });
