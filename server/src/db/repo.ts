@@ -1754,6 +1754,10 @@ export class Repo {
   askIncident(id: number, solveAt: number): void {
     this.db.prepare("UPDATE incidents SET asked = 1, solve_at = ? WHERE id = ?").run(solveAt, id);
   }
+  /** 查出對方漏稅、還沒檢舉的那次查帳 */
+  openProbe(attacker: number, targetKey: string, since: number): { id: number } | undefined {
+    return this.db.prepare("SELECT id FROM incidents WHERE attacker = ? AND target_key = ? AND kind = 'probe' AND caught = 1 AND asked = 0 AND ts > ? ORDER BY id DESC LIMIT 1").get(attacker, targetKey, since) as never;
+  }
   countIncidents(attacker: number, kind: string, since: number): number {
     return Number((this.db.prepare("SELECT COUNT(*) AS n FROM incidents WHERE attacker = ? AND kind = ? AND ts > ?").get(attacker, kind, since) as { n: number }).n);
   }

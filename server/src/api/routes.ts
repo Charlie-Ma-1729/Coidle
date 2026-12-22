@@ -811,7 +811,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     if (/\/world\/(jv|sales|deals|rail-lines|guild)/.test(route)) deny();
     if (route.endsWith("/trade/funds")) {
       if (perm.fin !== "decide") deny();
-    } else if (/\/(compete|rowdy|smear|troll|disclose|mole|scout|joint)$/.test(route)) {
+    } else if (/\/(compete|rowdy|smear|troll|disclose|mole|probe|tip|scout|joint)$/.test(route)) {
       if (perm.ops !== "decide") deny(); // 直接花錢、沒有走核決額度的營運操作
     } else if (/\/world\/(alliance|trade)/.test(route)) {
       if (perm.ops === "view" || perm.ops === "none") deny();
@@ -824,7 +824,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const { user } = write ? requireOperator(req, mallId) : requireReader(req, mallId);
     if (write) service.assertInWorld(mallId);
     if (write && req.method !== "GET") assertDelegated(mallId, user.id, req.routeOptions.url ?? "");
-    if (write && /\/world\/(alliance|attack|rowdy|smear|troll|disclose|mole|scout|trade)/.test(req.routeOptions.url ?? "")) service.assertNotHq(mallId);
+    if (write && /\/world\/(alliance|attack|rowdy|smear|troll|disclose|mole|probe|tip|scout|trade)/.test(req.routeOptions.url ?? "")) service.assertNotHq(mallId);
     return { user, mallId };
   };
   app.get("/api/malls/:id/world/alliances", async (req) => {
@@ -908,6 +908,20 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const b = body(req);
     const r = service.compete.mole(mallId, service.world.resolve(str(b.target, "target", 3, 40)), user.id);
     service.logWorld(mallId, user.display_name, `向「${r.target}」的員工打聽內情（花費 ¥${r.cost.toLocaleString("en-US")}）`);
+    return r;
+  });
+  app.post("/api/malls/:id/world/probe", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const r = service.compete.probe(mallId, service.world.resolve(str(b.target, "target", 3, 40)), user.id);
+    service.logWorld(mallId, user.display_name, `請徵信社查「${r.target}」的帳（花費 ¥${r.cost.toLocaleString("en-US")}）`);
+    return r;
+  });
+  app.post("/api/malls/:id/world/tip", async (req) => {
+    const { mallId, user } = memberOf(req, req.params);
+    const b = body(req);
+    const r = service.compete.tip(mallId, service.world.resolve(str(b.target, "target", 3, 40)));
+    service.logWorld(mallId, user.display_name, `向國稅局檢舉了「${r.target}」`);
     return r;
   });
   app.post("/api/malls/:id/world/scout", async (req) => {

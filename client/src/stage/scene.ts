@@ -1055,6 +1055,26 @@ export class StageScene {
         g.star(x, y - 0.5, 5, 6.5, 3).fill({ color: sec.reviews.good ? 0xe0a000 : 0x9a3a3a, alpha: a });
       }
     }
+    // 來路不明的貨：下排走道左側停著黑色廂型車，有人搬箱子
+    const low = plan.corridors[plan.corridors.length - 1]!.laneY * TILE;
+    if (sec.blackTruck) {
+      g.roundRect(20, low - 26, 46, 24, 3).fill(0x14141c).stroke({ width: 1, color: 0x565a70 });
+      g.roundRect(66, low - 18, 16, 16, 3).fill(0x22222c);
+      g.rect(68, low - 15, 8, 6).fill(0x3a4a6a);
+      g.circle(32, low, 5).fill(0x050508);
+      g.circle(70, low, 5).fill(0x050508);
+      const k = (t * 0.5) % 1;
+      person(90 + k * 70, low, 0x2b2b33, 0x111111);
+      g.rect(94 + k * 70, low - 12, 9, 8).fill(0xc9a46a).stroke({ width: 1, color: 0x6b4a22 });
+    }
+    // 調查官：成隊抱著紙箱往大門走
+    if (sec.raid) {
+      for (let i = 0; i < 4; i++) {
+        const x = width - 20 - ((t * 24 + i * 34) % (width / 2));
+        person(x, low + (i % 2) * 6, 0x23273a);
+        g.rect(x - 11, low + (i % 2) * 6 - 12, 10, 9).fill(0xe8d9a8).stroke({ width: 1, color: 0x6b4a22 });
+      }
+    }
     if (sec.guard > 0 || rowdy?.caught) {
       const n = Math.max(1, Math.min(2, sec.guard));
       for (let i = 0; i < n; i++) {

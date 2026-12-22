@@ -76,7 +76,7 @@ export const FAKE_TRACE_BONUS = 0.3;
 export const prOf = (s: { pr?: number }): PrLevel => (s.pr === 1 || s.pr === 2 || s.pr === 3 ? s.pr : 0);
 export const intelOf = (s: { intel?: number }): IntelLevel => (s.intel === 1 || s.intel === 2 ? s.intel : 0);
 /** 暗潮各部門的每日薪水 */
-export const deptWages = (s: { guard?: number; pr?: number; intel?: number; legalDept?: number }): number => guardWage(s) + legalWage(s) + (UNDERCURRENT.enabled ? PR_DEPTS[prOf(s)]!.wage + INTEL_DEPTS[intelOf(s)]!.wage : 0);
+export const deptWages = (s: { guard?: number; pr?: number; intel?: number; legalDept?: number; shady?: ShadyState }): number => acctWage(s) + guardWage(s) + legalWage(s) + (UNDERCURRENT.enabled ? PR_DEPTS[prOf(s)]!.wage + INTEL_DEPTS[intelOf(s)]!.wage : 0);
 
 // ───────── 水軍、法務部、內鬼（L4） ─────────
 export const TROLL_MIN_LEVEL = 4;
@@ -115,3 +115,55 @@ export interface MoleReport {
   intel: number;
 }
 
+// ───────── 走私與假貨（L3）、逃漏稅與會計部（L5） ─────────
+export type ShadyTier = 0 | 1 | 2 | 3;
+export interface ShadyState {
+  evade?: ShadyTier;
+  smuggle?: ShadyTier;
+  acct?: 0 | 1 | 2;
+  /** 帳外省下、還沒被查到的稅（追查得到的金額）與做過的最高階級 */
+  hidden?: number;
+  hiddenTier?: ShadyTier;
+  /** 被追徵、還沒繳完的金額 */
+  debt?: number;
+  /** tick < auditUntil：調查官在館內（畫面用） */
+  auditUntil?: number;
+}
+
+export const SMUGGLE_MIN_LEVEL = 3;
+export const SMUGGLE: readonly { name: string; cost: number; risk: string }[] = [
+  { name: "正規進貨", cost: 1, risk: "無" },
+  { name: "水貨", cost: 0.96, risk: "無" },
+  { name: "來路不明", cost: 0.87, risk: "中" },
+  { name: "走私仿冒", cost: 0.74, risk: "高" },
+];
+export const smuggleCostMult = (s: { shady?: ShadyState }): number => (UNDERCURRENT.enabled ? SMUGGLE[s.shady?.smuggle ?? 0]!.cost : 1);
+export const SEIZURE_DAILY_P = [0, 0, 0.01, 0.03] as const;
+export const SEIZURE_REP = [0, 0, -4, -8] as const;
+export const SEIZURE_STOCK = 0.4;
+export const SEIZURE_FINE_DAYS = 3;
+
+export const TAX_MIN_LEVEL = 5;
+export const EVASION: readonly { name: string; hide: number; risk: string }[] = [
+  { name: "老實申報", hide: 0, risk: "無" },
+  { name: "灰色節稅", hide: 0.1, risk: "低" },
+  { name: "做帳", hide: 0.25, risk: "中" },
+  { name: "地下帳", hide: 0.5, risk: "高" },
+];
+export const AUDIT_DAILY_P = [0, 0.002, 0.006, 0.015] as const;
+export const AUDIT_PENALTY = [0, 0.1, 0.35, 0.4] as const;
+export const AUDIT_REP = [0, 0, -3, -8] as const;
+/** 修正申告：自己先補繳，只加延滯稅 */
+export const AMEND_RATE = 1.03;
+export const ACCT_DEPTS: readonly { name: string; wage: number; risk: number }[] = [
+  { name: "沒有會計部", wage: 0, risk: 1 },
+  { name: "記帳士", wage: 30_000, risk: 0.8 },
+  { name: "會計部", wage: 80_000, risk: 0.6 },
+];
+export const acctWage = (s: { shady?: ShadyState }): number => (UNDERCURRENT.enabled ? ACCT_DEPTS[s.shady?.acct ?? 0]!.wage : 0);
+
+/** 查帳（徵信社）：費用、每真實日次數、查得出來的機率（依對方階級） */
+export const PROBE_COST_PER_LEVEL = 200_000;
+export const probeCost = (level: number): number => PROBE_COST_PER_LEVEL * Math.max(1, level);
+export const PROBE_MAX_PER_DAY = 3;
+export const PROBE_P = [0, 0.3, 0.55, 0.8] as const;

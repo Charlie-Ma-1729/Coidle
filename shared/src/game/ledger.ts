@@ -22,7 +22,7 @@ export function shopWagePerDay(s: Pick<MallState, "hours" | "tech">, shop: Pick<
 }
 
 /** 一天的薪資（深夜與長時間營業有加成） */
-export function dailyWages(s: Pick<MallState, "shops" | "hours" | "tech" | "guard" | "pr" | "intel" | "legalDept">): number {
+export function dailyWages(s: Pick<MallState, "shops" | "hours" | "tech" | "guard" | "pr" | "intel" | "legalDept" | "shady">): number {
   let c = 0;
   for (const shop of s.shops) c += shopWagePerDay(s, shop);
   return c + deptWages(s);

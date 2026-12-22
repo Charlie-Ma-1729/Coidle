@@ -4,7 +4,7 @@ import { DEEP } from "./deep";
 
 export const COMMAND_NAMES: Record<string, string> = {
   touch: "打開商場看看", setPrice: "改售價", setAutoPrice: "開關自動定價", setPriceBulk: "批次統一定價", setHours: "改營業時間", setConcept: "改商場定位",
-  setRestock: "改自動補貨規則", setRestockMany: "批次改補貨規則", setRestockBudget: "統一調補貨預算", orderStock: "手動進貨", setCleaning: "調清潔等級", setMaintenance: "調設備維護等級", setGuard: "調保全部", setPr: "調公關部", setIntel: "調情報室", setLegal: "調法務部", setCrew: "調清潔員／技師人數",
+  setRestock: "改自動補貨規則", setRestockMany: "批次改補貨規則", setRestockBudget: "統一調補貨預算", orderStock: "手動進貨", setCleaning: "調清潔等級", setMaintenance: "調設備維護等級", setGuard: "調保全部", setPr: "調公關部", setIntel: "調情報室", setLegal: "調法務部", setShady: "調整帳務與貨源", amendTax: "修正申告", setCrew: "調清潔員／技師人數",
   buildShop: "開新店", renameShop: "改店名", closeShop: "收掉店面", cancelBuild: "取消施工", upgradeShop: "店面翻新升級", moveShop: "店面搬位置", convertShop: "改建成別的業態",
   enlargeShop: "原地擴成大店", clearLegacy: "清掉舊裝潢", expandZone: "擴建店面", buildFacility: "蓋大型設施", setFacilityOps: "調整設施營運", maintainFacility: "維護設施",
   acceptFacilityOffer: "接受設施營運商", declineFacilityOffer: "婉拒設施營運商", counterFacilityOffer: "向設施營運商還價", resolveFacilityRenewal: "處理設施續約", endFacilityLease: "收回設施自營",

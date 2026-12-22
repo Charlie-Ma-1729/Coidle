@@ -334,3 +334,8 @@
 - 水軍：`compete.troll`（灌好評每日一次；洗負評共用冷卻與保護期）。
 - 法務部（`s.legalDept`）：`compete.disclose` 追查最近一件匿名爆料／負評；求償倍率看法務級別。沒有接既有訴訟流程（`sim/legal.ts`）。
 - 內鬼：`compete.mole`，回報可爆的題材與部門級別；失敗曝光。挖角未做。
+
+### 第 5 塊（2026-12-22 完成）
+- 貨源分階（`s.shady.smuggle`，只影響進貨單價與查扣）；報稅分階（`s.shady.evade`）、帳外金額、調查與追徵在 `server/src/sim/shady.ts`。
+- 修正申告（`amendTax`）、查帳（`compete.probe`）、檢舉（`compete.tip`）。
+- 只接商場的法人稅與消費稅；集團本部與各事業的逃稅未做。虛擬玩家尚不會逃稅、走私或查帳。

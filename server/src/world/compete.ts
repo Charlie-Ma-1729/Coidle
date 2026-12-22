@@ -42,6 +42,10 @@ import {
   moleCost,
   MOLE_SUCCESS_P,
   type MoleReport,
+  TAX_MIN_LEVEL,
+  probeCost,
+  PROBE_MAX_PER_DAY,
+  PROBE_P,
 } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
@@ -68,6 +72,8 @@ export interface CompeteHost {
   intelLevel?(mallId: number): number;
   prLevel?(mallId: number): number;
   legalLevel?(mallId: number): number;
+  /** 這座商場帳外沒被查到的最高逃稅階級 */
+  evadeTier?(mallId: number): number;
   /** 爆料內容在這座商場是否屬實 */
   smearTrue?(mallId: number, topic: SmearTopic): boolean;
   /** 保全抓人、警方偵辦用的亂數（測試可換掉） */
@@ -87,6 +93,7 @@ export const ROWDY_PERSONA = "rowdy";
 export const SMEAR_PERSONA = "smear";
 export const TROLL_PERSONA = "troll";
 export const MOLE_PERSONA = "mole";
+export const TIP_PERSONA = "tip";
 
 const keyToId = (key: string): number | null => (/^m:\d+$/.test(key) ? Number(key.slice(2)) : null);
 
@@ -315,6 +322,46 @@ export class CompeteService {
       intel: targetId === null ? 0 : (this.host.intelLevel?.(targetId) ?? 0),
     };
     return { cost, target: target.name, report };
+  }
+
+  /** 查帳：請徵信社查某座商場的帳，不保證查得出來。不算出手，對方不會知道 */
+  probe(mallId: number, targetKey: string, userId = 0): { cost: number; target: string; tier: number } {
+    if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
+    const target = this.world.entries().find((e) => e.key === targetKey);
+    if (!target) throw new ServiceError(404, "找不到這座商場");
+    if (targetKey === `m:${mallId}`) throw new ServiceError(400, "不能查自己");
+    this.host.assertCanInteract?.(mallId);
+    const me = this.host.snapshot(mallId);
+    if (me.level < TAX_MIN_LEVEL) throw new ServiceError(400, `商場 Lv.${TAX_MIN_LEVEL} 才能查帳`);
+    const t = this.now();
+    if (this.repo.countIncidents(mallId, "probe", t - 86_400_000) >= PROBE_MAX_PER_DAY) throw new ServiceError(400, "徵信社今天接不了更多案子");
+    const cost = probeCost(me.level);
+    if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
+    const targetId = keyToId(targetKey);
+    const real = targetId === null ? 0 : (this.host.evadeTier?.(targetId) ?? 0);
+    const tier = real > 0 && this.rnd() < PROBE_P[real]! ? real : 0;
+    this.repo.addIncident({ ts: t, kind: "probe", attacker: mallId, userId, targetKey, cost, caught: tier > 0, solveAt: 0 });
+    return { cost, target: target.name, tier };
+  }
+
+  /** 向國稅局檢舉：要先查到東西。受保護期與每日被針對次數限制 */
+  tip(mallId: number, targetKey: string): { target: string } {
+    if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
+    const target = this.world.entries().find((e) => e.key === targetKey);
+    if (!target) throw new ServiceError(404, "找不到這座商場");
+    const t = this.now();
+    const hit = this.repo.openProbe(mallId, targetKey, t - DISCLOSE_WINDOW_MS);
+    if (!hit) throw new ServiceError(400, "手上沒有可以檢舉的證據");
+    const why = this.blocker(mallId, target, this.host.snapshot(mallId).level);
+    if (why) throw new ServiceError(400, why);
+    this.repo.askIncident(hit.id, 0);
+    this.repo.addAttack(t, mallId, targetKey, TIP_PERSONA);
+    const targetId = keyToId(targetKey);
+    if (targetId !== null) {
+      this.repo.addMail(targetId, "tax_tip", {}, t, t, this.repo.serverTick(t));
+      this.host.deliver(targetId);
+    }
+    return { target: target.name };
   }
 
   /** 排程：警方偵辦有結果的案子 */

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, TAX_MIN_LEVEL, probeCost, EVASION, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
@@ -187,6 +187,7 @@ function CompetePanel({ entry, shieldedUntil, scoutedUntil, onDone, defaultPerso
       {allowed && <RowdyButton entry={entry} shielded={shielded} onDone={onDone} />}
       {allowed && <SmearButton entry={entry} shielded={shielded} onDone={onDone} />}
       {allowed && <TrollMoleRow entry={entry} shielded={shielded} onDone={onDone} />}
+      <ProbeRow entry={entry} onDone={onDone} />
     </div>
   );
 }
@@ -294,6 +295,40 @@ function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntry; shie
         </p>
       )}
       <span class="small dim">洗負評被查到是雇人寫的，口碑會重挫。收買內線失敗會當場曝光。</span>
+    </div>
+  );
+}
+
+/** 查帳與檢舉（暗潮湧動） */
+function ProbeRow({ entry, onDone }: { entry: DirectoryEntry; onDone: () => void }) {
+  const s = state.value!;
+  const [busy, setBusy] = useState(false);
+  const [tier, setTier] = useState<number | null>(null);
+  if (!UNDERCURRENT.enabled || s.level < TAX_MIN_LEVEL) return null;
+  const call = async (fn: (id: number) => Promise<void>) => {
+    const id = mallId.value;
+    if (id === null || busy) return;
+    setBusy(true);
+    try {
+      await fn(id);
+      onDone();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "失敗了", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="row">
+      <Btn small disabled={busy} onClick={() => void call(async (id) => setTier((await api.probe(id, entry.key)).tier))}>
+        🧾 查帳 {moneyShort(probeCost(s.level))}
+      </Btn>
+      {tier !== null && <span class="small">{tier > 0 ? `帳很可疑，像是「${EVASION[tier]!.name}」` : "沒查到東西"}</span>}
+      {!!tier && (
+        <Btn small kind="danger" disabled={busy} onClick={() => void call(async (id) => { await api.tip(id, entry.key); setTier(null); toast("檢舉信寄出了", "ok"); })}>
+          📮 向國稅局檢舉
+        </Btn>
+      )}
     </div>
   );
 }

@@ -122,6 +122,10 @@ export interface StageSecurity {
   press?: { weekly: boolean };
   /** 水軍洗版：門口上方冒出一堆評價泡泡 */
   reviews?: { good: boolean };
+  /** 來路不明的貨在卸車 */
+  blackTruck?: boolean;
+  /** 稅務或查緝人員在館內搬箱子 */
+  raid?: boolean;
 }
 
 export interface StageModel {

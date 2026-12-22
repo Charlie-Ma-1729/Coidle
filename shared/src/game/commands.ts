@@ -23,6 +23,8 @@ export type Command =
   | { type: "setPr"; level: 0 | 1 | 2 | 3 }
   | { type: "setIntel"; level: 0 | 1 | 2 }
   | { type: "setLegal"; level: 0 | 1 | 2 }
+  | { type: "setShady"; what: "evade" | "smuggle" | "acct"; level: 0 | 1 | 2 | 3 }
+  | { type: "amendTax" }
   | { type: "setCrew"; kind: "cleaning" | "maintenance"; staff: number }
   | {
       type: "buildShop";

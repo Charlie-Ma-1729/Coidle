@@ -37,7 +37,7 @@ import {
   weatherNow,
   weatherTrafficAverage,
   PRICE_TOLERANCE,
-  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf, TROLL_MIN_LEVEL, LEGAL_DEPTS, legalOf, DISCLOSE_COST, trollCost } from "@coidle/shared";
+  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf, TROLL_MIN_LEVEL, LEGAL_DEPTS, legalOf, DISCLOSE_COST, trollCost, SMUGGLE_MIN_LEVEL, SMUGGLE, TAX_MIN_LEVEL, EVASION, ACCT_DEPTS } from "@coidle/shared";
 import { CalendarCard } from "../ui/CalendarCard";
 import { ConceptCard } from "../ui/ConceptCard";
 import { FacilityCard } from "../ui/FacilityCard";
@@ -385,6 +385,52 @@ function LegalCard() {
   );
 }
 
+/** 貨源與帳務（暗潮湧動） */
+function ShadyCards() {
+  const s = state.value;
+  if (!s || !UNDERCURRENT.enabled || s.level < SMUGGLE_MIN_LEVEL) return null;
+  const sh = s.shady ?? {};
+  const seg = (what: "evade" | "smuggle" | "acct", list: readonly { name: string }[]) => (
+    <div class="seg">
+      {list.map((x, lv) => (
+        <button key={x.name} class={(sh[what] ?? 0) === lv ? "active" : ""} onClick={() => run({ type: "setShady", what, level: lv as 0 | 1 | 2 | 3 })}>
+          <b>{x.name}</b>
+        </button>
+      ))}
+    </div>
+  );
+  const g = sh.smuggle ?? 0;
+  const e = sh.evade ?? 0;
+  return (
+    <>
+      <Card title="📦 貨源">
+        {seg("smuggle", SMUGGLE)}
+        <p class="small dim">
+          進貨成本 {Math.round(SMUGGLE[g]!.cost * 100)}%・查扣風險 {SMUGGLE[g]!.risk}。被查到會搬走部分庫存、罰款、掉口碑。
+        </p>
+      </Card>
+      {s.level >= TAX_MIN_LEVEL && (
+        <Card title="🧾 報稅與會計部" right={<span class="small dim">{money(ACCT_DEPTS[sh.acct ?? 0]!.wage)}/日</span>}>
+          {seg("evade", EVASION)}
+          <p class="small dim">
+            少報 {Math.round(EVASION[e]!.hide * 100)}% 的所得・被查風險 {EVASION[e]!.risk}。調低只影響之後的帳，以前的帳還是查得到。
+          </p>
+          {seg("acct", ACCT_DEPTS)}
+          {(sh.hidden ?? 0) > 0 && (
+            <div class="row between">
+              <span class="small">帳外還沒補的稅：{money(Math.round(sh.hidden!))}</span>
+              <Btn small onClick={() => run({ type: "amendTax" }, "已補繳")}>
+                主動修正申告
+              </Btn>
+            </div>
+          )}
+          {(sh.debt ?? 0) > 0 && <p class="small neg">追徵款還有 {money(Math.round(sh.debt!))} 沒繳完。</p>}
+        </Card>
+      )}
+    </>
+  );
+}
+
 /** 清潔、設備維護、稽查與每日固定成本。 */
 export function FacilityCards() {
   const s = state.value;
@@ -398,6 +444,7 @@ export function FacilityCards() {
       <GuardCard />
       <PrIntelCards />
       <LegalCard />
+      <ShadyCards />
       <FacilityCard />
       <div class="grid two">
         <CrewCard kind="cleaning" />

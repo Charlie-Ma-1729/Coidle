@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { COMPETE_NEWBIE_MS, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { applyCommand } from "./sim/commands";
+import { auditMall } from "./sim/shady";
 import { calm } from "./testutil";
 
 const clock = { t: WORLD_EPOCH_MS + 86_400_000 };
@@ -156,3 +157,31 @@ describe("水軍、法務、內線", () => {
     expect(JSON.stringify(bad.a.service.sync(bad.malls[1]!).world.notices)).toContain("商場0");
   });
 });
+
+describe("走私與逃漏稅", () => {
+  it("修正申告只付本稅加延滯，被查到要多付加算稅", async () => {
+    const { a, malls } = await setup([5, 5]);
+    const s = structuredClone(a.service.sync(malls[0]!));
+    s.shady = { evade: 3, hidden: 1_000_000, hiddenTier: 3 };
+    const amended = applyCommand(s, { type: "amendTax" });
+    if (!amended.ok) throw new Error(amended.error);
+    expect(s.funds - amended.state.funds).toBe(1_030_000);
+    const caught = structuredClone(s);
+    expect(auditMall(caught)).toBe(true);
+    expect(caught.shady!.debt).toBe(1_400_000);
+  });
+
+  it("查到帳才能檢舉，檢舉後對方被查", async () => {
+    const { a, malls, rnd } = await setup([5, 5]);
+    expect(() => a.service.compete.tip(malls[0]!, `m:${malls[1]}`)).toThrow();
+    const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+    const s = structuredClone(a.service.sync(malls[1]!));
+    s.shady = { evade: 3, hidden: 500_000, hiddenTier: 3 };
+    cache.set(malls[1]!, s);
+    rnd.v = 0;
+    expect(a.service.compete.probe(malls[0]!, `m:${malls[1]}`).tier).toBe(3);
+    a.service.compete.tip(malls[0]!, `m:${malls[1]}`);
+    expect(a.service.sync(malls[1]!).shady!.debt).toBeGreaterThan(0);
+  });
+});
+

@@ -2,6 +2,9 @@ import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
   ROWDY_MIN_LEVEL,
   SMEAR_MIN_LEVEL,
   TROLL_MIN_LEVEL,
+  SMUGGLE_MIN_LEVEL,
+  TAX_MIN_LEVEL,
+  AMEND_RATE,
 } from "@coidle/shared";
 import { logFlow } from "./flow";
 import {
@@ -321,6 +324,26 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       if (s.level < TROLL_MIN_LEVEL) return err(`商場 Lv.${TROLL_MIN_LEVEL} 才能設法務部`);
       s.legalDept = cmd.level;
       break;
+
+    case "setShady": {
+      if (!UNDERCURRENT.enabled) return err("尚未開放");
+      if (!["evade", "smuggle", "acct"].includes(cmd.what)) return err("指令格式不正確");
+      if (!(cmd.what === "acct" ? [0, 1, 2] : [0, 1, 2, 3]).includes(cmd.level)) return err("等級無效");
+      const need = cmd.what === "smuggle" ? SMUGGLE_MIN_LEVEL : TAX_MIN_LEVEL;
+      if (s.level < need) return err(`商場 Lv.${need} 才能調整`);
+      s.shady = { ...s.shady, [cmd.what]: cmd.level };
+      break;
+    }
+
+    case "amendTax": {
+      const hidden = s.shady?.hidden ?? 0;
+      if (!UNDERCURRENT.enabled || hidden <= 0) return err("沒有需要修正的帳");
+      const pay = Math.round(hidden * AMEND_RATE);
+      if (s.funds < pay) return err("現金不足，補繳不了");
+      s.funds -= pay;
+      s.shady = { ...s.shady, hidden: 0, hiddenTier: 0 };
+      break;
+    }
 
     case "setMaintenance":
       if (![0, 1, 2].includes(cmd.level)) return err("等級無效");

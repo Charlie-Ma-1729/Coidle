@@ -201,7 +201,7 @@ export class VirtualSocial {
     for (const a of attacks) {
       const mallId = Number(a.target_key.slice(2));
       if (!set.has(mallId) || this.isVirtual(a.attacker) || a.attacker <= 0) continue;
-      if (a.persona === "rowdy" || a.persona === "smear" || a.persona === "troll" || a.persona === "mole") continue; // 鬧場與爆料是匿名的，不知道是誰就不會回敬
+      if (a.persona === "rowdy" || a.persona === "smear" || a.persona === "troll" || a.persona === "mole" || a.persona === "tip") continue; // 鬧場與爆料是匿名的，不知道是誰就不會回敬
       if (this.hash(a.id, 33) % 1000 >= RETALIATE_P * 1000) continue;
       this.queue.push({ at: a.ts + (1 + (this.hash(a.id, 44) % 5)) * HOUR, mallId, kind: "retaliate", target: a.attacker, persona: a.persona });
     }

@@ -70,6 +70,8 @@ import { nameDraw, shopNameScore, teamTrafficMult, TENANT_BOOST, tenantTrafficMu
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
 import { expireModifiers, maybeSpawnEvent, resolveDeadlines, spawnWorldEvents } from "./events";
 import { generateDailyReviews, noteGrievance, resolveInboxDeadlines } from "./guests";
+import { shadyDaily } from "./shady";
+import { smuggleCostMult } from "@coidle/shared";
 import { inspectionAtRisk, maybeSpawnInspection, runDueInspections } from "./inspections";
 import { effectivePrice, endPromos, noteSale, promoFatigueDaily, promoSatBonus, promoTraffic, startDuePromos } from "./promos";
 import { regularsDaily, runRegulars } from "./regulars";
@@ -332,7 +334,7 @@ function buyFrom(s: MallState, shop: Shop, quote: Quote, qty: number, rush: bool
   // 外食・食品事業的自有品牌供貨（7.4）：食品類店進貨折扣；折扣金額記在事業上（事業負擔 70%，隔天結算）
   const foodDeep = ((s.groupVentures ?? s.ventures) as { food?: { deep?: Record<string, unknown> } } | undefined)?.food?.deep?.food as FoodDeep | undefined;
   const foodM = foodSupplyMult(foodDeep, groupOfCategory(shop.category) === "food");
-  const unit = unit0 * supply * foodM;
+  const unit = unit0 * supply * foodM * smuggleCostMult(s); // 來路不明的貨比較便宜（暗潮湧動）
   if (supply < 1 && pharmaDeep) pharmaDeep.supplySaved = (pharmaDeep.supplySaved ?? 0) + (unit0 - unit0 * supply) * d.qty;
   if (foodM < 1 && foodDeep) foodDeep.supplySaved = (foodDeep.supplySaved ?? 0) + unit0 * supply * (1 - foodM) * d.qty;
   const cost = unit * d.qty;
@@ -906,6 +908,7 @@ function rollover(s: MallState, time: TimeInfo): void {
   s.today = newDayStats(time.day, { localRep: s.localRep, touristHeat: s.touristHeat });
   tracked(s, "災害", () => disasterDaily(s, time.day)); // 區域災害（大型天災與大雪、強颱；位置功能關閉時什麼都不做）
   tracked(s, "稅務", () => taxDaily(s, time, closedDay)); // 稅務：累積損益、依日曆開帳單、到期自動扣款
+  tracked(s, "暗潮", () => shadyDaily(s, time.day, closedDay)); // 暗潮：短報、稅務調查、走私查扣（要在稅務之後）
   tracked(s, "破產程序", () => bankruptcyDaily(s)); // 破產程序：支付不能的監看、預告、再生、清算、歇業（要在日報與稅務之後）
 }
 
