@@ -137,6 +137,7 @@ function StageGameInner() {
     weather: model.weather,
     stationType: model.site?.type,
     cleaningLevel: model.cleaningLevel,
+    security: model.security,
     openHour: model.openHour,
     closeHour: model.closeHour,
     weekend: model.weekend,

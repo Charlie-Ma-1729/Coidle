@@ -10,7 +10,7 @@ import { cleanCrewSize, type Weather } from "@coidle/shared";
 import { CROWD_CAP, FPS_CAP, PerfGovernor, lampWithWeather, stageTint } from "./lighting";
 import { WeatherFx } from "./weatherfx";
 import { TILE, layoutFloor, type FloorPlan, type RoomRect } from "./floorplan";
-import { isShopActive, lotSignature, planKey, type ShopFlag, type StageFloor, type StageShop } from "./model";
+import { isShopActive, lotSignature, planKey, type ShopFlag, type StageFloor, type StageShop, type StageSecurity } from "./model";
 import { FURNITURE } from "./furniture";
 import { createFacilityView } from "./facility/registry";
 import type { FacilityClock, FacilityView } from "./facility/types";
@@ -103,6 +103,9 @@ export class StageScene {
   private fx = new WeatherFx();
   private weather: Weather = { kind: "clear", temp: 20 };
   private cleaningLevel: 0 | 1 | 2 = 1;
+  private security: StageSecurity | undefined;
+  /** 奧客與保全（每幀重畫） */
+  private securityGfx = new Graphics();
   private umbrellaSprites = new Map<number, Sprite>();
   /** 夜間的燈：base 是全亮時的不透明度，實際值 = base × 燈光亮度 */
   private lights: { s: Sprite | Graphics; base: number }[] = [];
@@ -192,7 +195,7 @@ export class StageScene {
     app.canvas.style.display = "block";
 
     this.peopleLayer.sortableChildren = true;
-    this.world.addChild(this.bg, this.baseLayer, this.peopleLayer, this.frontLayer, this.overlayLayer, this.mediaGfx, this.night, this.lightLayer, this.fx.layer, this.selectSprite, this.markerLayer, this.fx.flashLayer);
+    this.world.addChild(this.bg, this.baseLayer, this.peopleLayer, this.frontLayer, this.overlayLayer, this.mediaGfx, this.securityGfx, this.night, this.lightLayer, this.fx.layer, this.selectSprite, this.markerLayer, this.fx.flashLayer);
     this.selectSprite.texture = getSelectTexture();
     this.selectSprite.visible = false;
     this.selectSprite.tint = 0xffe29a;
@@ -440,6 +443,10 @@ export class StageScene {
     this.facView.update(Math.min(dt, 0.1) * c.flow, c);
     this.facDyn.clear();
     this.facView.drawDynamic(this.facDyn, c);
+  }
+
+  setSecurity(security: StageSecurity | undefined): void {
+    this.security = security;
   }
 
   setCleaning(level: 0 | 1 | 2): void {
@@ -930,6 +937,7 @@ export class StageScene {
     this.tickBackground(Math.min(dt, 0.1));
     this.syncAgents(this.crowd.agents);
     this.drawMedia();
+    this.drawSecurity();
 
     for (const s of this.staffSprites) s.s.y = s.baseY + (Math.sin(this.animTime * 2 + s.phase) > 0.6 ? -1 : 0);
     for (const m of this.markerSprites) m.s.y = m.baseY + Math.round(Math.sin(this.time * 4 + m.phase) * 1.5);
@@ -979,6 +987,60 @@ export class StageScene {
         const y = by - 2 + Math.floor(i / 8) * 8 + jitter;
         g.rect(x, y - 7, 5, 7).fill([0x8ad0ff, 0xff9ac0, 0xa8e88a, 0xffc857][i % 4]!);
         g.circle(x + 2.5, y - 10, 2.5).fill(0xffd0b0);
+      }
+    }
+  }
+
+  /** 地面層走道：有保全就來回巡邏；有人鬧場時奧客在中庭附近亂晃、丟垃圾，保全抓到人就押往大門 */
+  private drawSecurity(): void {
+    const g = this.securityGfx;
+    g.clear();
+    const sec = this.security;
+    const plan = this.plan;
+    if (!sec || !plan || !this.floor?.ground || !plan.corridors[0]) return;
+    const laneY = plan.corridors[0].laneY * TILE;
+    const width = plan.width * TILE;
+    const mid = width / 2;
+    const t = this.animTime;
+    const person = (x: number, y: number, body: number, hat?: number) => {
+      g.ellipse(x, y + 1, 7, 2.5).fill({ color: 0x000000, alpha: 0.35 });
+      g.rect(x - 5, y - 13, 10, 10).fill(body).stroke({ width: 1, color: 0x12101e });
+      g.rect(x - 4, y - 3, 3, 4).fill(0x1b1b2a);
+      g.rect(x + 1, y - 3, 3, 4).fill(0x1b1b2a);
+      g.circle(x, y - 17, 4.5).fill(0xffd0b0).stroke({ width: 1, color: 0x12101e });
+      if (hat !== undefined) g.rect(x - 5, y - 23, 10, 4).fill(hat);
+    };
+    const rowdy = sec.rowdy;
+    // 抓到的：保全押著一個人往左邊大門走
+    const escort = rowdy?.caught ? mid - ((t * 26) % Math.max(1, mid - 16)) : 0;
+    if (rowdy) {
+      if (rowdy.caught) {
+        person(escort + 14, laneY, 0x5b2a4a, 0x111111);
+        g.moveTo(escort + 6, laneY - 9).lineTo(escort + 10, laneY - 9).stroke({ width: 2, color: 0xffffff });
+      } else {
+        for (let i = 0; i < 3; i++) {
+          const x = mid - 46 + i * 46 + Math.round(Math.sin(t * 1.6 + i * 2.1) * 10);
+          const y = laneY + (i % 2 === 0 ? 0 : 7);
+          person(x, y, 0x5b2a4a, 0x111111);
+          // 亂丟的垃圾
+          g.rect(x + 9, y - 1, 4, 3).fill(0xc9c2a8);
+          g.rect(x - 14, y + 3, 3, 3).fill(0x8a9a6a);
+          if (Math.sin(t * 4 + i * 2) > 0) {
+            // 大聲嚷嚷
+            g.poly([x + 4, y - 27, x + 10, y - 34, x + 8, y - 28, x + 14, y - 29, x + 5, y - 23]).fill(0xff5a5a);
+          }
+        }
+      }
+    }
+    if (sec.guard > 0 || rowdy?.caught) {
+      const n = Math.max(1, Math.min(2, sec.guard));
+      for (let i = 0; i < n; i++) {
+        const span = width - 32;
+        const p = (t * 20 + i * span) % (span * 2);
+        const patrol = 16 + (p < span ? p : span * 2 - p);
+        const x = rowdy?.caught && i === 0 ? escort : rowdy && !rowdy.caught ? mid - 80 - i * 16 : patrol;
+        person(x, laneY + (i ? 7 : 0), 0x2f5fb8, 0x1a2f66);
+        g.rect(x - 2, laneY + (i ? 7 : 0) - 11, 4, 4).fill(0xffd45a);
       }
     }
   }

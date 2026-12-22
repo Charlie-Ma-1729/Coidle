@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
@@ -184,6 +184,36 @@ function CompetePanel({ entry, shieldedUntil, scoutedUntil, onDone, defaultPerso
           </Btn>
         </div>
       )}
+      {allowed && <RowdyButton entry={entry} shielded={shielded} onDone={onDone} />}
+    </div>
+  );
+}
+
+/** 派人鬧場（暗潮湧動）：和搶客共用冷卻與對方保護期 */
+function RowdyButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shielded: boolean; onDone: () => void }) {
+  const s = state.value!;
+  const [busy, setBusy] = useState(false);
+  if (!UNDERCURRENT.enabled || s.level < ROWDY_MIN_LEVEL || entry.level < ROWDY_MIN_LEVEL) return null;
+  const go = async () => {
+    const id = mallId.value;
+    if (id === null || busy) return;
+    setBusy(true);
+    try {
+      const r = await api.rowdy(id, entry.key);
+      toast(`人已經派去「${r.target}」了`, "ok");
+      onDone();
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "失敗了", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div class="row">
+      <Btn small kind="danger" disabled={busy || shielded} onClick={() => void go()}>
+        🥷 派人鬧場 {moneyShort(rowdyCost(s.level))}
+      </Btn>
+      <span class="small dim">讓對方客人與整潔度暫時下滑。被保全抓到、又讓警方查出來，要賠償並掉口碑。</span>
     </div>
   );
 }

@@ -3,7 +3,9 @@
  * 場景只認 StageModel；真實資料與示範資料（fixtures）走同一條路。
  * 純函式、不依賴 DOM／Pixi。
  */
-import { TICKS_PER_DAY, CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, stationById, STATION_TYPE_NAME, spanTicksFactor, techFx, timeInfo, weatherNow, zoneOfSite, type CategoryDef, type PublicMallState, type Shop } from "@coidle/shared";
+import { TICKS_PER_DAY, CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, stationById, STATION_TYPE_NAME, spanTicksFactor, techFx, timeInfo, weatherNow, zoneOfSite, type CategoryDef, type PublicMallState, type Shop, UNDERCURRENT,
+  guardOf,
+} from "@coidle/shared";
 import { dateText } from "../format";
 import { buildAttention, shopFlagsFrom, type PendingInvite } from "../ui/attention";
 import type { FloorLinkKind } from "./floorplan";
@@ -191,6 +193,7 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
     dateBadge: calendarLabel(calendarDay(t.day)),
     weekend: t.offDay,
     cleaningLevel: s.cleaningLevel,
+    ...(UNDERCURRENT.enabled ? { security: { guard: guardOf(s), ...(s.rowdy && s.tick < s.rowdy.until ? { rowdy: { caught: s.rowdy.caught } } : {}) } } : {}),
     weather: weatherNow(s),
     // 「客流預測」科技才看得到明日預報；事件強制的天氣預報不到
     tomorrow: techFx(s.tech.done).forecast ? dayWeather(t.day + 1, zoneOfSite(s.site)) : null,

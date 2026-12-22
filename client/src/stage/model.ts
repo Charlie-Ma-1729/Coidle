@@ -114,6 +114,12 @@ export function attentionShopId(it: AttentionItem): string | null {
   return it.target.kind === "shop" ? it.target.shopId : null;
 }
 
+export interface StageSecurity {
+  guard: 0 | 1 | 2 | 3;
+  /** 正在被鬧場 */
+  rowdy?: { caught: boolean };
+}
+
 export interface StageModel {
   mallName: string;
   /** 所在車站（階段 7.5；沒位置＝沒有）：HUD 顯示站名、B1 連通道依站型換外觀 */
@@ -138,6 +144,8 @@ export interface StageModel {
   weekend: boolean;
   /** 清潔等級（0 不做、1 標準、2 加強）：決定下雨天會不會加派清潔員 */
   cleaningLevel: 0 | 1 | 2;
+  /** 保全與鬧場（暗潮湧動）；沒有＝不畫 */
+  security?: StageSecurity;
   /** 此刻的天氣（含事件強制的天氣） */
   weather: Weather;
   /** 明日預報；沒有「客流預測」科技時為 null */

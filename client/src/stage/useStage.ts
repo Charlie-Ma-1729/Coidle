@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
 import type { Weather } from "@coidle/shared";
 import type { FacilitySpec } from "./facilityspec";
-import type { StageFloor } from "./model";
+import type { StageFloor, StageSecurity } from "./model";
 import type { StageScene } from "./scene";
 import { setStationLook } from "./stationLook";
 
@@ -26,6 +26,7 @@ export interface UseStageOptions {
   stationType?: string;
   /** 清潔等級：下雨天加派清潔員的依據 */
   cleaningLevel: 0 | 1 | 2;
+  security?: StageSecurity;
   openHour: number;
   closeHour: number;
   /** 休息日（週末或假日）：人潮用假日的時段曲線 */
@@ -139,6 +140,7 @@ export function useStage(host: { current: HTMLElement | null }, o: UseStageOptio
 
   useEffect(() => {
     sceneRef.current?.setCleaning(o.cleaningLevel);
+    sceneRef.current?.setSecurity(o.security);
   }, [ready, o.cleaningLevel]);
 
   // 站型要在場景建圖之前設好（背景快取鍵含站型）

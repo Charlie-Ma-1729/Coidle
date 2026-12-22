@@ -37,8 +37,7 @@ import {
   weatherNow,
   weatherTrafficAverage,
   PRICE_TOLERANCE,
-  ZONES,
-} from "@coidle/shared";
+  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf } from "@coidle/shared";
 import { CalendarCard } from "../ui/CalendarCard";
 import { ConceptCard } from "../ui/ConceptCard";
 import { FacilityCard } from "../ui/FacilityCard";
@@ -288,6 +287,27 @@ function CrewCard({ kind }: { kind: UpkeepKind }) {
   );
 }
 
+/** 保全部（暗潮湧動） */
+function GuardCard() {
+  const s = state.value;
+  if (!s || !UNDERCURRENT.enabled || s.level < ROWDY_MIN_LEVEL) return null;
+  const level = guardOf(s);
+  return (
+    <Card title="🛡️ 保全部" right={<span class="small dim">{money(GUARDS[level]!.wage)}/日</span>}>
+      <div class="seg">
+        {GUARDS.map((x, lv) => (
+          <button key={x.name} class={level === lv ? "active" : ""} onClick={() => run({ type: "setGuard", level: lv as 0 | 1 | 2 | 3 })}>
+            <b>{x.name}</b>
+          </button>
+        ))}
+      </div>
+      <p class="small dim">
+        有人來館內鬧事時，當場攔下的機率 {Math.round(GUARDS[level]!.catchP * 100)}%。攔下後會報警，警方有機會查出背後指使的商場。
+      </p>
+    </Card>
+  );
+}
+
 /** 清潔、設備維護、稽查與每日固定成本。 */
 export function FacilityCards() {
   const s = state.value;
@@ -298,6 +318,7 @@ export function FacilityCards() {
   const fixed = UTILITIES_PER_DAY + upkeepCostPerDay(s, "cleaning") + upkeepCostPerDay(s, "maintenance") + wages * laborCostFactor(s.hours.open, s.hours.close) + reservedSeats;
   return (
     <>
+      <GuardCard />
       <FacilityCard />
       <div class="grid two">
         <CrewCard kind="cleaning" />

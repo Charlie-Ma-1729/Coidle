@@ -43,6 +43,7 @@ export function StageScreen(props: { model: StageModel }) {
     minuteOfDay: minute,
     weather,
     cleaningLevel: model.cleaningLevel,
+    security: model.security,
     openHour: model.openHour,
     closeHour: model.closeHour,
     weekend: model.weekend,
