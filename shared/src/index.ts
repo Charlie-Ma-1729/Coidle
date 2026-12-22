@@ -131,6 +131,7 @@ export * from "./game/meta";
 export * from "./game/weather";
 export * from "./game/ledger";
 export * from "./game/upkeep";
+export * from "./game/undercurrent";
 export * from "./game/convert";
 
 export interface HealthResponse {

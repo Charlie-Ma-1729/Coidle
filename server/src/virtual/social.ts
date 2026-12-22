@@ -1,4 +1,4 @@
-import { CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, PERSONAS, categoryHasStock, npcAcceptsAlliance, type DirectoryEntry, type VirtualPersona } from "@coidle/shared";
+import { CATEGORY_BY_ID, JOINT_PROMO_COOLDOWN_MS, PERSONAS, categoryHasStock, npcAcceptsAlliance, type DirectoryEntry, type VirtualPersona, UNDERCURRENT, ROWDY_MIN_LEVEL } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import type { MallService } from "../services/mallService";
 import { ServiceError } from "../services/errors";
@@ -71,6 +71,21 @@ export class VirtualSocial {
           return `搶 ${persona} → ${target.name}`;
         },
       });
+    }
+
+    if (UNDERCURRENT.enabled && (p.policy === "chaotic" || p.policy === "diligent") && this.levelOf(mallId) >= ROWDY_MIN_LEVEL) {
+      const marks = hit.filter((e) => e.level >= ROWDY_MIN_LEVEL);
+      if (marks.length > 0) {
+        cands.push({
+          w: p.policy === "chaotic" ? 12 : 4,
+          name: "rowdy",
+          run: () => {
+            const target = pick(marks);
+            this.svc.compete.rowdy(mallId, target.key, userId);
+            return `鬧場 → ${target.name}`;
+          },
+        });
+      }
     }
 
     const views = this.svc.alliances.list(mallId);
@@ -155,6 +170,7 @@ export class VirtualSocial {
     for (const a of attacks) {
       const mallId = Number(a.target_key.slice(2));
       if (!set.has(mallId) || this.isVirtual(a.attacker) || a.attacker <= 0) continue;
+      if (a.persona === "rowdy") continue; // 鬧場是匿名的，不知道是誰就不會回敬
       if (this.hash(a.id, 33) % 1000 >= RETALIATE_P * 1000) continue;
       this.queue.push({ at: a.ts + (1 + (this.hash(a.id, 44) % 5)) * HOUR, mallId, kind: "retaliate", target: a.attacker, persona: a.persona });
     }

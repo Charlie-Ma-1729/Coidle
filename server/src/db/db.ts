@@ -1023,6 +1023,23 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_direct_capital ON direct_capital(scope, user_id, at);
   `,
+  `
+  -- 暗潮湧動的出手紀錄（前科；也用來排警方偵辦）。solve_at＝0 表示不會查到。
+  CREATE TABLE incidents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    attacker INTEGER NOT NULL,
+    user_id INTEGER NOT NULL DEFAULT 0,
+    target_key TEXT NOT NULL,
+    cost INTEGER NOT NULL,
+    caught INTEGER NOT NULL DEFAULT 0,
+    solve_at INTEGER NOT NULL DEFAULT 0,
+    done INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX idx_incidents_due ON incidents(done, solve_at);
+  CREATE INDEX idx_incidents_attacker ON incidents(attacker, ts);
+  `,
 ];
 
 export function openDb(path: string): Db {

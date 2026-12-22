@@ -17,6 +17,12 @@ import {
   publicKey,
   type DirectoryEntry,
   type PersonaId,
+  UNDERCURRENT,
+  GUARDS,
+  POLICE_MS,
+  POLICE_SOLVE_P,
+  ROWDY_MIN_LEVEL,
+  rowdyCost,
 } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
@@ -38,6 +44,10 @@ export interface CompeteHost {
   assertCanInteract?(mallId: number): void;
   /** 兩座真人商場是不是關係企業（有共同的經營者）；沒給就不檢查 */
   related?(a: number, b: number): boolean;
+  /** 這座商場保全部的級別（暗潮湧動） */
+  guardLevel?(mallId: number): number;
+  /** 保全抓人、警方偵辦用的亂數（測試可換掉） */
+  rnd?(): number;
 }
 
 export interface CompeteResult {
@@ -48,6 +58,9 @@ export interface CompeteResult {
   hurt: boolean;
 }
 
+/** attacks 表裡鬧場那一筆的客群欄（只用來算冷卻與保護期） */
+export const ROWDY_PERSONA = "rowdy";
+
 const keyToId = (key: string): number | null => (/^m:\d+$/.test(key) ? Number(key.slice(2)) : null);
 
 export class CompeteService {
@@ -57,6 +70,10 @@ export class CompeteService {
     private readonly now: () => number,
     private readonly host: CompeteHost,
   ) {}
+
+  private rnd(): number {
+    return this.host.rnd ? this.host.rnd() : Math.random();
+  }
 
   /** 能不能對這座商場發動？回傳 null＝可以，否則回傳原因（前後端共用同一套說明） */
   blocker(attackerMall: number, target: DirectoryEntry, attackerLevel: number): string | null {
@@ -133,6 +150,52 @@ export class CompeteService {
     }
     this.host.deliver(mallId);
     return { cost, target: target.name, persona: persona as PersonaId, hurt: true };
+  }
+
+  /** 派人鬧場（暗潮湧動）：和搶客共用冷卻、每日次數與對方的保護期。出手者匿名。 */
+  rowdy(mallId: number, targetKey: string, userId = 0): { cost: number; target: string } {
+    if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
+    const target = this.world.entries().find((e) => e.key === targetKey);
+    if (!target) throw new ServiceError(404, "找不到這座商場");
+    this.host.assertCanInteract?.(mallId);
+    const me = this.host.snapshot(mallId);
+    if (me.level < ROWDY_MIN_LEVEL) throw new ServiceError(400, `商場 Lv.${ROWDY_MIN_LEVEL} 才能派人鬧場`);
+    if (target.level < ROWDY_MIN_LEVEL) throw new ServiceError(400, "對方是剛起步的小商場，不能鬧場");
+    const why = this.blocker(mallId, target, me.level);
+    if (why) throw new ServiceError(400, why);
+    const cost = rowdyCost(me.level);
+    if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
+
+    const t = this.now();
+    this.repo.addAttack(t, mallId, targetKey, ROWDY_PERSONA);
+    const targetId = keyToId(targetKey);
+    const caught = targetId !== null && this.rnd() < GUARDS[this.host.guardLevel?.(targetId) ?? 0]!.catchP;
+    const solveAt = caught && this.rnd() < POLICE_SOLVE_P ? t + POLICE_MS : 0;
+    this.repo.addIncident({ ts: t, kind: "rowdy", attacker: mallId, userId, targetKey, cost, caught, solveAt });
+    if (targetId !== null) {
+      const c = competeCoef(this.repo, `m:${mallId}`, targetKey);
+      this.repo.addMail(targetId, "rowdy_hit", { caught, c }, t, t, this.repo.serverTick(t));
+      this.host.deliver(targetId);
+    }
+    return { cost, target: target.name };
+  }
+
+  /** 排程：警方偵辦有結果的案子 */
+  tickIncidents(): void {
+    if (!UNDERCURRENT.enabled) return;
+    const t = this.now();
+    for (const i of this.repo.incidentsDue(t)) {
+      this.repo.closeIncident(i.id);
+      const targetId = keyToId(i.target_key);
+      const attacker = this.repo.mallById(i.attacker);
+      if (targetId === null || !attacker) continue;
+      const comp = this.host.spend(i.attacker, i.cost) ? i.cost : 0;
+      const at = this.repo.serverTick(t);
+      this.repo.addMail(targetId, "rowdy_solved", { who: attacker.name, comp }, t, t, at);
+      this.repo.addMail(i.attacker, "rowdy_exposed", { who: this.repo.mallById(targetId)?.name ?? "" }, t, t, at);
+      this.host.deliver(targetId);
+      this.host.deliver(i.attacker);
+    }
   }
 
   /** NPC 能不能對這座真人商場出手？回傳 null＝可以，否則回傳原因 */

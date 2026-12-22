@@ -188,6 +188,8 @@ import {
   withdrawBlocker,
   withdrawDiscount,
   liquidate,
+  guardOf,
+  GUARDS,
 } from "@coidle/shared";
 import { newInviteCode } from "../auth/password";
 import { addLog } from "../sim/state";
@@ -259,6 +261,8 @@ export function toPublic(s: MallState, serverTick?: number): PublicMallState {
 export function describeCommand(s: MallState, cmd: Command, actor: string): string | null {
   const shopName = (id: string) => s.shops.find((x) => x.id === id)?.name ?? "某間店";
   switch (cmd.type) {
+    case "setGuard":
+      return `${actor} 把保全部調成「${GUARDS[cmd.level]?.name ?? ""}」`;
     case "touch":
       return null;
     case "setPrice":
@@ -576,6 +580,7 @@ export class MallService {
       },
       assertCanInteract: (id) => this.assertCanInteract(id),
       related: (a, b) => this.related(a, b),
+      guardLevel: (id) => guardOf(this.sync(id)),
     });
     this.nearby = new NearbyEventService(repo, this.world, now, {
       deliver: (id) => {
@@ -3764,6 +3769,7 @@ export class MallService {
       this.bankruptcy.tick();
       this.tob.tick();
       this.npcActor.tick();
+      this.compete.tickIncidents();
       this.virtual.tick();
     } catch (e) {
       console.error("world tick failed", e);

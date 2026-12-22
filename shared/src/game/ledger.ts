@@ -1,6 +1,7 @@
 import { ventureFx } from "./ventureKit";
 import { CATEGORY_BY_ID, UTILITIES_PER_DAY } from "./data";
 import { upkeepCostPerDay } from "./upkeep";
+import { guardWage } from "./undercurrent";
 import { spanWageFactor } from "./floor";
 import { isHourOpen } from "./hours";
 import { RESERVE_UPKEEP_PER_DAY } from "./regulars";
@@ -21,10 +22,10 @@ export function shopWagePerDay(s: Pick<MallState, "hours" | "tech">, shop: Pick<
 }
 
 /** 一天的薪資（深夜與長時間營業有加成） */
-export function dailyWages(s: Pick<MallState, "shops" | "hours" | "tech">): number {
+export function dailyWages(s: Pick<MallState, "shops" | "hours" | "tech" | "guard">): number {
   let c = 0;
   for (const shop of s.shops) c += shopWagePerDay(s, shop);
-  return c;
+  return c + guardWage(s);
 }
 
 /** 一天的營運支出（水電、清潔、維護）：可扣抵進項稅 */

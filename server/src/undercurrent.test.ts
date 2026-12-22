@@ -1,0 +1,93 @@
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { COMPETE_NEWBIE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
+import { buildApp } from "./app";
+import { applyCommand } from "./sim/commands";
+import { calm } from "./testutil";
+
+const clock = { t: WORLD_EPOCH_MS + 86_400_000 };
+const opened: ReturnType<typeof buildApp>[] = [];
+beforeAll(() => {
+  UNDERCURRENT.enabled = true;
+});
+afterAll(() => {
+  UNDERCURRENT.enabled = false;
+});
+afterEach(async () => {
+  while (opened.length) await opened.pop()!.app.close();
+});
+
+async function setup(levels = [3, 3]) {
+  clock.t = WORLD_EPOCH_MS + 86_400_000;
+  const a = buildApp({ config: { dbPath: ":memory:" }, now: () => clock.t });
+  opened.push(a);
+  const users: { cookie: string; id: number }[] = [];
+  for (const name of ["alice", "bob"]) {
+    const res = await a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: name, password: "password123", displayName: name } });
+    const cookie = `coidle_sid=${res.cookies.find((x) => x.name === "coidle_sid")!.value}`;
+    const me = (await a.app.inject({ method: "GET", url: "/api/me", headers: { cookie } })).json();
+    users.push({ cookie, id: me.user.id as number });
+  }
+  const malls = users.map((u, i) => a.service.createMall(u.id, `商場${i}`).mallId);
+  calm(a.service, ...malls);
+  clock.t += COMPETE_NEWBIE_MS + 1000;
+  const cache = (a.service as unknown as { cache: Map<number, MallState> }).cache;
+  malls.forEach((id, i) => {
+    const s = structuredClone(a.service.sync(id));
+    s.level = levels[i]!;
+    s.funds = 50_000_000;
+    for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
+    cache.set(id, s);
+  });
+  clock.t += 61_000;
+  malls.forEach((id) => a.service.sync(id));
+  const rnd = { v: 0.99 };
+  (a.service.compete as unknown as { host: { rnd(): number } }).host.rnd = () => rnd.v;
+  const send = () => a.app.inject({ method: "POST", url: `/api/malls/${malls[0]}/world/rowdy`, headers: { cookie: users[0]!.cookie }, payload: { target: `m:${malls[1]}` } });
+  return { a, malls, send, rnd };
+}
+
+describe("派人鬧場", () => {
+  it("扣費、影響對方、通知不透露出手者；和搶客共用保護期", async () => {
+    const { a, malls, send } = await setup();
+    const before = a.service.sync(malls[0]!).funds;
+    expect((await send()).statusCode).toBe(200);
+    expect(a.service.sync(malls[0]!).funds).toBeLessThanOrEqual(before - rowdyCost(3));
+    const t = a.service.sync(malls[1]!);
+    expect(t.rowdy?.caught).toBe(false);
+    expect(t.rowdy!.until - t.rowdy!.from).toBe(ROWDY_HIT.ticks);
+    expect(JSON.stringify(t.world.notices)).not.toContain("商場0");
+    expect(a.service.compete.blocker(malls[0]!, a.service.world.entries().find((e) => e.key === `m:${malls[1]}`)!, 3)).toBeTruthy();
+  });
+
+  it("抓到且警方查出來：公開出手者並賠償", async () => {
+    const { a, malls, send, rnd } = await setup();
+    rnd.v = 0;
+    await send();
+    expect(a.service.sync(malls[1]!).rowdy?.caught).toBe(true);
+    const funds = a.service.sync(malls[0]!).funds;
+    clock.t += POLICE_MS + 1000;
+    a.service.compete.tickIncidents();
+    a.service.compete.tickIncidents(); // 只結算一次
+    expect(JSON.stringify(a.service.sync(malls[1]!).world.notices)).toContain("商場0");
+    expect(JSON.stringify(a.service.sync(malls[0]!).world.notices)).toContain("查出來");
+    expect(funds - a.service.sync(malls[0]!).funds).toBeGreaterThan(0);
+  });
+
+  it("等級不足與總開關關閉都不能出手", async () => {
+    const low = await setup([1, 1]);
+    expect((await low.send()).statusCode).toBe(400);
+    const off = await setup();
+    UNDERCURRENT.enabled = false;
+    expect((await off.send()).statusCode).toBe(400);
+    UNDERCURRENT.enabled = true;
+  });
+
+  it("保全部要付薪水", async () => {
+    const { a, malls } = await setup();
+    const s = structuredClone(a.service.sync(malls[0]!));
+    const base = dailyWages(s);
+    const r = applyCommand(s, { type: "setGuard", level: 2 });
+    if (!r.ok) throw new Error(r.error);
+    expect(dailyWages(r.state)).toBe(base + GUARDS[2]!.wage);
+  });
+});

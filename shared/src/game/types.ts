@@ -1127,6 +1127,10 @@ export interface MallState {
   touristHeat: number;
   peakLocal: number;
   peakTourist: number;
+/** 保全部級別（暗潮湧動；沒有＝0） */
+  guard?: number;
+  /** 最近一次被人鬧場（畫面用）：tick < until 時場內有奧客 */
+  rowdy?: { from: number; until: number; caught: boolean };
   cleanliness: number;
   equipment: number;
   cleaningLevel: 0 | 1 | 2;

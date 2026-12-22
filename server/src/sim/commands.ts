@@ -1,4 +1,6 @@
-import { actionLabel, closeShop, techFx, type ReviewReplyId } from "@coidle/shared";
+import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
+  ROWDY_MIN_LEVEL,
+} from "@coidle/shared";
 import { logFlow } from "./flow";
 import {
   CATEGORY_BY_ID,
@@ -292,6 +294,13 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       if (![0, 1, 2].includes(cmd.level)) return err("等級無效");
       s.cleaningLevel = cmd.level;
       delete s.crew?.cleaners; // 選等級＝回到自動
+      break;
+
+    case "setGuard":
+      if (!UNDERCURRENT.enabled) return err("尚未開放");
+      if (![0, 1, 2, 3].includes(cmd.level)) return err("等級無效");
+      if (s.level < ROWDY_MIN_LEVEL) return err(`商場 Lv.${ROWDY_MIN_LEVEL} 才能設保全部`);
+      s.guard = cmd.level;
       break;
 
     case "setMaintenance":
