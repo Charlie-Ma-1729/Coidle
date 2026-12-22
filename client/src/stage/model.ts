@@ -126,6 +126,10 @@ export interface StageSecurity {
   blackTruck?: boolean;
   /** 稅務或查緝人員在館內搬箱子 */
   raid?: boolean;
+  /** 自治會燈籠、道上的人、官員的黑頭車 */
+  guild?: boolean;
+  gang?: boolean;
+  official?: boolean;
 }
 
 export interface StageModel {

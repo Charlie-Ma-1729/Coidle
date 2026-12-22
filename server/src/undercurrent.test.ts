@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { COMPETE_NEWBIE_MS, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
+import { COMPETE_NEWBIE_MS, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, directPenalty, gangFee, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { applyCommand } from "./sim/commands";
 import { auditMall } from "./sim/shady";
@@ -182,6 +182,31 @@ describe("走私與逃漏稅", () => {
     expect(a.service.compete.probe(malls[0]!, `m:${malls[1]}`).tier).toBe(3);
     a.service.compete.tip(malls[0]!, `m:${malls[1]}`);
     expect(a.service.sync(malls[1]!).shady!.debt).toBeGreaterThan(0);
+  });
+});
+
+describe("人脈", () => {
+  it("切割幫派會被糾纏；和幫派往來就進不了自治會", async () => {
+    const { a, malls } = await setup([6, 6]);
+    const s = structuredClone(a.service.sync(malls[0]!));
+    const run = (st: MallState, cmd: Parameters<typeof applyCommand>[1]) => {
+      const r = applyCommand(st, cmd);
+      if (!r.ok) throw new Error(r.error);
+      return r.state;
+    };
+    const withGang = run(s, { type: "joinTie", kind: "gang" });
+    expect(applyCommand(withGang, { type: "joinTie", kind: "guild" }).ok).toBe(false);
+    const out = run(withGang, { type: "quitTie", kind: "gang" });
+    expect(out.ties?.gang).toBeUndefined();
+    expect(out.rowdy).toBeDefined();
+    expect(gangFee(0, 700)).toBe(gangFee(0, 7000));
+    expect(directPenalty({ pref: "osaka", type: "shop", tier: "xl" }, true)).toBe(true);
+    expect(directPenalty({ pref: "nagano", type: "shop", tier: "xl" }, true)).toBe(false);
+  });
+
+  it("有熟識官員才能請人關照對手", async () => {
+    const { a, malls } = await setup([6, 6]);
+    expect(() => a.service.compete.sic(malls[0]!, `m:${malls[1]}`)).toThrow();
   });
 });
 

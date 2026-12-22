@@ -1075,6 +1075,33 @@ export class StageScene {
         g.rect(x - 11, low + (i % 2) * 6 - 12, 10, 9).fill(0xe8d9a8).stroke({ width: 1, color: 0x6b4a22 });
       }
     }
+    // 自治會：上排走道掛一串燈籠
+    if (sec.guild) {
+      for (let x = 24; x < width - 16; x += 46) {
+        const sway = Math.round(Math.sin(t * 1.5 + x) * 1.5);
+        g.moveTo(x + sway, laneY - 34).lineTo(x + sway, laneY - 29).stroke({ width: 1, color: 0x222222 });
+        g.ellipse(x + sway, laneY - 23, 5, 7).fill(0xe8453a).stroke({ width: 1, color: 0x5a140f });
+        g.rect(x + sway - 4, laneY - 24, 8, 2).fill(0xffd45a);
+      }
+    }
+    // 道上的人：下排走道右側站著兩個戴墨鏡的
+    if (sec.gang) {
+      for (let i = 0; i < 2; i++) {
+        const x = width - 42 - i * 18;
+        const y = low + Math.round(Math.sin(t * 0.8 + i) * 1);
+        person(x, y, 0x111116, 0x0a0a0c);
+        g.rect(x - 4, y - 18, 8, 2).fill(0x000000);
+      }
+    }
+    // 官員：上排走道右側停一輛黑頭車
+    if (sec.official) {
+      g.roundRect(width - 76, laneY - 20, 56, 18, 6).fill(0x0c0c12).stroke({ width: 1, color: 0x8a90b8 });
+      g.roundRect(width - 64, laneY - 28, 30, 11, 4).fill(0x16161f);
+      g.rect(width - 60, laneY - 26, 10, 7).fill(0x2f3f66);
+      g.rect(width - 47, laneY - 26, 10, 7).fill(0x2f3f66);
+      g.circle(width - 64, laneY - 1, 5).fill(0x000000);
+      g.circle(width - 30, laneY - 1, 5).fill(0x000000);
+    }
     if (sec.guard > 0 || rowdy?.caught) {
       const n = Math.max(1, Math.min(2, sec.guard));
       for (let i = 0; i < n; i++) {

@@ -5,8 +5,11 @@ import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
   SMUGGLE_MIN_LEVEL,
   TAX_MIN_LEVEL,
   AMEND_RATE,
+  TIES_MIN_LEVEL,
+  dayOfTick,
 } from "@coidle/shared";
 import { logFlow } from "./flow";
+import { quitTie } from "./shady";
 import {
   CATEGORY_BY_ID,
   FACILITY_BY_KIND,
@@ -53,7 +56,6 @@ import {
   slotBusy,
   slotSpan,
   openPlanEnabled,
-  dayOfTick,
   instantBuildEnabled,
   planResize,
   shopSpan,
@@ -342,6 +344,25 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       if (s.funds < pay) return err("現金不足，補繳不了");
       s.funds -= pay;
       s.shady = { ...s.shady, hidden: 0, hiddenTier: 0 };
+      break;
+    }
+
+    case "joinTie":
+    case "quitTie": {
+      if (!UNDERCURRENT.enabled) return err("尚未開放");
+      if (!["gang", "official", "guild"].includes(cmd.kind)) return err("指令格式不正確");
+      const day = dayOfTick(s.tick);
+      if (cmd.type === "quitTie") {
+        if (cmd.kind === "gang" ? s.ties?.gang === undefined : !s.ties?.[cmd.kind]) return err("目前沒有這層往來");
+        quitTie(s, cmd.kind, day, cmd.confess === true);
+        break;
+      }
+      if (s.level < TIES_MIN_LEVEL) return err(`商場 Lv.${TIES_MIN_LEVEL} 才會有人找上門`);
+      if (cmd.kind === "guild") {
+        if (s.ties?.gang !== undefined || s.ties?.official) return err("自治會不收和這些人來往的商場");
+        s.ties = { ...s.ties, guild: true };
+      } else if (cmd.kind === "gang") s.ties = { ...s.ties, gang: s.ties?.gang ?? day, guild: false };
+      else s.ties = { ...s.ties, official: true, guild: false };
       break;
     }
 

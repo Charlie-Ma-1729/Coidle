@@ -275,6 +275,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
     case "setLegal":
       return `${actor} 把法務部調成「${LEGAL_DEPTS[cmd.level]?.name ?? ""}」`;
     case "setShady":
+    case "joinTie":
+    case "quitTie":
       return null; // 帳務與貨源不寫進隊友動態
     case "amendTax":
       return `${actor} 做了修正申告，補繳稅款`;
@@ -603,6 +605,7 @@ export class MallService {
       smearTrue: (id, topic) => smearTrue(this.sync(id), topic),
       legalLevel: (id) => legalOf(this.sync(id)),
       evadeTier: (id) => this.sync(id).shady?.hiddenTier ?? 0,
+      ties: (id) => this.sync(id).ties ?? {},
     });
     this.nearby = new NearbyEventService(repo, this.world, now, {
       deliver: (id) => {

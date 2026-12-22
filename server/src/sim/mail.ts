@@ -98,7 +98,7 @@ export function applyMail(s: MallState, mail: Mail): void {
     case "rowdy_hit": {
       const caught = p.caught === true;
       const d = caught ? ROWDY_CAUGHT : ROWDY_HIT;
-      const c = num(p.c, 0, 1);
+      const c = num(p.c, 0, 1) * (num(p.boost, 0.5, 2) || 1);
       const rng = createRng(hash32(s.seed ^ 0x2b1d, s.tick));
       applyEffects(
         s,
@@ -155,7 +155,7 @@ export function applyMail(s: MallState, mail: Mail): void {
     }
     // 有人向國稅局檢舉：帳上真的有問題才查得出東西
     case "tax_tip": {
-      if (auditMall(s)) notice(s, "📮 有人向國稅局檢舉了本館。");
+      if (auditMall(s)) notice(s, p.official === true ? "📮 稅務單位突然對本館特別有興趣。" : "📮 有人向國稅局檢舉了本館。");
       break;
     }
     // 警方查出金主：被鬧的一方收到通知與賠償

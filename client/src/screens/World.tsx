@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, TAX_MIN_LEVEL, probeCost, EVASION, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, TAX_MIN_LEVEL, probeCost, EVASION, SIC_COST, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
@@ -324,6 +324,11 @@ function ProbeRow({ entry, onDone }: { entry: DirectoryEntry; onDone: () => void
         🧾 查帳 {moneyShort(probeCost(s.level))}
       </Btn>
       {tier !== null && <span class="small">{tier > 0 ? `帳很可疑，像是「${EVASION[tier]!.name}」` : "沒查到東西"}</span>}
+      {s.ties?.official && (
+        <Btn small kind="danger" disabled={busy} onClick={() => void call(async (id) => { await api.sic(id, entry.key); toast("招呼打過了", "ok"); })}>
+          🤝 請官員關照 {moneyShort(SIC_COST)}
+        </Btn>
+      )}
       {!!tier && (
         <Btn small kind="danger" disabled={busy} onClick={() => void call(async (id) => { await api.tip(id, entry.key); setTier(null); toast("檢舉信寄出了", "ok"); })}>
           📮 向國稅局檢舉

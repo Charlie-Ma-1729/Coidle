@@ -9,7 +9,7 @@ import type { MallSite } from "./site/site";
 import type { PlayerRival } from "./tender";
 import type { GroupState, VenturesState } from "./ventures";
 
-import type { ShadyState } from "./undercurrent";
+import type { ShadyState, TiesState } from "./undercurrent";
 
 export type PersonaId = "tourist" | "local" | "commuter" | "family" | "student" | "couple";
 export type IndexId = "localRep" | "touristHeat";
@@ -1138,6 +1138,8 @@ export interface MallState {
   legalDept?: number;
   /** 走私、逃漏稅、會計部（暗潮湧動） */
   shady?: ShadyState;
+  /** 官員、幫派、自治會（暗潮湧動） */
+  ties?: TiesState;
   /** 水軍正在洗版（畫面用） */
   trolls?: { until: number; good: boolean };
   /** 最近一次被爆料（畫面用）：tick < until 時門口有記者 */

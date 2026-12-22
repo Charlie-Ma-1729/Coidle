@@ -37,7 +37,7 @@ import {
   weatherNow,
   weatherTrafficAverage,
   PRICE_TOLERANCE,
-  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf, TROLL_MIN_LEVEL, LEGAL_DEPTS, legalOf, DISCLOSE_COST, trollCost, SMUGGLE_MIN_LEVEL, SMUGGLE, TAX_MIN_LEVEL, EVASION, ACCT_DEPTS } from "@coidle/shared";
+  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf, TROLL_MIN_LEVEL, LEGAL_DEPTS, legalOf, DISCLOSE_COST, trollCost, SMUGGLE_MIN_LEVEL, SMUGGLE, TAX_MIN_LEVEL, EVASION, ACCT_DEPTS, TIES_MIN_LEVEL, TIE_FEE, gangFee, dayOfTick } from "@coidle/shared";
 import { CalendarCard } from "../ui/CalendarCard";
 import { ConceptCard } from "../ui/ConceptCard";
 import { FacilityCard } from "../ui/FacilityCard";
@@ -431,6 +431,45 @@ function ShadyCards() {
   );
 }
 
+/** 人脈（暗潮湧動） */
+function TiesCard() {
+  const s = state.value;
+  if (!s || !UNDERCURRENT.enabled || s.level < TIES_MIN_LEVEL) return null;
+  const t = s.ties ?? {};
+  const day = dayOfTick(s.tick);
+  return (
+    <Card title="🤝 人脈">
+      <div class="row between">
+        <span class="small">🏮 商店街自治會（{money(TIE_FEE.guild)}/日）：被鬧、被爆料的傷害較輕。</span>
+        <Btn small onClick={() => run(t.guild ? { type: "quitTie", kind: "guild" } : { type: "joinTie", kind: "guild" })}>{t.guild ? "退出" : "加入"}</Btn>
+      </div>
+      <div class="row between">
+        <span class="small">
+          🏛️ 公部門的熟人（接待費 {money(TIE_FEE.official)}/日）：稅務調查先聽到風聲，還能請他「關照」對手。行賄一旦立案，名聲重挫。
+        </span>
+        {t.official ? (
+          <span class="row">
+            <Btn small onClick={() => run({ type: "quitTie", kind: "official" })}>不再往來</Btn>
+            <Btn small onClick={() => run({ type: "quitTie", kind: "official", confess: true })}>主動說明</Btn>
+          </span>
+        ) : (
+          <Btn small kind="danger" onClick={() => run({ type: "joinTie", kind: "official" })}>打點</Btn>
+        )}
+      </div>
+      <div class="row between">
+        <span class="small">
+          🕶️ 道上的朋友（保護費 {money(t.gang !== undefined ? gangFee(t.gang, day) : TIE_FEE.gang)}/日，會越要越多）：鬧場更兇、警方更難查到你。被查到會受罰或公開名稱。
+        </span>
+        {t.gang !== undefined ? (
+          <Btn small onClick={() => run({ type: "quitTie", kind: "gang" })}>切割</Btn>
+        ) : (
+          <Btn small kind="danger" onClick={() => run({ type: "joinTie", kind: "gang" })}>付保護費</Btn>
+        )}
+      </div>
+    </Card>
+  );
+}
+
 /** 清潔、設備維護、稽查與每日固定成本。 */
 export function FacilityCards() {
   const s = state.value;
@@ -445,6 +484,7 @@ export function FacilityCards() {
       <PrIntelCards />
       <LegalCard />
       <ShadyCards />
+      <TiesCard />
       <FacilityCard />
       <div class="grid two">
         <CrewCard kind="cleaning" />

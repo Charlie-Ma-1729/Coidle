@@ -274,6 +274,7 @@ export const api = {
   mole: (id: number, target: string) => request<{ cost: number; target: string; report: MoleReport | null }>("POST", `/api/malls/${id}/world/mole`, { target }),
   probe: (id: number, target: string) => request<{ cost: number; target: string; tier: number }>("POST", `/api/malls/${id}/world/probe`, { target }),
   tip: (id: number, target: string) => request<{ target: string }>("POST", `/api/malls/${id}/world/tip`, { target }),
+  sic: (id: number, target: string) => request<{ target: string }>("POST", `/api/malls/${id}/world/sic`, { target }),
   jointPromo: (id: number, aid: number) => request<{ alliances: AllianceView[]; cost: number }>("POST", `/api/malls/${id}/world/alliance/${aid}/joint`, {}),
   contentEvents: () => request<{ events: EventDef[] }>("GET", "/api/content/events"),
   contentRegulars: () => request<{ regulars: RegularDef[] }>("GET", "/api/content/regulars"),

@@ -167,3 +167,37 @@ export const PROBE_COST_PER_LEVEL = 200_000;
 export const probeCost = (level: number): number => PROBE_COST_PER_LEVEL * Math.max(1, level);
 export const PROBE_MAX_PER_DAY = 3;
 export const PROBE_P = [0, 0.3, 0.55, 0.8] as const;
+
+// ───────── 官員、幫派、商店街自治會（L6） ─────────
+export const TIES_MIN_LEVEL = 6;
+export type TieKind = "gang" | "official" | "guild";
+export interface TiesState {
+  /** 付保護費開始的遊戲日 */
+  gang?: number;
+  official?: boolean;
+  guild?: boolean;
+  /** 收過勸告的遊戲日 */
+  warned?: number;
+  /** 斷了往來但行賄紀錄還在：這天之前仍可能被查 */
+  bribedUntil?: number;
+}
+export const TIE_FEE: Record<TieKind, number> = { gang: 60_000, official: 80_000, guild: 10_000 };
+/** 保護費越要越多：每 7 天加一成，最多三倍 */
+export const gangFee = (since: number, day: number): number => Math.round(TIE_FEE.gang * Math.min(3, 1 + 0.1 * Math.floor(Math.max(0, day - since) / 7)));
+export const GANG_EXPOSE_P = 0.004;
+export const OFFICIAL_EXPOSE_P = 0.003;
+export const BRIBE_TRAIL_P = 0.001;
+export const BRIBE_TRAIL_DAYS = 90;
+/** 幫派撐腰：鬧場更兇、警方更難查到你 */
+export const GANG_ROWDY_BOOST = 1.5;
+export const GANG_TRACE_MULT = 0.5;
+export const OFFICIAL_AUDIT_MULT = 0.5;
+export const GUILD_DAMAGE_MULT = 0.8;
+/** 請官員「關照」一座對手 */
+export const SIC_COST = 2_000_000;
+export const EXPOSE_REP = { gangPublic: -12, gangPenalty: -8, official: -15, confess: -5 };
+/** 設有暴力排除特別強化地域的都府縣 */
+export const SPECIAL_ZONE_PREFS: readonly string[] = ["osaka", "tokyo", "gunma", "kumamoto", "toyama", "kanagawa", "okinawa", "miyagi", "ibaraki"];
+/** 違反時直接罰款（而不是先勸告）：繁華街的站前商場、有餐飲店 */
+export const directPenalty = (station: { pref: string; type: string; tier: string } | undefined, hasFood: boolean): boolean =>
+  !!station && hasFood && station.type === "shop" && (station.tier === "xl" || station.tier === "l") && SPECIAL_ZONE_PREFS.includes(station.pref);

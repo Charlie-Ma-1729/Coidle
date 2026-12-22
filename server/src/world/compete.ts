@@ -42,6 +42,11 @@ import {
   moleCost,
   MOLE_SUCCESS_P,
   type MoleReport,
+  type TiesState,
+  GANG_ROWDY_BOOST,
+  GANG_TRACE_MULT,
+  GUILD_DAMAGE_MULT,
+  SIC_COST,
   TAX_MIN_LEVEL,
   probeCost,
   PROBE_MAX_PER_DAY,
@@ -74,6 +79,8 @@ export interface CompeteHost {
   legalLevel?(mallId: number): number;
   /** 這座商場帳外沒被查到的最高逃稅階級 */
   evadeTier?(mallId: number): number;
+  /** 和官員、幫派、自治會的關係 */
+  ties?(mallId: number): TiesState;
   /** 爆料內容在這座商場是否屬實 */
   smearTrue?(mallId: number, topic: SmearTopic): boolean;
   /** 保全抓人、警方偵辦用的亂數（測試可換掉） */
@@ -204,11 +211,13 @@ export class CompeteService {
     this.repo.addAttack(t, mallId, targetKey, ROWDY_PERSONA);
     const targetId = keyToId(targetKey);
     const caught = targetId !== null && this.rnd() < GUARDS[this.host.guardLevel?.(targetId) ?? 0]!.catchP;
-    const solveAt = caught && this.rnd() < POLICE_SOLVE_P ? t + POLICE_MS : 0;
+    const backed = this.host.ties?.(mallId).gang !== undefined;
+    const solveAt = caught && this.rnd() < POLICE_SOLVE_P * (backed ? GANG_TRACE_MULT : 1) ? t + POLICE_MS : 0;
     this.repo.addIncident({ ts: t, kind: "rowdy", attacker: mallId, userId, targetKey, cost, caught, solveAt });
     if (targetId !== null) {
       const c = competeCoef(this.repo, `m:${mallId}`, targetKey);
-      this.repo.addMail(targetId, "rowdy_hit", { caught, c }, t, t, this.repo.serverTick(t));
+      const boost = (backed ? GANG_ROWDY_BOOST : 1) * (this.host.ties?.(targetId).guild ? GUILD_DAMAGE_MULT : 1);
+      this.repo.addMail(targetId, "rowdy_hit", { caught, c, boost }, t, t, this.repo.serverTick(t));
       this.host.deliver(targetId);
     }
     return { cost, target: target.name };
@@ -240,7 +249,7 @@ export class CompeteService {
     this.repo.addIncident({ ts: t, kind: "smear", attacker: mallId, userId, targetKey, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
     if (targetId !== null) {
       const c = competeCoef(this.repo, `m:${mallId}`, targetKey);
-      const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage;
+      const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage * (this.host.ties?.(targetId).guild ? GUILD_DAMAGE_MULT : 1);
       this.repo.addMail(targetId, "smear_hit", { topic: def.id, real, weekly, damage, c }, t, t, this.repo.serverTick(t));
       this.host.deliver(targetId);
     }
@@ -359,6 +368,26 @@ export class CompeteService {
     const targetId = keyToId(targetKey);
     if (targetId !== null) {
       this.repo.addMail(targetId, "tax_tip", {}, t, t, this.repo.serverTick(t));
+      this.host.deliver(targetId);
+    }
+    return { target: target.name };
+  }
+
+  /** 透過熟識的官員讓對方被查：帳上真的有問題才查得出來 */
+  sic(mallId: number, targetKey: string): { target: string } {
+    if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
+    const target = this.world.entries().find((e) => e.key === targetKey);
+    if (!target) throw new ServiceError(404, "找不到這座商場");
+    this.host.assertCanInteract?.(mallId);
+    if (!this.host.ties?.(mallId).official) throw new ServiceError(400, "你在公部門沒有熟人");
+    const why = this.blocker(mallId, target, this.host.snapshot(mallId).level);
+    if (why) throw new ServiceError(400, why);
+    if (!this.host.spend(mallId, SIC_COST)) throw new ServiceError(400, "資金不足");
+    const t = this.now();
+    this.repo.addAttack(t, mallId, targetKey, TIP_PERSONA);
+    const targetId = keyToId(targetKey);
+    if (targetId !== null) {
+      this.repo.addMail(targetId, "tax_tip", { official: true }, t, t, this.repo.serverTick(t));
       this.host.deliver(targetId);
     }
     return { target: target.name };
