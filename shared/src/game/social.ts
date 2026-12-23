@@ -46,6 +46,8 @@ export interface SocialPostView {
   liked?: boolean;
   reposted?: boolean;
   mine?: boolean;
+  /** 已經追蹤這個帳號 */
+  followed?: boolean;
   /** 只有自己看得到的審核狀態 */
   pending?: boolean;
   /** 看起來像水軍（情報室才看得出來） */

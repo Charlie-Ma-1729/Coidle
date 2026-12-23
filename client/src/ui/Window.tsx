@@ -9,7 +9,7 @@ export interface WinTab {
   badge?: number;
 }
 
-/** 樞紐視窗外殼：標題列 → 摘要 → 分頁（≤4）→ 內容。桌機置中、手機從底部滑出。 */
+/** 樞紐頁面外殼：標題列 → 摘要 → 分頁（≤4）→ 內容。預設整頁（下方主選單還在）；popup 才是浮在地圖上的小框。 */
 export function Window(props: {
   title: string;
   icon: GlyphKey;
@@ -18,6 +18,8 @@ export function Window(props: {
   tab: string;
   onTab: (id: string) => void;
   onClose: () => void;
+  /** 只有短暫跳出的小框（日報、待決事件）用；其他一律是整頁 */
+  popup?: boolean;
   children: ComponentChildren;
 }) {
   useEffect(() => {
@@ -26,14 +28,21 @@ export function Window(props: {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div class="st-win-wrap" onClick={(e) => e.target === e.currentTarget && props.onClose()}>
+    <div class={props.popup ? "st-win-wrap" : "st-win-wrap st-full"} onClick={(e) => e.target === e.currentTarget && props.onClose()}>
       <div class="st-win st-panel" role="dialog" aria-modal="true" aria-label={props.title}>
         <div class="st-win-bar">
+          {!props.popup && (
+            <button class="st-btn st-back" onClick={props.onClose} aria-label="關閉">
+              ← 返回
+            </button>
+          )}
           <Icon name={props.icon} size={3} />
           <h2>{props.title}</h2>
-          <button class="st-btn sq st-x" style={{ marginLeft: "auto" }} onClick={props.onClose} aria-label="關閉">
-            ✕
-          </button>
+          {props.popup && (
+            <button class="st-btn sq st-x" style={{ marginLeft: "auto" }} onClick={props.onClose} aria-label="關閉">
+              ✕
+            </button>
+          )}
         </div>
         {props.summary && (
           <div class="st-win-sum">

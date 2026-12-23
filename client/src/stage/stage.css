@@ -380,3 +380,17 @@
 /* 集團首頁街景的小標 */
 .group-town .gt-label { position: absolute; transform: translateX(-50%); z-index: 1; padding: 0 4px; border: 0; border-radius: 3px; background: rgb(10 14 29 / 72%); color: #fff; font-size: 11px; line-height: 15px; white-space: nowrap; }
 .group-town button.gt-label { cursor: pointer; }
+
+/* 全畫面頁面：蓋住整個商場畫面，內容置中一欄 */
+.st-win-wrap.st-full { position: fixed; z-index: 45; display: block; padding: 0; background: var(--bg); bottom: calc(var(--st-dock-h, 0px) + env(safe-area-inset-bottom)); }
+.st-root:has(.st-full) .st-dock { z-index: 46; }
+.st-full .st-win { width: 100%; height: 100%; border: 0; border-radius: 0; box-shadow: none; background: var(--bg); }
+.st-full .st-win-bar, .st-full .st-win-sum, .st-full .st-tabs, .st-full .st-win-body { padding-inline: max(12px, calc((100% - 680px) / 2)); }
+.st-full .st-win-bar { padding-top: max(10px, env(safe-area-inset-top)); }
+.st-full .st-win-body { background: var(--bg); padding-bottom: 24px; }
+.st-back { padding: 4px 10px; }
+.sx-mini { margin-left: auto; border: 1px solid var(--line); background: none; border-radius: 999px; padding: 1px 10px; font-size: 0.76rem; color: var(--cyan); cursor: pointer; }
+.sx-mini.on { color: var(--dim); }
+
+/* 桌機的主選單是浮著的，整頁內容要多讓一點 */
+@media (min-width: 560px) { .st-win-wrap.st-full { bottom: calc(var(--st-dock-h, 0px) + 14px); } }

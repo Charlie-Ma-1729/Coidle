@@ -87,6 +87,7 @@ export class CommunityService {
     const mine = this.db.myReactions(v.userId, ids);
     const names = new Map(this.host.entries().map((e) => [e.key, e.name]));
     const intel = this.host.intelLevel(v.mallId);
+    const followed = new Set(this.db.follows(v.userId));
     return rows.map((r) => {
       // 互動數隨貼文變舊慢慢長到目標值（2 小時）
       const grown = Math.min(1, Math.max(0, now - r.visible_at) / 7_200_000);
@@ -107,6 +108,7 @@ export class CommunityService {
         ...(mine.has(`${r.id}:repost`) ? { reposted: true } : {}),
         ...(r.author_key === mallKey(v.mallId) ? { mine: true } : {}),
         ...(r.status === "pending" ? { pending: true } : {}),
+        ...(followed.has(r.author_key) ? { followed: true } : {}),
         // 情報室看得出有組織的帳號（只對自己商場的貼文標示）
         ...(intel > 0 && r.new_account && r.about_key === mallKey(v.mallId) && (intel >= 2 || r.id % 2 === 0) ? { suspicious: true } : {}),
       };

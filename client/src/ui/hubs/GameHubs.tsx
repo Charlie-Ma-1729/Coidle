@@ -332,7 +332,7 @@ export function PendingWindow(props: { kind: "event" | "inspection"; uid: string
   const ins = props.kind === "inspection" ? s.inspections.pending.find((n) => n.uid === props.uid) : undefined;
   const gone = !ev && !ins;
   return (
-    <Window title={props.kind === "event" ? "待決事件" : "稽查預告"} icon="event" tabs={[]} tab="" onTab={() => {}} onClose={props.onClose}>
+    <Window popup title={props.kind === "event" ? "待決事件" : "稽查預告"} icon="event" tabs={[]} tab="" onTab={() => {}} onClose={props.onClose}>
       {ev && <EventChoiceCard s={s} p={ev} />}
       {ins && <InspectionCard s={s} n={ins} />}
       {gone && <p class="empty">這件事已經處理完了。</p>}

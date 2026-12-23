@@ -79,6 +79,17 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
       fail(e);
     }
   };
+  const follow = async () => {
+    const id = mallId.value;
+    if (id === null) return;
+    try {
+      await api.socialFollow(id, p.author.key, !p.followed);
+      toast(p.followed ? "已取消追蹤" : "追蹤了，可以在時間軸的「追蹤中」看", "ok");
+      act.reload();
+    } catch (e) {
+      fail(e);
+    }
+  };
   return (
     <article class="sx-post">
       <button type="button" class="sx-plain" aria-label={`${p.author.name}的個人頁`} onClick={() => act.open({ profile: p.author.key })}>
@@ -92,6 +103,12 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
             <span class="dim">@{p.author.handle}</span>
           </button>
           <span class="dim">・{ago(p.ts)}</span>
+          {/* 匿名帳號用完即丟，不給追蹤 */}
+          {!p.mine && p.author.kind !== "anon" && (
+            <button type="button" class={p.followed ? "sx-mini on" : "sx-mini"} aria-pressed={p.followed} onClick={() => void follow()}>
+              {p.followed ? "追蹤中" : "＋追蹤"}
+            </button>
+          )}
         </div>
         {(p.mine || p.pending || p.author.isNew || p.suspicious) && (
           <div class="sx-flags">
