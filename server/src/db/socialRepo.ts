@@ -90,13 +90,19 @@ export class SocialRepo {
     return Number(r.n);
   }
 
-  repliedTo(authorKey: string, postId: number): boolean {
-    return !!this.db.prepare("SELECT 1 FROM social_posts WHERE author_key = ? AND reply_to = ?").get(authorKey, postId);
+  /** 這個帳號公開回覆過這則貼文幾次 */
+  repliesTo(authorKey: string, postId: number): number {
+    const r = this.db.prepare("SELECT COUNT(*) AS n FROM social_posts WHERE author_key = ? AND reply_to = ? AND status = 'ok'").get(authorKey, postId) as { n: number };
+    return Number(r.n);
+  }
+
+  setText(id: number, text: string): void {
+    this.db.prepare("UPDATE social_posts SET text = ?, reviewed = 0 WHERE id = ?").run(text, id);
   }
 
   rewardedReplies(authorKey: string, since: number): number {
     const r = this.db
-      .prepare("SELECT COUNT(DISTINCT p.reply_to) AS n FROM social_posts p JOIN social_posts c ON c.id = p.reply_to WHERE p.author_key = ? AND p.ts > ? AND c.kind = 'complaint'")
+      .prepare("SELECT COUNT(DISTINCT p.reply_to) AS n FROM social_posts p JOIN social_posts c ON c.id = p.reply_to WHERE p.author_key = ? AND p.ts > ? AND p.status = 'ok' AND c.kind = 'complaint'")
       .get(authorKey, since) as { n: number };
     return Number(r.n);
   }

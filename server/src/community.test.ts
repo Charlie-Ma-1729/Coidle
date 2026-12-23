@@ -17,18 +17,34 @@ async function setup() {
 }
 
 describe("町聲", () => {
-  it("官方帳號 4 小時發一則；審核中只有自己看得到；效果走信件", async () => {
+  it("官方帳號 4 小時發一則；AI 不能用時直接公開；效果走信件", async () => {
     const t = await setup();
     const rep = t.a.service.sync(t.mallId).localRep;
     expect((await t.post("posts", { text: "不好意思讓大家久等了 #道歉", type: "apology" })).statusCode).toBe(200);
     expect((await t.post("posts", { text: "再發一則", type: "talk" })).json().error).toContain("每 4 小時");
-    expect(t.a.service.community.feed({ userId: 999, mallId: t.mallId }, "hot")).toHaveLength(0);
-    const feed = (await t.get("feed")).json();
-    expect(feed.posts[0]).toMatchObject({ pending: true, mine: true, author: { name: "町角商場" } });
+    expect((await t.get("feed")).json().posts[0]).toMatchObject({ mine: true, author: { name: "町角商場" } });
+    expect(t.a.service.community.feed({ userId: 999, mallId: t.mallId }, "hot")).toHaveLength(1);
     t.clock.t += 60_000;
     expect(t.a.service.sync(t.mallId).localRep).toBeGreaterThan(rep);
     t.clock.t += SOCIAL.postCooldownMs;
     expect((await t.post("posts", { text: "今天也營業中", type: "talk" })).statusCode).toBe(200);
+  });
+
+  it("審核中只有自己看得到；AI 判違規就下架、也不給效果；AI 批次寫的要過檢查", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const other = { userId: 999, mallId: t.mallId };
+    const id = c.post(t.v, { text: "你們這些人都很糟", type: "apology" });
+    expect(c.feed(other, "hot")).toHaveLength(0);
+    expect(c.feed(t.v, "hot")[0]).toMatchObject({ pending: true });
+    const rep = t.a.service.sync(t.mallId).localRep;
+    await c.review(async () => ({ bad: [id] }));
+    expect(c.feed(t.v, "hot")).toHaveLength(0);
+    t.clock.t += 60_000;
+    expect(t.a.service.sync(t.mallId).localRep).toBeLessThanOrEqual(rep);
+    const n = await c.aiBatch(async (purpose) => (purpose === "social_batch" ? { posts: [0, 1, 2, 3].map((i) => ({ i, text: i === 0 ? "去麥當勞吧" : `今天天氣真好第${i}次` })) } : { bad: [] }));
+    expect(n).toBeGreaterThanOrEqual(3);
+    expect(JSON.stringify(c.adminList("all"))).not.toContain("麥當勞");
   });
 
   it("擋掉網址、真實品牌、過長與亂填的類型", async () => {

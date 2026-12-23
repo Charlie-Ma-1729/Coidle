@@ -258,6 +258,31 @@ export class ContentService {
     }
   }
 
+  /**
+   * 通用呼叫（町聲的批次與自審用）：照同一套預算與記帳。
+   * 回傳解析好的 JSON；沒金鑰、預算不夠、呼叫或解析失敗都回 null。
+   */
+  async ask(purpose: string, messages: ChatMessage[], maxTokens: number): Promise<unknown | null> {
+    if (this.allowed(this.estimate(messages, maxTokens))) return null;
+    let r: ChatResult;
+    try {
+      r = await this.chatFn({ apiKey: this.cfg.apiKey!, model: this.cfg.model, messages, maxTokens, json: true });
+    } catch (e) {
+      const msg = e instanceof LlmError ? e.message : "未知錯誤";
+      this.repo.addLedger({ ts: this.now(), purpose, model: this.cfg.model, promptTokens: 0, completionTokens: 0, costUsd: 0, ok: false, note: msg.slice(0, 200) });
+      this.repo.setMeta("ai_fail_until", String(this.now() + 3_600_000));
+      return null;
+    }
+    let out: unknown = null;
+    try {
+      out = extractJson(r.text);
+    } catch {
+      out = null;
+    }
+    this.repo.addLedger({ ts: this.now(), purpose, model: r.model, promptTokens: r.promptTokens, completionTokens: r.completionTokens, costUsd: r.costUsd ?? this.estimate(messages, r.completionTokens || maxTokens), ok: out !== null, note: out === null ? "解析失敗" : "" });
+    return out;
+  }
+
   private check(kind: ContentKind, raw: unknown): Checked<unknown> {
     switch (kind) {
       case "news":

@@ -27,6 +27,14 @@ const sampler = setInterval(() => metrics.sample(), 60_000);
 // AI 內容：每 30 分鐘看一次內容池，不足就（在預算內）補一批；沒有金鑰就什麼都不做
 const aiTimer = setInterval(() => void content.topUp().then((r) => r && console.log("[ai]", r.kind, r.ok ? `收 ${r.accepted}` : `略過：${r.error ?? "無新內容"}`, `$${r.costUsd.toFixed(5)}`)), 30 * 60_000);
 setTimeout(() => void content.topUp(), 20_000);
+// 町聲：每 10 分鐘看一次——到時間就請 AI 寫一批貼文，順便補審（沒有金鑰就只用範本）
+const socialTimer = setInterval(() => {
+  const ask = content.ask.bind(content);
+  void service.community
+    .aiBatch(ask)
+    .then(() => service.community.review(ask))
+    .catch((e) => console.error("[social]", e));
+}, 10 * 60_000);
 // 玩家自訂店名：離線批次請 AI 評分，結果寫回商場（好店名小幅加客流）；沒有金鑰、預算不夠就維持規則分
 const nameTimer = setInterval(
   () =>
@@ -58,6 +66,7 @@ const shutdown = async () => {
   clearInterval(trackTimer);
   clearInterval(marketTimer);
   clearInterval(aiTimer);
+  clearInterval(socialTimer);
   clearInterval(nameTimer);
   await app.close();
   process.exit(0);

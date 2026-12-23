@@ -188,7 +188,23 @@ export interface ActionLog {
   errors: { action: string; label: string; error: string; count: number }[];
 }
 
+export interface SocialRow {
+  id: number;
+  ts: number;
+  authorKey: string;
+  author: string;
+  kind: string;
+  text: string;
+  status: string;
+  reviewed: boolean;
+  player: boolean;
+  banned: boolean;
+}
+
 export const adminApi = {
+  social: (filter: string) => request<{ posts: SocialRow[] }>("GET", `/api/admin/social?filter=${filter}`),
+  socialHide: (id: number, hide: boolean) => request<{ ok: boolean }>("POST", `/api/admin/social/${id}`, { hide }),
+  socialBan: (key: string, on: boolean) => request<{ ok: boolean }>("POST", "/api/admin/social/ban", { key, on }),
   overview: () => request<Overview>("GET", "/api/admin/overview"),
   live: () => request<{ now: Sample; recent: Sample[] }>("GET", "/api/admin/metrics/live"),
   metrics: (from: number, to: number) => request<{ from: number; to: number; samples: Sample[] }>("GET", `/api/admin/metrics?from=${from}&to=${to}&limit=600`),

@@ -836,7 +836,10 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const b = body(req);
     const v = viewer(req, mallIdOf(req.params), true);
     const num = (x: unknown) => (x === undefined || x === null ? undefined : Number(x));
-    return { id: service.community.post(v, { text: b.text, type: b.type, replyTo: num(b.replyTo), quoteOf: num(b.quoteOf) }) };
+    const id = service.community.post(v, { text: b.text, type: b.type, replyTo: num(b.replyTo), quoteOf: num(b.quoteOf) });
+    // 不讓玩家等：審核在背景跑
+    void service.community.review(content.ask.bind(content)).catch((e) => console.error("[social]", e));
+    return { id };
   });
   app.post("/api/malls/:id/social/posts/:pid/react", async (req) => {
     const b = body(req);
@@ -1843,6 +1846,26 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   });
 
   // ── 虛擬玩家（docs/virtual-players.md）：清單、設定（人數上限／每日自動加入）、手動加入、凍結／淘汰、立刻上線
+  app.get("/api/admin/social", async (req) => {
+    const f = (req.query as { filter?: string }).filter;
+    return { posts: service.community.adminList(f === "hidden" || f === "pending" || f === "player" ? f : "all") };
+  });
+  app.post("/api/admin/social/ban", async (req) => {
+    const b = body(req);
+    const key = str(b.key, "帳號", 1, 40);
+    const on = b.on !== false;
+    service.community.ban(key, on);
+    note(req, on ? "social.ban" : "social.unban", key);
+    return { ok: true };
+  });
+  app.post("/api/admin/social/:pid", async (req) => {
+    const id = Number((req.params as { pid: string }).pid);
+    const hide = body(req).hide !== false;
+    service.community.moderate(id, hide);
+    note(req, hide ? "social.hide" : "social.restore", `post#${id}`);
+    return { ok: true };
+  });
+
   app.get("/api/admin/virtual", async () => ({
     settings: service.virtual.settings(),
     players: service.virtual.list(),
