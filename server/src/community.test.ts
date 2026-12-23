@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite } from "@coidle/shared";
+import { HAPPENINGS, STORIES, SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -156,5 +156,26 @@ describe("町聲", () => {
       if (away) trips++;
     }
     expect(trips).toBeGreaterThan(0);
+  });
+
+  it("街上發生的事會有好幾個人回應；小故事由同一人說出結局", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    for (let i = 0; i < 30; i++) {
+      c.templateBatch();
+      t.clock.t += SOCIAL.batchMs;
+    }
+    const posts = c.db.visible(t.clock.t, 0, "author_kind = 'resident'", [], 5000);
+    for (const h of HAPPENINGS.slice(0, 2)) {
+      const first = posts.filter((p) => p.text === h.lines[0]);
+      for (const p of first) expect(posts.some((q) => q.text === h.lines[1] && q.author_key !== p.author_key)).toBe(true);
+    }
+    expect(posts.filter((p) => p.topic === "happening").length).toBeGreaterThan(5);
+    const endings = posts.filter((p) => STORIES.some(([, end]) => end === p.text));
+    expect(endings.length).toBeGreaterThan(0);
+    for (const end of endings) {
+      const [start] = STORIES.find(([, e]) => e === end.text)!;
+      expect(posts.some((p) => p.text === start && p.author_key === end.author_key && p.visible_at < end.visible_at)).toBe(true);
+    }
   });
 });

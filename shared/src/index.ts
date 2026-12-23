@@ -131,6 +131,7 @@ export * from "./game/world";
 export * from "./game/meta";
 export * from "./game/weather";
 export * from "./game/residents";
+export * from "./game/townTales";
 export * from "./game/ledger";
 export * from "./game/upkeep";
 export * from "./game/undercurrent";

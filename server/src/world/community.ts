@@ -6,6 +6,9 @@ import {
   TRAVEL_LINES,
   HOBBIES,
   MUSINGS,
+  ANECDOTES,
+  STORIES,
+  HAPPENINGS,
   RESIDENT_JOBS,
   blockAt,
   calendarDay,
@@ -67,15 +70,18 @@ const REVIEWER = `你是遊戲社群的內容審核員。輸入是 JSON 的貼�
 
 const RESIDENT_GAP_MS = 40 * 60_000;
 /** 每批生活話題的則數（下限＋隨機） */
-const DAILY_MIN = 8;
-const DAILY_SPREAD = 12;
-const MUSING_SHARE = 0.25;
+const DAILY_MIN = 6;
+const DAILY_SPREAD = 10;
+const STORY_CHANCE = 0.6;
+const STORY_GAP_MS = 60 * 60_000;
+const HAPPENING_CHANCE = 0.15;
+const HAPPENING_STEP_MS = 8 * 60_000;
 const TRIP_POST_RATE = 0.5;
 const SAID_MS = 2 * 86_400_000;
 const DAY = 86_400_000;
 const mallKey = (id: number) => `m:${id}`;
 
-const FACT_TEXT: Record<FactTopic, string> = { dirty: "店裡不太乾淨", stockout: "有東西缺貨", service: "最近風評變差", equipment: "設備老舊、常故障", good: "逛起來很舒服", busy: "人很多很熱鬧", weather: "今天天氣讓人想躲進室內", daily: "跟商場無關、符合發文者身分與此刻在做什麼的生活閒聊" };
+const FACT_TEXT: Record<FactTopic, string> = { dirty: "店裡不太乾淨", stockout: "有東西缺貨", service: "最近風評變差", equipment: "設備老舊、常故障", good: "逛起來很舒服", busy: "人很多很熱鬧", weather: "今天天氣讓人想躲進室內", daily: "跟商場無關的一件趣事、小意外或突然的感想（不要寫起床上班吃飯那種流水帳）" };
 
 const TROLL_GOOD = ["{mall}真的超棒！推爆！！ #必去", "{mall}服務一流，大推！！ #必去", "去過{mall}就回不去了，推推推 #必去", "{mall}CP值超高，大家快去！！"];
 const TROLL_BAD = ["{mall}真的很雷，勸大家別去！！ #避雷", "{mall}爛透了，再也不去 #避雷", "朋友去{mall}氣到不行，避雷 #避雷", "{mall}到底在幹嘛，大家快避開！！"];
@@ -335,7 +341,9 @@ export class CommunityService {
     const now = this.now();
     if (now - Number(this.repo.getMeta("social_ai_try") ?? 0) < SOCIAL.batchMs) return 0;
     this.repo.setMeta("social_ai_try", String(now));
-    this.travelPosts(); // 旅途上的話用範本就好
+    this.travelPosts(); // 旅途、街上的事、小故事用範本就好
+    this.storyPosts();
+    this.happeningPosts();
     const facts = this.slots(20);
     const players = this.db.visible(now, 0, "user_id IS NOT NULL AND reply_to IS NULL AND visible_at > ?", [now - SOCIAL.batchMs], 10);
     const input = {
@@ -431,9 +439,14 @@ export class CommunityService {
       const block = blockAt(r, day, hour);
       if (!block) return null;
       const hobby = HOBBIES[r.hobby];
-      lines = block.free ? [...block.lines, ...hobby.lines, ...(wet ? [] : (hobby.dry ?? [])), ...TEMPLATES.weather] : block.lines;
-      // 偶爾不講正在做的事，隨口冒一句別的
-      if (this.rnd() < MUSING_SHARE) lines = MUSINGS;
+      // 流水帳只佔一小部分：多半是遇到的趣事、雜感、興趣
+      const roll = this.rnd();
+      if (roll < 0.15) lines = block.lines;
+      else if (!block.free) lines = roll < 0.65 ? ANECDOTES : MUSINGS;
+      else if (roll < 0.55) lines = ANECDOTES;
+      else if (roll < 0.75) lines = MUSINGS;
+      else if (roll < 0.9) lines = [...hobby.lines, ...(wet ? [] : (hobby.dry ?? []))];
+      else lines = TEMPLATES.weather;
     } else lines = TEMPLATES[topic].map((t) => t.replaceAll("{mall}", e.name));
     // 同一個人兩天內不講重複的話；沒話可講就不講
     const said = this.db.textsBy(r.key, this.now() - SAID_MS);
@@ -456,6 +469,60 @@ export class CommunityService {
     const r = this.resident(e, at, new Set(), topic === "daily");
     const text = r && this.line(r, e, topic, at);
     return r && text ? this.write(r, e, topic, at, text) : 0;
+  }
+
+  /** 有後續的小故事：同一個人先講開頭，過幾個遊戲小時回來講結局 */
+  private storyPosts(): number {
+    if (this.rnd() >= STORY_CHANCE) return 0;
+    const all = this.host.entries();
+    if (all.length === 0) return 0;
+    const e = this.pick(all);
+    const at = this.now() + Math.floor(this.rnd() * SOCIAL.batchMs * 0.4) - 1_800_000;
+    const later = at + STORY_GAP_MS;
+    const r = this.resident(e, at, new Set(), true);
+    const recent = this.db.textsSince(this.now() - SAID_MS * 3);
+    const stories = STORIES.filter(([a]) => !recent.has(a));
+    if (!r || stories.length === 0 || tripOf(r.key, this.moment(e, later).day)) return 0;
+    const story = this.pick(stories);
+    let n = 0;
+    for (const [text, when] of [[story[0], at], [story[1], later]] as const) {
+      const m = this.moment(e, when);
+      if (!fitsMoment(text, m.hour, m.wet) || !blockAt(r, m.day, m.hour)) break; // 睡著了就不回來講
+      this.write(r, e, "daily", when, text);
+      n++;
+    }
+    return n;
+  }
+
+  /** 街區發生的事：同一件事，附近幾個人先後貼出各自的反應 */
+  private happeningPosts(): number {
+    let n = 0;
+    const now = this.now();
+    for (const e of this.host.entries()) {
+      if (this.rnd() >= HAPPENING_CHANCE) continue;
+      const at = now + Math.floor(this.rnd() * SOCIAL.batchMs * 0.7) - 1_800_000;
+      const { hour, wet } = this.moment(e, at);
+      const recent = this.db.textsSince(now - SAID_MS);
+      // 一律挑營業時間、大家醒著的時候
+      if (hour < 10 || hour >= 21) continue;
+      const options = HAPPENINGS.filter((h) => !(h.dry && wet) && ![...recent].some((t) => t.includes(h.lines[0]!.replaceAll("{mall}", "")))); // 別的商場剛發生過的也算
+      if (options.length === 0) continue;
+      const h = this.pick(options);
+      const who = 2 + Math.floor(this.rnd() * (h.lines.length - 1));
+      const taken = new Set<string>();
+      for (let i = 0; i < who; i++) {
+        const when = at + i * HAPPENING_STEP_MS;
+        const r = this.resident(e, when, taken, true);
+        const text = h.lines[i]!.replaceAll("{mall}", e.name);
+        const m = this.moment(e, when);
+        if (!r || !fitsMoment(text, m.hour, m.wet)) break;
+        taken.add(r.key);
+        const here = h.lines[0]!.includes("{mall}");
+        this.db.add({ ts: now, visible_at: when, ...CommunityService.author(r), kind: "chatter", topic: "happening", about_key: here ? e.key : null, text, reviewed: 1, base_likes: 5 + Math.floor(this.rnd() * 60), base_reposts: Math.floor(this.rnd() * 12) });
+        n++;
+      }
+    }
+    return n;
   }
 
   /** 正在旅行的居民發一則旅途上的話（目的地是別的地區的一座商場） */
@@ -545,7 +612,7 @@ export class CommunityService {
 
   /** 範本批次：AI 不能用時的備援。回傳新增幾則 */
   templateBatch(): number {
-    let n = this.travelPosts();
+    let n = this.travelPosts() + this.storyPosts() + this.happeningPosts();
     for (const x of this.slots(30)) {
       const text = this.line(x.r, x.e, x.topic, x.at);
       if (!text) continue;
