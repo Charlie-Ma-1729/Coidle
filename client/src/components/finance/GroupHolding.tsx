@@ -2,7 +2,7 @@ import { HOLDING, PERM_LEVEL_NAME, type HoldingAppView, type HoldingView, type P
 import { useEffect, useState } from "preact/hooks";
 import { request } from "../../api";
 import { moneyShort } from "../../format";
-import { errMsg, groupPage, leaveMall, openMall, toast } from "../../store";
+import { errMsg, groupPage, leaveMall, personalPage, openMall, toast } from "../../store";
 import { Btn, Empty, Field } from "../ui";
 import { askText } from "../ConfirmHost";
 
@@ -228,6 +228,7 @@ function GroupCard(props: { group: HoldingView; meId: number; stakes: Stakes; ac
           kind="primary"
           onClick={() => {
             leaveMall();
+            personalPage.value = null;
             groupPage.value = "home";
             void openMall(g.hqId!).catch((e) => toast(errMsg(e), "error"));
           }}

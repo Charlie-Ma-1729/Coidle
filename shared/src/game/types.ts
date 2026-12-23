@@ -1226,7 +1226,7 @@ export interface MallState {
     /** 集團開下一座商場是第幾座 */
     openNo?: number;
     /** 持股過半的商場（集團首頁街景用） */
-    list?: { id: number; name: string; level: number; shops: number }[];
+    list?: { id: number; name: string; level: number; shops: number; pending?: number }[];
     /** 總部所在的都道府縣（月結地租看它）；prefs＝目前可以選的縣（旗下有商場） */
     pref?: string;
     prefs?: string[];

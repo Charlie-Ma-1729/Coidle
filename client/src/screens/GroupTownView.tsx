@@ -35,9 +35,9 @@ export function GroupTownView({ input, names, onOpen }: { input: TownInput; name
     <div class="st-facmap group-town" ref={host} style={{ aspectRatio: `${W}/${H}`, width: "100%" }} aria-label="集團總部、旗下商場與事業的街景">
       <span class="gt-label" style={at(TOWER.x + TOWER.w / 2, BACK_Y + 1)}>總部</span>
       {lay.malls.map((s) => (
-        <span key={s.id} class="gt-label" style={at(s.x + s.w / 2, s.y - s.h - 12)} title={names[s.id]}>
+        <button key={s.id} type="button" class="gt-label" style={at(s.x + s.w / 2, s.y - s.h - 12)} title={names[s.id]} aria-label={`進入${names[s.id] ?? s.label}`} onClick={() => onOpen(s.id)}>
           {s.label}
-        </span>
+        </button>
       ))}
       {lay.ventures.map((s) => (
         <button key={s.id} type="button" class="gt-label" style={at(s.x + s.w / 2, s.y + 3)} title={names[s.id]} aria-label={names[s.id]} onClick={() => onOpen(s.id)}>

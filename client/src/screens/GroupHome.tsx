@@ -1,3 +1,5 @@
+import { enterMall } from "../groupNav";
+import { SubsidiaryList } from "./SubsidiaryList";
 import { useEffect, useState } from "preact/hooks";
 import {
   ALL_VENTURE_DEFS,
@@ -159,6 +161,7 @@ export function GroupHome() {
       )}
       {tab === "malls" && hq && (
         <>
+          <SubsidiaryList hq={hq} />
           <HqCard hq={hq} />
           <GroupCardCard hq={hq} />
           <OpenMallCard hq={hq} treasury={s.group.treasury ?? 0} />
@@ -217,7 +220,7 @@ function TownCard({ s }: { s: PublicMallState }) {
   };
   return (
     <Card title="🌆 集團街景">
-      <GroupTownView input={input} names={names} onOpen={(key) => (groupPage.value = key)} />
+      <GroupTownView input={input} names={names} onOpen={(key) => (/^m\d+$/.test(key) ? void enterMall(Number(key.slice(1))) : (groupPage.value = key))} />
       <p class="small dim">金幣流向總部＝賺錢，紅幣＝由總部貼錢；總部亮燈樓層代表集團庫規模。</p>
     </Card>
   );

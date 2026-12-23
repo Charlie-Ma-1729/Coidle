@@ -126,6 +126,25 @@ export async function refreshMe(): Promise<void> {
   myMalls.value = me.malls;
 }
 
+/** 從集團本部進到某座商場時記住本部，才回得來（重新整理後也記得） */
+export const hqHome = signal<number | null>(readHq());
+function readHq(): number | null {
+  try {
+    return Number(localStorage.getItem("coidle.hq")) || null;
+  } catch {
+    return null;
+  }
+}
+export function setHqHome(id: number | null): void {
+  hqHome.value = id;
+  try {
+    if (id === null) localStorage.removeItem("coidle.hq");
+    else localStorage.setItem("coidle.hq", String(id));
+  } catch {
+    // 存不進去就只記在這次
+  }
+}
+
 export async function openMall(id: number, opts: { spectate?: boolean } = {}): Promise<void> {
   const spectate = !!opts.spectate;
   spectating.value = spectate;
@@ -154,6 +173,7 @@ export function leaveMall(): void {
   activity.value = [];
   invites.value = [];
   localStorage.removeItem("coidle.mall");
+  setHqHome(null);
 }
 
 /** Overseer：旁觀任何一座商場（唯讀） */

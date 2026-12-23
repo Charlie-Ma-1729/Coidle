@@ -399,3 +399,5 @@
 /* 整頁的分頁列平均分寬度、放不下就換行，不橫向捲（最後一個分頁會看不到） */
 .st-full .st-tabs { overflow: hidden; gap: 2px; }
 .st-full .st-tabs button { flex: 1 1 auto; min-width: 0; padding-inline: 4px; white-space: normal; line-height: 1.25; }
+/* 只借用變數、不佔版面（.st-root 本身是蓋滿畫面的） */
+.st-root.st-vars { display: contents; }

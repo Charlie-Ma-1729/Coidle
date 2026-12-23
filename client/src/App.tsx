@@ -1,3 +1,5 @@
+import { backToGroup, hqHome } from "./groupNav";
+import { GroupDock } from "./screens/GroupDock";
 import { useEffect, useState } from "preact/hooks";
 import type { ComponentType } from "preact";
 import { ConfirmHost } from "./components/ConfirmHost";
@@ -51,15 +53,27 @@ function MainApp() {
   else if (!user.value) body = <Auth />;
   else if (mallId.value === null && user.value.role === "overseer") body = <Lazy load={loadConsole} />;
   else if (mallId.value === null) body = <Lobby />;
-  else if (state.value?.group && (groupPage.value === "home" || (state.value.hq && groupPage.value === "mall"))) body = <GroupHome />;
-  else if (state.value?.group && groupPage.value !== "mall") body = <VenturePage vkey={groupPage.value} />;
+  else if (state.value?.group && (groupPage.value === "home" || (state.value.hq && groupPage.value === "mall")))
+    body = (
+      <div class="group-shell">
+        <GroupHome />
+        <GroupDock />
+      </div>
+    );
+  else if (state.value?.group && groupPage.value !== "mall")
+    body = (
+      <div class="group-shell">
+        <VenturePage vkey={groupPage.value} />
+        <GroupDock />
+      </div>
+    );
   else
     body = (
       <>
         <StageGame />
-        {state.value?.group && (
-          <button type="button" class="group-back" onClick={() => (groupPage.value = "home")}>
-            🏢 集團首頁
+        {(state.value?.group || hqHome.value !== null) && (
+          <button type="button" class="group-back" onClick={() => void backToGroup()}>
+            🏢 {hqHome.value !== null ? "回集團" : "集團首頁"}
           </button>
         )}
       </>
