@@ -1078,6 +1078,10 @@ export const MIGRATIONS: string[] = [
   -- 收買內線：潛伏中的名單
   CREATE TABLE infiltrations (attacker INTEGER NOT NULL, target_key TEXT NOT NULL, user_id INTEGER NOT NULL DEFAULT 0, since INTEGER NOT NULL, until_ts INTEGER NOT NULL, checked INTEGER NOT NULL, PRIMARY KEY (attacker, target_key));
   `,
+  // 町聲舊貼文跳戲的句子（路人不會知道遊戲有「補貨」按鈕）
+  `
+  UPDATE social_posts SET text = REPLACE(text, '的補貨是不是忘了按？', '是不是忘了叫貨啊？') WHERE text LIKE '%忘了按%';
+  `,
 ];
 
 export function openDb(path: string): Db {
