@@ -6,9 +6,11 @@ import {
   TRAVEL_LINES,
   HOBBIES,
   MUSINGS,
+  TIME_SCALE,
   ANECDOTES,
   STORIES,
   HAPPENINGS,
+  BUSINESS_TALK,
   RESIDENT_JOBS,
   blockAt,
   calendarDay,
@@ -49,6 +51,21 @@ export interface CommunityHost {
   /** 真人（含虛擬玩家）商場當下有哪些把柄；NPC 沒有 */
   issuesOf(mallId: number): SmearTopic[];
   effect(mallId: number, type: string): void;
+  /** 玩家集團的各項事業 */
+  ventures(): VentureTalk[];
+  /** 這座商場看得到哪個事業主的相關貼文（通知用） */
+  bizTag(mallId: number): string;
+}
+
+export interface VentureTalk {
+  kind: string;
+  name: string;
+  /** 同集團的 bizTag */
+  tag: string;
+  /** 住在哪座商場附近的人會聊到 */
+  mallKey: string;
+  /** 事業正好有狀況 */
+  trouble: boolean;
 }
 
 export interface Viewer {
@@ -73,7 +90,9 @@ const RESIDENT_GAP_MS = 40 * 60_000;
 const DAILY_MIN = 6;
 const DAILY_SPREAD = 10;
 const STORY_CHANCE = 0.6;
-const STORY_GAP_MS = 60 * 60_000;
+const BIZ_CHANCE = 0.25;
+/** 遊戲 1 小時＝真實 10 分鐘 */
+const GAME_HOUR_MS = 3_600_000 / TIME_SCALE;
 const HAPPENING_CHANCE = 0.15;
 const HAPPENING_STEP_MS = 8 * 60_000;
 const TRIP_POST_RATE = 0.5;
@@ -187,7 +206,7 @@ export class CommunityService {
   /** 通知：在講我們的貼文，以及回覆我們的 */
   notices(v: Viewer): SocialPostView[] {
     const key = mallKey(v.mallId);
-    return this.views(this.db.visible(this.now(), v.userId, "(about_key = ? AND author_key <> ?) OR reply_to IN (SELECT id FROM social_posts WHERE author_key = ?)", [key, key, key]), v);
+    return this.views(this.db.visible(this.now(), v.userId, "(about_key = ? AND author_key <> ?) OR topic = ? OR reply_to IN (SELECT id FROM social_posts WHERE author_key = ?)", [key, key, this.host.bizTag(v.mallId), key]), v);
   }
 
   /** 官方帳號的狀態：多久後能再發、今天還能回幾則 */
@@ -344,6 +363,7 @@ export class CommunityService {
     this.travelPosts(); // 旅途、街上的事、小故事用範本就好
     this.storyPosts();
     this.happeningPosts();
+    this.bizPosts();
     const facts = this.slots(20);
     const players = this.db.visible(now, 0, "user_id IS NOT NULL AND reply_to IS NULL AND visible_at > ?", [now - SOCIAL.batchMs], 10);
     const input = {
@@ -478,19 +498,25 @@ export class CommunityService {
     if (all.length === 0) return 0;
     const e = this.pick(all);
     const at = this.now() + Math.floor(this.rnd() * SOCIAL.batchMs * 0.4) - 1_800_000;
-    const later = at + STORY_GAP_MS;
     const r = this.resident(e, at, new Set(), true);
     const recent = this.db.textsSince(this.now() - SAID_MS * 3);
-    const stories = STORIES.filter(([a]) => !recent.has(a));
-    if (!r || stories.length === 0 || tripOf(r.key, this.moment(e, later).day)) return 0;
+    const stories = STORIES.filter((x) => !recent.has(x.start));
+    if (!r || stories.length === 0) return 0;
     const story = this.pick(stories);
-    let n = 0;
-    for (const [text, when] of [[story[0], at], [story[1], later]] as const) {
+    // 結局要隔夠久；到時在睡覺、出遠門或時間對不上，就往後找
+    let later: number | null = null;
+    for (let h = 0; h < 72 && later === null; h++) {
+      const when = at + (story.afterHours + h + this.rnd()) * GAME_HOUR_MS;
       const m = this.moment(e, when);
-      if (!fitsMoment(text, m.hour, m.wet) || !blockAt(r, m.day, m.hour)) break; // 睡著了就不回來講
-      this.write(r, e, "daily", when, text);
-      n++;
+      if (blockAt(r, m.day, m.hour) && !tripOf(r.key, m.day) && fitsMoment(story.end, m.hour, m.wet)) later = Math.floor(when);
     }
+    if (later === null) return 0;
+    let n = 0;
+    const m = this.moment(e, at);
+    if (!fitsMoment(story.start, m.hour, m.wet) || !blockAt(r, m.day, m.hour)) return 0;
+    this.write(r, e, "daily", at, story.start);
+    this.write(r, e, "daily", later, story.end);
+    n = 2;
     return n;
   }
 
@@ -521,6 +547,28 @@ export class CommunityService {
         this.db.add({ ts: now, visible_at: when, ...CommunityService.author(r), kind: "chatter", topic: "happening", about_key: here ? e.key : null, text, reviewed: 1, base_likes: 5 + Math.floor(this.rnd() * 60), base_reposts: Math.floor(this.rnd() * 12) });
         n++;
       }
+    }
+    return n;
+  }
+
+  /** 居民聊到附近的事業（飯店、物流、私鐵…），指名道姓 */
+  private bizPosts(): number {
+    const now = this.now();
+    let n = 0;
+    for (const v of this.host.ventures()) {
+      const e = this.entry(v.mallKey);
+      if (!e || this.rnd() >= BIZ_CHANCE) continue;
+      const at = now + Math.floor(this.rnd() * SOCIAL.batchMs * 0.8) - 1_800_000;
+      const talk = BUSINESS_TALK[v.kind];
+      const r = talk && this.resident(e, at, new Set(), true);
+      if (!talk || !r) continue;
+      const { hour, wet } = this.moment(e, at);
+      const bad = v.trouble && this.rnd() < 0.7;
+      const said = this.db.textsSince(now - SAID_MS);
+      const lines = (bad ? talk.bad : talk.good).map((t) => t.replaceAll("{biz}", v.name)).filter((t) => fitsMoment(t, hour, wet) && !said.has(t));
+      if (lines.length === 0) continue;
+      this.db.add({ ts: now, visible_at: at, ...CommunityService.author(r), kind: "chatter", topic: v.tag, text: this.pick(lines), reviewed: 1, base_likes: 3 + Math.floor(this.rnd() * 35), base_reposts: Math.floor(this.rnd() * 5) });
+      n++;
     }
     return n;
   }
@@ -612,7 +660,7 @@ export class CommunityService {
 
   /** 範本批次：AI 不能用時的備援。回傳新增幾則 */
   templateBatch(): number {
-    let n = this.travelPosts() + this.storyPosts() + this.happeningPosts();
+    let n = this.travelPosts() + this.storyPosts() + this.happeningPosts() + this.bizPosts();
     for (const x of this.slots(30)) {
       const text = this.line(x.r, x.e, x.topic, x.at);
       if (!text) continue;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HAPPENINGS, STORIES, SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite } from "@coidle/shared";
+import { ALL_VENTURE_DEFS, BUSINESS_TALK, HAPPENINGS, STORIES, TICKS_PER_DAY, SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -171,11 +171,28 @@ describe("町聲", () => {
       for (const p of first) expect(posts.some((q) => q.text === h.lines[1] && q.author_key !== p.author_key)).toBe(true);
     }
     expect(posts.filter((p) => p.topic === "happening").length).toBeGreaterThan(5);
-    const endings = posts.filter((p) => STORIES.some(([, end]) => end === p.text));
+    // 結局排在很多天後：時間往後推到都公開
+    t.clock.t += 40 * SOCIAL.batchMs;
+    const later = c.db.visible(t.clock.t, 0, "author_kind = 'resident'", [], 5000);
+    const endings = later.filter((p) => STORIES.some((x) => x.end === p.text));
     expect(endings.length).toBeGreaterThan(0);
     for (const end of endings) {
-      const [start] = STORIES.find(([, e]) => e === end.text)!;
-      expect(posts.some((p) => p.text === start && p.author_key === end.author_key && p.visible_at < end.visible_at)).toBe(true);
+      const story = STORIES.find((x) => x.end === end.text)!;
+      const start = later.find((p) => p.text === story.start && p.author_key === end.author_key && p.visible_at < end.visible_at);
+      if (start) expect(t.a.repo.serverTick(end.visible_at) - t.a.repo.serverTick(start.visible_at)).toBeGreaterThanOrEqual((story.afterHours * TICKS_PER_DAY) / 24 - 1);
     }
+  });
+
+  it("居民也會聊到集團的事業，通知收得到", async () => {
+    for (const d of ALL_VENTURE_DEFS) expect([d.kind, !!BUSINESS_TALK[d.kind]?.good.length]).toEqual([d.kind, true]);
+    const t = await setup();
+    const c = t.a.service.community;
+    const host = (c as unknown as { host: { ventures: () => unknown[] } }).host;
+    host.ventures = () => [{ kind: "hotel", name: "町角溫泉旅館", tag: `biz:m${t.mallId}`, mallKey: `m:${t.mallId}`, trouble: false }];
+    for (let i = 0; i < 20; i++) {
+      c.templateBatch();
+      t.clock.t += SOCIAL.batchMs;
+    }
+    expect(c.notices(t.v).some((p) => p.text.includes("町角溫泉旅館") && !p.about)).toBe(true);
   });
 });

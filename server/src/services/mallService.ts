@@ -214,7 +214,7 @@ import { WorldService } from "../world/world";
 import { claimEscrow, escrowViews, offlineOf, payDividendLines, sweepEscrow } from "../world/escrow";
 import { AllianceService } from "../world/alliances";
 import { TradeService } from "../world/trade";
-import { CommunityService } from "../world/community";
+import { CommunityService, type VentureTalk } from "../world/community";
 import { insiderReport } from "../world/insider";
 import { CompeteService } from "../world/compete";
 import { NpcActor } from "../world/npcActor";
@@ -607,6 +607,8 @@ export class MallService {
     this.community = new CommunityService(repo, now, {
       entries: () => this.world.view().entries,
       resolve: (key) => this.world.resolve(key),
+      ventures: () => this.ventureTalk(),
+      bizTag: (id) => this.bizTag(id),
       issuesOf: (id) => {
         const st = this.peek(id);
         return st ? SMEAR_TOPICS.filter((t) => smearTrue(st, t.id)).map((t) => t.id) : [];
@@ -3209,6 +3211,34 @@ export class MallService {
   onPersist?: (mallId: number, s: MallState) => void;
 
   /** 唯讀：記憶體或資料庫裡現在的狀態，不推進時鐘 */
+  private bizTag(mallId: number): string {
+    const gid = this.holding.controllingGroupOfMall(mallId);
+    return gid === null ? `biz:m${mallId}` : `biz:g${gid}`;
+  }
+
+  /** 町聲用：各集團的事業名稱與近況（只有名字、種類、有沒有狀況） */
+  private ventureTalk(): VentureTalk[] {
+    const sandbox = new Set(this.repo.sandboxIds());
+    const listed = new Set(this.world.view().entries.map((e) => e.key));
+    const out: VentureTalk[] = [];
+    for (const id of this.repo.allMallIds()) {
+      if (sandbox.has(id)) continue;
+      const s = this.peek(id);
+      const list = Object.entries(s?.ventures ?? {}) as [string, { name?: string; event?: unknown }][];
+      if (!s?.group || list.length === 0) continue;
+      // 集團本部沒有名錄帳號：用旗下任一座商場附近的居民
+      const gid = this.repo.groupOfHq(id);
+      const home = (gid === null ? [id] : this.holding.db.mallsOfGroup(gid).map((m) => m.mall_id)).find((m) => listed.has(`m:${m}`));
+      if (home === undefined) continue;
+      for (const [key, v] of list) {
+        const kind = key.split("#")[0]!;
+        const label = ALL_VENTURE_BY_KIND[kind]?.name ?? "事業";
+        out.push({ kind, name: v.name ?? `${s.group.name}的${label}`, tag: gid === null ? `biz:m${id}` : `biz:g${gid}`, mallKey: `m:${home}`, trouble: !!v.event });
+      }
+    }
+    return out;
+  }
+
   peek(mallId: number): MallState | null {
     const cached = this.cache.get(mallId);
     if (cached) return cached;
