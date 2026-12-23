@@ -199,6 +199,8 @@ describe("町聲", () => {
   it("新貼文零零星星地出現，不會一批整包冒出來", async () => {
     const t = await setup();
     const c = t.a.service.community;
+    let seed = 7; // 固定亂數，時間分布才不會偶爾剛好全擠在一邊
+    (c as unknown as { rnd: () => number }).rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
     c.templateBatch();
     t.clock.t += SOCIAL.batchMs;
     const count = () => c.db.visible(t.clock.t, 0, "author_kind = 'resident'", [], 5000).length;

@@ -25,6 +25,7 @@ import {
   reviewIdx,
   reviewTextsFor,
   walkTextsFor,
+  fitsPersona,
   type WalkSituation,
   type ComplaintCause,
   type ComplaintTone,
@@ -189,8 +190,15 @@ export function generateDailyReviews(s: MallState): void {
     // 通用 AI 池的句子多半在講吃的，只混入餐飲店；每個業態另有專屬句庫（reviews.generated.json）
     const own = reviewTextsFor(group, bucket, shop?.category);
     const pooled = !group || group === "food" ? flavor().reviews(bucket) : [];
-    const texts = pooled.length > 0 && rng.chance(0.5) ? pooled : own;
-    const text = `${(texts[rng.int(0, texts.length - 1)] ?? "").replaceAll("{shop}", shop?.name ?? "這裡")}（${PERSONA_TAG[persona]}）`;
+    // 只挑這種客人講得出口的句子
+    const fits = (xs: readonly string[]) => xs.filter((t) => fitsPersona(t, persona));
+    const extra = fits(pooled);
+    const mine = fits(own);
+    // 少數業態沒有某種客人說得出口的句子（例如托育中心的觀光客）：改由說得出口的人署名
+    const texts = extra.length > 0 && rng.chance(0.5) ? extra : mine.length > 0 ? mine : own;
+    const line = texts[rng.int(0, texts.length - 1)] ?? "";
+    const who = fitsPersona(line, persona) ? persona : (PERSONA_IDS.find((p) => fitsPersona(line, p)) ?? persona);
+    const text = `${line.replaceAll("{shop}", shop?.name ?? "這裡")}（${PERSONA_TAG[who]}）`;
     // 收件匣太滿時，最舊的先依偏好自動處理掉
     while (s.inbox.filter((x) => x.kind === "review").length >= MAX_OPEN_REVIEWS) {
       const oldest = s.inbox.find((x) => x.kind === "review");
@@ -203,7 +211,7 @@ export function generateDailyReviews(s: MallState): void {
       createdTick: s.tick,
       deadlineTick: s.tick + REVIEW_DEADLINE_TICKS,
       shopId: shop?.id ?? null,
-      persona,
+      persona: who,
       text,
       stars,
     });
@@ -236,8 +244,10 @@ function candidatesFor(s: MallState, shop: Shop): Candidate[] {
   return out;
 }
 
-function pickWalkText(sit: WalkSituation, shop: Shop, rng: Rng): string {
-  const texts = walkTextsFor(sit, CATEGORY_BY_ID[shop.category]?.group);
+function pickWalkText(sit: WalkSituation, shop: Shop, persona: PersonaId, rng: Rng): string {
+  const all = walkTextsFor(sit, CATEGORY_BY_ID[shop.category]?.group);
+  const fit = all.filter((t) => fitsPersona(t, persona));
+  const texts = fit.length > 0 ? fit : all;
   return (texts[rng.int(0, texts.length - 1)] ?? "").replaceAll("{shop}", shop.name);
 }
 
@@ -255,7 +265,7 @@ export function chatVoiceFor(s: MallState, rng: Rng, shop: Shop): WalkVoice | nu
     persona,
     mood: sit.mood,
     situation: sit.id,
-    text: pickWalkText(sit, shop, rng),
+    text: pickWalkText(sit, shop, persona, rng),
     expireTick: s.tick + WALK_VOICE_TTL_TICKS,
   };
 }
@@ -286,7 +296,7 @@ export function walkFloor(s: MallState, rng: Rng, open: boolean): GuestResult {
       persona,
       mood: sit.mood,
       situation: sit.id,
-      text: pickWalkText(sit, c.shop, rng),
+      text: pickWalkText(sit, c.shop, persona, rng),
       expireTick: s.tick + WALK_VOICE_TTL_TICKS,
     });
   }

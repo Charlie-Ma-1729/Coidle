@@ -269,6 +269,21 @@ export const PERSONA_TAG: Record<PersonaId, string> = {
   couple: "約會中的情侶",
 };
 
+/** 句子裡自報身分的字眼 → 只有這些客人類型講得出口（署名才不會和內容打架） */
+const PERSONA_CUES: [RegExp, PersonaId[]][] = [
+  [/(身為|我是|我們是|當)[^，。！？]{0,6}(觀光客|旅客)|外地來的(觀光客|旅客|我)|我們?從外地|第一次來(日本|這座城市|這一帶)|旅途中|我的旅行|這趟旅行/, ["tourist"]],
+  [/下班|加班|(跟|和|帶|約)同事|上班(前|途中|路上)|通勤|午休/, ["commuter"]],
+  [/放學|下課|社團|考試|同學(?!會)/, ["student"]],
+  [/約會|另一半|男朋友|女朋友|男友|女友/, ["couple"]],
+  [/住(在)?附近|老主顧|常客|鄰居|每次路過|每天(都)?(來|經過)|從小/, ["local", "commuter"]],
+];
+
+export function fitsPersona(text: string, persona: PersonaId): boolean {
+  // 在講自家小孩的就是家長（「下班趕去接小孩」「小孩跟同學吵架」都是爸媽的話）
+  if (/(小孩|孩子|兒子|女兒|寶寶)/.test(text)) return persona === "family";
+  return PERSONA_CUES.every(([re, who]) => !re.test(text) || who.includes(persona));
+}
+
 // ───────── 巡場 ─────────
 
 export interface WalkOption {
