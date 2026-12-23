@@ -1,5 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, TAX_MIN_LEVEL, probeCost, EVASION, SIC_COST, EXPOSE_GROUP_COST, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, MOLE_STAY_MS, LEGAL_DEPTS, TAX_MIN_LEVEL, probeCost, EVASION, SIC_COST, EXPOSE_GROUP_COST, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
@@ -229,10 +229,15 @@ export function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry
   const s = state.value!;
   const [busy, setBusy] = useState(false);
   const [picked, setTopic] = useState<string>("");
+  const [leads, setLeads] = useState<string[] | null>(null);
+  useEffect(() => {
+    const id = mallId.value;
+    if (id !== null && UNDERCURRENT.enabled) void api.leads(id, entry.key).then((r) => setLeads(r.topics), () => setLeads([]));
+  }, [entry.key]);
   if (!UNDERCURRENT.enabled || s.level < SMEAR_MIN_LEVEL || entry.level < SMEAR_MIN_LEVEL) return null;
-  // 只列對方現在真的有的狀況；沒有就做不了文章
-  const issues = SMEAR_TOPICS.filter((t) => entry.issues?.includes(t.id));
-  if (issues.length === 0) return <span class="small dim">📣 對方目前沒出什麼狀況，沒有文章可做。</span>;
+  // 只列手上有線索的題材（社群抱怨或內線）
+  const issues = SMEAR_TOPICS.filter((t) => leads?.includes(t.id));
+  if (issues.length === 0) return <span class="small dim">📣 手上沒有對方的把柄：看看社群上有沒有人抱怨，或收買內線。</span>;
   const topic = issues.some((t) => t.id === picked) ? picked : issues[0]!.id;
   const go = async () => {
     const id = mallId.value;
@@ -272,6 +277,11 @@ export function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntr
   const s = state.value!;
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<MoleReport | null>(null);
+  const [until, setUntil] = useState(0);
+  useEffect(() => {
+    const id = mallId.value;
+    if (id !== null && UNDERCURRENT.enabled) void api.leads(id, entry.key).then((r) => (setReport(r.report), setUntil(r.until)), () => undefined);
+  }, [entry.key]);
   if (!UNDERCURRENT.enabled || s.level < TROLL_MIN_LEVEL || entry.level < TROLL_MIN_LEVEL) return null;
   const run = async (fn: (id: number) => Promise<void>) => {
     const id = mallId.value;
@@ -292,16 +302,22 @@ export function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntr
         <Btn small kind="danger" disabled={busy || shielded} onClick={() => void run(async (id) => toast(`「${(await api.troll(id, entry.key)).target}」的負評開始湧出`, "ok"))}>
           📱 洗負評 {moneyShort(trollCost(s.level))}
         </Btn>
-        <Btn small kind="danger" disabled={busy || shielded} onClick={() => void run(async (id) => { const r = await api.mole(id, entry.key); setReport(r.report); toast(r.report ? "打聽到了" : "被抓包了", r.report ? "ok" : "error"); })}>
+        <Btn small kind="danger" disabled={busy || shielded} onClick={() => void run(async (id) => { const r = await api.mole(id, entry.key); setReport(r.report); setUntil(r.report ? Date.now() + MOLE_STAY_MS : 0); toast(r.report ? "內線安插好了" : "被抓包了", r.report ? "ok" : "error"); })}>
           🕵️ 收買內線 {moneyShort(moleCost(s.level))}
         </Btn>
       </div>
       {report && (
-        <p class="small">
-          內線回報：{report.topics.length ? `現在爆「${SMEAR_TOPICS.filter((t) => report.topics.includes(t.id)).map((t) => t.name).join("、")}」會是真的` : "目前沒什麼把柄"}；{GUARDS[report.guard]!.name}、{PR_DEPTS[report.pr]!.name}、{INTEL_DEPTS[report.intel]!.name}。
-        </p>
+        <div class="small tenant">
+          <b>🕵️ 內線回報</b>
+          <span class="dim">（還能潛伏約 {Math.max(1, Math.ceil((until - Date.now()) / 3_600_000))} 小時，內容即時更新）</span>
+          <p>{report.topics.length ? `現在爆「${SMEAR_TOPICS.filter((t) => report.topics.includes(t.id)).map((t) => t.name).join("、")}」會是真的` : "目前沒什麼把柄"}{report.details.length ? `：${report.details.join("、")}` : ""}</p>
+          <p>防衛：{GUARDS[report.guard]!.name}、{PR_DEPTS[report.pr]!.name}、{INTEL_DEPTS[report.intel]!.name}、{LEGAL_DEPTS[report.legal]!.name}</p>
+          {report.plans.length > 0 && <p>動向：{report.plans.join("、")}</p>}
+          {report.crews.length > 0 && <p>班表：{report.crews.join("、")}</p>}
+          {report.shady.length > 0 && <p>檯面下：{report.shady.join("、")}</p>}
+        </div>
       )}
-      <span class="small dim">洗負評被查到是雇人寫的，口碑會重挫。收買內線失敗會當場曝光。</span>
+      <span class="small dim">洗負評被查到是雇人寫的，口碑會重挫。收買內線成功會潛伏 3 個遊戲日，期間對同一家出手比較不會被查到、效果也略強；有被識破的風險。</span>
     </div>
   );
 }

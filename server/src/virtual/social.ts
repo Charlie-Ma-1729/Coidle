@@ -91,14 +91,14 @@ export class VirtualSocial {
 
     const mine = this.svc.peek(mallId);
     if (UNDERCURRENT.enabled && mine && mine.level >= SMEAR_MIN_LEVEL && (p.policy === "chaotic" || p.policy === "diligent")) {
-      const marks = hit.filter((e) => e.level >= SMEAR_MIN_LEVEL && this.fresh(e.key) && this.svc.compete.smearIssues(e.key).length > 0);
+      const marks = hit.filter((e) => e.level >= SMEAR_MIN_LEVEL && this.fresh(e.key) && this.svc.compete.leads(mallId, e.key).topics.length > 0);
       if (marks.length > 0) {
         cands.push({
           w: p.policy === "chaotic" ? 8 : 3,
           name: "smear",
           run: () => {
             const target = pick(marks);
-            const topic = pick(this.svc.compete.smearIssues(target.key));
+            const topic = pick(this.svc.compete.leads(mallId, target.key).topics);
             this.svc.compete.smear(mallId, target.key, topic, userId);
             this.markCovert(target.key);
             return `爆料 ${topic} → ${target.name}`;

@@ -215,6 +215,7 @@ import { claimEscrow, escrowViews, offlineOf, payDividendLines, sweepEscrow } fr
 import { AllianceService } from "../world/alliances";
 import { TradeService } from "../world/trade";
 import { CommunityService } from "../world/community";
+import { insiderReport } from "../world/insider";
 import { CompeteService } from "../world/compete";
 import { NpcActor } from "../world/npcActor";
 import { VirtualService } from "../virtual/virtualService";
@@ -618,7 +619,10 @@ export class MallService {
       },
     });
     this.compete = new CompeteService(repo, this.world, now, {
-      chatter: (e) => (e.kind === "troll" ? this.community.trollBurst(e.targetKey, e.good === true) : this.community.smearPost(e.targetKey, e.topic!, e.weekly === true)),
+      evidence: (key) => this.community.evidence(key),
+      moles: () => this.community.db,
+      insider: (id) => insiderReport(this.sync(id)),
+      chatter: (e) => (e.kind === "troll" ? this.community.trollBurst(e.targetKey, e.good === true) : e.kind === "exposed" ? this.community.exposedPost(e.targetKey) : this.community.smearPost(e.targetKey, e.topic!, e.weekly === true)),
       snapshot: (id) => ({ level: this.sync(id).level }),
       spend: (id, amount) => this.spend(id, amount),
       deliver: (id) => {
@@ -3908,6 +3912,7 @@ export class MallService {
       this.tob.tick();
       this.npcActor.tick();
       this.compete.tickIncidents();
+      this.compete.tickMoles();
       this.community.tick();
       this.virtual.tick();
     } catch (e) {

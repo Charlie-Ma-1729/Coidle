@@ -52,7 +52,7 @@ import type {
   TradeResult,
   PublicMallState,
   RoleId,
-  SpeedId, MoleReport, SocialPostView } from "@coidle/shared";
+  SpeedId, MoleReport, SocialPostView, SmearTopic } from "@coidle/shared";
 
 export interface SiteStation {
   id: string;
@@ -294,6 +294,7 @@ export const api = {
   smear: (id: number, target: string, topic: string) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/smear`, { target, topic }),
   troll: (id: number, target: string | null) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/troll`, { target }),
   disclose: (id: number) => request<{ cost: number }>("POST", `/api/malls/${id}/world/disclose`, {}),
+  leads: (id: number, target: string) => request<{ topics: SmearTopic[]; report: MoleReport | null; until: number }>("GET", `/api/malls/${id}/world/leads?target=${encodeURIComponent(target)}`),
   mole: (id: number, target: string) => request<{ cost: number; target: string; report: MoleReport | null }>("POST", `/api/malls/${id}/world/mole`, { target }),
   probe: (id: number, target: string) => request<{ cost: number; target: string; tier: number }>("POST", `/api/malls/${id}/world/probe`, { target }),
   tip: (id: number, target: string) => request<{ target: string }>("POST", `/api/malls/${id}/world/tip`, { target }),

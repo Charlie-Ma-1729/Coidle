@@ -105,12 +105,30 @@ export const DISCLOSE_MS = 12 * 3_600_000;
 export const MOLE_COST_PER_LEVEL = 300_000;
 export const moleCost = (level: number): number => MOLE_COST_PER_LEVEL * Math.max(1, level);
 export const MOLE_SUCCESS_P = 0.7;
+/** 內線潛伏：3 個遊戲日（真實 12 小時），期間情報即時更新 */
+export const MOLE_STAY_MS = 12 * 3_600_000;
+/** 每個遊戲日（真實 4 小時）曝光的機率 */
+export const MOLE_EXPOSE_P = 0.06;
+export const MOLE_MAX = 2;
+/** 潛伏期間對同一家做文章／洗負評：被追查到的機率打折、效果略增 */
+export const MOLE_TRACE_MULT = 0.5;
+export const MOLE_HIT_BOOST = 1.15;
+
 export interface MoleReport {
   /** 現在爆料會屬實的題材 */
   topics: SmearTopic[];
   guard: number;
   pr: number;
   intel: number;
+  legal: number;
+  /** 把柄有多嚴重（清潔 41、缺貨的店名…） */
+  details: string[];
+  /** 進行中與排定的活動 */
+  plans: string[];
+  /** 清潔班、維修班目前的等級（看得出多久會補救） */
+  crews: string[];
+  /** 檯面下的跡象 */
+  shady: string[];
 }
 
 // ───────── 走私與假貨（L3）、逃漏稅與會計部（L5） ─────────

@@ -250,6 +250,12 @@ export class CommunityService {
     if (weekly) this.db.add({ ts: now, visible_at: now + 1_800_000, author_key: MEDIA_ACCOUNT.key, author_name: MEDIA_ACCOUNT.name, handle: MEDIA_ACCOUNT.handle, author_kind: "media", kind: "news", about_key: targetKey, quote_of: id, text: `本刊追蹤：網傳「${e.name}」${headline}，讀者投訴持續湧入。`, reviewed: 1, base_likes: 80, base_reposts: 40 });
   }
 
+  exposedPost(key: string): void {
+    const e = this.entry(key);
+    if (!e) return;
+    this.db.add({ ts: this.now(), author_key: MEDIA_ACCOUNT.key, author_name: MEDIA_ACCOUNT.name, handle: MEDIA_ACCOUNT.handle, author_kind: "media", kind: "news", about_key: key, text: `本刊獨家：「${e.name}」涉嫌收買同業員工打探內情，內線已遭識破。 #爆料`, reviewed: 1, base_likes: 90, base_reposts: 45 });
+  }
+
   // ───────── 審核 ─────────
   /** 公開一則玩家貼文，並套用它的效果 */
   private publish(r: PostRow, reviewed: boolean): void {

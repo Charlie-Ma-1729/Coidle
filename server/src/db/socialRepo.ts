@@ -128,6 +128,23 @@ export class SocialRepo {
     return this.db.prepare(`SELECT * FROM social_posts WHERE ${where} ORDER BY id DESC LIMIT ?`).all(limit) as unknown as PostRow[];
   }
 
+  // ── 內線潛伏
+  infiltrate(attacker: number, targetKey: string, userId: number, since: number, until: number): void {
+    this.db.prepare("INSERT OR REPLACE INTO infiltrations (attacker, target_key, user_id, since, until_ts, checked) VALUES (?, ?, ?, ?, ?, ?)").run(attacker, targetKey, userId, since, until, since);
+  }
+  infiltrationsOf(attacker: number, now: number): { target_key: string; until_ts: number }[] {
+    return this.db.prepare("SELECT target_key, until_ts FROM infiltrations WHERE attacker = ? AND until_ts > ?").all(attacker, now) as { target_key: string; until_ts: number }[];
+  }
+  infiltrationsDue(before: number): { attacker: number; target_key: string; user_id: number; until_ts: number; checked: number }[] {
+    return this.db.prepare("SELECT attacker, target_key, user_id, until_ts, checked FROM infiltrations WHERE checked <= ?").all(before) as never;
+  }
+  checkInfiltration(attacker: number, targetKey: string, checked: number): void {
+    this.db.prepare("UPDATE infiltrations SET checked = ? WHERE attacker = ? AND target_key = ?").run(checked, attacker, targetKey);
+  }
+  endInfiltration(attacker: number, targetKey: string): void {
+    this.db.prepare("DELETE FROM infiltrations WHERE attacker = ? AND target_key = ?").run(attacker, targetKey);
+  }
+
   prune(before: number): void {
     this.db.prepare("DELETE FROM social_reactions WHERE post_id IN (SELECT id FROM social_posts WHERE ts < ?)").run(before);
     this.db.prepare("DELETE FROM social_posts WHERE ts < ?").run(before);

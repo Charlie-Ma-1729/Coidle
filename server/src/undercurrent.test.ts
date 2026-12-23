@@ -94,6 +94,11 @@ describe("派人鬧場", () => {
   });
 });
 
+/** 社群上出現一則抱怨＝手上有線索 */
+function complain(a: Awaited<ReturnType<typeof setup>>["a"], mallId: number, topic: "dirty" | "equipment") {
+  a.service.community.addFact(a.service.world.view().entries.find((e) => e.key === `m:${mallId}`)!, topic, clock.t);
+}
+
 describe("做文章", () => {
   it("屬實的料傷得重、公關部壓低傷害；捏造的被查出來", async () => {
     const { a, malls, rnd } = await setup();
@@ -104,6 +109,8 @@ describe("做文章", () => {
     s.localRep = 60;
     s.pr = 3;
     cache.set(malls[1]!, s);
+    expect(() => a.service.compete.smear(malls[0]!, `m:${malls[1]}`, "dirty")).toThrow("沒有「環境髒亂」的線索");
+    complain(a, malls[1]!, "dirty");
     a.service.compete.smear(malls[0]!, `m:${malls[1]}`, "dirty");
     const after = a.service.sync(malls[1]!);
     expect(after.smear).toBeDefined();
@@ -112,17 +119,11 @@ describe("做文章", () => {
     expect(JSON.stringify(after.world.notices)).not.toContain("商場0");
   });
 
-  it("名錄上只有真的出狀況的真人商場會標可爆的料（NPC 代號不會查到別人身上）", async () => {
-    const { a } = await setup();
-    const res = await a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "viewer1", password: "local-test-pass-1", displayName: "v" } });
-    const view = (await a.app.inject({ method: "GET", url: "/api/world", headers: { cookie: `coidle_sid=${res.cookies[0]!.value}` } })).json() as { entries: { key: string; issues?: string[] }[] };
-    for (const e of view.entries.filter((x) => a.service.world.resolve(x.key).startsWith("n:"))) expect(e.issues).toBeUndefined();
-  });
-
   it("對方沒出這個狀況就做不了文章，也不收錢", async () => {
     const { a, malls } = await setup();
     const funds = a.service.sync(malls[0]!).funds;
     expect(a.service.compete.smearIssues(`m:${malls[1]}`)).not.toContain("equipment");
+    complain(a, malls[1]!, "equipment"); // 有人抱怨過（可能是舊的），但現在已經修好
     expect(() => a.service.compete.smear(malls[0]!, `m:${malls[1]}`, "equipment")).toThrow("沒有料可寫");
     expect(a.service.sync(malls[0]!).funds).toBe(funds);
   });
@@ -315,5 +316,23 @@ describe("針對對手的事業招式", () => {
   it("臥底拿得到部門與往來", async () => {
     const { a, malls } = await actor();
     expect(a.service.specialTarget(malls[0]!, "staffing", "spy", `m:${malls[2]}`).text).toContain("保全");
+  });
+});
+
+describe("收買內線潛伏", () => {
+  it("成功後潛伏 3 個遊戲日、情報即時更新、最多兩家；曝光就中斷並扣名聲", async () => {
+    const { a, malls, rnd } = await setup([4, 4]);
+    rnd.v = 0.2;
+    const key = `m:${malls[1]}`;
+    expect(a.service.compete.leads(malls[0]!, key).report).toBeNull();
+    const r = a.service.compete.mole(malls[0]!, key);
+    expect(r.report!.details[0]).toContain("清潔");
+    expect(a.service.compete.leads(malls[0]!, key).report).not.toBeNull();
+    expect(() => a.service.compete.mole(malls[0]!, key)).toThrow(); // 冷卻中，且內線還在
+    clock.t += 4 * 3_600_000 + 1000;
+    rnd.v = 0;
+    a.service.compete.tickMoles();
+    expect(a.service.compete.leads(malls[0]!, key).report).toBeNull();
+    expect(JSON.stringify(a.service.sync(malls[0]!).world.notices)).toContain("內鬼被抓包");
   });
 });

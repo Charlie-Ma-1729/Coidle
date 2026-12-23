@@ -798,12 +798,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   // ── 跨商場世界：全服公開的商場名錄（真人商場＋NPC 商場）、排行榜與賽季。只有公開欄位。
   app.get("/api/world", async (req) => {
     requireUser(req, repo, now());
-    const view = service.world.view();
-    const entries = view.entries.map((e) => {
-      const issues = service.compete.smearIssues(service.world.resolve(e.key));
-      return issues.length ? { ...e, issues } : e;
-    });
-    return { ...view, entries, events: service.nearby.publicActive() };
+    return { ...service.world.view(), events: service.nearby.publicActive() };
   });
 
   // ── 虛擬社群「町聲」：看＝商場成員；發文、回覆、按讚＝能經營這座商場的人
@@ -954,6 +949,11 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const r = service.compete.disclose(mallId);
     service.logWorld(mallId, user.display_name, `委任律師追查匿名貼文（花費 ¥${r.cost.toLocaleString("en-US")}）`);
     return r;
+  });
+  app.get("/api/malls/:id/world/leads", async (req) => {
+    const { mallId } = memberOf(req, req.params);
+    const target = str((req.query as { target?: string }).target, "target", 3, 40);
+    return service.compete.leads(mallId, service.world.resolve(target));
   });
   app.post("/api/malls/:id/world/mole", async (req) => {
     const { mallId, user } = memberOf(req, req.params);

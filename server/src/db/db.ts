@@ -1075,6 +1075,8 @@ export const MIGRATIONS: string[] = [
   CREATE TABLE social_reactions (post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (post_id, user_id, kind));
   CREATE TABLE social_follows (user_id INTEGER NOT NULL, author_key TEXT NOT NULL, PRIMARY KEY (user_id, author_key));
   CREATE TABLE social_bans (author_key TEXT PRIMARY KEY, ts INTEGER NOT NULL);
+  -- 收買內線：潛伏中的名單
+  CREATE TABLE infiltrations (attacker INTEGER NOT NULL, target_key TEXT NOT NULL, user_id INTEGER NOT NULL DEFAULT 0, since INTEGER NOT NULL, until_ts INTEGER NOT NULL, checked INTEGER NOT NULL, PRIMARY KEY (attacker, target_key));
   `,
 ];
 

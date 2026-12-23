@@ -34,8 +34,6 @@ export interface DirectoryEntry {
   stockouts: number;
   /** 缺貨中的店是哪些業態（去重、最多 6 個；只有業態名，不透露店名與庫存數字）。舊資料沒有 */
   stockoutCats?: string[];
-  /** 當下可以被做文章的狀況（暗潮湧動；只有真人商場會有） */
-  issues?: import("./undercurrent").SmearTopic[];
   /** 所屬集團名稱（小字標在商場名下面，不寫進名稱）；沒有集團就沒有這欄。NPC 商場與玩家集團旗下的商場一樣處理 */
   group?: string;
   /** 所在車站 id（階段 7.5；位置功能關閉或沒選站就沒有這欄）。站名、縣、站型由 `stationById` 查表 */

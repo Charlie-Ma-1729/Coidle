@@ -1,3 +1,4 @@
+import type { SocialRepo } from "../db/socialRepo";
 import {
   COMPETE_COOLDOWN_MS,
   COMPETE_MAX_ON_TARGET_PER_DAY,
@@ -40,6 +41,11 @@ import {
   DISCLOSE_MS,
   moleCost,
   MOLE_SUCCESS_P,
+  MOLE_EXPOSE_P,
+  MOLE_HIT_BOOST,
+  MOLE_MAX,
+  MOLE_STAY_MS,
+  MOLE_TRACE_MULT,
   type MoleReport,
   type TiesState,
   GANG_ROWDY_BOOST,
@@ -67,7 +73,13 @@ import type { WorldService } from "./world";
 
 export interface CompeteHost {
   /** 町聲上跟著冒出的貼文 */
-  chatter?(e: { kind: "troll" | "smear"; targetKey: string; good?: boolean; topic?: SmearTopic; weekly?: boolean }): void;
+  /** 社群上最近抱怨得到的把柄（免費線索） */
+  evidence?(targetKey: string): SmearTopic[];
+  /** 町聲的資料表：內線潛伏名單放這裡 */
+  moles?(): SocialRepo;
+  /** 內線看得到的內部情報 */
+  insider?(targetId: number): Omit<MoleReport, "topics" | "guard" | "pr" | "intel">;
+  chatter?(e: { kind: "troll" | "smear" | "exposed"; targetKey: string; good?: boolean; topic?: SmearTopic; weekly?: boolean }): void;
   snapshot(mallId: number): { level: number };
   spend(mallId: number, amount: number): boolean;
   deliver(mallId: number): void;
@@ -235,6 +247,55 @@ export class CompeteService {
     return SMEAR_TOPICS.filter((x) => this.host.smearTrue?.(id, x.id)).map((x) => x.id);
   }
 
+  /** 正在對方那裡潛伏中 */
+  planted(mallId: number, targetKey: string): boolean {
+    return !!this.host.moles?.().infiltrationsOf(mallId, this.now()).some((x) => x.target_key === targetKey);
+  }
+
+  private reportOn(targetKey: string): MoleReport {
+    const id = keyToId(targetKey);
+    const inside = id === null ? undefined : this.host.insider?.(id);
+    return {
+      topics: this.smearIssues(targetKey),
+      guard: id === null ? 0 : (this.host.guardLevel?.(id) ?? 0),
+      pr: id === null ? 0 : (this.host.prLevel?.(id) ?? 0),
+      intel: id === null ? 0 : (this.host.intelLevel?.(id) ?? 0),
+      legal: inside?.legal ?? 0,
+      details: inside?.details ?? [],
+      plans: inside?.plans ?? [],
+      crews: inside?.crews ?? [],
+      shady: inside?.shady ?? [],
+    };
+  }
+
+  /** 對這座商場手上有的線索：社群抱怨＋潛伏中的內線情報 */
+  leads(mallId: number, targetKey: string): { topics: SmearTopic[]; report: MoleReport | null; until: number } {
+    const row = this.host.moles?.().infiltrationsOf(mallId, this.now()).find((x) => x.target_key === targetKey);
+    const report = row ? this.reportOn(targetKey) : null;
+    return { topics: [...new Set([...(this.host.evidence?.(targetKey) ?? []), ...(report?.topics ?? [])])], report, until: row?.until_ts ?? 0 };
+  }
+
+  /** 每個遊戲日抽一次曝光；時間到就撤出 */
+  tickMoles(): void {
+    const db = this.host.moles?.();
+    if (!UNDERCURRENT.enabled || !db) return;
+    const t = this.now();
+    for (const m of db.infiltrationsDue(t - 4 * 3_600_000)) {
+      if (m.until_ts <= t) {
+        db.endInfiltration(m.attacker, m.target_key);
+        continue;
+      }
+      db.checkInfiltration(m.attacker, m.target_key, t);
+      if (this.rnd() >= MOLE_EXPOSE_P) continue;
+      db.endInfiltration(m.attacker, m.target_key);
+      const targetId = keyToId(m.target_key);
+      const who = targetId === null ? "" : (this.repo.mallById(targetId)?.name ?? "");
+      this.repo.addMail(m.attacker, "rowdy_exposed", { kind: "mole", who }, t, t, this.repo.serverTick(t));
+      this.host.deliver(m.attacker);
+      this.host.chatter?.({ kind: "exposed", targetKey: `m:${m.attacker}` });
+    }
+  }
+
   /** 做文章（爆料）：拿對方的狀況放大。和搶客共用冷卻、每日次數與對方的保護期。出手者匿名。 */
   smear(mallId: number, targetKey: string, topic: string, userId = 0): { cost: number; target: string } {
     if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
@@ -248,6 +309,8 @@ export class CompeteService {
     if (target.level < SMEAR_MIN_LEVEL) throw new ServiceError(400, "對方規模還太小，沒有媒體會理");
     const why = this.blocker(mallId, target, me.level);
     if (why) throw new ServiceError(400, why);
+    // 要有線索（社群抱怨或內線）才知道往哪打，免得亂試套出對方的狀況
+    if (!this.leads(mallId, targetKey).topics.includes(def.id)) throw new ServiceError(400, `手上沒有「${def.name}」的線索：先看社群上有沒有人抱怨，或收買內線`);
     // 沒有這個狀況就做不了文章（不收費、不佔冷卻）
     if (!this.smearIssues(targetKey).includes(def.id)) throw new ServiceError(400, `對方現在沒有「${def.name}」的狀況，沒有料可寫`);
     const cost = smearCost(me.level);
@@ -257,13 +320,14 @@ export class CompeteService {
     this.repo.addAttack(t, mallId, targetKey, SMEAR_PERSONA);
     const targetId = keyToId(targetKey);
     const weekly = this.rnd() < WEEKLY_P;
-    const traceP = INTEL_DEPTS[targetId !== null ? (this.host.intelLevel?.(targetId) ?? 0) : 0]!.traceP;
+    const planted = this.planted(mallId, targetKey);
+    const traceP = INTEL_DEPTS[targetId !== null ? (this.host.intelLevel?.(targetId) ?? 0) : 0]!.traceP * (planted ? MOLE_TRACE_MULT : 1);
     const traced = targetId !== null && this.rnd() < traceP;
     this.repo.addIncident({ ts: t, kind: "smear", attacker: mallId, userId, targetKey, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
     if (targetId !== null) {
       const c = competeCoef(this.repo, `m:${mallId}`, targetKey);
       const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage * (this.host.ties?.(targetId).guild ? GUILD_DAMAGE_MULT : 1);
-      this.repo.addMail(targetId, "smear_hit", { topic: def.id, weekly, damage, c }, t, t, this.repo.serverTick(t));
+      this.repo.addMail(targetId, "smear_hit", { topic: def.id, weekly, damage, c: c * (planted ? MOLE_HIT_BOOST : 1) }, t, t, this.repo.serverTick(t));
       this.host.chatter?.({ kind: "smear", targetKey, topic: def.id, weekly });
       this.host.deliver(targetId);
     }
@@ -296,11 +360,12 @@ export class CompeteService {
     if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
     this.repo.addAttack(t, mallId, targetKey, TROLL_PERSONA);
     const targetId = keyToId(targetKey);
-    const traced = targetId !== null && this.rnd() < INTEL_DEPTS[this.host.intelLevel?.(targetId) ?? 0]!.traceP * TROLL_TRACE_MULT;
+    const planted = this.planted(mallId, targetKey);
+    const traced = targetId !== null && this.rnd() < INTEL_DEPTS[this.host.intelLevel?.(targetId) ?? 0]!.traceP * TROLL_TRACE_MULT * (planted ? MOLE_TRACE_MULT : 1);
     this.repo.addIncident({ ts: t, kind: "troll", attacker: mallId, userId, targetKey, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
     if (targetId !== null) {
       const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage;
-      this.repo.addMail(targetId, "troll_hit", { damage, c: competeCoef(this.repo, `m:${mallId}`, targetKey) }, t, t, this.repo.serverTick(t));
+      this.repo.addMail(targetId, "troll_hit", { damage, c: competeCoef(this.repo, `m:${mallId}`, targetKey) * (planted ? MOLE_HIT_BOOST : 1) }, t, t, this.repo.serverTick(t));
       this.host.chatter?.({ kind: "troll", targetKey, good: false });
       this.host.deliver(targetId);
     }
@@ -332,6 +397,9 @@ export class CompeteService {
     if (target.level < TROLL_MIN_LEVEL) throw new ServiceError(400, "對方規模還太小，沒有什麼好打聽的");
     const why = this.blocker(mallId, target, me.level);
     if (why) throw new ServiceError(400, why);
+    const planted = this.host.moles?.().infiltrationsOf(mallId, this.now()) ?? [];
+    if (planted.some((x) => x.target_key === targetKey)) throw new ServiceError(400, "內線還在對方那裡");
+    if (planted.length >= MOLE_MAX) throw new ServiceError(400, `最多同時安插 ${MOLE_MAX} 家`);
     const cost = moleCost(me.level);
     if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
     const t = this.now();
@@ -340,12 +408,8 @@ export class CompeteService {
     const ok = this.rnd() < MOLE_SUCCESS_P;
     this.repo.addIncident({ ts: t, kind: "mole", attacker: mallId, userId, targetKey, cost, caught: !ok, solveAt: ok ? 0 : t });
     if (!ok) return { cost, target: target.name, report: null };
-    const report: MoleReport = {
-      topics: this.smearIssues(targetKey),
-      guard: targetId === null ? 0 : (this.host.guardLevel?.(targetId) ?? 0),
-      pr: targetId === null ? 0 : (this.host.prLevel?.(targetId) ?? 0),
-      intel: targetId === null ? 0 : (this.host.intelLevel?.(targetId) ?? 0),
-    };
+    this.host.moles?.().infiltrate(mallId, targetKey, userId, t, t + MOLE_STAY_MS);
+    const report = this.reportOn(targetKey);
     return { cost, target: target.name, report };
   }
 
