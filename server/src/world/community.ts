@@ -2,6 +2,7 @@ import {
   COMPLAINT_TOPICS,
   MEDIA_ACCOUNT,
   RESIDENTS,
+  SMEAR_TOPICS,
   SOCIAL,
   TEMPLATES,
   hashtagsOf,
@@ -52,6 +53,9 @@ const DAY = 86_400_000;
 const mallKey = (id: number) => `m:${id}`;
 
 const FACT_TEXT: Record<FactTopic, string> = { dirty: "店裡不太乾淨", stockout: "有東西缺貨", service: "最近風評變差", equipment: "設備老舊、常故障", good: "逛起來很舒服", busy: "人很多很熱鬧", weather: "今天天氣讓人想躲進室內", daily: "跟商場無關的日常閒聊" };
+
+const TROLL_GOOD = ["{mall}真的超棒！推爆！！ #必去", "{mall}服務一流，大推！！ #必去", "去過{mall}就回不去了，推推推 #必去", "{mall}CP值超高，大家快去！！"];
+const TROLL_BAD = ["{mall}真的很雷，勸大家別去！！ #避雷", "{mall}爛透了，再也不去 #避雷", "朋友去{mall}氣到不行，避雷 #避雷", "{mall}到底在幹嘛，大家快避開！！"];
 
 export class CommunityService {
   readonly db: SocialRepo;
@@ -220,6 +224,30 @@ export class CommunityService {
   follow(v: Viewer, key: unknown, on: unknown): void {
     if (typeof key !== "string" || key.length > 40) throw new ServiceError(400, "請求內容格式不正確");
     this.db.follow(v.userId, key, on !== false);
+  }
+
+  // ───────── 暗潮：水軍與爆料 ─────────
+  /** 水軍：一批剛註冊的帳號、用詞雷同、擠在同一段時間 */
+  trollBurst(targetKey: string, good: boolean): void {
+    const e = this.entry(targetKey);
+    if (!e) return;
+    const now = this.now();
+    const lines = good ? TROLL_GOOD : TROLL_BAD;
+    const n = 6 + Math.floor(this.rnd() * 4);
+    for (let i = 0; i < n; i++) {
+      const serial = 1000 + Math.floor(this.rnd() * 9000);
+      this.db.add({ ts: now, visible_at: now + Math.floor(this.rnd() * 3_600_000), author_key: `t:${now}-${i}`, author_name: `用戶${serial}`, handle: `user${serial}`, author_kind: "anon", kind: "troll", about_key: targetKey, text: this.pick(lines).replaceAll("{mall}", e.name), reviewed: 1, new_account: 1, base_likes: 2 + Math.floor(this.rnd() * 12), base_reposts: Math.floor(this.rnd() * 4) });
+    }
+  }
+
+  /** 爆料：匿名帳號先貼，週刊跟進 */
+  smearPost(targetKey: string, topic: SmearTopic, weekly: boolean): void {
+    const e = this.entry(targetKey);
+    if (!e) return;
+    const now = this.now();
+    const headline = SMEAR_TOPICS.find((x) => x.id === topic)!.headline;
+    const id = this.db.add({ ts: now, author_key: `t:${now}`, author_name: "匿名爆料", handle: "anon_tip", author_kind: "anon", kind: "smear", topic, about_key: targetKey, text: `【爆料】${e.name}：${headline}。我親眼看到的。 #爆料`, reviewed: 1, new_account: 1, base_likes: 30 + Math.floor(this.rnd() * 60), base_reposts: 10 + Math.floor(this.rnd() * 30) });
+    if (weekly) this.db.add({ ts: now, visible_at: now + 1_800_000, author_key: MEDIA_ACCOUNT.key, author_name: MEDIA_ACCOUNT.name, handle: MEDIA_ACCOUNT.handle, author_kind: "media", kind: "news", about_key: targetKey, quote_of: id, text: `本刊追蹤：網傳「${e.name}」${headline}，讀者投訴持續湧入。`, reviewed: 1, base_likes: 80, base_reposts: 40 });
   }
 
   // ───────── 審核 ─────────

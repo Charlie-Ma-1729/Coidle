@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { POST_TYPES, SOCIAL, type PostType, type SocialPostView } from "@coidle/shared";
+import { DISCLOSE_COST, POST_TYPES, SOCIAL, TROLL_MIN_LEVEL, UNDERCURRENT, type PostType, type SocialPostView } from "@coidle/shared";
 import { api, type SocialAccount, type SocialProfile } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
-import { mallId, toast } from "../store";
+import { money } from "../format";
+import { mallId, state, toast } from "../store";
 
 // 町聲：虛擬社群。時間軸、話題、通知、官方帳號；點貼文看回覆串，點名字看個人頁。
 
@@ -264,7 +265,39 @@ export function Topics() {
 
 export function Notices() {
   const [data, reload] = useData((m) => api.socialNotices(m), []);
-  return <Stack>{(act) => <List posts={data?.posts} act={act(reload)} empty="目前沒有人在講我們。" />}</Stack>;
+  const s = state.value;
+  const [busy, setBusy] = useState(false);
+  const attacked = data?.posts.some((p) => p.kind === "troll" || p.kind === "smear");
+  const disclose = async () => {
+    const id = mallId.value;
+    if (id === null || busy) return;
+    setBusy(true);
+    try {
+      await api.disclose(id);
+      toast("律師開始追查了", "ok");
+    } catch (e) {
+      fail(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Stack>
+      {(act) => (
+        <>
+          {UNDERCURRENT.enabled && s && s.level >= TROLL_MIN_LEVEL && attacked && (
+            <Card title="⚖️ 有人在帶風向">
+              <p class="small dim">可以請律師提「發信者資訊開示請求」追出是誰；法務部越大越容易查到。也可以直接回覆那些貼文澄清。</p>
+              <Btn small disabled={busy} onClick={() => void disclose()}>
+                提開示請求 {money(DISCLOSE_COST)}
+              </Btn>
+            </Card>
+          )}
+          <List posts={data?.posts} act={act(reload)} empty="目前沒有人在講我們。" />
+        </>
+      )}
+    </Stack>
+  );
 }
 
 export function Account({ extra }: { extra?: ComponentChildren }) {

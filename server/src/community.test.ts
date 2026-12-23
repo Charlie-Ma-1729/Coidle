@@ -73,4 +73,18 @@ describe("町聲", () => {
     expect((await t.get("feed?tab=local")).statusCode).toBe(200);
     expect(UNDERCURRENT.enabled).toBe(true);
   });
+
+  it("水軍冒出一批新帳號；爆料有匿名貼文與週刊", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const key = `m:${t.mallId}`;
+    c.trollBurst(key, false);
+    c.smearPost(key, "dirty", true);
+    t.clock.t += 3_600_000;
+    const posts = c.notices(t.v);
+    expect(posts.filter((p) => p.kind === "troll").every((p) => p.author.isNew)).toBe(true);
+    expect(posts.filter((p) => p.kind === "troll").length).toBeGreaterThanOrEqual(6);
+    expect(posts.some((p) => p.author.kind === "media" && p.quote)).toBe(true);
+    expect(c.trends(t.v).map((x) => x.tag)).toContain("避雷");
+  });
 });

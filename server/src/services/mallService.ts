@@ -618,6 +618,7 @@ export class MallService {
       },
     });
     this.compete = new CompeteService(repo, this.world, now, {
+      chatter: (e) => (e.kind === "troll" ? this.community.trollBurst(e.targetKey, e.good === true) : this.community.smearPost(e.targetKey, e.topic!, e.weekly === true)),
       snapshot: (id) => ({ level: this.sync(id).level }),
       spend: (id, amount) => this.spend(id, amount),
       deliver: (id) => {

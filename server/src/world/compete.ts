@@ -66,6 +66,8 @@ import type { WorldService } from "./world";
 // NPC 商場也會（低機率）對真人商場出手，守一樣的規則：等級資格、冷卻、每日次數、對方的保護期與每日被針對上限、新手保護。
 
 export interface CompeteHost {
+  /** 町聲上跟著冒出的貼文 */
+  chatter?(e: { kind: "troll" | "smear"; targetKey: string; good?: boolean; topic?: SmearTopic; weekly?: boolean }): void;
   snapshot(mallId: number): { level: number };
   spend(mallId: number, amount: number): boolean;
   deliver(mallId: number): void;
@@ -262,6 +264,7 @@ export class CompeteService {
       const c = competeCoef(this.repo, `m:${mallId}`, targetKey);
       const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage * (this.host.ties?.(targetId).guild ? GUILD_DAMAGE_MULT : 1);
       this.repo.addMail(targetId, "smear_hit", { topic: def.id, weekly, damage, c }, t, t, this.repo.serverTick(t));
+      this.host.chatter?.({ kind: "smear", targetKey, topic: def.id, weekly });
       this.host.deliver(targetId);
     }
     return { cost, target: target.name };
@@ -281,6 +284,7 @@ export class CompeteService {
       const traced = this.rnd() < TROLL_PRAISE_TRACE_P;
       this.repo.addIncident({ ts: t, kind: "troll_praise", attacker: mallId, userId, targetKey: `m:${mallId}`, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
       this.repo.addMail(mallId, "troll_praise", {}, t, t, this.repo.serverTick(t));
+      this.host.chatter?.({ kind: "troll", targetKey: `m:${mallId}`, good: true });
       this.host.deliver(mallId);
       return { cost, target: "" };
     }
@@ -297,6 +301,7 @@ export class CompeteService {
     if (targetId !== null) {
       const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage;
       this.repo.addMail(targetId, "troll_hit", { damage, c: competeCoef(this.repo, `m:${mallId}`, targetKey) }, t, t, this.repo.serverTick(t));
+      this.host.chatter?.({ kind: "troll", targetKey, good: false });
       this.host.deliver(targetId);
     }
     return { cost, target: target.name };
