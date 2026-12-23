@@ -1,4 +1,4 @@
-import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_HIT, TROLL_EXPOSED_REP } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_HIT, TROLL_EXPOSED_REP, POST_TYPES, REPLY_REWARD_REP } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
@@ -157,6 +157,22 @@ export function applyMail(s: MallState, mail: Mail): void {
       scandalize(s, dayOfTick(s.tick));
       notice(s, p.real === true ? "📰 集團的黑料被人爆給媒體，股權估值下跌。" : "⚖️ 爆出去的料查無實據，反被求償、上了新聞。");
       break;
+    // 町聲：官方帳號發文／回覆客訴的小幅效果。效果只看類型，不看文字
+    case "social_effect": {
+      const def = POST_TYPES.find((x) => x.id === p.type);
+      const traffic = def?.traffic ?? 1;
+      const rep = def ? def.rep : p.type === "reply" ? REPLY_REWARD_REP : 0;
+      const rng = createRng(hash32(s.seed ^ 0x2b31, s.tick));
+      applyEffects(
+        s,
+        [
+          ...(traffic !== 1 ? [{ t: "traffic" as const, persona: "all" as const, mult: traffic, ticks: TICKS_PER_DAY }] : []),
+          ...(rep ? [{ t: "index" as const, which: "localRep" as const, amount: rep }] : []),
+        ],
+        rng,
+      );
+      break;
+    }
     case "tax_tip": {
       if (auditMall(s)) notice(s, p.official === true ? "📮 稅務單位突然對本館特別有興趣。" : "📮 有人向國稅局檢舉了本館。");
       break;

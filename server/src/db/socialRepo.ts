@@ -1,0 +1,129 @@
+import type { Db } from "./db";
+
+// 町聲的資料表（SQL 集中在這裡）
+
+export interface PostRow {
+  id: number;
+  ts: number;
+  visible_at: number;
+  author_key: string;
+  author_name: string;
+  handle: string;
+  author_kind: string;
+  kind: string;
+  about_key: string | null;
+  topic: string | null;
+  user_id: number | null;
+  text: string;
+  reply_to: number | null;
+  quote_of: number | null;
+  status: string;
+  reviewed: number;
+  new_account: number;
+  base_likes: number;
+  base_reposts: number;
+}
+
+export type NewPost = Partial<PostRow> & Pick<PostRow, "ts" | "author_key" | "author_name" | "handle" | "author_kind" | "kind" | "text">;
+
+export class SocialRepo {
+  constructor(private readonly db: Db) {}
+
+  add(p: NewPost): number {
+    const r = this.db
+      .prepare("INSERT INTO social_posts (ts, visible_at, author_key, author_name, handle, author_kind, kind, about_key, topic, user_id, text, reply_to, quote_of, status, reviewed, new_account, base_likes, base_reposts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(p.ts, p.visible_at ?? p.ts, p.author_key, p.author_name, p.handle, p.author_kind, p.kind, p.about_key ?? null, p.topic ?? null, p.user_id ?? null, p.text, p.reply_to ?? null, p.quote_of ?? null, p.status ?? "ok", p.reviewed ?? 0, p.new_account ?? 0, p.base_likes ?? 0, p.base_reposts ?? 0);
+    return Number(r.lastInsertRowid);
+  }
+
+  get(id: number): PostRow | undefined {
+    return this.db.prepare("SELECT * FROM social_posts WHERE id = ?").get(id) as unknown as PostRow | undefined;
+  }
+
+  /** 看得到的貼文：已上線且通過的，加上自己審核中的。由新到舊 */
+  visible(now: number, userId: number, where = "1", args: (string | number)[] = [], limit = 60): PostRow[] {
+    return this.db
+      .prepare(`SELECT * FROM social_posts WHERE visible_at <= ? AND (status = 'ok' OR (status = 'pending' AND user_id = ?)) AND (${where}) ORDER BY visible_at DESC, id DESC LIMIT ${limit}`)
+      .all(now, userId, ...args) as unknown as PostRow[];
+  }
+
+  replyCounts(ids: number[], now: number): Map<number, number> {
+    if (ids.length === 0) return new Map();
+    const rows = this.db.prepare(`SELECT reply_to AS id, COUNT(*) AS n FROM social_posts WHERE status = 'ok' AND visible_at <= ? AND reply_to IN (${ids.map(() => "?").join(",")}) GROUP BY reply_to`).all(now, ...ids) as { id: number; n: number }[];
+    return new Map(rows.map((r) => [r.id, Number(r.n)]));
+  }
+
+  reactionCounts(ids: number[]): Map<string, number> {
+    if (ids.length === 0) return new Map();
+    const rows = this.db.prepare(`SELECT post_id, kind, COUNT(*) AS n FROM social_reactions WHERE post_id IN (${ids.map(() => "?").join(",")}) GROUP BY post_id, kind`).all(...ids) as { post_id: number; kind: string; n: number }[];
+    return new Map(rows.map((r) => [`${r.post_id}:${r.kind}`, Number(r.n)]));
+  }
+
+  myReactions(userId: number, ids: number[]): Set<string> {
+    if (ids.length === 0) return new Set();
+    const rows = this.db.prepare(`SELECT post_id, kind FROM social_reactions WHERE user_id = ? AND post_id IN (${ids.map(() => "?").join(",")})`).all(userId, ...ids) as { post_id: number; kind: string }[];
+    return new Set(rows.map((r) => `${r.post_id}:${r.kind}`));
+  }
+
+  react(postId: number, userId: number, kind: string, on: boolean): void {
+    if (on) this.db.prepare("INSERT OR IGNORE INTO social_reactions (post_id, user_id, kind) VALUES (?, ?, ?)").run(postId, userId, kind);
+    else this.db.prepare("DELETE FROM social_reactions WHERE post_id = ? AND user_id = ? AND kind = ?").run(postId, userId, kind);
+  }
+
+  follow(userId: number, key: string, on: boolean): void {
+    if (on) this.db.prepare("INSERT OR IGNORE INTO social_follows (user_id, author_key) VALUES (?, ?)").run(userId, key);
+    else this.db.prepare("DELETE FROM social_follows WHERE user_id = ? AND author_key = ?").run(userId, key);
+  }
+
+  follows(userId: number): string[] {
+    return (this.db.prepare("SELECT author_key FROM social_follows WHERE user_id = ?").all(userId) as { author_key: string }[]).map((r) => r.author_key);
+  }
+
+  /** 官方帳號最後一次發主貼文的時間 */
+  lastTopPost(authorKey: string): number {
+    const r = this.db.prepare("SELECT COALESCE(MAX(ts), 0) AS t FROM social_posts WHERE author_key = ? AND reply_to IS NULL AND quote_of IS NULL").get(authorKey) as { t: number };
+    return Number(r.t);
+  }
+
+  repliesByUser(userId: number, since: number): number {
+    const r = this.db.prepare("SELECT COUNT(*) AS n FROM social_posts WHERE user_id = ? AND ts > ? AND (reply_to IS NOT NULL OR quote_of IS NOT NULL)").get(userId, since) as { n: number };
+    return Number(r.n);
+  }
+
+  repliedTo(authorKey: string, postId: number): boolean {
+    return !!this.db.prepare("SELECT 1 FROM social_posts WHERE author_key = ? AND reply_to = ?").get(authorKey, postId);
+  }
+
+  rewardedReplies(authorKey: string, since: number): number {
+    const r = this.db
+      .prepare("SELECT COUNT(DISTINCT p.reply_to) AS n FROM social_posts p JOIN social_posts c ON c.id = p.reply_to WHERE p.author_key = ? AND p.ts > ? AND c.kind = 'complaint'")
+      .get(authorKey, since) as { n: number };
+    return Number(r.n);
+  }
+
+  banned(key: string): boolean {
+    return !!this.db.prepare("SELECT 1 FROM social_bans WHERE author_key = ?").get(key);
+  }
+  ban(key: string, ts: number, on: boolean): void {
+    if (on) this.db.prepare("INSERT OR REPLACE INTO social_bans (author_key, ts) VALUES (?, ?)").run(key, ts);
+    else this.db.prepare("DELETE FROM social_bans WHERE author_key = ?").run(key);
+  }
+
+  setStatus(id: number, status: "ok" | "hidden" | "pending", reviewed = 1): void {
+    this.db.prepare("UPDATE social_posts SET status = ?, reviewed = ? WHERE id = ?").run(status, reviewed, id);
+  }
+
+  unreviewed(limit = 60): PostRow[] {
+    return this.db.prepare("SELECT * FROM social_posts WHERE reviewed = 0 ORDER BY id LIMIT ?").all(limit) as unknown as PostRow[];
+  }
+
+  adminList(filter: "all" | "hidden" | "pending" | "player", limit = 100): PostRow[] {
+    const where = filter === "hidden" ? "status = 'hidden'" : filter === "pending" ? "status = 'pending' OR reviewed = 0" : filter === "player" ? "user_id IS NOT NULL" : "1";
+    return this.db.prepare(`SELECT * FROM social_posts WHERE ${where} ORDER BY id DESC LIMIT ?`).all(limit) as unknown as PostRow[];
+  }
+
+  prune(before: number): void {
+    this.db.prepare("DELETE FROM social_reactions WHERE post_id IN (SELECT id FROM social_posts WHERE ts < ?)").run(before);
+    this.db.prepare("DELETE FROM social_posts WHERE ts < ?").run(before);
+  }
+}

@@ -1,0 +1,266 @@
+import {
+  COMPLAINT_TOPICS,
+  MEDIA_ACCOUNT,
+  RESIDENTS,
+  SOCIAL,
+  TEMPLATES,
+  hashtagsOf,
+  isPostType,
+  stationById,
+  ZONE_OF_PREF,
+  type DirectoryEntry,
+  type FactTopic,
+  type PostKind,
+  type SmearTopic,
+  type SocialPostView,
+} from "@coidle/shared";
+import { checkText } from "../ai/validate";
+import { realNameHit } from "../ai/realPeople";
+import type { Repo } from "../db/repo";
+import { SocialRepo, type NewPost, type PostRow } from "../db/socialRepo";
+import { ServiceError } from "../services/errors";
+
+// 町聲：虛擬社群。貼文由遊戲事實產生（範本或 AI），玩家用商場官方帳號發文與回覆。
+// 數值效果由引擎依類型決定（信件 social_effect），文字內容不影響數值。
+
+export interface CommunityHost {
+  entries(): DirectoryEntry[];
+  /** 對外代號 → 內部代號（NPC 是 n:） */
+  resolve(key: string): string;
+  /** 真人（含虛擬玩家）商場當下有哪些把柄；NPC 沒有 */
+  issuesOf(mallId: number): SmearTopic[];
+  intelLevel(mallId: number): number;
+  effect(mallId: number, type: string): void;
+}
+
+export interface Viewer {
+  userId: number;
+  mallId: number;
+}
+export type FeedTab = "hot" | "following" | "local";
+
+const DAY = 86_400_000;
+const mallKey = (id: number) => `m:${id}`;
+
+export class CommunityService {
+  readonly db: SocialRepo;
+
+  constructor(
+    private readonly repo: Repo,
+    private readonly now: () => number,
+    private readonly host: CommunityHost,
+    private readonly rnd: () => number = Math.random,
+  ) {
+    this.db = new SocialRepo(repo.db);
+  }
+
+  private pick<T>(list: readonly T[]): T {
+    return list[Math.floor(this.rnd() * list.length)]!;
+  }
+
+  private entry(key: string): DirectoryEntry | undefined {
+    return this.host.entries().find((e) => e.key === key);
+  }
+
+  // ───────── 讀 ─────────
+  private views(rows: PostRow[], v: Viewer): SocialPostView[] {
+    const now = this.now();
+    const ids = rows.map((r) => r.id);
+    const replies = this.db.replyCounts(ids, now);
+    const counts = this.db.reactionCounts(ids);
+    const mine = this.db.myReactions(v.userId, ids);
+    const names = new Map(this.host.entries().map((e) => [e.key, e.name]));
+    const intel = this.host.intelLevel(v.mallId);
+    return rows.map((r) => {
+      // 互動數隨貼文變舊慢慢長到目標值（2 小時）
+      const grown = Math.min(1, Math.max(0, now - r.visible_at) / 7_200_000);
+      const quoted = r.quote_of ? this.db.get(r.quote_of) : undefined;
+      return {
+        id: r.id,
+        ts: r.visible_at,
+        author: { key: r.author_key, name: r.author_name, handle: r.handle, kind: r.author_kind as SocialPostView["author"]["kind"], ...(r.new_account ? { isNew: true } : {}) },
+        text: r.text,
+        kind: r.kind as PostKind,
+        ...(r.about_key ? { about: { key: r.about_key, name: names.get(r.about_key) ?? "某商場" } } : {}),
+        ...(r.reply_to ? { replyTo: r.reply_to } : {}),
+        ...(quoted && quoted.status === "ok" ? { quote: { id: quoted.id, name: quoted.author_name, text: quoted.text } } : {}),
+        likes: Math.round(r.base_likes * grown) + (counts.get(`${r.id}:like`) ?? 0),
+        reposts: Math.round(r.base_reposts * grown) + (counts.get(`${r.id}:repost`) ?? 0),
+        replies: replies.get(r.id) ?? 0,
+        ...(mine.has(`${r.id}:like`) ? { liked: true } : {}),
+        ...(mine.has(`${r.id}:repost`) ? { reposted: true } : {}),
+        ...(r.author_key === mallKey(v.mallId) ? { mine: true } : {}),
+        ...(r.status === "pending" ? { pending: true } : {}),
+        // 情報室看得出有組織的帳號（只對自己商場的貼文標示）
+        ...(intel > 0 && r.new_account && r.about_key === mallKey(v.mallId) && (intel >= 2 || r.id % 2 === 0) ? { suspicious: true } : {}),
+      };
+    });
+  }
+
+  feed(v: Viewer, tab: FeedTab, tag?: string): SocialPostView[] {
+    const now = this.now();
+    if (tag) return this.views(this.db.visible(now, v.userId, "instr(text, ?) > 0", [`#${tag}`]), v);
+    if (tab === "following") {
+      const keys = [...this.db.follows(v.userId), mallKey(v.mallId)];
+      return this.views(this.db.visible(now, v.userId, `reply_to IS NULL AND author_key IN (${keys.map(() => "?").join(",")})`, keys), v);
+    }
+    if (tab === "local") {
+      const zoneOf = (e?: DirectoryEntry) => {
+        const st = e ? stationById(e.station) : undefined;
+        return st ? ZONE_OF_PREF[st.pref] : undefined;
+      };
+      const mine = zoneOf(this.entry(mallKey(v.mallId)));
+      const keys = mine === undefined ? [mallKey(v.mallId)] : this.host.entries().filter((e) => zoneOf(e) === mine).map((e) => e.key);
+      if (keys.length === 0) return [];
+      return this.views(this.db.visible(now, v.userId, `reply_to IS NULL AND about_key IN (${keys.map(() => "?").join(",")})`, keys), v);
+    }
+    return this.views(this.db.visible(now, v.userId, "reply_to IS NULL"), v);
+  }
+
+  thread(v: Viewer, id: number): { post: SocialPostView; replies: SocialPostView[] } {
+    const row = this.db.visible(this.now(), v.userId, "id = ?", [id], 1)[0];
+    if (!row) throw new ServiceError(404, "找不到這則貼文");
+    return { post: this.views([row], v)[0]!, replies: this.views(this.db.visible(this.now(), v.userId, "reply_to = ?", [id]).reverse(), v) };
+  }
+
+  trends(v: Viewer): { tag: string; count: number }[] {
+    const count = new Map<string, number>();
+    for (const r of this.db.visible(this.now(), v.userId, "visible_at > ?", [this.now() - DAY], 500)) for (const t of hashtagsOf(r.text)) count.set(t, (count.get(t) ?? 0) + 1);
+    return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([tag, n]) => ({ tag, count: n }));
+  }
+
+  profile(v: Viewer, key: string) {
+    const posts = this.views(this.db.visible(this.now(), v.userId, "author_key = ?", [key]), v);
+    const e = this.entry(key);
+    const first = posts[0]?.author;
+    const resident = RESIDENTS.find((r) => `r:${r.handle}` === key);
+    const name = e?.name ?? resident?.name ?? (key === MEDIA_ACCOUNT.key ? MEDIA_ACCOUNT.name : first?.name);
+    if (!name) throw new ServiceError(404, "找不到這個帳號");
+    return { key, name, handle: first?.handle ?? resident?.handle ?? key.replace(/^\w:/, "mall"), following: this.db.follows(v.userId).includes(key), posts };
+  }
+
+  /** 通知：在講我們的貼文，以及回覆我們的 */
+  notices(v: Viewer): SocialPostView[] {
+    const key = mallKey(v.mallId);
+    return this.views(this.db.visible(this.now(), v.userId, "(about_key = ? AND author_key <> ?) OR reply_to IN (SELECT id FROM social_posts WHERE author_key = ?)", [key, key, key]), v);
+  }
+
+  /** 官方帳號的狀態：多久後能再發、今天還能回幾則 */
+  account(v: Viewer) {
+    const key = mallKey(v.mallId);
+    return {
+      key,
+      nextPostAt: this.db.lastTopPost(key) + SOCIAL.postCooldownMs,
+      repliesLeft: Math.max(0, SOCIAL.repliesPerDay - this.db.repliesByUser(v.userId, this.now() - DAY)),
+      posts: this.views(this.db.visible(this.now(), v.userId, "author_key = ?", [key], 20), v),
+    };
+  }
+
+  /** 某商場最近被抱怨的把柄（做文章的免費線索） */
+  evidence(aboutKey: string): SmearTopic[] {
+    const rows = this.db.visible(this.now(), 0, "about_key = ? AND kind = 'complaint' AND visible_at > ?", [aboutKey, this.now() - SOCIAL.evidenceMs], 100);
+    return [...new Set(rows.map((r) => r.topic).filter((t): t is SmearTopic => (COMPLAINT_TOPICS as readonly string[]).includes(t ?? "")))];
+  }
+
+  /** 名稱＋熱門貼文：平面圖氣泡用 */
+  bubbles(mallId: number): { text: string; bad: boolean }[] {
+    return this.db
+      .visible(this.now(), 0, "about_key = ? AND reply_to IS NULL AND visible_at > ?", [mallKey(mallId), this.now() - DAY], 12)
+      .map((r) => ({ text: r.text, bad: r.kind === "complaint" || r.kind === "troll" || r.kind === "smear" }));
+  }
+
+  // ───────── 寫 ─────────
+  private validateText(raw: unknown): string {
+    const text = typeof raw === "string" ? raw.trim() : "";
+    const why = checkText(text, { min: 1, max: SOCIAL.maxLength }) ?? (realNameHit(text) ? "含真實人名" : null);
+    if (why) throw new ServiceError(400, `這則貼文不能發：${why}`);
+    return text;
+  }
+
+  post(v: Viewer, input: { text: unknown; type?: unknown; replyTo?: unknown; quoteOf?: unknown }): number {
+    const key = mallKey(v.mallId);
+    const e = this.entry(key);
+    if (!e) throw new ServiceError(403, "這座商場沒有官方帳號");
+    if (this.db.banned(key)) throw new ServiceError(403, "這個帳號已被停權");
+    const text = this.validateText(input.text);
+    const now = this.now();
+    const ref = input.replyTo ?? input.quoteOf;
+    const base: NewPost = { ts: now, author_key: key, author_name: e.name, handle: `mall${v.mallId}`, author_kind: "mall", kind: "reply", about_key: key, user_id: v.userId, text, status: "pending" };
+    if (ref !== undefined && ref !== null) {
+      const target = typeof ref === "number" ? this.db.visible(now, v.userId, "id = ? AND status = 'ok'", [ref], 1)[0] : undefined;
+      if (!target) throw new ServiceError(404, "找不到要回覆的貼文");
+      if (this.db.repliesByUser(v.userId, now - DAY) >= SOCIAL.repliesPerDay) throw new ServiceError(400, `每天最多回覆 ${SOCIAL.repliesPerDay} 則`);
+      const reply = input.replyTo !== undefined && input.replyTo !== null;
+      // 回覆自己商場的客訴：第一次回才算、每天有上限
+      const reward = reply && target.kind === "complaint" && target.about_key === key && !this.db.repliedTo(key, target.id) && this.db.rewardedReplies(key, now - DAY) < SOCIAL.rewardedRepliesPerDay;
+      const id = this.db.add({ ...base, about_key: target.about_key, ...(reply ? { reply_to: target.id } : { quote_of: target.id }) });
+      if (reward) this.host.effect(v.mallId, "reply");
+      return id;
+    }
+    if (!isPostType(input.type)) throw new ServiceError(400, "請選擇貼文類型");
+    const wait = this.db.lastTopPost(key) + SOCIAL.postCooldownMs - now;
+    if (wait > 0) throw new ServiceError(400, `官方帳號每 4 小時發一則，還要等 ${Math.ceil(wait / 60_000)} 分鐘`);
+    const id = this.db.add({ ...base, kind: input.type, base_likes: 3 + Math.floor(this.rnd() * 20), base_reposts: Math.floor(this.rnd() * 5) });
+    this.host.effect(v.mallId, input.type);
+    return id;
+  }
+
+  react(v: Viewer, id: number, kind: unknown, on: unknown): void {
+    if (kind !== "like" && kind !== "repost") throw new ServiceError(400, "請求內容格式不正確");
+    if (!this.db.visible(this.now(), v.userId, "id = ?", [id], 1)[0]) throw new ServiceError(404, "找不到這則貼文");
+    this.db.react(id, v.userId, kind, on !== false);
+  }
+
+  follow(v: Viewer, key: unknown, on: unknown): void {
+    if (typeof key !== "string" || key.length > 40) throw new ServiceError(400, "請求內容格式不正確");
+    this.db.follow(v.userId, key, on !== false);
+  }
+
+  // ───────── 居民與媒體 ─────────
+  private resident() {
+    const r = this.pick(RESIDENTS);
+    return { author_key: `r:${r.handle}`, author_name: r.name, handle: r.handle, author_kind: "resident" };
+  }
+
+  /** 一個事實 → 一則範本貼文 */
+  addFact(e: DirectoryEntry, topic: FactTopic, at: number): number {
+    const complaint = (COMPLAINT_TOPICS as readonly string[]).includes(topic);
+    const kind = complaint ? "complaint" : topic === "daily" || topic === "weather" ? "chatter" : "praise";
+    const about = topic === "daily" || topic === "weather" ? null : e.key;
+    return this.db.add({ ts: this.now(), visible_at: at, ...this.resident(), kind, topic, about_key: about, text: this.pick(TEMPLATES[topic]).replaceAll("{mall}", e.name), reviewed: 1, base_likes: Math.floor(this.rnd() * (complaint ? 25 : 40)), base_reposts: Math.floor(this.rnd() * 6) });
+  }
+
+  /** 各商場當下值得講的事（AI 批次也用這份） */
+  facts(): { e: DirectoryEntry; topic: FactTopic }[] {
+    const out: { e: DirectoryEntry; topic: FactTopic }[] = [];
+    for (const e of this.host.entries()) {
+      const key = this.host.resolve(e.key);
+      const issues = key.startsWith("m:") ? this.host.issuesOf(Number(key.slice(2))) : e.stockouts > 0 ? (["stockout"] as SmearTopic[]) : [];
+      // 有狀況不一定馬上有人抱怨
+      for (const t of issues) if (this.rnd() < 0.6) out.push({ e, topic: t });
+      if (issues.length === 0 && e.stars >= 3 && this.rnd() < 0.35) out.push({ e, topic: e.revenue30 > 0 && this.rnd() < 0.3 ? "busy" : "good" });
+    }
+    return out;
+  }
+
+  /** 範本批次：AI 不能用時的備援。回傳新增幾則 */
+  templateBatch(): number {
+    const now = this.now();
+    const spread = () => now + Math.floor(this.rnd() * SOCIAL.batchMs * 0.8);
+    const facts = this.facts().sort(() => this.rnd() - 0.5).slice(0, 30);
+    facts.forEach((f, i) => this.addFact(f.e, f.topic, i < 8 ? now - Math.floor(this.rnd() * 3_600_000) : spread()));
+    const any = this.host.entries()[0];
+    let n = facts.length;
+    if (any) for (let i = 0; i < 4; i++, n++) this.addFact(any, this.rnd() < 0.7 ? "daily" : "weather", i < 2 ? now : spread());
+    return n;
+  }
+
+  /** 排程：範本批次（沒有 AI 時）與清舊貼文。ai＝AI 批次近期有成功，就不用範本 */
+  tick(): void {
+    const now = this.now();
+    if (now - Number(this.repo.getMeta("social_batch_at") ?? 0) < SOCIAL.batchMs) return;
+    this.repo.setMeta("social_batch_at", String(now));
+    this.db.prune(now - SOCIAL.keepDays * DAY);
+    if (now - Number(this.repo.getMeta("social_ai_at") ?? 0) > SOCIAL.batchMs * 2) this.templateBatch();
+  }
+}

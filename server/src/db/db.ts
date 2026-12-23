@@ -1044,6 +1044,38 @@ export const MIGRATIONS: string[] = [
   -- 暗潮湧動：已經提出過發信者情報開示的紀錄
   ALTER TABLE incidents ADD COLUMN asked INTEGER NOT NULL DEFAULT 0;
   `,
+  `
+  -- 虛擬社群「町聲」（docs/frontend-community-plan.md）
+  CREATE TABLE social_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    visible_at INTEGER NOT NULL,
+    author_key TEXT NOT NULL,
+    author_name TEXT NOT NULL,
+    handle TEXT NOT NULL,
+    author_kind TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    about_key TEXT,
+    topic TEXT,
+    user_id INTEGER,
+    text TEXT NOT NULL,
+    reply_to INTEGER,
+    quote_of INTEGER,
+    status TEXT NOT NULL DEFAULT 'ok',
+    reviewed INTEGER NOT NULL DEFAULT 0,
+    new_account INTEGER NOT NULL DEFAULT 0,
+    base_likes INTEGER NOT NULL DEFAULT 0,
+    base_reposts INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX idx_social_visible ON social_posts(visible_at);
+  CREATE INDEX idx_social_about ON social_posts(about_key, visible_at);
+  CREATE INDEX idx_social_author ON social_posts(author_key, ts);
+  CREATE INDEX idx_social_reply ON social_posts(reply_to);
+  CREATE INDEX idx_social_user ON social_posts(user_id, ts);
+  CREATE TABLE social_reactions (post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (post_id, user_id, kind));
+  CREATE TABLE social_follows (user_id INTEGER NOT NULL, author_key TEXT NOT NULL, PRIMARY KEY (user_id, author_key));
+  CREATE TABLE social_bans (author_key TEXT PRIMARY KEY, ts INTEGER NOT NULL);
+  `,
 ];
 
 export function openDb(path: string): Db {

@@ -202,8 +202,7 @@ import {
   INTEL_DEPTS,
   prOf,
   intelOf,
-  smearTrue,
-} from "@coidle/shared";
+  smearTrue, SMEAR_TOPICS } from "@coidle/shared";
 import { newInviteCode } from "../auth/password";
 import { addLog } from "../sim/state";
 import { ensureWorldSalt } from "../sim/deep/salt";
@@ -215,6 +214,7 @@ import { WorldService } from "../world/world";
 import { claimEscrow, escrowViews, offlineOf, payDividendLines, sweepEscrow } from "../world/escrow";
 import { AllianceService } from "../world/alliances";
 import { TradeService } from "../world/trade";
+import { CommunityService } from "../world/community";
 import { CompeteService } from "../world/compete";
 import { NpcActor } from "../world/npcActor";
 import { VirtualService } from "../virtual/virtualService";
@@ -538,6 +538,8 @@ export class MallService {
   readonly trade: TradeService;
   /** 商戰搶客 */
   readonly compete: CompeteService;
+  /** 虛擬社群「町聲」 */
+  readonly community: CommunityService;
   readonly nearby: NearbyEventService;
   /** NPC 商場的自動出手與回覆 */
   readonly npcActor: NpcActor;
@@ -600,6 +602,20 @@ export class MallService {
       },
       assertCanInteract: (id) => this.assertCanInteract(id),
       related: (a, b) => this.related(a, b),
+    });
+    this.community = new CommunityService(repo, now, {
+      entries: () => this.world.view().entries,
+      resolve: (key) => this.world.resolve(key),
+      issuesOf: (id) => {
+        const st = this.peek(id);
+        return st ? SMEAR_TOPICS.filter((t) => smearTrue(st, t.id)).map((t) => t.id) : [];
+      },
+      intelLevel: (id) => intelOf(this.peek(id) ?? {}),
+      effect: (id, type) => {
+        const t = now();
+        repo.addMail(id, "social_effect", { type }, t, t, repo.serverTick(t));
+        this.sync(id);
+      },
     });
     this.compete = new CompeteService(repo, this.world, now, {
       snapshot: (id) => ({ level: this.sync(id).level }),
@@ -3891,6 +3907,7 @@ export class MallService {
       this.tob.tick();
       this.npcActor.tick();
       this.compete.tickIncidents();
+      this.community.tick();
       this.virtual.tick();
     } catch (e) {
       console.error("world tick failed", e);

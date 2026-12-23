@@ -806,6 +806,49 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return { ...view, entries, events: service.nearby.publicActive() };
   });
 
+  // ── 虛擬社群「町聲」：看＝商場成員；發文、回覆、按讚＝能經營這座商場的人
+  const viewer = (req: Parameters<typeof requireUser>[0], mallId: number, write: boolean) => {
+    const r = write ? requireOperator(req, mallId) : requireReader(req, mallId);
+    if (write) service.assertInWorld(mallId);
+    return { userId: r.user.id, mallId };
+  };
+  const pid = (params: unknown) => Number((params as { pid?: string }).pid);
+  app.get("/api/malls/:id/social/feed", async (req) => {
+    const v = viewer(req, mallIdOf(req.params), false);
+    const q = req.query as { tab?: string; tag?: string };
+    const tab = q.tab === "following" || q.tab === "local" ? q.tab : "hot";
+    const tag = typeof q.tag === "string" && q.tag.length <= 20 ? q.tag : undefined;
+    return { posts: service.community.feed(v, tab, tag), trends: service.community.trends(v) };
+  });
+  app.get("/api/malls/:id/social/posts/:pid", async (req) => service.community.thread(viewer(req, mallIdOf(req.params), false), pid(req.params)));
+  app.get("/api/malls/:id/social/notices", async (req) => ({ posts: service.community.notices(viewer(req, mallIdOf(req.params), false)) }));
+  app.get("/api/malls/:id/social/account", async (req) => service.community.account(viewer(req, mallIdOf(req.params), false)));
+  app.get("/api/malls/:id/social/profile", async (req) => {
+    const key = String((req.query as { key?: string }).key ?? "").slice(0, 40);
+    return service.community.profile(viewer(req, mallIdOf(req.params), false), key);
+  });
+  app.get("/api/malls/:id/social/bubbles", async (req) => {
+    const id = mallIdOf(req.params);
+    viewer(req, id, false);
+    return { bubbles: service.community.bubbles(id) };
+  });
+  app.post("/api/malls/:id/social/posts", async (req) => {
+    const b = body(req);
+    const v = viewer(req, mallIdOf(req.params), true);
+    const num = (x: unknown) => (x === undefined || x === null ? undefined : Number(x));
+    return { id: service.community.post(v, { text: b.text, type: b.type, replyTo: num(b.replyTo), quoteOf: num(b.quoteOf) }) };
+  });
+  app.post("/api/malls/:id/social/posts/:pid/react", async (req) => {
+    const b = body(req);
+    service.community.react(viewer(req, mallIdOf(req.params), true), pid(req.params), b.kind, b.on);
+    return { ok: true };
+  });
+  app.post("/api/malls/:id/social/follow", async (req) => {
+    const b = body(req);
+    service.community.follow(viewer(req, mallIdOf(req.params), true), b.key, b.on);
+    return { ok: true };
+  });
+
   /** 跨商場操作也要遵守集團內授權（permGate 只管遊戲指令）。沒被授權的成員維持現狀。見 docs/delegation.md */
   const assertDelegated = (mallId: number, userId: number, route: string) => {
     const perm = service.permLevels(mallId, userId);
