@@ -172,7 +172,16 @@ export interface Resident {
   handle: string;
   job: JobId;
   hobby: HobbyId;
+  /** 話多程度（0–1）：有人什麼都發，有人一個月冒一次泡 */
+  talk: number;
 }
+const TALK = [0.1, 0.2, 0.35, 0.6, 1] as const;
+/** 跟當下在忙什麼無關、誰都可能突然冒出來的一句 */
+export const MUSINGS: readonly string[] = [
+  "突然好想吃鹹的。", "手機相簿清了半天，一張都捨不得刪。", "有些歌一聽就回到十年前。", "最近物價是不是偷偷漲了。",
+  "又忘記帶環保袋。", "想換個髮型，想了三個月。", "今天沒什麼事，就是想說一下。", "好久沒跟老朋友聯絡了。",
+  "冰箱裡到底為什麼有三罐美乃滋。", "存錢好難。", "有推薦的枕頭嗎？", "想養貓，但房東不想。",
+];
 export const LOCALS_PER_MALL = 5;
 /** 這座商場（名錄代號 m:<id>／n:<id>）附近的常客；同一個代號永遠是同一批人，身分彼此不同 */
 export function localsOf(mallKey: string): Resident[] {
@@ -183,7 +192,7 @@ export function localsOf(mallKey: string): Resident[] {
     const job = JOB_IDS[x % JOB_IDS.length]!;
     const round = Math.floor(x / NICK_NAME.length) % 3; // 第一輪直接叫名字，之後才加稱呼區分
     const title = round === 0 ? "" : RESIDENT_JOBS[job].titles[round - 1]!;
-    return { key: `r:${mallKey}:${i}`, name: `${title}${nick}`, handle: `${roman}_${n}${i}`, job, hobby: HOBBY_IDS[(x * 3 + n) % HOBBY_IDS.length]! };
+    return { key: `r:${mallKey}:${i}`, name: `${title}${nick}`, handle: `${roman}_${n}${i}`, job, hobby: HOBBY_IDS[(x * 3 + n) % HOBBY_IDS.length]!, talk: TALK[hashOf(`talk:${mallKey}:${i}`) % TALK.length]! };
   });
 }
 /** 由帳號代號找回居民 */

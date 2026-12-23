@@ -144,7 +144,7 @@ describe("町聲", () => {
 
     const t = await setup();
     const c = t.a.service.community;
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 60; i++) {
       c.templateBatch();
       t.clock.t += SOCIAL.batchMs;
     }

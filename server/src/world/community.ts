@@ -5,6 +5,7 @@ import {
   SITE_ZONES,
   TRAVEL_LINES,
   HOBBIES,
+  MUSINGS,
   RESIDENT_JOBS,
   blockAt,
   calendarDay,
@@ -65,7 +66,11 @@ const REVIEWER = `你是遊戲社群的內容審核員。輸入是 JSON 的貼�
 只輸出 JSON：{"bad":[違規貼文的 id]}。`;
 
 const RESIDENT_GAP_MS = 40 * 60_000;
-const DAILY_PER_BATCH = 16;
+/** 每批生活話題的則數（下限＋隨機） */
+const DAILY_MIN = 8;
+const DAILY_SPREAD = 12;
+const MUSING_SHARE = 0.25;
+const TRIP_POST_RATE = 0.5;
 const SAID_MS = 2 * 86_400_000;
 const DAY = 86_400_000;
 const mallKey = (id: number) => `m:${id}`;
@@ -409,7 +414,9 @@ export class CommunityService {
     const awake = home.filter((r) => blockAt(r, day, hour));
     const free = awake.filter((r) => blockAt(r, day, hour)!.free);
     const list = free.length ? free : awake.length || needAwake ? awake : home;
-    return list.length ? this.pick(list) : null;
+    // 話多的人比較常冒出來
+    let x = this.rnd() * list.reduce((a, r) => a + r.talk, 0);
+    return list.find((r) => (x -= r.talk) <= 0) ?? list[0] ?? null;
   }
 
   private static author(r: Resident) {
@@ -425,6 +432,8 @@ export class CommunityService {
       if (!block) return null;
       const hobby = HOBBIES[r.hobby];
       lines = block.free ? [...block.lines, ...hobby.lines, ...(wet ? [] : (hobby.dry ?? [])), ...TEMPLATES.weather] : block.lines;
+      // 偶爾不講正在做的事，隨口冒一句別的
+      if (this.rnd() < MUSING_SHARE) lines = MUSINGS;
     } else lines = TEMPLATES[topic].map((t) => t.replaceAll("{mall}", e.name));
     // 同一個人兩天內不講重複的話；沒話可講就不講
     const said = this.db.textsBy(r.key, this.now() - SAID_MS);
@@ -460,6 +469,8 @@ export class CommunityService {
       const away = all.filter((e) => this.zoneOfEntry(e) && this.zoneOfEntry(e) !== zone).sort((a, b) => a.key.localeCompare(b.key));
       if (away.length === 0) continue;
       for (const r of localsOf(home.key)) {
+        // 出門玩不一定會貼：話少的人整趟都沒消息也很正常
+        if (this.rnd() > r.talk * TRIP_POST_RATE) continue;
         for (let i = 0; i < 6; i++) {
           const at = now + Math.floor(this.rnd() * SOCIAL.batchMs) - 3_600_000;
           const day = timeInfo(this.repo.serverTick(at)).day;
@@ -507,7 +518,8 @@ export class CommunityService {
     };
     const want: { e: DirectoryEntry; topic: FactTopic; at: number }[] = this.facts().sort(() => this.rnd() - 0.5).slice(0, mallMax).map((f) => ({ ...f, at: openAt(f.e) }));
     const all = this.host.entries();
-    if (all.length) for (let i = 0; i < DAILY_PER_BATCH; i++) want.push({ e: this.pick(all), topic: "daily", at: when() });
+    const daily = DAILY_MIN + Math.floor(this.rnd() * DAILY_SPREAD); // 有時熱鬧、有時冷清
+    if (all.length) for (let i = 0; i < daily; i++) want.push({ e: this.pick(all), topic: "daily", at: when() });
     const out: { e: DirectoryEntry; topic: FactTopic; at: number; r: Resident }[] = [];
     for (const w of want) {
       // 還沒寫進資料庫的也算講過了
