@@ -34,7 +34,7 @@ export type PostKind = PostType | "chatter" | "complaint" | "praise" | "news" | 
 export interface SocialPostView {
   id: number;
   ts: number;
-  author: { key: string; name: string; handle: string; kind: AuthorKind; isNew?: boolean };
+  author: { key: string; name: string; handle: string; kind: AuthorKind };
   text: string;
   kind: PostKind;
   about?: { key: string; name: string };
@@ -50,8 +50,6 @@ export interface SocialPostView {
   followed?: boolean;
   /** 只有自己看得到的審核狀態 */
   pending?: boolean;
-  /** 看起來像水軍（情報室才看得出來） */
-  suspicious?: boolean;
 }
 
 /** 虛構居民：固定帳號，會一直出現 */

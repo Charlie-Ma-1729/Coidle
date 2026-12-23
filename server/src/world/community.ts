@@ -30,7 +30,6 @@ export interface CommunityHost {
   resolve(key: string): string;
   /** 真人（含虛擬玩家）商場當下有哪些把柄；NPC 沒有 */
   issuesOf(mallId: number): SmearTopic[];
-  intelLevel(mallId: number): number;
   effect(mallId: number, type: string): void;
 }
 
@@ -86,7 +85,6 @@ export class CommunityService {
     const counts = this.db.reactionCounts(ids);
     const mine = this.db.myReactions(v.userId, ids);
     const names = new Map(this.host.entries().map((e) => [e.key, e.name]));
-    const intel = this.host.intelLevel(v.mallId);
     const followed = new Set(this.db.follows(v.userId));
     return rows.map((r) => {
       // 互動數隨貼文變舊慢慢長到目標值（2 小時）
@@ -95,7 +93,7 @@ export class CommunityService {
       return {
         id: r.id,
         ts: r.visible_at,
-        author: { key: r.author_key, name: r.author_name, handle: r.handle, kind: r.author_kind as SocialPostView["author"]["kind"], ...(r.new_account ? { isNew: true } : {}) },
+        author: { key: r.author_key, name: r.author_name, handle: r.handle, kind: r.author_kind as SocialPostView["author"]["kind"] },
         text: r.text,
         kind: r.kind as PostKind,
         ...(r.about_key ? { about: { key: r.about_key, name: names.get(r.about_key) ?? "某商場" } } : {}),
@@ -109,8 +107,6 @@ export class CommunityService {
         ...(r.author_key === mallKey(v.mallId) ? { mine: true } : {}),
         ...(r.status === "pending" ? { pending: true } : {}),
         ...(followed.has(r.author_key) ? { followed: true } : {}),
-        // 情報室看得出有組織的帳號（只對自己商場的貼文標示）
-        ...(intel > 0 && r.new_account && r.about_key === mallKey(v.mallId) && (intel >= 2 || r.id % 2 === 0) ? { suspicious: true } : {}),
       };
     });
   }

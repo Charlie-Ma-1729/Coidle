@@ -379,3 +379,10 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .sx-who { flex: 0 1 auto; flex-wrap: nowrap; min-width: 0; overflow: hidden; }
 .sx-who > .dim { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .sx-head > span.dim, .sx-mini { flex: none; }
+/* 名稱太長時先縮帳號、再縮名稱，一律截成「…」 */
+.sx-head { overflow: hidden; }
+.sx-who > b { overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 3em; }
+.sx-who > .dim { flex: 0 20 auto; }
+.sx-badge { flex: none; }
+.sx-quote, .sx-trends b, .sx-name, .sx-profile { overflow-wrap: anywhere; min-width: 0; }
+.sx-name { max-width: 100%; }

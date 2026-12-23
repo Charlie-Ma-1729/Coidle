@@ -611,7 +611,6 @@ export class MallService {
         const st = this.peek(id);
         return st ? SMEAR_TOPICS.filter((t) => smearTrue(st, t.id)).map((t) => t.id) : [];
       },
-      intelLevel: (id) => intelOf(this.peek(id) ?? {}),
       effect: (id, type) => {
         const t = now();
         repo.addMail(id, "social_effect", { type }, t, t, repo.serverTick(t));

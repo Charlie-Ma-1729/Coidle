@@ -82,7 +82,8 @@ describe("町聲", () => {
     c.smearPost(key, "dirty", true);
     t.clock.t += 3_600_000;
     const posts = c.notices(t.v);
-    expect(posts.filter((p) => p.kind === "troll").every((p) => p.author.isNew)).toBe(true);
+    // 不標水軍，讓玩家自己判斷
+    expect(JSON.stringify(posts)).not.toContain("isNew");
     expect(posts.filter((p) => p.kind === "troll").length).toBeGreaterThanOrEqual(6);
     expect(posts.some((p) => p.author.kind === "media" && p.quote)).toBe(true);
     expect(c.trends(t.v).map((x) => x.tag)).toContain("避雷");

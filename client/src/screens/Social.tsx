@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "preact/hooks";
+import { signal } from "@preact/signals";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { DISCLOSE_COST, POST_TYPES, SOCIAL, TROLL_MIN_LEVEL, UNDERCURRENT, type PostType, type SocialPostView } from "@coidle/shared";
 import { api, type SocialAccount, type SocialProfile } from "../api";
@@ -8,13 +9,16 @@ import { mallId, state, toast } from "../store";
 
 // 町聲：虛擬社群。時間軸、話題、通知、官方帳號；點貼文看回覆串，點名字看個人頁。
 
+/** 按過的追蹤：同一帳號的每則貼文一起變，不必整頁重抓 */
+const followPatch = signal<Record<string, boolean>>({});
+
 const fail = (e: unknown) => toast(e instanceof Error ? e.message : "失敗了", "error");
 const ago = (ts: number) => {
   const m = Math.max(0, Math.round((Date.now() - ts) / 60_000));
   return m < 1 ? "剛剛" : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.floor(m / 60)} 小時前` : `${Math.floor(m / 1440)} 天前`;
 };
 const HUES = [340, 200, 150, 40, 265, 15, 180, 95];
-/** 大頭貼：同一個帳號永遠同一個顏色；剛註冊的匿名帳號是預設灰頭像 */
+/** 大頭貼：同一個帳號永遠同一個顏色；匿名帳號是預設灰頭像 */
 function Avatar({ k, name, kind, big }: { k: string; name: string; kind: string; big?: boolean }) {
   const hue = HUES[[...k].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
   const plain = kind === "anon";
@@ -44,7 +48,7 @@ function Act({ icon, n, label, on, tone, onClick }: { icon: keyof typeof ICONS; 
 }
 
 /** #話題上色 */
-const rich = (text: string) => text.split(/(#[^\s#，。！？、]+)/).map((x, i) => (x.startsWith("#") ? <span key={i} class="sx-tag">{x}</span> : x));
+const rich = (text: string) => text.replace(/\n{3,}/g, "\n\n").split(/(#[^\s#，。！？、]+)/).map((x, i) => (x.startsWith("#") ? <span key={i} class="sx-tag">{x}</span> : x));
 
 /** 讀一次資料；reload() 重讀 */
 function useData<T>(load: (id: number) => Promise<T>, deps: unknown[]): [T | null, () => void] {
@@ -69,13 +73,22 @@ interface Actions {
 
 function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?: boolean }) {
   const [replying, setReplying] = useState<"reply" | "quote" | null>(null);
+  // 按讚、轉發只改這一則：整頁重抓會讓時間軸重新排序，手上這則就跑掉了
+  const [mine, setMine] = useState<{ like?: boolean; repost?: boolean }>({});
+  useEffect(() => setMine({}), [p]);
+  const liked = mine.like ?? p.liked ?? false;
+  const reposted = mine.repost ?? p.reposted ?? false;
+  const likes = p.likes + (liked ? 1 : 0) - (p.liked ? 1 : 0);
+  const reposts = p.reposts + (reposted ? 1 : 0) - (p.reposted ? 1 : 0);
+  const followed = followPatch.value[p.author.key] ?? p.followed ?? false;
   const react = async (kind: "like" | "repost", on: boolean) => {
     const id = mallId.value;
     if (id === null) return;
+    setMine((m) => ({ ...m, [kind]: on }));
     try {
       await api.socialReact(id, p.id, kind, on);
-      act.reload();
     } catch (e) {
+      setMine((m) => ({ ...m, [kind]: !on }));
       fail(e);
     }
   };
@@ -83,9 +96,9 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
     const id = mallId.value;
     if (id === null) return;
     try {
-      await api.socialFollow(id, p.author.key, !p.followed);
-      toast(p.followed ? "已取消追蹤" : "追蹤了，可以在時間軸的「追蹤中」看", "ok");
-      act.reload();
+      await api.socialFollow(id, p.author.key, !followed);
+      followPatch.value = { ...followPatch.value, [p.author.key]: !followed };
+      toast(followed ? "已取消追蹤" : "追蹤了，可以在時間軸的「追蹤中」看", "ok");
     } catch (e) {
       fail(e);
     }
@@ -105,17 +118,15 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
           <span class="dim">・{ago(p.ts)}</span>
           {/* 匿名帳號用完即丟，不給追蹤 */}
           {!p.mine && p.author.kind !== "anon" && (
-            <button type="button" class={p.followed ? "sx-mini on" : "sx-mini"} aria-pressed={p.followed} onClick={() => void follow()}>
-              {p.followed ? "追蹤中" : "＋追蹤"}
+            <button type="button" class={followed ? "sx-mini on" : "sx-mini"} aria-pressed={followed} onClick={() => void follow()}>
+              {followed ? "追蹤中" : "＋追蹤"}
             </button>
           )}
         </div>
-        {(p.mine || p.pending || p.author.isNew || p.suspicious) && (
+        {(p.mine || p.pending) && (
           <div class="sx-flags">
             {p.mine && <Chip tone="pink">我們</Chip>}
             {p.pending && <Chip tone="amber">審核中（只有你看得到）</Chip>}
-            {p.author.isNew && <Chip tone="dim">剛註冊</Chip>}
-            {p.suspicious && <Chip tone="red">疑似水軍</Chip>}
           </div>
         )}
         <p class="sx-text">{rich(p.text)}</p>
@@ -127,8 +138,8 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
         )}
         <div class="sx-actions">
           <Act icon="reply" tone="cyan" label="回覆" n={p.replies} onClick={() => (inThread ? setReplying(replying === "reply" ? null : "reply") : act.open({ thread: p.id }))} />
-          <Act icon="repost" tone="green" label="轉發" n={p.reposts} on={p.reposted} onClick={() => void react("repost", !p.reposted)} />
-          <Act icon="like" tone="pink" label="按讚" n={p.likes} on={p.liked} onClick={() => void react("like", !p.liked)} />
+          <Act icon="repost" tone="green" label="轉發" n={reposts} on={reposted} onClick={() => void react("repost", !reposted)} />
+          <Act icon="like" tone="pink" label="按讚" n={likes} on={liked} onClick={() => void react("like", !liked)} />
           <Act icon="quote" tone="cyan" label="引用" on={replying === "quote"} onClick={() => setReplying(replying === "quote" ? null : "quote")} />
         </div>
         {replying && (
@@ -236,6 +247,7 @@ function Profile({ k, act }: { k: string; act: Actions }) {
     if (id === null) return;
     try {
       await api.socialFollow(id, k, !data.following);
+      followPatch.value = { ...followPatch.value, [k]: !data.following };
       reload();
     } catch (e) {
       fail(e);
@@ -264,19 +276,36 @@ function Profile({ k, act }: { k: string; act: Actions }) {
 
 /** 清單頁共用：點進回覆串或個人頁時，整頁換成它，上方可返回 */
 function Stack({ children }: { children: (act: (reload: () => void) => Actions) => ComponentChildren }) {
-  const [open, setOpen] = useState<Open>(null);
+  const [open, setOpenState] = useState<Open>(null);
+  const top = useRef<HTMLDivElement>(null);
+  const back = useRef(0);
+  const scroller = () => top.current?.closest<HTMLElement>(".st-win-body");
+  const setOpen = (o: Open) => {
+    if (o && !open) back.current = scroller()?.scrollTop ?? 0;
+    setOpenState(o);
+  };
+  // 打開時從頭看起；返回時回到原本看到的地方
+  useLayoutEffect(() => {
+    const el = scroller();
+    if (el) el.scrollTop = open ? 0 : back.current;
+  }, [open]);
   const act = (reload: () => void): Actions => ({ reload, open: setOpen });
-  if (!open) return <>{children(act)}</>;
+  // 清單留著只是藏起來，返回時不必重抓、位置也才回得去
   const inner = act(() => undefined);
   return (
-    <>
+    <div ref={top}>
+      <div style={{ display: open ? "none" : "contents" }}>{children(act)}</div>
+      {open && (
+    <div class="stack">
       <div class="row">
         <Btn small onClick={() => setOpen(null)}>
           ← 返回
         </Btn>
       </div>
       {"thread" in open ? <Thread id={open.thread} act={inner} /> : <Profile k={open.profile} act={inner} />}
-    </>
+    </div>
+      )}
+    </div>
   );
 }
 
