@@ -148,6 +148,14 @@
 .st-dock button:hover { background: rgba(255, 255, 255, 0.05); }
 .st-dock button.on { color: #fff; background: #3a2547; border-color: var(--pink); }
 .st-dock .st-badge { top: -2px; right: 2px; }
+.st-dock .st-dock-more, .st-dock-pop { display: none; }
+@media (max-width: 560px) {
+  .st-dock { gap: 2px; padding: 4px; }
+  .st-dock button { width: 56px; }
+  .st-dock > .st-dock-extra { display: none; }
+  .st-dock .st-dock-more { display: grid; }
+  .st-dock-pop { display: flex; gap: 4px; padding: 4px; position: absolute; right: 0; bottom: calc(100% + 6px); }
+}
 
 /* ───── 側邊 / 底部面板（店面） ───── */
 .st-side {

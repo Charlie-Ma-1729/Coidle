@@ -4,7 +4,7 @@
  * 「全部功能」索引會把沒顯示的也列出來，並說明何時開放。
  * 純函式、不依賴 DOM，可單元測試。
  */
-import { GROUP_MIN_LEVEL, leaseEnabled, LEASE_MIN_LEVEL, type PublicMallState } from "@coidle/shared";
+import { GROUP_MIN_LEVEL, leaseEnabled, LEASE_MIN_LEVEL, ROWDY_MIN_LEVEL, SMUGGLE_MIN_LEVEL, UNDERCURRENT, type PublicMallState } from "@coidle/shared";
 import type { HubId } from "../stage/model";
 
 export const TECH_MIN_LEVEL = 2;
@@ -28,17 +28,21 @@ const always = (): boolean => true;
 export const FEATURES: FeatureDef[] = [
   // 營運
   { id: "operate", hub: "operate", tab: null, label: "營運", unlockHint: "", visible: always },
-  { id: "operate.hours", hub: "operate", tab: "hours", label: "營業時間", unlockHint: "", visible: always },
-  { id: "operate.pricing", hub: "operate", tab: "pricing", label: "統一定價", unlockHint: "", visible: always },
+  { id: "operate.hours", hub: "operate", tab: "hours", label: "營業與定價", unlockHint: "", visible: always },
   { id: "operate.supply", hub: "operate", tab: "supply", label: "補貨與供應", unlockHint: "", visible: always },
-  { id: "operate.fresh", hub: "operate", tab: "fresh", label: "新鮮度", unlockHint: "", visible: always },
   { id: "operate.promo", hub: "operate", tab: "promo", label: "行銷", unlockHint: "", visible: always },
-  { id: "operate.facility", hub: "operate", tab: "facility", label: "設備與稽查", unlockHint: "", visible: always },
+  { id: "operate.facility", hub: "operate", tab: "facility", label: "設施與稽查", unlockHint: "", visible: always },
   // 客人
   { id: "guests", hub: "guests", tab: null, label: "客人", unlockHint: "", visible: always },
-  { id: "guests.inbox", hub: "guests", tab: "inbox", label: "客訴與評價", unlockHint: "", visible: always },
+  { id: "guests.inbox", hub: "guests", tab: "inbox", label: "待處理", unlockHint: "", visible: always },
   { id: "guests.regulars", hub: "guests", tab: "regulars", label: "熟客", unlockHint: "第一位熟客上門之後出現", visible: (s) => s.regulars.some((r) => r.met) },
   { id: "guests.walk", hub: "guests", tab: "walk", label: "巡店", unlockHint: "", visible: always },
+  // 暗潮
+  { id: "shadow", hub: "shadow", tab: null, label: "暗潮", unlockHint: `商場 Lv.${ROWDY_MIN_LEVEL} 開放`, visible: (s) => UNDERCURRENT.enabled && s.level >= ROWDY_MIN_LEVEL },
+  { id: "shadow.defend", hub: "shadow", tab: "defend", label: "防衛", unlockHint: "", visible: always },
+  { id: "shadow.under", hub: "shadow", tab: "under", label: "檯面下", unlockHint: `商場 Lv.${SMUGGLE_MIN_LEVEL} 開放`, visible: (s) => s.level >= SMUGGLE_MIN_LEVEL },
+  { id: "shadow.act", hub: "shadow", tab: "act", label: "出手", unlockHint: "", visible: always },
+  { id: "shadow.log", hub: "shadow", tab: "log", label: "紀錄", unlockHint: "", visible: always },
   // 開發
   { id: "develop", hub: "develop", tab: null, label: "開發", unlockHint: "", visible: always },
   { id: "develop.workshop", hub: "develop", tab: "workshop", label: "研發工坊", unlockHint: "", visible: always },
@@ -95,9 +99,10 @@ export const FEATURES: FeatureDef[] = [
     unlockHint: `商場 Lv.${WORLD_MIN_LEVEL} 開放`,
     visible: (s) => s.level >= WORLD_MIN_LEVEL || s.world.alliances.length > 0 || s.world.seasons.length > 0 || s.world.notices.length > 0,
   },
-  { id: "world.dir", hub: "world", tab: "dir", label: "名錄與榜單", unlockHint: "", visible: always },
-  { id: "world.rivals", hub: "world", tab: "rivals", label: "商戰", unlockHint: "", visible: always },
-  { id: "world.team", hub: "world", tab: "team", label: "團隊", unlockHint: "", visible: always },
+  { id: "world.dir", hub: "world", tab: "dir", label: "名錄", unlockHint: "", visible: always },
+  { id: "world.season", hub: "world", tab: "season", label: "賽季", unlockHint: "", visible: always },
+  { id: "world.coop", hub: "world", tab: "coop", label: "合作", unlockHint: "", visible: always },
+  { id: "world.rivals", hub: "world", tab: "rivals", label: "周邊", unlockHint: "", visible: always },
 ];
 
 const BY_ID = new Map(FEATURES.map((f) => [f.id, f]));

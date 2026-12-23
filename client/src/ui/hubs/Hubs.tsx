@@ -7,7 +7,7 @@ import { Window, type WinTab } from "../Window";
 export type { HubId };
 
 /** 樞紐 → 分頁 → 對應的現有畫面（正式版會把這些畫面依新分組重新切分、收合） */
-const HUB_PLAN: Record<Exclude<HubId, "operate">, { title: string; tabs: { tab: WinTab; from: string[]; note: string }[] }> = {
+const HUB_PLAN: Record<Exclude<HubId, "operate" | "shadow" | "social">, { title: string; tabs: { tab: WinTab; from: string[]; note: string }[] }> = {
   guests: {
     title: "客人",
     tabs: [
@@ -43,7 +43,7 @@ const HUB_PLAN: Record<Exclude<HubId, "operate">, { title: string; tabs: { tab: 
   },
 };
 
-function StubWindow(props: { hub: Exclude<HubId, "operate">; onClose: () => void }) {
+function StubWindow(props: { hub: Exclude<HubId, "operate" | "shadow" | "social">; onClose: () => void }) {
   const plan = HUB_PLAN[props.hub];
   const meta = HUBS.find((h) => h.id === props.hub)!;
   const [tab, setTab] = useState(plan.tabs[0]!.tab.id);
@@ -246,5 +246,6 @@ export function HubWindow(props: { hub: HubId; model: StageModel; onClose: () =>
   if (props.hub === "operate") {
     return <Operate model={props.model} act={(m) => (m === "__close__" ? props.onClose() : props.act(m))} />;
   }
+  if (props.hub === "shadow" || props.hub === "social") return null; // 示範版沒有這兩個樞紐
   return <StubWindow key={props.hub} hub={props.hub} onClose={props.onClose} />;
 }

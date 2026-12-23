@@ -87,7 +87,7 @@ export interface StageFloor {
 
 export type Severity = "urgent" | "decision" | "opportunity" | "info";
 
-export type HubId = "operate" | "guests" | "develop" | "finance" | "world";
+export type HubId = "operate" | "guests" | "social" | "shadow" | "develop" | "finance" | "world";
 
 /** 點待辦項目的主要動作要去哪裡 */
 export type AttentionTarget =

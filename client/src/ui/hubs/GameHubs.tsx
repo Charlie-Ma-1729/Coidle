@@ -16,13 +16,14 @@ import { Finance } from "../../screens/Finance";
 import { Freshness } from "../../screens/Freshness";
 import { FinanceSummary } from "../../screens/FinanceSummary";
 import { Goals } from "../../screens/Goals";
-import { GuestPrefs, ReviewLog, TodoCard } from "../../screens/Guests";
+import { GuestPrefs, TodoCard } from "../../screens/Guests";
 import { Legal } from "../../screens/Legal";
 import { PatrolTab } from "../../screens/Patrol";
 import { Help } from "../../screens/Help";
 import { Leasing } from "../../screens/Leasing";
 import { Marketing } from "../../screens/Marketing";
-import { BulkPriceCard, FacilityCards, HoursCards, TimeSettings } from "../../screens/Ops";
+import { BulkPriceCard, DefendCards, FacilityCards, HoursCards, TimeSettings, UnderCards } from "../../screens/Ops";
+import { ShadowAct, ShadowLog } from "../../screens/Shadow";
 import { Regulars } from "../../screens/Regulars";
 import { Reports } from "../../screens/Reports";
 import { Restock } from "../../screens/Restock";
@@ -54,8 +55,18 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
   operate: {
     title: "營運",
     tabs: [
-      { id: "hours", label: "營業時間", render: () => <HoursCards /> },
-      { id: "pricing", label: "統一定價", render: () => <BulkPriceCard /> },
+      {
+        id: "hours",
+        label: "營業與定價",
+        render: () => (
+          <SubTabs
+            tabs={[
+              { id: "hours", label: "🕒 營業時間", render: () => <HoursCards /> },
+              { id: "pricing", label: "🏷️ 統一定價", render: () => <BulkPriceCard /> },
+            ]}
+          />
+        ),
+      },
       {
         id: "supply",
         label: "補貨與供應",
@@ -67,13 +78,25 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
               { id: "restock", label: "📦 補貨", render: () => <Restock /> },
               { id: "suppliers", label: "🚚 供應商", render: () => <Suppliers part="list" /> },
               { id: "shocks", label: "🌐 供應動態", render: () => <Suppliers part="events" /> },
+              { id: "fresh", label: "🥗 新鮮度", render: () => <Freshness /> },
             ]}
           />
         ),
       },
-      { id: "fresh", label: "新鮮度", render: () => <Freshness /> },
       { id: "promo", label: "行銷", render: () => <Marketing /> },
-      { id: "facility", label: "設備與稽查", render: () => <FacilityCards /> },
+      {
+        id: "facility",
+        label: "設施與稽查",
+        render: () => (
+          <SubTabs
+            tabs={[
+              { id: "inspect", label: "🧾 稽查與成本", render: () => <FacilityCards part="inspect" /> },
+              { id: "crew", label: "🧹 清潔與維修", render: () => <FacilityCards part="crew" /> },
+              { id: "park", label: "🅿️ 停車與影城", render: () => <FacilityCards part="park" /> },
+            ]}
+          />
+        ),
+      },
     ],
   },
   guests: {
@@ -81,7 +104,7 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
     tabs: [
       {
         id: "inbox",
-        label: "客訴與評價",
+        label: "待處理",
         render: (s) => (
           <SubTabs
             tabs={[
@@ -95,7 +118,6 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
                   </>
                 ),
               },
-              { id: "reviews", label: "⭐ 評價", render: () => <ReviewLog s={s} /> },
               { id: "prefs", label: "⚙️ 離線偏好", render: () => <GuestPrefs s={s} /> },
             ]}
           />
@@ -115,6 +137,16 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
         ),
       },
       { id: "walk", label: "巡店", render: () => <PatrolTab /> },
+    ],
+  },
+  social: { title: "社群", tabs: [] },
+  shadow: {
+    title: "暗潮",
+    tabs: [
+      { id: "defend", label: "防衛", render: () => <DefendCards /> },
+      { id: "under", label: "檯面下", render: () => <UnderCards /> },
+      { id: "act", label: "出手", render: () => <ShadowAct /> },
+      { id: "log", label: "紀錄", render: () => <ShadowLog /> },
     ],
   },
   develop: {
@@ -149,9 +181,10 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
   world: {
     title: "世界",
     tabs: [
-      { id: "dir", label: "名錄與榜單", render: () => <World /> },
-      { id: "rivals", label: "商戰", render: () => <Rivals /> },
-      { id: "team", label: "團隊", render: () => <TeamMembers /> },
+      { id: "dir", label: "名錄", render: () => <World part="dir" /> },
+      { id: "season", label: "賽季", render: () => <World part="season" /> },
+      { id: "coop", label: "合作", render: () => <World part="coop" /> },
+      { id: "rivals", label: "周邊", render: () => <Rivals /> },
     ],
   },
 };

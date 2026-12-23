@@ -470,8 +470,30 @@ function TiesCard() {
   );
 }
 
-/** 清潔、設備維護、稽查與每日固定成本。 */
-export function FacilityCards() {
+/** 暗潮 → 防衛 */
+export function DefendCards() {
+  return (
+    <>
+      <GuardCard />
+      <PrIntelCards />
+      <LegalCard />
+    </>
+  );
+}
+
+/** 暗潮 → 檯面下 */
+export function UnderCards() {
+  return (
+    <>
+      <ShadyCards />
+      <TiesCard />
+    </>
+  );
+}
+
+/** 停車影城、清潔與維修、稽查與每日固定成本。part 省略＝全部 */
+export function FacilityCards({ part }: { part?: "park" | "crew" | "inspect" } = {}) {
+  const show = (x: "park" | "crew" | "inspect") => !part || part === x;
   const s = state.value;
   if (!s) return null;
   let wages = 0;
@@ -480,18 +502,15 @@ export function FacilityCards() {
   const fixed = UTILITIES_PER_DAY + upkeepCostPerDay(s, "cleaning") + upkeepCostPerDay(s, "maintenance") + wages * laborCostFactor(s.hours.open, s.hours.close) + reservedSeats;
   return (
     <>
-      <GuardCard />
-      <PrIntelCards />
-      <LegalCard />
-      <ShadyCards />
-      <TiesCard />
-      <FacilityCard />
-      <div class="grid two">
-        <CrewCard kind="cleaning" />
-        <CrewCard kind="maintenance" />
-      </div>
+      {show("park") && <FacilityCard />}
+      {show("crew") && (
+        <div class="grid two">
+          <CrewCard kind="cleaning" />
+          <CrewCard kind="maintenance" />
+        </div>
+      )}
 
-      <Card title="🧾 稽查與合規" right={<Chip tone={s.inspections.compliance >= 60 ? "green" : s.inspections.compliance >= 40 ? "amber" : "red"}>合規 {Math.round(s.inspections.compliance)}</Chip>}>
+      {show("inspect") && <Card title="🧾 稽查與合規" right={<Chip tone={s.inspections.compliance >= 60 ? "green" : s.inspections.compliance >= 40 ? "amber" : "red"}>合規 {Math.round(s.inspections.compliance)}</Chip>}>
         <div class="stack">
           <p class="small dim">
             衛生、消防單位會不定期來稽查，多半會先預告，少數是突擊。分數主要取決於「清潔」與「設備」。合規分數越低，來得越頻繁。
@@ -527,9 +546,9 @@ export function FacilityCards() {
             </div>
           )}
         </div>
-      </Card>
+      </Card>}
 
-      <Card title="📋 每日固定成本估算">
+      {show("inspect") && <Card title="📋 每日固定成本估算">
         <div class="stack small">
           <div class="row between">
             <span class="dim">水電等基本開銷</span>
@@ -554,7 +573,7 @@ export function FacilityCards() {
             <b>{money(fixed)}</b>
           </div>
         </div>
-      </Card>
+      </Card>}
     </>
   );
 }

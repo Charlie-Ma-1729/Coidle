@@ -19,11 +19,12 @@ describe("漸進揭露", () => {
     const s = stateAt(0);
     for (const h of ["operate", "guests", "develop", "finance", "world"] as const) expect(hubVisible(s, h)).toBe(true); // 世界（名錄、榜單、團隊）一開始就能看
     expect(visibleTabs(s, "world")).toContain("dir");
-    expect(visibleTabs(s, "world")).toContain("team");
+    expect(visibleTabs(s, "world")).toContain("coop");
+    expect(hubVisible(s, "shadow")).toBe(false); // 暗潮 Lv.2 起
     expect(visibleTabs(s, "develop")).toEqual(["workshop", "leasing"]); // 招商 Lv.1 起可主動出租
     expect(visibleTabs(s, "finance")).toEqual(["cash"]);
     expect(visibleTabs(s, "guests")).toEqual(["inbox", "walk"]);
-    expect(visibleTabs(s, "operate")).toEqual(["hours", "pricing", "supply", "fresh", "promo", "facility"]);
+    expect(visibleTabs(s, "operate")).toEqual(["hours", "supply", "promo", "facility"]);
   });
 
   it("商場升級後解鎖：Lv.2 → 科技（招商 Lv.1 就有）", () => {
@@ -31,7 +32,7 @@ describe("漸進揭露", () => {
     expect(visibleTabs(l2, "develop")).toContain("tech");
     expect(visibleTabs(l2, "develop")).toContain("leasing");
     expect(hubVisible(l2, "world")).toBe(true);
-    expect(visibleTabs(l2, "world")).toEqual(["dir", "rivals", "team"]);
+    expect(visibleTabs(l2, "world")).toEqual(["dir", "season", "coop", "rivals"]);
 
     const l3 = stateAt(0, (s) => (s.level = 3));
     expect(visibleTabs(l3, "develop")).toEqual(["workshop", "tech", "leasing"]);
@@ -85,7 +86,7 @@ describe("漸進揭露", () => {
     expect(resolveTab(s, "develop", "tech")).toBe("workshop");
     expect(resolveTab(s, "develop", "workshop")).toBe("workshop");
     expect(resolveTab(s, "develop")).toBe("workshop");
-    expect(resolveTab(s, "world", "team")).toBe("team");
+    expect(resolveTab(s, "world", "coop")).toBe("coop");
     expect(resolveTab(stateAt(0, (st) => (st.level = 3)), "develop", "leasing")).toBe("leasing");
   });
 

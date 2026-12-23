@@ -5,7 +5,7 @@ import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
 import type { GeoPin } from "../ui/geomap/types";
 import { gameDeadlineAtMs, moneyShort } from "../format";
-import { mallId, state, toast, worldFocus } from "../store";
+import { hubRequest, mallId, shadowTarget, state, toast, worldFocus } from "../store";
 import { serverTickNow } from "../serverTime";
 import { confirmThen } from "../components/ConfirmHost";
 
@@ -184,16 +184,19 @@ function CompetePanel({ entry, shieldedUntil, scoutedUntil, onDone, defaultPerso
           </Btn>
         </div>
       )}
-      {allowed && <RowdyButton entry={entry} shielded={shielded} onDone={onDone} />}
-      {allowed && <SmearButton entry={entry} shielded={shielded} onDone={onDone} />}
-      {allowed && <TrollMoleRow entry={entry} shielded={shielded} onDone={onDone} />}
-      <ProbeRow entry={entry} onDone={onDone} />
+      {UNDERCURRENT.enabled && s.level >= ROWDY_MIN_LEVEL && (
+        <div class="row">
+          <Btn small onClick={() => ((shadowTarget.value = entry.key), (hubRequest.value = { hub: "shadow", tab: "act" }))}>
+            🌒 暗中出手…
+          </Btn>
+        </div>
+      )}
     </div>
   );
 }
 
 /** 派人鬧場（暗潮湧動）：和搶客共用冷卻與對方保護期 */
-function RowdyButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shielded: boolean; onDone: () => void }) {
+export function RowdyButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shielded: boolean; onDone: () => void }) {
   const s = state.value!;
   const [busy, setBusy] = useState(false);
   if (!UNDERCURRENT.enabled || s.level < ROWDY_MIN_LEVEL || entry.level < ROWDY_MIN_LEVEL) return null;
@@ -222,7 +225,7 @@ function RowdyButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shiel
 }
 
 /** 做文章（暗潮湧動）：拿對方的狀況爆料 */
-function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shielded: boolean; onDone: () => void }) {
+export function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shielded: boolean; onDone: () => void }) {
   const s = state.value!;
   const [busy, setBusy] = useState(false);
   const [picked, setTopic] = useState<string>("");
@@ -265,7 +268,7 @@ function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shiel
 }
 
 /** 水軍與內鬼（暗潮湧動） */
-function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntry; shielded: boolean; onDone: () => void }) {
+export function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntry; shielded: boolean; onDone: () => void }) {
   const s = state.value!;
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<MoleReport | null>(null);
@@ -304,7 +307,7 @@ function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntry; shie
 }
 
 /** 查帳與檢舉（暗潮湧動） */
-function ProbeRow({ entry, onDone }: { entry: DirectoryEntry; onDone: () => void }) {
+export function ProbeRow({ entry, onDone }: { entry: DirectoryEntry; onDone: () => void }) {
   const s = state.value!;
   const [busy, setBusy] = useState(false);
   const [tier, setTier] = useState<number | null>(null);
@@ -348,7 +351,10 @@ function ProbeRow({ entry, onDone }: { entry: DirectoryEntry; onDone: () => void
 }
 
 /** 全服公開的商場名錄：排行榜、賽季與歷屆成績 */
-export function World() {
+export type WorldPart = "dir" | "season" | "coop";
+
+export function World({ part }: { part?: WorldPart } = {}) {
+  const show = (x: WorldPart) => !part || part === x;
   const s = state.value;
   const [view, setView] = useState<WorldView | null>(null);
   const [err, setErr] = useState("");
@@ -445,7 +451,7 @@ export function World() {
 
   return (
     <>
-      <Card
+      {show("dir") && <Card
         title="🌐 商場名錄"
         right={
           <Btn small onClick={() => void load()}>
@@ -468,9 +474,9 @@ export function World() {
             <p class="small dim">這裡只看得到公開資料：名稱、等級、星級、評分、口碑、近 30 天營收與店數。對方的資金與經營細節看不到。</p>
           </div>
         )}
-      </Card>
+      </Card>}
 
-      <Card title="🤝 聯名協議" right={<Chip tone="dim">{alliances.filter((a) => a.status === "active").length}／{ALLIANCE_MAX_ACTIVE}</Chip>}>
+      {show("coop") && <Card title="🤝 聯名協議" right={<Chip tone="dim">{alliances.filter((a) => a.status === "active").length}／{ALLIANCE_MAX_ACTIVE}</Chip>}>
         {alliances.length === 0 ? (
           <Empty>還沒有聯名。到下面的名錄點一座商場，邀請他們聯名：雙方互相導客（客流 +3%），還能一起辦聯名活動。</Empty>
         ) : (
@@ -524,9 +530,9 @@ export function World() {
             })}
           </div>
         )}
-      </Card>
+      </Card>}
 
-      {view && (
+      {view && show("dir") && (
         <Card>
           <nav class="zones" aria-label="排行榜">
             {BOARDS.map((b) => (
@@ -613,7 +619,7 @@ export function World() {
         </Card>
       )}
 
-      {last && (
+      {last && show("season") && (
         <Card title={`🏆 第 ${last.season + 1} 季結果`}>
           <ol class="small" style={{ margin: 0, paddingLeft: "18px" }}>
             {last.ranking.slice(0, 5).map((r) => (
@@ -625,7 +631,7 @@ export function World() {
         </Card>
       )}
 
-      <Card title="📜 我們的賽季紀錄">
+      {show("season") && <Card title="📜 我們的賽季紀錄">
         {s.world.seasons.length === 0 ? (
           <Empty>還沒有賽季成績。第一季結算後，名次與獎金會出現在這裡。</Empty>
         ) : (
@@ -654,7 +660,7 @@ export function World() {
             ))}
           </div>
         )}
-      </Card>
+      </Card>}
     </>
   );
 }

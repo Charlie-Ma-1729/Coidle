@@ -36,6 +36,10 @@ export function hubSummary(s: PublicMallState, hub: HubId): Pill[] {
         ...(s.tax.bills.length > 0 ? [{ label: "待繳", value: money(s.tax.bills.reduce((a, b) => a + Math.max(0, b.amount - b.paid + b.lateFee), 0)) }] : []),
       ];
     }
+    case "shadow":
+      return [{ label: "合規", value: String(Math.round(s.inspections.compliance)) }, ...((s.shady?.debt ?? 0) > 0 ? [{ label: "追徵未繳", value: money(s.shady!.debt!) }] : [])];
+    case "social":
+      return [{ label: "口碑", value: String(Math.round(s.localRep)) }];
     case "world": {
       const pills: Pill[] = [{ label: "聯名協議", value: String(s.world.alliances.length) }];
       return pills;
