@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, dayOfTick, fitsMoment, localsOf, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite } from "@coidle/shared";
+import { SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -87,7 +87,7 @@ describe("町聲", () => {
     expect(posts.filter((p) => p.kind === "troll").length).toBeGreaterThanOrEqual(6);
     expect(posts.some((p) => p.author.kind === "media" && p.quote)).toBe(true);
     expect(c.trends(t.v).map((x) => x.tag)).toContain("避雷");
-  });
+  });
   it("居民固定在自己那一帶，講的話對得上時間和天氣", async () => {
     expect(localsOf("m:1")).toEqual(localsOf("m:1"));
     const names = [1, 2, 3, 4].flatMap((id) => [`m:${id}`, `n:${id}`]).flatMap((k) => localsOf(k).map((r) => r.name));
@@ -108,23 +108,39 @@ describe("町聲", () => {
     expect(posts.length).toBeGreaterThan(50);
     for (const p of posts) {
       const home = p.author_key.slice(2, p.author_key.lastIndexOf(":"));
-      if (p.about_key) expect(p.about_key).toBe(home);
+      if (p.about_key && !p.topic?.startsWith("trip_")) expect(p.about_key).toBe(home); // 旅行中講的是目的地
       const station = entries.get(home)!.station;
       const at = timeInfo(t.a.repo.serverTick(p.visible_at));
+      if (p.topic?.startsWith("trip_")) continue; // 旅途上看的是目的地的天氣
       const w = weatherAt(at.day, at.hour, zoneOfSite(station ? { station } : undefined));
+      // 生活話題只在醒著的時段講
+      if (p.topic === "daily") expect([p.text, !!blockAt(residentByKey(p.author_key)!, at.day, at.hour)]).toEqual([p.text, true]);
       expect([p.text, fitsMoment(p.text, at.hour, w.kind === "rain" || w.kind === "storm")]).toEqual([p.text, true]);
     }
   });
 
   it("偶爾旅行：同一趟期間不在家附近發文，去程、停留、回程有順序", async () => {
-    // 找一位這陣子會出門的居民：每趟 3 天、10 天內最多一趟
-    const key = localsOf("m:1")[0]!.key;
-    const days = Array.from({ length: 1000 }, (_, d) => d).filter((d) => tripOf(key, d));
-    expect(days.length).toBeGreaterThan(20);
-    expect(days.length).toBeLessThan(150);
-    const trip = tripOf(key, days[0]!)!;
-    expect(trip.end - trip.start).toBe(2);
+    const all = [1, 2, 3, 4, 5, 6, 7, 8].flatMap((id) => localsOf(`m:${id}`));
+    const tripDays = (job: string) => {
+      const who = all.filter((r) => r.job === job);
+      return who.reduce((n, r) => n + Array.from({ length: 1000 }, (_, d) => d).filter((d) => tripOf(r.key, d)).length, 0) / who.length;
+    };
+    // 出差的、有錢的常出門；固定上下班的很少
+    expect(tripDays("sales")).toBeGreaterThan(tripDays("office") * 4);
+    expect(tripDays("rich")).toBeGreaterThan(tripDays("office") * 4);
+    // 學生只在休假日出發
+    for (const r of all.filter((x) => x.job === "student"))
+      for (let d = 0; d < 1000; d++) {
+        const trip = tripOf(r.key, d);
+        if (trip) expect(calendarDay(trip.start).offDay).toBe(true);
+      }
+    const key = all.find((r) => r.job === "rich")!.key;
+    const day = Array.from({ length: 1000 }, (_, d) => d).find((d) => tripOf(key, d))!;
+    const trip = tripOf(key, day)!;
     expect([tripPhase(trip, trip.start, 9), tripPhase(trip, trip.start, 13), tripPhase(trip, trip.start, 18), tripPhase(trip, trip.end, 10), tripPhase(trip, trip.end, 21)]).toEqual(["depart", null, "stay", "stay", "back"]);
+    // 每個身分一天裡的話，都符合那個時段
+    for (const job of Object.values(RESIDENT_JOBS)) for (const b of [...job.work, ...job.off]) for (const line of b.lines) expect([line, Array.from({ length: b.to - b.from }, (_, i) => b.from + i).some((h) => fitsMoment(line, h, false))]).toEqual([line, true]);
+    expect(Object.keys(HOBBIES).length).toBeGreaterThan(5);
 
     const t = await setup();
     const c = t.a.service.community;

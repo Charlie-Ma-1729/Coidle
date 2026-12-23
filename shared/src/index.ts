@@ -130,6 +130,7 @@ export * from "./game/facilityOps";
 export * from "./game/world";
 export * from "./game/meta";
 export * from "./game/weather";
+export * from "./game/residents";
 export * from "./game/ledger";
 export * from "./game/upkeep";
 export * from "./game/undercurrent";

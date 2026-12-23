@@ -106,6 +106,15 @@ export class SocialRepo {
     return !!this.db.prepare("SELECT 1 FROM social_posts WHERE author_key = ? AND topic = ? AND visible_at > ?").get(authorKey, topic, since);
   }
 
+  /** 最近用過的貼文內容（避免撞句） */
+  textsSince(since: number): Set<string> {
+    return new Set((this.db.prepare("SELECT text FROM social_posts WHERE ts > ?").all(since) as { text: string }[]).map((r) => r.text));
+  }
+
+  textsBy(authorKey: string, since: number): Set<string> {
+    return new Set((this.db.prepare("SELECT text FROM social_posts WHERE author_key = ? AND ts > ?").all(authorKey, since) as { text: string }[]).map((r) => r.text));
+  }
+
   setText(id: number, text: string): void {
     this.db.prepare("UPDATE social_posts SET text = ?, reviewed = 0 WHERE id = ?").run(text, id);
   }
