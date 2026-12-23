@@ -24,6 +24,8 @@ import {
   POLICE_SOLVE_P,
   ROWDY_MIN_LEVEL,
   rowdyCost,
+  STAGED_CAUGHT_TRACE,
+  STAGED_MS,
   SMEAR_TOPICS,
   SMEAR_MIN_LEVEL,
   smearCost,
@@ -268,11 +270,20 @@ export class CompeteService {
     };
   }
 
+  /** 我方剛派人鬧過這裡、還沒寫成文章 */
+  private staged(mallId: number, targetKey: string): { caught: boolean } | null {
+    const hit = this.repo.lastIncident(mallId, targetKey, "rowdy", this.now() - STAGED_MS);
+    if (!hit) return null;
+    const written = this.repo.lastIncident(mallId, targetKey, "smear", hit.ts - 1);
+    return written ? null : { caught: hit.caught };
+  }
+
   /** 對這座商場手上有的線索：社群抱怨＋潛伏中的內線情報 */
   leads(mallId: number, targetKey: string): { topics: SmearTopic[]; report: MoleReport | null; until: number } {
     const row = this.host.moles?.().infiltrationsOf(mallId, this.now()).find((x) => x.target_key === targetKey);
     const report = row ? this.reportOn(targetKey) : null;
-    return { topics: [...new Set([...(this.host.evidence?.(targetKey) ?? []), ...(report?.topics ?? [])])], report, until: row?.until_ts ?? 0 };
+    const own: SmearTopic[] = this.staged(mallId, targetKey) ? ["rowdy"] : [];
+    return { topics: [...new Set([...own, ...(this.host.evidence?.(targetKey) ?? []), ...(report?.topics ?? [])])], report, until: row?.until_ts ?? 0 };
   }
 
   /** 每個遊戲日抽一次曝光；時間到就撤出 */
@@ -307,21 +318,23 @@ export class CompeteService {
     const me = this.host.snapshot(mallId);
     if (me.level < SMEAR_MIN_LEVEL) throw new ServiceError(400, `商場 Lv.${SMEAR_MIN_LEVEL} 才能做文章`);
     if (target.level < SMEAR_MIN_LEVEL) throw new ServiceError(400, "對方規模還太小，沒有媒體會理");
-    const why = this.blocker(mallId, target, me.level);
+    // 把自己鬧出來的事寫出去：和那次鬧場算同一件事，不再看冷卻與保護期
+    const staged = def.id === "rowdy" ? this.staged(mallId, targetKey) : null;
+    const why = staged ? null : this.blocker(mallId, target, me.level);
     if (why) throw new ServiceError(400, why);
     // 要有線索（社群抱怨或內線）才知道往哪打，免得亂試套出對方的狀況
-    if (!this.leads(mallId, targetKey).topics.includes(def.id)) throw new ServiceError(400, `手上沒有「${def.name}」的線索：先看社群上有沒有人抱怨，或收買內線`);
+    if (!staged && !this.leads(mallId, targetKey).topics.includes(def.id)) throw new ServiceError(400, `手上沒有「${def.name}」的線索：先看社群上有沒有人抱怨，或收買內線`);
     // 沒有這個狀況就做不了文章（不收費、不佔冷卻）
-    if (!this.smearIssues(targetKey).includes(def.id)) throw new ServiceError(400, `對方現在沒有「${def.name}」的狀況，沒有料可寫`);
+    if (!staged && !this.smearIssues(targetKey).includes(def.id)) throw new ServiceError(400, `對方現在沒有「${def.name}」的狀況，沒有料可寫`);
     const cost = smearCost(me.level);
     if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
 
     const t = this.now();
-    this.repo.addAttack(t, mallId, targetKey, SMEAR_PERSONA);
+    if (!staged) this.repo.addAttack(t, mallId, targetKey, SMEAR_PERSONA);
     const targetId = keyToId(targetKey);
     const weekly = this.rnd() < WEEKLY_P;
     const planted = this.planted(mallId, targetKey);
-    const traceP = INTEL_DEPTS[targetId !== null ? (this.host.intelLevel?.(targetId) ?? 0) : 0]!.traceP * (planted ? MOLE_TRACE_MULT : 1);
+    const traceP = INTEL_DEPTS[targetId !== null ? (this.host.intelLevel?.(targetId) ?? 0) : 0]!.traceP * (planted ? MOLE_TRACE_MULT : 1) + (staged?.caught ? STAGED_CAUGHT_TRACE : 0);
     const traced = targetId !== null && this.rnd() < traceP;
     this.repo.addIncident({ ts: t, kind: "smear", attacker: mallId, userId, targetKey, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
     if (targetId !== null) {

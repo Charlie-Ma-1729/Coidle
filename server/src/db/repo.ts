@@ -1758,6 +1758,10 @@ export class Repo {
   openProbe(attacker: number, targetKey: string, since: number): { id: number } | undefined {
     return this.db.prepare("SELECT id FROM incidents WHERE attacker = ? AND target_key = ? AND kind = 'probe' AND caught = 1 AND asked = 0 AND ts > ? ORDER BY id DESC LIMIT 1").get(attacker, targetKey, since) as never;
   }
+  lastIncident(attacker: number, targetKey: string, kind: string, since: number): { ts: number; caught: boolean } | null {
+    const r = this.db.prepare("SELECT ts, caught FROM incidents WHERE attacker = ? AND target_key = ? AND kind = ? AND ts > ? ORDER BY ts DESC LIMIT 1").get(attacker, targetKey, kind, since) as { ts: number; caught: number } | undefined;
+    return r ? { ts: Number(r.ts), caught: !!r.caught } : null;
+  }
   countIncidents(attacker: number, kind: string, since: number): number {
     return Number((this.db.prepare("SELECT COUNT(*) AS n FROM incidents WHERE attacker = ? AND kind = ? AND ts > ?").get(attacker, kind, since) as { n: number }).n);
   }

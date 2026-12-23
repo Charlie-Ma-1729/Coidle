@@ -298,3 +298,21 @@ describe("町聲", () => {
     expect(c.evidence(`m:${t.mallId}`)).toEqual([]);
   });
 });
+
+describe("町聲：過時內容", () => {
+  it("平面圖氣泡只講還成立的事，狀況解除的舊抱怨也不再上動態牆", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    let issues = ["stockout"];
+    (c as unknown as { host: { issuesOf: () => string[] } }).host.issuesOf = () => issues;
+    complainAt(t, "stockout");
+    c.db.add({ ts: t.clock.t, author_key: "r:x:1", author_name: "路人", handle: "y", author_kind: "resident", kind: "chatter", about_key: `m:${t.mallId}`, text: "#只有標籤", reviewed: 1 });
+    expect(c.bubbles(t.mallId)).toEqual([{ text: "缺貨了啦", bad: true }]);
+    issues = [];
+    expect(c.bubbles(t.mallId)).toEqual([]);
+    const shown = () => c.feed(t.v, "hot").filter((p) => p.kind === "complaint").length;
+    expect(shown()).toBe(1); // 剛解決的先留著，讓人回應
+    t.clock.t += 3_600_000 + 1;
+    expect(shown()).toBe(0);
+  });
+});

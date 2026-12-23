@@ -85,16 +85,65 @@ export function fitsMoment(text: string, hour: number, wet: boolean): boolean {
 
 export const MEDIA_ACCOUNT = { key: "w:weekly", name: "週刊町角", handle: "machikado_weekly" } as const;
 
-export type FactTopic = "dirty" | "stockout" | "service" | "equipment" | "good" | "busy" | "weather" | "daily";
-export const COMPLAINT_TOPICS: readonly FactTopic[] = ["dirty", "stockout", "service", "equipment"];
+export type FactTopic = "dirty" | "stockout" | "service" | "equipment" | "rowdy" | "good" | "busy" | "weather" | "daily";
+export const COMPLAINT_TOPICS: readonly FactTopic[] = ["dirty", "stockout", "service", "equipment", "rowdy"];
 
 /** 手寫範本。{mall} 換成商場名 */
 /** 生活話題（daily）不在這裡：由居民自己的作息與興趣決定，見 residents.ts */
 export const TEMPLATES: Record<Exclude<FactTopic, "daily">, readonly string[]> = {
-  dirty: ["今天去{mall}，地板黏黏的，走過去有聲音⋯⋯", "{mall}的桌子好像很久沒擦了，坐下去又站起來。 #打掃一下", "{mall}的洗手間今天讓人有點卻步。"],
-  stockout: ["特地跑去{mall}結果想買的賣完了，白走一趟。", "{mall}架上空空的，是在大掃除嗎？ #缺貨", "又沒貨。{mall}是不是忘了叫貨啊？"],
-  service: ["最近對{mall}的印象不太好，講不上來哪裡怪。", "鄰居都在說{mall}變了，我也這麼覺得。", "{mall}的口碑好像一直往下掉。 #有點失望"],
-  equipment: ["{mall}的手扶梯又停了，走樓梯當運動。", "{mall}燈管一直閃，眼睛好累。 #該修了", "{mall}的冷氣聲音大到像要起飛。"],
+  dirty: [
+    "今天去{mall}，地板黏黏的，走過去有聲音⋯⋯",
+    "{mall}的桌子好像很久沒擦了，坐下去又站起來。 #打掃一下",
+    "{mall}的洗手間今天讓人有點卻步。",
+    "在{mall}的走道踩到不知道什麼，鞋底黏到現在。",
+    "{mall}的垃圾桶滿出來了，旁邊還疊了三個杯子。",
+    "想在{mall}坐一下，椅子上有別人的飯粒。",
+    "{mall}今天有股說不上來的味道。",
+    "扶了一下{mall}的欄杆，立刻想找地方洗手。",
+    "{mall}的玻璃上全是手印，看不清楚裡面賣什麼。",
+  ],
+  stockout: [
+    "特地跑去{mall}結果想買的賣完了，白走一趟。",
+    "{mall}架上空空的，是在大掃除嗎？ #缺貨",
+    "在{mall}問店員，回我「那個剛好沒了」。剛好啊。",
+    "想買的東西在{mall}只剩一張價格牌。",
+    "{mall}的招牌口味又掛上「本日完售」。",
+    "清單上三樣，{mall}只湊到一樣。",
+    "本來想請朋友吃，{mall}說賣完了，只好改喝白開水。",
+    "在{mall}的櫃子前站了很久，還是沒有等到它長出來。",
+    "{mall}今天的選擇好少，拿了第二想要的回家。",
+    "衝著那一味去{mall}，結果跟空盤子對看。",
+    "{mall}是不是進貨量抓太少了？熱門的都沒有。",
+  ],
+  service: [
+    "最近對{mall}的印象不太好，講不上來哪裡怪。",
+    "鄰居都在說{mall}變了，我也這麼覺得。",
+    "{mall}的口碑好像一直往下掉。 #有點失望",
+    "以前約人都約{mall}，現在會猶豫一下。",
+    "朋友問我{mall}值不值得去，我停頓了好幾秒。",
+    "{mall}給人的感覺，跟剛開的時候不太一樣了。",
+    "不是哪一件事，就是越來越不想繞去{mall}。",
+    "{mall}要加油啊，老客人都看在眼裡。",
+  ],
+  equipment: [
+    "{mall}的手扶梯又停了，走樓梯當運動。",
+    "{mall}燈管一直閃，眼睛好累。 #該修了",
+    "{mall}的冷氣聲音大到像要起飛。",
+    "{mall}的自動門要揮兩次手才肯開。",
+    "在{mall}等電梯等到可以背完菜單。",
+    "{mall}天花板在滴水，下面擺了個水桶。",
+    "{mall}的廣播音響破音，聽起來像外星通訊。",
+    "{mall}洗手台的水龍頭，不是不出水就是噴一身。",
+  ],
+  rowdy: [
+    "剛剛{mall}裡有一群人大吵大鬧，嚇得我趕快走開。",
+    "{mall}走道被一票人佔住，過都過不去。 #傻眼",
+    "有人在{mall}拍桌大罵，整層樓都在看。",
+    "帶著東西經過{mall}，聽到吼聲就繞道了。",
+    "{mall}今天氣氛好差，有人亂丟垃圾還嗆路人。",
+    "在{mall}遇到鬧事的，店員一臉快哭出來。",
+    "{mall}是不是惹到誰了？一群人賴著不走。",
+  ],
   good: ["{mall}最近好舒服，乾淨又好逛。 #推薦", "帶家人去{mall}，每個人都找到喜歡的東西。", "下班繞去{mall}，心情整個好起來。"],
   busy: ["今天{mall}人超多，排隊排到懷疑人生，但值得。", "{mall}熱鬧得像祭典。 #人潮"],
   weather: [

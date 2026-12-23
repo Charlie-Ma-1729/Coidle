@@ -89,7 +89,9 @@ export class StageScene {
   /** 町聲：客人頭上冒出的話（畫在螢幕座標，縮放地圖時字不會變小） */
   private chatLayer = new Container();
   private chatLines: { text: string; bad: boolean }[] = [];
-  private chats: { id: number; c: Container; left: number }[] = [];
+  private chats: { id: number; c: Container; left: number; bad: boolean }[] = [];
+  /** 每一句上次講出口的時間（場景時間） */
+  private chatSaid = new Map<string, number>();
   private chatWait = 1.5;
   private chatNext = 0;
   private frontLayer = new Container();
@@ -936,9 +938,13 @@ export class StageScene {
       const busy = new Set(this.chats.map((b) => b.id));
       const free = (this.crowd?.agents ?? []).filter((a) => a.kind !== "cleaner" && !busy.has(a.id) && this.agentSprites.has(a.id));
       const who = free[(this.chatNext * 7 + 3) % Math.max(1, free.length)];
-      if (who) {
-        const line = this.chatLines[this.chatNext++ % this.chatLines.length]!;
-        const plain = line.text.replace(/#\S+/g, "").trim();
+      // 同一句隔一陣子才再講；抱怨一次最多一個人在說
+      const grumbling = this.chats.some((b) => b.bad);
+      const ready = this.chatLines.filter((l) => this.time - (this.chatSaid.get(l.text) ?? -99) >= 60 && !(l.bad && grumbling));
+      if (who && ready.length) {
+        const line = ready[this.chatNext++ % ready.length]!;
+        this.chatSaid.set(line.text, this.time);
+        const plain = line.text.trim();
         const t = new Text({
           text: plain.length > 14 ? `${plain.slice(0, 13)}…` : plain,
           style: { fontFamily: '"Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif', fontSize: 12, fontWeight: "bold", fill: line.bad ? 0xffffff : 0x1a1726 },
@@ -954,7 +960,7 @@ export class StageScene {
         const c = new Container();
         c.addChild(bg, t);
         this.chatLayer.addChild(c);
-        this.chats.push({ id: who.id, c, left: 4.5 });
+        this.chats.push({ id: who.id, c, left: 4.5, bad: line.bad });
       }
     }
     for (const b of this.chats) {

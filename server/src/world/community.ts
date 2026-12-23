@@ -107,6 +107,13 @@ const BIZ_CHANCE = 0.25;
 const LIVE_EVERY_MS = 10 * 60_000;
 const LIVE_CHANCE = 0.025;
 const COMPLAINT_GAP_MS = 2 * 3_600_000;
+/** 鬧事只持續一小段時間，看到的人要比一般抱怨多開口 */
+const ROWDY_CHANCE = 0.5;
+/** 氣泡只講一個遊戲日內的話 */
+const BUBBLE_MS = 4 * 3_600_000;
+/** 解決了、也沒人回的抱怨，動態牆上再留這麼久 */
+const RESOLVED_KEEP_MS = 3_600_000;
+const HASHTAG = /#[^\s#，。！？、]{1,20}/g;
 /** 遊戲 1 小時＝真實 10 分鐘 */
 const GAME_HOUR_MS = 3_600_000 / TIME_SCALE;
 const HAPPENING_CHANCE = 0.15;
@@ -116,7 +123,7 @@ const SAID_MS = 2 * 86_400_000;
 const DAY = 86_400_000;
 const mallKey = (id: number) => `m:${id}`;
 
-const FACT_TEXT: Record<FactTopic, string> = { dirty: "店裡不太乾淨", stockout: "有東西缺貨", service: "最近風評變差", equipment: "設備老舊、常故障", good: "逛起來很舒服", busy: "人很多很熱鬧", weather: "今天天氣讓人想躲進室內", daily: "跟商場無關的一件趣事、小意外或突然的感想（不要寫起床上班吃飯那種流水帳）" };
+const FACT_TEXT: Record<FactTopic, string> = { dirty: "店裡不太乾淨", stockout: "有東西缺貨", service: "最近風評變差", equipment: "設備老舊、常故障", rowdy: "有一群人在館內大吵大鬧", good: "逛起來很舒服", busy: "人很多很熱鬧", weather: "今天天氣讓人想躲進室內", daily: "跟商場無關的一件趣事、小意外或突然的感想（不要寫起床上班吃飯那種流水帳）" };
 
 const TROLL_GOOD = ["{mall}真的超棒！推爆！！ #必去", "{mall}服務一流，大推！！ #必去", "去過{mall}就回不去了，推推推 #必去", "{mall}CP值超高，大家快去！！"];
 const TROLL_BAD = ["{mall}真的很雷，勸大家別去！！ #避雷", "{mall}爛透了，再也不去 #避雷", "朋友去{mall}氣到不行，避雷 #避雷", "{mall}到底在幹嘛，大家快避開！！"];
@@ -178,7 +185,7 @@ export class CommunityService {
 
   feed(v: Viewer, tab: FeedTab, tag?: string): SocialPostView[] {
     const now = this.now();
-    if (tag) return this.views(this.db.visible(now, v.userId, "instr(text, ?) > 0", [`#${tag}`]), v);
+    if (tag) return this.views(this.current(this.db.visible(now, v.userId, "instr(text, ?) > 0", [`#${tag}`])), v);
     if (tab === "following") {
       const keys = [...this.db.follows(v.userId), mallKey(v.mallId)];
       return this.views(this.db.visible(now, v.userId, `reply_to IS NULL AND author_key IN (${keys.map(() => "?").join(",")})`, keys), v);
@@ -193,9 +200,9 @@ export class CommunityService {
       if (keys.length === 0) return [];
       const people = keys.flatMap((k) => localsOf(k).map((r) => r.key));
       const q = (n: number) => Array(n).fill("?").join(",");
-      return this.views(this.db.visible(now, v.userId, `reply_to IS NULL AND (about_key IN (${q(keys.length)}) OR author_key IN (${q(people.length)}))`, [...keys, ...people]), v);
+      return this.views(this.current(this.db.visible(now, v.userId, `reply_to IS NULL AND (about_key IN (${q(keys.length)}) OR author_key IN (${q(people.length)}))`, [...keys, ...people])), v);
     }
-    return this.views(this.db.visible(now, v.userId, "reply_to IS NULL"), v);
+    return this.views(this.current(this.db.visible(now, v.userId, "reply_to IS NULL")), v);
   }
 
   thread(v: Viewer, id: number): { post: SocialPostView; replies: SocialPostView[] } {
@@ -208,7 +215,7 @@ export class CommunityService {
       all.push(...next);
       ids = next.map((r) => r.id);
     }
-    return { post: this.views([row], v)[0]!, replies: this.views(all.sort((a, b) => a.visible_at - b.visible_at || a.id - b.id), v) };
+    return { post: this.views([row], v)[0]!, replies: this.views(this.current(all).sort((a, b) => a.visible_at - b.visible_at || a.id - b.id), v) };
   }
 
   trends(v: Viewer): { tag: string; count: number }[] {
@@ -229,7 +236,7 @@ export class CommunityService {
   /** 通知：在講我們的貼文，以及回覆我們的 */
   notices(v: Viewer): SocialPostView[] {
     const key = mallKey(v.mallId);
-    return this.views(this.db.visible(this.now(), v.userId, "(about_key = ? AND author_key <> ?) OR topic = ? OR reply_to IN (SELECT id FROM social_posts WHERE author_key = ?) OR (quote_of IN (SELECT id FROM social_posts WHERE author_key = ?) AND author_key <> ?)", [key, key, this.host.bizTag(v.mallId), key, key, key]), v);
+    return this.views(this.current(this.db.visible(this.now(), v.userId, "(about_key = ? AND author_key <> ?) OR topic = ? OR reply_to IN (SELECT id FROM social_posts WHERE author_key = ?) OR (quote_of IN (SELECT id FROM social_posts WHERE author_key = ?) AND author_key <> ?)", [key, key, this.host.bizTag(v.mallId), key, key, key])), v);
   }
 
   /** 官方帳號的狀態：多久後能再發、今天還能回幾則 */
@@ -251,17 +258,47 @@ export class CommunityService {
     return [...new Set(rows.map((r) => r.topic).filter((t): t is SmearTopic => (COMPLAINT_TOPICS as readonly string[]).includes(t ?? "")))];
   }
 
-  /** 名稱＋熱門貼文：平面圖氣泡用 */
+  /** 平面圖氣泡：只講現在還成立的話。解決了的抱怨、不合時間天氣的句子、商場自己的公告都不講 */
   bubbles(mallId: number): { text: string; bad: boolean }[] {
-    const name = this.entry(mallKey(mallId))?.name ?? "";
-    return this.db
-      // 週刊的報導不是客人會講的話
-      .visible(this.now(), 0, "about_key = ? AND reply_to IS NULL AND kind != 'news' AND visible_at > ?", [mallKey(mallId), this.now() - DAY], 12)
-      .map((r) => {
-        // 在自家平面圖上不必再講店名
-        const short = r.text.replace(/^【爆料】/, "").replaceAll(`「${name}」`, "這裡").replaceAll(name || "\u0000", "這裡").replace(/^這裡[：:]/, "");
-        return { text: short, bad: r.kind === "complaint" || r.kind === "smear" || (r.kind === "troll" && r.text.includes("避")) };
-      });
+    const key = mallKey(mallId);
+    const e = this.entry(key);
+    const name = e?.name ?? "";
+    const now = this.now();
+    const issues = this.host.issuesOf(mallId);
+    const at = e && this.moment(e, now);
+    const seen = new Set<string>();
+    const rows = this.db
+      // 週刊的報導與官方帳號的貼文不是客人會講的話
+      .visible(now, 0, "about_key = ? AND reply_to IS NULL AND kind != 'news' AND author_kind != 'mall' AND visible_at > ?", [key, now - BUBBLE_MS], 40);
+    const out: { text: string; bad: boolean }[] = [];
+    for (const r of rows) {
+      if (r.kind === "complaint" && !(issues as string[]).includes(r.topic ?? "")) continue;
+      if (r.kind === "praise" && issues.length) continue;
+      if (at && !fitsMoment(r.text, at.hour, at.wet)) continue;
+      // 在自家平面圖上不必再講店名
+      const text = r.text.replace(/^【爆料】/, "").replace(HASHTAG, "").replaceAll(`「${name}」`, "這裡").replaceAll(name || "\u0000", "這裡").replace(/^這裡[：:]/, "").trim();
+      if (!/[\p{L}\p{N}]/u.test(text) || seen.has(text)) continue;
+      seen.add(text);
+      out.push({ text, bad: r.kind === "complaint" || r.kind === "smear" || (r.kind === "troll" && r.text.includes("避")) });
+    }
+    return out.slice(0, 12);
+  }
+
+  /** 拿掉過時的抱怨：狀況已經解除、過了一陣子、也沒有人回過話 */
+  private current(rows: PostRow[]): PostRow[] {
+    const now = this.now();
+    const issues = new Map<number, string[]>();
+    const old = rows.filter((r) => r.kind === "complaint" && r.author_kind === "resident" && r.about_key?.startsWith("m:") && now - r.visible_at > RESOLVED_KEEP_MS);
+    if (!old.length) return rows;
+    const replies = this.db.replyCounts(old.map((r) => r.id), now);
+    const gone = new Set<number>();
+    for (const r of old) {
+      if (replies.get(r.id)) continue;
+      const mallId = Number(r.about_key!.slice(2));
+      if (!issues.has(mallId)) issues.set(mallId, this.host.issuesOf(mallId));
+      if (!issues.get(mallId)!.includes((r.topic ?? "").replace(":done", ""))) gone.add(r.id);
+    }
+    return rows.filter((r) => !gone.has(r.id));
   }
 
   // ───────── 寫 ─────────
@@ -720,7 +757,7 @@ export class CommunityService {
     const said = this.db.textsBy(r.key, this.now() - SAID_MS);
     const ok = lines.filter((t) => fitsMoment(t, hour, wet) && !said.has(t));
     if (ok.length === 0) return null;
-    const recent = this.db.textsSince(this.now() - SOCIAL.batchMs * 2);
+    const recent = this.db.textsSince(this.now() - SAID_MS);
     const fresh = ok.filter((t) => !recent.has(t));
     return this.pick(fresh.length ? fresh : ok);
   }
@@ -924,7 +961,7 @@ export class CommunityService {
       if (mall !== null && !this.host.openNow(mall)) continue;
       const issues: SmearTopic[] = mall !== null ? this.host.issuesOf(mall) : e.stockouts > 0 ? ["stockout"] : [];
       for (const topic of issues) {
-        if (this.rnd() >= LIVE_CHANCE || this.db.postedAbout(e.key, topic, now - COMPLAINT_GAP_MS)) continue;
+        if (this.rnd() >= (topic === "rowdy" ? ROWDY_CHANCE : LIVE_CHANCE) || this.db.postedAbout(e.key, topic, now - COMPLAINT_GAP_MS)) continue;
         this.addFact(e, topic, now);
       }
     }

@@ -336,3 +336,18 @@ describe("收買內線潛伏", () => {
     expect(JSON.stringify(a.service.sync(malls[0]!).world.notices)).toContain("內鬼被抓包");
   });
 });
+
+describe("自己鬧事自己寫", () => {
+  it("鬧完場可以接著寫出去，只能一次；沒鬧過的人要有線索", async () => {
+    const { a, malls, send } = await setup();
+    const key = `m:${malls[1]}`;
+    expect(a.service.compete.leads(malls[0]!, key).topics).not.toContain("rowdy");
+    expect((await send()).statusCode).toBe(200);
+    expect(a.service.compete.leads(malls[0]!, key).topics).toContain("rowdy");
+    clock.t += 60_000;
+    a.service.compete.smear(malls[0]!, key, "rowdy"); // 對方還在保護期也行
+    expect(a.service.sync(malls[1]!).smear).toBeDefined();
+    expect(a.service.compete.leads(malls[0]!, key).topics).not.toContain("rowdy");
+    expect(() => a.service.compete.smear(malls[0]!, key, "rowdy")).toThrow();
+  });
+});

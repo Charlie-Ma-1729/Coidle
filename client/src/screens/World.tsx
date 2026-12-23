@@ -219,7 +219,7 @@ export function RowdyButton({ entry, shielded, onDone }: { entry: DirectoryEntry
       <Btn small kind="danger" disabled={busy || shielded} onClick={() => void go()}>
         🥷 派人鬧場 {moneyShort(rowdyCost(s.level))}
       </Btn>
-      <span class="small dim">讓對方客人與整潔度暫時下滑。被保全抓到、又讓警方查出來，要賠償並掉口碑。</span>
+      <span class="small dim">讓對方客人與整潔度暫時下滑。得手後 4 小時內可以到「做文章」把這場亂子寫出去。被保全抓到、又讓警方查出來，要賠償並掉口碑。</span>
     </div>
   );
 }
@@ -233,7 +233,7 @@ export function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry
   useEffect(() => {
     const id = mallId.value;
     if (id !== null && UNDERCURRENT.enabled) void api.leads(id, entry.key).then((r) => setLeads(r.topics), () => setLeads([]));
-  }, [entry.key]);
+  }, [entry.key, shielded]);
   if (!UNDERCURRENT.enabled || s.level < SMEAR_MIN_LEVEL || entry.level < SMEAR_MIN_LEVEL) return null;
   // 只列手上有線索的題材（社群抱怨或內線）
   const issues = SMEAR_TOPICS.filter((t) => leads?.includes(t.id));
@@ -263,7 +263,7 @@ export function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry
             </option>
           ))}
         </select>
-        <Btn small kind="danger" disabled={busy || shielded} onClick={() => void go()}>
+        <Btn small kind="danger" disabled={busy || (shielded && topic !== "rowdy")} onClick={() => void go()}>
           📣 做文章 {moneyShort(smearCost(s.level))}
         </Btn>
       </div>

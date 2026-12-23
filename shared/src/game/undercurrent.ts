@@ -36,21 +36,27 @@ export const SMEAR_MIN_LEVEL = 3;
 export const SMEAR_COST_PER_LEVEL = 500_000;
 export const smearCost = (level: number): number => SMEAR_COST_PER_LEVEL * Math.max(1, level);
 
-export type SmearTopic = "dirty" | "stockout" | "service" | "equipment";
+export type SmearTopic = "dirty" | "stockout" | "service" | "equipment" | "rowdy";
 export const SMEAR_TOPICS: readonly { id: SmearTopic; name: string; headline: string }[] = [
   { id: "dirty", name: "環境髒亂", headline: "館內髒亂、垃圾沒人清" },
   { id: "stockout", name: "老是缺貨", headline: "招牌商品天天賣完、白跑一趟" },
   { id: "service", name: "風評很差", headline: "附近居民的評價越來越差" },
   { id: "equipment", name: "設備老舊", headline: "設備老舊、令人不安" },
+  { id: "rowdy", name: "治安混亂", headline: "館內有人大吵大鬧、讓人不敢久留" },
 ];
 /** 對方商場當下有沒有這個狀況（有狀況才做得了文章） */
-export function smearTrue(s: { cleanliness: number; equipment: number; localRep: number; shops: { mode?: string; stock: number; tenant?: unknown }[] }, topic: SmearTopic): boolean {
+export function smearTrue(s: { tick?: number; rowdy?: { until: number }; cleanliness: number; equipment: number; localRep: number; shops: { mode?: string; stock: number; tenant?: unknown }[] }, topic: SmearTopic): boolean {
+  if (topic === "rowdy") return !!s.rowdy && (s.tick ?? 0) < s.rowdy.until;
   if (topic === "dirty") return s.cleanliness < 65;
   if (topic === "equipment") return s.equipment < 50;
   if (topic === "service") return s.localRep < 40;
   return s.shops.some((x) => x.mode === "direct" && !x.tenant && x.stock <= 0);
 }
 
+/** 自己派人鬧場後，這麼久之內可以接著把它寫出去（不受冷卻與保護期限制，一次鬧場寫一次） */
+export const STAGED_MS = 4 * 3_600_000;
+/** 鬧事的人當場被抓到時，寫出去更容易被看穿 */
+export const STAGED_CAUGHT_TRACE = 0.35;
 /** 抓到狀況爆料的殺傷力 */
 export const SMEAR_HIT = { trafficMult: 0.95, ticks: 288, rep: -4 };
 /** 週刊跟進 */

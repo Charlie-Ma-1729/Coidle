@@ -104,6 +104,15 @@ export class VirtualSocial {
             const target = pick(marks);
             this.svc.compete.rowdy(mallId, target.key, userId);
             this.markCovert(target.key);
+            // 一半的機會順手把自己鬧出來的事寫出去
+            if (this.levelOf(mallId) >= SMEAR_MIN_LEVEL && target.level >= SMEAR_MIN_LEVEL && rnd() < 0.5) {
+              try {
+                this.svc.compete.smear(mallId, target.key, "rowdy", userId);
+                return `鬧場＋爆料 → ${target.name}`;
+              } catch {
+                // 錢不夠等：只算鬧場
+              }
+            }
             return `鬧場 → ${target.name}`;
           },
         });
