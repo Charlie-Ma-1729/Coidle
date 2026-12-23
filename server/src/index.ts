@@ -37,8 +37,10 @@ const socialTimer = setInterval(() => {
 // 玩家的貼文要很快上線、很快有人接話：每分鐘審一次、回一次（沒有待辦就不叫 AI）
 const talkTimer = setInterval(() => {
   const ask = content.ask.bind(content);
+  // 先寫、再審、最後接話
   void service.community
-    .review(ask)
+    .compose(ask)
+    .then(() => service.community.review(ask))
     .then(() => service.community.converse(ask))
     .catch((e) => console.error("[social]", e));
 }, 60_000);

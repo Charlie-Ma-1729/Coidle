@@ -316,3 +316,23 @@ describe("町聲：過時內容", () => {
     expect(shown()).toBe(0);
   });
 });
+
+describe("町聲：AI 當場寫", () => {
+  it("留言照貼文內容重寫，寫壞的沿用預寫句子；看得到的不再改", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    (c as unknown as { host: { issuesOf: () => string[] } }).host.issuesOf = () => [];
+    c.post(t.v, { text: "颱風來了，防災用品備好了", type: "promo" });
+    await c.review(async () => ({ bad: [] }));
+    let seen: { id: number; 官方貼文: string; 範例: string }[] = [];
+    const n = await c.compose(async (_p, m) => {
+      seen = JSON.parse(m[1]!.content);
+      return { posts: seen.map((x, i) => ({ id: x.id, text: i === 0 ? "颱風天前先去囤一點電池好了" : "http://bad.example" })) };
+    });
+    expect(seen[0]!.官方貼文).toBe("颱風來了，防災用品備好了");
+    expect(n).toBe(1);
+    expect(c.db.get(seen[0]!.id)!.text).toBe("颱風天前先去囤一點電池好了");
+    for (const x of seen.slice(1)) expect(c.db.get(x.id)!.text).toBe(x.範例);
+    expect(await c.compose(async () => ({ posts: [{ id: seen[0]!.id, text: "又改一次" }] }))).toBe(0);
+  });
+});

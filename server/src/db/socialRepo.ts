@@ -107,6 +107,9 @@ export class SocialRepo {
   }
 
   /** 最近用過的貼文內容（避免撞句） */
+  textsAbout(aboutKey: string, since: number, limit: number): string[] {
+    return (this.db.prepare("SELECT text FROM social_posts WHERE about_key = ? AND ts > ? ORDER BY id DESC LIMIT ?").all(aboutKey, since, limit) as { text: string }[]).map((r) => r.text);
+  }
   textsSince(since: number): Set<string> {
     return new Set((this.db.prepare("SELECT text FROM social_posts WHERE ts > ?").all(since) as { text: string }[]).map((r) => r.text));
   }

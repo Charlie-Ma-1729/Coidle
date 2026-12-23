@@ -60,7 +60,8 @@ export class VirtualSocial {
     const draft = this.svc.community.virtualDraft(mallId, VIRTUAL_POSTS);
     if (!draft) return;
     try {
-      this.svc.community.post({ userId, mallId }, draft);
+      const id = this.svc.community.post({ userId, mallId }, draft);
+      this.svc.community.draftVirtual(id, mallId, draft);
     } catch {
       // 還在冷卻、被停權：略過
     }
