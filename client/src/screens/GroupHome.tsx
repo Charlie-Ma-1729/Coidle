@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 import {
   ALL_VENTURE_DEFS,
+  UNDERCURRENT,
   GEO_PREF_BY_ID,
   hqRent,
   FOUNDING_COST,
@@ -36,7 +37,7 @@ import { IpoIssuerBlock } from "../components/IpoPanels";
 import { ShareholderMeeting } from "../components/ShareholderMeeting";
 import { money } from "../format";
 import { SitePicker } from "../components/SitePicker";
-import { errMsg, groupPage, leaveMall, mallId, mallInfo, refreshMe, run, state, toast, user } from "../store";
+import { errMsg, groupPage, groupTab, leaveMall, mallId, mallInfo, refreshMe, run, state, toast, user } from "../store";
 import { Staffing } from "./Group";
 import { GroupTownView } from "./GroupTownView";
 import { VenturePanel } from "./VenturePanel";
@@ -53,6 +54,15 @@ import { JvCard } from "./JvCard";
 import { GroupMgmtCard } from "./GroupMgmtCard";
 import { GroupCardCard } from "./GroupCard";
 
+const GROUP_TABS = [
+  { id: "overview", label: "🌆 總覽" },
+  { id: "ventures", label: "🏢 事業" },
+  { id: "malls", label: "🏬 旗下商場" },
+  { id: "money", label: "💴 資金與股權" },
+  { id: "outside", label: "🤝 對外" },
+  { id: "shadow", label: "🌒 暗面" },
+] as const;
+
 /** 集團首頁：開設集團之後的新首頁。商場與每個事業都是一張卡，點進去就是各自的頁面 */
 export function GroupHome() {
   const s = state.value;
@@ -67,6 +77,9 @@ export function GroupHome() {
   const funds = groupMode(s);
   const hq = s.hq; // 集團控股公司的本部：沒有自己的商場現金；跨集團功能還沒接上
   const groupCash = s.funds + groupCashOf(s);
+  // 本部才有街景與旗下商場；一般集團首頁直接看事業
+  const picked = groupTab.value;
+  const tab = !picked || (!hq && (picked === "overview" || picked === "malls")) ? (hq ? "overview" : "ventures") : picked;
   return (
     <div class="group-home">
       <div class="group-head">
@@ -102,54 +115,77 @@ export function GroupHome() {
           <b>{pendingEvents} 件</b>
         </div>
       </div>
-      <div class="company-grid">
-        {!hq && (
-        <button type="button" class={`company-card ${s.pending.length + s.inspections.pending.length > 0 ? "alert" : ""}`} onClick={() => (groupPage.value = "mall")}>
-          <span class="c-ico">🏬</span>
-          <span class="c-name">商場</span>
-          <small class="dim">Lv.{s.level}・{s.shops.length} 間店</small>
-          <small>現金 {money(s.funds)}</small>
-          <small>昨日本業約 {money(mallNet)}</small>
-          {s.pending.length + s.inspections.pending.length > 0 && <Chip tone="amber">{s.pending.length + s.inspections.pending.length} 件待處理</Chip>}
-        </button>
-        )}
-        {vents.map(([key, v]) => {
-          const spec = specOfKey(key);
-          const def = ALL_VENTURE_DEFS.find((d) => d.kind === baseKind(key));
-          const name = spec ? instanceName(spec, key, v as GState) : (def?.name ?? key);
-          const net = v.last ? v.last.revenue - v.last.cost : 0;
-          return (
-            <button type="button" key={key} class={`company-card ${v.event ? "alert" : ""}`} onClick={() => (groupPage.value = key)}>
-              <span class="c-ico">{def?.icon ?? "🏢"}</span>
-              <span class="c-name">{name}</span>
-              {v.cash !== undefined && <small>現金 {money(v.cash)}{v.cash < 0 ? "（欠集團）" : ""}</small>}
-              <small class="dim">累計損益 {money(v.profit)}</small>
-              <small>昨日 {v.last ? money(net) : "—"}</small>
-              {v.event && <Chip tone="amber">有狀況要處理</Chip>}
-            </button>
-          );
-        })}
-      </div>
-      {hq && <TownCard s={s} />}
-      {hq && <HqCard hq={hq} />}
-      {hq && <GroupCardCard hq={hq} />}
-      {hq && <OpenMallCard hq={hq} treasury={s.group.treasury ?? 0} />}
-      {hq && (hq.wholly?.length ?? 0) > 0 && <SubsidiaryFundsCard hq={hq} treasury={s.group.treasury ?? 0} />}
-      {hq?.malls === 0 && <p class="small">目前沒有持股過半的商場：現有事業照常營運，但不能開新事業。</p>}
-      <GroupShadowCard s={s} />
-      <TenderSummary s={s} />
-      <JointTenderCard s={s} />
-      <ElectionCard s={s} />
-      <IndustryCard s={s} />
-      <RelationCard />
-      <GroupMgmtCard s={s} />
-      <JvCard s={s} />
-      <CrossGroupCard s={s} />
-      <GuildCard s={s} />
-      <FundsCard s={s} />
-      <IpoCard />
-      {!hq && <MeetingCard />}
-      <OpenNew s={s} />
+      <nav class="zones" aria-label="集團分頁">
+        {GROUP_TABS.filter((t) => (t.id !== "overview" && t.id !== "malls") || !!hq).filter((t) => t.id !== "shadow" || UNDERCURRENT.enabled).map((t) => (
+          <button key={t.id} type="button" class={`zone-tab ${tab === t.id ? "active" : ""}`} aria-pressed={tab === t.id} onClick={() => (groupTab.value = t.id)}>
+            {t.label}
+          </button>
+        ))}
+      </nav>
+      {tab === "overview" && hq && <TownCard s={s} />}
+      {tab === "ventures" && (
+        <>
+        <div class="company-grid">
+          {!hq && (
+          <button type="button" class={`company-card ${s.pending.length + s.inspections.pending.length > 0 ? "alert" : ""}`} onClick={() => (groupPage.value = "mall")}>
+            <span class="c-ico">🏬</span>
+            <span class="c-name">商場</span>
+            <small class="dim">Lv.{s.level}・{s.shops.length} 間店</small>
+            <small>現金 {money(s.funds)}</small>
+            <small>昨日本業約 {money(mallNet)}</small>
+            {s.pending.length + s.inspections.pending.length > 0 && <Chip tone="amber">{s.pending.length + s.inspections.pending.length} 件待處理</Chip>}
+          </button>
+          )}
+          {vents.map(([key, v]) => {
+            const spec = specOfKey(key);
+            const def = ALL_VENTURE_DEFS.find((d) => d.kind === baseKind(key));
+            const name = spec ? instanceName(spec, key, v as GState) : (def?.name ?? key);
+            const net = v.last ? v.last.revenue - v.last.cost : 0;
+            return (
+              <button type="button" key={key} class={`company-card ${v.event ? "alert" : ""}`} onClick={() => (groupPage.value = key)}>
+                <span class="c-ico">{def?.icon ?? "🏢"}</span>
+                <span class="c-name">{name}</span>
+                {v.cash !== undefined && <small>現金 {money(v.cash)}{v.cash < 0 ? "（欠集團）" : ""}</small>}
+                <small class="dim">累計損益 {money(v.profit)}</small>
+                <small>昨日 {v.last ? money(net) : "—"}</small>
+                {v.event && <Chip tone="amber">有狀況要處理</Chip>}
+              </button>
+            );
+          })}
+        </div>
+          {hq?.malls === 0 && <p class="small">目前沒有持股過半的商場：現有事業照常營運，但不能開新事業。</p>}
+          <OpenNew s={s} />
+        </>
+      )}
+      {tab === "malls" && hq && (
+        <>
+          <HqCard hq={hq} />
+          <GroupCardCard hq={hq} />
+          <OpenMallCard hq={hq} treasury={s.group.treasury ?? 0} />
+          {(hq.wholly?.length ?? 0) > 0 && <SubsidiaryFundsCard hq={hq} treasury={s.group.treasury ?? 0} />}
+        </>
+      )}
+      {tab === "money" && (
+        <>
+          <FundsCard s={s} />
+          <IpoCard />
+          <GroupMgmtCard s={s} />
+          {!hq && <MeetingCard />}
+        </>
+      )}
+      {tab === "outside" && (
+        <>
+          <TenderSummary s={s} />
+          <JointTenderCard s={s} />
+          <ElectionCard s={s} />
+          <IndustryCard s={s} />
+          <RelationCard />
+          <JvCard s={s} />
+          <CrossGroupCard s={s} />
+          <GuildCard s={s} />
+        </>
+      )}
+      {tab === "shadow" && <GroupShadowCard s={s} />}
     </div>
   );
 }

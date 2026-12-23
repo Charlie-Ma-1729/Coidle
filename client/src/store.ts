@@ -41,6 +41,7 @@ export const worldTabRequest = signal<string | null>(null);
 /** 要求舞台開啟某個樞紐分頁（事件選項「去換供應商」用）；舞台收到後清掉 */
 export const hubRequest = signal<{ hub: "operate" | "shadow"; tab: string } | null>(null);
 /** 暗潮 → 出手：預選的對象（名錄代號） */
+export const groupTab = signal<"overview" | "ventures" | "malls" | "money" | "outside" | "shadow" | null>(null);
 export const shadowTarget = signal<string | null>(null);
 /** 供應商頁要先看哪一種貨品（事件跳轉用）；頁面讀到後清掉 */
 export const supplyFocus = signal<string | null>(null);

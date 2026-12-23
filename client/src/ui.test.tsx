@@ -1954,6 +1954,7 @@ describe("stage UI panels with real state", () => {
     });
     const { GroupHome } = await import("./screens/GroupHome");
     await mount(<GroupHome />);
+    await press("資金與股權");
     expect(container.textContent).toContain("集團庫");
     expect(container.textContent).toContain("湯之宿");
     expect(container.textContent).toContain("欠集團");
