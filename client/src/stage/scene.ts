@@ -86,6 +86,12 @@ export class StageScene {
   private bg = new Sprite();
   private baseLayer = new Container();
   private peopleLayer = new Container();
+  /** 町聲：客人頭上冒出的話（畫在螢幕座標，縮放地圖時字不會變小） */
+  private chatLayer = new Container();
+  private chatLines: { text: string; bad: boolean }[] = [];
+  private chats: { id: number; c: Container; left: number }[] = [];
+  private chatWait = 1.5;
+  private chatNext = 0;
   private frontLayer = new Container();
   private overlayLayer = new Container();
   private markerLayer = new Container();
@@ -201,7 +207,7 @@ export class StageScene {
     this.selectSprite.tint = 0xffe29a;
     this.facWorld.addChild(this.facBg, this.facDyn);
     this.facWorld.visible = false;
-    app.stage.addChild(this.world, this.labels, this.facWorld);
+    app.stage.addChild(this.world, this.labels, this.chatLayer, this.facWorld);
 
     app.ticker.add((t) => this.tick(t.deltaMS / 1000));
     // 分頁在背景時停掉 ticker（省電）；回來時 start() 會重設時間基準，不會一次補一大段
@@ -561,6 +567,7 @@ export class StageScene {
     this.frontLayer.removeChildren().forEach((c) => c.destroy());
     this.overlayLayer.removeChildren().forEach((c) => c.destroy());
     this.peopleLayer.removeChildren().forEach((c) => c.destroy());
+    this.clearChats();
     this.agentSprites.clear();
     this.umbrellaSprites.clear();
     this.spritePool = [];
@@ -911,7 +918,60 @@ export class StageScene {
   }
 
   /** real：由 ticker 驅動（才量幀率）；debugAdvance 的快轉不算 */
+  /** 最近社群上在講這座商場的話 */
+  setChatter(lines: { text: string; bad: boolean }[]): void {
+    this.chatLines = lines;
+    if (lines.length === 0) this.clearChats();
+  }
+
+  private clearChats(): void {
+    for (const b of this.chats) b.c.destroy({ children: true });
+    this.chats = [];
+  }
+
+  private tickChats(dt: number): void {
+    this.chatWait -= dt;
+    if (this.chatWait <= 0 && this.chatLines.length > 0 && this.chats.length < 2) {
+      this.chatWait = 2.5;
+      const busy = new Set(this.chats.map((b) => b.id));
+      const free = (this.crowd?.agents ?? []).filter((a) => a.kind !== "cleaner" && !busy.has(a.id) && this.agentSprites.has(a.id));
+      const who = free[(this.chatNext * 7 + 3) % Math.max(1, free.length)];
+      if (who) {
+        const line = this.chatLines[this.chatNext++ % this.chatLines.length]!;
+        const plain = line.text.replace(/#\S+/g, "").trim();
+        const t = new Text({
+          text: plain.length > 14 ? `${plain.slice(0, 13)}…` : plain,
+          style: { fontFamily: '"Microsoft JhengHei","PingFang TC","Noto Sans TC",system-ui,sans-serif', fontSize: 12, fontWeight: "bold", fill: line.bad ? 0xffffff : 0x1a1726 },
+          resolution: Math.min(window.devicePixelRatio || 1, 2),
+        });
+        t.anchor.set(0.5, 1);
+        t.position.set(0, -10);
+        const w = t.width + 12;
+        const fill = line.bad ? 0xc93a3a : 0xffffff;
+        const bg = new Graphics();
+        bg.roundRect(-w / 2, -t.height - 14, w, t.height + 8, 6).fill(fill).stroke({ color: 0x12101e, width: 1.5 });
+        bg.poly([-4, -6, 4, -6, 0, 0]).fill(fill);
+        const c = new Container();
+        c.addChild(bg, t);
+        this.chatLayer.addChild(c);
+        this.chats.push({ id: who.id, c, left: 4.5 });
+      }
+    }
+    for (const b of this.chats) {
+      b.left -= dt;
+      const sp = this.agentSprites.get(b.id);
+      if (!sp) b.left = 0;
+      else b.c.position.copyFrom(this.world.toGlobal({ x: sp.x, y: sp.y - 28 }));
+    }
+    this.chats = this.chats.filter((b) => {
+      if (b.left > 0) return true;
+      b.c.destroy({ children: true });
+      return false;
+    });
+  }
+
   private tick(dt: number, real = true): void {
+    this.chatLayer.visible = !this.facActive;
     if (this.facActive) {
       this.time += dt;
       this.tickFacility(dt);
@@ -936,6 +996,7 @@ export class StageScene {
     this.crowd.update(Math.min(dt, 0.1) * this.flow, this.shops, minute, open, close, weekend);
     this.tickBackground(Math.min(dt, 0.1));
     this.syncAgents(this.crowd.agents);
+    this.tickChats(Math.min(dt, 0.1));
     this.drawMedia();
     this.drawSecurity();
 

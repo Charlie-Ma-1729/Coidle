@@ -3,6 +3,7 @@ import { SPEED_PRESETS, isPaused, presetOfSpeed } from "@coidle/shared";
 import { ClockBanner } from "../components/ClockBanner";
 import { SitePickerSheet } from "../components/SiteBanner";
 import { money } from "../format";
+import { api } from "../api";
 import { AttentionCenter } from "../ui/AttentionCenter";
 import { hubBadges, tabBadges } from "../ui/attention";
 import { hubVisible } from "../ui/reveal";
@@ -127,6 +128,15 @@ function StageGameInner() {
     else setHub({ id, tab });
   };
 
+  const [chatter, setChatter] = useState<{ text: string; bad: boolean }[]>([]);
+  useEffect(() => {
+    const id = mallId.value;
+    if (id === null) return;
+    const load = () => void api.socialBubbles?.(id).then((r) => setChatter(r.bubbles), () => undefined);
+    load();
+    const t = window.setInterval(load, 60_000);
+    return () => window.clearInterval(t);
+  }, [mallId.value]);
   const { sceneRef, failed: sceneFailed, retry: retryScene } = useStage(host, {
     floor: sceneFloor,
     floors: model.floors,
@@ -142,6 +152,7 @@ function StageGameInner() {
     closeHour: model.closeHour,
     weekend: model.weekend,
     timeScale: timeFlow(s),
+    chatter,
     onTap: (slot) => {
       closeOverlays();
       if (noStake) return setSelected(null);

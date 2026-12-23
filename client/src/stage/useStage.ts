@@ -31,6 +31,8 @@ export interface UseStageOptions {
   closeHour: number;
   /** 休息日（週末或假日）：人潮用假日的時段曲線 */
   weekend?: boolean;
+  /** 町聲上在講這座商場的話（客人頭上冒出來） */
+  chatter?: { text: string; bad: boolean }[];
   /** 商場時間流速倍率：暫停 0、追趕中＝追趕速度、平常 1（預設 1）。人物與天氣動畫跟著暫停／加速 */
   timeScale?: number;
   /** 點到店面格（slot）或空白處（null） */
@@ -149,6 +151,10 @@ export function useStage(host: { current: HTMLElement | null }, o: UseStageOptio
   useEffect(() => {
     sceneRef.current?.setWeather(o.weather);
   }, [ready, o.weather.kind, o.weather.temp]);
+
+  useEffect(() => {
+    sceneRef.current?.setChatter(o.chatter ?? []);
+  }, [ready, o.chatter]);
 
   useEffect(() => {
     sceneRef.current?.setSelected(o.selected);
