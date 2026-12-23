@@ -195,4 +195,49 @@ describe("町聲", () => {
     }
     expect(c.notices(t.v).some((p) => p.text.includes("町角溫泉旅館") && !p.about)).toBe(true);
   });
+
+  it("新貼文零零星星地出現，不會一批整包冒出來", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    c.templateBatch();
+    t.clock.t += SOCIAL.batchMs;
+    const count = () => c.db.visible(t.clock.t, 0, "author_kind = 'resident'", [], 5000).length;
+    const before = count();
+    c.templateBatch();
+    expect(count() - before).toBeLessThanOrEqual(1);
+    t.clock.t += SOCIAL.batchMs / 2;
+    const half = count() - before;
+    t.clock.t += SOCIAL.batchMs / 2;
+    expect(half).toBeGreaterThan(0);
+    expect(count() - before).toBeGreaterThan(half);
+  });
+
+  it("抱怨只在當下屬實、營業中才發；批次不預先排抱怨", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const host = (c as unknown as { host: { issuesOf: (id: number) => string[]; openNow: (id: number) => boolean } }).host;
+    let open = false;
+    host.issuesOf = () => ["stockout"];
+    host.openNow = () => open;
+    const complaints = () => c.db.visible(Number.MAX_SAFE_INTEGER, 0, "about_key = ? AND kind = 'complaint'", [`m:${t.mallId}`], 500);
+    const run = (times: number) => {
+      for (let i = 0; i < times; i++) {
+        t.clock.t += 10 * 60_000;
+        c.tick();
+      }
+    };
+    c.templateBatch();
+    expect(complaints()).toHaveLength(0);
+    run(400);
+    expect(complaints()).toHaveLength(0); // 沒營業
+    open = true;
+    run(1500);
+    const posts = complaints();
+    expect(posts.length).toBeGreaterThan(0);
+    for (const p of posts) {
+      const at = timeInfo(t.a.repo.serverTick(p.visible_at));
+      expect(at.hour >= 10 && at.hour < 22).toBe(true);
+      expect(p.visible_at).toBeLessThanOrEqual(t.clock.t);
+    }
+  });
 });

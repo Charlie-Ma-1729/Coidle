@@ -1,6 +1,6 @@
 import { specialBase, specialMoney, specialWallet } from "../sim/special";
 import { randomInt } from "node:crypto";
-import {
+import { timeInfo,
   CATEGORY_BY_ID,
   CORPORATE_STAKE_CAP_PCT,
   CORPORATE_TOTAL_CAP_PCT,
@@ -214,6 +214,7 @@ import { WorldService } from "../world/world";
 import { claimEscrow, escrowViews, offlineOf, payDividendLines, sweepEscrow } from "../world/escrow";
 import { AllianceService } from "../world/alliances";
 import { TradeService } from "../world/trade";
+import { isOpen } from "../sim/step";
 import { CommunityService, type VentureTalk } from "../world/community";
 import { insiderReport } from "../world/insider";
 import { CompeteService } from "../world/compete";
@@ -609,6 +610,10 @@ export class MallService {
       resolve: (key) => this.world.resolve(key),
       ventures: () => this.ventureTalk(),
       bizTag: (id) => this.bizTag(id),
+      openNow: (id) => {
+        const st = this.peek(id);
+        return !!st && isOpen(st, timeInfo(st.tick));
+      },
       issuesOf: (id) => {
         const st = this.peek(id);
         return st ? SMEAR_TOPICS.filter((t) => smearTrue(st, t.id)).map((t) => t.id) : [];

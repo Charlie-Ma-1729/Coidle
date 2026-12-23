@@ -51,6 +51,8 @@ export interface CommunityHost {
   /** 真人（含虛擬玩家）商場當下有哪些把柄；NPC 沒有 */
   issuesOf(mallId: number): SmearTopic[];
   effect(mallId: number, type: string): void;
+  /** 照這座商場自己的時鐘，現在有沒有營業 */
+  openNow(mallId: number): boolean;
   /** 玩家集團的各項事業 */
   ventures(): VentureTalk[];
   /** 這座商場看得到哪個事業主的相關貼文（通知用） */
@@ -91,6 +93,10 @@ const DAILY_MIN = 6;
 const DAILY_SPREAD = 10;
 const STORY_CHANCE = 0.6;
 const BIZ_CHANCE = 0.25;
+/** 抱怨：每 10 分鐘看一次，屬實的狀況平均約 6 成會在 4 小時內被講出來；同一件事 2 小時內只講一次 */
+const LIVE_EVERY_MS = 10 * 60_000;
+const LIVE_CHANCE = 0.025;
+const COMPLAINT_GAP_MS = 2 * 3_600_000;
 /** 遊戲 1 小時＝真實 10 分鐘 */
 const GAME_HOUR_MS = 3_600_000 / TIME_SCALE;
 const HAPPENING_CHANCE = 0.15;
@@ -491,13 +497,26 @@ export class CommunityService {
     return r && text ? this.write(r, e, topic, at, text) : 0;
   }
 
+  /**
+   * 這一批的起點：一律往之後排，貼文才會零零星星地冒出來。
+   * 只有版面上最近都沒有居民講話時（剛開服、停機很久）才回推一小時，免得一打開是空的
+   */
+  private batchStart(): number {
+    const now = this.now();
+    if (this.started?.at === now) return this.started.from;
+    const quiet = this.db.visible(now, 0, "author_kind = 'resident' AND visible_at > ?", [now - SOCIAL.batchMs], 1).length === 0;
+    this.started = { at: now, from: quiet ? now - 3_600_000 : now };
+    return this.started.from;
+  }
+  private started: { at: number; from: number } | null = null;
+
   /** 有後續的小故事：同一個人先講開頭，過幾個遊戲小時回來講結局 */
   private storyPosts(): number {
     if (this.rnd() >= STORY_CHANCE) return 0;
     const all = this.host.entries();
     if (all.length === 0) return 0;
     const e = this.pick(all);
-    const at = this.now() + Math.floor(this.rnd() * SOCIAL.batchMs * 0.4) - 1_800_000;
+    const at = this.batchStart() + Math.floor(this.rnd() * SOCIAL.batchMs);
     const r = this.resident(e, at, new Set(), true);
     const recent = this.db.textsSince(this.now() - SAID_MS * 3);
     const stories = STORIES.filter((x) => !recent.has(x.start));
@@ -526,7 +545,7 @@ export class CommunityService {
     const now = this.now();
     for (const e of this.host.entries()) {
       if (this.rnd() >= HAPPENING_CHANCE) continue;
-      const at = now + Math.floor(this.rnd() * SOCIAL.batchMs * 0.7) - 1_800_000;
+      const at = this.batchStart() + Math.floor(this.rnd() * SOCIAL.batchMs);
       const { hour, wet } = this.moment(e, at);
       const recent = this.db.textsSince(now - SAID_MS);
       // 一律挑營業時間、大家醒著的時候
@@ -558,7 +577,7 @@ export class CommunityService {
     for (const v of this.host.ventures()) {
       const e = this.entry(v.mallKey);
       if (!e || this.rnd() >= BIZ_CHANCE) continue;
-      const at = now + Math.floor(this.rnd() * SOCIAL.batchMs * 0.8) - 1_800_000;
+      const at = this.batchStart() + Math.floor(this.rnd() * SOCIAL.batchMs);
       const talk = BUSINESS_TALK[v.kind];
       const r = talk && this.resident(e, at, new Set(), true);
       if (!talk || !r) continue;
@@ -576,6 +595,7 @@ export class CommunityService {
   /** 正在旅行的居民發一則旅途上的話（目的地是別的地區的一座商場） */
   private travelPosts(): number {
     const now = this.now();
+    const start = this.batchStart();
     const all = this.host.entries();
     let n = 0;
     for (const home of all) {
@@ -587,7 +607,7 @@ export class CommunityService {
         // 出門玩不一定會貼：話少的人整趟都沒消息也很正常
         if (this.rnd() > r.talk * TRIP_POST_RATE) continue;
         for (let i = 0; i < 6; i++) {
-          const at = now + Math.floor(this.rnd() * SOCIAL.batchMs) - 3_600_000;
+          const at = start + Math.floor(this.rnd() * SOCIAL.batchMs);
           const day = timeInfo(this.repo.serverTick(at)).day;
           const trip = tripOf(r.key, day);
           if (!trip) continue;
@@ -620,8 +640,9 @@ export class CommunityService {
   /** 這一批要講的事：誰、在哪、什麼時候。商場話題（最多 mallMax 件）加上居民自己的生活話題 */
   private slots(mallMax: number): { e: DirectoryEntry; topic: FactTopic; at: number; r: Resident }[] {
     const now = this.now();
-    // 一部分回推到過去一小時（打開就有得看），其餘分散到下一批之前
-    const when = () => now + Math.floor(this.rnd() * SOCIAL.batchMs) - 3_600_000;
+    // 平均散在到下一批之前
+    const start = this.batchStart();
+    const when = () => start + Math.floor(this.rnd() * SOCIAL.batchMs);
     // 講商場裡的事挑營業時間（半夜沒人在逛）
     const openAt = (e: DirectoryEntry) => {
       for (let i = 0; i < 12; i++) {
@@ -645,14 +666,33 @@ export class CommunityService {
     return out;
   }
 
-  /** 各商場當下值得講的事（AI 批次也用這份） */
+  /**
+   * 抱怨只在「當下屬實、而且正在營業」時當場發：不預先排到之後，不然補了貨還有人喊缺貨、半夜也有人在店裡
+   */
+  private liveComplaints(): void {
+    const now = this.now();
+    if (now - Number(this.repo.getMeta("social_live_at") ?? 0) < LIVE_EVERY_MS) return;
+    this.repo.setMeta("social_live_at", String(now));
+    for (const e of this.host.entries()) {
+      const { hour } = this.moment(e, now);
+      if (hour < 10 || hour >= 22) continue;
+      const key = this.host.resolve(e.key);
+      const mall = key.startsWith("m:") ? Number(key.slice(2)) : null;
+      if (mall !== null && !this.host.openNow(mall)) continue;
+      const issues: SmearTopic[] = mall !== null ? this.host.issuesOf(mall) : e.stockouts > 0 ? ["stockout"] : [];
+      for (const topic of issues) {
+        if (this.rnd() >= LIVE_CHANCE || this.db.postedAbout(e.key, topic, now - COMPLAINT_GAP_MS)) continue;
+        this.addFact(e, topic, now);
+      }
+    }
+  }
+
+  /** 各商場當下值得稱讚的事（AI 批次也用這份；抱怨另由 liveComplaints 當場發） */
   facts(): { e: DirectoryEntry; topic: FactTopic }[] {
     const out: { e: DirectoryEntry; topic: FactTopic }[] = [];
     for (const e of this.host.entries()) {
       const key = this.host.resolve(e.key);
       const issues = key.startsWith("m:") ? this.host.issuesOf(Number(key.slice(2))) : e.stockouts > 0 ? (["stockout"] as SmearTopic[]) : [];
-      // 有狀況不一定馬上有人抱怨
-      for (const t of issues) if (this.rnd() < 0.6) out.push({ e, topic: t });
       if (issues.length === 0 && e.stars >= 3 && this.rnd() < 0.35) out.push({ e, topic: e.revenue30 > 0 && this.rnd() < 0.3 ? "busy" : "good" });
     }
     return out;
@@ -672,6 +712,7 @@ export class CommunityService {
 
   /** 排程：範本批次（沒有 AI 時）與清舊貼文。ai＝AI 批次近期有成功，就不用範本 */
   tick(): void {
+    this.liveComplaints();
     const now = this.now();
     if (now - Number(this.repo.getMeta("social_batch_at") ?? 0) < SOCIAL.batchMs) return;
     this.repo.setMeta("social_batch_at", String(now));

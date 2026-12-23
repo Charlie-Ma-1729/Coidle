@@ -115,6 +115,10 @@ export class SocialRepo {
     return new Set((this.db.prepare("SELECT text FROM social_posts WHERE author_key = ? AND ts > ?").all(authorKey, since) as { text: string }[]).map((r) => r.text));
   }
 
+  postedAbout(aboutKey: string, topic: string, since: number): boolean {
+    return !!this.db.prepare("SELECT 1 FROM social_posts WHERE about_key = ? AND topic = ? AND visible_at > ?").get(aboutKey, topic, since);
+  }
+
   setText(id: number, text: string): void {
     this.db.prepare("UPDATE social_posts SET text = ?, reviewed = 0 WHERE id = ?").run(text, id);
   }

@@ -1082,6 +1082,10 @@ export const MIGRATIONS: string[] = [
   `
   UPDATE social_posts SET text = REPLACE(text, '的補貨是不是忘了按？', '是不是忘了叫貨啊？') WHERE text LIKE '%忘了按%';
   `,
+  // 舊版把抱怨預先排到幾小時後（補了貨、打烊了還在喊），整批清掉，之後改成當下屬實才發
+  `
+  DELETE FROM social_posts WHERE author_kind = 'resident' AND topic IN ('stockout', 'dirty', 'equipment', 'service');
+  `,
 ];
 
 export function openDb(path: string): Db {
