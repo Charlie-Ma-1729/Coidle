@@ -105,7 +105,9 @@ export async function bootstrap(): Promise<void> {
       myMalls.value = me.malls;
       const saved = Number(localStorage.getItem("coidle.mall"));
       if (me.user.role === "overseer") break; // Overseer 登入後先進管理室，不自動進商場
-      if (saved && me.malls.some((m) => m.id === saved)) await openMall(saved);
+      // 集團本部不在「我的商場」清單裡，另外記著；進不去了（退股等）就回大廳
+      if (saved && saved === Number(localStorage.getItem("coidle.hqView"))) await openMall(saved).catch(() => leaveMall());
+      else if (saved && me.malls.some((m) => m.id === saved)) await openMall(saved);
       else if (me.malls.length === 1 && me.malls[0]) await openMall(me.malls[0].id);
       break;
     } catch (e) {
@@ -157,6 +159,10 @@ export async function openMall(id: number, opts: { spectate?: boolean } = {}): P
   const [info, st, act] = await Promise.all([api.mall(id), api.state(id), api.activity(id)]);
   mallInfo.value = info;
   state.value = st;
+  if (!spectate) {
+    if (st.hq) localStorage.setItem("coidle.hqView", String(id));
+    else localStorage.removeItem("coidle.hqView");
+  }
   activity.value = act;
   invites.value = [];
   connectMall(id, spectate);
@@ -174,6 +180,7 @@ export function leaveMall(): void {
   invites.value = [];
   localStorage.removeItem("coidle.mall");
   setHqHome(null);
+  localStorage.removeItem("coidle.hqView");
 }
 
 /** Overseer：旁觀任何一座商場（唯讀） */

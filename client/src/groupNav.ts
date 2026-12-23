@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { errMsg, groupPage, hqHome, mallId, openMall, setHqHome, state, toast } from "./store";
+import { errMsg, groupPage, hqHome, leaveMall, mallId, openMall, setHqHome, state, toast } from "./store";
 
 export { hqHome };
 
@@ -22,6 +22,7 @@ export async function enterMall(id: number, jump: GroupJump | null = null): Prom
     groupJump.value = jump;
     groupPage.value = "mall";
   } catch (e) {
+    leaveMall(); // 換商場換到一半失敗：回大廳，不要停在兩邊資料混在一起的畫面
     toast(errMsg(e), "error");
   }
 }
@@ -37,6 +38,7 @@ export async function backToGroup(): Promise<void> {
     }
     groupPage.value = "home";
   } catch (e) {
+    leaveMall(); // 換商場換到一半失敗：回大廳，不要停在兩邊資料混在一起的畫面
     toast(errMsg(e), "error");
   }
 }

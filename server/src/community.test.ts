@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SOCIAL, UNDERCURRENT, WORLD_EPOCH_MS } from "@coidle/shared";
+import { SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, dayOfTick, fitsMoment, localsOf, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -42,7 +42,7 @@ describe("町聲", () => {
     expect(c.feed(t.v, "hot")).toHaveLength(0);
     t.clock.t += 60_000;
     expect(t.a.service.sync(t.mallId).localRep).toBeLessThanOrEqual(rep);
-    const n = await c.aiBatch(async (purpose) => (purpose === "social_batch" ? { posts: [0, 1, 2, 3].map((i) => ({ i, text: i === 0 ? "去麥當勞吧" : `今天天氣真好第${i}次` })) } : { bad: [] }));
+    const n = await c.aiBatch(async (purpose) => (purpose === "social_batch" ? { posts: [0, 1, 2, 3].map((i) => ({ i, text: i === 0 ? "去麥當勞吧" : `逛得很開心第${i}次` })) } : { bad: [] }));
     expect(n).toBeGreaterThanOrEqual(3);
     expect(JSON.stringify(c.adminList("all"))).not.toContain("麥當勞");
   });
@@ -87,5 +87,58 @@ describe("町聲", () => {
     expect(posts.filter((p) => p.kind === "troll").length).toBeGreaterThanOrEqual(6);
     expect(posts.some((p) => p.author.kind === "media" && p.quote)).toBe(true);
     expect(c.trends(t.v).map((x) => x.tag)).toContain("避雷");
+  });
+  it("居民固定在自己那一帶，講的話對得上時間和天氣", async () => {
+    expect(localsOf("m:1")).toEqual(localsOf("m:1"));
+    const names = [1, 2, 3, 4].flatMap((id) => [`m:${id}`, `n:${id}`]).flatMap((k) => localsOf(k).map((r) => r.name));
+    expect(new Set(names).size).toBe(names.length);
+    expect(fitsMoment("午餐想不到要吃什麼。", 2, false)).toBe(false);
+    expect(fitsMoment("出門忘了帶傘", 12, false)).toBe(false);
+    // 每一種話題在任何時段、晴雨都至少有一句能講
+    for (const lines of Object.values(TEMPLATES)) for (let h = 0; h < 24; h++) for (const wet of [true, false]) expect(lines.some((l) => fitsMoment(l, h, wet))).toBe(true);
+
+    const t = await setup();
+    const c = t.a.service.community;
+    for (let i = 0; i < 6; i++) {
+      c.templateBatch();
+      t.clock.t += SOCIAL.batchMs;
+    }
+    const entries = new Map(t.a.service.world.view().entries.map((e) => [e.key, e]));
+    const posts = c.db.visible(t.clock.t, 0, "author_kind = 'resident'", [], 500);
+    expect(posts.length).toBeGreaterThan(50);
+    for (const p of posts) {
+      const home = p.author_key.slice(2, p.author_key.lastIndexOf(":"));
+      if (p.about_key) expect(p.about_key).toBe(home);
+      const station = entries.get(home)!.station;
+      const at = timeInfo(t.a.repo.serverTick(p.visible_at));
+      const w = weatherAt(at.day, at.hour, zoneOfSite(station ? { station } : undefined));
+      expect([p.text, fitsMoment(p.text, at.hour, w.kind === "rain" || w.kind === "storm")]).toEqual([p.text, true]);
+    }
+  });
+
+  it("偶爾旅行：同一趟期間不在家附近發文，去程、停留、回程有順序", async () => {
+    // 找一位這陣子會出門的居民：每趟 3 天、10 天內最多一趟
+    const key = localsOf("m:1")[0]!.key;
+    const days = Array.from({ length: 1000 }, (_, d) => d).filter((d) => tripOf(key, d));
+    expect(days.length).toBeGreaterThan(20);
+    expect(days.length).toBeLessThan(150);
+    const trip = tripOf(key, days[0]!)!;
+    expect(trip.end - trip.start).toBe(2);
+    expect([tripPhase(trip, trip.start, 9), tripPhase(trip, trip.start, 13), tripPhase(trip, trip.start, 18), tripPhase(trip, trip.end, 10), tripPhase(trip, trip.end, 21)]).toEqual(["depart", null, "stay", "stay", "back"]);
+
+    const t = await setup();
+    const c = t.a.service.community;
+    for (let i = 0; i < 40; i++) {
+      c.templateBatch();
+      t.clock.t += SOCIAL.batchMs;
+    }
+    const posts = c.db.visible(t.clock.t, 0, "author_kind = 'resident'", [], 5000);
+    let trips = 0;
+    for (const p of posts) {
+      const away = !!tripOf(p.author_key, dayOfTick(t.a.repo.serverTick(p.visible_at)));
+      expect([p.text, p.topic?.startsWith("trip_") ?? false]).toEqual([p.text, away]);
+      if (away) trips++;
+    }
+    expect(trips).toBeGreaterThan(0);
   });
 });

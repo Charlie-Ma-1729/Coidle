@@ -181,7 +181,7 @@ export class AllianceService {
     // NPC 商場和真人商場走同一條路：先是「邀請中」，對方（NPC 由排程）過一陣子才回覆
     if (this.activeOf(targetKey) >= ALLIANCE_MAX_ACTIVE) throw new ServiceError(400, "對方的聯名名額已經滿了");
     this.repo.addAlliance(me, targetKey, "pending", t, t + ALLIANCE_INVITE_MS, null, null);
-    this.mailTo(targetKey, "notice", { text: `「${this.nameOf(me)}」想和你們簽聯名協議。到「世界 → 名錄與榜單」回覆（24 小時內有效，沒回覆視為婉拒）。` });
+    this.mailTo(targetKey, "notice", { text: `「${this.nameOf(me)}」想和你們簽聯名協議。到「世界 → 名錄」回覆（24 小時內有效，沒回覆視為婉拒）。` });
     return this.list(mallId);
   }
 
@@ -285,7 +285,7 @@ export class AllianceService {
     const incoming = (this.repo.alliancesOf(targetKey, ["pending"]) as Row[]).filter((r) => r.b_key === targetKey && r.expires_at > t).length;
     if (incoming >= ALLIANCE_MAX_PENDING) throw new ServiceError(400, "對方的待回覆邀請太多了");
     const id = this.repo.addAlliance(npcKey, targetKey, "pending", t, t + ALLIANCE_INVITE_MS, null, null);
-    this.mailTo(targetKey, "notice", { text: `「${this.nameOf(npcKey)}」想和你們簽聯名協議。到「世界 → 名錄與榜單」回覆（24 小時內有效，沒回覆視為婉拒）。` });
+    this.mailTo(targetKey, "notice", { text: `「${this.nameOf(npcKey)}」想和你們簽聯名協議。到「世界 → 名錄」回覆（24 小時內有效，沒回覆視為婉拒）。` });
     this.deliverBoth(this.find(id)!);
     return id;
   }

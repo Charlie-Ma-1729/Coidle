@@ -70,6 +70,7 @@
 }
 
 .st-bell { position: relative; }
+.st-bell .st-badge { right: 0; } /* 靠畫面右緣，紅點往內收才不會被切掉 */
 .st-badge {
   position: absolute; top: -6px; right: -6px; min-width: 19px; height: 19px; padding: 0 4px; border-radius: 10px;
   background: var(--red); color: #fff; font-size: 0.7rem; display: grid; place-items: center; border: 2px solid var(--st-edge);

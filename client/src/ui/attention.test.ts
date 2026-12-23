@@ -276,7 +276,7 @@ describe("跨商場待辦", () => {
       stateAt(0, (s) => {
         s.world.notices = [
           { tick: s.tick, text: "收到「月見百貨」送來的資金 ¥50,000，雪中送炭。" },
-          { tick: s.tick, text: "「月見百貨」想和你們簽聯名協議。到「世界 → 名錄與榜單」回覆。" },
+          { tick: s.tick, text: "「月見百貨」想和你們簽聯名協議。到「世界 → 名錄」回覆。" },
           { tick: s.tick - 5 * TICKS_PER_DAY, text: "很久以前的通知" },
         ];
       }),

@@ -40,7 +40,7 @@ const CONTEXT: HintDef[] = [
   {
     id: "h_complaint",
     title: "有客訴",
-    text: "客訴有時限。到「客人 → 客訴與評價」處理；你不在時，會依你設的偏好自動處理。",
+    text: "客訴有時限。到「客人 → 待處理」處理；你不在時，會依你設的偏好自動處理。",
     when: (c) => c.s.inbox.some((i) => i.kind === "complaint"),
   },
   {
@@ -52,7 +52,7 @@ const CONTEXT: HintDef[] = [
   {
     id: "h_inspection",
     title: "稽查預告",
-    text: "衛生或消防單位快來了。到「營運 → 設備與稽查」看現在的分數，並選擇要不要備戰。",
+    text: "衛生或消防單位快來了。到「營運 → 設施與稽查」看現在的分數，並選擇要不要備戰。",
     when: (c) => c.s.inspections.pending.length > 0,
   },
   {

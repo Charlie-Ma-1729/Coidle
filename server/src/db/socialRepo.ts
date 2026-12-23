@@ -96,6 +96,16 @@ export class SocialRepo {
     return Number(r.n);
   }
 
+  /** 這段時間內（含還沒公開的）講過話的帳號 */
+  authorsBetween(from: number, to: number): Set<string> {
+    const rows = this.db.prepare("SELECT DISTINCT author_key FROM social_posts WHERE visible_at BETWEEN ? AND ?").all(from, to) as { author_key: string }[];
+    return new Set(rows.map((r) => r.author_key));
+  }
+
+  postedTopic(authorKey: string, topic: string, since: number): boolean {
+    return !!this.db.prepare("SELECT 1 FROM social_posts WHERE author_key = ? AND topic = ? AND visible_at > ?").get(authorKey, topic, since);
+  }
+
   setText(id: number, text: string): void {
     this.db.prepare("UPDATE social_posts SET text = ?, reviewed = 0 WHERE id = ?").run(text, id);
   }
