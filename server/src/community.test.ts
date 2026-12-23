@@ -242,4 +242,10 @@ describe("町聲", () => {
       expect(p.visible_at).toBeLessThanOrEqual(t.clock.t);
     }
   });
+
+  it("玩家可以整句用日文發文", async () => {
+    const t = await setup();
+    const c = t.a.service.community as unknown as { validateText: (x: string) => string };
+    expect(c.validateText("いらっしゃいませ！本日もよろしくお願いします")).toContain("いらっしゃいませ");
+  });
 });

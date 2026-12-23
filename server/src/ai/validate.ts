@@ -44,6 +44,8 @@ export interface TextRule {
    * 但老街區原型周邊的地名仍擋，並且額外擋真實企業／金融機構／媒體／指數／商品名。
    */
   allowPlaces?: boolean;
+  /** 整句日文也收（玩家自己打的貼文；AI 產出的內容仍限少量假名） */
+  allowKana?: boolean;
 }
 
 /** 回傳 null 代表通過；否則回傳拒收原因 */
@@ -65,7 +67,7 @@ export function checkText(text: unknown, rule: TextRule): string | null {
   for (const w of REAL_BRANDS) if (lower.includes(w.toLowerCase())) return `含真實品牌「${w}」`;
   for (const w of BAD_WORDS) if (lower.includes(w.toLowerCase())) return `含不當字眼「${w}」`;
   if (/[Ѐ-ӿ؀-ۿ]/.test(t)) return "含非預期的文字";
-  if (/[぀-ヿ]{8,}/.test(t)) return "日文假名過多"; // 允許少量日文風味，但整句日文不收
+  if (!rule.allowKana && /[぀-ヿ]{8,}/.test(t)) return "日文假名過多"; // 允許少量日文風味，但整句日文不收
   return null;
 }
 
