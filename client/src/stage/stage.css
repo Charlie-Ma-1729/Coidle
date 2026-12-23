@@ -394,3 +394,5 @@
 
 /* 桌機的主選單是浮著的，整頁內容要多讓一點 */
 @media (min-width: 560px) { .st-win-wrap.st-full { bottom: calc(var(--st-dock-h, 0px) + 14px); } }
+/* 整頁裡再開的整頁（店鋪詳細設定）把主選單收起來，才不會蓋住內容 */
+.st-root:has(.st-full .sheet-backdrop) .st-dock { display: none; }

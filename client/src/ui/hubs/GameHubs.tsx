@@ -2,6 +2,7 @@
  * 真實資料版的 5 個樞紐視窗。內容依 docs/stage-ui-feature-map.md 重新組合：
  * 每個樞紐 ≤ 4 個分頁、頂部有摘要、分頁帶待辦徽章，沒用到的分頁依 reveal.ts 先隱藏。
  */
+import { Shops } from "../../screens/Shops";
 import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { PublicMallState } from "@coidle/shared";
@@ -56,6 +57,7 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
   operate: {
     title: "營運",
     tabs: [
+      { id: "shops", label: "店鋪", render: (s) => <Shops s={s} /> },
       {
         id: "hours",
         label: "營業與定價",

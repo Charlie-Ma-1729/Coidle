@@ -1703,7 +1703,7 @@ describe("stage UI panels with real state", () => {
     const { GameHub } = await import("./ui/hubs/GameHubs");
     await mount(<GameHub hub="operate" tab="facility" badges={{ facility: 2 }} onClose={() => {}} />);
     const tabs = Array.from(container.querySelectorAll(".st-tabs button")).map((b) => b.textContent);
-    expect(tabs).toEqual(["營業與定價", "補貨與供應", "行銷", "設施與稽查 (2)"]);
+    expect(tabs).toEqual(["店鋪", "營業與定價", "補貨與供應", "行銷", "設施與稽查 (2)"]);
     expect(container.querySelector(".st-tabs button.on")?.textContent).toContain("設施與稽查");
     await press("清潔與維修");
     expect(container.textContent).toContain("位清潔員");

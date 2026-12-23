@@ -28,6 +28,7 @@ const always = (): boolean => true;
 export const FEATURES: FeatureDef[] = [
   // 營運
   { id: "operate", hub: "operate", tab: null, label: "營運", unlockHint: "", visible: always },
+  { id: "operate.shops", hub: "operate", tab: "shops", label: "店鋪", unlockHint: "", visible: always },
   { id: "operate.hours", hub: "operate", tab: "hours", label: "營業與定價", unlockHint: "", visible: always },
   { id: "operate.supply", hub: "operate", tab: "supply", label: "補貨與供應", unlockHint: "", visible: always },
   { id: "operate.promo", hub: "operate", tab: "promo", label: "行銷", unlockHint: "", visible: always },
