@@ -37,6 +37,12 @@ export const FEATURES: FeatureDef[] = [
   { id: "guests.inbox", hub: "guests", tab: "inbox", label: "待處理", unlockHint: "", visible: always },
   { id: "guests.regulars", hub: "guests", tab: "regulars", label: "熟客", unlockHint: "第一位熟客上門之後出現", visible: (s) => s.regulars.some((r) => r.met) },
   { id: "guests.walk", hub: "guests", tab: "walk", label: "巡店", unlockHint: "", visible: always },
+  // 社群
+  { id: "social", hub: "social", tab: null, label: "社群", unlockHint: "", visible: always },
+  { id: "social.timeline", hub: "social", tab: "timeline", label: "時間軸", unlockHint: "", visible: always },
+  { id: "social.topics", hub: "social", tab: "topics", label: "熱門話題", unlockHint: "", visible: always },
+  { id: "social.notices", hub: "social", tab: "notices", label: "通知", unlockHint: "", visible: always },
+  { id: "social.account", hub: "social", tab: "account", label: "我們的帳號", unlockHint: "", visible: always },
   // 暗潮
   { id: "shadow", hub: "shadow", tab: null, label: "暗潮", unlockHint: `商場 Lv.${ROWDY_MIN_LEVEL} 開放`, visible: (s) => UNDERCURRENT.enabled && s.level >= ROWDY_MIN_LEVEL },
   { id: "shadow.defend", hub: "shadow", tab: "defend", label: "防衛", unlockHint: "", visible: always },

@@ -16,7 +16,8 @@ import { Finance } from "../../screens/Finance";
 import { Freshness } from "../../screens/Freshness";
 import { FinanceSummary } from "../../screens/FinanceSummary";
 import { Goals } from "../../screens/Goals";
-import { GuestPrefs, TodoCard } from "../../screens/Guests";
+import { Account, Notices, Timeline, Topics } from "../../screens/Social";
+import { GuestPrefs, ReviewLog, TodoCard } from "../../screens/Guests";
 import { Legal } from "../../screens/Legal";
 import { PatrolTab } from "../../screens/Patrol";
 import { Help } from "../../screens/Help";
@@ -139,7 +140,15 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
       { id: "walk", label: "巡店", render: () => <PatrolTab /> },
     ],
   },
-  social: { title: "社群", tabs: [] },
+  social: {
+    title: "町聲",
+    tabs: [
+      { id: "timeline", label: "時間軸", render: () => <Timeline /> },
+      { id: "topics", label: "熱門話題", render: () => <Topics /> },
+      { id: "notices", label: "通知", render: () => <Notices /> },
+      { id: "account", label: "我們的帳號", render: (s) => <Account extra={<ReviewLog s={s} />} /> },
+    ],
+  },
   shadow: {
     title: "暗潮",
     tabs: [

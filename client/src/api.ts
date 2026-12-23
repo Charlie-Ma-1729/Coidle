@@ -52,7 +52,7 @@ import type {
   TradeResult,
   PublicMallState,
   RoleId,
-  SpeedId, MoleReport } from "@coidle/shared";
+  SpeedId, MoleReport, SocialPostView } from "@coidle/shared";
 
 export interface SiteStation {
   id: string;
@@ -127,6 +127,20 @@ export interface BrandEntryList {
   options: EntryOption[];
 }
 
+export interface SocialAccount {
+  key: string;
+  nextPostAt: number;
+  repliesLeft: number;
+  posts: SocialPostView[];
+}
+export interface SocialProfile {
+  key: string;
+  name: string;
+  handle: string;
+  following: boolean;
+  posts: SocialPostView[];
+}
+
 export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   if (readOnly && method !== "GET" && url.startsWith("/api/malls/")) throw new ApiError(0, "旁觀中，這裡只能看、不能操作");
   let res: Response;
@@ -180,6 +194,15 @@ export interface MallInfo {
 }
 
 export const api = {
+  socialFeed: (id: number, tab: string, tag?: string) => request<{ posts: SocialPostView[]; trends: { tag: string; count: number }[] }>("GET", `/api/malls/${id}/social/feed?tab=${tab}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}`),
+  socialThread: (id: number, post: number) => request<{ post: SocialPostView; replies: SocialPostView[] }>("GET", `/api/malls/${id}/social/posts/${post}`),
+  socialNotices: (id: number) => request<{ posts: SocialPostView[] }>("GET", `/api/malls/${id}/social/notices`),
+  socialAccount: (id: number) => request<SocialAccount>("GET", `/api/malls/${id}/social/account`),
+  socialProfile: (id: number, key: string) => request<SocialProfile>("GET", `/api/malls/${id}/social/profile?key=${encodeURIComponent(key)}`),
+  socialBubbles: (id: number) => request<{ bubbles: { text: string; bad: boolean }[] }>("GET", `/api/malls/${id}/social/bubbles`),
+  socialPost: (id: number, input: { text: string; type?: string; replyTo?: number; quoteOf?: number }) => request<{ id: number }>("POST", `/api/malls/${id}/social/posts`, input),
+  socialReact: (id: number, post: number, kind: "like" | "repost", on: boolean) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/posts/${post}/react`, { kind, on }),
+  socialFollow: (id: number, key: string, on: boolean) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/follow`, { key, on }),
   me: () => request<MeResponse>("GET", "/api/me"),
   register: (username: string, password: string, displayName: string, signupSecret?: string) =>
     request<{ ok: true }>("POST", "/api/auth/register", { username, password, displayName, signupSecret }),

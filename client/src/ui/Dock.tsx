@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 export const HUBS: { id: HubId; glyph: GlyphKey; label: string }[] = [
   { id: "operate", glyph: "store", label: "營運" },
   { id: "guests", glyph: "person", label: "客人" },
+  { id: "social", glyph: "news", label: "社群" },
   { id: "shadow", glyph: "exclaim", label: "暗潮" },
   { id: "develop", glyph: "flask", label: "開發" },
   { id: "finance", glyph: "coin", label: "財務" },
