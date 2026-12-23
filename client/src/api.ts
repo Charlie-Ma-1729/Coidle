@@ -129,6 +129,8 @@ export interface BrandEntryList {
 
 export interface SocialAccount {
   key: string;
+  name: string;
+  handle: string;
   nextPostAt: number;
   repliesLeft: number;
   posts: SocialPostView[];

@@ -13,7 +13,38 @@ const ago = (ts: number) => {
   const m = Math.max(0, Math.round((Date.now() - ts) / 60_000));
   return m < 1 ? "剛剛" : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.floor(m / 60)} 小時前` : `${Math.floor(m / 1440)} 天前`;
 };
-const AVATAR = { resident: "🙂", mall: "🏬", media: "🗞️", anon: "👤" } as const;
+const HUES = [340, 200, 150, 40, 265, 15, 180, 95];
+/** 大頭貼：同一個帳號永遠同一個顏色；剛註冊的匿名帳號是預設灰頭像 */
+function Avatar({ k, name, kind, big }: { k: string; name: string; kind: string; big?: boolean }) {
+  const hue = HUES[[...k].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
+  const plain = kind === "anon";
+  return (
+    <span class={`sx-ava ${kind === "mall" || kind === "media" ? "sx-ava-org" : ""} ${big ? "sx-ava-big" : ""}`} style={{ background: plain ? "#4a5170" : `linear-gradient(140deg, hsl(${hue} 72% 62%), hsl(${(hue ?? 0) + 40} 66% 44%))` }} aria-hidden="true">
+      {plain ? "👤" : [...name][0]}
+    </span>
+  );
+}
+
+const ICONS = {
+  reply: "M4 5.5h16v11H11l-5 4v-4H4z",
+  repost: "M6 9l3-3 3 3M9 6v10h7M18 15l-3 3-3-3M15 18V8H8",
+  like: "M12 20s-7.500-4.600-7.500-10.200A4.300 4.300 0 0 1 12 7a4.300 4.300 0 0 1 7.500 2.800C19.500 15.400 12 20 12 20z",
+  quote: "M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3",
+} as const;
+
+function Act({ icon, n, label, on, tone, onClick }: { icon: keyof typeof ICONS; n?: number; label: string; on?: boolean; tone: string; onClick: () => void }) {
+  return (
+    <button type="button" class={`sx-act sx-${tone} ${on ? "on" : ""}`} title={label} aria-label={n === undefined ? label : `${label} ${n}`} aria-pressed={on} onClick={onClick}>
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d={ICONS[icon]} />
+      </svg>
+      {n ? <span>{n}</span> : null}
+    </button>
+  );
+}
+
+/** #話題上色 */
+const rich = (text: string) => text.split(/(#[^\s#，。！？、]+)/).map((x, i) => (x.startsWith("#") ? <span key={i} class="sx-tag">{x}</span> : x));
 
 /** 讀一次資料；reload() 重讀 */
 function useData<T>(load: (id: number) => Promise<T>, deps: unknown[]): [T | null, () => void] {
@@ -49,54 +80,57 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
     }
   };
   return (
-    <article class="tenant social-post">
-      <div class="row between">
-        <button type="button" class="linklike" onClick={() => act.open({ profile: p.author.key })}>
-          {AVATAR[p.author.kind]} <b>{p.author.name}</b> <span class="small dim">@{p.author.handle}</span>
-        </button>
-        <span class="small dim">{ago(p.ts)}</span>
+    <article class="sx-post">
+      <button type="button" class="sx-plain" aria-label={`${p.author.name}的個人頁`} onClick={() => act.open({ profile: p.author.key })}>
+        <Avatar k={p.author.key} name={p.author.name} kind={p.author.kind} />
+      </button>
+      <div class="sx-main">
+        <div class="sx-head">
+          <button type="button" class="sx-plain sx-who" onClick={() => act.open({ profile: p.author.key })}>
+            <b>{p.author.name}</b>
+            {(p.author.kind === "mall" || p.author.kind === "media") && <span class={`sx-badge ${p.author.kind}`} title={p.author.kind === "mall" ? "商場官方" : "媒體"}>✓</span>}
+            <span class="dim">@{p.author.handle}</span>
+          </button>
+          <span class="dim">・{ago(p.ts)}</span>
+        </div>
+        {(p.mine || p.pending || p.author.isNew || p.suspicious) && (
+          <div class="sx-flags">
+            {p.mine && <Chip tone="pink">我們</Chip>}
+            {p.pending && <Chip tone="amber">審核中（只有你看得到）</Chip>}
+            {p.author.isNew && <Chip tone="dim">剛註冊</Chip>}
+            {p.suspicious && <Chip tone="red">疑似水軍</Chip>}
+          </div>
+        )}
+        <p class="sx-text">{rich(p.text)}</p>
+        {p.quote && (
+          <blockquote class="sx-quote">
+            <b>{p.quote.name}</b>
+            <span>{rich(p.quote.text)}</span>
+          </blockquote>
+        )}
+        <div class="sx-actions">
+          <Act icon="reply" tone="cyan" label="回覆" n={p.replies} onClick={() => (inThread ? setReplying(replying === "reply" ? null : "reply") : act.open({ thread: p.id }))} />
+          <Act icon="repost" tone="green" label="轉發" n={p.reposts} on={p.reposted} onClick={() => void react("repost", !p.reposted)} />
+          <Act icon="like" tone="pink" label="按讚" n={p.likes} on={p.liked} onClick={() => void react("like", !p.liked)} />
+          <Act icon="quote" tone="cyan" label="引用" on={replying === "quote"} onClick={() => setReplying(replying === "quote" ? null : "quote")} />
+        </div>
+        {replying && (
+          <Composer
+            placeholder={replying === "reply" ? "發佈你的回覆" : "引用並加上你的話"}
+            action={replying === "reply" ? "回覆" : "引用"}
+            submit={async (id, text) => {
+              await api.socialPost(id, replying === "reply" ? { text, replyTo: p.id } : { text, quoteOf: p.id });
+              setReplying(null);
+              act.reload();
+            }}
+          />
+        )}
       </div>
-      <div class="row" style={{ gap: "4px", flexWrap: "wrap" }}>
-        {p.mine && <Chip tone="pink">我們</Chip>}
-        {p.pending && <Chip tone="amber">審核中（只有你看得到）</Chip>}
-        {p.author.isNew && <Chip tone="dim">剛註冊</Chip>}
-        {p.suspicious && <Chip tone="red">疑似水軍</Chip>}
-      </div>
-      <p style={{ whiteSpace: "pre-wrap", margin: "4px 0" }}>{p.text}</p>
-      {p.quote && (
-        <blockquote class="small dim">
-          <b>{p.quote.name}</b>：{p.quote.text}
-        </blockquote>
-      )}
-      <div class="row small" style={{ gap: "6px", flexWrap: "wrap" }}>
-        <Btn small onClick={() => (inThread ? setReplying(replying === "reply" ? null : "reply") : act.open({ thread: p.id }))}>
-          💬 {p.replies}
-        </Btn>
-        <Btn small kind={p.reposted ? "primary" : undefined} title="轉發" onClick={() => void react("repost", !p.reposted)}>
-          🔁 {p.reposts}
-        </Btn>
-        <Btn small kind={p.liked ? "primary" : undefined} title="按讚" onClick={() => void react("like", !p.liked)}>
-          ♥ {p.likes}
-        </Btn>
-        <Btn small title="引用" onClick={() => setReplying(replying === "quote" ? null : "quote")}>
-          ✍️ 引用
-        </Btn>
-      </div>
-      {replying && (
-        <Composer
-          placeholder={replying === "reply" ? "用官方帳號回覆" : "引用並加上你的話"}
-          submit={async (id, text) => {
-            await api.socialPost(id, replying === "reply" ? { text, replyTo: p.id } : { text, quoteOf: p.id });
-            setReplying(null);
-            act.reload();
-          }}
-        />
-      )}
     </article>
   );
 }
 
-function Composer({ placeholder, submit, children, disabled }: { placeholder: string; submit: (id: number, text: string) => Promise<void>; children?: ComponentChildren; disabled?: boolean }) {
+function Composer({ placeholder, submit, children, disabled, action = "發佈" }: { placeholder: string; submit: (id: number, text: string) => Promise<void>; children?: ComponentChildren; disabled?: boolean; action?: string }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const send = async () => {
@@ -114,16 +148,49 @@ function Composer({ placeholder, submit, children, disabled }: { placeholder: st
     }
   };
   return (
-    <div class="stack" style={{ marginTop: "6px" }}>
-      {children}
+    <div class="sx-compose">
       <textarea rows={2} maxLength={SOCIAL.maxLength} placeholder={placeholder} aria-label={placeholder} value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
-      <div class="row between">
+      {children}
+      <div class="sx-compose-bar">
         <span class="small dim">
-          {text.length}／{SOCIAL.maxLength}・內容會交給 AI 審核
+          {text.length}／{SOCIAL.maxLength}・AI 審核
         </span>
-        <Btn small kind="primary" disabled={busy || disabled || !text.trim()} onClick={() => void send()}>
-          發佈
-        </Btn>
+        <button type="button" class="sx-send" disabled={busy || disabled || !text.trim()} onClick={() => void send()}>
+          {action}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** 官方帳號的發文框（時間軸頂端與帳號頁共用） */
+function NewPost({ data, done }: { data: SocialAccount; done: () => void }) {
+  const [type, setType] = useState<PostType>("talk");
+  const wait = Math.ceil((data.nextPostAt - Date.now()) / 60_000);
+  return (
+    <div class="sx-post sx-new">
+      <Avatar k={data.key} name={data.name} kind="mall" />
+      <div class="sx-main">
+        {wait > 0 ? (
+          <p class="small dim">官方帳號每 4 小時一則，還要等 {wait >= 60 ? `${Math.floor(wait / 60)} 小時 ${wait % 60} 分` : `${wait} 分鐘`}。</p>
+        ) : (
+          <Composer
+            placeholder="有什麼新鮮事？可以用 #話題"
+            submit={async (id, text) => {
+              await api.socialPost(id, { text, type });
+              done();
+            }}
+          >
+            <div class="sx-types">
+              {POST_TYPES.map((t) => (
+                <button key={t.id} type="button" class={type === t.id ? "active" : ""} aria-pressed={type === t.id} title={t.hint} onClick={() => setType(t.id)}>
+                  {t.name}
+                </button>
+              ))}
+            </div>
+            <p class="small dim">{POST_TYPES.find((t) => t.id === type)!.hint}</p>
+          </Composer>
+        )}
       </div>
     </div>
   );
@@ -134,12 +201,10 @@ function Thread({ id, act }: { id: number; act: Actions }) {
   if (!data) return <Empty>讀取中…</Empty>;
   const inner = { ...act, reload };
   return (
-    <div class="stack">
+    <div class="sx-feed">
       <Post p={data.post} act={inner} inThread />
       {data.replies.map((r) => (
-        <div key={r.id} style={{ marginLeft: "18px" }}>
-          <Post p={r} act={inner} inThread />
-        </div>
+        <Post key={r.id} p={r} act={inner} inThread />
       ))}
       {data.replies.length === 0 && <Empty>還沒有人回覆。</Empty>}
     </div>
@@ -160,17 +225,18 @@ function Profile({ k, act }: { k: string; act: Actions }) {
     }
   };
   return (
-    <div class="stack">
-      <Card
-        title={data.name}
-        right={
-          <Btn small kind={data.following ? undefined : "primary"} onClick={() => void follow()}>
+    <div class="sx-feed">
+      <header class="sx-profile">
+        <div class="sx-banner" />
+        <div class="sx-profile-row">
+          <Avatar k={k} name={data.name} kind={k.startsWith("m:") ? "mall" : k.startsWith("w:") ? "media" : k.startsWith("t:") ? "anon" : "resident"} big />
+          <button type="button" class={data.following ? "sx-follow on" : "sx-follow"} onClick={() => void follow()}>
             {data.following ? "取消追蹤" : "追蹤"}
-          </Btn>
-        }
-      >
-        <p class="small dim">@{data.handle}</p>
-      </Card>
+          </button>
+        </div>
+        <b class="sx-name">{data.name}</b>
+        <span class="dim small">@{data.handle}</span>
+      </header>
       {data.posts.map((p) => (
         <Post key={p.id} p={p} act={{ ...act, reload }} />
       ))}
@@ -201,7 +267,7 @@ function List({ posts, act, empty }: { posts: SocialPostView[] | undefined; act:
   if (!posts) return <Empty>讀取中…</Empty>;
   if (posts.length === 0) return <Empty>{empty}</Empty>;
   return (
-    <div class="stack">
+    <div class="sx-feed">
       {posts.map((p) => (
         <Post key={p.id} p={p} act={act} />
       ))}
@@ -218,22 +284,32 @@ const FEEDS = [
 export function Timeline() {
   const [feed, setFeed] = useState<string>("hot");
   const [data, reload] = useData((m) => api.socialFeed(m, feed), [feed]);
+  const [me, reloadMe] = useData<SocialAccount>((m) => api.socialAccount(m), []);
   return (
     <Stack>
       {(act) => (
-        <>
-          <nav class="zones" aria-label="時間軸來源">
+        <div>
+          <nav class="sx-tabs" aria-label="時間軸來源">
             {FEEDS.map((f) => (
-              <button key={f.id} type="button" class={`zone-tab ${feed === f.id ? "active" : ""}`} aria-pressed={feed === f.id} onClick={() => setFeed(f.id)}>
-                {f.label}
+              <button key={f.id} type="button" class={feed === f.id ? "active" : ""} aria-pressed={feed === f.id} onClick={() => setFeed(f.id)}>
+                <span>{f.label}</span>
               </button>
             ))}
-            <button type="button" class="zone-tab" onClick={reload}>
-              ⟳ 重新整理
+            <button type="button" class="sx-refresh" aria-label="重新整理" title="重新整理" onClick={reload}>
+              ⟳
             </button>
           </nav>
+          {me && (
+            <NewPost
+              data={me}
+              done={() => {
+                reload();
+                reloadMe();
+              }}
+            />
+          )}
           <List posts={data?.posts} act={act(reload)} empty={feed === "following" ? "追蹤一些帳號，他們的貼文會出現在這裡。" : "還沒有人講話。居民每隔幾小時會冒出來。"} />
-        </>
+        </div>
       )}
     </Stack>
   );
@@ -246,16 +322,16 @@ export function Topics() {
     <Stack>
       {(act) => (
         <>
-          <Card title="🔥 熱門話題">
+          <div class="sx-trends">
             {data && data.trends.length === 0 && <Empty>今天還沒有話題。</Empty>}
-            <div class="row" style={{ gap: "6px", flexWrap: "wrap" }}>
-              {data?.trends.map((t) => (
-                <Btn key={t.tag} small kind={tag === t.tag ? "primary" : undefined} onClick={() => setTag(tag === t.tag ? undefined : t.tag)}>
-                  #{t.tag}（{t.count}）
-                </Btn>
-              ))}
-            </div>
-          </Card>
+            {data?.trends.map((t, i) => (
+              <button key={t.tag} type="button" class={tag === t.tag ? "active" : ""} aria-pressed={tag === t.tag} onClick={() => setTag(tag === t.tag ? undefined : t.tag)}>
+                <span class="small dim">{i + 1}・町內熱門</span>
+                <b>#{t.tag}</b>
+                <span class="small dim">{t.count} 則貼文</span>
+              </button>
+            ))}
+          </div>
           {tag && <List posts={data?.posts} act={act(reload)} empty="沒有相關貼文。" />}
         </>
       )}
@@ -302,32 +378,28 @@ export function Notices() {
 
 export function Account({ extra }: { extra?: ComponentChildren }) {
   const [data, reload] = useData<SocialAccount>((m) => api.socialAccount(m), []);
-  const [type, setType] = useState<PostType>("talk");
-  const wait = data ? Math.ceil((data.nextPostAt - Date.now()) / 60_000) : 0;
   return (
     <Stack>
       {(act) => (
         <>
-          <Card title="📝 用官方帳號發文" right={data ? <span class="small dim">今天還能回覆 {data.repliesLeft} 則</span> : undefined}>
-            {wait > 0 && <p class="small dim">每 4 小時一則，還要等 {wait >= 60 ? `${Math.floor(wait / 60)} 小時 ${wait % 60} 分` : `${wait} 分鐘`}。</p>}
-            <Composer
-              placeholder="想跟大家說什麼？可以用 #話題"
-              disabled={wait > 0}
-              submit={async (id, text) => {
-                await api.socialPost(id, { text, type });
-                reload();
-              }}
-            >
-              <div class="seg">
-                {POST_TYPES.map((t) => (
-                  <button key={t.id} type="button" class={type === t.id ? "active" : ""} onClick={() => setType(t.id)}>
-                    <b>{t.name}</b>
-                  </button>
-                ))}
-              </div>
-              <p class="small dim">{POST_TYPES.find((t) => t.id === type)!.hint}</p>
-            </Composer>
-          </Card>
+          {data ? (
+            <div class="sx-feed">
+              <header class="sx-profile">
+                <div class="sx-banner" />
+                <div class="sx-profile-row">
+                  <Avatar k={data.key} name={data.name} kind="mall" big />
+                  <span class="small dim">今天還能回覆 {data.repliesLeft} 則</span>
+                </div>
+                <b class="sx-name">
+                  {data.name} <span class="sx-badge mall">✓</span>
+                </b>
+                <span class="dim small">@{data.handle}</span>
+              </header>
+              <NewPost data={data} done={reload} />
+            </div>
+          ) : (
+            <Empty>讀取中…</Empty>
+          )}
           <List posts={data?.posts} act={act(reload)} empty="還沒發過文。" />
           {extra}
         </>

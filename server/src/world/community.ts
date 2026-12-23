@@ -166,6 +166,8 @@ export class CommunityService {
     const key = mallKey(v.mallId);
     return {
       key,
+      name: this.entry(key)?.name ?? "我們的商場",
+      handle: `mall${v.mallId}`,
       nextPostAt: this.db.lastTopPost(key) + SOCIAL.postCooldownMs,
       repliesLeft: Math.max(0, SOCIAL.repliesPerDay - this.db.repliesByUser(v.userId, this.now() - DAY)),
       posts: this.views(this.db.visible(this.now(), v.userId, "author_key = ?", [key], 20), v),
@@ -368,7 +370,11 @@ export class CommunityService {
     const complaint = (COMPLAINT_TOPICS as readonly string[]).includes(topic);
     const kind = complaint ? "complaint" : topic === "daily" || topic === "weather" ? "chatter" : "praise";
     const about = topic === "daily" || topic === "weather" ? null : e.key;
-    return this.db.add({ ts: this.now(), visible_at: at, ...this.resident(), kind, topic, about_key: about, text: this.pick(TEMPLATES[topic]).replaceAll("{mall}", e.name), reviewed: 1, base_likes: Math.floor(this.rnd() * (complaint ? 25 : 40)), base_reposts: Math.floor(this.rnd() * 6) });
+    // 盡量不跟最近的貼文撞句
+    const used = new Set(this.db.visible(Number.MAX_SAFE_INTEGER, 0, "topic = ? AND ts > ?", [topic, this.now() - SOCIAL.batchMs], 30).map((r) => r.text));
+    const lines = TEMPLATES[topic].map((t) => t.replaceAll("{mall}", e.name));
+    const fresh = lines.filter((t) => !used.has(t));
+    return this.db.add({ ts: this.now(), visible_at: at, ...this.resident(), kind, topic, about_key: about, text: this.pick(fresh.length ? fresh : lines), reviewed: 1, base_likes: Math.floor(this.rnd() * (complaint ? 25 : 40)), base_reposts: Math.floor(this.rnd() * 6) });
   }
 
   /** 各商場當下值得講的事（AI 批次也用這份） */
