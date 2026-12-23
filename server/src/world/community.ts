@@ -180,9 +180,15 @@ export class CommunityService {
 
   /** 名稱＋熱門貼文：平面圖氣泡用 */
   bubbles(mallId: number): { text: string; bad: boolean }[] {
+    const name = this.entry(mallKey(mallId))?.name ?? "";
     return this.db
-      .visible(this.now(), 0, "about_key = ? AND reply_to IS NULL AND visible_at > ?", [mallKey(mallId), this.now() - DAY], 12)
-      .map((r) => ({ text: r.text, bad: r.kind === "complaint" || r.kind === "troll" || r.kind === "smear" }));
+      // 週刊的報導不是客人會講的話
+      .visible(this.now(), 0, "about_key = ? AND reply_to IS NULL AND kind != 'news' AND visible_at > ?", [mallKey(mallId), this.now() - DAY], 12)
+      .map((r) => {
+        // 在自家平面圖上不必再講店名
+        const short = r.text.replace(/^【爆料】/, "").replaceAll(`「${name}」`, "這裡").replaceAll(name || "\u0000", "這裡").replace(/^這裡[：:]/, "");
+        return { text: short, bad: r.kind === "complaint" || r.kind === "smear" || (r.kind === "troll" && r.text.includes("避")) };
+      });
   }
 
   // ───────── 寫 ─────────
