@@ -30,7 +30,7 @@ const VIRTUAL_POSTS: Record<PostType, string[]> = {
   promo: ["這週有新菜色跟小活動，歡迎下班繞過來看看！", "週末限定的優惠開跑了，數量不多喔。 #好康", "新進的貨剛上架，店員私心推薦中。"],
   notice: ["提醒大家：今天人比較多，結帳請稍候一下。", "洗手間清掃時間調整了，造成不便請見諒。", "最近早晚溫差大，來逛街記得多帶件外套。"],
   apology: ["前幾天讓大家久等了，我們已經調整人手。", "有客人反映服務不周，真的很抱歉，會改進。"],
-  talk: ["開店前的走廊很安靜，有點喜歡這個時間。 #日常", "員工今天的午餐又是咖哩，第三天了。", "大家下雨天都怎麼打發時間呢？"],
+  talk: ["人少的時段走廊很安靜，有點喜歡這個時候。 #日常", "員工今天的午餐又是咖哩，第三天了。", "大家下雨天都怎麼打發時間呢？"],
 };
 
 export class VirtualSocial {
@@ -57,11 +57,10 @@ export class VirtualSocial {
 
   /** 虛擬經營者也用官方帳號發文（跟玩家同一套冷卻與審核） */
   private chat(userId: number, mallId: number, rnd: () => number): void {
-    const types = Object.keys(VIRTUAL_POSTS) as PostType[];
-    const type = types[Math.floor(rnd() * types.length) % types.length]!;
-    const lines = VIRTUAL_POSTS[type];
+    const draft = this.svc.community.virtualDraft(mallId, VIRTUAL_POSTS);
+    if (!draft) return;
     try {
-      this.svc.community.post({ userId, mallId }, { type, text: lines[Math.floor(rnd() * lines.length) % lines.length]! });
+      this.svc.community.post({ userId, mallId }, draft);
     } catch {
       // 還在冷卻、被停權：略過
     }

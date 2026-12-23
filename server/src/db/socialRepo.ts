@@ -119,6 +119,41 @@ export class SocialRepo {
     return !!this.db.prepare("SELECT 1 FROM social_posts WHERE about_key = ? AND topic = ? AND visible_at > ?").get(aboutKey, topic, since);
   }
 
+  /** 某人寫的回覆／引用（已公開） */
+  playerRefs(since: number): PostRow[] {
+    return this.db.prepare("SELECT * FROM social_posts WHERE user_id IS NOT NULL AND status = 'ok' AND ts > ? AND (reply_to IS NOT NULL OR quote_of IS NOT NULL) ORDER BY id LIMIT 200").all(since) as unknown as PostRow[];
+  }
+
+  playerTops(since: number): PostRow[] {
+    return this.db.prepare("SELECT * FROM social_posts WHERE user_id IS NOT NULL AND status = 'ok' AND ts > ? AND reply_to IS NULL AND quote_of IS NULL ORDER BY id LIMIT 200").all(since) as unknown as PostRow[];
+  }
+
+  residentReplied(postId: number): boolean {
+    return !!this.db.prepare("SELECT 1 FROM social_posts WHERE reply_to = ? AND author_kind = 'resident'").get(postId);
+  }
+
+  countTopic(aboutKey: string, topic: string, since: number): number {
+    return Number((this.db.prepare("SELECT COUNT(*) AS n FROM social_posts WHERE about_key = ? AND topic = ? AND ts > ?").get(aboutKey, topic, since) as { n: number }).n);
+  }
+
+  hasTopic(topic: string): boolean {
+    return !!this.db.prepare("SELECT 1 FROM social_posts WHERE topic = ?").get(topic);
+  }
+
+  /** 最近一則宣傳主貼文的時間 */
+  lastPromo(authorKey: string): number {
+    return Number((this.db.prepare("SELECT COALESCE(MAX(ts), 0) AS t FROM social_posts WHERE author_key = ? AND kind = 'promo' AND status = 'ok'").get(authorKey) as { t: number }).t);
+  }
+
+  reactors(postId: number, except: number): number {
+    return Number((this.db.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM social_reactions WHERE post_id = ? AND user_id <> ?").get(postId, except) as { n: number }).n);
+  }
+
+  /** 抱怨處理掉了：不再能當把柄 */
+  resolveComplaints(aboutKey: string): void {
+    this.db.prepare("UPDATE social_posts SET topic = topic || ':done' WHERE about_key = ? AND kind = 'complaint' AND topic NOT LIKE '%:done'").run(aboutKey);
+  }
+
   setText(id: number, text: string): void {
     this.db.prepare("UPDATE social_posts SET text = ?, reviewed = 0 WHERE id = ?").run(text, id);
   }

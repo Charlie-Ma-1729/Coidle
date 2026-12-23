@@ -32,9 +32,16 @@ const socialTimer = setInterval(() => {
   const ask = content.ask.bind(content);
   void service.community
     .aiBatch(ask)
-    .then(() => service.community.review(ask))
     .catch((e) => console.error("[social]", e));
 }, 10 * 60_000);
+// 玩家的貼文要很快上線、很快有人接話：每分鐘審一次、回一次（沒有待辦就不叫 AI）
+const talkTimer = setInterval(() => {
+  const ask = content.ask.bind(content);
+  void service.community
+    .review(ask)
+    .then(() => service.community.converse(ask))
+    .catch((e) => console.error("[social]", e));
+}, 60_000);
 // 玩家自訂店名：離線批次請 AI 評分，結果寫回商場（好店名小幅加客流）；沒有金鑰、預算不夠就維持規則分
 const nameTimer = setInterval(
   () =>
@@ -67,6 +74,7 @@ const shutdown = async () => {
   clearInterval(marketTimer);
   clearInterval(aiTimer);
   clearInterval(socialTimer);
+  clearInterval(talkTimer);
   clearInterval(nameTimer);
   await app.close();
   process.exit(0);

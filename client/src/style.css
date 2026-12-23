@@ -396,3 +396,6 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .group-shell .st-win-wrap.st-full { bottom: calc(64px + env(safe-area-inset-bottom)); }
 /* 整頁畫面開著時收起「回集團」，免得蓋住標題 */
 body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display: none; }
+
+.sx-nested { padding-left: 34px; }
+.sx-more { display: block; width: 100%; padding: 10px; background: none; border: 0; border-bottom: 1px solid var(--line, #2a3152); color: var(--cyan, #5fd4ff); font: inherit; font-size: 13px; cursor: pointer; text-align: center; }

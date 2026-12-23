@@ -160,8 +160,9 @@ export function applyMail(s: MallState, mail: Mail): void {
     // 町聲：官方帳號發文／回覆客訴的小幅效果。效果只看類型，不看文字
     case "social_effect": {
       const def = POST_TYPES.find((x) => x.id === p.type);
-      const traffic = def?.traffic ?? 1;
-      const rep = def ? def.rep : p.type === "reply" ? REPLY_REWARD_REP : 0;
+      // 伺服器依時機算好的數值優先；舊信件只有類型
+      const traffic = typeof p.traffic === "number" ? num(p.traffic, 1, 1.05) : (def?.traffic ?? 1);
+      const rep = typeof p.rep === "number" ? Math.min(2, Math.max(-1, p.rep)) : def ? def.rep : p.type === "reply" ? REPLY_REWARD_REP : 0;
       const rng = createRng(hash32(s.seed ^ 0x2b31, s.tick));
       applyEffects(
         s,

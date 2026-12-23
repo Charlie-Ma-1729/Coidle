@@ -618,9 +618,12 @@ export class MallService {
         const st = this.peek(id);
         return st ? SMEAR_TOPICS.filter((t) => smearTrue(st, t.id)).map((t) => t.id) : [];
       },
-      effect: (id, type) => {
+      allies: (id) => (repo.alliancesOf(`m:${id}`, ["active"]) as { a_key: string; b_key: string }[]).map((r) => (r.a_key === `m:${id}` ? r.b_key : r.a_key)).filter((k) => k.startsWith("m:")).map((k) => Number(k.slice(2))),
+      sameOwner: (a, b) => this.related(a, b),
+      virtual: (id) => repo.isVirtualMall(id),
+      effect: (id, type, bonus) => {
         const t = now();
-        repo.addMail(id, "social_effect", { type }, t, t, repo.serverTick(t));
+        repo.addMail(id, "social_effect", { type, ...bonus }, t, t, repo.serverTick(t));
         this.sync(id);
       },
     });

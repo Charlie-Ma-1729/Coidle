@@ -16,11 +16,16 @@ async function setup() {
   return { a, clock, mallId, userId, get, post, v: { userId, mallId } };
 }
 
+/** 版面上出現一則對我們的抱怨 */
+function complainAt(t: Awaited<ReturnType<typeof setup>>, topic: "stockout") {
+  t.a.service.community.db.add({ ts: t.clock.t, author_key: "r:x:0", author_name: "路人", handle: "x", author_kind: "resident", kind: "complaint", topic, about_key: `m:${t.mallId}`, text: "缺貨了啦", reviewed: 1 });
+}
+
 describe("町聲", () => {
   it("官方帳號 4 小時發一則；AI 不能用時直接公開；效果走信件", async () => {
     const t = await setup();
     const rep = t.a.service.sync(t.mallId).localRep;
-    expect((await t.post("posts", { text: "不好意思讓大家久等了 #道歉", type: "apology" })).statusCode).toBe(200);
+    expect((await t.post("posts", { text: "今天也在顧店 #日常", type: "talk" })).statusCode).toBe(200);
     expect((await t.post("posts", { text: "再發一則", type: "talk" })).json().error).toContain("每 4 小時");
     expect((await t.get("feed")).json().posts[0]).toMatchObject({ mine: true, author: { name: "町角商場" } });
     expect(t.a.service.community.feed({ userId: 999, mallId: t.mallId }, "hot")).toHaveLength(1);
@@ -247,5 +252,49 @@ describe("町聲", () => {
     const t = await setup();
     const c = t.a.service.community as unknown as { validateText: (x: string) => string };
     expect(c.validateText("いらっしゃいませ！本日もよろしくお願いします")).toContain("いらっしゃいませ");
+  });
+
+  it("官方貼文一定有居民留言；回覆居民會被接話，聊起來帶一點客", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const spy: { type: string; bonus?: { traffic?: number; rep?: number } }[] = [];
+    const host = (c as unknown as { host: { effect: (id: number, type: string, bonus?: { traffic?: number }) => void; issuesOf: () => string[] } }).host;
+    host.effect = (_id, type, bonus) => void spy.push({ type, ...(bonus ? { bonus } : {}) });
+    host.issuesOf = () => [];
+    await c.converse(null); // 先完成上線補登
+    const post = c.post(t.v, { text: "週末有活動", type: "promo" });
+    await c.review(async () => ({ bad: [] }));
+    t.clock.t += 3_600_000;
+    const comments = c.thread(t.v, post).replies;
+    expect(comments.length).toBeGreaterThan(0);
+    expect(spy[0]!.bonus!.traffic).toBeGreaterThanOrEqual(1.02);
+
+    const mine = c.post(t.v, { text: "歡迎來逛", replyTo: comments[0]!.id });
+    await c.review(async () => ({ bad: [] }));
+    expect(await c.converse(null)).toBe(1);
+    expect(await c.converse(null)).toBe(0); // 同一則只接一次
+    t.clock.t += 600_000;
+    expect(c.thread(t.v, post).replies.some((r) => r.replyTo === mine && r.author.kind === "resident")).toBe(true);
+    expect(spy.filter((x) => x.type === "boost")).toHaveLength(1);
+  });
+
+  it("缺貨還宣傳會掉口碑；被抱怨、改善後道歉才加分", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const got: { traffic?: number; rep?: number }[] = [];
+    let issues = ["stockout"];
+    const host = (c as unknown as { host: { effect: (id: number, type: string, bonus: { traffic?: number; rep?: number }) => void; issuesOf: () => string[] } }).host;
+    host.effect = (_id, _type, bonus) => void got.push(bonus);
+    host.issuesOf = () => issues;
+    c.post(t.v, { text: "快來", type: "promo" });
+    await c.review(async () => ({ bad: [] }));
+    expect(got[0]).toEqual({ traffic: 1, rep: -0.5 });
+    complainAt(t, "stockout");
+    issues = [];
+    t.clock.t += SOCIAL.postCooldownMs;
+    c.post(t.v, { text: "不好意思，已經補貨了", type: "apology" });
+    await c.review(async () => ({ bad: [] }));
+    expect(got.at(-1)).toEqual({ traffic: 1, rep: 1.5 });
+    expect(c.evidence(`m:${t.mallId}`)).toEqual([]);
   });
 });

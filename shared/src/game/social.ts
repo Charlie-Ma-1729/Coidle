@@ -16,13 +16,23 @@ export const SOCIAL = {
   keepDays: 14,
   /** 抱怨貼文多久內可以當成做文章的把柄來源 */
   evidenceMs: 24 * 3_600_000,
+  /** 和居民聊起來帶的客：每次客流加多少、每座商場每 24 小時幾次 */
+  chatTraffic: 1.005,
+  chatBoostsPerDay: 4,
+  /** 同一座商場每 24 小時最多幾則貼文會得到居民接話 */
+  answersPerDay: 12,
+  /** 別家幫忙推（引用、回覆）、同盟同天都發宣傳：雙方各加這麼多，同一對每天一次 */
+  pairTraffic: 1.005,
+  /** 貼文得到幾位不同玩家按讚或轉發算熱門，以及熱門的加成 */
+  hotUsers: 2,
+  hotTraffic: 1.01,
 } as const;
 
 export type PostType = "promo" | "notice" | "apology" | "talk";
 export const POST_TYPES: readonly { id: PostType; name: string; hint: string; traffic: number; rep: number }[] = [
-  { id: "promo", name: "宣傳", hint: "1 遊戲日內客流 +2%", traffic: 1.02, rep: 0 },
-  { id: "notice", name: "公告", hint: "1 遊戲日內客流 +1%、口碑微升", traffic: 1.01, rep: 0.3 },
-  { id: "apology", name: "道歉", hint: "口碑 +1", traffic: 1, rep: 1 },
+  { id: "promo", name: "宣傳", hint: "店裡沒狀況時客流 +2%（假日再 +1%）；缺貨、髒亂還宣傳會掉口碑", traffic: 1.02, rep: 0 },
+  { id: "notice", name: "公告", hint: "口碑微升；下雨或假日前發，客流再 +1%", traffic: 1.01, rep: 0.3 },
+  { id: "apology", name: "道歉", hint: "最近被抱怨且已改善：口碑 +1.5；沒事道歉沒效果", traffic: 1, rep: 1 },
   { id: "talk", name: "閒聊", hint: "口碑 +0.5", traffic: 1, rep: 0.5 },
 ];
 export const REPLY_REWARD_REP = 0.5;

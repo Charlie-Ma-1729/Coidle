@@ -232,7 +232,9 @@ function Thread({ id, act }: { id: number; act: Actions }) {
     <div class="sx-feed">
       <Post p={data.post} act={inner} inThread />
       {data.replies.map((r) => (
-        <Post key={r.id} p={r} act={inner} inThread />
+        <div key={r.id} class={r.replyTo === id ? undefined : "sx-nested"}>
+          <Post p={r} act={inner} inThread />
+        </div>
       ))}
       {data.replies.length === 0 && <Empty>還沒有人回覆。</Empty>}
     </div>
@@ -314,10 +316,37 @@ function List({ posts, act, empty }: { posts: SocialPostView[] | undefined; act:
   if (posts.length === 0) return <Empty>{empty}</Empty>;
   return (
     <div class="sx-feed">
-      {posts.map((p) => (
-        <Post key={p.id} p={p} act={act} />
+      {groupQuotes(posts).map((g) => (
+        <Burst key={g[0]!.id} posts={g} act={act} />
       ))}
     </div>
+  );
+}
+
+/** 同一個帳號接連的引用收成一組，版面才不會被同一個人洗掉 */
+export function groupQuotes(posts: SocialPostView[]): SocialPostView[][] {
+  const out: SocialPostView[][] = [];
+  for (const p of posts) {
+    const last = out[out.length - 1];
+    if (last && p.quote && last[0]!.quote && last[0]!.author.key === p.author.key) last.push(p);
+    else out.push([p]);
+  }
+  return out;
+}
+
+function Burst({ posts, act }: { posts: SocialPostView[]; act: Actions }) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      {(all ? posts : posts.slice(0, 1)).map((p) => (
+        <Post key={p.id} p={p} act={act} />
+      ))}
+      {!all && posts.length > 1 && (
+        <button type="button" class="sx-more" onClick={() => setAll(true)}>
+          {posts[0]!.author.name}還有 {posts.length - 1} 則引用
+        </button>
+      )}
+    </>
   );
 }
 
