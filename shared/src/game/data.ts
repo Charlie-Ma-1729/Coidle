@@ -916,3 +916,7 @@ export function registerEvents(defs: EventDef[]): void {
     EVENT_BY_ID[d.id] = d;
   }
 }
+
+/** 商場改名：費用隨等級、改完要等一段真實時間（管理室改名不受限） */
+export const MALL_RENAME = { costPerLevel: 1_000_000, cooldownMs: 7 * 86_400_000 };
+export const mallRenameCost = (level: number): number => MALL_RENAME.costPerLevel * Math.max(1, level);

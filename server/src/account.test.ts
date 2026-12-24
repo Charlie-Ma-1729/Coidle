@@ -1,3 +1,4 @@
+import { MALL_RENAME, mallRenameCost, WORLD_EPOCH_MS } from "@coidle/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildApp } from "./app";
 import { overseerLogin } from "./testutil";
@@ -170,5 +171,25 @@ describe("admin: overview, password reset and deletion", () => {
 
     expect((await a.app.inject({ method: "POST", url: `/api/admin/malls/${t.id}/delete`, headers: H })).statusCode).toBe(200);
     expect(a.repo.mallById(t.id)).toBeUndefined();
+  });
+});
+
+describe("商場改名的費用與冷卻", () => {
+  it("收費、冷卻中擋下、過了冷卻可再改；同名不收費", async () => {
+    let t = WORLD_EPOCH_MS + 86_400_000;
+    const a = buildApp({ config: { dbPath: ":memory:" }, now: () => t });
+    const res = await a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "renamer", password: "password123" } });
+    const uid = (await a.app.inject({ method: "GET", url: "/api/me", headers: { cookie: `coidle_sid=${res.cookies[0]!.value}` } })).json().user.id as number;
+    const id = a.service.createMall(uid, "舊名").mallId;
+    const before = a.service.sync(id).funds;
+    a.service.renameMall(id, uid, "舊名");
+    expect(a.service.sync(id).funds).toBe(before);
+    a.service.renameMall(id, uid, "新名");
+    expect(before - a.service.sync(id).funds).toBeGreaterThanOrEqual(mallRenameCost(1));
+    expect(() => a.service.renameMall(id, uid, "再改")).toThrow("剛改過名");
+    t += MALL_RENAME.cooldownMs + 1000;
+    a.service.renameMall(id, uid, "再改");
+    expect(a.repo.mallById(id)!.name).toBe("再改");
+    await a.app.close();
   });
 });

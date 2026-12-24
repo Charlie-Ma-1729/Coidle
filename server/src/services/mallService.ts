@@ -1,6 +1,6 @@
 import { specialBase, specialMoney, specialWallet } from "../sim/special";
 import { randomInt } from "node:crypto";
-import { timeInfo,
+import { MALL_RENAME, mallRenameCost, timeInfo,
   CATEGORY_BY_ID,
   CORPORATE_STAKE_CAP_PCT,
   CORPORATE_TOTAL_CAP_PCT,
@@ -1823,6 +1823,13 @@ export class MallService {
 
   renameMall(mallId: number, ownerId: number, name: string): void {
     this.assertAuthority(mallId, ownerId, "改商場名稱");
+    if (this.repo.mallById(mallId)?.name === name) return;
+    const key = `mall_renamed:${mallId}`;
+    const wait = Number(this.repo.getMeta(key) ?? 0) + MALL_RENAME.cooldownMs - this.now();
+    if (wait > 0) throw new ServiceError(400, `剛改過名，還要等 ${wait > 86_400_000 ? `${Math.ceil(wait / 86_400_000)} 天` : `${Math.ceil(wait / 3_600_000)} 小時`}`);
+    const cost = mallRenameCost(this.sync(mallId).level);
+    if (!this.spend(mallId, cost)) throw new ServiceError(400, `改名要 ¥${cost.toLocaleString("en-US")}，商場資金不足`);
+    this.repo.setMeta(key, String(this.now()));
     this.repo.renameMall(mallId, name);
     this.refreshDirectory(mallId, this.load(mallId), this.now(), true);
     this.announceMembers(mallId);

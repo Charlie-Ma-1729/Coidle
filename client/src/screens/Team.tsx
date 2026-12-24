@@ -1,11 +1,12 @@
-import { CONTROLLER_TITLE, ROLES, REAL_HOURS_PER_GAME_DAY, authorityMember, type RoleId } from "@coidle/shared";
+import { CONTROLLER_TITLE, ROLES, REAL_HOURS_PER_GAME_DAY, authorityMember, MALL_RENAME, mallRenameCost, type RoleId } from "@coidle/shared";
 import { api } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { AccountCard } from "../components/AccountCard";
 import { EquityCard } from "../components/EquityCard";
 import { Delegation } from "../components/Delegation";
 import { ShareholderMeeting } from "../components/ShareholderMeeting";
-import { activity, errMsg, leaveMall, logout, mallId, mallInfo, refreshMallInfo, refreshMe, toast, user } from "../store";
+import { activity, errMsg, leaveMall, logout, mallId, mallInfo, refreshMallInfo, refreshMe, state, toast, user } from "../store";
+import { money } from "../format";
 import { ask, askText, confirmThen } from "../components/ConfirmHost";
 
 const roleName = (id: string) => ROLES.find((r) => r.id === id)?.name ?? id;
@@ -64,7 +65,8 @@ export function Team({ part = "all" }: { part?: "all" | "team" | "controls" }) {
     }
   };
   const rename = async () => {
-    const name = (await askText("新的商場名稱", info.name))?.trim();
+    const cost = money(mallRenameCost(state.value?.level ?? 1));
+    const name = (await askText(`新的商場名稱（改名費 ${cost}，改完 ${MALL_RENAME.cooldownMs / 86_400_000} 天內不能再改）`, info.name))?.trim();
     if (!name || name === info.name) return;
     try {
       const r = await api.renameMall(id, name);
