@@ -200,6 +200,13 @@ export class SocialRepo {
     return (this.db.prepare("SELECT p.id FROM social_posts p WHERE p.status = 'ok' AND p.author_kind IN ('resident', 'media') AND EXISTS (SELECT 1 FROM social_posts e WHERE e.text = p.text AND e.status = 'ok' AND e.id < p.id) AND NOT EXISTS (SELECT 1 FROM social_posts c WHERE c.reply_to = p.id OR c.quote_of = p.id)").all() as { id: number }[]).map((r) => r.id);
   }
 
+  /** 不是管理室下架的隱藏貼文（AI 補審誤藏的） */
+  wronglyHidden(since: number): (PostRow & { parent_player: number })[] {
+    return this.db
+      .prepare("SELECT c.*, (p.user_id IS NOT NULL) AS parent_player FROM social_posts c LEFT JOIN social_posts p ON p.id = c.reply_to WHERE c.status = 'hidden' AND c.ts > ? AND 'post#' || c.id NOT IN (SELECT target FROM audit_log WHERE action = 'social.hide')")
+      .all(since) as unknown as (PostRow & { parent_player: number })[];
+  }
+
   unreviewed(limit = 60): PostRow[] {
     return this.db.prepare("SELECT * FROM social_posts WHERE reviewed = 0 ORDER BY id LIMIT ?").all(limit) as unknown as PostRow[];
   }

@@ -563,3 +563,25 @@ describe("町聲：吵架對象", () => {
     expect(await c.feuds(async () => ({ posts: [{ id: c2, feud: true, target: "艾諾森前奧" }], situation: "艾諾森內部起爭執" }))).toBe(1);
   });
 });
+
+describe("町聲：誤下架", () => {
+  it("公開很久的舊文不因補審消失；被誤藏的放回來，管理室下架的維持", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const add = (text: string, status = "ok") => {
+      const id = c.db.add({ ts: t.clock.t, author_key: "m:1", author_name: "町角商場", handle: "mall1", author_kind: "mall", kind: "talk", user_id: t.userId, text, reviewed: 0 });
+      c.db.setStatus(id, status as "ok", 0);
+      return id;
+    };
+    const old = add("陰謀啦");
+    t.clock.t += 2 * 3_600_000;
+    await c.review(async () => ({ bad: [old] }));
+    expect(c.db.get(old)!.status).toBe("ok");
+    const wrong = add("倉庫放不下了！大促銷！", "hidden");
+    const banned = add("管理室下架的", "hidden");
+    (c as unknown as { repo: { db: { prepare: (q: string) => { run: (...a: unknown[]) => void } } } }).repo.db.prepare("INSERT INTO audit_log (ts, actor_name, action, target) VALUES (?, 'o', 'social.hide', ?)").run(t.clock.t, `post#${banned}`);
+    await c.feuds(async () => null);
+    expect(c.db.get(wrong)!.status).toBe("ok");
+    expect(c.db.get(banned)!.status).toBe("hidden");
+  });
+});
