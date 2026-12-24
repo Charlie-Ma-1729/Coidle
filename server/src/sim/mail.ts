@@ -1,7 +1,7 @@
-import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_HIT, TROLL_EXPOSED_REP, POST_TYPES, REPLY_REWARD_REP } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_HIT, TROLL_EXPOSED_REP, POST_TYPES, REPLY_REWARD_REP, PERSONA_IDS, REVIEW_DEADLINE_TICKS } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
-import { addLog } from "./state";
+import { addLog, nextId } from "./state";
 import { applyCmPay } from "./commission";
 import { applyChainSettle } from "./chainStore";
 import { credit } from "./wallet";
@@ -161,17 +161,23 @@ export function applyMail(s: MallState, mail: Mail): void {
     case "social_effect": {
       const def = POST_TYPES.find((x) => x.id === p.type);
       // 伺服器依時機算好的數值優先；舊信件只有類型
-      const traffic = typeof p.traffic === "number" ? num(p.traffic, 1, 1.05) : (def?.traffic ?? 1);
+      // 只有吵架的風向可以讓客人變少
+      const traffic = typeof p.traffic === "number" ? num(p.traffic, p.type === "feud" ? 0.95 : 1, 1.05) : (def?.traffic ?? 1);
+      const days = p.type === "feud" ? num(p.days, 1, 3) : 1;
+      if (typeof p.mood === "number") s.buzz = { stars: Math.min(1, Math.max(-1, p.mood)), until: s.tick + TICKS_PER_DAY * days };
       const rep = typeof p.rep === "number" ? Math.min(2, Math.max(-1, p.rep)) : def ? def.rep : p.type === "reply" ? REPLY_REWARD_REP : 0;
       const rng = createRng(hash32(s.seed ^ 0x2b31, s.tick));
       applyEffects(
         s,
         [
-          ...(traffic !== 1 ? [{ t: "traffic" as const, persona: "all" as const, mult: traffic, ticks: TICKS_PER_DAY }] : []),
+          ...(traffic !== 1 ? [{ t: "traffic" as const, persona: "all" as const, mult: traffic, ticks: TICKS_PER_DAY * days }] : []),
           ...(rep ? [{ t: "index" as const, which: "localRep" as const, amount: rep }] : []),
         ],
         rng,
       );
+      if (typeof p.note === "string") notice(s, str(p.note, 90));
+      // 網路評價上的質疑：和一般評價一樣可以回應
+      if (typeof p.review === "string") s.inbox.push({ uid: nextId(s, "in"), kind: "review", createdTick: s.tick, deadlineTick: s.tick + REVIEW_DEADLINE_TICKS, shopId: null, persona: PERSONA_IDS[rng.int(0, PERSONA_IDS.length - 1)]!, text: str(p.review, 80), stars: Math.min(3, Math.max(2, num(p.stars, 2, 3))) });
       break;
     }
     case "tax_tip": {

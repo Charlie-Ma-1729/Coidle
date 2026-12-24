@@ -26,6 +26,14 @@ export const SOCIAL = {
   /** 貼文得到幾位不同玩家按讚或轉發算熱門，以及熱門的加成 */
   hotUsers: 2,
   hotTraffic: 1.01,
+  /** 吵架：話題帶來的人潮，和街坊站哪邊造成的口碑增減（一座商場每天最多一次） */
+  /** 風向持續天數；有利／不利／兩邊都不討好時的客流倍率與每日評價星等增減 */
+  feudDays: 2,
+  feudTraffic: { won: 1.03, lost: 0.97, both: 1.01 },
+  feudStars: { won: 0.5, lost: -0.8, both: -0.3 },
+  feudRepWin: 0.5,
+  feudRepLose: -0.8,
+  feudRepBoth: -0.4,
 } as const;
 
 export type PostType = "promo" | "notice" | "apology" | "talk";

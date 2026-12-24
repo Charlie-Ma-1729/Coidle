@@ -1116,6 +1116,8 @@ export interface Facility {
 }
 
 export interface MallState {
+  /** 町聲風向：吵架之後一陣子，街坊給評價時會偏高或偏低（星等增減） */
+  buzz?: { stars: number; until: number };
   version: 13;
   clock: MallClock;
   seed: number;

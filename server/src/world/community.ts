@@ -62,7 +62,7 @@ export interface CommunityHost {
   /** 這座商場現在缺貨的是哪類東西（給 AI 寫抱怨用） */
   lacking?(mallId: number): string[];
   /** bonus＝依時機算好的數值；沒給就照類型 */
-  effect(mallId: number, type: string, bonus?: { traffic?: number; rep?: number }): void;
+  effect(mallId: number, type: string, bonus?: { traffic?: number; rep?: number; note?: string; review?: string; stars?: number; mood?: number; days?: number }): void;
   /** 有生效中聯名的商場 */
   allies(mallId: number): number[];
   /** 兩座商場是不是同一個人的 */
@@ -166,10 +166,14 @@ const REFEREE = `你是一個經營遊戲虛構社群的編輯，負責看懂町
 是的話：
 - "target"：被針對的那一方商場名（從名單照抄）。
 - "news"：週刊記者的一句短報導，符合目前情勢，只寫對話裡看得到的事，不加原因、數字或結論，不選邊。
-- "comments"：2 到 3 則街坊居民的圍觀留言，各有立場與口氣，針對實際吵的內容。
+- "comments"：2 到 3 則街坊居民的圍觀留言，立場要不同（挺發文方、挺對方、看熱鬧或勸架），口氣各異，針對實際吵的內容。
+- "favor"：依貼文內容判斷街坊比較站哪邊："發文"、"對方" 或 "都不"。
+- "doubted"：被質疑得比較厲害的那家商場名（從名單照抄；沒有就空字串）。
+- "doubts"：2 到 3 則居民之後自己發的貼文，跟著這波風向表態或行動，立場要不同：有人半信半疑地質疑（不可把指控當事實講）、有人力挺照樣去逛、有人說先觀望。
+- "review"：一句客人留在那家商場網路評價上的質疑，口吻是去過店裡的人。
 另外在 "situation" 用 200 字以內更新目前情勢（誰跟誰、為了什麼、哪些是同一邊、現在到哪一步）。
 繁體中文（台灣用語）；news 與 comments 每則 60 字以內；不提真實人名、品牌、企業或地名；不寫辱罵、歧視、暴力。
-只輸出 JSON：{"situation":"…","posts":[{"id":編號,"feud":true,"target":"商場名","news":"…","comments":["…"]}]}。`;
+只輸出 JSON：{"situation":"…","posts":[{"id":編號,"feud":true,"target":"商場名","news":"…","comments":["…"],"favor":"都不","doubted":"商場名","doubts":["…"],"review":"…"}]}。`;
 const HASHTAG = /#[^\s#，。！？、]{1,20}/g;
 /** 遊戲 1 小時＝真實 10 分鐘 */
 const GAME_HOUR_MS = 3_600_000 / TIME_SCALE;
@@ -540,6 +544,44 @@ export class CommunityService {
     for (const id of this.db.repeats()) this.db.setStatus(id, "hidden");
   }
 
+  /** 吵起來會影響生意：話題帶人潮、街坊站哪邊影響口碑，被質疑的一方有人發問、留評價 */
+  private feudEffects(authorKey: string, authorName: string, foe: DirectoryEntry, ai: { favor?: unknown; doubted?: unknown; doubts?: unknown; review?: unknown }, clean: (s: unknown) => string | null, now: number): void {
+    const mallOf = (key: string) => {
+      const real = this.host.resolve(key);
+      return real.startsWith("m:") ? Number(real.slice(2)) : null;
+    };
+    const sides = [
+      { key: authorKey, id: mallOf(authorKey), other: foe.name, won: ai.favor === "發文", lost: ai.favor === "對方" },
+      { key: foe.key, id: mallOf(foe.key), other: authorName, won: ai.favor === "對方", lost: ai.favor === "發文" },
+    ];
+    // 自己的兩座商場互吵不算數（不能拿來刷人潮）
+    if (sides[0]!.id !== null && sides[1]!.id !== null && this.host.sameOwner(sides[0]!.id, sides[1]!.id)) return;
+    for (const s of sides) {
+      if (s.id === null || !this.once(`social_feudfx:${s.id}`)) continue;
+      const rep = s.won ? SOCIAL.feudRepWin : s.lost ? SOCIAL.feudRepLose : SOCIAL.feudRepBoth;
+      const side = s.won ? "won" : s.lost ? "lost" : "both";
+      this.host.effect(s.id, "feud", { traffic: SOCIAL.feudTraffic[side], mood: SOCIAL.feudStars[side], days: SOCIAL.feudDays, rep, note: `📣 和「${s.other}」在町聲上吵起來：話題帶來一些人潮，${s.won ? "街坊多半站在我們這邊。" : s.lost ? "街坊多半不以為然，口碑下滑。" : "街坊看了直搖頭，口碑略降。"}` });
+    }
+    const doubted = sides.find((s) => (s.key === foe.key ? foe.name : authorName) === ai.doubted);
+    if (!doubted) return;
+    const taken = new Set<string>();
+    for (const [i, x] of (Array.isArray(ai.doubts) ? ai.doubts : []).slice(0, 3).entries()) {
+      const text = clean(x);
+      const e = this.entry(doubted.key);
+      if (!text || !e) continue;
+      let at = now + Math.floor((8 + this.rnd() * 20 + i * 25) * 60_000);
+      let who = this.resident(e, at, taken);
+      // 半夜大家在睡，往後找有人醒著的時間
+      for (let k = 0; !who && k < 6; k++) who = this.resident(e, (at += 2 * GAME_HOUR_MS), taken);
+      if (!who) break;
+      taken.add(who.key);
+      // 掛在被質疑的商場上：時間軸看得到，店裡的客人頭上也會冒出來
+      this.db.add({ ts: now, visible_at: at, ...CommunityService.author(who), kind: "chatter", topic: "doubt", about_key: doubted.key, text, reviewed: 0, base_likes: Math.floor(this.rnd() * 25) });
+    }
+    const review = clean(ai.review);
+    if (review && doubted.id !== null && this.once(`social_doubtreview:${doubted.id}`)) this.host.effect(doubted.id, "doubt", { traffic: 1, rep: 0, review, stars: doubted.won ? 3 : 2 });
+  }
+
   async feuds(ask: AskFn | null): Promise<number> {
     if (this.refereeing) return 0;
     this.refereeing = true;
@@ -572,7 +614,7 @@ export class CommunityService {
         }),
         要判斷: todo.map((t) => t.r.id),
       };
-      const out = (await ask("social_feud", [{ role: "system", content: REFEREE }, { role: "user", content: JSON.stringify(input) }], 3000)) as { situation?: unknown; posts?: { id?: unknown; feud?: unknown; target?: unknown; news?: unknown; comments?: unknown }[] } | null;
+      const out = (await ask("social_feud", [{ role: "system", content: REFEREE }, { role: "user", content: JSON.stringify(input) }], 3000)) as { situation?: unknown; posts?: { id?: unknown; feud?: unknown; target?: unknown; news?: unknown; comments?: unknown; favor?: unknown; doubted?: unknown; doubts?: unknown; review?: unknown }[] } | null;
       if (!out || !Array.isArray(out.posts)) return 0;
       if (typeof out.situation === "string" && !realNameHit(out.situation)) this.repo.setMeta("social_situation", out.situation.slice(0, 400));
       const clean = (s: unknown): string | null => (typeof s === "string" && !checkText(s.trim(), { min: 2, max: SOCIAL.maxLength, allowKana: true }) && !realNameHit(s) ? s.trim() : null);
@@ -590,6 +632,7 @@ export class CommunityService {
         if (!fresh && count! >= FEUD_ROUNDS) continue;
         this.repo.setMeta(`social_feud:${pair}`, `${fresh ? now : from}:${fresh ? 1 : count! + 1}`);
         n++;
+        this.feudEffects(t.r.author_key, t.r.author_name, foe, ai, clean, now);
         const written = (Array.isArray(ai?.comments) ? ai.comments : []).map(clean).filter((x): x is string => !!x).slice(0, 3);
         const pool = this.unheard(FEUD_COMMENT).sort(() => this.rnd() - 0.5).slice(0, 2);
         const taken = new Set<string>();

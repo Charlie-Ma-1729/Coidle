@@ -180,7 +180,8 @@ export function generateDailyReviews(s: MallState): void {
     const persona = PERSONA_IDS[pi];
     if (!persona) break;
     const avg = d.satSum[persona] / d.satN[persona];
-    const stars = clamp(Math.round(avg * 6 + rng.gauss() * 0.8), 1, 5);
+    const mood = s.buzz && s.tick < s.buzz.until ? s.buzz.stars : 0;
+    const stars = clamp(Math.round(avg * 6 + rng.gauss() * 0.8 + mood), 1, 5);
     const bucket = stars >= 4 ? "high" : stars === 3 ? "mid" : "low";
     const shopW = s.shops.map((sh) => (bucket === "low" ? sh.day.stockouts + sh.day.lost + 1 : sh.day.revenue + 1));
     const shop = s.shops[rng.weighted(shopW)];

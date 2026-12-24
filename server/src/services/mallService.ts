@@ -623,6 +623,7 @@ export class MallService {
       sameOwner: (a, b) => this.related(a, b),
       virtual: (id) => repo.isVirtualMall(id),
       effect: (id, type, bonus) => {
+        if (!repo.mallById(id)) return; // 已經收掉的商場
         const t = now();
         repo.addMail(id, "social_effect", { type, ...bonus }, t, t, repo.serverTick(t));
         this.sync(id);

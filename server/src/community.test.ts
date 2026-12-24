@@ -585,3 +585,26 @@ describe("町聲：誤下架", () => {
     expect(c.db.get(banned)!.status).toBe("hidden");
   });
 });
+
+describe("町聲：吵架的影響", () => {
+  it("雙方人潮與口碑受影響；被質疑的一方有人發問、多一則評價；一天一次", async () => {
+    const t = await setup();
+    const res = await t.a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "dave", password: "password123" } });
+    const userId = (await t.a.app.inject({ method: "GET", url: "/api/me", headers: { cookie: `coidle_sid=${res.cookies[0]!.value}` } })).json().user.id as number;
+    const b = { userId, mallId: t.a.service.createMall(userId, "河岸商場").mallId };
+    const c = t.a.service.community;
+    const sent: { id: number; type: string; bonus: { rep?: number; review?: string } }[] = [];
+    (c as unknown as { host: { effect: (id: number, type: string, bonus: object) => void } }).host.effect = (id, type, bonus) => void sent.push({ id, type, bonus });
+    const post = c.post(b, { text: "町角商場根本在騙人", type: "talk" });
+    await c.review(async () => ({ bad: [] }));
+    sent.length = 0;
+    t.clock.t += 60_000;
+    const ai = async () => ({ posts: [{ id: post, feud: true, target: "町角商場", favor: "對方", doubted: "河岸商場", doubts: ["那件事是真的嗎？"], review: "看了町聲有點不放心。" }] });
+    await c.feuds(ai);
+    const feud = sent.filter((x) => x.type === "feud");
+    expect(feud.map((x) => [x.id, x.bonus.rep, (x.bonus as { mood?: number }).mood])).toEqual([[b.mallId, -0.8, -0.8], [t.mallId, 0.5, 0.5]]);
+    expect(sent.find((x) => x.type === "doubt")).toMatchObject({ id: b.mallId, bonus: { review: "看了町聲有點不放心。" } });
+    t.clock.t += 3 * 3_600_000;
+    expect(c.db.visible(t.clock.t, 0, "topic = 'doubt'", [], 5).map((p) => p.about_key)).toEqual([`m:${b.mallId}`]);
+  });
+});
