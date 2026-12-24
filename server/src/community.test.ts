@@ -22,11 +22,11 @@ function complainAt(t: Awaited<ReturnType<typeof setup>>, topic: "stockout") {
 }
 
 describe("町聲", () => {
-  it("官方帳號 4 小時發一則；AI 不能用時直接公開；效果走信件", async () => {
+  it("官方帳號 2 小時發一則；AI 不能用時直接公開；效果走信件", async () => {
     const t = await setup();
     const rep = t.a.service.sync(t.mallId).localRep;
     expect((await t.post("posts", { text: "今天也在顧店 #日常", type: "talk" })).statusCode).toBe(200);
-    expect((await t.post("posts", { text: "再發一則", type: "talk" })).json().error).toContain("每 4 小時");
+    expect((await t.post("posts", { text: "再發一則", type: "talk" })).json().error).toContain("每 2 小時");
     expect((await t.get("feed")).json().posts[0]).toMatchObject({ mine: true, author: { name: "町角商場" } });
     expect(t.a.service.community.feed({ userId: 999, mallId: t.mallId }, "hot")).toHaveLength(1);
     t.clock.t += 60_000;

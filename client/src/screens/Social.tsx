@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { DISCLOSE_COST, POST_TYPES, SOCIAL, TROLL_MIN_LEVEL, UNDERCURRENT, type PostType, type SocialPostView } from "@coidle/shared";
+import { DISCLOSE_COST, POST_TYPES, SOCIAL, TIME_SCALE, TROLL_MIN_LEVEL, UNDERCURRENT, type PostType, type SocialPostView } from "@coidle/shared";
 import { api, type SocialAccount, type SocialProfile } from "../api";
 import { actingAs, actingKey, Banner, FaceEditor, faceImage, loadFaces } from "./socialFaces";
 import { Btn, Card, Chip, Empty } from "../components/ui";
@@ -14,8 +14,9 @@ import { mallId, state, toast } from "../store";
 const followPatch = signal<Record<string, boolean>>({});
 
 const fail = (e: unknown) => toast(e instanceof Error ? e.message : "失敗了", "error");
+/** 貼文多久以前：用遊戲時間算（町聲講的時段本來就是遊戲時間） */
 const ago = (ts: number) => {
-  const m = Math.max(0, Math.round((Date.now() - ts) / 60_000));
+  const m = Math.max(0, Math.round(((Date.now() - ts) * TIME_SCALE) / 60_000));
   return m < 1 ? "剛剛" : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.floor(m / 60)} 小時前` : `${Math.floor(m / 1440)} 天前`;
 };
 const HUES = [340, 200, 150, 40, 265, 15, 180, 95];
@@ -222,7 +223,7 @@ function NewPost({ data, done }: { data: SocialAccount; done: () => void }) {
       <Avatar k={data.key} name={data.name} kind="mall" />
       <div class="sx-main">
         {wait > 0 ? (
-          <p class="small dim">官方帳號每 4 小時一則，還要等 {wait >= 60 ? `${Math.floor(wait / 60)} 小時 ${wait % 60} 分` : `${wait} 分鐘`}。</p>
+          <p class="small dim">官方帳號每 {SOCIAL.postCooldownMs / 3_600_000} 小時一則，還要等 {wait >= 60 ? `${Math.floor(wait / 60)} 小時 ${wait % 60} 分` : `${wait} 分鐘`}。</p>
         ) : (
           <Composer
             placeholder="有什麼新鮮事？可以用 #話題"

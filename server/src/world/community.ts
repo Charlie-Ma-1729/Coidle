@@ -539,7 +539,7 @@ export class CommunityService {
     }
     if (!isPostType(input.type)) throw new ServiceError(400, "請選擇貼文類型");
     const wait = this.db.lastTopPost(key) + SOCIAL.postCooldownMs - now;
-    if (wait > 0) throw new ServiceError(400, `官方帳號每 4 小時發一則，還要等 ${Math.ceil(wait / 60_000)} 分鐘`);
+    if (wait > 0) throw new ServiceError(400, `官方帳號每 ${SOCIAL.postCooldownMs / 3_600_000} 小時發一則，還要等 ${Math.ceil(wait / 60_000)} 分鐘`);
     return this.db.add({ ...base, kind: input.type, base_likes: 3 + Math.floor(this.rnd() * 20), base_reposts: Math.floor(this.rnd() * 5) });
   }
 
