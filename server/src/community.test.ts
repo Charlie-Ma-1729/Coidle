@@ -346,7 +346,7 @@ describe("町聲：吵架與新聞", () => {
     return { userId, mallId };
   }
 
-  it("兩家官方帳號互嗆：居民圍觀、週刊報導、新聞分頁看得到，同一則只處理一次", async () => {
+  it("兩家官方帳號互嗆：居民圍觀、週刊報導、時間軸看得到，同一則只處理一次", async () => {
     const t = await setup();
     const b = await rival(t, "河岸商場");
     const c = t.a.service.community;
@@ -357,7 +357,7 @@ describe("町聲：吵架與新聞", () => {
     expect(await c.feuds(null)).toBe(0);
     t.clock.t += 3_600_000;
     expect(c.thread(t.v, id).replies.some((p) => p.author.kind === "resident")).toBe(true);
-    const news = c.feed(t.v, "news");
+    const news = c.feed(t.v, "hot").filter((p) => p.kind === "news");
     expect(news).toHaveLength(1);
     expect(news[0]).toMatchObject({ kind: "news", quote: { id }, about: { name: "町角商場" } });
   });
@@ -375,7 +375,7 @@ describe("町聲：吵架與新聞", () => {
     t.clock.t += 1000;
     expect(await c.feuds(async () => ({ posts: [{ id: jab, feud: true, news: "町角商場回嗆河岸商場，自稱正牌。", comments: ["看戲看戲"] }] }))).toBe(1);
     t.clock.t += 3_600_000;
-    expect(c.feed(t.v, "news")[0]!.text).toBe("町角商場回嗆河岸商場，自稱正牌。");
+    expect(c.feed(t.v, "hot").filter((p) => p.kind === "news")[0]!.text).toBe("町角商場回嗆河岸商場，自稱正牌。");
   });
 
   it("遊玩新聞：第一次只記狀態，之後開店、升級才報，一次一則", async () => {
@@ -414,7 +414,7 @@ describe("町聲：空戰與串文", () => {
     t.clock.t += 60_000;
     expect(await c.feuds(null)).toBe(1);
     t.clock.t += 3_600_000;
-    expect(c.feed(t.v, "news")[0]!.text).toContain("隔空交火");
+    expect(c.feed(t.v, "hot").filter((p) => p.kind === "news")[0]!.text).toContain("隔空交火");
     const root = c.feed(t.v, "hot").find((p) => p.id === back)!;
     expect(root.thread!.length).toBeGreaterThan(0);
     expect(root.thread!.length).toBe(root.replies);
@@ -436,13 +436,14 @@ describe("町聲：生活新聞", () => {
     expect(first.some((p) => p.text.startsWith("【氣象】"))).toBe(true);
     c.tick();
     expect(news().length).toBe(first.length);
+    // 三天內沒有同一句
+    for (const p of first) expect(first.filter((q) => q.text === p.text && Math.abs(q.visible_at - p.visible_at) < 3 * 86_400_000)).toHaveLength(1);
     for (let i = 0; i < 24; i++) {
       t.clock.t += 10 * 60_000; // 4 小時＝一個遊戲日
       c.tick();
     }
     expect(news().length - first.length).toBeGreaterThanOrEqual(8);
     expect(news().length - first.length).toBeLessThanOrEqual(14);
-    expect(c.feed(t.v, "news").length).toBeGreaterThan(100);
   });
 });
 

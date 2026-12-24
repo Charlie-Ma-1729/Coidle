@@ -398,6 +398,7 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display: none; }
 
 .sx-nested { padding-left: 34px; }
+.sx-top { position: fixed; right: max(16px, calc(50% - 380px)); bottom: 110px; z-index: 30; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-solid); color: var(--text); font-size: 1.3rem; cursor: pointer; }
 .sx-chain { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
 .sx-chain .sx-post { border-bottom: 0; }
 .sx-reply { margin-left: 19px; padding-left: 14px; border-left: 2px solid var(--line); }

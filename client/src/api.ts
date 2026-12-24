@@ -141,6 +141,8 @@ export interface SocialProfile {
   handle: string;
   following: boolean;
   posts: SocialPostView[];
+  /** 還有更舊的貼文 */
+  next?: { ts: number; id: number };
 }
 
 export async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
@@ -200,7 +202,7 @@ export const api = {
   socialThread: (id: number, post: number) => request<{ post: SocialPostView; replies: SocialPostView[] }>("GET", `/api/malls/${id}/social/posts/${post}`),
   socialNotices: (id: number) => request<{ posts: SocialPostView[] }>("GET", `/api/malls/${id}/social/notices`),
   socialAccount: (id: number) => request<SocialAccount>("GET", `/api/malls/${id}/social/account`),
-  socialProfile: (id: number, key: string) => request<SocialProfile>("GET", `/api/malls/${id}/social/profile?key=${encodeURIComponent(key)}`),
+  socialProfile: (id: number, key: string, before?: { ts: number; id: number }) => request<SocialProfile>("GET", `/api/malls/${id}/social/profile?key=${encodeURIComponent(key)}${before ? `&ts=${before.ts}&id=${before.id}` : ""}`),
   socialBubbles: (id: number) => request<{ bubbles: { text: string; bad: boolean }[] }>("GET", `/api/malls/${id}/social/bubbles`),
   socialPost: (id: number, input: { text: string; type?: string; replyTo?: number; quoteOf?: number }) => request<{ id: number }>("POST", `/api/malls/${id}/social/posts`, input),
   socialReact: (id: number, post: number, kind: "like" | "repost", on: boolean) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/posts/${post}/react`, { kind, on }),

@@ -811,7 +811,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.get("/api/malls/:id/social/feed", async (req) => {
     const v = viewer(req, mallIdOf(req.params), false);
     const q = req.query as { tab?: string; tag?: string };
-    const tab = q.tab === "following" || q.tab === "local" || q.tab === "news" ? q.tab : "hot";
+    const tab = q.tab === "following" || q.tab === "local" ? q.tab : "hot";
     const tag = typeof q.tag === "string" && q.tag.length <= 20 ? q.tag : undefined;
     return { posts: service.community.feed(v, tab, tag), trends: service.community.trends(v) };
   });
@@ -819,8 +819,10 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.get("/api/malls/:id/social/notices", async (req) => ({ posts: service.community.notices(viewer(req, mallIdOf(req.params), false)) }));
   app.get("/api/malls/:id/social/account", async (req) => service.community.account(viewer(req, mallIdOf(req.params), false)));
   app.get("/api/malls/:id/social/profile", async (req) => {
-    const key = String((req.query as { key?: string }).key ?? "").slice(0, 40);
-    return service.community.profile(viewer(req, mallIdOf(req.params), false), key);
+    const q = req.query as { key?: string; ts?: string; id?: string };
+    const key = String(q.key ?? "").slice(0, 40);
+    const before = Number(q.ts) > 0 && Number(q.id) > 0 ? { ts: Number(q.ts), id: Number(q.id) } : undefined;
+    return service.community.profile(viewer(req, mallIdOf(req.params), false), key, before);
   });
   app.get("/api/malls/:id/social/bubbles", async (req) => {
     const id = mallIdOf(req.params);

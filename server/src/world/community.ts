@@ -91,7 +91,7 @@ export interface Viewer {
   userId: number;
   mallId: number;
 }
-export type FeedTab = "hot" | "following" | "local" | "news";
+export type FeedTab = "hot" | "following" | "local";
 export type AskFn = (purpose: string, messages: { role: "system" | "user"; content: string }[], maxTokens: number) => Promise<unknown | null>;
 
 const WRITER = `你替一個經營遊戲裡的虛構社群寫貼文。背景是現代日本風格的車站商場街，居民用繁體中文（台灣用語）發文，口語、簡短、各有個性，偶爾加一個 #話題。
@@ -164,6 +164,10 @@ const SAID_MS = 2 * 86_400_000;
 /** 居民說過的話，貼文還留著的期間誰都不再照說 */
 const REPEAT_MS = SOCIAL.keepDays * 86_400_000;
 /** 寫得不合理、已換掉的舊句子：貼出去的也不再顯示 */
+/** 預寫句子（新聞、留言、接話）這段時間內不再用第二次 */
+const PROFILE_PAGE = 50;
+/** 預寫句子用 */
+const RECENT_MS = 3 * 86_400_000;
 const RETIRED = new Set(["拿錯傘的人找上門，我們交換回來，還順便聊成了鄰居。"]);
 const DAY = 86_400_000;
 const mallKey = (id: number) => `m:${id}`;
@@ -188,6 +192,12 @@ export class CommunityService {
 
   private pick<T>(list: readonly T[]): T {
     return list[Math.floor(this.rnd() * list.length)]!;
+  }
+
+  /** 最近三天沒出現過的句子 */
+  private unheard(lines: readonly string[]): string[] {
+    const heard = this.db.textsSince(this.now() - RECENT_MS);
+    return lines.filter((t) => !heard.has(t));
   }
 
   private entry(key: string): DirectoryEntry | undefined {
@@ -231,7 +241,6 @@ export class CommunityService {
   feed(v: Viewer, tab: FeedTab, tag?: string): SocialPostView[] {
     const now = this.now();
     if (tag) return this.threaded(this.current(this.db.visible(now, v.userId, "instr(text, ?) > 0", [`#${tag}`])), v);
-    if (tab === "news") return this.threaded(this.db.visible(now, v.userId, "reply_to IS NULL AND author_kind = 'media'", [], 250), v);
     if (tab === "following") {
       const keys = [...this.db.follows(v.userId), mallKey(v.mallId)];
       return this.threaded(this.db.visible(now, v.userId, `reply_to IS NULL AND author_key IN (${keys.map(() => "?").join(",")})`, keys), v);
@@ -287,13 +296,19 @@ export class CommunityService {
     return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([tag, n]) => ({ tag, count: n }));
   }
 
-  profile(v: Viewer, key: string) {
-    const posts = this.threaded(this.db.visible(this.now(), v.userId, "author_key = ?", [key]), v);
+  /** before＝上一頁最舊那則的時間與編號：往下滑時接著讀 */
+  profile(v: Viewer, key: string, before?: { ts: number; id: number }) {
+    const rows = before
+      ? this.db.visible(this.now(), v.userId, "author_key = ? AND (visible_at < ? OR (visible_at = ? AND id < ?))", [key, before.ts, before.ts, before.id], PROFILE_PAGE)
+      : this.db.visible(this.now(), v.userId, "author_key = ?", [key], PROFILE_PAGE);
+    const posts = this.threaded(rows, v);
+    const last = rows[rows.length - 1];
+    const next = rows.length === PROFILE_PAGE && last ? { ts: last.visible_at, id: last.id } : undefined;
     const e = this.entry(key);
-    const first = posts[0]?.author;
+    const first = posts[0]?.author ?? (before ? { name: "", handle: "" } : undefined);
     const name = e?.name ?? (key === MEDIA_ACCOUNT.key ? MEDIA_ACCOUNT.name : first?.name);
-    if (!name) throw new ServiceError(404, "找不到這個帳號");
-    return { key, name, handle: first?.handle ?? key.replace(/^\w:/, "mall"), following: this.db.follows(v.userId).includes(key), posts };
+    if (name === undefined) throw new ServiceError(404, "找不到這個帳號");
+    return { key, name, handle: first?.handle ?? key.replace(/^\w:/, "mall"), following: this.db.follows(v.userId).includes(key), posts, ...(next ? { next } : {}) };
   }
 
   /** 通知：在講我們的貼文，以及回覆我們的 */
@@ -347,21 +362,23 @@ export class CommunityService {
     return out.slice(0, 12);
   }
 
-  /** 不同帳號講了一模一樣的話只留最早那則 */
+  /** 居民與週刊講了一模一樣的話：三天內只留最早那則（底下有人回的不動） */
   private unique(rows: PostRow[]): PostRow[] {
-    const first = new Map<string, PostRow>();
-    const top = rows.filter((r) => r.author_kind === "resident" && !r.reply_to && !r.quote_of);
-    for (const r of top) {
-      const was = first.get(r.text);
-      if (!was || r.visible_at < was.visible_at || (r.visible_at === was.visible_at && r.id < was.id)) first.set(r.text, r);
+    const same = rows.filter((r) => r.author_kind === "resident" || r.author_kind === "media").sort((a, b) => a.visible_at - b.visible_at || a.id - b.id);
+    const replies = this.db.replyCounts(same.map((r) => r.id), this.now());
+    const kept = new Map<string, number>();
+    const dup = new Set<number>();
+    for (const r of same) {
+      const was = kept.get(r.text);
+      if (was !== undefined && r.visible_at - was < RECENT_MS && !replies.get(r.id)) dup.add(r.id);
+      else kept.set(r.text, r.visible_at);
     }
-    const dup = new Set(top.filter((r) => first.get(r.text) !== r).map((r) => r.id));
     return rows.filter((r) => !dup.has(r.id) && !RETIRED.has(r.text));
   }
 
   /** 拿掉過時的抱怨：狀況已經解除、過了一陣子、也沒有人回過話 */
   private current(all: PostRow[]): PostRow[] {
-    const rows = all.some((r) => !r.reply_to) ? this.unique(all) : all.filter((r) => !RETIRED.has(r.text));
+    const rows = this.unique(all);
     const now = this.now();
     const issues = new Map<number, string[]>();
     const old = rows.filter((r) => r.kind === "complaint" && r.author_kind === "resident" && r.about_key?.startsWith("m:") && now - r.visible_at > RESOLVED_KEEP_MS);
@@ -513,7 +530,7 @@ export class CommunityService {
         this.repo.setMeta(`social_feud:${pair}`, `${fresh ? now : from}:${fresh ? 1 : count! + 1}`);
         n++;
         const written = (Array.isArray(ai?.comments) ? ai.comments : []).map(clean).filter((x): x is string => !!x).slice(0, 3);
-        const pool = [...FEUD_COMMENT].sort(() => this.rnd() - 0.5).slice(0, 2);
+        const pool = this.unheard(FEUD_COMMENT).sort(() => this.rnd() - 0.5).slice(0, 2);
         const taken = new Set<string>();
         for (const [i, text] of (written.length ? written : pool).entries()) {
           const at = now + Math.floor((2 + this.rnd() * 8 + i * 9) * 60_000);
@@ -555,13 +572,16 @@ export class CommunityService {
         const when = timeOf(tick);
         const fresh = now - when < GAME_HOUR_MS * 2;
         if (tick > nowTick || when <= from || (backlog && !fresh && !MAIN_HOURS.includes(hour))) continue;
-        const item = cityNews(day, hour, zones[(day + i) % Math.max(1, zones.length)]);
+        // 前三天登過的不再登；都登過就少發一則
+        const recent = this.db.textsSince(when - RECENT_MS);
+        const item = cityNews(day, hour, zones[(day + i) % Math.max(1, zones.length)]).find((x) => !recent.has(x.text));
+        if (!item) continue;
         const id = this.media(null, item.text, { ts: when, visible_at: fresh ? now + this.lead : when });
         if (fresh && item.story) this.draft(id, { 誰: "地方週刊的記者", 情況: "寫一則生活快訊。以「範例」為題材自由發揮，可以加一點虛構的小細節；季節和節日照範例，不寫數字統計" });
         at = now;
       }
       if (!backlog) continue;
-      for (const ev of pastEvents(day, nowTick)) if (timeOf(ev.tick) > from) this.media(null, ev.text, { ts: timeOf(ev.tick), visible_at: timeOf(ev.tick) });
+      for (const ev of pastEvents(day, nowTick)) if (timeOf(ev.tick) > from && !this.db.textsSince(timeOf(ev.tick) - RECENT_MS).has(ev.text)) this.media(null, ev.text, { ts: timeOf(ev.tick), visible_at: timeOf(ev.tick) });
     }
     if (at !== last) this.repo.setMeta("social_city_at", String(at));
   }
@@ -626,11 +646,12 @@ export class CommunityService {
     const { hour, wet } = this.moment(e, this.now());
     if (hour < 10 || hour >= 22 || !this.host.openNow(mallId)) return null;
     const complaint = this.db.visible(this.now(), 0, "about_key = ? AND kind = 'complaint' AND visible_at > ?", [key, this.now() - SOCIAL.evidenceMs], 20).find((c) => this.db.repliesTo(key, c.id) === 0);
-    if (complaint && this.rnd() < 0.7) return { replyTo: complaint.id, text: this.pick(VIRTUAL_SORRY) };
+    const sorry = this.unheard(VIRTUAL_SORRY);
+    if (complaint && sorry.length && this.rnd() < 0.7) return { replyTo: complaint.id, text: this.pick(sorry) };
     const fine = this.host.issuesOf(mallId).length === 0;
     const types: PostType[] = ["notice", "talk", ...(fine ? (["promo", "promo"] as const) : []), ...(this.evidence(key).length ? (["apology", "apology"] as const) : [])];
     const type = this.pick(types);
-    const said = this.db.textsSince(this.now() - SAID_MS);
+    const said = this.db.textsSince(this.now() - RECENT_MS);
     const ok = lines[type].filter((t) => fitsMoment(t, hour, wet) && !said.has(t));
     return ok.length ? { type, text: this.pick(ok) } : null;
   }
@@ -707,8 +728,9 @@ export class CommunityService {
       const { hour, wet } = this.moment(e, at);
       const lines = pool.map((t) => t.replaceAll("{mall}", e.name)).filter((t) => !used.has(t) && fitsMoment(t, hour, wet));
       if (!lines.length) continue;
-      const heard = this.db.textsSince(now - SAID_MS);
-      const unheard = lines.filter((t) => !heard.has(t));
+      // 沒新的說法就少一則；但每則貼文至少要有人回
+      const unheard = this.unheard(lines);
+      if (!unheard.length && used.size) continue;
       const text = this.pick(unheard.length ? unheard : lines);
       used.add(text);
       const id = this.db.add({ ts: now, visible_at: at, ...CommunityService.author(who), kind: bad ? "complaint" : "reply", ...(bad ? { topic: bad } : {}), about_key: r.author_key, reply_to: r.id, text, reviewed: 1, base_likes: Math.floor(this.rnd() * 10) });
@@ -727,9 +749,10 @@ export class CommunityService {
       from = rivals.length ? this.pick(rivals) : null;
     }
     const e = from === null ? undefined : this.entry(mallKey(from));
-    if (!e || from === null) return;
+    const hello = this.unheard(jab ? RIVAL_JAB : ALLY_HELLO);
+    if (!e || from === null || !hello.length) return;
     const at = this.now() + Math.floor((5 + this.rnd() * 40) * 60_000);
-    const id = this.db.add({ ts: this.now(), visible_at: at, author_key: mallKey(from), author_name: e.name, handle: `mall${from}`, author_kind: "mall", kind: "reply", about_key: r.author_key, reply_to: r.id, text: this.pick(jab ? RIVAL_JAB : ALLY_HELLO), reviewed: 1, base_likes: Math.floor(this.rnd() * 8) });
+    const id = this.db.add({ ts: this.now(), visible_at: at, author_key: mallKey(from), author_name: e.name, handle: `mall${from}`, author_kind: "mall", kind: "reply", about_key: r.author_key, reply_to: r.id, text: this.pick(hello), reviewed: 1, base_likes: Math.floor(this.rnd() * 8) });
     this.draft(id, { 誰: `商場「${e.name}」的官方帳號`, 情況: jab ? "在競爭對手的貼文下酸一句（有分寸、不人身攻擊）" : "在同盟商場的貼文下打招呼", 官方貼文: r.text });
   }
 
@@ -783,7 +806,7 @@ export class CommunityService {
         const at = this.now() + Math.floor((1 + this.rnd() * 3) * 60_000);
         const { hour, wet } = this.moment(t.e, at);
         const ai = written.get(t.p.id);
-        const fits = (t.round ? WRAP : ANSWER).filter((x) => fitsMoment(x, hour, wet));
+        const fits = this.unheard(t.round ? WRAP : ANSWER).filter((x) => fitsMoment(x, hour, wet));
         const text = ai && fitsMoment(ai, hour, wet) ? ai : fits.length ? this.pick(fits) : null;
         if (!text) continue;
         this.db.add({ ts: this.now(), visible_at: at, ...CommunityService.author(t.who), kind: "reply", topic: "chat", about_key: t.p.author_key, reply_to: t.p.id, text, reviewed: text === ai ? 0 : 1, base_likes: Math.floor(this.rnd() * 8) });
@@ -837,7 +860,7 @@ export class CommunityService {
       if (!who || !e || !FOLLOWUP[topic] || now - p.ts < 2 * GAME_HOUR_MS || this.db.hasTopic(tag)) continue;
       const { hour, wet } = this.moment(e, now);
       if (hour < 10 || hour >= 22 || !this.host.openNow(mallId) || this.host.issuesOf(mallId).includes(topic)) continue;
-      const lines = FOLLOWUP[topic]!.map((t) => t.replaceAll("{mall}", e.name)).filter((t) => fitsMoment(t, hour, wet));
+      const lines = this.unheard(FOLLOWUP[topic]!.map((t) => t.replaceAll("{mall}", e.name))).filter((t) => fitsMoment(t, hour, wet));
       if (!lines.length) continue;
       const id = this.db.add({ ts: now, visible_at: now + this.lead, ...CommunityService.author(who), kind: "praise", topic: tag, about_key: e.key, text: this.pick(lines), reviewed: 1, base_likes: Math.floor(this.rnd() * 20) });
       this.draft(id, { 誰: this.job(who), 情況: "之前抱怨過、商場回覆也改善了，回來說一聲", 商場: e.name, 之前抱怨的是: c.text });

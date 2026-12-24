@@ -206,8 +206,9 @@ export class SocialRepo {
     this.db.prepare("DELETE FROM infiltrations WHERE attacker = ? AND target_key = ?").run(attacker, targetKey);
   }
 
+  /** 清舊貼文；週刊的報導留著，主頁可以一直往回看 */
   prune(before: number): void {
-    this.db.prepare("DELETE FROM social_reactions WHERE post_id IN (SELECT id FROM social_posts WHERE ts < ?)").run(before);
-    this.db.prepare("DELETE FROM social_posts WHERE ts < ?").run(before);
+    this.db.prepare("DELETE FROM social_reactions WHERE post_id IN (SELECT id FROM social_posts WHERE ts < ? AND author_kind != 'media')").run(before);
+    this.db.prepare("DELETE FROM social_posts WHERE ts < ? AND author_kind != 'media'").run(before);
   }
 }

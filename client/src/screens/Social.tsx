@@ -269,10 +269,69 @@ function Profile({ k, act }: { k: string; act: Actions }) {
         <span class="dim small">@{data.handle}</span>
       </header>
       {data.posts.map((p) => (
-        <Post key={p.id} p={p} act={{ ...act, reload }} />
+        <ThreadCard key={p.id} p={p} act={{ ...act, reload }} />
       ))}
+      <Older key={data.next?.id ?? 0} k={k} from={data.next} act={{ ...act, reload }} />
       {data.posts.length === 0 && <Empty>還沒有貼文。</Empty>}
     </div>
+  );
+}
+
+/** 主頁往下滑：快到底就接著讀更舊的 */
+function Older({ k, from, act }: { k: string; from: SocialProfile["next"]; act: Actions }) {
+  const [posts, setPosts] = useState<SocialPostView[]>([]);
+  const [next, setNext] = useState(from);
+  const busy = useRef(false);
+  const end = useRef<HTMLButtonElement>(null);
+  const more = async () => {
+    const id = mallId.value;
+    if (id === null || !next || busy.current) return;
+    busy.current = true;
+    try {
+      const d = await api.socialProfile(id, k, next);
+      setPosts((p) => [...p, ...d.posts]);
+      setNext(d.next);
+    } catch (e) {
+      fail(e);
+    } finally {
+      busy.current = false;
+    }
+  };
+  useEffect(() => {
+    if (!end.current || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver((x) => x.some((y) => y.isIntersecting) && void more(), { rootMargin: "400px" });
+    io.observe(end.current);
+    return () => io.disconnect();
+  }, [next]);
+  return (
+    <>
+      {posts.map((p) => (
+        <ThreadCard key={p.id} p={p} act={act} />
+      ))}
+      {next && (
+        <button type="button" ref={end} class="sx-more" onClick={() => void more()}>
+          載入更早的貼文
+        </button>
+      )}
+    </>
+  );
+}
+
+/** 往下滑遠了出現「回到最上面」 */
+function ToTop({ scroller }: { scroller: () => HTMLElement | null | undefined }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const el = scroller();
+    if (!el) return;
+    const on = () => setShow(el.scrollTop > 600);
+    el.addEventListener("scroll", on, { passive: true });
+    return () => el.removeEventListener("scroll", on);
+  }, []);
+  if (!show) return null;
+  return (
+    <button type="button" class="sx-top" aria-label="回到最上面" onClick={() => scroller()?.scrollTo({ top: 0, behavior: "smooth" })}>
+      ↑
+    </button>
   );
 }
 
@@ -296,6 +355,7 @@ function Stack({ children }: { children: (act: (reload: () => void) => Actions) 
   const inner = act(() => undefined);
   return (
     <div ref={top}>
+      <ToTop scroller={scroller} />
       <div style={{ display: open ? "none" : "contents" }}>{children(act)}</div>
       {open && (
     <div class="stack">
@@ -354,7 +414,6 @@ const FEEDS = [
   { id: "hot", label: "推薦" },
   { id: "following", label: "追蹤中" },
   { id: "local", label: "本地" },
-  { id: "news", label: "新聞" },
 ] as const;
 
 export function Timeline() {
@@ -375,7 +434,7 @@ export function Timeline() {
               ⟳
             </button>
           </nav>
-          {me && feed !== "news" && (
+          {me && (
             <NewPost
               data={me}
               done={() => {
@@ -384,7 +443,7 @@ export function Timeline() {
               }}
             />
           )}
-          <List posts={data?.posts} act={act(reload)} empty={feed === "news" ? "週刊町角還沒有新報導。" : feed === "following" ? "追蹤一些帳號，他們的貼文會出現在這裡。" : "還沒有人講話。居民每隔幾小時會冒出來。"} />
+          <List posts={data?.posts} act={act(reload)} empty={feed === "following" ? "追蹤一些帳號，他們的貼文會出現在這裡。" : "還沒有人講話。居民每隔幾小時會冒出來。"} />
         </div>
       )}
     </Stack>
