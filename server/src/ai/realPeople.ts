@@ -11,7 +11,8 @@ const REAL_NAMES_ASCII = ["Mr.Children", "Mr Children", "B'z", "X Japan", "L'Arc
 const asciiRe = (w: string): RegExp => new RegExp(`(?:^|[^a-z0-9])${w.toLowerCase().replace(/[.*+?^${}()|[\]\\\-&']/g, "\\$&").replace(/\s+/g, "\\s+")}(?:$|[^a-z0-9])`, "i");
 const REAL_NAMES_ASCII_RE: [string, RegExp][] = REAL_NAMES_ASCII.map((w) => [w, asciiRe(w)]);
 export function realNameHit(text: string): string | null {
-  for (const w of REAL_NAMES_ZH) if (text.includes(w)) return w;
+  // 單一個字的名字（團名「嵐」）只擋整個就叫這個的，不然「嵐山」「暴風雨嵐」都過不了
+  for (const w of REAL_NAMES_ZH) if (w.length === 1 ? text.trim() === w : text.includes(w)) return w;
   for (const [w, re] of REAL_NAMES_ASCII_RE) if (re.test(text)) return w;
   return null;
 }

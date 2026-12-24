@@ -43,6 +43,8 @@ export interface TextRule {
    * 放寬「禁用真實地名」（只給股市新聞庫用）：都道府縣、城市等真實地名可以出現，
    * 但老街區原型周邊的地名仍擋，並且額外擋真實企業／金融機構／媒體／指數／商品名。
    */
+  /** 玩家自己打的字：車站位置本來就是真實地名，准提（老街區原型那幾個除外） */
+  playerPlaces?: boolean;
   allowPlaces?: boolean;
   /** 整句日文也收（玩家自己打的貼文；AI 產出的內容仍限少量假名） */
   allowKana?: boolean;
@@ -59,7 +61,7 @@ export function checkText(text: unknown, rule: TextRule): string | null {
   for (const ch of t) if (SIMPLIFIED.includes(ch)) return `含簡體字「${ch}」`;
   let lower = t.toLowerCase();
   for (const w of FOOD_TERMS) lower = lower.replaceAll(w.toLowerCase(), "");
-  for (const w of rule.allowPlaces ? SENSITIVE_PLACES : REAL_PLACES) if (lower.includes(w.toLowerCase())) return `含真實地名「${w}」`;
+  for (const w of rule.allowPlaces || rule.playerPlaces ? SENSITIVE_PLACES : REAL_PLACES) if (lower.includes(w.toLowerCase())) return `含真實地名「${w}」`;
   if (rule.allowPlaces) {
     for (const w of REAL_ENTITIES_ZH) if (lower.includes(w.toLowerCase())) return `含真實企業或機構「${w}」`;
     for (const [w, re] of REAL_ENTITIES_ASCII_RE) if (re.test(t)) return `含真實企業或機構「${w}」`;

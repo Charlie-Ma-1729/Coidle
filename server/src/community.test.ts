@@ -622,3 +622,12 @@ describe("町聲：玩家回覆不送審", () => {
     for (const text of ["你這個廢 物", "加賴領優惠"]) expect(() => c.post(b, { text, replyTo: root })).toThrow("不當字眼");
   });
 });
+
+describe("町聲：玩家提到地名", () => {
+  it("嵐山、長崎、鎌倉、大阪都能發", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const id = c.post({ userId: t.userId, mallId: t.mallId }, { text: "嵐山、長崎、鎌倉、大阪的朋友都歡迎", type: "talk" });
+    expect(c.db.get(id)).toBeTruthy();
+  });
+});

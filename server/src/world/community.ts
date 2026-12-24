@@ -437,7 +437,7 @@ export class CommunityService {
   // ───────── 寫 ─────────
   private validateText(raw: unknown): string {
     const text = typeof raw === "string" ? raw.trim() : "";
-    const why = checkText(text, { min: 1, max: SOCIAL.maxLength, allowKana: true }) ?? (realNameHit(text) ? "含真實人名" : null);
+    const why = checkText(text, { min: 1, max: SOCIAL.maxLength, allowKana: true, playerPlaces: true }) ?? (realNameHit(text) ? "含真實人名" : null);
     if (why) throw new ServiceError(400, `這則貼文不能發：${why}`);
     return text;
   }
