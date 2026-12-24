@@ -1,3 +1,4 @@
+import { startRowdy } from "./rowdy";
 import { HQ_LEGAL, POLITICS, PEEK_CAUGHT_P, PEEK_COST_RATE, PEEK_FINE_MULT, openBid, specOfKey, tenderById, dayOfTick, HIDDEN_LAPSE_DAYS, BRIBE_TRAIL_DAYS, BRIBE_TRAIL_P, CATEGORY_BY_ID, EXPOSE_REP, GANG_EXPOSE_P, OFFICIAL_AUDIT_MULT, OFFICIAL_EXPOSE_P, TIE_FEE, directPenalty, gangFee, stationById, ACCT_DEPTS, AUDIT_DAILY_P, AUDIT_PENALTY, AUDIT_REP, EVASION, SEIZURE_DAILY_P, SEIZURE_FINE_DAYS, SEIZURE_REP, SEIZURE_STOCK, TICKS_PER_DAY, UNDERCURRENT, type DayStats, type MallState } from "@coidle/shared";
 import { specialDaily } from "./special";
 import { applyIndexDelta } from "./events";
@@ -135,7 +136,7 @@ export function quitTie(s: MallState, kind: "gang" | "official" | "guild", day: 
     // 主動切割：直罰區域自首減免一半；其他地區不罰，但對方會上門糾纏一天
     const fine = penalizedDirectly(s) ? pay(s, TIE_FEE.gang * 15) : 0;
     s.ties = { ...s.ties, gang: undefined };
-    s.rowdy = { from: s.tick, until: s.tick + TICKS_PER_DAY, caught: false };
+    startRowdy(s, { id: 0, scale: 2, c: 1, gang: true });
     applyIndexDelta(s, "localRep", -2);
     say(s, "✋ 斷了保護費。對方不甘心，今天上門糾纏。");
     return fine;

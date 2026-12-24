@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { TrollScalePick } from "../ui/TrollScalePick";
-import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, TROLL_SCALES, type TrollScale, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, MOLE_STAY_MS, LEGAL_DEPTS, TAX_MIN_LEVEL, probeCost, EVASION, SIC_COST, EXPOSE_GROUP_COST, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, ROWDY_SCALES, type RowdyScale, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, TROLL_SCALES, type TrollScale, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, MOLE_STAY_MS, LEGAL_DEPTS, TAX_MIN_LEVEL, probeCost, EVASION, SIC_COST, EXPOSE_GROUP_COST, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
@@ -200,13 +200,15 @@ function CompetePanel({ entry, shieldedUntil, scoutedUntil, onDone, defaultPerso
 export function RowdyButton({ entry, shielded, onDone }: { entry: DirectoryEntry; shielded: boolean; onDone: () => void }) {
   const s = state.value!;
   const [busy, setBusy] = useState(false);
+  const [scale, setScale] = useState<RowdyScale>(2);
   if (!UNDERCURRENT.enabled || s.level < ROWDY_MIN_LEVEL || entry.level < ROWDY_MIN_LEVEL) return null;
+  const cost = Math.round(rowdyCost(s.level) * ROWDY_SCALES[scale].cost);
   const go = async () => {
     const id = mallId.value;
     if (id === null || busy) return;
     setBusy(true);
     try {
-      const r = await api.rowdy(id, entry.key);
+      const r = await api.rowdy(id, entry.key, scale);
       toast(`人已經派去「${r.target}」了`, "ok");
       onDone();
     } catch (e) {
@@ -217,10 +219,17 @@ export function RowdyButton({ entry, shielded, onDone }: { entry: DirectoryEntry
   };
   return (
     <div class="row">
+      <div class="seg" role="group" aria-label="鬧場規模">
+        {([1, 2, 3] as const).map((n) => (
+          <button key={n} type="button" class={scale === n ? "active" : ""} aria-pressed={scale === n} onClick={() => setScale(n)}>
+            <b>{ROWDY_SCALES[n].name}</b>
+          </button>
+        ))}
+      </div>
       <Btn small kind="danger" disabled={busy || shielded} onClick={() => void go()}>
-        🥷 派人鬧場 {moneyShort(rowdyCost(s.level))}
+        🥷 派人鬧場 {moneyShort(cost)}
       </Btn>
-      <span class="small dim">讓對方客人與整潔度暫時下滑。得手後 4 小時內可以到「做文章」把這場亂子寫出去。被保全抓到、又讓警方查出來，要賠償並掉口碑。</span>
+      <span class="small dim">對方不處理就越鬧越大：客人流失、整潔與口碑下滑、店面停業，最長一天。人越多傷害越大，也越容易被查出來。警察當場抓到人、查出主使的話要賠償並掉口碑。得手後 4 小時內可以到「做文章」把這場亂子寫出去。</span>
     </div>
   );
 }

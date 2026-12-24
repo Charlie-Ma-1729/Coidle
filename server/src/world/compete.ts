@@ -18,8 +18,11 @@ import {
   publicKey,
   type DirectoryEntry,
   type PersonaId,
+  ROWDY,
+  ROWDY_SCALES,
+  type RowdyScale,
+  type MallState,
   UNDERCURRENT,
-  GUARDS,
   POLICE_MS,
   POLICE_SOLVE_P,
   ROWDY_MIN_LEVEL,
@@ -95,6 +98,7 @@ export interface CompeteHost {
   /** 這座商場的公關與資安科技 */
   tech?(mallId: number): Pick<TechSummary, "rowdyCatch" | "rumorMult" | "discloseBonus">;
   /** 這座商場保全部的級別（暗潮湧動） */
+  rowdyState?(mallId: number): MallState["rowdy"];
   guardLevel?(mallId: number): number;
   intelLevel?(mallId: number): number;
   prLevel?(mallId: number): number;
@@ -218,7 +222,7 @@ export class CompeteService {
   }
 
   /** 派人鬧場（暗潮湧動）：和搶客共用冷卻、每日次數與對方的保護期。出手者匿名。 */
-  rowdy(mallId: number, targetKey: string, userId = 0): { cost: number; target: string } {
+  rowdy(mallId: number, targetKey: string, userId = 0, scale: RowdyScale = 2): { cost: number; target: string } {
     if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
     const target = this.world.entries().find((e) => e.key === targetKey);
     if (!target) throw new ServiceError(404, "找不到這座商場");
@@ -228,20 +232,20 @@ export class CompeteService {
     if (target.level < ROWDY_MIN_LEVEL) throw new ServiceError(400, "對方是剛起步的小商場，不能鬧場");
     const why = this.blocker(mallId, target, me.level);
     if (why) throw new ServiceError(400, why);
-    const cost = rowdyCost(me.level);
+    const cost = Math.round(rowdyCost(me.level) * ROWDY_SCALES[scale].cost);
     if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
 
     const t = this.now();
     this.repo.addAttack(t, mallId, targetKey, ROWDY_PERSONA);
     const targetId = keyToId(targetKey);
-    const caught = targetId !== null && this.rnd() < Math.min(0.95, GUARDS[this.host.guardLevel?.(targetId) ?? 0]!.catchP + (this.host.tech?.(targetId).rowdyCatch ?? 0));
-    const backed = this.host.ties?.(mallId).gang !== undefined;
-    const solveAt = caught && this.rnd() < POLICE_SOLVE_P * (backed ? GANG_TRACE_MULT : 1) ? t + POLICE_MS : 0;
-    this.repo.addIncident({ ts: t, kind: "rowdy", attacker: mallId, userId, targetKey, cost, caught, solveAt });
+    const gang = this.host.ties?.(mallId).gang !== undefined;
+    // 有沒有抓到、查不查得出來，要看對方怎麼應對：收場後在 tickIncidents 決定
+    const id = this.repo.addIncident({ ts: t, kind: "rowdy", attacker: mallId, userId, targetKey, cost, caught: false, solveAt: 0 });
+    this.repo.setIncidentScale(id, scale);
     if (targetId !== null) {
       const c = competeCoef(this.repo, `m:${mallId}`, targetKey);
-      const boost = (backed ? GANG_ROWDY_BOOST : 1) * (this.host.ties?.(targetId).guild ? GUILD_DAMAGE_MULT : 1);
-      this.repo.addMail(targetId, "rowdy_hit", { caught, c, boost }, t, t, this.repo.serverTick(t));
+      const boost = (gang ? GANG_ROWDY_BOOST : 1) * (this.host.ties?.(targetId).guild ? GUILD_DAMAGE_MULT : 1);
+      this.repo.addMail(targetId, "rowdy_hit", { id, scale, c, boost, gang }, t, t, this.repo.serverTick(t));
       this.host.deliver(targetId);
     }
     return { cost, target: target.name };
@@ -528,6 +532,7 @@ export class CompeteService {
   tickIncidents(): void {
     if (!UNDERCURRENT.enabled) return;
     const t = this.now();
+    this.settleRowdy();
     for (const i of this.repo.incidentsDue(t)) {
       this.repo.closeIncident(i.id);
       const targetId = keyToId(i.target_key);
@@ -546,6 +551,26 @@ export class CompeteService {
       this.repo.addMail(i.attacker, "rowdy_exposed", { who: this.repo.mallById(targetId)?.name ?? "", kind: i.kind }, t, t, at);
       this.host.deliver(targetId);
       this.host.deliver(i.attacker);
+    }
+  }
+
+  /** 鬧場收場了：抓到人或留下錄影的，警方有機會查出主使（之後走一般的偵辦流程） */
+  private settleRowdy(): void {
+    const t = this.now();
+    for (const i of this.repo.rowdyOpen()) {
+      const targetId = keyToId(i.target_key);
+      const r = targetId === null ? undefined : this.host.rowdyState?.(targetId);
+      if (targetId === null || r?.id !== i.id) {
+        // NPC 商場沒有現場；對方暫停很久、或被別件事蓋掉的，放一週後結掉
+        if (targetId === null || t - i.ts > 7 * 86_400_000) this.repo.settleRowdy(i.id, "left", false, 0);
+        continue;
+      }
+      if (!r.done || r.returnAt !== undefined) continue;
+      const base = r.done === "arrested" ? ROWDY.solve.arrested : r.record ? ROWDY.solve.record : 0;
+      // 監視器以上留得住畫面
+      const camera = (this.host.guardLevel?.(targetId) ?? 0) >= 2 ? 1.25 : 1;
+      const p = Math.min(0.9, base * ROWDY_SCALES[(i.scale as RowdyScale)]?.trace * camera * (r.gang ? GANG_TRACE_MULT : 1));
+      this.repo.settleRowdy(i.id, r.done, r.done === "arrested", this.rnd() < p ? t + POLICE_MS : 0);
     }
   }
 

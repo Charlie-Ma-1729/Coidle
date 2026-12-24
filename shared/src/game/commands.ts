@@ -20,6 +20,8 @@ export type Command =
   | { type: "setCleaning"; level: 0 | 1 | 2 }
   | { type: "setMaintenance"; level: 0 | 1 | 2 }
   | { type: "setGuard"; level: 0 | 1 | 2 | 3 }
+  | { type: "rowdyPolice" }
+  | { type: "rowdyCalm" }
   | { type: "setPr"; level: 0 | 1 | 2 | 3 }
   | { type: "setIntel"; level: 0 | 1 | 2 }
   | { type: "setLegal"; level: 0 | 1 | 2 }

@@ -292,6 +292,10 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return null; // 帳務與貨源不寫進隊友動態
     case "amendTax":
       return `${actor} 做了修正申告，補繳稅款`;
+    case "rowdyPolice":
+      return `${actor} 打 110 報警`;
+    case "rowdyCalm":
+      return `${actor} 讓店長出面安撫鬧事的人`;
     case "setGuard":
       return `${actor} 把保全部調成「${GUARDS[cmd.level]?.name ?? ""}」`;
     case "touch":
@@ -654,6 +658,7 @@ export class MallService {
       related: (a, b) => this.related(a, b),
       tech: (id) => techFx(this.sync(id).tech.done),
       guardLevel: (id) => guardOf(this.sync(id)),
+      rowdyState: (id) => this.sync(id).rowdy,
       intelLevel: (id) => intelOf(this.sync(id)),
       prLevel: (id) => prOf(this.sync(id)),
       smearTrue: (id, topic) => smearTrue(this.sync(id), topic),

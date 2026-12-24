@@ -1,5 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { COMPETE_NEWBIE_MS, DISCLOSE_COST, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dayOfTick, specialValueMult, specialView, directPenalty, gangFee, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
+import { callPolice, calmRowdy, rowdyStatement, startRowdy, tickRowdy } from "./sim/rowdy";
+import { COMPETE_NEWBIE_MS, DISCLOSE_COST, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY, ROWDY_SCALES, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dayOfTick, specialValueMult, specialView, directPenalty, gangFee, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { applyCommand } from "./sim/commands";
 import { auditMall, groupDaily, scandalize } from "./sim/shady";
@@ -45,7 +46,7 @@ async function setup(levels = [3, 3]) {
   const rnd = { v: 0.99 };
   (a.service.compete as unknown as { host: { rnd(): number } }).host.rnd = () => rnd.v;
   const send = () => a.app.inject({ method: "POST", url: `/api/malls/${malls[0]}/world/rowdy`, headers: { cookie: users[0]!.cookie }, payload: { target: `m:${malls[1]}` } });
-  return { a, malls, send, rnd };
+  return { a, malls, users, send, rnd };
 }
 
 describe("派人鬧場", () => {
@@ -55,17 +56,25 @@ describe("派人鬧場", () => {
     expect((await send()).statusCode).toBe(200);
     expect(a.service.sync(malls[0]!).funds).toBeLessThanOrEqual(before - rowdyCost(3));
     const t = a.service.sync(malls[1]!);
-    expect(t.rowdy?.caught).toBe(false);
-    expect(t.rowdy!.until - t.rowdy!.from).toBe(ROWDY_HIT.ticks);
+    expect(t.rowdy).toMatchObject({ caught: false, scale: 2 });
+    expect(t.rowdy!.until - t.rowdy!.from).toBe(ROWDY.ticks);
+    expect(t.modifiers.some((m) => m.kind === "traffic" && m.tag === "rowdy")).toBe(true);
     expect(JSON.stringify(t.world.notices)).not.toContain("商場0");
     expect(a.service.compete.blocker(malls[0]!, a.service.world.entries().find((e) => e.key === `m:${malls[1]}`)!, 3)).toBeTruthy();
   });
 
-  it("抓到且警方查出來：公開出手者並賠償", async () => {
-    const { a, malls, send, rnd } = await setup();
+  it("規模越大花越多；警察當場帶走人、查出主使就公開並賠償", async () => {
+    const { a, malls, users, rnd } = await setup();
+    const before = a.service.sync(malls[0]!).funds;
+    const res = await a.app.inject({ method: "POST", url: `/api/malls/${malls[0]}/world/rowdy`, headers: { cookie: users[0]!.cookie }, payload: { target: `m:${malls[1]}`, scale: 3 } });
+    expect(res.statusCode).toBe(200);
+    expect(before - a.service.sync(malls[0]!).funds).toBeGreaterThanOrEqual(Math.round(rowdyCost(3) * ROWDY_SCALES[3].cost));
+    // 對方收場（當場抓人）後，伺服器才決定查不查得出來
+    const s = structuredClone(a.service.sync(malls[1]!));
+    s.rowdy = { ...s.rowdy!, done: "arrested", caught: true, until: s.tick };
+    (a.service as unknown as { cache: Map<number, MallState> }).cache.set(malls[1]!, s);
     rnd.v = 0;
-    await send();
-    expect(a.service.sync(malls[1]!).rowdy?.caught).toBe(true);
+    a.service.compete.tickIncidents();
     const funds = a.service.sync(malls[0]!).funds;
     clock.t += POLICE_MS + 1000;
     a.service.compete.tickIncidents();
@@ -377,5 +386,72 @@ describe("自己鬧事自己寫", () => {
     expect(a.service.sync(malls[1]!).smear).toBeDefined();
     expect(a.service.compete.leads(malls[0]!, key).topics).not.toContain("rowdy");
     expect(() => a.service.compete.smear(malls[0]!, key, "rowdy")).toThrow();
+  });
+});
+
+describe("鬧事中的應對", () => {
+  async function riot(guard: 0 | 3 = 0) {
+    const { a, malls } = await setup();
+    const s = structuredClone(a.service.sync(malls[0]!));
+    s.guard = guard;
+    startRowdy(s, { id: 1, scale: 2, c: 1, gang: false });
+    const run = (ticks: number) => {
+      for (let i = 0; i < ticks && !s.rowdy!.done; i++) {
+        s.tick++;
+        tickRowdy(s);
+      }
+    };
+    return { s, run };
+  }
+
+  it("沒人報警：鬧大後有店停業，鬧滿一天才散，店重新開張", async () => {
+    const { s, run } = await riot();
+    expect(s.rowdy!.police).toBeUndefined();
+    const clean = s.cleanliness;
+    run(ROWDY.escalateTicks);
+    expect(s.rowdy!.closed!.length).toBe(1);
+    const closed = s.rowdy!.closed![0]!;
+    run(ROWDY.ticks);
+    expect(s.rowdy!.done).toBe("left");
+    expect(s.cleanliness).toBeLessThan(clean);
+    expect(s.shops.find((x) => x.id === closed)!.closedUntilTick).toBeLessThanOrEqual(s.tick);
+    expect(s.modifiers.some((m) => m.kind === "traffic" && m.tag === "rowdy")).toBe(false);
+  });
+
+  it("早到的警察只能勸離，鬧大後才抓得到人", async () => {
+    const early = await riot();
+    expect(callPolice(early.s)).toBeNull();
+    expect(callPolice(early.s)).toBeTruthy();
+    early.s.rowdy!.police!.at = early.s.tick + 4;
+    early.run(ROWDY.ticks);
+    expect(early.s.rowdy!.done).toBe("persuaded");
+    expect(early.s.rowdy!.record).toBe(false);
+    const late = await riot();
+    late.run(ROWDY.escalateTicks);
+    callPolice(late.s);
+    late.run(ROWDY.ticks);
+    expect(late.s.rowdy!.done).toBe("arrested");
+    expect(late.s.rowdy!.returnAt).toBeUndefined();
+  });
+
+  it("回頭最多一次；店長出面要花錢且只能一次；公開說明只算一次", async () => {
+    const { s, run } = await riot();
+    const funds = s.funds;
+    expect(calmRowdy(s)).toBeNull();
+    expect(calmRowdy(s)).toBeTruthy();
+    expect(s.funds).toBe(funds - ROWDY.calmCost * s.level);
+    const rep = s.localRep;
+    rowdyStatement(s, true);
+    const after = s.localRep;
+    rowdyStatement(s, true);
+    expect(after).toBeGreaterThan(rep);
+    expect(s.localRep).toBe(after);
+    run(ROWDY.ticks);
+    s.rowdy!.returnAt = s.tick;
+    tickRowdy(s);
+    expect(s.rowdy).toMatchObject({ returned: true });
+    expect(s.rowdy!.done).toBeUndefined();
+    run(ROWDY.ticks);
+    expect(s.rowdy!.returnAt).toBeUndefined();
   });
 });

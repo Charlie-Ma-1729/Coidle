@@ -969,7 +969,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.post("/api/malls/:id/world/rowdy", async (req) => {
     const { mallId, user } = memberOf(req, req.params);
     const b = body(req);
-    const r = service.compete.rowdy(mallId, service.world.resolve(str(b.target, "target", 3, 40)), user.id);
+    const r = service.compete.rowdy(mallId, service.world.resolve(str(b.target, "target", 3, 40)), user.id, b.scale === 1 || b.scale === 3 ? b.scale : 2);
     service.logWorld(mallId, user.display_name, `派人到「${r.target}」鬧場（花費 ¥${r.cost.toLocaleString("en-US")}）`);
     return r;
   });

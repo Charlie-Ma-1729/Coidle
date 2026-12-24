@@ -307,7 +307,10 @@ function GuardCard() {
         ))}
       </div>
       <p class="small dim">
-        有人來館內鬧事時，當場攔下的機率 {Math.round(Math.min(0.95, GUARDS[level]!.catchP + techFx(s.tech.done).rowdyCatch) * 100)}%。攔下後會報警，警方有機會查出背後指使的商場。
+        {level === 0
+          ? "沒有保全：有人鬧事不會自動報警，要自己按。"
+          : `有人鬧事時，保全自動報警的機率 ${Math.round(Math.min(0.95, GUARDS[level]!.catchP + techFx(s.tech.done).rowdyCatch) * 100)}%。`}
+        {level === 3 ? "保全室會先蒐證，就算警察只能勸離，也留得下追查的紀錄。" : level === 2 ? "監視器讓警方比較查得出主使。" : ""}
       </p>
     </Card>
   );

@@ -100,7 +100,7 @@ const TECHS_RAW: TechDef[] = [
   { id: "t_portal", name: "租戶入口網站", icon: "🖥️", branch: "tenant", desc: "租戶能線上看銷售、報修與申請，滿意度提升，也更容易招到好品牌。", effectText: "租戶滿意度 +8；候選品牌品質 +0.05", cost: 9_000_000, ticks: 432, minLevel: 3, requires: [], fx: { tenantSat: 8, candidateQuality: 0.05 } },
   { id: "t_epos", name: "共用收銀與電子發票", icon: "🧾", branch: "tenant", desc: "全館共用的收銀與電子發票平台，租戶不用自己採購設備，對帳也更快。", effectText: "租戶滿意度 +4；候選品牌品質 +0.03；服務容量 +2%", cost: 6_500_000, ticks: 360, minLevel: 3, requires: ["t_portal"], fx: { tenantSat: 4, candidateQuality: 0.03, capacityMult: 1.02 } },
   { id: "t_popup", name: "快閃店平台", icon: "🎪", branch: "tenant", desc: "空檔期出租給新創與地方品牌，常有新鮮話題，也順便幫招商試水溫。", effectText: "候選品牌品質 +0.06；觀光熱度每日 +0.03；客流 +1%", cost: 9_500_000, ticks: 504, minLevel: 4, requires: ["t_portal"], fx: { candidateQuality: 0.06, dailyIdx: { touristHeat: 0.03 }, traffic: { all: 1.01 } } },
-  { id: "t_cctv", name: "館內影像分析", icon: "📹", branch: "pr", desc: "監視畫面自動辨識異常聚集與喧鬧，保全更快趕到。", effectText: "保全攔下鬧事者的機率 +10%", cost: 6_000_000, ticks: 288, minLevel: 2, requires: [], fx: { rowdyCatch: 0.1 } },
+  { id: "t_cctv", name: "館內影像分析", icon: "📹", branch: "pr", desc: "監視畫面自動辨識異常聚集與喧鬧，保全更快發現。", effectText: "保全自動報警的機率 +10%", cost: 6_000_000, ticks: 288, minLevel: 2, requires: [], fx: { rowdyCatch: 0.1 } },
   { id: "t_listen", name: "輿情監測系統", icon: "📡", branch: "pr", desc: "盯著町聲上的風向，有人帶節奏時第一時間澄清。", effectText: "水軍與爆料造成的傷害 −30%", cost: 8_000_000, ticks: 432, minLevel: 3, requires: [], fx: { rumorMult: 0.7 } },
   { id: "t_forensic", name: "數位鑑識", icon: "🔍", branch: "pr", desc: "保存貼文與帳號紀錄，律師追查時有憑有據。", effectText: "追查匿名貼文的成功率 +15%", cost: 9_000_000, ticks: 504, minLevel: 3, requires: ["t_listen"], fx: { discloseBonus: 0.15 } },
 ];

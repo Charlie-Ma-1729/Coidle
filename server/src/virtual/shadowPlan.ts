@@ -1,4 +1,4 @@
-import { INTEL_DEPTS, TAX_MIN_LEVEL, TIES_MIN_LEVEL, UNDERCURRENT, specialKindOf, type Command, type MallState, type VirtualPersona } from "@coidle/shared";
+import { INTEL_DEPTS, TAX_MIN_LEVEL, TIES_MIN_LEVEL, UNDERCURRENT, rowdyActive, specialKindOf, type Command, type MallState, type VirtualPersona } from "@coidle/shared";
 
 /** 虛擬玩家對「暗潮」的經營取向：依人格固定，和現況不同才下指令（解鎖等級不到的指令會被引擎拒絕，略過即可） */
 type Style = { guard: 0 | 1 | 2; pr: 0 | 1; intel: 0 | 1; legal: 0 | 1; smuggle: 0 | 1 | 2; evade: 0 | 1 | 2; tie?: "guild" | "gang" | "official" };
@@ -13,9 +13,12 @@ const GEARED = ["finance", "logistics", "food", "staffing", "hotel", "energy", "
 const COMFORT = 20_000_000;
 
 export function shadowPlan(policy: VirtualPersona["policy"], s: MallState): Command[] {
-  if (!UNDERCURRENT.enabled || s.funds < COMFORT) return [];
+  if (!UNDERCURRENT.enabled) return [];
+  // 有人在鬧：勤快的、定期看店的會自己報警（不看手頭寬不寬）
+  const riot: Command[] = (policy === "diligent" || policy === "periodic") && rowdyActive(s) && !s.rowdy!.police ? [{ type: "rowdyPolice" }] : [];
+  if (s.funds < COMFORT) return riot;
   const st = STYLE[policy];
-  const out: Command[] = [];
+  const out: Command[] = [...riot];
   if ((s.guard ?? 0) !== st.guard) out.push({ type: "setGuard", level: st.guard });
   if ((s.pr ?? 0) !== st.pr) out.push({ type: "setPr", level: st.pr });
   if ((s.intel ?? 0) !== st.intel && INTEL_DEPTS[st.intel]) out.push({ type: "setIntel", level: st.intel });

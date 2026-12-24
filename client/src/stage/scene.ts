@@ -1078,24 +1078,43 @@ export class StageScene {
       if (hat !== undefined) g.rect(x - 5, y - 23, 10, 4).fill(hat);
     };
     const rowdy = sec.rowdy;
-    // 抓到的：保全押著一個人往左邊大門走
-    const escort = rowdy?.caught ? mid - ((t * 26) % Math.max(1, mid - 16)) : 0;
+    // 被帶走的：警察押著人往左邊大門走
+    const arrested = rowdy?.police === "arrested";
+    const escort = arrested ? mid - ((t * 26) % Math.max(1, mid - 16)) : 0;
     if (rowdy) {
-      if (rowdy.caught) {
-        person(escort + 14, laneY, 0x5b2a4a, 0x111111);
-        g.moveTo(escort + 6, laneY - 9).lineTo(escort + 10, laneY - 9).stroke({ width: 2, color: 0xffffff });
-      } else {
-        for (let i = 0; i < 3; i++) {
-          const x = mid - 46 + i * 46 + Math.round(Math.sin(t * 1.6 + i * 2.1) * 10);
-          const y = laneY + (i % 2 === 0 ? 0 : 7);
-          person(x, y, 0x5b2a4a, 0x111111);
-          // 亂丟的垃圾
-          g.rect(x + 9, y - 1, 4, 3).fill(0xc9c2a8);
-          g.rect(x - 14, y + 3, 3, 3).fill(0x8a9a6a);
-          if (Math.sin(t * 4 + i * 2) > 0) {
-            // 大聲嚷嚷
-            g.poly([x + 4, y - 27, x + 10, y - 34, x + 8, y - 28, x + 14, y - 29, x + 5, y - 23]).fill(0xff5a5a);
-          }
+      for (let i = 0; i < rowdy.n; i++) {
+        const x = mid - 60 + i * 26 + Math.round(Math.sin(t * (rowdy.wild ? 3.4 : 1.6) + i * 2.1) * (rowdy.wild ? 14 : 8));
+        const y = laneY + (i % 2 === 0 ? 0 : 7);
+        person(x, y, 0x5b2a4a, 0x111111);
+        if (Math.sin(t * 4 + i * 2) > 0) {
+          // 大聲嚷嚷
+          g.poly([x + 4, y - 27, x + 10, y - 34, x + 8, y - 28, x + 14, y - 29, x + 5, y - 23]).fill(0xff5a5a);
+        }
+        if (!rowdy.wild) continue;
+        // 鬧大了：亂丟垃圾、東西在飛
+        g.rect(x + 9, y - 1, 4, 3).fill(0xc9c2a8);
+        g.rect(x - 14, y + 3, 3, 3).fill(0x8a9a6a);
+        const k = (t * 0.9 + i * 0.37) % 1;
+        g.rect(x + 8 + k * 26, y - 16 - Math.sin(k * Math.PI) * 18, 5, 5).fill(0xc9a46a).stroke({ width: 1, color: 0x6b4a22 });
+      }
+      if (rowdy.police) {
+        // 警車停在左側大門外，紅燈一閃一閃
+        g.roundRect(12, laneY - 20, 44, 18, 4).fill(0xf0f0f4).stroke({ width: 1, color: 0x12101e });
+        g.rect(12, laneY - 11, 44, 8).fill(0x1b1b2a);
+        g.roundRect(28, laneY - 25, 12, 5, 2).fill(Math.sin(t * 9) > 0 ? 0xff3b3b : 0x7a1f1f);
+        g.circle(20, laneY - 2, 4).fill(0x050508);
+        g.circle(48, laneY - 2, 4).fill(0x050508);
+        if (arrested) {
+          person(escort, laneY, 0x1f3a8a, 0x0d1b4a);
+          person(escort + 14, laneY, 0x5b2a4a, 0x111111);
+          person(escort + 28, laneY, 0x1f3a8a, 0x0d1b4a);
+        } else {
+          // 勸離：兩名警察擋在前面，那群人往大門退
+          const back = mid - 40 - ((t * 14) % Math.max(1, mid - 120));
+          person(back + 40, laneY, 0x1f3a8a, 0x0d1b4a);
+          person(back + 54, laneY + 7, 0x1f3a8a, 0x0d1b4a);
+          person(back, laneY, 0x5b2a4a, 0x111111);
+          person(back - 18, laneY + 7, 0x5b2a4a, 0x111111);
         }
       }
     }
@@ -1169,13 +1188,13 @@ export class StageScene {
       g.circle(width - 64, laneY - 1, 5).fill(0x000000);
       g.circle(width - 30, laneY - 1, 5).fill(0x000000);
     }
-    if (sec.guard > 0 || rowdy?.caught) {
+    if (sec.guard > 0) {
       const n = Math.max(1, Math.min(2, sec.guard));
       for (let i = 0; i < n; i++) {
         const span = width - 32;
         const p = (t * 20 + i * span) % (span * 2);
         const patrol = 16 + (p < span ? p : span * 2 - p);
-        const x = rowdy?.caught && i === 0 ? escort : rowdy && !rowdy.caught ? mid - 80 - i * 16 : patrol;
+        const x = rowdy && rowdy.n > 0 ? mid - 96 - i * 16 : patrol;
         person(x, laneY + (i ? 7 : 0), 0x2f5fb8, 0x1a2f66);
         g.rect(x - 2, laneY + (i ? 7 : 0) - 11, 4, 4).fill(0xffd45a);
       }

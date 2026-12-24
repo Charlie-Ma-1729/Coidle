@@ -143,7 +143,7 @@ export function useStage(host: { current: HTMLElement | null }, o: UseStageOptio
   useEffect(() => {
     sceneRef.current?.setCleaning(o.cleaningLevel);
     sceneRef.current?.setSecurity(o.security);
-  }, [ready, o.cleaningLevel]);
+  }, [ready, o.cleaningLevel, o.security]);
 
   // 站型要在場景建圖之前設好（背景快取鍵含站型）
   setStationLook(o.stationType);

@@ -3,12 +3,12 @@
  * 場景只認 StageModel；真實資料與示範資料（fixtures）走同一條路。
  * 純函式、不依賴 DOM／Pixi。
  */
-import { TICKS_PER_DAY, CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, stationById, STATION_TYPE_NAME, spanTicksFactor, techFx, timeInfo, weatherNow, zoneOfSite, type CategoryDef, type PublicMallState, type Shop, UNDERCURRENT,
+import { TICKS_PER_DAY, CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, stationById, STATION_TYPE_NAME, spanTicksFactor, techFx, timeInfo, weatherNow, zoneOfSite, type CategoryDef, type PublicMallState, type Shop, ROWDY, rowdyActive, UNDERCURRENT,
   guardOf, hoursOn } from "@coidle/shared";
 import { dateText } from "../format";
 import { buildAttention, shopFlagsFrom, type PendingInvite } from "../ui/attention";
 import type { FloorLinkKind } from "./floorplan";
-import type { Archetype, ShopFlag, StageFloor, StageLot, StageModel, StageShop } from "./model";
+import type { Archetype, ShopFlag, StageFloor, StageLot, StageModel, StageShop, StageSecurity } from "./model";
 
 /** 區域 → 樓層標籤（依區域階層由下往上） */
 export const FLOOR_LABELS: Record<string, string> = { b1: "B1", f1: "1F", ent: "2F", cul: "3F", life: "4F", dining: "5F", plaza: "6F", biz: "7F" };
@@ -29,6 +29,16 @@ const RACK_RE = /服|衣|鞋|包|飾|美妝|化妝|藥妝|配件|選物|精品|�
 function siteOfState(s: PublicMallState): { name: string; type: string; typeName: string } | undefined {
   const st = stationById(s.site?.station);
   return st ? { name: st.name, type: st.type, typeName: STATION_TYPE_NAME[st.type] } : undefined;
+}
+
+/** 鬧事現場；警察到場後再停留 1 遊戲小時 */
+function rowdyScene(s: PublicMallState): Pick<StageSecurity, "rowdy"> {
+  const r = s.rowdy;
+  if (!r?.power) return {};
+  const wild = r.until - r.from >= ROWDY.escalateTicks && s.tick - r.from >= ROWDY.escalateTicks;
+  if (rowdyActive(s)) return { rowdy: { n: r.scale === 3 ? 6 : r.scale === 1 ? 2 : 4, wild } };
+  if ((r.done === "arrested" || r.done === "persuaded") && s.tick < r.until + 12) return { rowdy: { n: 0, wild: false, police: r.done } };
+  return {};
 }
 
 export function archetypeOf(cat: Pick<CategoryDef, "name" | "group">): Archetype {
@@ -192,7 +202,7 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
     dateBadge: calendarLabel(calendarDay(t.day)),
     weekend: t.offDay,
     cleaningLevel: s.cleaningLevel,
-    ...(UNDERCURRENT.enabled ? { security: { guard: guardOf(s), ...(s.rowdy && s.tick < s.rowdy.until ? { rowdy: { caught: s.rowdy.caught } } : {}), ...(s.smear && s.tick < s.smear.until ? { press: { weekly: s.smear.weekly } } : {}), ...(s.trolls && s.tick < s.trolls.until ? { reviews: { good: s.trolls.good } } : {}), ...((s.shady?.smuggle ?? 0) >= 2 ? { blackTruck: true } : {}), ...(s.shady?.auditUntil && s.tick < s.shady.auditUntil ? { raid: true } : {}), ...(s.ties?.guild ? { guild: true } : {}), ...(s.ties?.gang !== undefined ? { gang: true } : {}), ...(s.ties?.official ? { official: true } : {}) } } : {}),
+    ...(UNDERCURRENT.enabled ? { security: { guard: guardOf(s), ...rowdyScene(s), ...(s.smear && s.tick < s.smear.until ? { press: { weekly: s.smear.weekly } } : {}), ...(s.trolls && s.tick < s.trolls.until ? { reviews: { good: s.trolls.good } } : {}), ...((s.shady?.smuggle ?? 0) >= 2 ? { blackTruck: true } : {}), ...(s.shady?.auditUntil && s.tick < s.shady.auditUntil ? { raid: true } : {}), ...(s.ties?.guild ? { guild: true } : {}), ...(s.ties?.gang !== undefined ? { gang: true } : {}), ...(s.ties?.official ? { official: true } : {}) } } : {}),
     weather: weatherNow(s),
     // 「客流預測」科技才看得到明日預報；事件強制的天氣預報不到
     tomorrow: techFx(s.tech.done).forecast ? dayWeather(t.day + 1, zoneOfSite(s.site)) : null,

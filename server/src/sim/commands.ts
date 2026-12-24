@@ -14,6 +14,7 @@ import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
 } from "@coidle/shared";
 import { logFlow } from "./flow";
 import { specialAct } from "./special";
+import { callPolice, calmRowdy } from "./rowdy";
 import { groupCash, groupPay, peekTender, quitTie } from "./shady";
 import {
   CATEGORY_BY_ID,
@@ -314,6 +315,13 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       if (s.level < ROWDY_MIN_LEVEL) return err(`商場 Lv.${ROWDY_MIN_LEVEL} 才能設保全部`);
       s.guard = cmd.level;
       break;
+
+    case "rowdyPolice":
+    case "rowdyCalm": {
+      const why = cmd.type === "rowdyPolice" ? callPolice(s) : calmRowdy(s);
+      if (why) return err(why);
+      break;
+    }
 
     case "setPr":
     case "setIntel": {

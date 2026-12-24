@@ -305,7 +305,7 @@ export type WeatherKind = "clear" | "cloudy" | "rain" | "storm";
 export type Modifier =
   /** 事件強制的天氣（例如連日大雨、颱風、寒流、酷暑）：期間內蓋過依日期決定的天氣 */
   | { kind: "weather"; weather: WeatherKind; temp: number; endTick: number }
-  | { kind: "traffic"; persona: PersonaId | "all"; mult: number; endTick: number; tag?: "post" | "me" }
+  | { kind: "traffic"; persona: PersonaId | "all"; mult: number; endTick: number; tag?: "post" | "me" | "rowdy" }
   | { kind: "supply"; mult: number; endTick: number }
   | { kind: "demand"; category: CategoryId; mult: number; endTick: number; tag?: "media"; poster?: "gold" | "small"; queue?: "normal" | "big" | "ticket" };
 
@@ -1159,7 +1159,27 @@ export interface MallState {
   /** 最近一次被爆料（畫面用）：tick < until 時門口有記者 */
   smear?: { from: number; until: number; weekly: boolean };
   /** 最近一次被人鬧場（畫面用）：tick < until 時場內有奧客 */
-  rowdy?: { from: number; until: number; caught: boolean };
+  rowdy?: {
+    from: number;
+    until: number;
+    /** 被警察當場帶走 */
+    caught: boolean;
+    /** 以下是持續事件（舊存檔沒有）：id＝伺服器的案件編號，power＝傷害倍率 */
+    id?: number;
+    scale?: 1 | 2 | 3;
+    power?: number;
+    gang?: boolean;
+    /** 鬧大後停業中的店 */
+    closed?: string[];
+    police?: { at: number; by: "guard" | "manual" };
+    calmed?: boolean;
+    said?: boolean;
+    returned?: boolean;
+    returnAt?: number;
+    done?: "arrested" | "persuaded" | "left";
+    /** 有沒有留下可以追查的紀錄 */
+    record?: boolean;
+  };
   cleanliness: number;
   equipment: number;
   cleaningLevel: 0 | 1 | 2;

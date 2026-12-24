@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { SPEED_PRESETS, isPaused, presetOfSpeed } from "@coidle/shared";
 import { ClockBanner } from "../components/ClockBanner";
+import { RowdyBanner } from "../components/RowdyBanner";
 import { SitePickerSheet } from "../components/SiteBanner";
 import { money } from "../format";
 import { api } from "../api";
@@ -22,7 +23,7 @@ import { facilitySpec } from "./facilityspec";
 import { BuildSheet } from "../screens/BuildSheet";
 import { ShopSheet } from "../screens/ShopSheet";
 import { PersonalHost } from "../screens/Personal";
-import { hubRequest, invites, leaveMall, mallId, openPersonal, personalPage, worldFocus, sitePickerOpen, mallInfo, myMalls, noShares, online, refreshInvites, refreshMallInfo, run, setClock, spectating, state, supplyFocus, toast, user } from "../store";
+import { hubRequest, sceneRequest, invites, leaveMall, mallId, openPersonal, personalPage, worldFocus, sitePickerOpen, mallInfo, myMalls, noShares, online, refreshInvites, refreshMallInfo, run, setClock, spectating, state, supplyFocus, toast, user } from "../store";
 import { shownSpeed, speedLocked, timeFlow, useLiveMinute } from "../serverTime";
 import { locateShop, toStageModel } from "./adapter";
 import type { AttentionItem, HubId } from "./model";
@@ -185,6 +186,14 @@ function StageGameInner() {
     openHub(hubReq.hub, hubReq.tab);
   }, [hubReq]);
 
+  const wantScene = sceneRequest.value;
+  useEffect(() => {
+    if (!wantScene) return;
+    sceneRequest.value = false;
+    const i = model?.floors.findIndex((f) => f.ground) ?? -1;
+    if (i >= 0) setFloorIdx(i);
+  }, [wantScene]);
+
   // 從集團頁的主選單進來：直接打開那一頁；關掉就回集團
   const jump = groupJump.value;
   useEffect(() => {
@@ -314,6 +323,7 @@ function StageGameInner() {
             </button>
           </div>
         )}
+        <RowdyBanner />
         <ClockBanner />
       </div>
 

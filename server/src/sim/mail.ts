@@ -1,7 +1,8 @@
-import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_SCALES, trollScaleOf, TROLL_HIT, TROLL_EXPOSED_REP, POST_TYPES, REPLY_REWARD_REP, SOCIAL, TIME_SCALE, PERSONA_IDS, REVIEW_DEADLINE_TICKS, brandOf, clampBrand, timeInfo } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_SCALES, trollScaleOf, TROLL_HIT, TROLL_EXPOSED_REP, POST_TYPES, REPLY_REWARD_REP, SOCIAL, TIME_SCALE, PERSONA_IDS, REVIEW_DEADLINE_TICKS, brandOf, clampBrand, timeInfo } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog, nextId } from "./state";
+import { rowdyStatement, startRowdy } from "./rowdy";
 import { applyCmPay } from "./commission";
 import { applyChainSettle } from "./chainStore";
 import { credit } from "./wallet";
@@ -96,21 +97,8 @@ export function applyMail(s: MallState, mail: Mail): void {
     }
     // 有人派人來鬧場（暗潮湧動）：伺服器已決定保全有沒有抓到；出手者匿名
     case "rowdy_hit": {
-      const caught = p.caught === true;
-      const d = caught ? ROWDY_CAUGHT : ROWDY_HIT;
-      const c = num(p.c, 0, 1) * (num(p.boost, 0.5, 2) || 1);
-      const rng = createRng(hash32(s.seed ^ 0x2b1d, s.tick));
-      applyEffects(
-        s,
-        [
-          { t: "traffic", persona: "all", mult: 1 - (1 - d.trafficMult) * c, ticks: d.ticks },
-          { t: "cleanliness", amount: d.cleanliness },
-          ...(d.rep ? [{ t: "index" as const, which: "localRep" as const, amount: d.rep }] : []),
-        ],
-        rng,
-      );
-      s.rowdy = { from: s.tick, until: s.tick + d.ticks, caught };
-      notice(s, caught ? "🚨 有人在館內鬧事，保全當場攔下並報警。幕後是誰要等警方偵辦。" : "😠 有一群人在館內佔位、大聲客訴、亂丟垃圾，客人受到影響（暫時的）。");
+      const scale = p.scale === 1 || p.scale === 3 ? p.scale : 2;
+      startRowdy(s, { id: num(p.id, 0, 1e12), scale, c: num(p.c, 0, 1) * (num(p.boost, 0.5, 2) || 1), gang: p.gang === true });
       break;
     }
     // 被人拿狀況做文章（爆料者匿名）。公關部能壓低傷害
@@ -160,6 +148,10 @@ export function applyMail(s: MallState, mail: Mail): void {
     // 町聲：官方帳號發文／回覆客訴的小幅效果。效果只看類型，不看文字
     case "social_effect": {
       // 集團／事業官方帳號：品牌分數與該事業的短期營收
+      if (p.type === "rowdy_statement") {
+        rowdyStatement(s, typeof p.rep === "number" && p.rep > 0);
+        break;
+      }
       if (p.type === "brand") {
         if (s.group) s.group.brand = { ...s.group.brand, score: clampBrand(brandOf(s.group) + num(p.amount, 0, 1)) };
         const v = typeof p.venture === "string" && Object.hasOwn(s.ventures ?? {}, p.venture) ? (s.ventures as Record<string, { promo?: { until: number; mult: number } }>)[p.venture] : undefined;

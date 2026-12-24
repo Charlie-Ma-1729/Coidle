@@ -23,8 +23,39 @@ export const guardOf = (s: { guard?: number }): GuardLevel => (s.guard === 1 || 
 export const guardWage = (s: { guard?: number }): number => (UNDERCURRENT.enabled ? GUARDS[guardOf(s)]!.wage : 0);
 
 /** 鬧場的效果（起始值，之後用模擬調）。抓到人就提早結束。 */
-export const ROWDY_HIT = { trafficMult: 0.96, ticks: 144, cleanliness: -12, rep: -1 };
-export const ROWDY_CAUGHT = { trafficMult: 0.98, ticks: 24, cleanliness: -3, rep: 0 };
+export type RowdyScale = 1 | 2 | 3;
+/** 出手規模：費用、傷害、被追查的機率、鬧大後停業的店數 */
+export const ROWDY_SCALES: Record<RowdyScale, { name: string; cost: number; power: number; trace: number; shops: number }> = {
+  1: { name: "小", cost: 0.6, power: 0.5, trace: 0.6, shops: 1 },
+  2: { name: "中", cost: 1, power: 1, trace: 1, shops: 1 },
+  3: { name: "大", cost: 2.5, power: 1.5, trace: 1.6, shops: 2 },
+};
+/**
+ * 鬧事是持續中的狀況（docs/rowdy-response-plan.md）。時間單位是 tick（5 遊戲分鐘）；
+ * 傷害是中規模、完全不處理一整天的值
+ */
+export const ROWDY = {
+  ticks: 288,
+  escalateTicks: 12,
+  traffic: { noisy: 0.06, escalated: 0.15 },
+  clean: { start: 4, total: 35 },
+  rep: { start: 0.5, total: 4 },
+  /** 鬧大的那一刻砸東西：清潔、口碑再掉一截（算在上面的總量裡），修理費＝這個數 × 商場等級 */
+  burst: { clean: 14, rep: 1.2, repair: 200_000 },
+  /** 警察到場：20–90 遊戲分鐘 */
+  police: { min: 4, max: 18 },
+  returnP: { plain: 0.35, gang: 0.55 },
+  returnAfter: { min: 12, max: 36 },
+  /** 店長出面：剩下的傷害打折；花費＝這個數 × 商場等級 */
+  calmMult: 0.6,
+  calmCost: 30_000,
+  statement: { good: 1.5, bad: -1 },
+  /** 警方查出主使的基本機率：當場抓人／勸離但有錄影 */
+  solve: { arrested: 0.6, record: 0.3 },
+};
+export type RowdyOutcome = "arrested" | "persuaded" | "left";
+/** 鬧事還沒結束 */
+export const rowdyActive = (s: { tick: number; rowdy?: { until: number; power?: number; done?: RowdyOutcome } }): boolean => !!s.rowdy?.power && !s.rowdy.done && s.tick < s.rowdy.until;
 
 /** 抓到人後報警：警方查出金主的機率與所需的真實時間 */
 export const POLICE_SOLVE_P = 0.4;

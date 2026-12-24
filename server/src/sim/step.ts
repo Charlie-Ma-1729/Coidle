@@ -64,6 +64,7 @@ import {
   UPKEEP,
   upkeepCostPerDay,
   upkeepTarget, hoursOn, hourShares, siteOf } from "@coidle/shared";
+import { tickRowdy } from "./rowdy";
 import { closeShop } from "@coidle/shared";
 import { nameDraw, shopNameScore, teamTrafficMult, TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, hqRent, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
@@ -151,6 +152,7 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
   tracked(s, "設施營運", () => stepFacilities(s));
   receiveDeliveries(s);
   expireModifiers(s);
+  tickRowdy(s);
   endPromos(s);
   startDuePromos(s);
   tracked(s, "進貨合約", () => suppliersTick(s));

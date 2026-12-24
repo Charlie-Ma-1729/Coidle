@@ -1099,6 +1099,13 @@ export const MIGRATIONS: string[] = [
   CREATE TABLE social_bios (key TEXT PRIMARY KEY, bio TEXT NOT NULL);
   CREATE TABLE social_memory (user_id INTEGER PRIMARY KEY, facts TEXT NOT NULL);
   `,
+  `
+  -- 鬧場：出手規模與最後怎麼收場（''＝還沒收場）
+  ALTER TABLE incidents ADD COLUMN scale INTEGER NOT NULL DEFAULT 2;
+  ALTER TABLE incidents ADD COLUMN result TEXT NOT NULL DEFAULT '';
+  -- 改版前的鬧場是一次性的，早就結束了
+  UPDATE incidents SET result = 'old' WHERE kind = 'rowdy';
+  `,
 ];
 
 export function openDb(path: string): Db {

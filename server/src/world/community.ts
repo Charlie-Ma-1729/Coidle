@@ -1254,6 +1254,8 @@ export class CommunityService {
 
   /** 發得對不對時機 */
   private topEffect(mallId: number, r: PostRow, fx?: PostFx): void {
+    // 鬧事期間官方出面說明：說得好扳回口碑，硬拗更糟（引擎一次事件只算一次）
+    if (r.author_key.startsWith("m:") && this.host.issuesOf(mallId).includes("rowdy")) this.host.effect(mallId, "rowdy_statement", { rep: fx ? fx.rep : r.kind === "apology" || r.kind === "notice" ? 1 : 0 });
     const e = this.entry(r.author_key);
     if (!e) return this.host.effect(mallId, r.kind);
     const { day, wet } = this.moment(e, this.now());

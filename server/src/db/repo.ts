@@ -1741,8 +1741,8 @@ export class Repo {
     return { n: Number(r.n), last: Number(r.last) };
   }
   // ── 管理室「暗潮」：最近的出手紀錄（唯讀）
-  covertIncidents(limit: number): { id: number; ts: number; kind: string; attacker: number; user_name: string | null; target_key: string; cost: number; caught: number; solve_at: number; done: number; asked: number }[] {
-    return this.db.prepare("SELECT i.id, i.ts, i.kind, i.attacker, u.username AS user_name, i.target_key, i.cost, i.caught, i.solve_at, i.done, i.asked FROM incidents i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.ts DESC, i.id DESC LIMIT ?").all(limit) as never;
+  covertIncidents(limit: number): { id: number; ts: number; kind: string; attacker: number; user_name: string | null; target_key: string; cost: number; caught: number; solve_at: number; done: number; asked: number; scale: number; result: string }[] {
+    return this.db.prepare("SELECT i.id, i.ts, i.kind, i.attacker, u.username AS user_name, i.target_key, i.cost, i.caught, i.solve_at, i.done, i.asked, i.scale, i.result FROM incidents i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.ts DESC, i.id DESC LIMIT ?").all(limit) as never;
   }
   covertAttacks(limit: number): { id: number; ts: number; attacker: number; target_key: string; persona: string }[] {
     return this.db.prepare("SELECT id, ts, attacker, target_key, persona FROM attacks ORDER BY ts DESC, id DESC LIMIT ?").all(limit) as never;
@@ -1752,6 +1752,16 @@ export class Repo {
   addIncident(i: { ts: number; kind: string; attacker: number; userId: number; targetKey: string; cost: number; caught: boolean; solveAt: number }): number {
     const r = this.db.prepare("INSERT INTO incidents (ts, kind, attacker, user_id, target_key, cost, caught, solve_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(i.ts, i.kind, i.attacker, i.userId, i.targetKey, i.cost, i.caught ? 1 : 0, i.solveAt);
     return Number(r.lastInsertRowid);
+  }
+  /** 鬧場：規模另外記；還沒收場的案件等對方商場回報結果 */
+  setIncidentScale(id: number, scale: number): void {
+    this.db.prepare("UPDATE incidents SET scale = ? WHERE id = ?").run(scale, id);
+  }
+  rowdyOpen(): { id: number; ts: number; attacker: number; target_key: string; scale: number }[] {
+    return this.db.prepare("SELECT id, ts, attacker, target_key, scale FROM incidents WHERE kind = 'rowdy' AND result = '' ORDER BY id LIMIT 100").all() as never;
+  }
+  settleRowdy(id: number, result: string, caught: boolean, solveAt: number): void {
+    this.db.prepare("UPDATE incidents SET result = ?, caught = ?, solve_at = ? WHERE id = ?").run(result, caught ? 1 : 0, solveAt, id);
   }
   incidentsDue(now: number): { id: number; kind: string; attacker: number; target_key: string; cost: number }[] {
     return this.db.prepare("SELECT id, kind, attacker, target_key, cost FROM incidents WHERE done = 0 AND solve_at > 0 AND solve_at <= ? ORDER BY id LIMIT 100").all(now) as never;

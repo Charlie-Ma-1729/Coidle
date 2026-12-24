@@ -34,7 +34,7 @@
 |---|---|
 | `cross-mall.md` | 時間軸、名錄、賽季、聯名、貿易、搶客、NPC |
 | `undercurrent.md` | 暗潮湧動：名譽、水軍、商戰（已上線） |
-| `rowdy-response-plan.md` | 鬧場改版：持續狀況、報警、規模分級（計劃草案，未實作） |
+| `rowdy-response-plan.md` | 鬧場改版：持續狀況、報警、規模分級（已實作） |
 | `frontend-community-plan.md` | 入口改版與虛擬社群「町聲」（已實作） |
 | `undercurrent-regional.md` | 暗潮湧動的地區規定對照（都道府縣暴排條例） |
 | `virtual-players.md` | 虛擬玩家／假集團（真實模擬，取代 NPC 公式）：破綻盤點、資料模型、機器人控制器、數量、金流、效能、分期（第一版已實作，未部署；見文末實作紀錄） |

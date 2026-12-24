@@ -39,7 +39,9 @@ export const worldFocus = signal<{ key: string; persona?: string } | null>(null)
 /** 世界樞紐要切到哪個分頁（「附近的對手」按鈕用）；樞紐收到後清掉 */
 export const worldTabRequest = signal<string | null>(null);
 /** 要求舞台開啟某個樞紐分頁（事件選項「去換供應商」用）；舞台收到後清掉 */
-export const hubRequest = signal<{ hub: "operate" | "shadow"; tab: string } | null>(null);
+/** 鬧事橫幅的「看現場」：切到地面層 */
+export const sceneRequest = signal(false);
+export const hubRequest = signal<{ hub: "operate" | "shadow" | "social"; tab: string } | null>(null);
 /** 暗潮 → 出手：預選的對象（名錄代號） */
 export const groupTab = signal<"overview" | "ventures" | "malls" | "money" | "outside" | "shadow" | null>(null);
 export const shadowTarget = signal<string | null>(null);

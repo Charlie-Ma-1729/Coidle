@@ -1,4 +1,4 @@
-import { PERSONA_BY_ID, type PersonaId } from "@coidle/shared";
+import { PERSONA_BY_ID, ROWDY_SCALES, type PersonaId, type RowdyScale } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { MOLE_PERSONA, ROWDY_PERSONA, SMEAR_PERSONA, TIP_PERSONA, TROLL_PERSONA } from "./compete";
 
@@ -23,7 +23,8 @@ type Incident = ReturnType<Repo["covertIncidents"]>[number];
 function outcome(i: Incident): string {
   if (i.kind === "probe") return i.caught ? (i.asked ? "查到逃稅，已拿去檢舉" : "查到逃稅") : "沒查到東西";
   if (i.kind === "mole") return i.caught ? "收買失敗，當場曝光" : "內線安插成功";
-  const held = i.kind === "rowdy" && i.caught ? "保全當場抓到人；" : "";
+  if (i.kind === "rowdy" && !i.result) return "還在鬧";
+  const held = i.kind !== "rowdy" ? "" : i.result === "old" ? (i.caught ? "保全當場抓到人；" : "") : i.result === "arrested" ? "警察當場帶走人；" : i.result === "persuaded" ? "警察勸離；" : i.result === "left" ? "鬧夠了自己散；" : "";
   if (i.solve_at > 0) return held + (i.done ? "查出主使，已曝光受罰" : "追查中，之後會曝光");
   return held + (i.asked ? "對方找律師查過，沒查到" : "沒被查出");
 }
@@ -35,7 +36,7 @@ export function covertLog(repo: Repo, nameOf: (key: string) => string, attackerK
     id: `i${i.id}`,
     ts: i.ts,
     kind: i.kind,
-    label: LABEL[i.kind] ?? i.kind,
+    label: i.kind === "rowdy" ? `${LABEL.rowdy}（${ROWDY_SCALES[i.scale as RowdyScale]?.name ?? "中"}）` : (LABEL[i.kind] ?? i.kind),
     attacker: nameOf(attackerKey(i.attacker)),
     user: i.user_name ?? "",
     target: i.kind === "troll_praise" ? "自己" : nameOf(i.target_key),

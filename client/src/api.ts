@@ -312,7 +312,7 @@ export const api = {
   scout: (id: number, target: string) => request<{ target: string; cost: number; until: number }>("POST", `/api/malls/${id}/world/scout`, { target }),
   scouts: (id: number) => request<{ scouts: Record<string, number> }>("GET", `/api/malls/${id}/world/scouts`),
   compete: (id: number, target: string, persona: string) => request<{ cost: number; target: string; persona: string; hurt: boolean }>("POST", `/api/malls/${id}/world/compete`, { target, persona }),
-  rowdy: (id: number, target: string) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/rowdy`, { target }),
+  rowdy: (id: number, target: string, scale: 1 | 2 | 3 = 2) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/rowdy`, { target, scale }),
   smear: (id: number, target: string, topic: string) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/smear`, { target, topic }),
   troll: (id: number, target: string | null, scale: number = 1) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/troll`, { target, scale }),
   disclose: (id: number) => request<{ cost: number }>("POST", `/api/malls/${id}/world/disclose`, {}),
