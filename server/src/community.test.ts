@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { smearTrue, ALL_VENTURE_DEFS, BUSINESS_TALK, HAPPENINGS, STORIES, TICKS_PER_DAY, SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite, MEDIA_ACCOUNT  } from "@coidle/shared";
+import { smearTrue, ALL_VENTURE_DEFS, BUSINESS_TALK, HAPPENINGS, STORIES, TICKS_PER_DAY, SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite, MEDIA_ACCOUNT, techFx } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -766,5 +766,13 @@ describe("町聲：貼文類型自動判斷", () => {
     const b = c.post(t.v, { text: "週末全館特賣，歡迎光臨" });
     await c.review(async () => null);
     expect(c.db.get(b)!.kind).toBe("promo");
+  });
+});
+
+describe("公關與資安科技", () => {
+  it("效果有併進科技摘要", () => {
+    const fx = techFx(["t_cctv", "t_listen", "t_forensic"]);
+    expect([fx.rowdyCatch, fx.rumorMult, fx.discloseBonus]).toEqual([0.1, 0.7, 0.15]);
+    expect(techFx([]).rumorMult).toBe(1);
   });
 });

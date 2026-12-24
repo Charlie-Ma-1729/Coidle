@@ -652,6 +652,7 @@ export class MallService {
       },
       assertCanInteract: (id) => this.assertCanInteract(id),
       related: (a, b) => this.related(a, b),
+      tech: (id) => techFx(this.sync(id).tech.done),
       guardLevel: (id) => guardOf(this.sync(id)),
       intelLevel: (id) => intelOf(this.sync(id)),
       prLevel: (id) => prOf(this.sync(id)),

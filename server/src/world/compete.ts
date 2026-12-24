@@ -36,6 +36,7 @@ import {
   TROLL_MIN_LEVEL,
   trollCost,
   TROLL_SCALES,
+  type TechSummary,
   type TrollScale,
   TROLL_PRAISE_TRACE_P,
   TROLL_TRACE_MULT,
@@ -91,6 +92,8 @@ export interface CompeteHost {
   assertCanInteract?(mallId: number): void;
   /** 兩座真人商場是不是關係企業（有共同的經營者）；沒給就不檢查 */
   related?(a: number, b: number): boolean;
+  /** 這座商場的公關與資安科技 */
+  tech?(mallId: number): Pick<TechSummary, "rowdyCatch" | "rumorMult" | "discloseBonus">;
   /** 這座商場保全部的級別（暗潮湧動） */
   guardLevel?(mallId: number): number;
   intelLevel?(mallId: number): number;
@@ -231,7 +234,7 @@ export class CompeteService {
     const t = this.now();
     this.repo.addAttack(t, mallId, targetKey, ROWDY_PERSONA);
     const targetId = keyToId(targetKey);
-    const caught = targetId !== null && this.rnd() < GUARDS[this.host.guardLevel?.(targetId) ?? 0]!.catchP;
+    const caught = targetId !== null && this.rnd() < Math.min(0.95, GUARDS[this.host.guardLevel?.(targetId) ?? 0]!.catchP + (this.host.tech?.(targetId).rowdyCatch ?? 0));
     const backed = this.host.ties?.(mallId).gang !== undefined;
     const solveAt = caught && this.rnd() < POLICE_SOLVE_P * (backed ? GANG_TRACE_MULT : 1) ? t + POLICE_MS : 0;
     this.repo.addIncident({ ts: t, kind: "rowdy", attacker: mallId, userId, targetKey, cost, caught, solveAt });
@@ -341,7 +344,7 @@ export class CompeteService {
     this.repo.addIncident({ ts: t, kind: "smear", attacker: mallId, userId, targetKey, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
     if (targetId !== null) {
       const c = competeCoef(this.repo, `m:${mallId}`, targetKey);
-      const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage * (this.host.ties?.(targetId).guild ? GUILD_DAMAGE_MULT : 1);
+      const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage * (this.host.ties?.(targetId).guild ? GUILD_DAMAGE_MULT : 1) * (this.host.tech?.(targetId).rumorMult ?? 1);
       this.repo.addMail(targetId, "smear_hit", { topic: def.id, weekly, damage, c: c * (planted ? MOLE_HIT_BOOST : 1) }, t, t, this.repo.serverTick(t));
       this.host.chatter?.({ kind: "smear", targetKey, topic: def.id, weekly });
       this.host.deliver(targetId);
@@ -380,7 +383,7 @@ export class CompeteService {
     const traced = targetId !== null && this.rnd() < INTEL_DEPTS[this.host.intelLevel?.(targetId) ?? 0]!.traceP * TROLL_TRACE_MULT * size.trace * (planted ? MOLE_TRACE_MULT : 1);
     this.repo.addIncident({ ts: t, kind: "troll", attacker: mallId, userId, targetKey, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
     if (targetId !== null) {
-      const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage;
+      const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage * (this.host.tech?.(targetId).rumorMult ?? 1);
       this.repo.addMail(targetId, "troll_hit", { scale, damage, c: competeCoef(this.repo, `m:${mallId}`, targetKey) * (planted ? MOLE_HIT_BOOST : 1) }, t, t, this.repo.serverTick(t));
       this.host.chatter?.({ kind: "troll", targetKey, good: false, posts: size.posts });
       this.host.deliver(targetId);
@@ -404,7 +407,7 @@ export class CompeteService {
     if (!this.host.spend(mallId, DISCLOSE_COST)) throw new ServiceError(400, "資金不足");
     this.repo.setMeta(`trace_until:${mallId}`, String(t + DISCLOSE_MS));
     const hit = this.repo.openAttack(`m:${mallId}`, t - DISCLOSE_WINDOW_MS);
-    const found = !!hit && this.rnd() < LEGAL_DEPTS[this.host.legalLevel?.(mallId) ?? 0]!.discloseP;
+    const found = !!hit && this.rnd() < Math.min(0.95, LEGAL_DEPTS[this.host.legalLevel?.(mallId) ?? 0]!.discloseP + (this.host.tech?.(mallId).discloseBonus ?? 0));
     // 沒查到也不取消警方原本的結果；查到就取比較快的那個
     if (hit) this.repo.askIncident(hit.id, found ? Math.min(Number(hit.solve_at) || Infinity, t + DISCLOSE_MS) : Number(hit.solve_at));
     // 「沒有人搞鬼」和「查不到」回報同一句，不洩漏有沒有被攻擊

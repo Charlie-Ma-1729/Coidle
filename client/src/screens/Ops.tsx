@@ -307,7 +307,7 @@ function GuardCard() {
         ))}
       </div>
       <p class="small dim">
-        有人來館內鬧事時，當場攔下的機率 {Math.round(GUARDS[level]!.catchP * 100)}%。攔下後會報警，警方有機會查出背後指使的商場。
+        有人來館內鬧事時，當場攔下的機率 {Math.round(Math.min(0.95, GUARDS[level]!.catchP + techFx(s.tech.done).rowdyCatch) * 100)}%。攔下後會報警，警方有機會查出背後指使的商場。
       </p>
     </Card>
   );

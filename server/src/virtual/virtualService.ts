@@ -1,4 +1,4 @@
-import {
+import { TECHS, techBlocker,
   GROUP_FEE,
   GROUP_MIN_LEVEL,
   GROUP_MIN_REVENUE,
@@ -479,6 +479,7 @@ export class VirtualService {
           // 沒權限、被擋下：和真人一樣就是做不成
         }
       }
+      this.maybeDefend(mallId, user);
       this.answerAlliances(mallId, rnd);
       this.maybeDividend(mallId, userId, rnd);
       this.social.act(userId, mallId, persona, persona.visitsPerDay, rnd);
@@ -519,6 +520,18 @@ export class VirtualService {
     for (const r of this.activeRows()) {
       const user = { id: r.user_id, displayName: r.display_name };
       for (const mallId of this.repo.virtualMallIds(r.user_id).filter((id) => this.repo.groupOfHq(id) === null)) this.keepRunning(mallId, user);
+    }
+  }
+
+  /** 虛擬商場也會研發公關與資安科技，免得只有真人吃得到 */
+  private maybeDefend(mallId: number, user: { id: number; displayName: string }): void {
+    const s = this.svc.sync(mallId);
+    const next = TECHS.find((t) => t.branch === "pr" && !techBlocker(s, t) && s.funds > t.cost * 4);
+    if (!next) return;
+    try {
+      this.svc.runCommand(mallId, user, { type: "startTech", id: next.id });
+    } catch {
+      // 和真人一樣就是做不成
     }
   }
 
