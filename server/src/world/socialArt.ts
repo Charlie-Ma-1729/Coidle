@@ -1,6 +1,6 @@
 // 町聲的頭像與橫幅：週刊町角用高階模型單獨畫（最優先）；居民一張圖切 16 格，橫幅共用一批，慢慢生成；
 // 約三成居民維持預設頭像。玩家可以自己上傳，經 AI 看過才給別人看。
-import { HOBBIES, MEDIA_ACCOUNT, residentByKey } from "@coidle/shared";
+import { MEDIA_ACCOUNT, residentByKey, type HobbyId } from "@coidle/shared";
 import type { ChatMessage } from "../ai/openrouter";
 import type { Db } from "../db/db";
 
@@ -8,8 +8,10 @@ export const NEWS_ART_MODEL = "openai/gpt-image-2";
 export const ART_MODEL = "black-forest-labs/flux.2-klein-4b";
 
 const BANNER_POOL = 12;
-const SHEETS_MAX = 8;
-const CELLS = 16;
+const SHEETS_MAX = 32;
+/** 一張圖切 2×2：16 格時模型不照格線畫，切出來是歪的 */
+const CELLS = 4;
+const HOBBY_ART: Record<HobbyId, string> = { ramen: "a bowl of ramen", dog: "a dog", plants: "potted plants on a balcony", drama: "a sofa with a television glow and snacks", photo: "a vintage camera", cafe: "a cup of coffee on a cafe table", cook: "a simmering cooking pot", run: "running shoes on a riverside path", books: "a stack of books", games: "a handheld game controller" };
 /** 週刊以外每天最多幾張 */
 const PER_DAY = 4;
 const DAY = 86_400_000;
@@ -110,6 +112,9 @@ export class SocialArt {
     if (this.busy) return null;
     this.busy = true;
     try {
+      // 舊的 16 格頭像切歪了：整批收掉重畫
+      this.db.prepare("DELETE FROM social_faces WHERE art_id IN (SELECT id FROM social_art WHERE tag = 'sheet')").run();
+      this.db.prepare("DELETE FROM social_art WHERE tag = 'sheet'").run();
       for (const [slot, prompt, aspect] of [["a", NEWS_AVATAR, "1:1"], ["b", NEWS_BANNER, "21:9"]] as const) {
         if (this.hasFace(MEDIA_ACCOUNT.key, slot)) continue;
         const img = await p.image("art_news", NEWS_ART_MODEL, prompt, aspect, true);
@@ -118,24 +123,21 @@ export class SocialArt {
         return `週刊${slot === "a" ? "頭像" : "橫幅"}`;
       }
       const since = this.now() - DAY;
-      if (this.count("banner", since) + this.count("sheet", since) >= PER_DAY) return null;
+      if (this.count("banner", since) + this.count("sheet4", since) >= PER_DAY) return null;
       const banners = this.count("banner");
-      const sheets = this.count("sheet");
+      const sheets = this.count("sheet4");
       const who = sheets < SHEETS_MAX ? this.waiting() : [];
-      if (banners < BANNER_POOL && (banners <= sheets * 2 || who.length < 4)) {
+      if (banners < BANNER_POOL && (banners <= sheets / 2 || who.length < CELLS)) {
         const img = await p.image("art_banner", ART_MODEL, `Wide panoramic social media header illustration: ${SCENES[banners % SCENES.length]}. Soft, painterly, calm. ${NO_TEXT}`, "21:9", true);
         if (!img) return null;
         this.addArt("banner", img.mime, img.data);
         return "橫幅";
       }
-      if (who.length < 4) return null;
-      const lines = Array.from({ length: CELLS }, (_, i) => {
-        const hobby = who[i] ? HOBBIES[residentByKey(who[i]!)!.hobby].label : "a favourite everyday object";
-        return `${i + 1}. ${AVATAR_STYLES[(i + sheets) % AVATAR_STYLES.length]} about the hobby "${hobby}"`;
-      });
-      const img = await p.image("art_sheet", ART_MODEL, `A sprite sheet: a strict 4 by 4 grid of 16 separate square profile pictures of equal size, edge to edge, no gaps, no borders. Each cell has one centred subject that reads well inside a circle (pets, food, objects, scenery; never a realistic human face). ${NO_TEXT} Cells in reading order:\n${lines.join("\n")}`, "1:1", true);
+      if (who.length < CELLS) return null;
+      const lines = who.map((key, n) => `${n + 1}. ${AVATAR_STYLES[(n + sheets) % AVATAR_STYLES.length]} of ${HOBBY_ART[residentByKey(key)!.hobby]}`);
+      const img = await p.image("art_sheet", ART_MODEL, `Exactly four separate square pictures arranged as a 2 by 2 grid that fills the whole canvas: the dividing lines are exactly at the middle. Each quarter is a full-bleed square picture with its own background reaching all its edges, one subject centred and filling most of it. No circles, no frames, no badges, no stickers, no margins, no human faces. ${NO_TEXT} Quarters in reading order:\n${lines.join("\n")}`, "1:1", true);
       if (!img) return null;
-      const id = this.addArt("sheet", img.mime, img.data);
+      const id = this.addArt("sheet4", img.mime, img.data);
       who.forEach((key, i) => this.setFace(key, "a", id, i, "ok"));
       return `居民頭像 ${who.length} 個`;
     } finally {

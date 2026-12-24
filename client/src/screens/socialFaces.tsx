@@ -27,12 +27,12 @@ export function loadFaces(force = false): void {
 
 const src = (art: number) => `/api/social/art/${art}`;
 
-/** 頭像圖片（沒有就回 null，用預設的字母頭像）。cell ≥ 0＝4×4 大圖裡的那一格，放大一點蓋掉格線 */
+/** 頭像圖片（沒有就回 null，用預設的字母頭像）。cell ≥ 0＝2×2 大圖裡的那一格，放大一點蓋掉格線 */
 export function faceImage(key: string) {
   const a = faces.value.faces[key]?.a;
   if (!a) return null;
   const [art, cell] = a;
-  return <img src={src(art)} alt="" loading="lazy" style={cell < 0 ? { width: "100%", height: "100%", objectFit: "cover" } : { width: "440%", left: `${-((cell % 4) * 110 + 5)}%`, top: `${-(Math.floor(cell / 4) * 110 + 5)}%` }} />;
+  return <img src={src(art)} alt="" loading="lazy" style={cell < 0 ? { width: "100%", height: "100%", objectFit: "cover" } : { width: "220%", left: `${-((cell % 2) * 110 + 5)}%`, top: `${-(Math.floor(cell / 2) * 110 + 5)}%` }} />;
 }
 
 export function Banner({ k }: { k: string }) {
