@@ -48,7 +48,11 @@ const talkTimer = setInterval(() => {
     .catch((e) => console.error("[social]", e));
 }, 60_000);
 // 町聲頭像與橫幅：開機後先畫一張，之後每 30 分鐘最多一張（週刊優先）
-const paint = () => void service.community.art.step(content).then((what) => what && console.log("[art]", what)).catch((e) => console.error("[art]", e));
+const paint = (): void => void service.community.art.step(content).then((what) => {
+  if (what) console.log("[art]", what);
+  // 週刊的頭像畫完接著畫橫幅，不要隔半小時
+  if (what === "週刊頭像") setTimeout(paint, 5_000);
+}).catch((e) => console.error("[art]", e));
 const artTimer = setInterval(paint, 30 * 60_000);
 setTimeout(paint, 45_000);
 // 玩家自訂店名：離線批次請 AI 評分，結果寫回商場（好店名小幅加客流）；沒有金鑰、預算不夠就維持規則分

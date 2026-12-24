@@ -608,3 +608,17 @@ describe("町聲：吵架的影響", () => {
     expect(c.db.visible(t.clock.t, 0, "topic = 'doubt'", [], 5).map((p) => p.about_key)).toEqual([`m:${b.mallId}`]);
   });
 });
+
+describe("町聲：玩家回覆不送審", () => {
+  it("回覆送出就公開、不進審查佇列；不當字眼直接擋掉", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const b = { userId: t.userId, mallId: t.mallId };
+    const root = c.post(b, { text: "今天照常營業", type: "talk" });
+    await c.review(async () => ({ bad: [] }));
+    const id = c.post(b, { text: "歡迎來逛", replyTo: root });
+    expect(c.db.get(id)!.status).toBe("ok");
+    expect(c.db.unreviewed(10)).toHaveLength(0);
+    for (const text of ["你這個廢 物", "加賴領優惠"]) expect(() => c.post(b, { text, replyTo: root })).toThrow("不當字眼");
+  });
+});

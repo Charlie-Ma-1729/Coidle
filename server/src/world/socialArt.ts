@@ -151,7 +151,7 @@ export class SocialArt {
     const old = this.db.prepare("SELECT art_id FROM social_faces WHERE key = ? AND slot = ?").get(key, slot) as { art_id: number } | undefined;
     if (img) this.setFace(key, slot, this.addArt(`user:${key}`, img.mime, img.bytes), -1, "pending");
     else this.db.prepare("DELETE FROM social_faces WHERE key = ? AND slot = ?").run(key, slot);
-    if (old) this.db.prepare("DELETE FROM social_art WHERE id = ? AND tag LIKE 'user:%'").run(old.art_id);
+    if (old) this.db.prepare("UPDATE social_art SET data = zeroblob(0) WHERE id = ? AND tag LIKE 'user:%'").run(old.art_id);
   }
 
   uploadsSince(key: string, since: number): number {

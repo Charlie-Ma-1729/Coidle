@@ -118,6 +118,10 @@ const COMPOSER = `你替一個經營遊戲裡的虛構社群「當場」寫貼�
 只輸出 JSON：{"posts":[{"id":編號,"text":"…"}]}。每則 60 字以內。`;
 /** 一次最多請 AI 寫幾則 */
 const COMPOSE_MAX = 20;
+/** 只有週刊會這樣講話 */
+/** 玩家回覆不送 AI 審查，除了共用的不當字眼，再擋這些（比對前先拿掉空白） */
+const REPLY_BLOCK = /去死|王八蛋|雜種|畜生|廢物|垃圾人|三小|雞掰|機掰|肏|幹你娘|fuck|shit|bitch|加賴|加line|lineid|約砲|約炮|援交|裸照|色情|博弈|娛樂城|\.com|\.net|09\d{8}/i;
+const PRESS_VOICE = /本刊|本週刊|週刊記者|持續追蹤/;
 /** 舊內容每輪各改幾則 */
 const OLD_BATCH = 10;
 /** 預寫的通用留言（{mall} 代任何商場名） */
@@ -452,7 +456,12 @@ export class CommunityService {
       if (!target) throw new ServiceError(404, "找不到要回覆的貼文");
       if (this.db.repliesByUser(v.userId, now - DAY) >= SOCIAL.repliesPerDay) throw new ServiceError(400, `每天最多回覆 ${SOCIAL.repliesPerDay} 則`);
       const reply = input.replyTo !== undefined && input.replyTo !== null;
-      return this.db.add({ ...base, about_key: target.about_key, ...(reply ? { reply_to: target.id } : { quote_of: target.id }) });
+      // 回覆與引用只過關鍵字、不花 AI 審查，送出就公開（要下架由管理室做）
+      const word = REPLY_BLOCK.exec(text.replace(/\s+/g, ""))?.[0];
+      if (word) throw new ServiceError(400, `這則貼文不能發：含不當字眼「${word}」`);
+      const id = this.db.add({ ...base, about_key: target.about_key, ...(reply ? { reply_to: target.id } : { quote_of: target.id }) });
+      this.publish(this.db.get(id)!, true);
+      return id;
     }
     if (!isPostType(input.type)) throw new ServiceError(400, "請選擇貼文類型");
     const wait = this.db.lastTopPost(key) + SOCIAL.postCooldownMs - now;
@@ -544,6 +553,12 @@ export class CommunityService {
     for (const id of this.db.repeats()) this.db.setStatus(id, "hidden");
   }
 
+  private cleanPress(now: number): void {
+    if (this.repo.getMeta("social_press_v1")) return;
+    this.repo.setMeta("social_press_v1", String(now));
+    for (const r of this.db.visible(now, 0, "author_kind = 'resident' AND status = 'ok' AND (instr(text, '本刊') > 0 OR instr(text, '持續追蹤') > 0)", [], 500)) this.db.setStatus(r.id, "hidden");
+  }
+
   /** 吵起來會影響生意：話題帶人潮、街坊站哪邊影響口碑，被質疑的一方有人發問、留評價 */
   private feudEffects(authorKey: string, authorName: string, foe: DirectoryEntry, ai: { favor?: unknown; doubted?: unknown; doubts?: unknown; review?: unknown }, clean: (s: unknown) => string | null, now: number): void {
     const mallOf = (key: string) => {
@@ -589,6 +604,7 @@ export class CommunityService {
       const now = this.now();
       this.restoreOld(now);
       this.cleanOld(now);
+      this.cleanPress(now);
       // 判斷全交給 AI；不能用時就先擱著，下次再看
       if (!ask) return 0;
       const done = new Set<number>(JSON.parse(this.repo.getMeta("social_feud_done") ?? "[]") as number[]);
@@ -619,6 +635,7 @@ export class CommunityService {
       if (typeof out.situation === "string" && !realNameHit(out.situation)) this.repo.setMeta("social_situation", out.situation.slice(0, 400));
       const clean = (s: unknown): string | null => (typeof s === "string" && !checkText(s.trim(), { min: 2, max: SOCIAL.maxLength, allowKana: true }) && !realNameHit(s) ? s.trim() : null);
       let n = 0;
+      let newsAt = now + 5 * 60_000;
       for (const t of todo) {
         done.add(t.r.id);
         const ai = out.posts.find((x) => Number(x.id) === t.r.id);
@@ -646,7 +663,8 @@ export class CommunityService {
         if (now - Number(this.repo.getMeta(`social_feud_news:${pair}`) ?? 0) >= FEUD_NEWS_GAP_MS) {
           this.repo.setMeta(`social_feud_news:${pair}`, String(now));
           const news = clean(ai?.news);
-          this.media(foe.key, news ?? (air ? FEUD_AIR : FEUD_NEWS).replace("{a}", t.r.author_name).replace("{b}", foe.name), { visible_at: now + 5 * 60_000, quote_of: t.r.id, reviewed: news ? 0 : 1 });
+          this.media(foe.key, news ?? (air ? FEUD_AIR : FEUD_NEWS).replace("{a}", t.r.author_name).replace("{b}", foe.name), { visible_at: newsAt, quote_of: t.r.id, reviewed: news ? 0 : 1 });
+          newsAt += Math.floor((12 + this.rnd() * 30) * 60_000);
         }
       }
       this.repo.setMeta("social_feud_done", JSON.stringify([...done].slice(-300)));
@@ -1068,7 +1086,9 @@ export class CommunityService {
         this.drafts.delete(id);
         continue;
       }
-      if (todo.length < COMPOSE_MAX) todo.push({ r, brief, e: this.entry(r.about_key ?? r.author_key) });
+      // 記者的新聞稿和居民的話不放同一批，免得口氣互相傳染
+      const press = todo.length ? todo[0]!.r.author_kind === "media" : r.author_kind === "media";
+      if (todo.length < COMPOSE_MAX && (r.author_kind === "media") === press) todo.push({ r, brief, e: this.entry(r.about_key ?? r.author_key) });
     }
     if (!todo.length) return 0;
     this.composing = true;
@@ -1088,6 +1108,7 @@ export class CommunityService {
         const t = todo.find((d) => d.r.id === Number(x.id));
         const text = typeof x.text === "string" ? x.text.trim() : "";
         if (!t || checkText(text, { min: 2, max: SOCIAL.maxLength, allowKana: true }) || realNameHit(text)) continue;
+        if (t.r.author_kind !== "media" && PRESS_VOICE.test(text)) continue;
         const m = t.e && this.moment(t.e, t.r.visible_at);
         if (m && !fitsMoment(text, m.hour, m.wet)) continue;
         this.db.setText(t.r.id, text); // AI 寫的要再過自審

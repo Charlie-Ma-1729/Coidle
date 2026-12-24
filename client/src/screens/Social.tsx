@@ -157,7 +157,7 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
           <Act icon="quote" tone="cyan" label="引用" on={replying === "quote"} onClick={() => setReplying(replying === "quote" ? null : "quote")} />
         </div>
         {replying && (
-          <Composer
+          <Composer instant
             placeholder={replying === "reply" ? "發佈你的回覆" : "引用並加上你的話"}
             action={replying === "reply" ? "回覆" : "引用"}
             submit={async (id, text) => {
@@ -172,7 +172,7 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
   );
 }
 
-function Composer({ placeholder, submit, children, disabled, action = "發佈" }: { placeholder: string; submit: (id: number, text: string) => Promise<void>; children?: ComponentChildren; disabled?: boolean; action?: string }) {
+function Composer({ placeholder, submit, children, disabled, action = "發佈", instant }: { placeholder: string; submit: (id: number, text: string) => Promise<void>; children?: ComponentChildren; disabled?: boolean; action?: string; instant?: boolean }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const send = async () => {
@@ -182,7 +182,7 @@ function Composer({ placeholder, submit, children, disabled, action = "發佈" }
     try {
       await submit(id, text.trim());
       setText("");
-      toast("送出了，審核通過後大家就看得到", "ok");
+      toast(instant ? "送出了" : "送出了，審核通過後大家就看得到", "ok");
     } catch (e) {
       fail(e);
     } finally {
@@ -195,7 +195,7 @@ function Composer({ placeholder, submit, children, disabled, action = "發佈" }
       {children}
       <div class="sx-compose-bar">
         <span class="small dim">
-          {text.length}／{SOCIAL.maxLength}・AI 審核
+          {text.length}／{SOCIAL.maxLength}{instant ? "" : "・AI 審核"}
         </span>
         <button type="button" class="sx-send" disabled={busy || disabled || !text.trim()} onClick={() => void send()}>
           {action}
