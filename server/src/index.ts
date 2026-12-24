@@ -9,7 +9,7 @@ try {
 
 // 開發用：DEV_CLOCK_OFFSET_HOURS 讓伺服器的時鐘往前撥（快轉測試離線／日報）。正式環境請勿設定。
 const clockOffsetMs = Number(process.env.DEV_CLOCK_OFFSET_HOURS ?? 0) * 3_600_000;
-const { app, service, repo, config, content, metrics, tracker } = buildApp({ now: () => Date.now() + clockOffsetMs });
+const { app, service, repo, config, content, metrics, tracker, health } = buildApp({ now: () => Date.now() + clockOffsetMs });
 
 // 虛擬玩家：啟動後在背景回填起始 10 位（8 位舊 NPC 就地轉換）；總開關與人數上限在管理室
 service.virtual.autoStart = true;
@@ -73,6 +73,7 @@ const marketTimer = setInterval(() => {
     console.error("[market]", e);
   }
 }, 10_000);
+const healthTimer = setInterval(() => void health.check(), 3600_000);
 const janitor = setInterval(() => repo.purgeExpiredSessions(Date.now()), 3600_000);
 // 追蹤器：彙總每日動作、清掉過期的原始紀錄、更新今天的全服經濟快照
 const trackHourly = () => tracker.hourly({ marketHalted: service.market.haltInfo() ? 1 : 0 });
@@ -83,6 +84,7 @@ const shutdown = async () => {
   clearInterval(ticker);
   clearInterval(sampler);
   clearInterval(janitor);
+  clearInterval(healthTimer);
   clearInterval(trackTimer);
   clearInterval(marketTimer);
   clearInterval(aiTimer);

@@ -7,6 +7,7 @@ import { registerWs } from "./api/ws";
 import * as webpush from "web-push";
 import { loadConfig, type Config } from "./config";
 import { openDb } from "./db/db";
+import { checkDb } from "./db/health";
 import { Repo } from "./db/repo";
 import { ContentService } from "./ai/service";
 import { setFlavorSource } from "./sim/flavor";
@@ -33,6 +34,9 @@ export function buildApp(opts: BuildOptions = {}) {
   const now = opts.now ?? Date.now;
   const db = openDb(config.dbPath);
   const repo = new Repo(db);
+  // 啟動時檢查一次資料庫，之後由 index.ts 每小時檢查
+  let dbHealth = checkDb(db, now());
+  const health = { last: () => dbHealth, check: () => (dbHealth = checkDb(db, now())) };
   // .env 沒設推播金鑰時，自動產生一組存進資料庫（只產生一次，之後重啟沿用），不用手動改 .env
   if (!opts.pushSender && !process.env.VITEST && !(config.vapidPublicKey && config.vapidPrivateKey)) {
     try {
@@ -97,7 +101,7 @@ export function buildApp(opts: BuildOptions = {}) {
     if (!t) return;
     tracker.action({ method: req.method, route: req.routeOptions.url!, params: (req.params ?? {}) as Record<string, string>, body: req.body, status: reply.statusCode, error: t.error, user: t.user });
   });
-  const deps = { config, repo, service, push, now, content, audit, metrics, tracker };
+  const deps = { config, repo, service, push, now, content, audit, metrics, tracker, health };
   registerRoutes(app, deps);
   registerWs(app, deps);
   registerSecurityHeaders(app);
@@ -108,5 +112,5 @@ export function buildApp(opts: BuildOptions = {}) {
     db.close();
   });
 
-  return { app, service, repo, config, push, content, audit, metrics, tracker };
+  return { app, service, repo, config, push, content, audit, metrics, tracker, health };
 }

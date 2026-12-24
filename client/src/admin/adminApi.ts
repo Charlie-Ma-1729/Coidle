@@ -207,6 +207,7 @@ export const adminApi = {
   socialFaceHide: (key: string) => request<{ ok: boolean }>("POST", "/api/admin/social/face", { key }),
   socialBan: (key: string, on: boolean) => request<{ ok: boolean }>("POST", "/api/admin/social/ban", { key, on }),
   overview: () => request<Overview>("GET", "/api/admin/overview"),
+  dbHealth: () => request<{ at: number; ok: boolean; problems: string[] }>("GET", "/api/admin/db-health"),
   live: () => request<{ now: Sample; recent: Sample[] }>("GET", "/api/admin/metrics/live"),
   metrics: (from: number, to: number) => request<{ from: number; to: number; samples: Sample[] }>("GET", `/api/admin/metrics?from=${from}&to=${to}&limit=600`),
   daily: (days = 30) => request<{ days: DailyRow[] }>("GET", `/api/admin/metrics/daily?days=${days}`),

@@ -101,6 +101,7 @@ export function Console() {
   const tab = currentTab.value;
   const [ov, setOv] = useState<Overview | null>(null);
   const [spin, setSpin] = useState(false);
+  const [db, setDb] = useState<{ at: number; ok: boolean; problems: string[] } | null>(null);
   const [mallDetail, setMallDetail] = useState<number | null>(null);
 
   const reload = async () => {
@@ -113,6 +114,13 @@ export function Console() {
       setSpin(false);
     }
   };
+  // 資料庫檢查結果另外抓：資料庫壞掉時總覽可能讀不出來
+  useEffect(() => {
+    const load = () => void adminApi.dbHealth().then(setDb, () => undefined);
+    load();
+    const timer = setInterval(load, 60_000);
+    return () => clearInterval(timer);
+  }, []);
   useEffect(() => {
     void reload();
     const timer = setInterval(() => void adminApi.overview().then(setOv, () => undefined), 30_000);
@@ -182,6 +190,13 @@ export function Console() {
           </button>
         </header>
         <div class="ad-body">
+          {db && !db.ok && (
+            <div class="ad-alert" role="alert">
+              <b>資料庫檢查失敗（{new Date(db.at).toLocaleString("zh-TW")}）</b>
+              <span>請先停掉伺服器、複製一份資料庫，再用 scripts/db-recover.mjs 救回。</span>
+              <code>{db.problems.slice(0, 3).join(" / ")}</code>
+            </div>
+          )}
           {tab === "dash" && <DashboardTab openMall={(id) => (setMallDetail(id), setTab("malls"))} />}
           {tab === "actions" && (ov ? <ActionsTab ov={ov} /> : loading)}
           {tab === "trends" && (ov ? <TrendsTab ov={ov} /> : loading)}

@@ -277,3 +277,6 @@
   .ad-table.cards td:first-child { justify-content: flex-start; text-align: left; }
   .ad-table.cards td:first-child .ad-cell-main { text-align: left; }
 }
+
+.ad-root .ad-alert { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; padding: 12px 14px; border: 2px solid #c0392b; border-radius: 10px; background: #fdecea; color: #7b1f16; }
+.ad-root .ad-alert code { font-size: 12px; white-space: pre-wrap; word-break: break-all; }

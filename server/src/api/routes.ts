@@ -29,6 +29,7 @@ declare module "fastify" {
 import { AdminViews } from "../services/adminViews";
 import { detailText, type NameLookup } from "../services/actionText";
 import { actionLabel } from "@coidle/shared";
+import type { DbHealth } from "../db/health";
 import { ACTION_CSV, safeCsv, type Tracker } from "../services/tracker";
 
 export interface Deps {
@@ -41,6 +42,7 @@ export interface Deps {
   audit: AuditService;
   metrics: Metrics;
   tracker: Tracker;
+  health: { last: () => DbHealth; check: () => DbHealth };
 }
 
 const USERNAME_RE = /^[A-Za-z0-9_぀-ヿ一-鿿]{2,20}$/;
@@ -1501,6 +1503,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   });
 
   // ── 管理後台：概況、商場與使用者
+  app.get("/api/admin/db-health", async () => deps.health.last());
   app.get("/api/admin/overview", async (req) => {
     return {
       users: repo.allUsers(),
