@@ -470,12 +470,17 @@ describe("町聲：個人帳號", () => {
     const id = c.post(t.v, { text: "今天天氣不錯", as: me });
     const second = c.post(t.v, { text: "再一則", as: me });
     const boosts = () => t.a.service.sync(t.mallId).modifiers.filter((m) => "tag" in m && m.tag === "post").length;
-    const rep = t.a.service.sync(t.mallId).localRep;
+    const host = (c as unknown as { host: { effect: (id: number, type: string, bonus?: unknown) => void } }).host;
+    const settled: unknown[] = [];
+    const real = host.effect;
+    host.effect = (id, type, bonus) => {
+      if (type === "personal") settled.push(bonus);
+      real(id, type, bonus);
+    };
     await c.review(async () => ({ bad: [], posts: { [id]: { type: "talk", traffic: 3, rep: 1.5 }, [second]: { type: "talk", traffic: 3, rep: 1.5 } } }));
-    // AI 給到官方帳號的上限，個人帳號也只算 1%
-    const mine = t.a.service.sync(t.mallId).modifiers.filter((m) => "tag" in m && m.tag === "me");
-    expect(mine).toMatchObject([{ kind: "traffic", mult: 1.01 }]);
-    expect(t.a.service.sync(t.mallId).localRep - rep).toBeCloseTo(0.5);
+    // 當天只記帳，不結算
+    c.tick();
+    expect(settled).toEqual([]);
     expect(boosts()).toBe(0);
     t.clock.t += 3_600_000;
     const got = c.thread(t.v, id);
@@ -486,6 +491,12 @@ describe("町聲：個人帳號", () => {
     expect(await c.converse(null)).toBe(1);
     expect(c.profile(t.v, me)).toMatchObject({ name: "阿町", owns: "町角商場" });
     expect(c.account(t.v, me)).toMatchObject({ key: me, name: "阿町", person: { named: true } });
+    // 換日才結算一次；兩則都給到滿分，總和仍夾在上限內
+    t.clock.t += 86_400_000;
+    c.tick();
+    c.tick();
+    expect(settled).toEqual([{ traffic: 1.01, rep: 0.5 }]);
+    expect(t.a.service.sync(t.mallId).modifiers.filter((m) => "tag" in m && m.tag === "me")).toMatchObject([{ mult: 1.01 }]);
     // 帳號取了就固定；名稱過了間隔才能改
     t.clock.t += SOCIAL.personRenameMs;
     expect((await t.post("me", { name: "阿町二代", handle: "other_one" })).statusCode).toBe(400);

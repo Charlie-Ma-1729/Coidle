@@ -1,4 +1,4 @@
-import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_SCALES, trollScaleOf, TROLL_HIT, TROLL_EXPOSED_REP, POST_TYPES, REPLY_REWARD_REP, SOCIAL, PERSONA_IDS, REVIEW_DEADLINE_TICKS, brandOf, clampBrand, timeInfo } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_SCALES, trollScaleOf, TROLL_HIT, TROLL_EXPOSED_REP, POST_TYPES, REPLY_REWARD_REP, SOCIAL, TIME_SCALE, PERSONA_IDS, REVIEW_DEADLINE_TICKS, brandOf, clampBrand, timeInfo } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog, nextId } from "./state";
@@ -170,7 +170,8 @@ export function applyMail(s: MallState, mail: Mail): void {
       if (p.type === "personal") {
         const mult = num(p.traffic, 1 - SOCIAL.personTraffic, 1 + SOCIAL.personTraffic);
         s.modifiers = s.modifiers.filter((m) => !(m.kind === "traffic" && m.tag === "me"));
-        if (mult !== 1) s.modifiers.push({ kind: "traffic", persona: "all", mult, endTick: s.tick + TICKS_PER_DAY, tag: "me" });
+        // 一天結算一次，所以管到下次結算（真實一天）
+        if (mult !== 1) s.modifiers.push({ kind: "traffic", persona: "all", mult, endTick: s.tick + TICKS_PER_DAY * TIME_SCALE, tag: "me" });
         const amount = typeof p.rep === "number" ? Math.min(SOCIAL.personRep, Math.max(-SOCIAL.personRep, p.rep)) : 0;
         if (amount) applyEffects(s, [{ t: "index", which: "localRep", amount }], createRng(hash32(s.seed ^ 0x2b31, s.tick)));
         break;

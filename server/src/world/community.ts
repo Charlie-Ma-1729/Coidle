@@ -1175,15 +1175,36 @@ export class CommunityService {
   }
 
   /** 居民在官方貼文下留言：一定有人回，內容看類型和店裡當下的狀況 */
-  /** 老闆本人講話也影響自己的商場，只是比官方帳號小；沒有 AI 可判斷時只算一點口碑 */
+  /** 老闆本人講話也影響自己的商場，只是比官方帳號小：先記在當天的帳上。沒有 AI 可判斷時只算一點口碑 */
   private personEffect(r: PostRow, fx?: PostFx): void {
     const home = this.db.mallsOf(r.user_id!).find((m) => m.owner);
     if (!home) return;
-    const traffic = 1 + within((fx?.traffic ?? 1) - 1, SOCIAL.personTraffic);
-    let rep = within((fx?.rep ?? 0.6) / 3, SOCIAL.personRep);
-    // 發文不限次數：口碑一天只算一次
-    if (rep && !this.once(`social_me_rep:${home.id}`)) rep = 0;
-    this.host.effect(home.id, "personal", { traffic, rep });
+    this.settlePersonal();
+    const sums = this.personSums();
+    const sum = (sums[home.id] ??= { day: this.today(), traffic: 0, rep: 0 });
+    // AI 的評分是官方帳號的尺度（±3%、±1.5），個人帳號取三分之一
+    sum.traffic += within(((fx?.traffic ?? 1) - 1) / 3, SOCIAL.personTraffic);
+    sum.rep += within((fx?.rep ?? 0.6) / 3, SOCIAL.personRep);
+    this.repo.setMeta("social_me_sum", JSON.stringify(sums));
+  }
+
+  private today(): string {
+    const d = new Date(this.now());
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  }
+
+  private personSums(): Record<string, { day: string; traffic: number; rep: number }> {
+    return JSON.parse(this.repo.getMeta("social_me_sum") ?? "{}") as Record<string, { day: string; traffic: number; rep: number }>;
+  }
+
+  /** 伺服器換日：前一天累加的總和夾在上下限內，結算一次 */
+  private settlePersonal(): void {
+    const sums = this.personSums();
+    const due = Object.entries(sums).filter(([, s]) => s.day !== this.today());
+    if (!due.length) return;
+    for (const [id] of due) delete sums[id];
+    this.repo.setMeta("social_me_sum", JSON.stringify(sums));
+    for (const [id, s] of due) this.host.effect(Number(id), "personal", { traffic: 1 + within(s.traffic, SOCIAL.personTraffic), rep: within(s.rep, SOCIAL.personRep) });
   }
 
   /** 個人貼文下：老闆那一帶的居民照內容回一兩句（AI 寫不出來就不貼） */
@@ -1885,6 +1906,7 @@ export class CommunityService {
     this.liveComplaints();
     this.newsDesk();
     this.cityDesk();
+    this.settlePersonal();
     const now = this.now();
     if (now - Number(this.repo.getMeta("social_batch_at") ?? 0) < SOCIAL.batchMs) return;
     this.repo.setMeta("social_batch_at", String(now));
