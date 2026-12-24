@@ -1740,6 +1740,14 @@ export class Repo {
     const r = this.db.prepare("SELECT COUNT(*) AS n, COALESCE(MAX(ts), 0) AS last FROM attacks WHERE attacker = ? AND ts > ?").get(attacker, since) as { n: number; last: number };
     return { n: Number(r.n), last: Number(r.last) };
   }
+  // ── 管理室「暗潮」：最近的出手紀錄（唯讀）
+  covertIncidents(limit: number): { id: number; ts: number; kind: string; attacker: number; user_name: string | null; target_key: string; cost: number; caught: number; solve_at: number; done: number; asked: number }[] {
+    return this.db.prepare("SELECT i.id, i.ts, i.kind, i.attacker, u.username AS user_name, i.target_key, i.cost, i.caught, i.solve_at, i.done, i.asked FROM incidents i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.ts DESC, i.id DESC LIMIT ?").all(limit) as never;
+  }
+  covertAttacks(limit: number): { id: number; ts: number; attacker: number; target_key: string; persona: string }[] {
+    return this.db.prepare("SELECT id, ts, attacker, target_key, persona FROM attacks ORDER BY ts DESC, id DESC LIMIT ?").all(limit) as never;
+  }
+
   // ── 暗潮湧動的出手紀錄
   addIncident(i: { ts: number; kind: string; attacker: number; userId: number; targetKey: string; cost: number; caught: boolean; solveAt: number }): number {
     const r = this.db.prepare("INSERT INTO incidents (ts, kind, attacker, user_id, target_key, cost, caught, solve_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(i.ts, i.kind, i.attacker, i.userId, i.targetKey, i.cost, i.caught ? 1 : 0, i.solveAt);

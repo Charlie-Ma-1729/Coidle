@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { NPC_CONVERTED, NPC_STATION, SITE_FEATURE, SITE_ZONES, zoneOfSite, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, isPaused, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, unsafeInput,type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
+import { npcIdFromNumeric, NPC_CONVERTED, NPC_STATION, SITE_FEATURE, SITE_ZONES, zoneOfSite, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, isPaused, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, unsafeInput,type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
+import { covertLog } from "../world/covert";
 import type { ContentService, ContentKind } from "../ai/service";
 import { hashPassword, hashToken, newInviteCode, newSessionToken, verifyPassword } from "../auth/password";
 import type { Config } from "../config";
@@ -1885,6 +1886,12 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   });
 
   // ── 虛擬玩家（docs/virtual-players.md）：清單、設定（人數上限／每日自動加入）、手動加入、凍結／淘汰、立刻上線
+  app.get("/api/admin/covert", async () => {
+    const npcNames = new Map(service.world.entries().map((e) => [e.key, e.name]));
+    const nameOf = (key: string) => (key.startsWith("m:") ? (repo.mallById(Number(key.slice(2)))?.name ?? `已收掉的商場 #${key.slice(2)}`) : (npcNames.get(publicKey(key)) ?? NPC_MALLS.find((n) => `n:${n.id}` === key)?.name ?? key));
+    const attackerKey = (id: number) => (id >= 0 ? `m:${id}` : `n:${npcIdFromNumeric(id) ?? id}`);
+    return { rows: covertLog(repo, nameOf, attackerKey) };
+  });
   app.get("/api/admin/social", async (req) => {
     const f = (req.query as { filter?: string }).filter;
     return { posts: service.community.adminList(f === "hidden" || f === "pending" || f === "player" ? f : "all") };

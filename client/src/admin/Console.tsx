@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import { adminApi, type Overview } from "./adminApi";
 import { AiTab } from "./AiTab";
 import { SocialTab } from "./SocialTab";
+import { CovertTab } from "./CovertTab";
 import { AuditTab } from "./AuditTab";
 import { BalanceTab } from "./BalanceTab";
 import { EventsTab } from "./EventsTab";
@@ -22,7 +23,7 @@ import { DialogHost, Ico, type IconName } from "./kit";
 import { errMsg, logout, myMalls, openMall, toast, user } from "../store";
 import "./admin.css";
 
-type Tab = "dash" | "actions" | "trends" | "balance" | "malls" | "sites" | "groups" | "users" | "npc" | "virtual" | "market" | "equity" | "intermall" | "events" | "ai" | "social" | "live" | "audit";
+type Tab = "dash" | "actions" | "trends" | "balance" | "malls" | "sites" | "groups" | "users" | "npc" | "virtual" | "market" | "equity" | "intermall" | "events" | "ai" | "social" | "covert" | "live" | "audit";
 interface TabDef {
   id: Tab;
   label: string;
@@ -67,6 +68,7 @@ const GROUPS: { title: string; tabs: TabDef[] }[] = [
     tabs: [
       { id: "events", label: "事件與天氣", icon: "event", title: "事件與天氣", desc: "寫隨機事件、立刻觸發、改天氣。" },
       { id: "ai", label: "AI 內容", icon: "ai", title: "AI 內容", desc: "生成預算、內容池與待審核的事件和常客。" },
+      { id: "covert", label: "暗潮", icon: "audit", title: "暗潮", desc: "誰對誰出了什麼手、花多少、有沒有被查出來（唯讀，最近 300 筆）。" },
       { id: "social", label: "社群貼文", icon: "ai", title: "社群貼文", desc: "町聲的貼文：下架、復原、停權帳號。AI 會自己審一遍，這裡是最後一關。" },
       { id: "live", label: "伺服器數據", icon: "live", title: "伺服器數據", desc: "線上人數、活躍玩家、伺服器狀態與每日統計，可匯出。" },
       { id: "audit", label: "稽核紀錄", icon: "audit", title: "稽核紀錄", desc: "每個管理操作都留在這裡，也會印在伺服器的 terminal。" },
@@ -218,6 +220,7 @@ export function Console() {
           )}
           {tab === "ai" && <AiTab />}
           {tab === "social" && <SocialTab />}
+          {tab === "covert" && <CovertTab />}
           {tab === "balance" && <BalanceTab />}
           {tab === "audit" && <AuditTab />}
         </div>

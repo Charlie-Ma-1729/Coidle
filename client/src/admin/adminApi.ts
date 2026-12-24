@@ -201,7 +201,20 @@ export interface SocialRow {
   banned: boolean;
 }
 
+export interface CovertRow {
+  id: string;
+  ts: number;
+  kind: string;
+  label: string;
+  attacker: string;
+  user: string;
+  target: string;
+  cost: number | null;
+  outcome: string;
+}
+
 export const adminApi = {
+  covert: () => request<{ rows: CovertRow[] }>("GET", "/api/admin/covert"),
   social: (filter: string) => request<{ posts: SocialRow[] }>("GET", `/api/admin/social?filter=${filter}`),
   socialHide: (id: number, hide: boolean) => request<{ ok: boolean }>("POST", `/api/admin/social/${id}`, { hide }),
   socialFaceHide: (key: string) => request<{ ok: boolean }>("POST", "/api/admin/social/face", { key }),
