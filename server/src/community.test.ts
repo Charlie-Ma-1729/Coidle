@@ -669,6 +669,12 @@ describe("町聲：集團與事業帳號", () => {
     expect(c.profile(me, key).name).toBe("町角溫泉旅館");
     expect(c.account(me, key).posts[0]?.mine).toBe(true);
     expect(() => c.post({ userId: t.userId + 999, mallId: t.mallId }, { text: "冒名", type: "talk", as: key })).toThrow("不能用這個帳號");
+    // 集團本部（不在名錄裡的編號）：預設就是集團帳號
+    host.brands = () => [{ key: "g:999", name: "町角集團", handle: "group999", kind: "group", stateId: 999, home: t.mallId }];
+    host.canOperate = () => true;
+    const hq = { userId: t.userId, mallId: 999 };
+    expect(c.account(hq)).toMatchObject({ key: "g:999", accounts: [{ kind: "group" }] });
+    expect(c.actor(hq).key).toBe("g:999");
   });
 });
 

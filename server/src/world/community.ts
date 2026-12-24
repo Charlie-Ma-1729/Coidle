@@ -267,7 +267,12 @@ export class CommunityService {
     const own = mallKey(v.mallId);
     if (as === undefined || as === null || as === own) {
       const e = this.entry(own);
-      if (!e) throw new ServiceError(403, "這座商場沒有官方帳號");
+      if (!e) {
+        // 集團本部不是商場：預設用集團帳號發言
+        const g = this.mine(v.userId).find((b) => b.stateId === v.mallId && b.kind === "group");
+        if (g) return { key: g.key, name: g.name, handle: g.handle, brand: g };
+        throw new ServiceError(403, "這座商場沒有官方帳號");
+      }
       return { key: own, name: e.name, handle: `mall${v.mallId}` };
     }
     const b = this.mine(v.userId).find((x) => x.key === as);
@@ -410,13 +415,15 @@ export class CommunityService {
   account(v: Viewer, as?: string) {
     const own = mallKey(v.mallId);
     const brands = this.mine(v.userId);
-    const b = brands.find((x) => x.key === as);
+    const mall = this.entry(own);
+    // 集團本部不是商場：不列商場帳號，預設用集團帳號
+    const b = brands.find((x) => x.key === as) ?? (mall ? undefined : brands.find((x) => x.stateId === v.mallId && x.kind === "group"));
     const key = b?.key ?? own;
     return {
       key,
-      name: b?.name ?? this.entry(own)?.name ?? "我們的商場",
+      name: b?.name ?? mall?.name ?? "我們的商場",
       handle: b?.handle ?? `mall${v.mallId}`,
-      accounts: [{ key: own, name: this.entry(own)?.name ?? "我們的商場", kind: "mall" as const }, ...brands.map((x) => ({ key: x.key, name: x.name, kind: x.kind }))],
+      accounts: [...(mall ? [{ key: own, name: mall.name, kind: "mall" as const }] : []), ...brands.map((x) => ({ key: x.key, name: x.name, kind: x.kind }))],
       nextPostAt: this.db.lastTopPost(key) + SOCIAL.postCooldownMs,
       posts: this.views(this.db.visible(this.now(), v.userId, "author_key = ?", [key], 20), v),
     };
