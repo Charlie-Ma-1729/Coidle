@@ -756,7 +756,11 @@ describe("町聲：貼文類型自動判斷", () => {
     const t = await setup();
     const c = t.a.service.community;
     const id = c.post(t.v, { text: "週末全館特賣" });
-    await c.review(async () => ({ bad: [], types: { [id]: "notice" } }));
+    const sent: { traffic?: number; rep?: number }[] = [];
+    (c as unknown as { host: { effect: (id: number, type: string, bonus: object) => void } }).host.effect = (_id, type, bonus) => void (type === "notice" && sent.push(bonus));
+    await c.review(async () => ({ bad: [], posts: { [id]: { type: "notice", traffic: 50, rep: -9 } } }));
+    // AI 給多少都夾在範圍內
+    expect(sent).toEqual([{ traffic: 1.03, rep: -1.5 }]);
     expect(c.db.get(id)!.kind).toBe("notice");
     t.clock.t += SOCIAL.postCooldownMs + 1;
     const b = c.post(t.v, { text: "週末全館特賣，歡迎光臨" });

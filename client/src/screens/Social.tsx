@@ -1,7 +1,7 @@
 import { signal } from "@preact/signals";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { DISCLOSE_COST, POST_TYPES, SOCIAL, TIME_SCALE, TROLL_MIN_LEVEL, UNDERCURRENT, isPostType, type SocialPostView } from "@coidle/shared";
+import { DISCLOSE_COST, SOCIAL, TIME_SCALE, TROLL_MIN_LEVEL, UNDERCURRENT, type SocialPostView } from "@coidle/shared";
 import { api, type SocialAccount, type SocialProfile } from "../api";
 import { actingAs, actingKey, Banner, FaceEditor, faceImage, loadFaces } from "./socialFaces";
 import { Btn, Card, Chip, Empty } from "../components/ui";
@@ -129,7 +129,6 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
         {(p.mine || p.pending) && (
           <div class="sx-flags">
             {p.mine && <Chip tone="pink">我們</Chip>}
-            {p.mine && !p.pending && isPostType(p.kind) && <Chip>判定：{POST_TYPES.find((t) => t.id === p.kind)!.name}</Chip>}
             {p.pending && <Chip tone="amber">審核中（只有你看得到）</Chip>}
           </div>
         )}
@@ -209,9 +208,6 @@ function Composer({ placeholder, submit, children, disabled, action = "發佈", 
 }
 
 /** 集團與事業帳號發文的效果（和商場帳號不同） */
-const MALL_HINT = "系統會照內容判斷：招攬客人的當宣傳（客流 +2%，缺貨髒亂時反而掉口碑）、通知事情當公告（口碑微升）、道歉（有客訴且已改善才有效）、其他當閒聊（口碑 +0.5）。";
-const BRAND_HINT = `發文加集團品牌；招攬客人的內容會另外帶動事業營收或旗下商場客流（正出狀況時沒有效果）。`;
-
 /** 官方帳號的發文框（時間軸頂端與帳號頁共用） */
 function NewPost({ data, done }: { data: SocialAccount; done: () => void }) {
   const wait = Math.ceil((data.nextPostAt - Date.now()) / 60_000);
@@ -229,7 +225,6 @@ function NewPost({ data, done }: { data: SocialAccount; done: () => void }) {
               done();
             }}
           >
-            <p class="small dim">{/^[gv]:/.test(data.key) ? BRAND_HINT : MALL_HINT}</p>
           </Composer>
         )}
       </div>

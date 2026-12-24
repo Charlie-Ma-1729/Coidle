@@ -169,7 +169,12 @@ export function applyMail(s: MallState, mail: Mail): void {
       const def = POST_TYPES.find((x) => x.id === p.type);
       // 伺服器依時機算好的數值優先；舊信件只有類型
       // 只有吵架的風向可以讓客人變少
-      const traffic = typeof p.traffic === "number" ? num(p.traffic, p.type === "feud" ? 0.95 : 1, 1.05) : (def?.traffic ?? 1);
+      // 主貼文的客流效果在 ±3% 以內，而且不疊加：新的一則蓋掉上一則
+      const traffic = typeof p.traffic === "number" ? num(p.traffic, def ? 0.97 : p.type === "feud" ? 0.95 : 1, def ? 1.03 : 1.05) : (def?.traffic ?? 1);
+      if (def) {
+        s.modifiers = s.modifiers.filter((m) => !(m.kind === "traffic" && m.tag === "post"));
+        if (traffic !== 1) s.modifiers.push({ kind: "traffic", persona: "all", mult: traffic, endTick: s.tick + TICKS_PER_DAY, tag: "post" });
+      }
       const days = p.type === "feud" ? num(p.days, 1, 3) : 1;
       if (typeof p.mood === "number") s.buzz = { stars: Math.min(1, Math.max(-1, p.mood)), until: s.tick + TICKS_PER_DAY * days };
       const rep = typeof p.rep === "number" ? Math.min(2, Math.max(-1, p.rep)) : def ? def.rep : p.type === "reply" ? REPLY_REWARD_REP : 0;
@@ -177,7 +182,7 @@ export function applyMail(s: MallState, mail: Mail): void {
       applyEffects(
         s,
         [
-          ...(traffic !== 1 ? [{ t: "traffic" as const, persona: "all" as const, mult: traffic, ticks: TICKS_PER_DAY * days }] : []),
+          ...(!def && traffic !== 1 ? [{ t: "traffic" as const, persona: "all" as const, mult: traffic, ticks: TICKS_PER_DAY * days }] : []),
           ...(rep ? [{ t: "index" as const, which: "localRep" as const, amount: rep }] : []),
         ],
         rng,
