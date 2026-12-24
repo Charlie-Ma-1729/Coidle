@@ -401,7 +401,7 @@ describe("町聲：吵架與新聞", () => {
 });
 
 describe("町聲：空戰與串文", () => {
-  it("沒引用沒點名的互嗆也會被抓到；時間軸直接帶回覆", async () => {
+  it("沒引用沒點名的互嗆由 AI 認出來（沒 AI 不亂猜）；時間軸直接帶回覆", async () => {
     const t = await setup();
     const res = await t.a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "carol", password: "password123" } });
     const userId = (await t.a.app.inject({ method: "GET", url: "/api/me", headers: { cookie: `coidle_sid=${res.cookies[0]!.value}` } })).json().user.id as number;
@@ -413,7 +413,8 @@ describe("町聲：空戰與串文", () => {
     const back = c.post(b, { text: "某些人自己黑心還敢講", type: "talk" });
     await c.review(async () => ({ bad: [] }));
     t.clock.t += 60_000;
-    expect(await c.feuds(null)).toBe(1);
+    const ai = async () => ({ posts: [{ id: back, feud: true, target: "町角商場" }] });
+    expect(await c.feuds(ai)).toBe(1);
     t.clock.t += 3_600_000;
     expect(c.feed(t.v, "hot").filter((p) => p.kind === "news")[0]!.text).toContain("隔空交火");
     const root = c.feed(t.v, "hot").find((p) => p.id === back)!;
@@ -529,5 +530,30 @@ describe("町聲：頭像與橫幅", () => {
     await t.post("art", { slot: "a", data: PNG });
     await art.review(painter(false));
     expect(art.faces(key).faces[key]?.a).toBeUndefined();
+  });
+});
+
+describe("町聲：吵架對象", () => {
+  it("同集團不互相配對；提到對方集團名（含錯字）就認得；猜錯的舊報導下架", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const entries = [
+      { key: "m:1", name: "艾諾森財閥", group: "艾諾森集團" },
+      { key: "m:2", name: "艾諾森前奧", group: "艾諾森集團" },
+      { key: "m:3", name: "伊豺谷店", group: "楽座集團" },
+    ];
+    (c as unknown as { host: { entries: () => unknown[] } }).host.entries = () => entries;
+    const post = (author: string, text: string, extra = {}) => c.db.add({ ts: t.clock.t, author_key: author, author_name: author, handle: "h", author_kind: "mall", kind: "talk", text, reviewed: 1, ...extra });
+    const a = post("m:2", "震驚！楽座是邪惡勢力");
+    const b = post("m:1", "楽坐集團陰謀", { reply_to: a });
+    const wrong = c.db.add({ ts: t.clock.t, author_key: MEDIA_ACCOUNT.key, author_name: "週刊", handle: "w", author_kind: "media", kind: "news", about_key: "m:2", quote_of: b, text: "本刊觀察：隔空交火", reviewed: 1 });
+    const target = (id: number) => (c as unknown as { target: (r: unknown) => { key: string } | undefined }).target(c.db.get(id));
+    expect(target(a)?.key).toBe("m:3");
+    expect(target(b)?.key).toBe("m:3");
+    await c.feuds(null);
+    expect(c.db.get(wrong)!.status).toBe("hidden");
+    // AI 指到自己人也不算
+    const c2 = post("m:1", "看不下去了");
+    expect(await c.feuds(async () => ({ posts: [{ id: c2, feud: true, target: "艾諾森前奧" }] }))).toBe(0);
   });
 });
