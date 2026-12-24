@@ -641,7 +641,7 @@ describe("町聲：上傳頭像橫幅", () => {
     const art = t.a.service.community.art;
     const key = `m:${t.mallId}`;
     const img = { mime: "image/png", bytes: Buffer.from("89504e470d0a1a0a", "hex") };
-    const say = (ok: boolean) => ({ image: async () => null, ask: async () => ({ ok }) });
+    const say = (ok: boolean) => ({ image: async () => null, ask: async () => ({ ok, ...(ok ? {} : { reason: "圖裡有網址" }) }) });
     art.upload(key, "a", img);
     await art.review(say(true));
     art.upload(key, "b", img);
@@ -650,6 +650,7 @@ describe("町聲：上傳頭像橫幅", () => {
     expect(f.faces[key]?.a).toBeTruthy();
     expect(f.faces[key]?.b).toBeUndefined();
     expect(f.rejected).toEqual(["b"]);
+    expect(f.reasons).toEqual({ b: "圖裡有網址" });
     expect(art.faces(null).rejected).toEqual([]);
   });
 });

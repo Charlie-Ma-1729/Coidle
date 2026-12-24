@@ -170,6 +170,7 @@ export interface SocialFaces {
   faces: Record<string, { a?: [number, number]; b?: number }>;
   pending: ("a" | "b")[];
   rejected: ("a" | "b")[];
+  reasons?: { a?: string; b?: string };
 }
 
 export interface WorldView {

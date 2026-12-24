@@ -1091,6 +1091,7 @@ export const MIGRATIONS: string[] = [
   CREATE TABLE social_art (id INTEGER PRIMARY KEY AUTOINCREMENT, tag TEXT NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, ts INTEGER NOT NULL);
   CREATE TABLE social_faces (key TEXT NOT NULL, slot TEXT NOT NULL, art_id INTEGER NOT NULL, cell INTEGER NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (key, slot));
   `,
+  `ALTER TABLE social_faces ADD COLUMN reason TEXT;`,
 ];
 
 export function openDb(path: string): Db {

@@ -106,7 +106,7 @@ export function FaceEditor({ k }: { k: string }) {
               </button>
             )}
             {faces.value.pending.includes(slot) && <span class="small dim">審核中</span>}
-            {faces.value.rejected?.includes(slot) && <span class="small dim">沒通過審核，換一張</span>}
+            {faces.value.rejected?.includes(slot) && <span class="small dim">沒通過審核{faces.value.reasons?.[slot] ? `：${faces.value.reasons[slot]}` : "，換一張"}</span>}
           </span>
         );
       })}
