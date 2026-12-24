@@ -130,7 +130,9 @@ export interface BrandEntryList {
 export interface SocialAccount {
   key: string;
   /** 能用的帳號：目前的商場，加上管得到的集團與事業 */
-  accounts?: { key: string; name: string; kind: "mall" | "group" | "venture" }[];
+  accounts?: { key: string; name: string; kind: "mall" | "group" | "venture" | "person" }[];
+  /** 正在看個人帳號時：取名了沒、公開身分、下次能改名的時間 */
+  person?: { named: boolean; owns?: string; renameAt: number };
   name: string;
   handle: string;
   nextPostAt: number;
@@ -139,6 +141,7 @@ export interface SocialAccount {
 export interface SocialProfile {
   key: string;
   name: string;
+  owns?: string;
   handle: string;
   following: boolean;
   posts: SocialPostView[];
@@ -217,6 +220,7 @@ export const api = {
   socialReact: (id: number, post: number, kind: "like" | "repost", on: boolean) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/posts/${post}/react`, { kind, on }),
   socialFaces: (id: number, as?: string) => request<SocialFaces>("GET", `/api/malls/${id}/social/faces${as ? `?as=${encodeURIComponent(as)}` : ""}`),
   socialArt: (id: number, slot: "a" | "b", data: string | null, as?: string) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/art`, { slot, data, ...(as ? { as } : {}) }),
+  socialName: (id: number, name: string, handle: string) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/me`, { name, handle }),
   socialFollow: (id: number, key: string, on: boolean) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/follow`, { key, on }),
   me: () => request<MeResponse>("GET", "/api/me"),
   register: (username: string, password: string, displayName: string, signupSecret?: string) =>

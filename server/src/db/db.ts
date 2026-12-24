@@ -1092,6 +1092,8 @@ export const MIGRATIONS: string[] = [
   CREATE TABLE social_faces (key TEXT NOT NULL, slot TEXT NOT NULL, art_id INTEGER NOT NULL, cell INTEGER NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (key, slot));
   `,
   `ALTER TABLE social_faces ADD COLUMN reason TEXT;`,
+  // 町聲個人帳號
+  `CREATE TABLE social_people (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, handle TEXT NOT NULL, renamed_at INTEGER NOT NULL);`,
 ];
 
 export function openDb(path: string): Db {

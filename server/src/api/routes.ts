@@ -858,7 +858,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   });
   app.get("/api/social/art/:art", async (req, reply) => {
     const user = requireUser(req, repo, now());
-    const art = service.community.art.read(Number((req.params as { art: string }).art), (key) => /^[mgv]:/.test(key) && !!repo.member(Number(key.split(":")[1]), user.id));
+    const art = service.community.art.read(Number((req.params as { art: string }).art), (key) => key === `u:${user.id}` || (/^[mgv]:/.test(key) && !!repo.member(Number(key.split(":")[1]), user.id)));
     if (!art) throw new ServiceError(404, "沒有這張圖");
     return reply.header("cache-control", "private, max-age=86400").header("x-content-type-options", "nosniff").type(art.mime).send(Buffer.from(art.data));
   });
@@ -872,6 +872,11 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     if (img && service.community.art.uploadsSince(key, now() - 86_400_000) >= 10) throw new ServiceError(429, "今天換太多次了，明天再來");
     service.community.art.upload(key, slot, img);
     void service.community.art.review(content).catch((e) => console.error("[art]", e));
+    return { ok: true };
+  });
+  app.post("/api/malls/:id/social/me", async (req) => {
+    const b = body(req);
+    service.community.setPersonName(viewer(req, mallIdOf(req.params), true), b.name, b.handle);
     return { ok: true };
   });
   app.post("/api/malls/:id/social/follow", async (req) => {

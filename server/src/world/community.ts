@@ -147,6 +147,8 @@ const COMPOSE_MAX = 20;
 /** 只有週刊會這樣講話 */
 /** 玩家回覆不送 AI 審查，除了共用的不當字眼，再擋這些（比對前先拿掉空白） */
 const REPLY_BLOCK = /去死|王八蛋|雜種|畜生|廢物|垃圾人|三小|雞掰|機掰|肏|幹你娘|fuck|shit|bitch|加賴|加line|lineid|約砲|約炮|援交|裸照|色情|博弈|娛樂城|\.com|\.net|09\d{8}/i;
+/** 個人貼文下的備援留言（沒有 AI 可用時） */
+const PERSON_HELLO = ["路過看到，打個招呼。", "哈哈，懂你的意思。", "這篇我有看到喔。", "老闆也會發這種啊。"];
 const PRESS_VOICE = /本刊|本週刊|週刊記者|持續追蹤/;
 /** 新聞裡改了就會自相矛盾的說法（第三代、十二年、三天） */
 const COUNTS = /第[一二三四五六七八九十百\d]+代|[一二三四五六七八九十百兩\d]+[年天週]/g;
@@ -323,9 +325,41 @@ export class CommunityService {
     return (this.host.brands?.() ?? []).filter((b) => this.host.canOperate?.(userId, b.stateId));
   }
 
-  /** 以哪個帳號發言：沒指定＝目前的商場；指定集團／事業要有經營權 */
-  actor(v: Viewer, as?: unknown): { key: string; name: string; handle: string; brand?: BrandAccount } {
+  /** 個人帳號公開的身分：有集團標集團，沒有就標商場 */
+  private owns(userId: number): string | undefined {
+    const home = this.db.mallsOf(userId)[0];
+    if (!home) return undefined;
+    return this.entry(mallKey(home.id))?.group || home.name;
+  }
+
+  /** 名稱與帳號：帳號取了就永久固定，名稱可以改但有間隔 */
+  setPersonName(v: Viewer, raw: unknown, rawHandle?: unknown): void {
+    const name = typeof raw === "string" ? raw.trim().replace(/\s+/g, " ") : "";
+    const why = checkText(name, { min: 2, max: SOCIAL.personNameMax, allowKana: true, playerPlaces: true }) ?? (realNameHit(name) ? "含真實人名" : REPLY_BLOCK.test(name.replace(/\s+/g, "")) ? "含不當字眼" : null);
+    if (why) throw new ServiceError(400, `這個暱稱不能用：${why}`);
+    const old = this.db.person(v.userId);
+    const asked = typeof rawHandle === "string" ? rawHandle.trim().replace(/^@/, "") : "";
+    if (old && asked && asked !== old.handle) throw new ServiceError(400, "帳號取了就不能改");
+    const handle = old?.handle ?? asked;
+    if (!old && !/^[A-Za-z0-9_]{3,20}$/.test(handle)) throw new ServiceError(400, "帳號只能用 3 到 20 個英文字母、數字或底線");
+    // 系統帳號的格式與名字不給拿
+    if (!old && handle !== `user${v.userId}` && (/^(mall|user|group|venture|anon)[_\d]*$/i.test(handle) || [MEDIA_ACCOUNT.handle, ...SOCKS.map(([, h]) => h)].some((h) => h.toLowerCase() === handle.toLowerCase()) || REPLY_BLOCK.test(handle))) throw new ServiceError(400, "這個帳號不能用");
+    if (old?.name === name) return;
+    const wait = old ? old.renamed_at + SOCIAL.personRenameMs - this.now() : 0;
+    if (wait > 0) throw new ServiceError(400, `剛改過名，還要等 ${Math.ceil(wait / DAY)} 天`);
+    if (name === MEDIA_ACCOUNT.name || this.db.personNameTaken(name, v.userId)) throw new ServiceError(400, "這個名字有人用了");
+    if (!old && this.db.handleTaken(handle, v.userId)) throw new ServiceError(400, "這個帳號有人用了");
+    this.db.setPerson(v.userId, name, handle, this.now());
+  }
+
+  /** 以哪個帳號發言：沒指定＝目前的商場；指定集團／事業要有經營權；u:＝自己的個人帳號 */
+  actor(v: Viewer, as?: unknown): { key: string; name: string; handle: string; brand?: BrandAccount; person?: true } {
     const own = mallKey(v.mallId);
+    if (as === `u:${v.userId}`) {
+      const me = this.db.person(v.userId);
+      if (!me) throw new ServiceError(400, "先幫個人帳號取個暱稱");
+      return { key: as, name: me.name, handle: me.handle, person: true };
+    }
     if (as === undefined || as === null || as === own) {
       const e = this.entry(own);
       if (!e) {
@@ -351,6 +385,8 @@ export class CommunityService {
     const mine = this.db.myReactions(v.userId, ids);
     const names = new Map(this.host.entries().map((e) => [e.key, e.name]));
     const followed = new Set(this.db.follows(v.userId));
+    const owners = new Map<string, string | undefined>();
+    for (const r of rows) if (r.author_key.startsWith("u:") && !owners.has(r.author_key)) owners.set(r.author_key, this.owns(Number(r.author_key.slice(2))));
     return rows.map((r) => {
       // 互動數隨貼文變舊慢慢長到目標值（2 小時）
       const grown = Math.min(1, Math.max(0, now - r.visible_at) / 7_200_000);
@@ -358,7 +394,7 @@ export class CommunityService {
       return {
         id: r.id,
         ts: r.visible_at,
-        author: { key: r.author_key, name: r.author_name, handle: r.handle, kind: r.author_kind as SocialPostView["author"]["kind"] },
+        author: { key: r.author_key, name: r.author_name, handle: r.handle, kind: r.author_kind as SocialPostView["author"]["kind"], ...(owners.get(r.author_key) ? { owns: owners.get(r.author_key)! } : {}) },
         text: r.text,
         kind: r.kind as PostKind,
         ...(r.about_key ? { about: { key: r.about_key, name: names.get(r.about_key) ?? "某商場" } } : {}),
@@ -369,7 +405,7 @@ export class CommunityService {
         replies: replies.get(r.id) ?? 0,
         ...(mine.has(`${r.id}:like`) ? { liked: true } : {}),
         ...(mine.has(`${r.id}:repost`) ? { reposted: true } : {}),
-        ...(r.author_key === mallKey(v.mallId) || (/^[gv]:/.test(r.author_key) && ours.has(r.author_key)) ? { mine: true } : {}),
+        ...(r.author_key === mallKey(v.mallId) || r.author_key === `u:${v.userId}` || (/^[gv]:/.test(r.author_key) && ours.has(r.author_key)) ? { mine: true } : {}),
         ...(r.status === "pending" ? { pending: true } : {}),
         ...(followed.has(r.author_key) ? { followed: true } : {}),
       };
@@ -394,7 +430,7 @@ export class CommunityService {
     const current = (rows: PostRow[]) => this.current(rows);
     if (tag) return page("instr(text, ?) > 0", [`#${tag}`], current);
     if (tab === "following") {
-      const keys = [...this.db.follows(v.userId), mallKey(v.mallId)];
+      const keys = [...this.db.follows(v.userId), mallKey(v.mallId), `u:${v.userId}`];
       return page(`reply_to IS NULL AND author_key IN (${keys.map(() => "?").join(",")})`, keys);
     }
     if (tab === "local") {
@@ -452,10 +488,14 @@ export class CommunityService {
   profile(v: Viewer, key: string, before?: { ts: number; id: number }, tab: ProfileTab = "posts") {
     // 貼文＝自己發的（引用別人的也算）；回覆＝回別人的；轉發＝成員按過轉發的
     const mallId = /^m:\d+$/.test(key) ? Number(key.slice(2)) : 0;
+    const userId = /^u:\d+$/.test(key) ? Number(key.slice(2)) : 0;
+    const person = userId ? this.db.person(userId) : undefined;
     const [where, args]: [string, (string | number)[]] =
       tab === "replies"
         ? ["author_key = ? AND reply_to IS NOT NULL", [key]]
-        : tab === "reposts"
+        : tab === "reposts" && userId
+          ? ["id IN (SELECT post_id FROM social_reactions WHERE kind = 'repost' AND user_id = ?)", [userId]]
+          : tab === "reposts"
           ? ["id IN (SELECT r.post_id FROM social_reactions r JOIN memberships m ON m.user_id = r.user_id WHERE r.kind = 'repost' AND m.mall_id = ?)", [mallId]]
           : ["author_key = ? AND reply_to IS NULL", [key]];
     const rows = before
@@ -473,16 +513,17 @@ export class CommunityService {
     const e = this.entry(key);
     const own = this.db.visible(this.now(), v.userId, "author_key = ?", [key], 1)[0];
     const first = own ? { name: own.author_name, handle: own.handle } : before ? { name: "", handle: "" } : undefined;
-    const name = e?.name ?? (key === MEDIA_ACCOUNT.key ? MEDIA_ACCOUNT.name : first?.name);
+    const name = e?.name ?? person?.name ?? (key === MEDIA_ACCOUNT.key ? MEDIA_ACCOUNT.name : first?.name);
     if (name === undefined) throw new ServiceError(404, "找不到這個帳號");
-    return { key, name, handle: first?.handle ?? key.replace(/^\w:/, "mall"), following: this.db.follows(v.userId).includes(key), posts, ...(next ? { next } : {}) };
+    const owns = userId ? this.owns(userId) : undefined;
+    return { key, name, ...(owns ? { owns } : {}), handle: first?.handle || key.replace(/^\w:/, userId ? "user" : "mall"), following: this.db.follows(v.userId).includes(key), posts, ...(next ? { next } : {}) };
   }
 
   /** 通知：在講我們的貼文，以及回覆我們的 */
   notices(v: Viewer): SocialPostView[] {
     const key = mallKey(v.mallId);
     // 我們自己的帳號：商場，加上管得到的集團與事業
-    const keys = [key, ...this.mine(v.userId).map((b) => b.key)];
+    const keys = [key, `u:${v.userId}`, ...this.mine(v.userId).map((b) => b.key)];
     const q = keys.map(() => "?").join(",");
     return this.views(this.current(this.db.visible(this.now(), v.userId, `(about_key = ? AND author_key <> ?) OR topic = ? OR ((reply_to IN (SELECT id FROM social_posts WHERE author_key IN (${q})) OR quote_of IN (SELECT id FROM social_posts WHERE author_key IN (${q}))) AND author_key NOT IN (${q}))`, [key, key, this.host.bizTag(v.mallId), ...keys, ...keys, ...keys])), v);
   }
@@ -493,14 +534,18 @@ export class CommunityService {
     const brands = this.mine(v.userId);
     const mall = this.entry(own);
     // 集團本部不是商場：不列商場帳號，預設用集團帳號
-    const b = brands.find((x) => x.key === as) ?? (mall ? undefined : brands.find((x) => x.stateId === v.mallId && x.kind === "group"));
-    const key = b?.key ?? own;
+    const me = this.db.person(v.userId);
+    const personal = as === `u:${v.userId}`;
+    const b = personal ? undefined : brands.find((x) => x.key === as) ?? (mall ? undefined : brands.find((x) => x.stateId === v.mallId && x.kind === "group"));
+    const key = personal ? `u:${v.userId}` : (b?.key ?? own);
+    const owns = personal ? this.owns(v.userId) : undefined;
     return {
       key,
-      name: b?.name ?? mall?.name ?? "我們的商場",
-      handle: b?.handle ?? `mall${v.mallId}`,
-      accounts: [...(mall ? [{ key: own, name: mall.name, kind: "mall" as const }] : []), ...brands.map((x) => ({ key: x.key, name: x.name, kind: x.kind }))],
-      nextPostAt: this.db.lastTopPost(key) + SOCIAL.postCooldownMs,
+      name: personal ? (me?.name ?? "個人帳號") : (b?.name ?? mall?.name ?? "我們的商場"),
+      handle: personal ? (me?.handle ?? `user${v.userId}`) : (b?.handle ?? `mall${v.mallId}`),
+      accounts: [...(mall ? [{ key: own, name: mall.name, kind: "mall" as const }] : []), ...brands.map((x) => ({ key: x.key, name: x.name, kind: x.kind })), { key: `u:${v.userId}`, name: me?.name ?? "個人帳號", kind: "person" as const }],
+      ...(personal ? { person: { named: !!me, ...(owns ? { owns } : {}), renameAt: me ? me.renamed_at + SOCIAL.personRenameMs : 0 } } : {}),
+      nextPostAt: personal ? 0 : this.db.lastTopPost(key) + SOCIAL.postCooldownMs,
       posts: this.views(this.db.visible(this.now(), v.userId, "author_key = ?", [key], 20), v),
     };
   }
@@ -584,7 +629,7 @@ export class CommunityService {
     const text = this.validateText(input.text);
     const now = this.now();
     const ref = input.replyTo ?? input.quoteOf;
-    const base: NewPost = { ts: now, author_key: key, author_name: who.name, handle: who.handle, author_kind: "mall", kind: "reply", about_key: key, user_id: v.userId, text, status: "pending" };
+    const base: NewPost = { ts: now, author_key: key, author_name: who.name, handle: who.handle, author_kind: who.person ? "person" : "mall", kind: "reply", about_key: who.person ? null : key, user_id: v.userId, text, status: "pending" };
     if (ref !== undefined && ref !== null) {
       const target = typeof ref === "number" ? this.db.visible(now, v.userId, "id = ? AND status = 'ok'", [ref], 1)[0] : undefined;
       if (!target) throw new ServiceError(404, "找不到要回覆的貼文");
@@ -595,6 +640,10 @@ export class CommunityService {
       const id = this.db.add({ ...base, about_key: target.about_key, ...(reply ? { reply_to: target.id } : { quote_of: target.id }) });
       this.publish(this.db.get(id)!, true);
       return id;
+    }
+    // 個人帳號就是一般人聊天：不分類型、沒有生意上的加成
+    if (who.person) {
+      return this.db.add({ ...base, kind: "talk", topic: AUTO_TYPE, base_likes: Math.floor(this.rnd() * 8), base_reposts: 0 });
     }
     // 不指定類型就先掛閒聊，公開前由自審照內容分類
     if (input.type !== undefined && input.type !== null && !isPostType(input.type)) throw new ServiceError(400, "貼文類型不正確");
@@ -1023,6 +1072,11 @@ export class CommunityService {
     this.db.setStatus(r.id, "ok", reviewed ? 1 : 0);
     if (!wasPending || r.user_id === null) return;
     if (/^[gv]:/.test(r.author_key)) return void (!r.reply_to && !r.quote_of && this.brandTopEffect(r));
+    if (r.author_key.startsWith("u:")) {
+      if (r.reply_to || r.quote_of) return;
+      this.personEffect(r, fx);
+      return this.commentPerson(r);
+    }
     if (!r.author_key.startsWith("m:")) return;
     const mallId = Number(r.author_key.slice(2));
     if (r.reply_to || r.quote_of) this.pairBoost(mallId, r);
@@ -1121,6 +1175,35 @@ export class CommunityService {
   }
 
   /** 居民在官方貼文下留言：一定有人回，內容看類型和店裡當下的狀況 */
+  /** 老闆本人講話也影響自己的商場，只是比官方帳號小；沒有 AI 可判斷時只算一點口碑 */
+  private personEffect(r: PostRow, fx?: PostFx): void {
+    const home = this.db.mallsOf(r.user_id!).find((m) => m.owner);
+    if (!home) return;
+    const traffic = 1 + within((fx?.traffic ?? 1) - 1, SOCIAL.personTraffic);
+    let rep = within((fx?.rep ?? 0.6) / 3, SOCIAL.personRep);
+    // 發文不限次數：口碑一天只算一次
+    if (rep && !this.once(`social_me_rep:${home.id}`)) rep = 0;
+    this.host.effect(home.id, "personal", { traffic, rep });
+  }
+
+  /** 個人貼文下：老闆那一帶的居民照內容回一兩句（AI 寫不出來就不貼） */
+  private commentPerson(r: PostRow): void {
+    const home = this.db.mallsOf(r.user_id!)[0];
+    const e = home && this.entry(mallKey(home.id));
+    if (!e) return;
+    const now = this.now();
+    const taken = new Set<string>();
+    const n = 1 + Math.floor(this.rnd() * 2);
+    for (let i = 0; i < n; i++) {
+      const at = now + Math.floor((3 + this.rnd() * 12 + i * 12) * 60_000);
+      const who = this.resident(e, at, taken);
+      if (!who) break;
+      taken.add(who.key);
+      const id = this.db.add({ ts: now, visible_at: at, ...CommunityService.author(who), kind: "reply", about_key: e.key, reply_to: r.id, text: this.pick(PERSON_HELLO), reviewed: 1, base_likes: Math.floor(this.rnd() * 5) });
+      this.draft(id, { 誰: this.job(who), 情況: `在認識的商場經營者「${r.author_name}」的個人貼文下隨口留言（不是官方公告，像街坊聊天）`, 商場: e.name, 官方貼文: r.text, 照內容才貼: true });
+    }
+  }
+
   private commentOn(mallId: number, r: PostRow): void {
     const e = this.entry(r.author_key);
     if (!e) return;
@@ -1197,18 +1280,19 @@ export class CommunityService {
         if (todo.length >= 10) break;
         const said = this.db.get((p.reply_to ?? p.quote_of)!);
         const who = said?.author_kind === "resident" ? residentByKey(said.author_key) : undefined;
-        const e = who && this.entry(p.author_key);
+        const person = p.author_key.startsWith("u:");
+        const e = who && this.entry(person ? (said?.about_key ?? p.about_key ?? "") : p.author_key);
         if (!said || !who || !e || this.db.residentReplied(p.id)) continue;
         const round = this.rounds(said, who.key);
         // 舊貼文補登時不受每日上限
-        const today = this.db.countTopic(p.author_key, "chat", now - DAY) + todo.filter((x) => x.p.author_key === p.author_key).length;
+        const today = this.db.countTopic(person ? e.key : p.author_key, "chat", now - DAY) + todo.filter((x) => x.p.author_key === p.author_key).length;
         if (round >= 2 || (p.ts >= since && today >= SOCIAL.answersPerDay)) continue;
         todo.push({ p, said, who, e, round });
       }
       if (!todo.length) return 0;
       const written = new Map<number, string>();
       if (ask) {
-        const input = { replies: todo.map((t) => ({ to: t.p.id, 你是: `${RESIDENT_JOBS[t.who.job].label}，興趣是${HOBBIES[t.who.hobby].label}`, 你原本說: t.said.text, 商場: t.e.name, 對方官方帳號回你: t.p.text, 幾點: this.moment(t.e, now).hour, 天氣: this.moment(t.e, now).wet ? "下雨" : "沒下雨", 要收尾: t.round > 0 })) };
+        const input = { replies: todo.map((t) => ({ to: t.p.id, 你是: `${RESIDENT_JOBS[t.who.job].label}，興趣是${HOBBIES[t.who.hobby].label}`, 你原本說: t.said.text, 商場: t.e.name, ...(t.p.author_key.startsWith("u:") ? { 對方本人回你: t.p.text } : { 對方官方帳號回你: t.p.text }), 幾點: this.moment(t.e, now).hour, 天氣: this.moment(t.e, now).wet ? "下雨" : "沒下雨", 要收尾: t.round > 0 })) };
         const out = (await ask("social_reply", [{ role: "system", content: WRITER }, { role: "user", content: JSON.stringify(input) }], 2000)) as { replies?: { to?: unknown; text?: unknown }[] } | null;
         for (const x of Array.isArray(out?.replies) ? out.replies : []) {
           const asked = todo.find((t) => t.p.id === Number(x.to));
@@ -1223,9 +1307,9 @@ export class CommunityService {
         const fits = this.unheard(t.round ? WRAP : ANSWER).filter((x) => fitsMoment(x, hour, wet));
         const text = ai && fitsMoment(ai, hour, wet) ? ai : fits.length ? this.pick(fits) : null;
         if (!text) continue;
-        this.db.add({ ts: this.now(), visible_at: at, ...CommunityService.author(t.who), kind: "reply", topic: "chat", about_key: t.p.author_key, reply_to: t.p.id, text, reviewed: text === ai ? 0 : 1, base_likes: Math.floor(this.rnd() * 8) });
+        this.db.add({ ts: this.now(), visible_at: at, ...CommunityService.author(t.who), kind: "reply", topic: "chat", about_key: t.p.author_key.startsWith("u:") ? t.e.key : t.p.author_key, reply_to: t.p.id, text, reviewed: text === ai ? 0 : 1, base_likes: Math.floor(this.rnd() * 8) });
         n++;
-        this.chatBoost(t.p, t.p.ts < since);
+        if (!t.p.author_key.startsWith("u:")) this.chatBoost(t.p, t.p.ts < since);
       }
       return n;
     } finally {

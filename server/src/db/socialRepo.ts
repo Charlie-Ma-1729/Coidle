@@ -164,6 +164,27 @@ export class SocialRepo {
     this.db.prepare("UPDATE social_posts SET topic = topic || ':done' WHERE about_key = ? AND kind = 'complaint' AND topic NOT LIKE '%:done'").run(aboutKey);
   }
 
+  person(userId: number): { name: string; handle: string; renamed_at: number } | undefined {
+    return this.db.prepare("SELECT name, handle, renamed_at FROM social_people WHERE user_id = ?").get(userId) as { name: string; handle: string; renamed_at: number } | undefined;
+  }
+  personNameTaken(name: string, except: number): boolean {
+    return !!this.db.prepare("SELECT 1 FROM social_people WHERE name = ? COLLATE NOCASE AND user_id <> ? UNION ALL SELECT 1 FROM malls WHERE name = ? COLLATE NOCASE").get(name, except, name);
+  }
+  /** 別的帳號（居民、商場、別人）用過的不能拿 */
+  handleTaken(handle: string, userId: number): boolean {
+    return !!this.db.prepare("SELECT 1 FROM social_people WHERE handle = ? COLLATE NOCASE AND user_id <> ? UNION ALL SELECT 1 FROM social_posts WHERE handle = ? COLLATE NOCASE AND author_key <> ? LIMIT 1").get(handle, userId, handle, `u:${userId}`);
+  }
+  /** 改名連舊貼文一起改，同一個人前後才認得出來 */
+  setPerson(userId: number, name: string, handle: string, ts: number): void {
+    this.db.prepare("INSERT OR REPLACE INTO social_people (user_id, name, handle, renamed_at) VALUES (?, ?, ?, ?)").run(userId, name, handle, ts);
+    this.db.prepare("UPDATE social_posts SET author_name = ?, handle = ? WHERE author_key = ?").run(name, handle, `u:${userId}`);
+  }
+  /** 這個人在哪些商場（老闆的排前面） */
+  mallsOf(userId: number): { id: number; name: string; owner: boolean }[] {
+    const rows = this.db.prepare("SELECT ma.id, ma.name, m.is_owner FROM memberships m JOIN malls ma ON ma.id = m.mall_id WHERE m.user_id = ? AND ma.hq_group IS NULL ORDER BY m.is_owner DESC, m.joined_at, ma.id").all(userId) as { id: number; name: string; is_owner: number }[];
+    return rows.map((r) => ({ id: r.id, name: r.name, owner: r.is_owner === 1 }));
+  }
+
   /** 人工更正：不必再送審 */
   fixText(id: number, text: string): void {
     this.db.prepare("UPDATE social_posts SET text = ?, reviewed = 1 WHERE id = ?").run(text, id);

@@ -305,7 +305,7 @@ export type WeatherKind = "clear" | "cloudy" | "rain" | "storm";
 export type Modifier =
   /** 事件強制的天氣（例如連日大雨、颱風、寒流、酷暑）：期間內蓋過依日期決定的天氣 */
   | { kind: "weather"; weather: WeatherKind; temp: number; endTick: number }
-  | { kind: "traffic"; persona: PersonaId | "all"; mult: number; endTick: number; tag?: "post" }
+  | { kind: "traffic"; persona: PersonaId | "all"; mult: number; endTick: number; tag?: "post" | "me" }
   | { kind: "supply"; mult: number; endTick: number }
   | { kind: "demand"; category: CategoryId; mult: number; endTick: number; tag?: "media"; poster?: "gold" | "small"; queue?: "normal" | "big" | "ticket" };
 

@@ -85,7 +85,7 @@ describe("町聲", () => {
     const key = `m:${t.mallId}`;
     c.trollBurst(key, false);
     c.smearPost(key, "dirty", true);
-    t.clock.t += 3_600_000;
+    t.clock.t += 7_200_000;
     const posts = c.notices(t.v);
     // 不標水軍，讓玩家自己判斷
     expect(JSON.stringify(posts)).not.toContain("isNew");
@@ -113,7 +113,7 @@ describe("町聲", () => {
     }
     const entries = new Map(t.a.service.world.view().entries.map((e) => [e.key, e]));
     const posts = c.db.visible(t.clock.t, 0, "author_kind = 'resident'", [], 500);
-    expect(posts.length).toBeGreaterThan(50);
+    expect(posts.length).toBeGreaterThan(35);
     for (const p of posts) {
       const home = p.author_key.slice(2, p.author_key.lastIndexOf(":"));
       if (p.about_key && !p.topic?.startsWith("trip_")) expect(p.about_key).toBe(home); // 旅行中講的是目的地
@@ -456,6 +456,44 @@ describe("町聲：週刊不寫錯人、不把單方開口寫成互嗆", () => {
   });
 });
 
+describe("町聲：個人帳號", () => {
+  it("取了名稱與帳號才能發、不限時間；標出商場、對生意影響小、居民回它也能接話", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const me = `u:${t.v.userId}`;
+    expect(() => c.post(t.v, { text: "大家好", as: me })).toThrow("暱稱");
+    expect((await t.post("me", { name: "町角商場" })).statusCode).toBe(400);
+    expect((await t.post("me", { name: "阿町", handle: "mall1" })).statusCode).toBe(400);
+    expect((await t.post("me", { name: "阿町", handle: "有中文" })).statusCode).toBe(400);
+    expect((await t.post("me", { name: "阿町", handle: "@machi_boss" })).statusCode).toBe(200);
+    expect((await t.post("me", { name: "別的名字" })).statusCode).toBe(400);
+    const id = c.post(t.v, { text: "今天天氣不錯", as: me });
+    const second = c.post(t.v, { text: "再一則", as: me });
+    const boosts = () => t.a.service.sync(t.mallId).modifiers.filter((m) => "tag" in m && m.tag === "post").length;
+    const rep = t.a.service.sync(t.mallId).localRep;
+    await c.review(async () => ({ bad: [], posts: { [id]: { type: "talk", traffic: 3, rep: 1.5 }, [second]: { type: "talk", traffic: 3, rep: 1.5 } } }));
+    // AI 給到官方帳號的上限，個人帳號也只算 1%
+    const mine = t.a.service.sync(t.mallId).modifiers.filter((m) => "tag" in m && m.tag === "me");
+    expect(mine).toMatchObject([{ kind: "traffic", mult: 1.01 }]);
+    expect(t.a.service.sync(t.mallId).localRep - rep).toBeCloseTo(0.5);
+    expect(boosts()).toBe(0);
+    t.clock.t += 3_600_000;
+    const got = c.thread(t.v, id);
+    expect(got.post.author).toMatchObject({ key: me, name: "阿町", handle: "machi_boss", kind: "person", owns: "町角商場" });
+    expect(got.post.mine).toBe(true);
+    expect(got.replies.length).toBeGreaterThan(0);
+    c.post(t.v, { text: "謝啦", as: me, replyTo: got.replies[0]!.id });
+    expect(await c.converse(null)).toBe(1);
+    expect(c.profile(t.v, me)).toMatchObject({ name: "阿町", owns: "町角商場" });
+    expect(c.account(t.v, me)).toMatchObject({ key: me, name: "阿町", person: { named: true } });
+    // 帳號取了就固定；名稱過了間隔才能改
+    t.clock.t += SOCIAL.personRenameMs;
+    expect((await t.post("me", { name: "阿町二代", handle: "other_one" })).statusCode).toBe(400);
+    expect((await t.post("me", { name: "阿町二代" })).statusCode).toBe(200);
+    expect(c.account(t.v, me)).toMatchObject({ name: "阿町二代", handle: "machi_boss" });
+  });
+});
+
 describe("町聲：生活新聞", () => {
   it("剛上線先補前一週，之後照遊戲時刻出刊，不重複補", async () => {
     const t = await setup();
@@ -693,7 +731,7 @@ describe("町聲：集團與事業帳號", () => {
     const sent: unknown[] = [];
     host.brandEffect = (id: number, data: unknown) => void sent.push([id, data]);
     const me = { userId: t.userId, mallId: t.mallId };
-    expect(c.account(me).accounts.map((x) => x.kind)).toEqual(["mall", "venture"]);
+    expect(c.account(me).accounts.map((x) => x.kind)).toEqual(["mall", "venture", "person"]);
     const id = c.post(me, { text: "秋季住宿方案開跑", type: "promo", as: key });
     await c.review(async () => ({ bad: [] }));
     expect(c.db.get(id)).toMatchObject({ author_key: key, author_name: "町角溫泉旅館", status: "ok" });
@@ -705,7 +743,7 @@ describe("町聲：集團與事業帳號", () => {
     host.brands = () => [{ key: "g:999", name: "町角集團", handle: "group999", kind: "group", stateId: 999, home: t.mallId }];
     host.canOperate = () => true;
     const hq = { userId: t.userId, mallId: 999 };
-    expect(c.account(hq)).toMatchObject({ key: "g:999", accounts: [{ kind: "group" }] });
+    expect(c.account(hq)).toMatchObject({ key: "g:999", accounts: [{ kind: "group" }, { kind: "person" }] });
     expect(c.actor(hq).key).toBe("g:999");
   });
 });

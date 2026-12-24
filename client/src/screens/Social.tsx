@@ -118,6 +118,7 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
             {(p.author.kind === "mall" || p.author.kind === "media") && <span class={`sx-badge ${p.author.kind}`} title={p.author.key.startsWith("g:") ? "集團官方" : p.author.key.startsWith("v:") ? "事業官方" : p.author.kind === "mall" ? "商場官方" : "媒體"}>✓</span>}
             <span class="dim">@{p.author.handle}</span>
           </button>
+          {p.author.owns && <Chip tone="cyan">{p.author.owns}</Chip>}
           <span class="dim">・{ago(p.ts)}</span>
           {/* 匿名帳號用完即丟，不給追蹤 */}
           {!p.mine && p.author.kind !== "anon" && (
@@ -211,9 +212,10 @@ function Composer({ placeholder, submit, children, disabled, action = "發佈", 
 /** 官方帳號的發文框（時間軸頂端與帳號頁共用） */
 function NewPost({ data, done }: { data: SocialAccount; done: () => void }) {
   const wait = Math.ceil((data.nextPostAt - Date.now()) / 60_000);
+  const personal = !!data.person;
   return (
     <div class="sx-post sx-new">
-      <Avatar k={data.key} name={data.name} kind="mall" />
+      <Avatar k={data.key} name={data.name} kind={personal ? "person" : "mall"} />
       <div class="sx-main">
         {wait > 0 ? (
           <p class="small dim">官方帳號每 {SOCIAL.postCooldownMs / 3_600_000} 小時一則，還要等 {wait >= 60 ? `${Math.floor(wait / 60)} 小時 ${wait % 60} 分` : `${wait} 分鐘`}。</p>
@@ -221,7 +223,7 @@ function NewPost({ data, done }: { data: SocialAccount; done: () => void }) {
           <Composer
             placeholder="有什麼新鮮事？可以用 #話題"
             submit={async (id, text) => {
-              await api.socialPost(id, { text, as: actingKey() });
+              await api.socialPost(id, { text, as: personal ? data.key : actingKey() });
               done();
             }}
           >
@@ -275,13 +277,14 @@ function Profile({ k, act }: { k: string; act: Actions }) {
       <header class="sx-profile">
         <Banner k={k} />
         <div class="sx-profile-row">
-          <Avatar k={k} name={data.name} kind={/^[mgv]:/.test(k) ? "mall" : k.startsWith("w:") ? "media" : k.startsWith("t:") && !k.startsWith("t:s") ? "anon" : "resident"} big />
+          <Avatar k={k} name={data.name} kind={k.startsWith("u:") ? "person" : /^[mgv]:/.test(k) ? "mall" : k.startsWith("w:") ? "media" : k.startsWith("t:") && !k.startsWith("t:s") ? "anon" : "resident"} big />
           <button type="button" class={data.following ? "sx-follow on" : "sx-follow"} onClick={() => void follow()}>
             {data.following ? "取消追蹤" : "追蹤"}
           </button>
         </div>
         <b class="sx-name">{data.name}</b>
         <span class="dim small">@{data.handle}</span>
+        {data.owns && <Chip tone="cyan">{data.owns}</Chip>}
       </header>
       <nav class="sx-tabs" aria-label="主頁內容">
         {PROFILE_TABS.map((t) => (
@@ -444,7 +447,7 @@ const FEEDS = [
 export function Timeline() {
   const [feed, setFeed] = useState<string>("hot");
   const [data, reload] = useData((m) => api.socialFeed(m, feed), [feed]);
-  const [me, reloadMe] = useData<SocialAccount>((m) => api.socialAccount(m), []);
+  const [me, reloadMe] = useData<SocialAccount>((m) => api.socialAccount(m, actingKey()), [actingKey()]);
   return (
     <Stack>
       {(act) => (
@@ -541,6 +544,45 @@ export function Notices() {
   );
 }
 
+/** 個人帳號：第一次取名稱與帳號（帳號之後固定），之後只能改名稱 */
+function Nickname({ person, name, handle, done }: { person: NonNullable<SocialAccount["person"]>; name: string; handle: string; done: () => void }) {
+  const [at, setAt] = useState(person.named ? handle : "");
+  const [open, setOpen] = useState(!person.named);
+  const [text, setText] = useState(person.named ? name : "");
+  const days = Math.ceil((person.renameAt - Date.now()) / 86_400_000);
+  const save = async () => {
+    const id = mallId.value;
+    if (id === null || !text.trim()) return;
+    try {
+      await api.socialName(id, text.trim(), at.trim());
+      actingAs.value = actingAs.value && { ...actingAs.value, name: text.trim() };
+      toast("存好了", "ok");
+      loadFaces(true);
+      setOpen(false);
+      done();
+    } catch (e) {
+      fail(e);
+    }
+  };
+  if (person.named && days > 0) return <span class="small dim">名稱 {days} 天後可以再改</span>;
+  if (!open)
+    return (
+      <button type="button" class="sx-mini" onClick={() => setOpen(true)}>
+        改名稱
+      </button>
+    );
+  return (
+    <div class="sx-nick">
+      <input type="text" maxLength={SOCIAL.personNameMax} placeholder="名稱（大家看得到）" aria-label="名稱" value={text} onInput={(e) => setText((e.target as HTMLInputElement).value)} />
+      {!person.named && <input type="text" maxLength={21} placeholder="@帳號（英文、數字、底線）" aria-label="帳號" autocapitalize="off" value={at} onInput={(e) => setAt((e.target as HTMLInputElement).value)} />}
+      <Btn small disabled={text.trim().length < 2 || (!person.named && at.trim().replace(/^@/, "").length < 3)} onClick={() => void save()}>
+        儲存
+      </Btn>
+      <span class="small dim">旁邊會標出你的集團或商場名稱。{person.named ? "" : "帳號存好就不能再改；"}名稱 {SOCIAL.personRenameMs / 86_400_000} 天可改一次。</span>
+    </div>
+  );
+}
+
 export function Account({ extra }: { extra?: ComponentChildren }) {
   const as = actingKey();
   const [data, reload] = useData<SocialAccount>((m) => api.socialAccount(m, as), [as]);
@@ -559,7 +601,7 @@ export function Account({ extra }: { extra?: ComponentChildren }) {
                 <div class="sx-types" aria-label="切換發言帳號">
                   {data.accounts!.map((a) => (
                     <button key={a.key} type="button" class={a.key === data.key ? "active" : ""} aria-pressed={a.key === data.key} onClick={() => pick(a)}>
-                      {a.kind === "group" ? "集團・" : a.kind === "venture" ? "事業・" : "商場・"}
+                      {a.kind === "group" ? "集團・" : a.kind === "venture" ? "事業・" : a.kind === "person" ? (a.name === "個人帳號" ? "" : "個人・") : "商場・"}
                       {a.name}
                     </button>
                   ))}
@@ -568,21 +610,23 @@ export function Account({ extra }: { extra?: ComponentChildren }) {
               <header class="sx-profile">
                 <Banner k={data.key} />
                 <div class="sx-profile-row">
-                  <Avatar k={data.key} name={data.name} kind="mall" big />
+                  <Avatar k={data.key} name={data.name} kind={data.person ? "person" : "mall"} big />
                 </div>
                 <b class="sx-name">
-                  {data.name} <span class="sx-badge mall">✓</span>
+                  {data.name} {!data.person && <span class="sx-badge mall">✓</span>}
                 </b>
                 <span class="dim small">@{data.handle}</span>
-                <FaceEditor k={data.key} />
+                {data.person?.owns && <Chip tone="cyan">{data.person.owns}</Chip>}
+                {(!data.person || data.person.named) && <FaceEditor k={data.key} />}
+                {data.person && <Nickname key={`${data.name}:${data.handle}`} person={data.person} name={data.name} handle={data.handle} done={reload} />}
               </header>
-              <NewPost data={data} done={reload} />
+              {(!data.person || data.person.named) && <NewPost data={data} done={reload} />}
             </div>
           ) : (
             <Empty>讀取中…</Empty>
           )}
           <List posts={data?.posts} act={act(reload)} empty="還沒發過文。" />
-          {extra}
+          {!data?.person && extra}
         </>
       )}
     </Stack>

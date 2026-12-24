@@ -8,6 +8,12 @@ export const SOCIAL = {
   postCooldownMs: 2 * 3_600_000,
   /** 回覆客訴有口碑加成的次數上限（每座商場每 24 小時） */
   rewardedRepliesPerDay: 3,
+  /** 個人帳號（發文不限時間）：暱稱長度、改名間隔 */
+  personNameMax: 12,
+  personRenameMs: 7 * 86_400_000,
+  /** 個人貼文對生意的影響比官方帳號小：客流 ±1% 不疊加；口碑 ±0.5，一座商場一天只算一次 */
+  personTraffic: 0.01,
+  personRep: 0.5,
   /** 居民貼文的批次間隔 */
   batchMs: 4 * 3_600_000,
   /** 貼文保留天數（真實時間） */
@@ -49,13 +55,14 @@ export const POST_TYPES: readonly { id: PostType; name: string; hint: string; tr
 export const REPLY_REWARD_REP = 0.5;
 export const isPostType = (v: unknown): v is PostType => POST_TYPES.some((t) => t.id === v);
 
-export type AuthorKind = "resident" | "mall" | "media" | "anon";
+export type AuthorKind = "resident" | "mall" | "media" | "anon" | "person";
 export type PostKind = PostType | "chatter" | "complaint" | "praise" | "news" | "troll" | "smear" | "reply";
 
 export interface SocialPostView {
   id: number;
   ts: number;
-  author: { key: string; name: string; handle: string; kind: AuthorKind };
+  /** owns：個人帳號公開的身分（哪個集團或商場） */
+  author: { key: string; name: string; handle: string; kind: AuthorKind; owns?: string };
   text: string;
   kind: PostKind;
   about?: { key: string; name: string };

@@ -366,6 +366,8 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .sx-types { display: flex; gap: 6px; flex-wrap: wrap; }
 .sx-types button { border: 1px solid var(--line); background: none; border-radius: 999px; padding: 4px 12px; font-size: 0.82rem; color: var(--dim); cursor: pointer; }
 .sx-types button.active { color: var(--cyan); border-color: var(--cyan); }
+.sx-nick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sx-nick input { flex: 1 1 160px; min-width: 0; }
 .sx-profile { display: grid; justify-items: start; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .sx-banner { justify-self: stretch; height: 70px; border-radius: 14px; background: linear-gradient(120deg, #2b2f66, #7a2f6e 55%, #1d6b7c); }
 .sx-ava { position: relative; overflow: hidden; }
