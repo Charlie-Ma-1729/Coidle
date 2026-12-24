@@ -118,6 +118,8 @@ export interface GState {
   xp: Record<string, number>;
   /** 事件造成的營收倍率（<1 打折、>1 加成；until 是遊戲日序） */
   slump?: { until: number; mult: number };
+  /** 町聲宣傳帶來的營收加成（until 是遊戲日序） */
+  promo?: { until: number; mult: number };
   event?: { id: string; deadline: number };
   /** 深度模組的專屬狀態（鍵是事業種類，內容由各模組自己定；沒有就用預設，舊存檔不用遷移） */
   deep?: Record<string, unknown>;

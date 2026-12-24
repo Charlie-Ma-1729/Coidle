@@ -32,6 +32,11 @@ export const SOCIAL = {
   feudRepWin: 0.5,
   feudRepLose: -0.8,
   feudRepBoth: -0.4,
+  /** 事業帳號發宣傳：該事業一個遊戲日的營收倍率；集團帳號發宣傳：旗下商場一個遊戲日的客流倍率 */
+  venturePromo: 1.02,
+  groupPromoTraffic: 1.01,
+  /** 集團／事業帳號發文累積的集團品牌分數（同一帳號的發文冷卻即是上限） */
+  brandPoints: { promo: 0.2, notice: 0.3, apology: 0.2, talk: 0.1 },
 } as const;
 
 export type PostType = "promo" | "notice" | "apology" | "talk";

@@ -73,8 +73,26 @@ export interface CommunityHost {
   openNow(mallId: number): boolean;
   /** 玩家集團的各項事業 */
   ventures(): VentureTalk[];
+  /** 集團與事業的官方帳號 */
+  brands?(): BrandAccount[];
+  canOperate?(userId: number, mallId: number): boolean;
+  brandEffect?(stateId: number, data: { amount: number; venture?: string; mult?: number }): void;
+  groupMalls?(stateId: number): number[];
   /** 這座商場看得到哪個事業主的相關貼文（通知用） */
   bizTag(mallId: number): string;
+}
+
+export interface BrandAccount {
+  key: string;
+  name: string;
+  handle: string;
+  kind: "group" | "venture";
+  /** 集團／事業狀態所在的商場（或總部）編號：權限與效果都認它 */
+  stateId: number;
+  /** 居民與地區用哪座商場 */
+  home: number;
+  venture?: string;
+  trouble?: boolean;
 }
 
 export interface VentureTalk {
@@ -227,12 +245,39 @@ export class CommunityService {
   }
 
   private entry(key: string): DirectoryEntry | undefined {
-    return this.host.entries().find((e) => e.key === key);
+    const real = this.host.entries().find((e) => e.key === key);
+    if (real || !/^[gv]:/.test(key)) return real;
+    const b = this.brand(key);
+    const home = b && this.host.entries().find((e) => e.key === mallKey(b.home));
+    return b && home ? { ...home, key, name: b.name } : undefined;
+  }
+
+  private brand(key: string): BrandAccount | undefined {
+    return this.host.brands?.().find((b) => b.key === key);
+  }
+
+  /** 這個人現在能用哪些集團／事業帳號發言 */
+  private mine(userId: number): BrandAccount[] {
+    return (this.host.brands?.() ?? []).filter((b) => this.host.canOperate?.(userId, b.stateId));
+  }
+
+  /** 以哪個帳號發言：沒指定＝目前的商場；指定集團／事業要有經營權 */
+  actor(v: Viewer, as?: unknown): { key: string; name: string; handle: string; brand?: BrandAccount } {
+    const own = mallKey(v.mallId);
+    if (as === undefined || as === null || as === own) {
+      const e = this.entry(own);
+      if (!e) throw new ServiceError(403, "這座商場沒有官方帳號");
+      return { key: own, name: e.name, handle: `mall${v.mallId}` };
+    }
+    const b = this.mine(v.userId).find((x) => x.key === as);
+    if (!b) throw new ServiceError(403, "你不能用這個帳號發言");
+    return { key: b.key, name: b.name, handle: b.handle, brand: b };
   }
 
   // ───────── 讀 ─────────
   private views(rows: PostRow[], v: Viewer): SocialPostView[] {
     const now = this.now();
+    const ours = new Set(rows.some((r) => /^[gv]:/.test(r.author_key)) ? this.mine(v.userId).map((b) => b.key) : []);
     const ids = rows.map((r) => r.id);
     const replies = this.db.replyCounts(ids, now);
     const counts = this.db.reactionCounts(ids);
@@ -257,7 +302,7 @@ export class CommunityService {
         replies: replies.get(r.id) ?? 0,
         ...(mine.has(`${r.id}:like`) ? { liked: true } : {}),
         ...(mine.has(`${r.id}:repost`) ? { reposted: true } : {}),
-        ...(r.author_key === mallKey(v.mallId) ? { mine: true } : {}),
+        ...(r.author_key === mallKey(v.mallId) || (/^[gv]:/.test(r.author_key) && ours.has(r.author_key)) ? { mine: true } : {}),
         ...(r.status === "pending" ? { pending: true } : {}),
         ...(followed.has(r.author_key) ? { followed: true } : {}),
       };
@@ -354,16 +399,23 @@ export class CommunityService {
   /** 通知：在講我們的貼文，以及回覆我們的 */
   notices(v: Viewer): SocialPostView[] {
     const key = mallKey(v.mallId);
-    return this.views(this.current(this.db.visible(this.now(), v.userId, "(about_key = ? AND author_key <> ?) OR topic = ? OR reply_to IN (SELECT id FROM social_posts WHERE author_key = ?) OR (quote_of IN (SELECT id FROM social_posts WHERE author_key = ?) AND author_key <> ?)", [key, key, this.host.bizTag(v.mallId), key, key, key])), v);
+    // 我們自己的帳號：商場，加上管得到的集團與事業
+    const keys = [key, ...this.mine(v.userId).map((b) => b.key)];
+    const q = keys.map(() => "?").join(",");
+    return this.views(this.current(this.db.visible(this.now(), v.userId, `(about_key = ? AND author_key <> ?) OR topic = ? OR ((reply_to IN (SELECT id FROM social_posts WHERE author_key IN (${q})) OR quote_of IN (SELECT id FROM social_posts WHERE author_key IN (${q}))) AND author_key NOT IN (${q}))`, [key, key, this.host.bizTag(v.mallId), ...keys, ...keys, ...keys])), v);
   }
 
   /** 官方帳號的狀態：多久後能再發、今天還能回幾則 */
-  account(v: Viewer) {
-    const key = mallKey(v.mallId);
+  account(v: Viewer, as?: string) {
+    const own = mallKey(v.mallId);
+    const brands = this.mine(v.userId);
+    const b = brands.find((x) => x.key === as);
+    const key = b?.key ?? own;
     return {
       key,
-      name: this.entry(key)?.name ?? "我們的商場",
-      handle: `mall${v.mallId}`,
+      name: b?.name ?? this.entry(own)?.name ?? "我們的商場",
+      handle: b?.handle ?? `mall${v.mallId}`,
+      accounts: [{ key: own, name: this.entry(own)?.name ?? "我們的商場", kind: "mall" as const }, ...brands.map((x) => ({ key: x.key, name: x.name, kind: x.kind }))],
       nextPostAt: this.db.lastTopPost(key) + SOCIAL.postCooldownMs,
       posts: this.views(this.db.visible(this.now(), v.userId, "author_key = ?", [key], 20), v),
     };
@@ -441,15 +493,14 @@ export class CommunityService {
     return text;
   }
 
-  post(v: Viewer, input: { text: unknown; type?: unknown; replyTo?: unknown; quoteOf?: unknown }): number {
-    const key = mallKey(v.mallId);
-    const e = this.entry(key);
-    if (!e) throw new ServiceError(403, "這座商場沒有官方帳號");
+  post(v: Viewer, input: { text: unknown; type?: unknown; replyTo?: unknown; quoteOf?: unknown; as?: unknown }): number {
+    const who = this.actor(v, input.as);
+    const key = who.key;
     if (this.db.banned(key)) throw new ServiceError(403, "這個帳號已被停權");
     const text = this.validateText(input.text);
     const now = this.now();
     const ref = input.replyTo ?? input.quoteOf;
-    const base: NewPost = { ts: now, author_key: key, author_name: e.name, handle: `mall${v.mallId}`, author_kind: "mall", kind: "reply", about_key: key, user_id: v.userId, text, status: "pending" };
+    const base: NewPost = { ts: now, author_key: key, author_name: who.name, handle: who.handle, author_kind: "mall", kind: "reply", about_key: key, user_id: v.userId, text, status: "pending" };
     if (ref !== undefined && ref !== null) {
       const target = typeof ref === "number" ? this.db.visible(now, v.userId, "id = ? AND status = 'ok'", [ref], 1)[0] : undefined;
       if (!target) throw new ServiceError(404, "找不到要回覆的貼文");
@@ -478,7 +529,7 @@ export class CommunityService {
   }
 
   follow(v: Viewer, key: unknown, on: unknown): void {
-    if (typeof key !== "string" || key.length > 40) throw new ServiceError(400, "請求內容格式不正確");
+    if (typeof key !== "string" || key.length > 60) throw new ServiceError(400, "請求內容格式不正確");
     this.db.follow(v.userId, key, on !== false);
   }
 
@@ -734,10 +785,24 @@ export class CommunityService {
 
   // ───────── 審核 ─────────
   /** 公開一則玩家貼文，並套用它的效果 */
+  /** 集團／事業帳號的主貼文：集團品牌加分；宣傳另外帶動事業營收或旗下商場客流 */
+  private brandTopEffect(r: PostRow): void {
+    const b = this.brand(r.author_key);
+    if (!b) return;
+    const type = isPostType(r.kind) ? r.kind : "talk";
+    // 事業正出狀況還打廣告：不加分也不加成
+    if (type === "promo" && b.trouble) return;
+    this.host.brandEffect?.(b.stateId, { amount: SOCIAL.brandPoints[type], ...(type === "promo" && b.venture ? { venture: b.venture, mult: SOCIAL.venturePromo } : {}) });
+    if (type === "promo" && b.kind === "group") for (const id of this.host.groupMalls?.(b.stateId) ?? []) this.host.effect(id, "boost", { traffic: SOCIAL.groupPromoTraffic, rep: 0 });
+    this.commentOn(b.home, r);
+  }
+
   private publish(r: PostRow, reviewed: boolean): void {
     const wasPending = r.status === "pending";
     this.db.setStatus(r.id, "ok", reviewed ? 1 : 0);
-    if (!wasPending || r.user_id === null || !r.author_key.startsWith("m:")) return;
+    if (!wasPending || r.user_id === null) return;
+    if (/^[gv]:/.test(r.author_key)) return void (!r.reply_to && !r.quote_of && this.brandTopEffect(r));
+    if (!r.author_key.startsWith("m:")) return;
     const mallId = Number(r.author_key.slice(2));
     if (r.reply_to || r.quote_of) this.pairBoost(mallId, r);
     if (r.reply_to) {
@@ -834,7 +899,9 @@ export class CommunityService {
     const e = this.entry(r.author_key);
     if (!e) return;
     const now = this.now();
-    const issues = this.host.issuesOf(mallId);
+    // 集團／事業帳號底下不扯那座商場的缺貨髒亂
+    const brand = /^[gv]:/.test(r.author_key);
+    const issues = brand ? [] : this.host.issuesOf(mallId);
     const n = 1 + Math.floor(this.rnd() * 4);
     const taken = new Set<string>();
     const used = new Set<string>();
@@ -854,7 +921,7 @@ export class CommunityService {
       const text = this.pick(unheard.length ? unheard : lines);
       used.add(text);
       const id = this.db.add({ ts: now, visible_at: at, ...CommunityService.author(who), kind: bad ? "complaint" : "reply", ...(bad ? { topic: bad } : {}), about_key: r.author_key, reply_to: r.id, text, reviewed: 1, base_likes: Math.floor(this.rnd() * 10) });
-      this.draft(id, { 誰: this.job(who), 情況: "在商場官方帳號的貼文下留言", 商場: e.name, 官方貼文: r.text, ...(bad ? { 狀況: FACT_TEXT[bad], ...this.shortage(mallId, bad) } : {}), ...(r.user_id !== null ? { 照內容才貼: true } : {}) });
+      this.draft(id, { 誰: this.job(who), 情況: brand ? "在某個集團或事業官方帳號的貼文下留言（「商場」欄是那個帳號的名字）" : "在商場官方帳號的貼文下留言", 商場: e.name, 官方貼文: r.text, ...(bad ? { 狀況: FACT_TEXT[bad], ...this.shortage(mallId, bad) } : {}), ...(r.user_id !== null ? { 照內容才貼: true } : {}) });
     }
   }
 
@@ -1207,7 +1274,7 @@ export class CommunityService {
   private resident(e: DirectoryEntry, at: number, taken: Set<string>, needAwake = false): Resident | null {
     const { day, hour } = this.moment(e, at);
     const busy = this.db.authorsBetween(at - RESIDENT_GAP_MS, at + RESIDENT_GAP_MS);
-    const home = localsOf(e.key).filter((r) => !busy.has(r.key) && !taken.has(r.key) && !tripOf(r.key, day));
+    const home = localsOf(/^[gv]:/.test(e.key) ? mallKey(this.brand(e.key)?.home ?? 0) : e.key).filter((r) => !busy.has(r.key) && !taken.has(r.key) && !tripOf(r.key, day));
     const awake = home.filter((r) => blockAt(r, day, hour));
     const free = awake.filter((r) => blockAt(r, day, hour)!.free);
     const list = free.length ? free : awake.length || needAwake ? awake : home;

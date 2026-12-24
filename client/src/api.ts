@@ -129,6 +129,8 @@ export interface BrandEntryList {
 
 export interface SocialAccount {
   key: string;
+  /** 能用的帳號：目前的商場，加上管得到的集團與事業 */
+  accounts?: { key: string; name: string; kind: "mall" | "group" | "venture" }[];
   name: string;
   handle: string;
   nextPostAt: number;
@@ -207,13 +209,13 @@ export const api = {
   socialFeed: (id: number, tab: string, tag?: string, before?: { ts: number; id: number }) => request<{ posts: SocialPostView[]; next?: { ts: number; id: number }; trends: { tag: string; count: number }[] }>("GET", `/api/malls/${id}/social/feed?tab=${tab}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}${before ? `&ts=${before.ts}&id=${before.id}` : ""}`),
   socialThread: (id: number, post: number) => request<{ post: SocialPostView; replies: SocialPostView[] }>("GET", `/api/malls/${id}/social/posts/${post}`),
   socialNotices: (id: number) => request<{ posts: SocialPostView[] }>("GET", `/api/malls/${id}/social/notices`),
-  socialAccount: (id: number) => request<SocialAccount>("GET", `/api/malls/${id}/social/account`),
+  socialAccount: (id: number, as?: string) => request<SocialAccount>("GET", `/api/malls/${id}/social/account${as ? `?as=${encodeURIComponent(as)}` : ""}`),
   socialProfile: (id: number, key: string, before?: { ts: number; id: number }) => request<SocialProfile>("GET", `/api/malls/${id}/social/profile?key=${encodeURIComponent(key)}${before ? `&ts=${before.ts}&id=${before.id}` : ""}`),
   socialBubbles: (id: number) => request<{ bubbles: { text: string; bad: boolean }[] }>("GET", `/api/malls/${id}/social/bubbles`),
-  socialPost: (id: number, input: { text: string; type?: string; replyTo?: number; quoteOf?: number }) => request<{ id: number }>("POST", `/api/malls/${id}/social/posts`, input),
+  socialPost: (id: number, input: { text: string; type?: string; replyTo?: number; quoteOf?: number; as?: string }) => request<{ id: number }>("POST", `/api/malls/${id}/social/posts`, input),
   socialReact: (id: number, post: number, kind: "like" | "repost", on: boolean) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/posts/${post}/react`, { kind, on }),
-  socialFaces: (id: number) => request<SocialFaces>("GET", `/api/malls/${id}/social/faces`),
-  socialArt: (id: number, slot: "a" | "b", data: string | null) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/art`, { slot, data }),
+  socialFaces: (id: number, as?: string) => request<SocialFaces>("GET", `/api/malls/${id}/social/faces${as ? `?as=${encodeURIComponent(as)}` : ""}`),
+  socialArt: (id: number, slot: "a" | "b", data: string | null, as?: string) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/art`, { slot, data, ...(as ? { as } : {}) }),
   socialFollow: (id: number, key: string, on: boolean) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/follow`, { key, on }),
   me: () => request<MeResponse>("GET", "/api/me"),
   register: (username: string, password: string, displayName: string, signupSecret?: string) =>

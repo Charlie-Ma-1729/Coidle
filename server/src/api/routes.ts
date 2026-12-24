@@ -819,10 +819,10 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   });
   app.get("/api/malls/:id/social/posts/:pid", async (req) => service.community.thread(viewer(req, mallIdOf(req.params), false), pid(req.params)));
   app.get("/api/malls/:id/social/notices", async (req) => ({ posts: service.community.notices(viewer(req, mallIdOf(req.params), false)) }));
-  app.get("/api/malls/:id/social/account", async (req) => service.community.account(viewer(req, mallIdOf(req.params), false)));
+  app.get("/api/malls/:id/social/account", async (req) => service.community.account(viewer(req, mallIdOf(req.params), false), String((req.query as { as?: string }).as ?? "").slice(0, 60)));
   app.get("/api/malls/:id/social/profile", async (req) => {
     const q = req.query as { key?: string; ts?: string; id?: string };
-    const key = String(q.key ?? "").slice(0, 40);
+    const key = String(q.key ?? "").slice(0, 60);
     const before = Number(q.ts) > 0 && Number(q.id) > 0 ? { ts: Number(q.ts), id: Number(q.id) } : undefined;
     return service.community.profile(viewer(req, mallIdOf(req.params), false), key, before);
   });
@@ -835,7 +835,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const b = body(req);
     const v = viewer(req, mallIdOf(req.params), true);
     const num = (x: unknown) => (x === undefined || x === null ? undefined : Number(x));
-    const id = service.community.post(v, { text: b.text, type: b.type, replyTo: num(b.replyTo), quoteOf: num(b.quoteOf) });
+    const id = service.community.post(v, { text: b.text, type: b.type, replyTo: num(b.replyTo), quoteOf: num(b.quoteOf), as: b.as });
     // 不讓玩家等：審核在背景跑
     void service.community.review(content.ask.bind(content)).catch((e) => console.error("[social]", e));
     return { id };
@@ -847,11 +847,12 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   });
   app.get("/api/malls/:id/social/faces", async (req) => {
     const v = viewer(req, mallIdOf(req.params), false);
-    return service.community.art.faces(`m:${v.mallId}`);
+    const as = (req.query as { as?: string }).as;
+    return service.community.art.faces(service.community.actor(v, as || undefined).key);
   });
   app.get("/api/social/art/:art", async (req, reply) => {
     const user = requireUser(req, repo, now());
-    const art = service.community.art.read(Number((req.params as { art: string }).art), (key) => key.startsWith("m:") && !!repo.member(Number(key.slice(2)), user.id));
+    const art = service.community.art.read(Number((req.params as { art: string }).art), (key) => /^[mgv]:/.test(key) && !!repo.member(Number(key.split(":")[1]), user.id));
     if (!art) throw new ServiceError(404, "沒有這張圖");
     return reply.header("cache-control", "private, max-age=86400").header("x-content-type-options", "nosniff").type(art.mime).send(Buffer.from(art.data));
   });
@@ -859,7 +860,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const b = body(req);
     const v = viewer(req, mallIdOf(req.params), true);
     const slot = b.slot === "b" ? "b" : "a";
-    const key = `m:${v.mallId}`;
+    const key = service.community.actor(v, b.as).key;
     const img = b.data === null ? null : decodeUpload(b.data);
     if (b.data !== null && !img) throw new ServiceError(400, "只收 200KB 以內的 PNG、JPEG、WebP 圖片");
     if (img && service.community.art.uploadsSince(key, now() - 86_400_000) >= 10) throw new ServiceError(429, "今天換太多次了，明天再來");
@@ -1885,7 +1886,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return { ok: true };
   });
   app.post("/api/admin/social/face", async (req) => {
-    const key = str(body(req).key, "帳號", 1, 40);
+    const key = str(body(req).key, "帳號", 1, 60);
     service.community.art.takedown(key);
     note(req, "social.face.hide", key);
     return { ok: true };

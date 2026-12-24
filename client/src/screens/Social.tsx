@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preac
 import type { ComponentChildren } from "preact";
 import { DISCLOSE_COST, POST_TYPES, SOCIAL, TROLL_MIN_LEVEL, UNDERCURRENT, type PostType, type SocialPostView } from "@coidle/shared";
 import { api, type SocialAccount, type SocialProfile } from "../api";
-import { Banner, FaceEditor, faceImage, loadFaces } from "./socialFaces";
+import { actingAs, actingKey, Banner, FaceEditor, faceImage, loadFaces } from "./socialFaces";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { money } from "../format";
 import { mallId, state, toast } from "../store";
@@ -114,7 +114,7 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
         <div class="sx-head">
           <button type="button" class="sx-plain sx-who" onClick={() => act.open({ profile: p.author.key })}>
             <b>{p.author.name}</b>
-            {(p.author.kind === "mall" || p.author.kind === "media") && <span class={`sx-badge ${p.author.kind}`} title={p.author.kind === "mall" ? "商場官方" : "媒體"}>✓</span>}
+            {(p.author.kind === "mall" || p.author.kind === "media") && <span class={`sx-badge ${p.author.kind}`} title={p.author.key.startsWith("g:") ? "集團官方" : p.author.key.startsWith("v:") ? "事業官方" : p.author.kind === "mall" ? "商場官方" : "媒體"}>✓</span>}
             <span class="dim">@{p.author.handle}</span>
           </button>
           <span class="dim">・{ago(p.ts)}</span>
@@ -161,7 +161,7 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
             placeholder={replying === "reply" ? "發佈你的回覆" : "引用並加上你的話"}
             action={replying === "reply" ? "回覆" : "引用"}
             submit={async (id, text) => {
-              await api.socialPost(id, replying === "reply" ? { text, replyTo: p.id } : { text, quoteOf: p.id });
+              await api.socialPost(id, { text, as: actingKey(), ...(replying === "reply" ? { replyTo: p.id } : { quoteOf: p.id }) });
               setReplying(null);
               act.reload();
             }}
@@ -195,6 +195,7 @@ function Composer({ placeholder, submit, children, disabled, action = "發佈", 
       {children}
       <div class="sx-compose-bar">
         <span class="small dim">
+          {actingKey() ? `以「${actingAs.value!.name}」發言・` : ""}
           {text.length}／{SOCIAL.maxLength}{instant ? "" : "・AI 審核"}
         </span>
         <button type="button" class="sx-send" disabled={busy || disabled || !text.trim()} onClick={() => void send()}>
@@ -203,6 +204,13 @@ function Composer({ placeholder, submit, children, disabled, action = "發佈", 
       </div>
     </div>
   );
+}
+
+/** 集團與事業帳號發文的效果（和商場帳號不同） */
+function brandHint(key: string, type: PostType): string {
+  const brand = `集團品牌 +${SOCIAL.brandPoints[type]}`;
+  if (type !== "promo") return brand;
+  return `${brand}；${key.startsWith("g:") ? "旗下商場一天客流 +1%" : "這個事業約一天營收 +2%（正出狀況時沒有效果）"}`;
 }
 
 /** 官方帳號的發文框（時間軸頂端與帳號頁共用） */
@@ -219,7 +227,7 @@ function NewPost({ data, done }: { data: SocialAccount; done: () => void }) {
           <Composer
             placeholder="有什麼新鮮事？可以用 #話題"
             submit={async (id, text) => {
-              await api.socialPost(id, { text, type });
+              await api.socialPost(id, { text, type, as: actingKey() });
               done();
             }}
           >
@@ -230,7 +238,7 @@ function NewPost({ data, done }: { data: SocialAccount; done: () => void }) {
                 </button>
               ))}
             </div>
-            <p class="small dim">{POST_TYPES.find((t) => t.id === type)!.hint}</p>
+            <p class="small dim">{/^[gv]:/.test(data.key) ? brandHint(data.key, type) : POST_TYPES.find((t) => t.id === type)!.hint}</p>
           </Composer>
         )}
       </div>
@@ -274,7 +282,7 @@ function Profile({ k, act }: { k: string; act: Actions }) {
       <header class="sx-profile">
         <Banner k={k} />
         <div class="sx-profile-row">
-          <Avatar k={k} name={data.name} kind={k.startsWith("m:") ? "mall" : k.startsWith("w:") ? "media" : k.startsWith("t:") ? "anon" : "resident"} big />
+          <Avatar k={k} name={data.name} kind={/^[mgv]:/.test(k) ? "mall" : k.startsWith("w:") ? "media" : k.startsWith("t:") ? "anon" : "resident"} big />
           <button type="button" class={data.following ? "sx-follow on" : "sx-follow"} onClick={() => void follow()}>
             {data.following ? "取消追蹤" : "追蹤"}
           </button>
@@ -530,13 +538,29 @@ export function Notices() {
 }
 
 export function Account({ extra }: { extra?: ComponentChildren }) {
-  const [data, reload] = useData<SocialAccount>((m) => api.socialAccount(m), []);
+  const as = actingKey();
+  const [data, reload] = useData<SocialAccount>((m) => api.socialAccount(m, as), [as]);
+  useEffect(() => loadFaces(), [as]);
+  const pick = (a: NonNullable<SocialAccount["accounts"]>[number]) => {
+    const id = mallId.value;
+    actingAs.value = a.kind === "mall" || id === null ? null : { key: a.key, name: a.name, mall: id };
+  };
   return (
     <Stack>
       {(act) => (
         <>
           {data ? (
             <div class="sx-feed">
+              {(data.accounts?.length ?? 0) > 1 && (
+                <div class="sx-types" aria-label="切換發言帳號">
+                  {data.accounts!.map((a) => (
+                    <button key={a.key} type="button" class={a.key === data.key ? "active" : ""} aria-pressed={a.key === data.key} onClick={() => pick(a)}>
+                      {a.kind === "group" ? "集團・" : a.kind === "venture" ? "事業・" : "商場・"}
+                      {a.name}
+                    </button>
+                  ))}
+                </div>
+              )}
               <header class="sx-profile">
                 <Banner k={data.key} />
                 <div class="sx-profile-row">

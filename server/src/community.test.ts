@@ -650,3 +650,24 @@ describe("町聲：上傳頭像橫幅", () => {
     expect(art.faces(null).rejected).toEqual([]);
   });
 });
+
+describe("町聲：集團與事業帳號", () => {
+  it("有經營權的人能用事業帳號發文；別人不行；宣傳寄出品牌與營收效果", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const host = (c as unknown as { host: Record<string, unknown> }).host;
+    const key = `v:${t.mallId}:hotel`;
+    host.brands = () => [{ key, name: "町角溫泉旅館", handle: "hotel1", kind: "venture", stateId: t.mallId, home: t.mallId, venture: "hotel" }];
+    const sent: unknown[] = [];
+    host.brandEffect = (id: number, data: unknown) => void sent.push([id, data]);
+    const me = { userId: t.userId, mallId: t.mallId };
+    expect(c.account(me).accounts.map((x) => x.kind)).toEqual(["mall", "venture"]);
+    const id = c.post(me, { text: "秋季住宿方案開跑", type: "promo", as: key });
+    await c.review(async () => ({ bad: [] }));
+    expect(c.db.get(id)).toMatchObject({ author_key: key, author_name: "町角溫泉旅館", status: "ok" });
+    expect(sent).toEqual([[t.mallId, { amount: 0.2, venture: "hotel", mult: 1.02 }]]);
+    expect(c.profile(me, key).name).toBe("町角溫泉旅館");
+    expect(c.account(me, key).posts[0]?.mine).toBe(true);
+    expect(() => c.post({ userId: t.userId + 999, mallId: t.mallId }, { text: "冒名", type: "talk", as: key })).toThrow("不能用這個帳號");
+  });
+});

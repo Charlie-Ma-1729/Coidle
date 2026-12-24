@@ -4,16 +4,22 @@ import { useRef } from "preact/hooks";
 import { api, type SocialFaces } from "../api";
 import { mallId, toast } from "../store";
 
+/** 現在用哪個集團／事業帳號發言（null＝目前的商場） */
+export const actingAs = signal<{ key: string; name: string; mall: number } | null>(null);
+export const actingKey = (): string | undefined => (actingAs.value && actingAs.value.mall === mallId.value ? actingAs.value.key : undefined);
+
 export const faces = signal<SocialFaces>({ faces: {}, pending: [], rejected: [] });
 let loadedAt = 0;
-let loadedFor: number | null = null;
+let loadedFor = "";
 
 export function loadFaces(force = false): void {
   const id = mallId.value;
-  if (id === null || (!force && loadedFor === id && Date.now() - loadedAt < 5 * 60_000)) return;
-  loadedFor = id;
+  const as = actingKey();
+  const want = `${id}:${as ?? ""}`;
+  if (id === null || (!force && loadedFor === want && Date.now() - loadedAt < 5 * 60_000)) return;
+  loadedFor = want;
   loadedAt = Date.now();
-  api.socialFaces(id).then(
+  api.socialFaces(id, as).then(
     (f) => (faces.value = f),
     () => (loadedAt = 0),
   );
@@ -63,7 +69,7 @@ export function FaceEditor({ k }: { k: string }) {
     const id = mallId.value;
     if (id === null) return;
     try {
-      await api.socialArt(id, slot, file ? await shrink(file, slot) : null);
+      await api.socialArt(id, slot, file ? await shrink(file, slot) : null, actingKey());
       loadFaces(true);
       // 審核通常幾秒就好，再讀兩次讓結果自己出現
       if (file) for (const ms of [8_000, 30_000]) setTimeout(() => loadFaces(true), ms);

@@ -1,4 +1,4 @@
-import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_HIT, TROLL_EXPOSED_REP, POST_TYPES, REPLY_REWARD_REP, PERSONA_IDS, REVIEW_DEADLINE_TICKS } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_HIT, TROLL_EXPOSED_REP, POST_TYPES, REPLY_REWARD_REP, PERSONA_IDS, REVIEW_DEADLINE_TICKS, brandOf, clampBrand, timeInfo } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog, nextId } from "./state";
@@ -159,6 +159,13 @@ export function applyMail(s: MallState, mail: Mail): void {
       break;
     // 町聲：官方帳號發文／回覆客訴的小幅效果。效果只看類型，不看文字
     case "social_effect": {
+      // 集團／事業官方帳號：品牌分數與該事業的短期營收
+      if (p.type === "brand") {
+        if (s.group) s.group.brand = { ...s.group.brand, score: clampBrand(brandOf(s.group) + num(p.amount, 0, 1)) };
+        const v = typeof p.venture === "string" && Object.hasOwn(s.ventures ?? {}, p.venture) ? (s.ventures as Record<string, { promo?: { until: number; mult: number } }>)[p.venture] : undefined;
+        if (v && typeof p.mult === "number") v.promo = { until: timeInfo(s.tick).day + 2, mult: num(p.mult, 1, 1.03) };
+        break;
+      }
       const def = POST_TYPES.find((x) => x.id === p.type);
       // 伺服器依時機算好的數值優先；舊信件只有類型
       // 只有吵架的風向可以讓客人變少

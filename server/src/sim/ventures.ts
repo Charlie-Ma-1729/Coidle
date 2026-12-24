@@ -291,7 +291,8 @@ export function venturesDaily(s: MallState, time: TimeInfo): void {
     else delete v.event;
   }
   if (v.slump && v.slump.until <= day) delete v.slump;
-  const r = staffingDay(v, day, s.shops.length, v.slump?.mult ?? 1);
+  if (v.promo && v.promo.until <= day) delete v.promo;
+  const r = staffingDay(v, day, s.shops.length, (v.slump?.mult ?? 1) * (v.promo?.mult ?? 1));
   credit(s, v, r.revenue - r.cost); // 分配制：進事業自己的現金；舊事業進商場現金
   s.today.revenue += r.revenue;
   s.totalRevenue += r.revenue;

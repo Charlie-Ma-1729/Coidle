@@ -137,6 +137,8 @@ export interface StaffingState {
   xp: { dispatch: number; training: number };
   /** 大客戶縮編等造成的營收折扣（到期失效；until 是遊戲日序） */
   slump?: { until: number; mult: number };
+  /** 町聲宣傳帶來的營收加成（until 是遊戲日序） */
+  promo?: { until: number; mult: number };
   /** 等待處理的事件（逾時採預設；deadline 是遊戲日序） */
   event?: { id: string; deadline: number };
   last?: StaffingDay;

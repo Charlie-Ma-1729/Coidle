@@ -215,7 +215,7 @@ import { claimEscrow, escrowViews, offlineOf, payDividendLines, sweepEscrow } fr
 import { AllianceService } from "../world/alliances";
 import { TradeService } from "../world/trade";
 import { isOpen } from "../sim/step";
-import { CommunityService, type VentureTalk } from "../world/community";
+import { CommunityService, type BrandAccount, type VentureTalk } from "../world/community";
 import { insiderReport } from "../world/insider";
 import { CompeteService } from "../world/compete";
 import { NpcActor } from "../world/npcActor";
@@ -609,6 +609,17 @@ export class MallService {
       entries: () => this.world.view().entries,
       resolve: (key) => this.world.resolve(key),
       ventures: () => this.ventureTalk(),
+      brands: () => this.brandAccounts(),
+      canOperate: (userId, id) => !!this.repo.member(id, userId) && (this.repo.sharesOf(id, userId) >= 1 || this.groupAccess(id, userId) !== null),
+      brandEffect: (stateId, data) => {
+        if (!this.repo.mallById(stateId)) return;
+        const t = now();
+        this.repo.addMail(stateId, "social_effect", { type: "brand", ...data }, t, t, this.repo.serverTick(t));
+      },
+      groupMalls: (stateId) => {
+        const gid = this.repo.groupOfHq(stateId);
+        return gid === null ? [stateId] : this.holding.db.mallsOfGroup(gid).map((x) => x.mall_id);
+      },
       bizTag: (id) => this.bizTag(id),
       openNow: (id) => {
         const st = this.peek(id);
@@ -3247,6 +3258,31 @@ export class MallService {
       }
     }
     return out;
+  }
+
+  /** 町聲的集團與事業官方帳號（一分鐘內沿用同一份） */
+  private brandCache: { at: number; list: BrandAccount[] } = { at: -Infinity, list: [] };
+  private brandAccounts(): BrandAccount[] {
+    if (this.now() - this.brandCache.at < 60_000) return this.brandCache.list;
+    const sandbox = new Set(this.repo.sandboxIds());
+    const listed = new Set(this.world.view().entries.map((e) => e.key));
+    const list: BrandAccount[] = [];
+    for (const id of this.repo.allMallIds()) {
+      if (sandbox.has(id)) continue;
+      const s = this.peek(id);
+      if (!s?.group) continue;
+      // 集團本部沒有名錄帳號：居民與地區用旗下任一座商場的
+      const gid = this.repo.groupOfHq(id);
+      const home = (gid === null ? [id] : this.holding.db.mallsOfGroup(gid).map((m) => m.mall_id)).find((m) => listed.has(`m:${m}`));
+      if (home === undefined) continue;
+      list.push({ key: `g:${id}`, name: s.group.name, handle: `group${id}`, kind: "group", stateId: id, home });
+      for (const [venture, v] of Object.entries(s.ventures ?? {}) as [string, { name?: string; event?: unknown }][]) {
+        const [kind, nth] = venture.split("#");
+        list.push({ key: `v:${id}:${venture}`, name: v.name ?? `${s.group.name}的${ALL_VENTURE_BY_KIND[kind!]?.name ?? "事業"}`, handle: `${kind}${id}${nth ? `_${nth}` : ""}`, kind: "venture", stateId: id, home, venture, trouble: !!v.event });
+      }
+    }
+    this.brandCache = { at: this.now(), list };
+    return list;
   }
 
   peek(mallId: number): MallState | null {
