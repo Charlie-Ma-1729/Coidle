@@ -164,6 +164,12 @@ export async function request<T>(method: string, url: string, body?: unknown): P
   return data as T;
 }
 
+/** 町聲的頭像 [圖片編號, 第幾格] 與橫幅 */
+export interface SocialFaces {
+  faces: Record<string, { a?: [number, number]; b?: number }>;
+  pending: ("a" | "b")[];
+}
+
 export interface WorldView {
   now: number;
   season: { index: number; start: number; end: number };
@@ -206,6 +212,8 @@ export const api = {
   socialBubbles: (id: number) => request<{ bubbles: { text: string; bad: boolean }[] }>("GET", `/api/malls/${id}/social/bubbles`),
   socialPost: (id: number, input: { text: string; type?: string; replyTo?: number; quoteOf?: number }) => request<{ id: number }>("POST", `/api/malls/${id}/social/posts`, input),
   socialReact: (id: number, post: number, kind: "like" | "repost", on: boolean) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/posts/${post}/react`, { kind, on }),
+  socialFaces: (id: number) => request<SocialFaces>("GET", `/api/malls/${id}/social/faces`),
+  socialArt: (id: number, slot: "a" | "b", data: string | null) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/art`, { slot, data }),
   socialFollow: (id: number, key: string, on: boolean) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/follow`, { key, on }),
   me: () => request<MeResponse>("GET", "/api/me"),
   register: (username: string, password: string, displayName: string, signupSecret?: string) =>

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preac
 import type { ComponentChildren } from "preact";
 import { DISCLOSE_COST, POST_TYPES, SOCIAL, TROLL_MIN_LEVEL, UNDERCURRENT, type PostType, type SocialPostView } from "@coidle/shared";
 import { api, type SocialAccount, type SocialProfile } from "../api";
+import { Banner, FaceEditor, faceImage, loadFaces } from "./socialFaces";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { money } from "../format";
 import { mallId, state, toast } from "../store";
@@ -22,9 +23,10 @@ const HUES = [340, 200, 150, 40, 265, 15, 180, 95];
 function Avatar({ k, name, kind, big }: { k: string; name: string; kind: string; big?: boolean }) {
   const hue = HUES[[...k].reduce((a, c) => a + c.charCodeAt(0), 0) % HUES.length];
   const plain = kind === "anon";
+  const img = plain ? null : faceImage(k);
   return (
     <span class={`sx-ava ${kind === "mall" || kind === "media" ? "sx-ava-org" : ""} ${big ? "sx-ava-big" : ""}`} style={{ background: plain ? "#4a5170" : `linear-gradient(140deg, hsl(${hue} 72% 62%), hsl(${(hue ?? 0) + 40} 66% 44%))` }} aria-hidden="true">
-      {plain ? "👤" : [...name][0]}
+      {plain ? "👤" : (img ?? [...name][0])}
     </span>
   );
 }
@@ -270,7 +272,7 @@ function Profile({ k, act }: { k: string; act: Actions }) {
   return (
     <div class="sx-feed">
       <header class="sx-profile">
-        <div class="sx-banner" />
+        <Banner k={k} />
         <div class="sx-profile-row">
           <Avatar k={k} name={data.name} kind={k.startsWith("m:") ? "mall" : k.startsWith("w:") ? "media" : k.startsWith("t:") ? "anon" : "resident"} big />
           <button type="button" class={data.following ? "sx-follow on" : "sx-follow"} onClick={() => void follow()}>
@@ -363,6 +365,7 @@ function Stack({ children }: { children: (act: (reload: () => void) => Actions) 
     if (el) el.scrollTop = open ? 0 : back.current;
   }, [open]);
   const act = (reload: () => void): Actions => ({ reload, open: setOpen });
+  useEffect(() => loadFaces(), [mallId.value]);
   // 清單留著只是藏起來，返回時不必重抓、位置也才回得去
   const inner = act(() => undefined);
   return (
@@ -532,7 +535,7 @@ export function Account({ extra }: { extra?: ComponentChildren }) {
           {data ? (
             <div class="sx-feed">
               <header class="sx-profile">
-                <div class="sx-banner" />
+                <Banner k={data.key} />
                 <div class="sx-profile-row">
                   <Avatar k={data.key} name={data.name} kind="mall" big />
                   <span class="small dim">今天還能回覆 {data.repliesLeft} 則</span>
@@ -541,6 +544,7 @@ export function Account({ extra }: { extra?: ComponentChildren }) {
                   {data.name} <span class="sx-badge mall">✓</span>
                 </b>
                 <span class="dim small">@{data.handle}</span>
+                <FaceEditor k={data.key} />
               </header>
               <NewPost data={data} done={reload} />
             </div>

@@ -3,7 +3,8 @@
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant";
-  content: string;
+  /** 文字；看圖時是「文字＋圖片」的陣列 */
+  content: string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[];
 }
 
 export interface ChatOptions {

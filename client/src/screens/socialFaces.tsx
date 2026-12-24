@@ -1,0 +1,101 @@
+// 町聲的頭像與橫幅：誰有圖、畫哪一格；玩家自己上傳（先在瀏覽器裁切縮小）。
+import { signal } from "@preact/signals";
+import { useRef } from "preact/hooks";
+import { api, type SocialFaces } from "../api";
+import { mallId, toast } from "../store";
+
+export const faces = signal<SocialFaces>({ faces: {}, pending: [] });
+let loadedAt = 0;
+let loadedFor: number | null = null;
+
+export function loadFaces(force = false): void {
+  const id = mallId.value;
+  if (id === null || (!force && loadedFor === id && Date.now() - loadedAt < 5 * 60_000)) return;
+  loadedFor = id;
+  loadedAt = Date.now();
+  api.socialFaces(id).then(
+    (f) => (faces.value = f),
+    () => (loadedAt = 0),
+  );
+}
+
+const src = (art: number) => `/api/social/art/${art}`;
+
+/** 頭像圖片（沒有就回 null，用預設的字母頭像）。cell ≥ 0＝4×4 大圖裡的那一格，放大一點蓋掉格線 */
+export function faceImage(key: string) {
+  const a = faces.value.faces[key]?.a;
+  if (!a) return null;
+  const [art, cell] = a;
+  return <img src={src(art)} alt="" loading="lazy" style={cell < 0 ? { width: "100%", height: "100%", objectFit: "cover" } : { width: "440%", left: `${-((cell % 4) * 110 + 5)}%`, top: `${-(Math.floor(cell / 4) * 110 + 5)}%` }} />;
+}
+
+export function Banner({ k }: { k: string }) {
+  const b = faces.value.faces[k]?.b;
+  return <div class="sx-banner">{b !== undefined && <img src={src(b)} alt="" loading="lazy" />}</div>;
+}
+
+const SIZE = { a: [256, 256], b: [960, 320] } as const;
+
+/** 置中裁切成固定比例、縮小，轉成 data URL */
+async function shrink(file: File, slot: "a" | "b"): Promise<string> {
+  const bmp = await createImageBitmap(file);
+  const [w, h] = SIZE[slot];
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const k = Math.max(w / bmp.width, h / bmp.height);
+  canvas.getContext("2d")!.drawImage(bmp, (w - bmp.width * k) / 2, (h - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
+  for (const q of [0.86, 0.7, 0.55, 0.4]) {
+    const url = canvas.toDataURL("image/jpeg", q);
+    if (url.length < 250_000) return url;
+  }
+  throw new Error("圖片太大，換一張試試");
+}
+
+export function FaceEditor({ k }: { k: string }) {
+  const inputs = { a: useRef<HTMLInputElement>(null), b: useRef<HTMLInputElement>(null) };
+  const save = async (slot: "a" | "b", file: File | null) => {
+    const id = mallId.value;
+    if (id === null) return;
+    try {
+      await api.socialArt(id, slot, file ? await shrink(file, slot) : null);
+      loadFaces(true);
+      toast(file ? "上傳了，審核通過後大家就看得到" : "換回預設了", "ok");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "失敗了", "error");
+    }
+  };
+  return (
+    <div class="sx-face-edit">
+      {(["a", "b"] as const).map((slot) => {
+        const label = slot === "a" ? "頭像" : "橫幅";
+        const has = slot === "a" ? faces.value.faces[k]?.a : faces.value.faces[k]?.b;
+        return (
+          <span key={slot}>
+            <input
+              ref={inputs[slot]}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              hidden
+              aria-label={`上傳${label}`}
+              onChange={(e) => {
+                const el = e.target as HTMLInputElement;
+                if (el.files?.[0]) void save(slot, el.files[0]);
+                el.value = "";
+              }}
+            />
+            <button type="button" class="sx-mini" onClick={() => inputs[slot].current?.click()}>
+              換{label}
+            </button>
+            {has !== undefined && (
+              <button type="button" class="sx-mini" onClick={() => void save(slot, null)}>
+                移除
+              </button>
+            )}
+            {faces.value.pending.includes(slot) && <span class="small dim">審核中</span>}
+          </span>
+        );
+      })}
+    </div>
+  );
+}

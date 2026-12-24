@@ -15,6 +15,7 @@ import type { UserRow } from "../db/repo";
 import { balanceCsv, balanceShopCsv } from "../services/balance";
 import type { AuditService } from "../services/audit";
 import { COOKIE_NAME, SESSION_TTL_MS, requireOverseer, requireUser, sessionToken, setSessionCookie, userFromRequest } from "./auth";
+import { decodeUpload } from "../world/socialArt";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -841,6 +842,28 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.post("/api/malls/:id/social/posts/:pid/react", async (req) => {
     const b = body(req);
     service.community.react(viewer(req, mallIdOf(req.params), true), pid(req.params), b.kind, b.on);
+    return { ok: true };
+  });
+  app.get("/api/malls/:id/social/faces", async (req) => {
+    const v = viewer(req, mallIdOf(req.params), false);
+    return service.community.art.faces(`m:${v.mallId}`);
+  });
+  app.get("/api/social/art/:art", async (req, reply) => {
+    const user = requireUser(req, repo, now());
+    const art = service.community.art.read(Number((req.params as { art: string }).art), (key) => key.startsWith("m:") && !!repo.member(Number(key.slice(2)), user.id));
+    if (!art) throw new ServiceError(404, "沒有這張圖");
+    return reply.header("cache-control", "private, max-age=86400").header("x-content-type-options", "nosniff").type(art.mime).send(Buffer.from(art.data));
+  });
+  app.post("/api/malls/:id/social/art", { bodyLimit: 300 * 1024 }, async (req) => {
+    const b = body(req);
+    const v = viewer(req, mallIdOf(req.params), true);
+    const slot = b.slot === "b" ? "b" : "a";
+    const key = `m:${v.mallId}`;
+    const img = b.data === null ? null : decodeUpload(b.data);
+    if (b.data !== null && !img) throw new ServiceError(400, "只收 200KB 以內的 PNG、JPEG、WebP 圖片");
+    if (img && service.community.art.uploadsSince(key, now() - 86_400_000) >= 10) throw new ServiceError(429, "今天換太多次了，明天再來");
+    service.community.art.upload(key, slot, img);
+    void service.community.art.review(content).catch((e) => console.error("[art]", e));
     return { ok: true };
   });
   app.post("/api/malls/:id/social/follow", async (req) => {
@@ -1858,6 +1881,12 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const on = b.on !== false;
     service.community.ban(key, on);
     note(req, on ? "social.ban" : "social.unban", key);
+    return { ok: true };
+  });
+  app.post("/api/admin/social/face", async (req) => {
+    const key = str(body(req).key, "帳號", 1, 40);
+    service.community.art.takedown(key);
+    note(req, "social.face.hide", key);
     return { ok: true };
   });
   app.post("/api/admin/social/:pid", async (req) => {

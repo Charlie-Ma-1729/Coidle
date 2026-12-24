@@ -1,3 +1,4 @@
+import { generateImage, type ImageFn } from "./openrouterImage";
 import { createHash } from "node:crypto";
 import { CATEGORIES, EVENTS, REGULARS, registerEvents, registerRegulars, type EventDef, type RegularDef } from "@coidle/shared";
 import type { Repo } from "../db/repo";
@@ -85,6 +86,7 @@ export class ContentService {
     private readonly cfg: AiConfig,
     private readonly now: () => number = Date.now,
     private readonly chatFn: ChatFn = chat,
+    private readonly imageFn: ImageFn = generateImage,
   ) {
     this.reload();
   }
@@ -116,22 +118,22 @@ export class ContentService {
       capUsd: cap,
       remainingUsd: Math.max(0, cap - spent),
       calls24h: this.repo.ledgerCalls(t - DAY, t + 1),
-      spent24hUsd: this.repo.ledgerSpent(t - DAY, t + 1),
+      spent24hUsd: this.repo.ledgerSpent(t - DAY, t + 1, "art_"),
     };
   }
 
   /** 呼叫前的保守估價（假設輸入 $1／百萬 token、輸出 $5／百萬 token，約為實際用的模型的 10 倍） */
   private estimate(messages: ChatMessage[], maxTokens: number): number {
-    const inTok = messages.reduce((a, m) => a + m.content.length, 0) / 1.5;
+    const inTok = messages.reduce((a, m) => a + (typeof m.content === "string" ? m.content.length : m.content.reduce((n, p) => n + (p.type === "text" ? p.text.length : 2000), 0)), 0) / 1.5;
     return (inTok * 1 + maxTokens * 5) / 1e6;
   }
 
-  private allowed(est: number): string | null {
+  private allowed(est: number, social = false): string | null {
     if (!this.cfg.apiKey) return "沒有設定 OPENROUTER_API_KEY";
     const b = this.budget();
     if (b.spentUsd + est > b.capUsd) return "本月預算已用完（保留 15% 安全餘裕）";
     if (b.spent24hUsd + est > this.cfg.budgetUsd * DAILY_SHARE) return "今天的花費上限到了";
-    if (b.calls24h >= this.cfg.dailyCallCap) return "今天的呼叫次數上限到了";
+    if (!social && b.calls24h >= this.cfg.dailyCallCap) return "今天的呼叫次數上限到了";
     const failUntil = Number(this.repo.getMeta("ai_fail_until") ?? 0);
     if (this.now() < failUntil) return "剛失敗過，稍後再試";
     return null;
@@ -263,7 +265,8 @@ export class ContentService {
    * 回傳解析好的 JSON；沒金鑰、預算不夠、呼叫或解析失敗都回 null。
    */
   async ask(purpose: string, messages: ChatMessage[], maxTokens: number): Promise<unknown | null> {
-    if (this.allowed(this.estimate(messages, maxTokens))) return null;
+    // 町聲一天要叫很多次小呼叫：只受金額上限管，不佔內容生成的次數
+    if (this.allowed(this.estimate(messages, maxTokens), true)) return null;
     let r: ChatResult;
     try {
       r = await this.chatFn({ apiKey: this.cfg.apiKey!, model: this.cfg.model, messages, maxTokens, json: true });
@@ -281,6 +284,22 @@ export class ContentService {
     }
     this.repo.addLedger({ ts: this.now(), purpose, model: r.model, promptTokens: r.promptTokens, completionTokens: r.completionTokens, costUsd: r.costUsd ?? this.estimate(messages, r.completionTokens || maxTokens), ok: out !== null, note: out === null ? "解析失敗" : "" });
     return out;
+  }
+
+  /** 生一張圖（町聲頭像、橫幅）。走同一個月預算；不佔文字內容的單日額度與次數。失敗後 6 小時內不再試 */
+  async image(purpose: string, model: string, prompt: string, aspect: "1:1" | "21:9", webp: boolean): Promise<{ data: Buffer; mime: string } | null> {
+    const est = model.includes("gemini") ? 0.15 : 0.02;
+    const b = this.budget();
+    if (!this.cfg.apiKey || b.spentUsd + est > b.capUsd || Number(this.repo.getMeta("ai_image_fail_until") ?? 0) > this.now()) return null;
+    try {
+      const r = await this.imageFn({ apiKey: this.cfg.apiKey, model, prompt, aspect, webp });
+      this.repo.addLedger({ ts: this.now(), purpose, model, promptTokens: 0, completionTokens: 0, costUsd: r.costUsd ?? est, ok: true, note: "" });
+      return { data: r.data, mime: r.mime };
+    } catch (e) {
+      this.repo.addLedger({ ts: this.now(), purpose, model, promptTokens: 0, completionTokens: 0, costUsd: 0, ok: false, note: (e instanceof LlmError ? e.message : "未知錯誤").slice(0, 200) });
+      this.repo.setMeta("ai_image_fail_until", String(this.now() + 6 * 3_600_000));
+      return null;
+    }
   }
 
   private check(kind: ContentKind, raw: unknown): Checked<unknown> {

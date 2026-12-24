@@ -368,6 +368,13 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .sx-types button.active { color: var(--cyan); border-color: var(--cyan); }
 .sx-profile { display: grid; justify-items: start; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .sx-banner { justify-self: stretch; height: 70px; border-radius: 14px; background: linear-gradient(120deg, #2b2f66, #7a2f6e 55%, #1d6b7c); }
+.sx-ava { position: relative; overflow: hidden; }
+.sx-ava img { position: absolute; left: 0; top: 0; max-width: none; }
+.sx-banner { overflow: hidden; }
+.sx-banner img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sx-profile > .sx-banner:has(img) { height: auto; aspect-ratio: 3 / 1; max-height: 200px; }
+.sx-face-edit { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; }
+.sx-face-edit > span { display: flex; align-items: center; gap: 6px; }
 .sx-profile-row { justify-self: stretch; display: flex; justify-content: space-between; align-items: flex-end; margin-top: -30px; padding: 0 10px; }
 .sx-name { font-size: 1.15rem; margin-top: 6px; }
 .sx-trends { display: grid; }

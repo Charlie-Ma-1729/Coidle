@@ -553,12 +553,13 @@ export class Repo {
       .prepare("INSERT INTO llm_ledger (ts, purpose, model, prompt_tokens, completion_tokens, cost_usd, ok, note) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
       .run(e.ts, e.purpose, e.model, e.promptTokens, e.completionTokens, e.costUsd, e.ok ? 1 : 0, e.note ?? null);
   }
-  ledgerSpent(fromMs: number, toMs: number): number {
-    const r = this.db.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS s FROM llm_ledger WHERE ts >= ? AND ts < ?").get(fromMs, toMs) as { s: number };
+  /** except：不算進去的用途前綴 */
+  ledgerSpent(fromMs: number, toMs: number, except = ""): number {
+    const r = this.db.prepare("SELECT COALESCE(SUM(cost_usd), 0) AS s FROM llm_ledger WHERE ts >= ? AND ts < ? AND (? = '' OR purpose NOT LIKE ? || '%')").get(fromMs, toMs, except, except) as { s: number };
     return r.s;
   }
   ledgerCalls(fromMs: number, toMs: number): number {
-    const r = this.db.prepare("SELECT COUNT(*) AS n FROM llm_ledger WHERE ts >= ? AND ts < ?").get(fromMs, toMs) as { n: number };
+    const r = this.db.prepare("SELECT COUNT(*) AS n FROM llm_ledger WHERE ts >= ? AND ts < ? AND purpose NOT LIKE 'social%' AND purpose NOT LIKE 'art%'").get(fromMs, toMs) as { n: number };
     return r.n;
   }
   ledgerRecent(limit: number): { ts: number; purpose: string; model: string; cost_usd: number; ok: number; note: string | null }[] {

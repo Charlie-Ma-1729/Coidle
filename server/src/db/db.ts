@@ -1086,6 +1086,11 @@ export const MIGRATIONS: string[] = [
   `
   DELETE FROM social_posts WHERE author_kind = 'resident' AND topic IN ('stockout', 'dirty', 'equipment', 'service');
   `,
+  // 町聲頭像與橫幅
+  `
+  CREATE TABLE social_art (id INTEGER PRIMARY KEY AUTOINCREMENT, tag TEXT NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL, ts INTEGER NOT NULL);
+  CREATE TABLE social_faces (key TEXT NOT NULL, slot TEXT NOT NULL, art_id INTEGER NOT NULL, cell INTEGER NOT NULL, status TEXT NOT NULL, ts INTEGER NOT NULL, PRIMARY KEY (key, slot));
+  `,
 ];
 
 export function openDb(path: string): Db {

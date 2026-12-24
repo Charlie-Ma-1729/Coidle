@@ -150,7 +150,7 @@ describe("content service: brand, dish and regular pools", () => {
     const kinds: string[] = [];
     const repo = new Repo(openDb(":memory:"));
     const chatFn: ChatFn = async (o) => {
-      const p = o.messages[1]!.content;
+      const p = o.messages[1]!.content as string;
       kinds.push(p.includes("租戶品牌") ? "brand" : p.includes("研發工坊") ? "dish" : "other");
       return { text: JSON.stringify({ items: [] }), model: "m", promptTokens: 1, completionTokens: 1, reasoningTokens: 0, costUsd: 0.0001, ms: 1, finishReason: "stop" };
     };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_VENTURE_DEFS, BUSINESS_TALK, HAPPENINGS, STORIES, TICKS_PER_DAY, SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite, MEDIA_ACCOUNT } from "@coidle/shared";
+import { ALL_VENTURE_DEFS, BUSINESS_TALK, HAPPENINGS, STORIES, TICKS_PER_DAY, SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite, MEDIA_ACCOUNT  } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -483,5 +483,51 @@ describe("町聲：舊內容重寫", () => {
     expect(c.db.get(keep)!.text).toBe("那首歌我也喜歡");
     expect(c.db.get(news)!.text).toBe("【生活】河堤的梅花開了。");
     expect(await c.rewriteOld(async () => ({ posts: [] }))).toBe(0);
+  });
+});
+
+describe("町聲：頭像與橫幅", () => {
+  const PNG = `data:image/png;base64,${Buffer.from("89504e470d0a1a0a00000000", "hex").toString("base64")}`;
+  const painter = (ok: boolean | null = true) => {
+    const drawn: string[] = [];
+    return {
+      drawn,
+      image: async (purpose: string) => (drawn.push(purpose), { data: Buffer.from("89504e47", "hex"), mime: "image/png" }),
+      ask: async () => (ok === null ? null : { ok }),
+    };
+  };
+
+  it("週刊先畫；之後橫幅與居民頭像慢慢生，一天最多四張", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    for (let i = 0; i < 60; i++) c.db.add({ ts: t.clock.t, author_key: [1, 2, 3].flatMap((m) => localsOf(`m:${m}`))[i % 12]!.key, author_name: "路人", handle: "z", author_kind: "resident", kind: "chatter", text: "嗨", reviewed: 1 });
+    const p = painter();
+    for (let i = 0; i < 12; i++) await c.art.step(p);
+    expect(p.drawn.slice(0, 2)).toEqual(["art_news", "art_news"]);
+    expect(p.drawn).toHaveLength(6);
+    expect(p.drawn).toContain("art_sheet");
+    expect(Object.keys(c.art.faces(null).faces).some((k) => k.startsWith("r:"))).toBe(true);
+    expect(c.art.faces(null).faces[MEDIA_ACCOUNT.key]?.a).toBeDefined();
+  });
+
+  it("上傳待審時只有自己看得到；沒過就丟掉；管理室可下架", async () => {
+    const t = await setup();
+    const key = `m:${t.mallId}`;
+    const art = t.a.service.community.art;
+    expect((await t.post("art", { slot: "a", data: "data:image/svg+xml;base64,AAAA" })).statusCode).toBe(400);
+    expect((await t.post("art", { slot: "a", data: PNG })).statusCode).toBe(200);
+    expect(art.faces(null).faces[key]).toBeUndefined();
+    expect(art.faces(key).pending).toEqual(["a"]);
+    const id = art.faces(key).faces[key]!.a![0];
+    expect(art.read(id, () => false)).toBeNull();
+    await art.review(painter(null));
+    expect(art.faces(key).pending).toEqual(["a"]);
+    await art.review(painter(true));
+    expect(art.read(id, () => false)?.mime).toBe("image/png");
+    art.takedown(key);
+    expect(art.faces(key).faces[key]).toBeUndefined();
+    await t.post("art", { slot: "a", data: PNG });
+    await art.review(painter(false));
+    expect(art.faces(key).faces[key]?.a).toBeUndefined();
   });
 });

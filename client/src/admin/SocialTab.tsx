@@ -47,6 +47,9 @@ export function SocialTab() {
             <button type="button" onClick={() => void act(() => adminApi.socialHide(p.id, p.status !== "hidden"))}>
               {p.status === "hidden" ? "復原" : "下架"}
             </button>
+            <button type="button" onClick={() => void act(() => adminApi.socialFaceHide(p.authorKey))}>
+              下架頭像橫幅
+            </button>
             {p.player && (
               <button type="button" onClick={() => void act(() => adminApi.socialBan(p.authorKey, !p.banned))}>
                 {p.banned ? "解除停權" : "停權帳號"}

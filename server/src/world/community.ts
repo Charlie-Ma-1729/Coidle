@@ -44,6 +44,7 @@ import { checkText } from "../ai/validate";
 import { realNameHit } from "../ai/realPeople";
 import type { Repo } from "../db/repo";
 import { SocialRepo, type NewPost, type PostRow } from "../db/socialRepo";
+import { SocialArt } from "./socialArt";
 import { ALLY_HELLO, ANSWER, COMMENT, FOLLOWUP, RIVAL_JAB, VIRTUAL_SORRY, WRAP } from "./talkLines";
 import { ServiceError } from "../services/errors";
 import { MAIN_HOURS, NEWS_HOURS, cityNews, pastEvents } from "./cityNews";
@@ -184,6 +185,7 @@ const TROLL_BAD = ["{mall}真的很雷，勸大家別去！！ #避雷", "{mall}
 
 export class CommunityService {
   readonly db: SocialRepo;
+  readonly art: SocialArt;
   private reviewing = false;
 
   constructor(
@@ -193,6 +195,7 @@ export class CommunityService {
     private readonly rnd: () => number = Math.random,
   ) {
     this.db = new SocialRepo(repo.db);
+    this.art = new SocialArt(repo.db, now);
   }
 
   private pick<T>(list: readonly T[]): T {

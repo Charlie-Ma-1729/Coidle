@@ -50,3 +50,10 @@
 - `trustProxy` 只信任本機 nginx（`app.ts`）。
 - 撤退／清算／出售／估值的設施價值一律走 `ventureAssetValue`（`jvValue.ts`），回收價值不可高於實際花費。
 - 回歸測試：`server/src/{admin.bypass,inputGuard,ventureResale}.test.ts`。
+
+## 町聲頭像與橫幅（2026-12-24）
+
+- 週刊町角：`google/gemini-3-pro-image` 各一張，開機後優先生成（約 US$0.27）。
+- 居民：`black-forest-labs/flux.2-klein-4b`，一張切 16 個頭像（最多 8 張）、橫幅共用 12 張；每天最多 4 張，約三成居民維持預設。全部生完約 US$0.3。
+- 玩家可上傳（200KB 內，前端裁切縮小），AI 看過才公開；管理室可下架。
+- 生圖走同一個 `AI_BUDGET_USD`，不佔文字內容的單日額度；失敗後 6 小時內不再試。町聲的文字呼叫不再受 `AI_DAILY_CALL_CAP` 限制。

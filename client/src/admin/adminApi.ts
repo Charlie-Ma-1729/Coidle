@@ -204,6 +204,7 @@ export interface SocialRow {
 export const adminApi = {
   social: (filter: string) => request<{ posts: SocialRow[] }>("GET", `/api/admin/social?filter=${filter}`),
   socialHide: (id: number, hide: boolean) => request<{ ok: boolean }>("POST", `/api/admin/social/${id}`, { hide }),
+  socialFaceHide: (key: string) => request<{ ok: boolean }>("POST", "/api/admin/social/face", { key }),
   socialBan: (key: string, on: boolean) => request<{ ok: boolean }>("POST", "/api/admin/social/ban", { key, on }),
   overview: () => request<Overview>("GET", "/api/admin/overview"),
   live: () => request<{ now: Sample; recent: Sample[] }>("GET", "/api/admin/metrics/live"),
