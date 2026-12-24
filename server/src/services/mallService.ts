@@ -202,7 +202,7 @@ import { timeInfo,
   INTEL_DEPTS,
   prOf,
   intelOf,
-  smearTrue, SMEAR_TOPICS } from "@coidle/shared";
+  smearTrue, outOfStock, SMEAR_TOPICS } from "@coidle/shared";
 import { newInviteCode } from "../auth/password";
 import { addLog } from "../sim/state";
 import { ensureWorldSalt } from "../sim/deep/salt";
@@ -629,7 +629,7 @@ export class MallService {
         const st = this.peek(id);
         return st ? SMEAR_TOPICS.filter((t) => smearTrue(st, t.id)).map((t) => t.id) : [];
       },
-      lacking: (id) => [...new Set((this.peek(id)?.shops ?? []).filter((x) => x.mode === "direct" && !x.tenant && x.stock <= 0).map((x) => CATEGORY_BY_ID[x.category]!.name))].slice(0, 4),
+      lacking: (id) => [...new Set((this.peek(id)?.shops ?? []).filter(outOfStock).map((x) => CATEGORY_BY_ID[x.category]!.name))].slice(0, 4),
       allies: (id) => (repo.alliancesOf(`m:${id}`, ["active"]) as { a_key: string; b_key: string }[]).map((r) => (r.a_key === `m:${id}` ? r.b_key : r.a_key)).filter((k) => k.startsWith("m:")).map((k) => Number(k.slice(2))),
       sameOwner: (a, b) => this.related(a, b),
       virtual: (id) => repo.isVirtualMall(id),

@@ -1,3 +1,4 @@
+import { CATEGORY_BY_ID, categoryHasStock } from "./data";
 // 暗潮湧動（docs/undercurrent.md）。總開關關閉時：不能出手、保全不收薪水、畫面不顯示任何入口。
 
 export const UNDERCURRENT = {
@@ -45,12 +46,18 @@ export const SMEAR_TOPICS: readonly { id: SmearTopic; name: string; headline: st
   { id: "rowdy", name: "治安混亂", headline: "館內有人大吵大鬧、讓人不敢久留" },
 ];
 /** 對方商場當下有沒有這個狀況（有狀況才做得了文章） */
-export function smearTrue(s: { tick?: number; rowdy?: { until: number }; cleanliness: number; equipment: number; localRep: number; shops: { mode?: string; stock: number; tenant?: unknown }[] }, topic: SmearTopic): boolean {
+/** 直營、要備貨的店（餐飲、零售）賣到沒貨。KTV、電玩館這類服務店本來就沒有庫存 */
+export function outOfStock(x: { mode?: string; stock: number; tenant?: unknown; category?: string }): boolean {
+  const cat = x.category ? CATEGORY_BY_ID[x.category] : undefined;
+  return x.mode === "direct" && !x.tenant && x.stock <= 0 && (!cat || categoryHasStock(cat));
+}
+
+export function smearTrue(s: { tick?: number; rowdy?: { until: number }; cleanliness: number; equipment: number; localRep: number; shops: { mode?: string; stock: number; tenant?: unknown; category?: string }[] }, topic: SmearTopic): boolean {
   if (topic === "rowdy") return !!s.rowdy && (s.tick ?? 0) < s.rowdy.until;
   if (topic === "dirty") return s.cleanliness < 65;
   if (topic === "equipment") return s.equipment < 50;
   if (topic === "service") return s.localRep < 40;
-  return s.shops.some((x) => x.mode === "direct" && !x.tenant && x.stock <= 0);
+  return s.shops.some(outOfStock);
 }
 
 /** 自己派人鬧場後，這麼久之內可以接著把它寫出去（不受冷卻與保護期限制，一次鬧場寫一次） */

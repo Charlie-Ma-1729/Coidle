@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_VENTURE_DEFS, BUSINESS_TALK, HAPPENINGS, STORIES, TICKS_PER_DAY, SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite, MEDIA_ACCOUNT  } from "@coidle/shared";
+import { smearTrue, ALL_VENTURE_DEFS, BUSINESS_TALK, HAPPENINGS, STORIES, TICKS_PER_DAY, SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite, MEDIA_ACCOUNT  } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -669,5 +669,13 @@ describe("町聲：集團與事業帳號", () => {
     expect(c.profile(me, key).name).toBe("町角溫泉旅館");
     expect(c.account(me, key).posts[0]?.mine).toBe(true);
     expect(() => c.post({ userId: t.userId + 999, mallId: t.mallId }, { text: "冒名", type: "talk", as: key })).toThrow("不能用這個帳號");
+  });
+});
+
+describe("町聲：服務店沒有缺貨這回事", () => {
+  it("沒庫存的服務店不算缺貨", () => {
+    const base = { cleanliness: 90, equipment: 90, localRep: 60 };
+    expect(smearTrue({ ...base, shops: [{ mode: "direct", stock: 0, category: "karaoke" }] }, "stockout")).toBe(false);
+    expect(smearTrue({ ...base, shops: [{ mode: "direct", stock: 0, category: "ramen" }] }, "stockout")).toBe(true);
   });
 });

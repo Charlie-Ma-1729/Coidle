@@ -602,6 +602,15 @@ export class CommunityService {
     for (const id of this.db.repeats()) this.db.setStatus(id, "hidden");
   }
 
+  /** 服務店（沒有庫存）曾被當成缺貨：那些抱怨和跟著起鬨的留言收掉 */
+  private cleanService(now: number): void {
+    if (this.repo.getMeta("social_service_v1")) return;
+    this.repo.setMeta("social_service_v1", String(now));
+    for (const r of this.db.visible(now, 0, "author_kind = 'resident' AND status = 'ok'", [], 1000)) {
+      if ((/KTV|夾娃娃|電玩|VR|密室|遊樂場/.test(r.text) && /補貨|沒貨|缺貨|有沒有貨|有貨|沒開|還沒開|空的/.test(r.text)) || /不少居民反映|店家尚未回應/.test(r.text)) this.db.setStatus(r.id, "hidden");
+    }
+  }
+
   private cleanPress(now: number): void {
     if (this.repo.getMeta("social_press_v1")) return;
     this.repo.setMeta("social_press_v1", String(now));
@@ -654,6 +663,7 @@ export class CommunityService {
       this.restoreOld(now);
       this.cleanOld(now);
       this.cleanPress(now);
+      this.cleanService(now);
       // 判斷全交給 AI；不能用時就先擱著，下次再看
       if (!ask) return 0;
       const done = new Set<number>(JSON.parse(this.repo.getMeta("social_feud_done") ?? "[]") as number[]);
@@ -745,8 +755,11 @@ export class CommunityService {
         if (tick > nowTick || when <= from || (backlog && !fresh && !MAIN_HOURS.includes(hour))) continue;
         // 前三天登過的不再登；都登過就少發一則
         const recent = this.db.textsSince(when - RECENT_MS);
-        const item = cityNews(day, hour, zones[(day + i) % Math.max(1, zones.length)]).find((x) => !recent.has(x.text));
+        // AI 會改寫內文，所以另外記用過哪些題材，免得同一件事換個說法又登一次
+        const used = Object.entries(JSON.parse(this.repo.getMeta("social_city_used") ?? "{}") as Record<string, number>).filter(([, t]) => when - t < RECENT_MS);
+        const item = cityNews(day, hour, zones[(day + i) % Math.max(1, zones.length)]).find((x) => !recent.has(x.text) && !used.some(([text]) => text === x.text));
         if (!item) continue;
+        this.repo.setMeta("social_city_used", JSON.stringify(Object.fromEntries([...used, [item.text, when]])));
         const id = this.media(null, item.text, { ts: when, visible_at: fresh ? now + this.lead : when });
         if (fresh && item.story) this.draft(id, { 誰: "地方週刊的記者", 情況: "寫一則生活快訊（新聞稿）。以「範例」為題材，可以加一點虛構的小細節；季節和節日照範例，不寫數字統計" });
         at = now;
