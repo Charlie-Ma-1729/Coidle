@@ -750,3 +750,17 @@ describe("町聲：舊水軍與重複貼文清理", () => {
     expect([a, b, n, m].map((id) => c.db.get(id)!.status)).toEqual(["ok", "hidden", "ok", "hidden"]);
   });
 });
+
+describe("町聲：貼文類型自動判斷", () => {
+  it("不選類型時照自審的分類套用；AI 不能用就用關鍵字猜", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const id = c.post(t.v, { text: "週末全館特賣" });
+    await c.review(async () => ({ bad: [], types: { [id]: "notice" } }));
+    expect(c.db.get(id)!.kind).toBe("notice");
+    t.clock.t += SOCIAL.postCooldownMs + 1;
+    const b = c.post(t.v, { text: "週末全館特賣，歡迎光臨" });
+    await c.review(async () => null);
+    expect(c.db.get(b)!.kind).toBe("promo");
+  });
+});

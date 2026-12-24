@@ -143,6 +143,9 @@ export class SocialRepo {
   disguise(id: number, a: { author_key: string; author_name: string; handle: string; author_kind: string }, topic: string, text: string): void {
     this.db.prepare("UPDATE social_posts SET author_key = ?, author_name = ?, handle = ?, author_kind = ?, new_account = 0, topic = ?, text = ? WHERE id = ?").run(a.author_key, a.author_name, a.handle, a.author_kind, topic, text, id);
   }
+  setKind(id: number, kind: string): void {
+    this.db.prepare("UPDATE social_posts SET kind = ? WHERE id = ?").run(kind, id);
+  }
   hasTopic(topic: string): boolean {
     return !!this.db.prepare("SELECT 1 FROM social_posts WHERE topic = ?").get(topic);
   }
