@@ -2,6 +2,9 @@
 import { DatabaseSync } from "node:sqlite";
 import { writeFileSync } from "node:fs";
 
+// 只能在伺服器本機跑：跨電腦透過網路共用開正在使用的資料庫，會把它弄壞
+if (process.platform === "win32") throw new Error("請在 Ubuntu 伺服器上執行這支腳本");
+
 const days = Number(process.argv[2] ?? 3);
 const since = Date.now() - days * 86_400_000;
 const db = new DatabaseSync(process.env.DB_PATH ?? "data/coidle.db", { readOnly: true });
