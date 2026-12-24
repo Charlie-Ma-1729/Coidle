@@ -4,7 +4,7 @@ import { HOBBIES, MEDIA_ACCOUNT, residentByKey } from "@coidle/shared";
 import type { ChatMessage } from "../ai/openrouter";
 import type { Db } from "../db/db";
 
-export const NEWS_ART_MODEL = "google/gemini-3-pro-image";
+export const NEWS_ART_MODEL = "openai/gpt-image-2";
 export const ART_MODEL = "black-forest-labs/flux.2-klein-4b";
 
 const BANNER_POOL = 12;
@@ -107,7 +107,7 @@ export class SocialArt {
     try {
       for (const [slot, prompt, aspect] of [["a", NEWS_AVATAR, "1:1"], ["b", NEWS_BANNER, "21:9"]] as const) {
         if (this.hasFace(MEDIA_ACCOUNT.key, slot)) continue;
-        const img = await p.image("art_news", NEWS_ART_MODEL, prompt, aspect, false);
+        const img = await p.image("art_news", NEWS_ART_MODEL, prompt, aspect, true);
         if (!img) return null;
         this.setFace(MEDIA_ACCOUNT.key, slot, this.addArt("news", img.mime, img.data), -1, "ok");
         return `週刊${slot === "a" ? "頭像" : "橫幅"}`;

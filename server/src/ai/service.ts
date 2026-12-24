@@ -288,16 +288,18 @@ export class ContentService {
 
   /** 生一張圖（町聲頭像、橫幅）。走同一個月預算；不佔文字內容的單日額度與次數。失敗後 6 小時內不再試 */
   async image(purpose: string, model: string, prompt: string, aspect: "1:1" | "21:9", webp: boolean): Promise<{ data: Buffer; mime: string } | null> {
-    const est = model.includes("gemini") ? 0.15 : 0.02;
+    const est = model.startsWith("openai/") || model.includes("gemini") ? 0.25 : 0.02;
+    // 失敗後的冷卻分模型記：換了模型就馬上重試
+    const failKey = `ai_image_fail_until:${model}`;
     const b = this.budget();
-    if (!this.cfg.apiKey || b.spentUsd + est > b.capUsd || Number(this.repo.getMeta("ai_image_fail_until") ?? 0) > this.now()) return null;
+    if (!this.cfg.apiKey || b.spentUsd + est > b.capUsd || Number(this.repo.getMeta(failKey) ?? 0) > this.now()) return null;
     try {
       const r = await this.imageFn({ apiKey: this.cfg.apiKey, model, prompt, aspect, webp });
       this.repo.addLedger({ ts: this.now(), purpose, model, promptTokens: 0, completionTokens: 0, costUsd: r.costUsd ?? est, ok: true, note: "" });
       return { data: r.data, mime: r.mime };
     } catch (e) {
       this.repo.addLedger({ ts: this.now(), purpose, model, promptTokens: 0, completionTokens: 0, costUsd: 0, ok: false, note: (e instanceof LlmError ? e.message : "未知錯誤").slice(0, 200) });
-      this.repo.setMeta("ai_image_fail_until", String(this.now() + 6 * 3_600_000));
+      this.repo.setMeta(failKey, String(this.now() + 6 * 3_600_000));
       return null;
     }
   }

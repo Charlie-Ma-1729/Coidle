@@ -26,7 +26,7 @@ export const generateImage: ImageFn = async (r) => {
     res = await f("https://openrouter.ai/api/v1/images", {
       method: "POST",
       headers: { authorization: `Bearer ${r.apiKey}`, "content-type": "application/json", "x-title": "Coidle" },
-      body: JSON.stringify({ model: r.model, prompt: r.prompt, aspect_ratio: r.aspect, ...(r.webp ? { output_format: "webp", output_compression: 82 } : {}) }),
+      body: JSON.stringify({ model: r.model, prompt: r.prompt, aspect_ratio: r.aspect, ...(r.model.startsWith("openai/") ? { quality: "high" } : {}), ...(r.webp ? { output_format: "webp", output_compression: 82 } : {}) }),
       signal: AbortSignal.timeout(180_000),
     });
   } catch (e) {
