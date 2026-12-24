@@ -208,7 +208,7 @@ export interface MallInfo {
 export const api = {
   socialFeed: (id: number, tab: string, tag?: string, before?: { ts: number; id: number }) => request<{ posts: SocialPostView[]; next?: { ts: number; id: number }; trends: { tag: string; count: number }[] }>("GET", `/api/malls/${id}/social/feed?tab=${tab}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}${before ? `&ts=${before.ts}&id=${before.id}` : ""}`),
   socialThread: (id: number, post: number) => request<{ post: SocialPostView; replies: SocialPostView[] }>("GET", `/api/malls/${id}/social/posts/${post}`),
-  socialNotices: (id: number) => request<{ posts: SocialPostView[] }>("GET", `/api/malls/${id}/social/notices`),
+  socialNotices: (id: number) => request<{ posts: SocialPostView[]; traceBusy?: string }>("GET", `/api/malls/${id}/social/notices`),
   socialAccount: (id: number, as?: string) => request<SocialAccount>("GET", `/api/malls/${id}/social/account${as ? `?as=${encodeURIComponent(as)}` : ""}`),
   socialProfile: (id: number, key: string, before?: { ts: number; id: number }) => request<SocialProfile>("GET", `/api/malls/${id}/social/profile?key=${encodeURIComponent(key)}${before ? `&ts=${before.ts}&id=${before.id}` : ""}`),
   socialBubbles: (id: number) => request<{ bubbles: { text: string; bad: boolean }[] }>("GET", `/api/malls/${id}/social/bubbles`),
@@ -306,7 +306,7 @@ export const api = {
   compete: (id: number, target: string, persona: string) => request<{ cost: number; target: string; persona: string; hurt: boolean }>("POST", `/api/malls/${id}/world/compete`, { target, persona }),
   rowdy: (id: number, target: string) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/rowdy`, { target }),
   smear: (id: number, target: string, topic: string) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/smear`, { target, topic }),
-  troll: (id: number, target: string | null) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/troll`, { target }),
+  troll: (id: number, target: string | null, scale: number = 1) => request<{ cost: number; target: string }>("POST", `/api/malls/${id}/world/troll`, { target, scale }),
   disclose: (id: number) => request<{ cost: number }>("POST", `/api/malls/${id}/world/disclose`, {}),
   leads: (id: number, target: string) => request<{ topics: SmearTopic[]; report: MoleReport | null; until: number }>("GET", `/api/malls/${id}/world/leads?target=${encodeURIComponent(target)}`),
   mole: (id: number, target: string) => request<{ cost: number; target: string; report: MoleReport | null }>("POST", `/api/malls/${id}/world/mole`, { target }),

@@ -504,7 +504,6 @@ export function Notices() {
   const [data, reload] = useData((m) => api.socialNotices(m), []);
   const s = state.value;
   const [busy, setBusy] = useState(false);
-  const attacked = data?.posts.some((p) => p.kind === "troll" || p.kind === "smear");
   const disclose = async () => {
     const id = mallId.value;
     if (id === null || busy) return;
@@ -512,6 +511,7 @@ export function Notices() {
     try {
       await api.disclose(id);
       toast("律師開始追查了", "ok");
+      reload();
     } catch (e) {
       fail(e);
     } finally {
@@ -522,12 +522,16 @@ export function Notices() {
     <Stack>
       {(act) => (
         <>
-          {UNDERCURRENT.enabled && s && s.level >= TROLL_MIN_LEVEL && attacked && (
-            <Card title="⚖️ 有人在帶風向">
-              <p class="small dim">可以請律師提「發信者資訊開示請求」追出是誰；法務部越大越容易查到。也可以直接回覆那些貼文澄清。</p>
-              <Btn small disabled={busy} onClick={() => void disclose()}>
-                提開示請求 {money(DISCLOSE_COST)}
-              </Btn>
+          {UNDERCURRENT.enabled && s && s.level >= TROLL_MIN_LEVEL && data && (
+            <Card title="⚖️ 覺得有人在帶風向？">
+              <p class="small dim">可以請律師提「發信者資訊開示請求」追查；法務部越大越容易查到。沒有人搞鬼或查不到也照樣收費。也可以直接回覆那些貼文澄清。</p>
+              {!data.traceBusy ? (
+                <Btn small disabled={busy} onClick={() => void disclose()}>
+                  提開示請求 {money(DISCLOSE_COST)}
+                </Btn>
+              ) : (
+                <p class="small">{data.traceBusy}</p>
+              )}
             </Card>
           )}
           <List posts={data?.posts} act={act(reload)} empty="目前沒有人在講我們。" />

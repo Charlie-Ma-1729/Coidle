@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { COMPETE_NEWBIE_MS, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dayOfTick, specialValueMult, specialView, directPenalty, gangFee, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
+import { COMPETE_NEWBIE_MS, DISCLOSE_COST, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY_HIT, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dayOfTick, specialValueMult, specialView, directPenalty, gangFee, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { applyCommand } from "./sim/commands";
 import { auditMall, groupDaily, scandalize } from "./sim/shady";
@@ -152,6 +152,34 @@ describe("水軍、法務、內線", () => {
     clock.t += DISCLOSE_MS + 1000;
     a.service.compete.tickIncidents();
     expect(JSON.stringify(a.service.sync(malls[1]!).world.notices)).toContain("商場0");
+  });
+
+  it("沒人攻擊也能委任，照樣收費並回報沒查到；查完前不能再委任", async () => {
+    const { a, malls } = await setup([4, 4]);
+    const c = a.service.compete;
+    const funds = () => a.service.sync(malls[1]!).funds;
+    const before = funds();
+    c.disclose(malls[1]!);
+    expect(before - funds()).toBeGreaterThanOrEqual(DISCLOSE_COST);
+    expect(() => c.disclose(malls[1]!)).toThrow("還在查");
+    clock.t += DISCLOSE_MS + 60_000;
+    expect(JSON.stringify(a.service.sync(malls[1]!).world.notices)).toContain("沒有查到");
+    expect(c.traceBusy(malls[1]!)).toBe("");
+  });
+
+  it("水軍規模：越大越貴、越容易被查到", async () => {
+    const { a, malls, rnd } = await setup([4, 4]);
+    const funds = () => a.service.sync(malls[0]!).funds;
+    rnd.v = 0.1;
+    const before = funds();
+    const big = a.service.compete.troll(malls[0]!, null, 0, 2).cost;
+    expect(before - funds()).toBeGreaterThanOrEqual(big);
+    expect(big).toBeGreaterThan(a.service.compete.troll(malls[1]!, null, 0, 0).cost);
+    // 同一個亂數 0.1：鋪天蓋地（0.33）被查到、零星（0.075）沒有
+    clock.t += 86_400_000 * 2;
+    a.service.compete.tickIncidents();
+    expect(JSON.stringify(a.service.sync(malls[0]!).world.notices)).toContain("雇水軍");
+    expect(JSON.stringify(a.service.sync(malls[1]!).world.notices)).not.toContain("雇水軍假裝");
   });
 
   it("收買內線：成功拿到情報，失敗曝光", async () => {

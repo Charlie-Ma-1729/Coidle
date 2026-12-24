@@ -35,6 +35,8 @@ import {
   type SmearTopic,
   TROLL_MIN_LEVEL,
   trollCost,
+  TROLL_SCALES,
+  type TrollScale,
   TROLL_PRAISE_TRACE_P,
   TROLL_TRACE_MULT,
   LEGAL_DEPTS,
@@ -81,7 +83,7 @@ export interface CompeteHost {
   moles?(): SocialRepo;
   /** 內線看得到的內部情報 */
   insider?(targetId: number): Omit<MoleReport, "topics" | "guard" | "pr" | "intel">;
-  chatter?(e: { kind: "troll" | "smear" | "exposed"; targetKey: string; good?: boolean; topic?: SmearTopic; weekly?: boolean }): void;
+  chatter?(e: { kind: "troll" | "smear" | "exposed"; targetKey: string; good?: boolean; posts?: number; topic?: SmearTopic; weekly?: boolean }): void;
   snapshot(mallId: number): { level: number };
   spend(mallId: number, amount: number): boolean;
   deliver(mallId: number): void;
@@ -348,20 +350,21 @@ export class CompeteService {
   }
 
   /** 水軍：沒給對象＝灌自己好評（每真實日一次）；給對象＝灌負評（和搶客共用冷卻與保護期） */
-  troll(mallId: number, targetKey: string | null, userId = 0): { cost: number; target: string } {
+  troll(mallId: number, targetKey: string | null, userId = 0, scale: TrollScale = 1): { cost: number; target: string } {
     if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
     this.host.assertCanInteract?.(mallId);
     const me = this.host.snapshot(mallId);
     if (me.level < TROLL_MIN_LEVEL) throw new ServiceError(400, `商場 Lv.${TROLL_MIN_LEVEL} 才能用水軍`);
     const t = this.now();
-    const cost = trollCost(me.level);
+    const size = TROLL_SCALES[scale];
+    const cost = Math.round(trollCost(me.level) * size.cost);
     if (targetKey === null) {
       if (this.repo.countIncidents(mallId, "troll_praise", t - 86_400_000) > 0) throw new ServiceError(400, "今天已經灌過好評了，太密集會穿幫");
       if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
-      const traced = this.rnd() < TROLL_PRAISE_TRACE_P;
+      const traced = this.rnd() < TROLL_PRAISE_TRACE_P * size.trace;
       this.repo.addIncident({ ts: t, kind: "troll_praise", attacker: mallId, userId, targetKey: `m:${mallId}`, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
-      this.repo.addMail(mallId, "troll_praise", {}, t, t, this.repo.serverTick(t));
-      this.host.chatter?.({ kind: "troll", targetKey: `m:${mallId}`, good: true });
+      this.repo.addMail(mallId, "troll_praise", { scale }, t, t, this.repo.serverTick(t));
+      this.host.chatter?.({ kind: "troll", targetKey: `m:${mallId}`, good: true, posts: size.posts });
       this.host.deliver(mallId);
       return { cost, target: "" };
     }
@@ -374,28 +377,38 @@ export class CompeteService {
     this.repo.addAttack(t, mallId, targetKey, TROLL_PERSONA);
     const targetId = keyToId(targetKey);
     const planted = this.planted(mallId, targetKey);
-    const traced = targetId !== null && this.rnd() < INTEL_DEPTS[this.host.intelLevel?.(targetId) ?? 0]!.traceP * TROLL_TRACE_MULT * (planted ? MOLE_TRACE_MULT : 1);
+    const traced = targetId !== null && this.rnd() < INTEL_DEPTS[this.host.intelLevel?.(targetId) ?? 0]!.traceP * TROLL_TRACE_MULT * size.trace * (planted ? MOLE_TRACE_MULT : 1);
     this.repo.addIncident({ ts: t, kind: "troll", attacker: mallId, userId, targetKey, cost, caught: traced, solveAt: traced ? t + POLICE_MS : 0 });
     if (targetId !== null) {
       const damage = PR_DEPTS[this.host.prLevel?.(targetId) ?? 0]!.damage;
-      this.repo.addMail(targetId, "troll_hit", { damage, c: competeCoef(this.repo, `m:${mallId}`, targetKey) * (planted ? MOLE_HIT_BOOST : 1) }, t, t, this.repo.serverTick(t));
-      this.host.chatter?.({ kind: "troll", targetKey, good: false });
+      this.repo.addMail(targetId, "troll_hit", { scale, damage, c: competeCoef(this.repo, `m:${mallId}`, targetKey) * (planted ? MOLE_HIT_BOOST : 1) }, t, t, this.repo.serverTick(t));
+      this.host.chatter?.({ kind: "troll", targetKey, good: false, posts: size.posts });
       this.host.deliver(targetId);
     }
     return { cost, target: target.name };
   }
 
-  /** 發信者情報開示：請律師追查最近一件匿名貼文。花錢花時間，不一定查得到 */
+  /** 律師還在查上一件（回傳要擋的原因；沒在查是空字串） */
+  traceBusy(mallId: number): string {
+    return this.now() < Number(this.repo.getMeta(`trace_until:${mallId}`) ?? 0) ? "律師還在查上一件，有結果會通知" : "";
+  }
+
+  /** 發信者情報開示：玩家覺得有人在搞鬼就能委任，有沒有、查不查得到事後才知道。照樣收費 */
   disclose(mallId: number): { cost: number } {
     if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
     const me = this.host.snapshot(mallId);
     if (me.level < TROLL_MIN_LEVEL) throw new ServiceError(400, `商場 Lv.${TROLL_MIN_LEVEL} 才能走法律途徑`);
     const t = this.now();
-    const hit = this.repo.disclosable(`m:${mallId}`, t - DISCLOSE_WINDOW_MS);
-    if (!hit) throw new ServiceError(400, "最近沒有可以追查的匿名貼文");
+    const busy = this.traceBusy(mallId);
+    if (busy) throw new ServiceError(400, busy);
     if (!this.host.spend(mallId, DISCLOSE_COST)) throw new ServiceError(400, "資金不足");
-    const found = this.rnd() < LEGAL_DEPTS[this.host.legalLevel?.(mallId) ?? 0]!.discloseP;
-    this.repo.askIncident(hit.id, found ? t + DISCLOSE_MS : 0);
+    this.repo.setMeta(`trace_until:${mallId}`, String(t + DISCLOSE_MS));
+    const hit = this.repo.openAttack(`m:${mallId}`, t - DISCLOSE_WINDOW_MS);
+    const found = !!hit && this.rnd() < LEGAL_DEPTS[this.host.legalLevel?.(mallId) ?? 0]!.discloseP;
+    // 沒查到也不取消警方原本的結果；查到就取比較快的那個
+    if (hit) this.repo.askIncident(hit.id, found ? Math.min(Number(hit.solve_at) || Infinity, t + DISCLOSE_MS) : Number(hit.solve_at));
+    // 「沒有人搞鬼」和「查不到」回報同一句，不洩漏有沒有被攻擊
+    if (!found) this.repo.addMail(mallId, "trace_none", {}, t, t, this.repo.serverTick(t + DISCLOSE_MS));
     return { cost: DISCLOSE_COST };
   }
 

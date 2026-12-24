@@ -93,6 +93,14 @@ export const deptWages = (s: { guard?: number; pr?: number; intel?: number; lega
 export const TROLL_MIN_LEVEL = 4;
 export const TROLL_COST_PER_LEVEL = 400_000;
 export const trollCost = (level: number): number => TROLL_COST_PER_LEVEL * Math.max(1, level);
+/** 水軍規模：價格、效果、被查到機率的倍率，以及冒出幾則貼文。預設「一般」 */
+export type TrollScale = 0 | 1 | 2;
+export const TROLL_SCALES = [
+  { name: "零星", cost: 0.5, effect: 0.6, trace: 0.5, posts: 3, risk: "不易被查到" },
+  { name: "一般", cost: 1, effect: 1, trace: 1, posts: 7, risk: "有被查到的風險" },
+  { name: "鋪天蓋地", cost: 2.2, effect: 1.6, trace: 2.2, posts: 16, risk: "很容易被查到" },
+] as const;
+export const trollScaleOf = (v: unknown): TrollScale => (v === 0 || v === 2 ? v : 1);
 /** 灌自己好評：每真實日一次 */
 export const TROLL_PRAISE = { trafficMult: 1.03, ticks: 288, rep: 2 };
 export const TROLL_HIT = { trafficMult: 0.97, ticks: 288, rep: -3 };

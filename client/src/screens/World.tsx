@@ -1,5 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, MOLE_STAY_MS, LEGAL_DEPTS, TAX_MIN_LEVEL, probeCost, EVASION, SIC_COST, EXPOSE_GROUP_COST, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { TrollScalePick } from "../ui/TrollScalePick";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, TROLL_SCALES, type TrollScale, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, MOLE_STAY_MS, LEGAL_DEPTS, TAX_MIN_LEVEL, probeCost, EVASION, SIC_COST, EXPOSE_GROUP_COST, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
@@ -277,6 +278,7 @@ export function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntr
   const s = state.value!;
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState<MoleReport | null>(null);
+  const [scale, setScale] = useState<TrollScale>(1);
   const [until, setUntil] = useState(0);
   useEffect(() => {
     const id = mallId.value;
@@ -298,9 +300,10 @@ export function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntr
   };
   return (
     <div class="stack">
+      <TrollScalePick value={scale} onChange={setScale} />
       <div class="row">
-        <Btn small kind="danger" disabled={busy || shielded} onClick={() => void run(async (id) => toast(`「${(await api.troll(id, entry.key)).target}」的負評開始湧出`, "ok"))}>
-          📱 洗負評 {moneyShort(trollCost(s.level))}
+        <Btn small kind="danger" disabled={busy || shielded} onClick={() => void run(async (id) => toast(`「${(await api.troll(id, entry.key, scale)).target}」的負評開始湧出`, "ok"))}>
+          📱 洗負評 {moneyShort(Math.round(trollCost(s.level) * TROLL_SCALES[scale].cost))}
         </Btn>
         <Btn small kind="danger" disabled={busy || shielded} onClick={() => void run(async (id) => { const r = await api.mole(id, entry.key); setReport(r.report); setUntil(r.report ? Date.now() + MOLE_STAY_MS : 0); toast(r.report ? "內線安插好了" : "被抓包了", r.report ? "ok" : "error"); })}>
           🕵️ 收買內線 {moneyShort(moleCost(s.level))}

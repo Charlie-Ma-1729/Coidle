@@ -28,7 +28,7 @@ declare module "fastify" {
 
 import { AdminViews } from "../services/adminViews";
 import { detailText, type NameLookup } from "../services/actionText";
-import { actionLabel } from "@coidle/shared";
+import { trollScaleOf, actionLabel } from "@coidle/shared";
 import type { DbHealth } from "../db/health";
 import { ACTION_CSV, safeCsv, type Tracker } from "../services/tracker";
 
@@ -820,7 +820,10 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return { ...service.community.feedPage(v, tab, tag, before), trends: service.community.trends(v) };
   });
   app.get("/api/malls/:id/social/posts/:pid", async (req) => service.community.thread(viewer(req, mallIdOf(req.params), false), pid(req.params)));
-  app.get("/api/malls/:id/social/notices", async (req) => ({ posts: service.community.notices(viewer(req, mallIdOf(req.params), false)) }));
+  app.get("/api/malls/:id/social/notices", async (req) => {
+    const v = viewer(req, mallIdOf(req.params), false);
+    return { posts: service.community.notices(v), traceBusy: service.compete.traceBusy(v.mallId) };
+  });
   app.get("/api/malls/:id/social/account", async (req) => service.community.account(viewer(req, mallIdOf(req.params), false), String((req.query as { as?: string }).as ?? "").slice(0, 60)));
   app.get("/api/malls/:id/social/profile", async (req) => {
     const q = req.query as { key?: string; ts?: string; id?: string };
@@ -969,7 +972,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const { mallId, user } = memberOf(req, req.params);
     const b = body(req);
     const key = b.target === undefined || b.target === null ? null : service.world.resolve(str(b.target, "target", 3, 40));
-    const r = service.compete.troll(mallId, key, user.id);
+    const r = service.compete.troll(mallId, key, user.id, trollScaleOf(b.scale));
     service.logWorld(mallId, user.display_name, key === null ? `雇水軍灌自己好評（花費 ¥${r.cost.toLocaleString("en-US")}）` : `雇水軍洗「${r.target}」的負評（花費 ¥${r.cost.toLocaleString("en-US")}）`);
     return r;
   });

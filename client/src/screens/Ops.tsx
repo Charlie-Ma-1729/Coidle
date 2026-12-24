@@ -1,4 +1,5 @@
 import { useEffect, useState } from "preact/hooks";
+import { TrollScalePick } from "../ui/TrollScalePick";
 import {
   CATEGORY_BY_ID,
   upkeepCostPerDay,
@@ -37,7 +38,7 @@ import {
   weatherNow,
   weatherTrafficAverage,
   PRICE_TOLERANCE,
-  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf, TROLL_MIN_LEVEL, LEGAL_DEPTS, legalOf, DISCLOSE_COST, trollCost, SMUGGLE_MIN_LEVEL, SMUGGLE, TAX_MIN_LEVEL, EVASION, ACCT_DEPTS, TIES_MIN_LEVEL, TIE_FEE, gangFee, dayOfTick, hoursOn, siteOf } from "@coidle/shared";
+  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf, TROLL_MIN_LEVEL, TROLL_SCALES, type TrollScale, LEGAL_DEPTS, legalOf, DISCLOSE_COST, trollCost, SMUGGLE_MIN_LEVEL, SMUGGLE, TAX_MIN_LEVEL, EVASION, ACCT_DEPTS, TIES_MIN_LEVEL, TIE_FEE, gangFee, dayOfTick, hoursOn, siteOf } from "@coidle/shared";
 import { CalendarCard } from "../ui/CalendarCard";
 import { ConceptCard } from "../ui/ConceptCard";
 import { FacilityCard } from "../ui/FacilityCard";
@@ -347,6 +348,7 @@ function PrIntelCards() {
 /** 法務部與自家水軍（暗潮湧動） */
 function LegalCard() {
   const s = state.value;
+  const [scale, setScale] = useState<TrollScale>(1);
   const [busy, setBusy] = useState(false);
   if (!s || !UNDERCURRENT.enabled || s.level < TROLL_MIN_LEVEL) return null;
   const level = legalOf(s);
@@ -373,14 +375,15 @@ function LegalCard() {
         ))}
       </div>
       <p class="small dim">
-        追查匿名爆料與負評的成功率 {Math.round(LEGAL_DEPTS[level]!.discloseP * 100)}%；求償金額 ×{LEGAL_DEPTS[level]!.damages}。查到了會另外通知，查不到就沒有下文。
+        追查匿名爆料與負評的成功率 {Math.round(LEGAL_DEPTS[level]!.discloseP * 100)}%；求償金額 ×{LEGAL_DEPTS[level]!.damages}。覺得有人搞鬼就能委任（沒查到也照樣收費），12 小時後回報結果。
       </p>
+      <TrollScalePick value={scale} onChange={setScale} />
       <div class="row">
         <Btn small disabled={busy} onClick={() => void call((id) => api.disclose(id), "律師開始追查了")}>
-          🔍 追查最近的匿名貼文 {money(DISCLOSE_COST)}
+          🔍 請律師追查匿名貼文 {money(DISCLOSE_COST)}
         </Btn>
-        <Btn small disabled={busy} onClick={() => void call((id) => api.troll(id, null), "水軍開始寫好評了")}>
-          ⭐ 雇人寫好評 {money(trollCost(s.level))}
+        <Btn small disabled={busy} onClick={() => void call((id) => api.troll(id, null, scale), "水軍開始寫好評了")}>
+          ⭐ 雇人寫好評 {money(Math.round(trollCost(s.level) * TROLL_SCALES[scale].cost))}
         </Btn>
       </div>
       <p class="small dim">雇人假裝客人寫好評一旦被揭發，口碑重挫。</p>

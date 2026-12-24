@@ -543,12 +543,12 @@ export class CommunityService {
 
   // ───────── 暗潮：水軍與爆料 ─────────
   /** 水軍：一批剛註冊的帳號、用詞雷同、擠在同一段時間 */
-  trollBurst(targetKey: string, good: boolean): void {
+  trollBurst(targetKey: string, good: boolean, posts = 7): void {
     const e = this.entry(targetKey);
     if (!e) return;
     const now = this.now();
     const lines = good ? TROLL_GOOD : TROLL_BAD;
-    const n = 6 + Math.floor(this.rnd() * 4);
+    const n = posts + Math.floor(this.rnd() * 3) - 1;
     for (let i = 0; i < n; i++) {
       const serial = 1000 + Math.floor(this.rnd() * 9000);
       this.db.add({ ts: now, visible_at: now + Math.floor(this.rnd() * 3_600_000), author_key: `t:${now}-${i}`, author_name: `用戶${serial}`, handle: `user${serial}`, author_kind: "anon", kind: "troll", about_key: targetKey, text: this.pick(lines).replaceAll("{mall}", e.name), reviewed: 1, new_account: 1, base_likes: 2 + Math.floor(this.rnd() * 12), base_reposts: Math.floor(this.rnd() * 4) });

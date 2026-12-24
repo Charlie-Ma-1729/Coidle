@@ -1,4 +1,4 @@
-import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_HIT, TROLL_EXPOSED_REP, POST_TYPES, REPLY_REWARD_REP, PERSONA_IDS, REVIEW_DEADLINE_TICKS, brandOf, clampBrand, timeInfo } from "@coidle/shared";
+import { ALLIANCE_MAX_ACTIVE, PROMO_BY_ID, nearbyDef, nearbyEventMult, nearbyEventPersonas, dayOfTick, jointById, tenderById, EVENT_BY_ID, JOINT_PROMO_MULT, JOINT_PROMO_TICKS, SHOCK_KINDS, SUPPLIER_BY_ID, TICKS_PER_DAY, WEATHER_NAMES, supplierState, taxPortion, CONSUMPTION_STANDARD, type GState, type MallState, type ShockKind, ROWDY_HIT, ROWDY_CAUGHT, EXPOSED_REP, SMEAR_TOPICS, SMEAR_HIT, WEEKLY_MULT, TROLL_PRAISE, TROLL_SCALES, trollScaleOf, TROLL_HIT, TROLL_EXPOSED_REP, POST_TYPES, REPLY_REWARD_REP, PERSONA_IDS, REVIEW_DEADLINE_TICKS, brandOf, clampBrand, timeInfo } from "@coidle/shared";
 import { applyEffects, applyIndexDelta, spawnEvent } from "./events";
 import { createRng, hash32 } from "./rng";
 import { addLog, nextId } from "./state";
@@ -138,7 +138,7 @@ export function applyMail(s: MallState, mail: Mail): void {
     case "troll_hit": {
       const good = mail.kind === "troll_praise";
       const d = good ? TROLL_PRAISE : TROLL_HIT;
-      const k = good ? 1 : num(p.c, 0, 1) * Math.min(1, Math.max(0.3, num(p.damage, 0, 1)));
+      const k = TROLL_SCALES[trollScaleOf(p.scale)].effect * (good ? 1 : num(p.c, 0, 1) * Math.min(1, Math.max(0.3, num(p.damage, 0, 1))));
       const rng = createRng(hash32(s.seed ^ 0x2b20, s.tick));
       applyEffects(
         s,
@@ -201,6 +201,10 @@ export function applyMail(s: MallState, mail: Mail): void {
         break;
       }
       notice(s, `🚔 ${p.kind === "smear" ? "查出爆料的幕後" : "警方查出鬧場"}是「${str(p.who, 30) || "某商場"}」${p.kind === "smear" ? "" : "指使的"}${comp > 0 ? `，對方賠償 ¥${comp.toLocaleString("en-US")}` : ""}。`);
+      break;
+    }
+    case "trace_none": {
+      notice(s, "⚖️ 律師回報：這次沒有查到可以追究的人。可能沒有人在搞鬼，也可能對方沒留下紀錄。");
       break;
     }
     // 出手者事跡敗露（賠償已由伺服器扣過）
