@@ -720,8 +720,10 @@ describe("町聲：主頁分頁", () => {
     const other = c.db.add({ ts: t.clock.t, author_key: "r:x", author_name: "路人", handle: "x", author_kind: "resident", kind: "praise", text: "天氣真好", reviewed: 1 });
     const reply = c.post(me, { text: "歡迎來逛", replyTo: other });
     c.db.react(other, t.userId, "repost", true);
+    const quote = c.db.add({ ts: t.clock.t + 1, author_key: key, author_name: "町角商場", handle: "m", author_kind: "mall", kind: "talk", quote_of: other, text: "說得好", reviewed: 1 });
+    t.clock.t += 1000;
     const ids = (tab: "posts" | "replies" | "reposts") => c.profile(me, key, undefined, tab).posts.map((p) => p.id);
-    expect(ids("posts")).toEqual([mine]);
+    expect(ids("posts")).toEqual([quote, mine]);
     expect(ids("replies")).toEqual([reply]);
     expect(ids("reposts")).toEqual([other]);
     expect(c.profile(me, key, undefined, "replies").posts[0]!.quote).toMatchObject({ id: other });

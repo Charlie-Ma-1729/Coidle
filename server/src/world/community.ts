@@ -391,14 +391,14 @@ export class CommunityService {
 
   /** before＝上一頁最舊那則的時間與編號：往下滑時接著讀 */
   profile(v: Viewer, key: string, before?: { ts: number; id: number }, tab: ProfileTab = "posts") {
-    // 貼文＝自己發的（週刊的引用報導也算）；回覆＝回別人的；轉發＝引用別人的，加上成員按過轉發的
+    // 貼文＝自己發的（引用別人的也算）；回覆＝回別人的；轉發＝成員按過轉發的
     const mallId = /^m:\d+$/.test(key) ? Number(key.slice(2)) : 0;
     const [where, args]: [string, (string | number)[]] =
       tab === "replies"
         ? ["author_key = ? AND reply_to IS NOT NULL", [key]]
         : tab === "reposts"
-          ? ["(author_key = ? AND reply_to IS NULL AND quote_of IS NOT NULL AND author_kind != 'media') OR id IN (SELECT r.post_id FROM social_reactions r JOIN memberships m ON m.user_id = r.user_id WHERE r.kind = 'repost' AND m.mall_id = ?)", [key, mallId]]
-          : ["author_key = ? AND reply_to IS NULL AND (quote_of IS NULL OR author_kind = 'media')", [key]];
+          ? ["id IN (SELECT r.post_id FROM social_reactions r JOIN memberships m ON m.user_id = r.user_id WHERE r.kind = 'repost' AND m.mall_id = ?)", [mallId]]
+          : ["author_key = ? AND reply_to IS NULL", [key]];
     const rows = before
       ? this.db.visible(this.now(), v.userId, `(${where}) AND (visible_at < ? OR (visible_at = ? AND id < ?))`, [...args, before.ts, before.ts, before.id], PROFILE_PAGE)
       : this.db.visible(this.now(), v.userId, where, args, PROFILE_PAGE);
