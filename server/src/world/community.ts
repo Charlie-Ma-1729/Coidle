@@ -365,7 +365,6 @@ export class CommunityService {
       name: this.entry(key)?.name ?? "我們的商場",
       handle: `mall${v.mallId}`,
       nextPostAt: this.db.lastTopPost(key) + SOCIAL.postCooldownMs,
-      repliesLeft: Math.max(0, SOCIAL.repliesPerDay - this.db.repliesByUser(v.userId, this.now() - DAY)),
       posts: this.views(this.db.visible(this.now(), v.userId, "author_key = ?", [key], 20), v),
     };
   }
@@ -454,7 +453,6 @@ export class CommunityService {
     if (ref !== undefined && ref !== null) {
       const target = typeof ref === "number" ? this.db.visible(now, v.userId, "id = ? AND status = 'ok'", [ref], 1)[0] : undefined;
       if (!target) throw new ServiceError(404, "找不到要回覆的貼文");
-      if (this.db.repliesByUser(v.userId, now - DAY) >= SOCIAL.repliesPerDay) throw new ServiceError(400, `每天最多回覆 ${SOCIAL.repliesPerDay} 則`);
       const reply = input.replyTo !== undefined && input.replyTo !== null;
       // 回覆與引用只過關鍵字、不花 AI 審查，送出就公開（要下架由管理室做）
       const word = REPLY_BLOCK.exec(text.replace(/\s+/g, ""))?.[0];

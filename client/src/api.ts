@@ -132,7 +132,6 @@ export interface SocialAccount {
   name: string;
   handle: string;
   nextPostAt: number;
-  repliesLeft: number;
   posts: SocialPostView[];
 }
 export interface SocialProfile {

@@ -88,11 +88,6 @@ export class SocialRepo {
     return Number(r.t);
   }
 
-  repliesByUser(userId: number, since: number): number {
-    const r = this.db.prepare("SELECT COUNT(*) AS n FROM social_posts WHERE user_id = ? AND ts > ? AND (reply_to IS NOT NULL OR quote_of IS NOT NULL)").get(userId, since) as { n: number };
-    return Number(r.n);
-  }
-
   /** 這個帳號公開回覆過這則貼文幾次 */
   repliesTo(authorKey: string, postId: number): number {
     const r = this.db.prepare("SELECT COUNT(*) AS n FROM social_posts WHERE author_key = ? AND reply_to = ? AND status = 'ok'").get(authorKey, postId) as { n: number };

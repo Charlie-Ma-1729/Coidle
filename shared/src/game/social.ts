@@ -6,8 +6,6 @@ export const SOCIAL = {
   maxLength: 140,
   /** 每座商場的官方帳號多久能發一則（1 遊戲日） */
   postCooldownMs: 4 * 3_600_000,
-  /** 每人每 24 小時可回覆／引用幾則 */
-  repliesPerDay: 20,
   /** 回覆客訴有口碑加成的次數上限（每座商場每 24 小時） */
   rewardedRepliesPerDay: 3,
   /** 居民貼文的批次間隔 */

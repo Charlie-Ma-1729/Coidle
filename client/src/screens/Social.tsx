@@ -541,7 +541,6 @@ export function Account({ extra }: { extra?: ComponentChildren }) {
                 <Banner k={data.key} />
                 <div class="sx-profile-row">
                   <Avatar k={data.key} name={data.name} kind="mall" big />
-                  <span class="small dim">今天還能回覆 {data.repliesLeft} 則</span>
                 </div>
                 <b class="sx-name">
                   {data.name} <span class="sx-badge mall">✓</span>
