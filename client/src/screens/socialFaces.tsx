@@ -35,19 +35,24 @@ export function Banner({ k }: { k: string }) {
 }
 
 const SIZE = { a: [256, 256], b: [960, 320] } as const;
+const MAX_URL = 60_000;
 
 /** 置中裁切成固定比例、縮小，轉成 data URL */
 async function shrink(file: File, slot: "a" | "b"): Promise<string> {
   const bmp = await createImageBitmap(file);
   const [w, h] = SIZE[slot];
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const k = Math.max(w / bmp.width, h / bmp.height);
-  canvas.getContext("2d")!.drawImage(bmp, (w - bmp.width * k) / 2, (h - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
-  for (const q of [0.86, 0.7, 0.55, 0.4]) {
-    const url = canvas.toDataURL("image/jpeg", q);
-    if (url.length < 250_000) return url;
+  // 正式站的 nginx 只收 64KB 以內的請求：先試 WebP（小很多；不支援的瀏覽器退回 JPEG），還是太大就把尺寸縮小
+  for (const scale of [1, 0.75, 0.55, 0.4]) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    const k = Math.max(canvas.width / bmp.width, canvas.height / bmp.height);
+    canvas.getContext("2d")!.drawImage(bmp, (canvas.width - bmp.width * k) / 2, (canvas.height - bmp.height * k) / 2, bmp.width * k, bmp.height * k);
+    for (const q of [0.86, 0.7, 0.55]) {
+      let url = canvas.toDataURL("image/webp", q);
+      if (!url.startsWith("data:image/webp")) url = canvas.toDataURL("image/jpeg", q);
+      if (url.length < MAX_URL) return url;
+    }
   }
   throw new Error("圖片太大，換一張試試");
 }
