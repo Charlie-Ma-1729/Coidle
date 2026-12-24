@@ -131,7 +131,19 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
         )}
         <p class="sx-text">{rich(p.text)}</p>
         {p.quote && (
-          <blockquote class="sx-quote">
+          <blockquote
+            class="sx-quote"
+            role="button"
+            tabIndex={0}
+            aria-label={`看 ${p.quote.name} 的原貼文`}
+            onClick={() => act.open({ thread: p.quote!.id })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                act.open({ thread: p.quote!.id });
+              }
+            }}
+          >
             <b>{p.quote.name}</b>
             <span>{rich(p.quote.text)}</span>
           </blockquote>

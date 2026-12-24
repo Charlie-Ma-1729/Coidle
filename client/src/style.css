@@ -384,6 +384,8 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .sx-who > b { overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; min-width: 3em; }
 .sx-who > .dim { flex: 0 20 auto; }
 .sx-badge { flex: none; }
+.sx-quote[role=button] { cursor: pointer; }
+.sx-quote[role=button]:hover, .sx-quote[role=button]:focus-visible { border-color: var(--cyan); }
 .sx-quote, .sx-trends b, .sx-name, .sx-profile { overflow-wrap: anywhere; min-width: 0; }
 .sx-name { max-width: 100%; }
 
