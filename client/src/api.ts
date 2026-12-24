@@ -167,6 +167,7 @@ export async function request<T>(method: string, url: string, body?: unknown): P
 export interface SocialFaces {
   faces: Record<string, { a?: [number, number]; b?: number }>;
   pending: ("a" | "b")[];
+  rejected: ("a" | "b")[];
 }
 
 export interface WorldView {

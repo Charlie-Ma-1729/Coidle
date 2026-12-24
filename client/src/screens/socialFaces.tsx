@@ -4,7 +4,7 @@ import { useRef } from "preact/hooks";
 import { api, type SocialFaces } from "../api";
 import { mallId, toast } from "../store";
 
-export const faces = signal<SocialFaces>({ faces: {}, pending: [] });
+export const faces = signal<SocialFaces>({ faces: {}, pending: [], rejected: [] });
 let loadedAt = 0;
 let loadedFor: number | null = null;
 
@@ -65,6 +65,8 @@ export function FaceEditor({ k }: { k: string }) {
     try {
       await api.socialArt(id, slot, file ? await shrink(file, slot) : null);
       loadFaces(true);
+      // 審核通常幾秒就好，再讀兩次讓結果自己出現
+      if (file) for (const ms of [8_000, 30_000]) setTimeout(() => loadFaces(true), ms);
       toast(file ? "上傳了，審核通過後大家就看得到" : "換回預設了", "ok");
     } catch (e) {
       toast(e instanceof Error ? e.message : "失敗了", "error");
@@ -98,6 +100,7 @@ export function FaceEditor({ k }: { k: string }) {
               </button>
             )}
             {faces.value.pending.includes(slot) && <span class="small dim">審核中</span>}
+            {faces.value.rejected?.includes(slot) && <span class="small dim">沒通過審核，換一張</span>}
           </span>
         );
       })}
