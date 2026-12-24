@@ -117,6 +117,10 @@ const COMPOSER = `你替一個經營遊戲裡的虛構社群「當場」寫貼�
 只輸出 JSON：{"posts":[{"id":編號,"text":"…"}]}。每則 60 字以內。`;
 /** 一次最多請 AI 寫幾則 */
 const COMPOSE_MAX = 20;
+/** 舊內容每輪各改幾則 */
+const OLD_BATCH = 10;
+/** 預寫的通用留言（{mall} 代任何商場名） */
+const CANNED = [...Object.values(COMMENT).flat(), ...RIVAL_JAB, ...ALLY_HELLO].map((t) => new RegExp(`^${t.split("{mall}").map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".+")}$`));
 /** 有 AI 在寫時，當場的貼文晚這麼久出現，留時間寫 */
 const COMPOSE_LEAD_MS = 90_000;
 const RESIDENT_GAP_MS = 40 * 60_000;
@@ -897,6 +901,7 @@ export class CommunityService {
   // ───────── AI 當場寫 ─────────
   /** 等著請 AI 寫的貼文：先放預寫的句子當備援，出現前換掉（重啟就沿用預寫的） */
   private drafts = new Map<number, Record<string, unknown>>();
+  private rewriting = false;
   private lead = 0;
 
   /** 登記一則要當場寫的貼文；brief 是給 AI 的情境 */
@@ -907,6 +912,48 @@ export class CommunityService {
 
   private job(r: Resident): string {
     return `居民。${RESIDENT_JOBS[r.job].label}，興趣是${HOBBIES[r.hobby].label}`;
+  }
+
+  /**
+   * 改掉舊寫法的內容：真人貼文下的預寫留言照貼文重寫（寫不出來就下架），舊新聞改成報導口吻。
+   * 改完就不再符合條件，所以重啟幾次都只改一次；AI 沒回應時留到下一輪。回傳處理了幾則
+   */
+  async rewriteOld(ask: AskFn): Promise<number> {
+    if (this.rewriting) return 0;
+    const now = this.now();
+    const news = this.db.oldNews(MEDIA_ACCOUNT.key, now, OLD_BATCH);
+    const replies = this.db.repliesToPlayers(now).filter((r) => CANNED.some((re) => re.test(r.text))).slice(0, OLD_BATCH);
+    if (!news.length && !replies.length) return 0;
+    this.rewriting = true;
+    try {
+      const input = [
+        ...replies.map((r) => {
+          const e = this.entry(r.about_key ?? r.author_key);
+          const m = e && this.moment(e, r.visible_at);
+          return { id: r.id, 誰: r.author_name, 情況: "在商場官方帳號的貼文下留言", 官方貼文: r.parent, 幾點: m?.hour, 天氣: m?.wet ? "下雨" : "沒下雨" };
+        }),
+        ...news.map((r) => ({ id: r.id, 誰: "地方週刊的記者", 情況: "把「範例」改寫成一句到兩句的新聞稿。事實與名稱照抄，不加原因、數字或評價", 範例: r.text })),
+      ];
+      const out = (await ask("social_talk", [{ role: "system", content: COMPOSER }, { role: "user", content: JSON.stringify(input) }], 3000)) as { posts?: { id?: unknown; text?: unknown }[] } | null;
+      if (!Array.isArray(out?.posts)) return 0;
+      const written = new Map<number, string>();
+      for (const x of out.posts) {
+        const text = typeof x.text === "string" ? x.text.trim() : "";
+        if (text && !checkText(text, { min: 2, max: SOCIAL.maxLength, allowKana: true }) && !realNameHit(text)) written.set(Number(x.id), text);
+      }
+      for (const r of replies) {
+        const text = written.get(r.id);
+        if (text && !CANNED.some((re) => re.test(text))) this.db.setText(r.id, text);
+        else this.db.setStatus(r.id, "hidden");
+      }
+      for (const r of news) {
+        const text = written.get(r.id) ?? r.text;
+        this.db.setText(r.id, text.startsWith("【") ? text : `【${r.about_key ? "商圈" : "生活"}】${text}`);
+      }
+      return replies.length + news.length;
+    } finally {
+      this.rewriting = false;
+    }
   }
 
   async compose(ask: AskFn): Promise<number> {

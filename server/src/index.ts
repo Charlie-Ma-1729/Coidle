@@ -43,6 +43,7 @@ const talkTimer = setInterval(() => {
     .then(() => service.community.review(ask))
     .then(() => service.community.feuds(ask))
     .then(() => service.community.converse(ask))
+    .then(() => service.community.rewriteOld(ask))
     .catch((e) => console.error("[social]", e));
 }, 60_000);
 // 玩家自訂店名：離線批次請 AI 評分，結果寫回商場（好店名小幅加客流）；沒有金鑰、預算不夠就維持規則分

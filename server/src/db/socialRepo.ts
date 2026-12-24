@@ -180,6 +180,18 @@ export class SocialRepo {
     this.db.prepare("UPDATE social_posts SET status = ?, reviewed = ? WHERE id = ?").run(status, reviewed, id);
   }
 
+  /** 已經看得到、沒有【分類】的舊新聞（舊寫法） */
+  oldNews(authorKey: string, now: number, limit: number): PostRow[] {
+    return this.db.prepare("SELECT * FROM social_posts WHERE author_key = ? AND status = 'ok' AND visible_at <= ? AND text NOT LIKE '【%' ORDER BY id DESC LIMIT ?").all(authorKey, now, limit) as unknown as PostRow[];
+  }
+
+  /** 居民與商場帳號在真人貼文下的留言（新的在前） */
+  repliesToPlayers(now: number): (PostRow & { parent: string })[] {
+    return this.db
+      .prepare("SELECT c.*, p.text AS parent FROM social_posts c JOIN social_posts p ON p.id = c.reply_to WHERE p.user_id IS NOT NULL AND c.user_id IS NULL AND c.status = 'ok' AND c.visible_at <= ? ORDER BY c.id DESC LIMIT 2000")
+      .all(now) as unknown as (PostRow & { parent: string })[];
+  }
+
   unreviewed(limit = 60): PostRow[] {
     return this.db.prepare("SELECT * FROM social_posts WHERE reviewed = 0 ORDER BY id LIMIT ?").all(limit) as unknown as PostRow[];
   }

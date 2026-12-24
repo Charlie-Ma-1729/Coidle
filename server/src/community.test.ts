@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_VENTURE_DEFS, BUSINESS_TALK, HAPPENINGS, STORIES, TICKS_PER_DAY, SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite } from "@coidle/shared";
+import { ALL_VENTURE_DEFS, BUSINESS_TALK, HAPPENINGS, STORIES, TICKS_PER_DAY, SOCIAL, TEMPLATES, UNDERCURRENT, WORLD_EPOCH_MS, HOBBIES, RESIDENT_JOBS, blockAt, calendarDay, dayOfTick, fitsMoment, localsOf, residentByKey, tripOf, tripPhase, timeInfo, weatherAt, zoneOfSite, MEDIA_ACCOUNT } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
 
@@ -462,5 +462,26 @@ describe("町聲：重複的話", () => {
     const written = c.db.visible(Number.MAX_SAFE_INTEGER, 0, "author_kind = 'resident' AND reply_to IS NULL AND topic = 'daily'", [], 5000).map((p) => p.text);
     expect(written.length).toBeGreaterThan(10);
     expect(new Set(written).size).toBe(written.length);
+  });
+});
+
+describe("町聲：舊內容重寫", () => {
+  it("舊的預寫留言照貼文重寫或下架，舊新聞補上分類；做過就不再做", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const post = c.db.add({ ts: t.clock.t, author_key: "m:1", author_name: "町角商場", handle: "mall1", author_kind: "mall", kind: "talk", user_id: t.userId, text: "今天聽了一首歌", reviewed: 1 });
+    const reply = (text: string) => c.db.add({ ts: t.clock.t, author_key: "r:x:2", author_name: "路人", handle: "z", author_kind: "resident", kind: "reply", reply_to: post, text, reviewed: 1 });
+    const a = reply("辛苦了，記得喝水。");
+    const b = reply("官方帳號好有人味。");
+    const keep = reply("那首歌我也喜歡");
+    const news = c.db.add({ ts: t.clock.t, author_key: MEDIA_ACCOUNT.key, author_name: "週刊", handle: "w", author_kind: "media", kind: "news", text: "河堤的梅花開了。", reviewed: 1 });
+    expect(await c.rewriteOld(async () => null)).toBe(0); // AI 沒回應：原樣保留
+    expect(c.db.get(a)!.status).toBe("ok");
+    await c.rewriteOld(async () => ({ posts: [{ id: a, text: "是哪一首？我也想聽" }] }));
+    expect(c.db.get(a)!.text).toBe("是哪一首？我也想聽");
+    expect(c.db.get(b)!.status).toBe("hidden");
+    expect(c.db.get(keep)!.text).toBe("那首歌我也喜歡");
+    expect(c.db.get(news)!.text).toBe("【生活】河堤的梅花開了。");
+    expect(await c.rewriteOld(async () => ({ posts: [] }))).toBe(0);
   });
 });
