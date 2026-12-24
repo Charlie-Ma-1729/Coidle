@@ -71,6 +71,10 @@ function forecast(day: number, zone: SiteZoneId | undefined): string {
 
 /** 這個時刻的生活新聞：依序的候選，呼叫的人挑第一則最近沒登過的 */
 export function cityNews(day: number, hour: number, zone: SiteZoneId | undefined): CityItem[] {
+  return candidates(day, hour, zone).map((x) => (x.text.startsWith("【") ? x : { ...x, text: `【${x.story ? "生活" : "街角"}】${x.text}` }));
+}
+
+function candidates(day: number, hour: number, zone: SiteZoneId | undefined): CityItem[] {
   const c = ymdOfDay(day);
   const holiday = holidayOf(c)?.name ?? null;
   const off = !!holiday || c.dow === 0 || c.dow === 6;

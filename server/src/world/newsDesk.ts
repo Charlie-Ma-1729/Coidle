@@ -37,7 +37,7 @@ const STAR_NEWS = 4.5;
 
 export function collectNews(prev: NewsState | null, x: NewsInput): { items: NewsItem[]; next: NewsState } {
   const items: NewsItem[] = [];
-  const add = (id: string, about: string | null, text: string) => items.push({ id, about, text, at: x.now });
+  const add = (id: string, about: string | null, text: string) => items.push({ id, about, text: text.startsWith("【") ? text : `【商圈】${text}`, at: x.now });
   const seen = Object.fromEntries(Object.entries(prev?.seen ?? {}).filter(([, t]) => x.now - t < 3 * DAY));
   const once = (id: string): boolean => {
     if (seen[id]) return false;
