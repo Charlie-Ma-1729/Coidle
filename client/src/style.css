@@ -398,4 +398,10 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display: none; }
 
 .sx-nested { padding-left: 34px; }
+.sx-chain { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.sx-chain .sx-post { border-bottom: 0; }
+.sx-reply { margin-left: 19px; padding-left: 14px; border-left: 2px solid var(--line); }
+.sx-reply .sx-post { grid-template-columns: 30px minmax(0, 1fr); padding: 8px 2px; }
+.sx-reply .sx-ava { width: 30px; height: 30px; font-size: 0.85rem; }
+.sx-to { margin: 6px 0 -4px; font-size: 0.76rem; color: var(--dim); }
 .sx-more { display: block; width: 100%; padding: 10px; background: none; border: 0; border-bottom: 1px solid var(--line, #2a3152); color: var(--cyan, #5fd4ff); font: inherit; font-size: 13px; cursor: pointer; text-align: center; }

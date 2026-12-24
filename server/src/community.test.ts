@@ -336,3 +336,129 @@ describe("町聲：AI 當場寫", () => {
     expect(await c.compose(async () => ({ posts: [{ id: seen[0]!.id, text: "又改一次" }] }))).toBe(0);
   });
 });
+
+describe("町聲：吵架與新聞", () => {
+  async function rival(t: Awaited<ReturnType<typeof setup>>, name: string) {
+    const res = await t.a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "bobby", password: "password123" } });
+    const userId = (await t.a.app.inject({ method: "GET", url: "/api/me", headers: { cookie: `coidle_sid=${res.cookies[0]!.value}` } })).json().user.id as number;
+    const mallId = t.a.service.createMall(userId, name).mallId;
+    calm(t.a.service, mallId);
+    return { userId, mallId };
+  }
+
+  it("兩家官方帳號互嗆：居民圍觀、週刊報導、新聞分頁看得到，同一則只處理一次", async () => {
+    const t = await setup();
+    const b = await rival(t, "河岸商場");
+    const c = t.a.service.community;
+    const id = c.post(b, { text: "町角商場根本是陰謀", type: "talk" });
+    await c.review(async () => ({ bad: [] }));
+    t.clock.t += 3_600_000;
+    expect(await c.feuds(null)).toBe(1);
+    expect(await c.feuds(null)).toBe(0);
+    t.clock.t += 3_600_000;
+    expect(c.thread(t.v, id).replies.some((p) => p.author.kind === "resident")).toBe(true);
+    const news = c.feed(t.v, "news");
+    expect(news).toHaveLength(1);
+    expect(news[0]).toMatchObject({ kind: "news", quote: { id }, about: { name: "町角商場" } });
+  });
+
+  it("AI 說不是吵架就不理；說是就用它寫的報導", async () => {
+    const t = await setup();
+    const b = await rival(t, "河岸商場");
+    const c = t.a.service.community;
+    const hello = c.post(b, { text: "町角商場早安", type: "talk" });
+    await c.review(async () => ({ bad: [] }));
+    t.clock.t += 1000;
+    expect(await c.feuds(async () => ({ posts: [{ id: hello, feud: false }] }))).toBe(0);
+    const jab = c.post(t.v, { text: "各位好，這裡才是正牌的", replyTo: hello });
+    await c.review(async () => ({ bad: [] }));
+    t.clock.t += 1000;
+    expect(await c.feuds(async () => ({ posts: [{ id: jab, feud: true, news: "町角商場回嗆河岸商場，自稱正牌。", comments: ["看戲看戲"] }] }))).toBe(1);
+    t.clock.t += 3_600_000;
+    expect(c.feed(t.v, "news")[0]!.text).toBe("町角商場回嗆河岸商場，自稱正牌。");
+  });
+
+  it("遊玩新聞：第一次只記狀態，之後開店、升級才報，一次一則", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const tick = () => {
+      t.clock.t += 30 * 60_000;
+      c.tick();
+    };
+    const host = (c as unknown as { host: { entries: () => { key: string; level: number }[] } }).host;
+    const base = host.entries.bind(host);
+    let up = 0;
+    host.entries = () => base().map((e) => ({ ...e, level: e.level + up }));
+    tick();
+    const mine = () => c.db.visible(Number.MAX_SAFE_INTEGER, 0, "author_kind = 'media' AND about_key = ?", [`m:${t.mallId}`], 50).map((p) => p.text);
+    expect(mine()).toEqual([]);
+    up = 1;
+    await rival(t, "河岸商場");
+    for (let i = 0; i < 40; i++) tick();
+    expect(mine().some((x) => x.includes("擴建完成"))).toBe(true);
+  });
+});
+
+describe("町聲：空戰與串文", () => {
+  it("沒引用沒點名的互嗆也會被抓到；時間軸直接帶回覆", async () => {
+    const t = await setup();
+    const res = await t.a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "carol", password: "password123" } });
+    const userId = (await t.a.app.inject({ method: "GET", url: "/api/me", headers: { cookie: `coidle_sid=${res.cookies[0]!.value}` } })).json().user.id as number;
+    const b = { userId, mallId: t.a.service.createMall(userId, "河岸商場").mallId };
+    const c = t.a.service.community;
+    c.post(t.v, { text: "有些店只會抄襲別人", type: "talk" });
+    await c.review(async () => ({ bad: [] }));
+    t.clock.t += 60_000;
+    const back = c.post(b, { text: "某些人自己黑心還敢講", type: "talk" });
+    await c.review(async () => ({ bad: [] }));
+    t.clock.t += 60_000;
+    expect(await c.feuds(null)).toBe(1);
+    t.clock.t += 3_600_000;
+    expect(c.feed(t.v, "news")[0]!.text).toContain("隔空交火");
+    const root = c.feed(t.v, "hot").find((p) => p.id === back)!;
+    expect(root.thread!.length).toBeGreaterThan(0);
+    expect(root.thread!.length).toBe(root.replies);
+  });
+});
+
+describe("町聲：生活新聞", () => {
+  it("剛上線先補前一週，之後照遊戲時刻出刊，不重複補", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const news = () => c.db.visible(t.clock.t + 3_600_000, 0, "author_kind = 'media'", [], 2000);
+    t.clock.t += 8 * 86_400_000;
+    c.tick();
+    const first = news();
+    expect(first.length).toBeGreaterThan(150);
+    const oldest = Math.min(...first.map((p) => p.visible_at));
+    expect(oldest).toBeGreaterThan(t.clock.t - 7 * 86_400_000);
+    expect(oldest).toBeLessThan(t.clock.t - 6 * 86_400_000);
+    expect(first.some((p) => p.text.startsWith("【氣象】"))).toBe(true);
+    c.tick();
+    expect(news().length).toBe(first.length);
+    for (let i = 0; i < 24; i++) {
+      t.clock.t += 10 * 60_000; // 4 小時＝一個遊戲日
+      c.tick();
+    }
+    expect(news().length - first.length).toBeGreaterThanOrEqual(8);
+    expect(news().length - first.length).toBeLessThanOrEqual(14);
+    expect(c.feed(t.v, "news").length).toBeGreaterThan(100);
+  });
+});
+
+describe("町聲：重複的話", () => {
+  it("不同帳號的同一句只留一則；範本批次也不再寫出重複句", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    for (const k of ["r:x:1", "r:x:2"]) c.db.add({ ts: t.clock.t, author_key: k, author_name: k, handle: k, author_kind: "resident", kind: "chatter", about_key: null, text: "一模一樣的話", reviewed: 1 });
+    c.db.add({ ts: t.clock.t, author_key: "r:x:3", author_name: "c", handle: "c", author_kind: "resident", kind: "chatter", about_key: null, text: "拿錯傘的人找上門，我們交換回來，還順便聊成了鄰居。", reviewed: 1 });
+    expect(c.feed(t.v, "hot").map((p) => p.text)).toEqual(["一模一樣的話"]);
+    for (let i = 0; i < 30; i++) {
+      c.templateBatch();
+      t.clock.t += SOCIAL.batchMs;
+    }
+    const written = c.db.visible(Number.MAX_SAFE_INTEGER, 0, "author_kind = 'resident' AND reply_to IS NULL AND topic = 'daily'", [], 5000).map((p) => p.text);
+    expect(written.length).toBeGreaterThan(10);
+    expect(new Set(written).size).toBe(written.length);
+  });
+});

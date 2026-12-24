@@ -316,37 +316,37 @@ function List({ posts, act, empty }: { posts: SocialPostView[] | undefined; act:
   if (posts.length === 0) return <Empty>{empty}</Empty>;
   return (
     <div class="sx-feed">
-      {groupQuotes(posts).map((g) => (
-        <Burst key={g[0]!.id} posts={g} act={act} />
+      {posts.map((p) => (
+        <ThreadCard key={p.id} p={p} act={act} />
       ))}
     </div>
   );
 }
 
-/** 同一個帳號接連的引用收成一組，版面才不會被同一個人洗掉 */
-export function groupQuotes(posts: SocialPostView[]): SocialPostView[][] {
-  const out: SocialPostView[][] = [];
-  for (const p of posts) {
-    const last = out[out.length - 1];
-    if (last && p.quote && last[0]!.quote && last[0]!.author.key === p.author.key) last.push(p);
-    else out.push([p]);
-  }
-  return out;
-}
+/** 一串顯示的回覆上限，超過的按一下展開 */
+const THREAD_SHOWN = 12;
 
-function Burst({ posts, act }: { posts: SocialPostView[]; act: Actions }) {
+/** 串文：貼文和底下的回覆接在一起看 */
+function ThreadCard({ p, act }: { p: SocialPostView; act: Actions }) {
   const [all, setAll] = useState(false);
+  const thread = p.thread ?? [];
+  if (thread.length === 0) return <Post p={p} act={act} />;
+  const names = new Map([p, ...thread].map((x) => [x.id, x.author.name]));
   return (
-    <>
-      {(all ? posts : posts.slice(0, 1)).map((p) => (
-        <Post key={p.id} p={p} act={act} />
+    <div class="sx-chain">
+      <Post p={p} act={act} inThread />
+      {(all ? thread : thread.slice(0, THREAD_SHOWN)).map((r) => (
+        <div key={r.id} class="sx-reply">
+          {r.replyTo !== p.id && <p class="sx-to">回覆 {names.get(r.replyTo!) ?? "上一則"}</p>}
+          <Post p={r} act={act} inThread />
+        </div>
       ))}
-      {!all && posts.length > 1 && (
+      {!all && thread.length > THREAD_SHOWN && (
         <button type="button" class="sx-more" onClick={() => setAll(true)}>
-          {posts[0]!.author.name}還有 {posts.length - 1} 則引用
+          還有 {thread.length - THREAD_SHOWN} 則回覆
         </button>
       )}
-    </>
+    </div>
   );
 }
 
@@ -354,6 +354,7 @@ const FEEDS = [
   { id: "hot", label: "推薦" },
   { id: "following", label: "追蹤中" },
   { id: "local", label: "本地" },
+  { id: "news", label: "新聞" },
 ] as const;
 
 export function Timeline() {
@@ -374,7 +375,7 @@ export function Timeline() {
               ⟳
             </button>
           </nav>
-          {me && (
+          {me && feed !== "news" && (
             <NewPost
               data={me}
               done={() => {
@@ -383,7 +384,7 @@ export function Timeline() {
               }}
             />
           )}
-          <List posts={data?.posts} act={act(reload)} empty={feed === "following" ? "追蹤一些帳號，他們的貼文會出現在這裡。" : "還沒有人講話。居民每隔幾小時會冒出來。"} />
+          <List posts={data?.posts} act={act(reload)} empty={feed === "news" ? "週刊町角還沒有新報導。" : feed === "following" ? "追蹤一些帳號，他們的貼文會出現在這裡。" : "還沒有人講話。居民每隔幾小時會冒出來。"} />
         </div>
       )}
     </Stack>

@@ -53,6 +53,8 @@ export interface SocialPostView {
   likes: number;
   reposts: number;
   replies: number;
+  /** 串文：時間軸上直接接在貼文下面的回覆 */
+  thread?: SocialPostView[];
   liked?: boolean;
   reposted?: boolean;
   mine?: boolean;

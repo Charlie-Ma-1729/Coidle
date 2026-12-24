@@ -41,6 +41,7 @@ const talkTimer = setInterval(() => {
   void service.community
     .compose(ask)
     .then(() => service.community.review(ask))
+    .then(() => service.community.feuds(ask))
     .then(() => service.community.converse(ask))
     .catch((e) => console.error("[social]", e));
 }, 60_000);
