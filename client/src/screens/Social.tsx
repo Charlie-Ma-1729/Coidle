@@ -290,7 +290,7 @@ function Profile({ k, act }: { k: string; act: Actions }) {
       <header class="sx-profile">
         <Banner k={k} />
         <div class="sx-profile-row">
-          <Avatar k={k} name={data.name} kind={/^[mgv]:/.test(k) ? "mall" : k.startsWith("w:") ? "media" : k.startsWith("t:") ? "anon" : "resident"} big />
+          <Avatar k={k} name={data.name} kind={/^[mgv]:/.test(k) ? "mall" : k.startsWith("w:") ? "media" : k.startsWith("t:") && !k.startsWith("t:s") ? "anon" : "resident"} big />
           <button type="button" class={data.following ? "sx-follow on" : "sx-follow"} onClick={() => void follow()}>
             {data.following ? "取消追蹤" : "追蹤"}
           </button>

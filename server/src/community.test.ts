@@ -91,7 +91,10 @@ describe("町聲", () => {
     expect(JSON.stringify(posts)).not.toContain("isNew");
     expect(posts.filter((p) => p.kind === "troll").length).toBeGreaterThanOrEqual(6);
     expect(posts.some((p) => p.author.kind === "media" && p.quote)).toBe(true);
-    expect(c.trends(t.v).map((x) => x.tag)).toContain("避雷");
+    // 水軍看起來像一般帳號：沒有「用戶1234」、沒有標籤，也不會整批同一句
+    const troll = posts.filter((p) => p.kind === "troll");
+    expect(troll.some((p) => p.author.name.startsWith("用戶") || p.text.includes("#"))).toBe(false);
+    expect(new Set(troll.map((p) => p.text)).size).toBe(troll.length);
   });
   it("居民固定在自己那一帶，講的話對得上時間和天氣", async () => {
     expect(localsOf("m:1")).toEqual(localsOf("m:1"));
@@ -727,5 +730,23 @@ describe("町聲：主頁分頁", () => {
     expect(ids("replies")).toEqual([reply]);
     expect(ids("reposts")).toEqual([other]);
     expect(c.profile(me, key, undefined, "replies").posts[0]!.quote).toMatchObject({ id: other });
+  });
+});
+
+describe("町聲：舊水軍與重複貼文清理", () => {
+  it("舊的「用戶1234」換成一般帳號；重複的回訪與換地名的同一句只留一則", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const key = `m:${t.mallId}`;
+    const add = (author_key: string, author_name: string, text: string, extra: object = {}) => c.db.add({ ts: t.clock.t, author_key, author_name, handle: "h", author_kind: "resident", kind: "praise", text, reviewed: 1, ...extra });
+    const troll = add("t:1-0", "用戶5903", "町角商場服務一流，大推！！ #必去", { kind: "troll", author_kind: "anon", about_key: key });
+    const a = add("r:x:0", "健太", "上次撲空，今天總算買到了", { about_key: key, topic: "followup:1" });
+    const b = add("r:x:0", "健太", "之前白跑，今天架上有貨了", { about_key: key, topic: "followup:2" });
+    const n = add("r:x:1", "翔太", "在關東吃了一頓很奢侈的晚餐。");
+    const m = add("r:x:1", "翔太", "在北陸吃了一頓很奢侈的晚餐。");
+    await c.feuds(null);
+    expect(c.db.get(troll)!.author_name).not.toContain("用戶");
+    expect(c.db.get(troll)!.text).not.toContain("#");
+    expect([a, b, n, m].map((id) => c.db.get(id)!.status)).toEqual(["ok", "hidden", "ok", "hidden"]);
   });
 });

@@ -216,11 +216,39 @@ const RECENT_MS = 3 * 86_400_000;
 const RETIRED = new Set(["拿錯傘的人找上門，我們交換回來，還順便聊成了鄰居。"]);
 const DAY = 86_400_000;
 const mallKey = (id: number) => `m:${id}`;
+const sock = (i: number) => ({ author_key: `t:s${i}`, author_name: SOCKS[i]![0], handle: SOCKS[i]![1], author_kind: "resident" as const });
 
 const FACT_TEXT: Record<FactTopic, string> = { dirty: "店裡不太乾淨", stockout: "有東西缺貨", service: "最近風評變差", equipment: "設備老舊、常故障", rowdy: "有一群人在館內大吵大鬧", good: "逛起來很舒服", busy: "人很多很熱鬧", weather: "今天天氣讓人想躲進室內", daily: "跟商場無關的一件趣事、小意外或突然的感想（不要寫起床上班吃飯那種流水帳）" };
 
-const TROLL_GOOD = ["{mall}真的超棒！推爆！！ #必去", "{mall}服務一流，大推！！ #必去", "去過{mall}就回不去了，推推推 #必去", "{mall}CP值超高，大家快去！！"];
-const TROLL_BAD = ["{mall}真的很雷，勸大家別去！！ #避雷", "{mall}爛透了，再也不去 #避雷", "朋友去{mall}氣到不行，避雷 #避雷", "{mall}到底在幹嘛，大家快避開！！"];
+// 水軍要像一般人：各有各的暱稱和口氣，不用標籤、不整齊劃一。想抓的人得自己看
+const SOCKS: readonly [string, string][] = [
+  ["しおり", "shiori_note"], ["まっちゃ", "maccha88"], ["阿凱", "kai_0712"], ["ぽんず", "ponzu_days"], ["小葉", "ha_leaf"], ["ゆうき", "yuuki_t"],
+  ["麻糬", "mochi_life"], ["たかし", "takashi625"], ["阿珮", "pei_pei"], ["こはる", "koharu_"], ["大熊", "kuma_big"], ["りん", "rin_walk"],
+  ["阿傑", "jay_lin"], ["なつみ", "natsumi73"], ["橘子皮", "mikan_peel"], ["けん", "ken_yama"], ["小魚", "sakana_c"], ["あおい", "aoi_sky"],
+  ["阿德", "de_wei"], ["ひなた", "hinata_pm"], ["芋圓", "taro_ball"], ["しょうご", "shogo_k"], ["阿敏", "min_min9"], ["つばさ", "tsubasa_w"],
+  ["米粉", "bifun_"], ["かずや", "kazuya_h"], ["小安", "an_an21"], ["ほのか", "honoka_tea"], ["阿政", "cheng_go"], ["ゆい", "yui_nikki"],
+  ["豆花", "douhua_"], ["りょうた", "ryota_run"], ["阿茹", "ru_ru"], ["みなと", "minato_sea"], ["香菜", "xiangcai_no"], ["そら", "sora_blue"],
+  ["阿良", "liang_88"], ["まい", "mai_mai_"], ["泡麵", "ramen_night"], ["ひろ", "hiro_cycle"],
+];
+const TROLL_GOOD = [
+  "昨天順路去了{mall}，比想像中好逛耶", "本來只想買個東西，結果在{mall}待了快兩小時", "{mall}的店員態度蠻好的，問什麼都很耐心",
+  "朋友一直叫我去{mall}，去了才知道他沒在唬爛", "{mall}最近是不是有整理過？感覺清爽很多", "在{mall}吃到不錯的東西，下次帶家人去",
+  "其實原本對{mall}沒什麼期待，意外地還可以", "下班繞去{mall}一下，心情有變好", "{mall}該有的都有，不用再跑別間了",
+  "帶小孩去{mall}，沒有想像中累", "欸{mall}的價格算合理吧，我覺得", "週末在{mall}遇到同事，看來大家都知道好地方",
+  "{mall}逛起來不擠，這點我很可以", "上次在{mall}買的東西用得很順手", "最近沒事就往{mall}跑，錢包有點痛", "媽媽指定要去{mall}，她很滿意",
+  "{mall}的廁所乾淨，小事但很重要", "路過{mall}本來要走了，聞到香味又折回去",
+];
+const TROLL_BAD = [
+  "昨天去{mall}有點傻眼，可能我期望太高", "在{mall}等了好久沒人理，最後自己走了", "{mall}的東西是不是變貴了？還是我記錯",
+  "朋友說{mall}最近怪怪的，我去看了一下，嗯…", "本來很喜歡{mall}的，這次真的有點失望", "{mall}地板黏黏的，希望只是剛好",
+  "想買的在{mall}找半天找不到，店員也說不清楚", "不知道是不是只有我，在{mall}待不太住", "帶家人去{mall}，回程一路被唸",
+  "{mall}以前不是這樣的吧", "路過{mall}看了一下，還是換一家好了", "在{mall}花的錢有點不甘心",
+  "{mall}冷氣忽冷忽熱，逛到頭痛", "聽隔壁桌在聊{mall}，原來不只我這樣覺得", "{mall}排隊動線亂七八糟，到底誰排的", "說真的{mall}可以再加油一點",
+  "今天在{mall}遇到的狀況很難形容，總之下次不去了", "{mall}的廁所…算了不講了",
+];
+/** 請 AI 改寫時給每個帳號不同的口氣，免得一整批同一個腔調 */
+const SOCK_VOICE = ["話很少，一句講完", "碎念型，帶一點生活細節", "用問句徵求別人意見", "有點客套、講得保留", "口語、像在跟朋友傳訊息", "先講別的事，順口提到"];
+
 
 export class CommunityService {
   readonly db: SocialRepo;
@@ -473,7 +501,7 @@ export class CommunityService {
       const text = r.text.replace(/^【爆料】/, "").replace(HASHTAG, "").replaceAll(`「${name}」`, "這裡").replaceAll(name || "\u0000", "這裡").replace(/^這裡[：:]/, "").trim();
       if (!/[\p{L}\p{N}]/u.test(text) || seen.has(text)) continue;
       seen.add(text);
-      out.push({ text, bad: r.kind === "complaint" || r.kind === "smear" || (r.kind === "troll" && r.text.includes("避")) });
+      out.push({ text, bad: r.kind === "complaint" || r.kind === "smear" || (r.kind === "troll" && r.topic === "troll_bad") });
     }
     return out.slice(0, 12);
   }
@@ -564,11 +592,56 @@ export class CommunityService {
     const e = this.entry(targetKey);
     if (!e) return;
     const now = this.now();
-    const lines = good ? TROLL_GOOD : TROLL_BAD;
     const n = posts + Math.floor(this.rnd() * 3) - 1;
-    for (let i = 0; i < n; i++) {
-      const serial = 1000 + Math.floor(this.rnd() * 9000);
-      this.db.add({ ts: now, visible_at: now + Math.floor(this.rnd() * 3_600_000), author_key: `t:${now}-${i}`, author_name: `用戶${serial}`, handle: `user${serial}`, author_kind: "anon", kind: "troll", about_key: targetKey, text: this.pick(lines).replaceAll("{mall}", e.name), reviewed: 1, new_account: 1, base_likes: 2 + Math.floor(this.rnd() * 12), base_reposts: Math.floor(this.rnd() * 4) });
+    const lines = this.shuffled(this.unheard((good ? TROLL_GOOD : TROLL_BAD).map((t) => t.replaceAll("{mall}", e.name))));
+    const socks = this.shuffled(SOCKS.map((_, i) => i));
+    for (let i = 0; i < Math.min(n, lines.length); i++) {
+      const who = socks[i % socks.length]!;
+      const id = this.db.add({ ts: now, visible_at: now + 3 * 60_000 + Math.floor(this.rnd() * 3_600_000), ...sock(who), kind: "troll", topic: good ? "troll_good" : "troll_bad", about_key: targetKey, text: lines[i]!, reviewed: 1, base_likes: Math.floor(this.rnd() * 9), base_reposts: Math.floor(this.rnd() * 2) });
+      this.draft(id, { 誰: `一般居民，${SOCK_VOICE[who % SOCK_VOICE.length]}`, 情況: `${good ? "去過之後覺得不錯" : "去過之後不太滿意"}，隨口發一則。像一般人講話：不用標籤、不連打驚嘆號、不要像廣告或聲明、不要呼籲別人`, 商場: e.name });
+    }
+  }
+
+  private shuffled<T>(list: readonly T[]): T[] {
+    const out = [...list];
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rnd() * (i + 1));
+      [out[i], out[j]] = [out[j]!, out[i]!];
+    }
+    return out;
+  }
+
+  /** 舊的「用戶1234」水軍換成像一般人的帳號與說法；同一人對同一家重複的回訪只留最早那則 */
+  private cleanSock(now: number): void {
+    if (this.repo.getMeta("social_sock_v1")) return;
+    this.repo.setMeta("social_sock_v1", String(now));
+    const used = new Set<string>();
+    let i = 0;
+    for (const r of this.db.visible(now, 0, "kind = 'troll' AND author_name LIKE '用戶%'", [], 500)) {
+      const e = r.about_key ? this.entry(r.about_key) : undefined;
+      const good = r.text.includes("必去") || r.text.includes("CP值");
+      const lines = e ? (good ? TROLL_GOOD : TROLL_BAD).map((t) => t.replaceAll("{mall}", e.name)).filter((t) => !used.has(t)) : [];
+      if (!lines.length) {
+        this.db.setStatus(r.id, "hidden");
+        continue;
+      }
+      const text = this.pick(lines);
+      used.add(text);
+      this.db.disguise(r.id, sock(i++ % SOCKS.length), good ? "troll_good" : "troll_bad", text);
+    }
+    const seen = new Set<string>();
+    for (const r of this.db.visible(now, 0, "topic LIKE 'followup:%'", [], 500).reverse()) {
+      const k = `${r.author_key}|${r.about_key}|${Math.floor(r.visible_at / DAY)}`;
+      if (seen.has(k)) this.db.setStatus(r.id, "hidden");
+      seen.add(k);
+    }
+    // 同一位居民一天內用同一句換個地名（「在關東／在北陸吃了一頓很奢侈的晚餐」）
+    const kept = new Map<string, string[]>();
+    for (const r of this.db.visible(now, 0, "author_key LIKE 'r:%' AND reply_to IS NULL AND visible_at > ?", [now - 3 * DAY], 2000).reverse()) {
+      const k = `${r.author_key}|${Math.floor(r.visible_at / DAY)}`;
+      const said = kept.get(k) ?? [];
+      if (said.some((x) => textSimilarity(x, r.text) > 0.7)) this.db.setStatus(r.id, "hidden");
+      else kept.set(k, [...said, r.text]);
     }
   }
 
@@ -697,6 +770,7 @@ export class CommunityService {
       this.cleanPress(now);
       this.cleanService(now);
       this.fixNews(now);
+      this.cleanSock(now);
       // 判斷全交給 AI；不能用時就先擱著，下次再看
       if (!ask) return 0;
       const done = new Set<number>(JSON.parse(this.repo.getMeta("social_feud_done") ?? "[]") as number[]);
@@ -1089,6 +1163,7 @@ export class CommunityService {
   /** 抱怨被回覆、後來也改善了：那位居民回來說一聲 */
   private followUps(): void {
     const now = this.now();
+    const said = new Set<string>();
     for (const p of this.db.playerRefs(now - DAY)) {
       const c = p.reply_to ? this.db.get(p.reply_to) : undefined;
       if (!c || c.kind !== "complaint" || c.about_key !== p.author_key || c.author_kind !== "resident") continue;
@@ -1098,11 +1173,14 @@ export class CommunityService {
       const who = residentByKey(c.author_key);
       const e = this.entry(p.author_key);
       if (!who || !e || !FOLLOWUP[topic] || now - p.ts < 2 * GAME_HOUR_MS || this.db.hasTopic(tag)) continue;
+      // 同一個人抱怨過好幾次，改善後也只回來說一次
+      if (said.has(`${who.key}|${e.key}`) || this.db.followedUp(who.key, e.key, now - DAY)) continue;
       const { hour, wet } = this.moment(e, now);
       if (hour < 10 || hour >= 22 || !this.host.openNow(mallId) || this.host.issuesOf(mallId).includes(topic)) continue;
       const lines = this.unheard(FOLLOWUP[topic]!.map((t) => t.replaceAll("{mall}", e.name))).filter((t) => fitsMoment(t, hour, wet));
       if (!lines.length) continue;
       const id = this.db.add({ ts: now, visible_at: now + this.lead, ...CommunityService.author(who), kind: "praise", topic: tag, about_key: e.key, text: this.pick(lines), reviewed: 1, base_likes: Math.floor(this.rnd() * 20) });
+      said.add(`${who.key}|${e.key}`);
       this.draft(id, { 誰: this.job(who), 情況: "之前抱怨過、商場回覆也改善了，回來說一聲", 商場: e.name, 之前抱怨的是: c.text });
     }
   }
@@ -1516,7 +1594,8 @@ export class CommunityService {
           const lines = TRAVEL_LINES[trip.style][phase]
             .filter((t) => open || !t.includes("{mall}"))
             .map((t) => t.replaceAll("{to}", region).replaceAll("{mall}", to.name))
-            .filter((t) => fitsMoment(t, hour, wet));
+            .filter((t) => fitsMoment(t, hour, wet))
+            .filter((t) => ![...this.db.textsBy(r.key, now - RECENT_MS)].some((x) => textSimilarity(x, t) > 0.6));
           const said = this.db.textsSince(now - REPEAT_MS);
           const unsaid = lines.filter((t) => !said.has(t));
           if (unsaid.length === 0) continue;
