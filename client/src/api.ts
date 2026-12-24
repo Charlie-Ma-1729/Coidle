@@ -210,7 +210,7 @@ export const api = {
   socialThread: (id: number, post: number) => request<{ post: SocialPostView; replies: SocialPostView[] }>("GET", `/api/malls/${id}/social/posts/${post}`),
   socialNotices: (id: number) => request<{ posts: SocialPostView[]; traceBusy?: string }>("GET", `/api/malls/${id}/social/notices`),
   socialAccount: (id: number, as?: string) => request<SocialAccount>("GET", `/api/malls/${id}/social/account${as ? `?as=${encodeURIComponent(as)}` : ""}`),
-  socialProfile: (id: number, key: string, before?: { ts: number; id: number }) => request<SocialProfile>("GET", `/api/malls/${id}/social/profile?key=${encodeURIComponent(key)}${before ? `&ts=${before.ts}&id=${before.id}` : ""}`),
+  socialProfile: (id: number, key: string, before?: { ts: number; id: number }, tab: string = "posts") => request<SocialProfile>("GET", `/api/malls/${id}/social/profile?key=${encodeURIComponent(key)}&tab=${tab}${before ? `&ts=${before.ts}&id=${before.id}` : ""}`),
   socialBubbles: (id: number) => request<{ bubbles: { text: string; bad: boolean }[] }>("GET", `/api/malls/${id}/social/bubbles`),
   socialPost: (id: number, input: { text: string; type?: string; replyTo?: number; quoteOf?: number; as?: string }) => request<{ id: number }>("POST", `/api/malls/${id}/social/posts`, input),
   socialReact: (id: number, post: number, kind: "like" | "repost", on: boolean) => request<{ ok: boolean }>("POST", `/api/malls/${id}/social/posts/${post}/react`, { kind, on }),

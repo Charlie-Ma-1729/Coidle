@@ -707,3 +707,23 @@ describe("町聲：吵架新聞看進展", () => {
     expect(count()).toBe(2);
   });
 });
+
+describe("町聲：主頁分頁", () => {
+  it("貼文、回覆、轉發各自分開", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const me = { userId: t.userId, mallId: t.mallId };
+    const key = `m:${t.mallId}`;
+    const mine = c.post(me, { text: "今天開門了", type: "talk" });
+    await c.review(async () => ({ bad: [] }));
+    t.clock.t += 3_600_000;
+    const other = c.db.add({ ts: t.clock.t, author_key: "r:x", author_name: "路人", handle: "x", author_kind: "resident", kind: "praise", text: "天氣真好", reviewed: 1 });
+    const reply = c.post(me, { text: "歡迎來逛", replyTo: other });
+    c.db.react(other, t.userId, "repost", true);
+    const ids = (tab: "posts" | "replies" | "reposts") => c.profile(me, key, undefined, tab).posts.map((p) => p.id);
+    expect(ids("posts")).toEqual([mine]);
+    expect(ids("replies")).toEqual([reply]);
+    expect(ids("reposts")).toEqual([other]);
+    expect(c.profile(me, key, undefined, "replies").posts[0]!.quote).toMatchObject({ id: other });
+  });
+});

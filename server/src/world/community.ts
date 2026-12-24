@@ -209,6 +209,8 @@ const REPEAT_MS = SOCIAL.keepDays * 86_400_000;
 /** 寫得不合理、已換掉的舊句子：貼出去的也不再顯示 */
 /** 預寫句子（新聞、留言、接話）這段時間內不再用第二次 */
 const PROFILE_PAGE = 50;
+export type ProfileTab = "posts" | "replies" | "reposts";
+
 /** 預寫句子用 */
 const RECENT_MS = 3 * 86_400_000;
 const RETIRED = new Set(["拿錯傘的人找上門，我們交換回來，還順便聊成了鄰居。"]);
@@ -388,15 +390,30 @@ export class CommunityService {
   }
 
   /** before＝上一頁最舊那則的時間與編號：往下滑時接著讀 */
-  profile(v: Viewer, key: string, before?: { ts: number; id: number }) {
+  profile(v: Viewer, key: string, before?: { ts: number; id: number }, tab: ProfileTab = "posts") {
+    // 貼文＝自己發的（週刊的引用報導也算）；回覆＝回別人的；轉發＝引用別人的，加上成員按過轉發的
+    const mallId = /^m:\d+$/.test(key) ? Number(key.slice(2)) : 0;
+    const [where, args]: [string, (string | number)[]] =
+      tab === "replies"
+        ? ["author_key = ? AND reply_to IS NOT NULL", [key]]
+        : tab === "reposts"
+          ? ["(author_key = ? AND reply_to IS NULL AND quote_of IS NOT NULL AND author_kind != 'media') OR id IN (SELECT r.post_id FROM social_reactions r JOIN memberships m ON m.user_id = r.user_id WHERE r.kind = 'repost' AND m.mall_id = ?)", [key, mallId]]
+          : ["author_key = ? AND reply_to IS NULL AND (quote_of IS NULL OR author_kind = 'media')", [key]];
     const rows = before
-      ? this.db.visible(this.now(), v.userId, "author_key = ? AND (visible_at < ? OR (visible_at = ? AND id < ?))", [key, before.ts, before.ts, before.id], PROFILE_PAGE)
-      : this.db.visible(this.now(), v.userId, "author_key = ?", [key], PROFILE_PAGE);
-    const posts = this.threaded(rows, v);
+      ? this.db.visible(this.now(), v.userId, `(${where}) AND (visible_at < ? OR (visible_at = ? AND id < ?))`, [...args, before.ts, before.ts, before.id], PROFILE_PAGE)
+      : this.db.visible(this.now(), v.userId, where, args, PROFILE_PAGE);
+    let posts = this.threaded(rows, v);
+    // 回覆要看得出在回誰：把原貼文附在下面，點得進去
+    if (tab === "replies")
+      posts = posts.map((p) => {
+        const up = p.replyTo ? this.db.get(p.replyTo) : undefined;
+        return up && up.status === "ok" ? { ...p, quote: { id: up.id, name: up.author_name, text: up.text } } : p;
+      });
     const last = rows[rows.length - 1];
     const next = rows.length === PROFILE_PAGE && last ? { ts: last.visible_at, id: last.id } : undefined;
     const e = this.entry(key);
-    const first = posts[0]?.author ?? (before ? { name: "", handle: "" } : undefined);
+    const own = this.db.visible(this.now(), v.userId, "author_key = ?", [key], 1)[0];
+    const first = own ? { name: own.author_name, handle: own.handle } : before ? { name: "", handle: "" } : undefined;
     const name = e?.name ?? (key === MEDIA_ACCOUNT.key ? MEDIA_ACCOUNT.name : first?.name);
     if (name === undefined) throw new ServiceError(404, "找不到這個帳號");
     return { key, name, handle: first?.handle ?? key.replace(/^\w:/, "mall"), following: this.db.follows(v.userId).includes(key), posts, ...(next ? { next } : {}) };

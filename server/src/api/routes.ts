@@ -826,10 +826,11 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   });
   app.get("/api/malls/:id/social/account", async (req) => service.community.account(viewer(req, mallIdOf(req.params), false), String((req.query as { as?: string }).as ?? "").slice(0, 60)));
   app.get("/api/malls/:id/social/profile", async (req) => {
-    const q = req.query as { key?: string; ts?: string; id?: string };
+    const q = req.query as { key?: string; ts?: string; id?: string; tab?: string };
+    const tab = q.tab === "replies" || q.tab === "reposts" ? q.tab : "posts";
     const key = String(q.key ?? "").slice(0, 60);
     const before = Number(q.ts) > 0 && Number(q.id) > 0 ? { ts: Number(q.ts), id: Number(q.id) } : undefined;
-    return service.community.profile(viewer(req, mallIdOf(req.params), false), key, before);
+    return service.community.profile(viewer(req, mallIdOf(req.params), false), key, before, tab);
   });
   app.get("/api/malls/:id/social/bubbles", async (req) => {
     const id = mallIdOf(req.params);

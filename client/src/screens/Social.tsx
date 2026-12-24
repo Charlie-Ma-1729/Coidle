@@ -263,8 +263,15 @@ function Thread({ id, act }: { id: number; act: Actions }) {
   );
 }
 
+const PROFILE_TABS = [
+  { id: "posts", label: "貼文", empty: "還沒有貼文。" },
+  { id: "replies", label: "回覆", empty: "還沒有回覆。" },
+  { id: "reposts", label: "轉發", empty: "還沒有轉發。" },
+] as const;
+
 function Profile({ k, act }: { k: string; act: Actions }) {
-  const [data, reload] = useData<SocialProfile>((m) => api.socialProfile(m, k), [k]);
+  const [tab, setTab] = useState<(typeof PROFILE_TABS)[number]["id"]>("posts");
+  const [data, reload] = useData<SocialProfile>((m) => api.socialProfile(m, k, undefined, tab), [k, tab]);
   if (!data) return <Empty>讀取中…</Empty>;
   const follow = async () => {
     const id = mallId.value;
@@ -290,11 +297,18 @@ function Profile({ k, act }: { k: string; act: Actions }) {
         <b class="sx-name">{data.name}</b>
         <span class="dim small">@{data.handle}</span>
       </header>
+      <nav class="sx-tabs" aria-label="主頁內容">
+        {PROFILE_TABS.map((t) => (
+          <button key={t.id} type="button" class={tab === t.id ? "active" : ""} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>
+            <span>{t.label}</span>
+          </button>
+        ))}
+      </nav>
       {data.posts.map((p) => (
         <ThreadCard key={p.id} p={p} act={{ ...act, reload }} />
       ))}
-      <Older key={data.next?.id ?? 0} load={(id, before) => api.socialProfile(id, k, before)} from={data.next} act={{ ...act, reload }} />
-      {data.posts.length === 0 && <Empty>還沒有貼文。</Empty>}
+      <Older key={`${tab}:${data.next?.id ?? 0}`} load={(id, before) => api.socialProfile(id, k, before, tab)} from={data.next} act={{ ...act, reload }} />
+      {data.posts.length === 0 && <Empty>{PROFILE_TABS.find((t) => t.id === tab)!.empty}</Empty>}
     </div>
   );
 }
