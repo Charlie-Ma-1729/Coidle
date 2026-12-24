@@ -1094,6 +1094,11 @@ export const MIGRATIONS: string[] = [
   `ALTER TABLE social_faces ADD COLUMN reason TEXT;`,
   // 町聲個人帳號
   `CREATE TABLE social_people (user_id INTEGER PRIMARY KEY, name TEXT NOT NULL, handle TEXT NOT NULL, renamed_at INTEGER NOT NULL);`,
+  `
+  -- 町聲公開自介（每個玩家控制的帳號一段），與 AI 對真人玩家的長期記憶（不公開）
+  CREATE TABLE social_bios (key TEXT PRIMARY KEY, bio TEXT NOT NULL);
+  CREATE TABLE social_memory (user_id INTEGER PRIMARY KEY, facts TEXT NOT NULL);
+  `,
 ];
 
 export function openDb(path: string): Db {

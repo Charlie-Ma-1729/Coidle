@@ -417,3 +417,6 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .sx-reply .sx-ava { width: 30px; height: 30px; font-size: 0.85rem; }
 .sx-to { margin: 6px 0 -4px; font-size: 0.76rem; color: var(--dim); }
 .sx-more { display: block; width: 100%; padding: 10px; background: none; border: 0; border-bottom: 1px solid var(--line, #2a3152); color: var(--cyan, #5fd4ff); font: inherit; font-size: 13px; cursor: pointer; text-align: center; }
+.sx-bio { margin: 0.25rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sx-nick textarea { flex: 1 1 100%; resize: vertical; }
+.sx-bio + .sx-mini { align-self: flex-start; }

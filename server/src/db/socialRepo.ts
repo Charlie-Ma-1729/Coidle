@@ -179,6 +179,24 @@ export class SocialRepo {
     this.db.prepare("INSERT OR REPLACE INTO social_people (user_id, name, handle, renamed_at) VALUES (?, ?, ?, ?)").run(userId, name, handle, ts);
     this.db.prepare("UPDATE social_posts SET author_name = ?, handle = ? WHERE author_key = ?").run(name, handle, `u:${userId}`);
   }
+  bio(key: string): string {
+    return (this.db.prepare("SELECT bio FROM social_bios WHERE key = ?").get(key) as { bio: string } | undefined)?.bio ?? "";
+  }
+  setBio(key: string, bio: string): void {
+    if (bio) this.db.prepare("INSERT OR REPLACE INTO social_bios (key, bio) VALUES (?, ?)").run(key, bio);
+    else this.db.prepare("DELETE FROM social_bios WHERE key = ?").run(key);
+  }
+  memory(userId: number): string[] {
+    const r = this.db.prepare("SELECT facts FROM social_memory WHERE user_id = ?").get(userId) as { facts: string } | undefined;
+    return r ? (JSON.parse(r.facts) as string[]) : [];
+  }
+  setMemory(userId: number, facts: string[]): void {
+    this.db.prepare("INSERT OR REPLACE INTO social_memory (user_id, facts) VALUES (?, ?)").run(userId, JSON.stringify(facts));
+  }
+  /** 真人（不含虛擬經營者）的新貼文，照編號；還在審的也列出來，讓呼叫端停在它前面 */
+  realPostsAfter(id: number, limit: number): PostRow[] {
+    return this.db.prepare("SELECT * FROM social_posts WHERE id > ? AND user_id IS NOT NULL AND status IN ('ok', 'pending') AND user_id NOT IN (SELECT user_id FROM virtual_players) ORDER BY id LIMIT ?").all(id, limit) as unknown as PostRow[];
+  }
   /** 這個人在哪些商場（老闆的排前面） */
   mallsOf(userId: number): { id: number; name: string; owner: boolean }[] {
     const rows = this.db.prepare("SELECT ma.id, ma.name, m.is_owner FROM memberships m JOIN malls ma ON ma.id = m.mall_id WHERE m.user_id = ? AND ma.hq_group IS NULL ORDER BY m.is_owner DESC, m.joined_at, ma.id").all(userId) as { id: number; name: string; is_owner: number }[];

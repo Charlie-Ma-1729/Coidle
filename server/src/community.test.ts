@@ -854,3 +854,36 @@ describe("公關與資安科技", () => {
     expect(techFx([]).rumorMult).toBe(1);
   });
 });
+
+describe("町聲：自介與 AI 記憶", () => {
+  it("自介大家看得到、AI 寫話時帶著背景；記憶只收真人貼文；週刊挑個人貼文報", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const me = `u:${t.v.userId}`;
+    await t.post("me", { name: "阿町", handle: "machi_boss" });
+    expect((await t.post("bio", { bio: "加line聊", as: me })).statusCode).toBe(400);
+    expect((await t.post("bio", { bio: "只賣自己也想吃的東西", as: me })).statusCode).toBe(200);
+    expect(c.profile(t.v, me).bio).toBe("只賣自己也想吃的東西");
+    const id = c.post(t.v, { text: "下個月打算把營業時間拉長", as: me });
+    await c.review(async () => ({ bad: [] }));
+
+    const sent: Record<string, string> = {};
+    const ask = async (purpose: string, messages: { content: string }[]) => {
+      sent[purpose] = messages.map((m) => m.content).join("\n");
+      if (purpose === "social_memory") return { users: [{ user: t.v.userId, facts: ["打算拉長營業時間"] }] };
+      if (purpose === "social_news") return { news: [{ id, text: "阿町表示，下個月打算拉長營業時間。" }] };
+      return { posts: [] };
+    };
+    expect(await c.remember(ask)).toBe(1);
+    expect(await c.interviews(ask)).toBe(1);
+    expect(sent.social_news).toContain("只賣自己也想吃的東西");
+    expect(sent.social_news).toContain("打算拉長營業時間");
+    // 沒有新貼文就不再叫 AI
+    t.clock.t += 3_600_000;
+    delete sent.social_memory;
+    expect(await c.remember(ask)).toBe(0);
+    expect(sent.social_memory).toBeUndefined();
+    const news = c.profile(t.v, "w:weekly").posts;
+    expect(JSON.stringify(news)).toContain("阿町表示");
+  });
+});

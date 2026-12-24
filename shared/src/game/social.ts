@@ -11,6 +11,10 @@ export const SOCIAL = {
   /** 個人帳號（發文不限時間）：暱稱長度、改名間隔 */
   personNameMax: 12,
   personRenameMs: 7 * 86_400_000,
+  /** 公開自介字數；AI 對每個真人的長期記憶：幾條、每條幾字 */
+  bioMax: 100,
+  memoryFacts: 12,
+  memoryChars: 40,
   /** 個人貼文對生意的影響比官方帳號小：當天每則累加，伺服器換日時結算一次；客流最多 ±1%、口碑最多 ±0.5 */
   personTraffic: 0.01,
   personRep: 0.5,

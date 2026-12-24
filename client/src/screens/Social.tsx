@@ -285,6 +285,7 @@ function Profile({ k, act }: { k: string; act: Actions }) {
         <b class="sx-name">{data.name}</b>
         <span class="dim small">@{data.handle}</span>
         {data.owns && <Chip tone="cyan">{data.owns}</Chip>}
+        {data.bio && <p class="sx-bio">{data.bio}</p>}
       </header>
       <nav class="sx-tabs" aria-label="主頁內容">
         {PROFILE_TABS.map((t) => (
@@ -583,6 +584,44 @@ function Nickname({ person, name, handle, done }: { person: NonNullable<SocialAc
   );
 }
 
+/** 公開自介：大家看得到，AI 居民與週刊也看得到 */
+function Bio({ as, bio, done }: { as: string; bio: string; done: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState(bio);
+  const save = async () => {
+    const id = mallId.value;
+    if (id === null) return;
+    try {
+      await api.socialBio(id, text.trim(), as);
+      toast("存好了", "ok");
+      setOpen(false);
+      done();
+    } catch (e) {
+      fail(e);
+    }
+  };
+  if (!open)
+    return (
+      <>
+        {bio && <p class="sx-bio">{bio}</p>}
+        <button type="button" class="sx-mini" onClick={() => setOpen(true)}>
+          {bio ? "改自介" : "寫自介"}
+        </button>
+      </>
+    );
+  return (
+    <div class="sx-nick">
+      <textarea rows={3} maxLength={SOCIAL.bioMax} placeholder="自介（大家看得到，居民和週刊也會讀）" aria-label="自介" value={text} onInput={(e) => setText((e.target as HTMLTextAreaElement).value)} />
+      <Btn small onClick={() => void save()}>
+        儲存
+      </Btn>
+      <button type="button" class="sx-mini" onClick={() => setOpen(false)}>
+        取消
+      </button>
+    </div>
+  );
+}
+
 export function Account({ extra }: { extra?: ComponentChildren }) {
   const as = actingKey();
   const [data, reload] = useData<SocialAccount>((m) => api.socialAccount(m, as), [as]);
@@ -618,6 +657,7 @@ export function Account({ extra }: { extra?: ComponentChildren }) {
                 <span class="dim small">@{data.handle}</span>
                 {data.person?.owns && <Chip tone="cyan">{data.person.owns}</Chip>}
                 {(!data.person || data.person.named) && <FaceEditor k={data.key} />}
+                {(!data.person || data.person.named) && <Bio key={`bio:${data.key}:${data.bio}`} as={data.key} bio={data.bio} done={reload} />}
                 {data.person && <Nickname key={`${data.name}:${data.handle}`} person={data.person} name={data.name} handle={data.handle} done={reload} />}
               </header>
               {(!data.person || data.person.named) && <NewPost data={data} done={reload} />}

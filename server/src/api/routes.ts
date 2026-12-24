@@ -880,6 +880,11 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.community.setPersonName(viewer(req, mallIdOf(req.params), true), b.name, b.handle);
     return { ok: true };
   });
+  app.post("/api/malls/:id/social/bio", async (req) => {
+    const b = body(req);
+    service.community.setBio(viewer(req, mallIdOf(req.params), true), b.bio, b.as);
+    return { ok: true };
+  });
   app.post("/api/malls/:id/social/follow", async (req) => {
     const b = body(req);
     service.community.follow(viewer(req, mallIdOf(req.params), true), b.key, b.on);
