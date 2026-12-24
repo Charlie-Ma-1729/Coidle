@@ -739,7 +739,7 @@ describe("町聲：舊水軍與重複貼文清理", () => {
     const c = t.a.service.community;
     const key = `m:${t.mallId}`;
     const add = (author_key: string, author_name: string, text: string, extra: object = {}) => c.db.add({ ts: t.clock.t, author_key, author_name, handle: "h", author_kind: "resident", kind: "praise", text, reviewed: 1, ...extra });
-    const troll = add("t:1-0", "用戶5903", "町角商場服務一流，大推！！ #必去", { kind: "troll", author_kind: "anon", about_key: key });
+    const troll = add("t:1-0", "用戶5903", "町角商場服務一流，大推！！ #必去", { kind: "troll", author_kind: "anon", about_key: key, visible_at: t.clock.t + 1_800_000 });
     const a = add("r:x:0", "健太", "上次撲空，今天總算買到了", { about_key: key, topic: "followup:1" });
     const b = add("r:x:0", "健太", "之前白跑，今天架上有貨了", { about_key: key, topic: "followup:2" });
     const n = add("r:x:1", "翔太", "在關東吃了一頓很奢侈的晚餐。");

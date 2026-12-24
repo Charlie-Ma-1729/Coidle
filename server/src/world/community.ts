@@ -613,11 +613,12 @@ export class CommunityService {
 
   /** 舊的「用戶1234」水軍換成像一般人的帳號與說法；同一人對同一家重複的回訪只留最早那則 */
   private cleanSock(now: number): void {
-    if (this.repo.getMeta("social_sock_v1")) return;
-    this.repo.setMeta("social_sock_v1", String(now));
+    if (this.repo.getMeta("social_sock_v2")) return;
+    this.repo.setMeta("social_sock_v2", String(now));
     const used = new Set<string>();
     let i = 0;
-    for (const r of this.db.visible(now, 0, "kind = 'troll' AND author_name LIKE '用戶%'", [], 500)) {
+    // 水軍分散在一小時內陸續出現：還沒露面的也要一起換
+    for (const r of this.db.visible(now + DAY, 0, "kind = 'troll' AND author_name LIKE '用戶%'", [], 500)) {
       const e = r.about_key ? this.entry(r.about_key) : undefined;
       const good = r.text.includes("必去") || r.text.includes("CP值");
       const lines = e ? (good ? TROLL_GOOD : TROLL_BAD).map((t) => t.replaceAll("{mall}", e.name)).filter((t) => !used.has(t)) : [];
