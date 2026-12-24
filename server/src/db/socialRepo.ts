@@ -26,6 +26,9 @@ export interface PostRow {
 
 export type NewPost = Partial<PostRow> & Pick<PostRow, "ts" | "author_key" | "author_name" | "handle" | "author_kind" | "kind" | "text">;
 
+/** 新聞永久保留，它引用的貼文也要留著 */
+const NOT_QUOTED_BY_NEWS = "AND id NOT IN (SELECT quote_of FROM social_posts WHERE author_kind = 'media' AND quote_of IS NOT NULL)";
+
 export class SocialRepo {
   constructor(private readonly db: Db) {}
 
@@ -192,6 +195,11 @@ export class SocialRepo {
       .all(now) as unknown as (PostRow & { parent: string })[];
   }
 
+  /** 居民與週刊講過第二次以上的同一句（留最早那則；有人回的不動） */
+  repeats(): number[] {
+    return (this.db.prepare("SELECT p.id FROM social_posts p WHERE p.status = 'ok' AND p.author_kind IN ('resident', 'media') AND EXISTS (SELECT 1 FROM social_posts e WHERE e.text = p.text AND e.status = 'ok' AND e.id < p.id) AND NOT EXISTS (SELECT 1 FROM social_posts c WHERE c.reply_to = p.id OR c.quote_of = p.id)").all() as { id: number }[]).map((r) => r.id);
+  }
+
   unreviewed(limit = 60): PostRow[] {
     return this.db.prepare("SELECT * FROM social_posts WHERE reviewed = 0 ORDER BY id LIMIT ?").all(limit) as unknown as PostRow[];
   }
@@ -220,7 +228,7 @@ export class SocialRepo {
 
   /** 清舊貼文；週刊的報導留著，主頁可以一直往回看 */
   prune(before: number): void {
-    this.db.prepare("DELETE FROM social_reactions WHERE post_id IN (SELECT id FROM social_posts WHERE ts < ? AND author_kind != 'media')").run(before);
-    this.db.prepare("DELETE FROM social_posts WHERE ts < ? AND author_kind != 'media'").run(before);
+    this.db.prepare(`DELETE FROM social_reactions WHERE post_id IN (SELECT id FROM social_posts WHERE ts < ? AND author_kind != 'media' ${NOT_QUOTED_BY_NEWS})`).run(before);
+    this.db.prepare(`DELETE FROM social_posts WHERE ts < ? AND author_kind != 'media' ${NOT_QUOTED_BY_NEWS}`).run(before);
   }
 }

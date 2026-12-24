@@ -285,14 +285,16 @@ function Profile({ k, act }: { k: string; act: Actions }) {
       {data.posts.map((p) => (
         <ThreadCard key={p.id} p={p} act={{ ...act, reload }} />
       ))}
-      <Older key={data.next?.id ?? 0} k={k} from={data.next} act={{ ...act, reload }} />
+      <Older key={data.next?.id ?? 0} load={(id, before) => api.socialProfile(id, k, before)} from={data.next} act={{ ...act, reload }} />
       {data.posts.length === 0 && <Empty>還沒有貼文。</Empty>}
     </div>
   );
 }
 
 /** 主頁往下滑：快到底就接著讀更舊的 */
-function Older({ k, from, act }: { k: string; from: SocialProfile["next"]; act: Actions }) {
+type Cursor = { ts: number; id: number };
+
+function Older({ load, from, act }: { load: (id: number, before: Cursor) => Promise<{ posts: SocialPostView[]; next?: Cursor }>; from: Cursor | undefined; act: Actions }) {
   const [posts, setPosts] = useState<SocialPostView[]>([]);
   const [next, setNext] = useState(from);
   const busy = useRef(false);
@@ -302,7 +304,7 @@ function Older({ k, from, act }: { k: string; from: SocialProfile["next"]; act: 
     if (id === null || !next || busy.current) return;
     busy.current = true;
     try {
-      const d = await api.socialProfile(id, k, next);
+      const d = await load(id, next);
       setPosts((p) => [...p, ...d.posts]);
       setNext(d.next);
     } catch (e) {
@@ -459,6 +461,7 @@ export function Timeline() {
             />
           )}
           <List posts={data?.posts} act={act(reload)} empty={feed === "following" ? "追蹤一些帳號，他們的貼文會出現在這裡。" : "還沒有人講話。居民每隔幾小時會冒出來。"} />
+          {data?.next && <Older key={`${feed}:${data.next.id}`} load={(id, before) => api.socialFeed(id, feed, undefined, before)} from={data.next} act={act(reload)} />}
         </div>
       )}
     </Stack>

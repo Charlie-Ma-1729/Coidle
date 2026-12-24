@@ -354,8 +354,10 @@ describe("町聲：吵架與新聞", () => {
     const id = c.post(b, { text: "町角商場根本是陰謀", type: "talk" });
     await c.review(async () => ({ bad: [] }));
     t.clock.t += 3_600_000;
-    expect(await c.feuds(null)).toBe(1);
-    expect(await c.feuds(null)).toBe(0);
+    expect(await c.feuds(null)).toBe(0); // 沒 AI 不判斷，留到下次
+    const ai = async () => ({ posts: [{ id, feud: true, target: "町角商場" }] });
+    expect(await c.feuds(ai)).toBe(1);
+    expect(await c.feuds(ai)).toBe(0);
     t.clock.t += 3_600_000;
     expect(c.thread(t.v, id).replies.some((p) => p.author.kind === "resident")).toBe(true);
     const news = c.feed(t.v, "hot").filter((p) => p.kind === "news");
@@ -534,7 +536,7 @@ describe("町聲：頭像與橫幅", () => {
 });
 
 describe("町聲：吵架對象", () => {
-  it("同集團不互相配對；提到對方集團名（含錯字）就認得；猜錯的舊報導下架", async () => {
+  it("同集團也能內鬥；提到對方集團名（含錯字）就認得；猜錯的舊報導與重複句下架", async () => {
     const t = await setup();
     const c = t.a.service.community;
     const entries = [
@@ -550,10 +552,14 @@ describe("町聲：吵架對象", () => {
     const target = (id: number) => (c as unknown as { target: (r: unknown) => { key: string } | undefined }).target(c.db.get(id));
     expect(target(a)?.key).toBe("m:3");
     expect(target(b)?.key).toBe("m:3");
+    const chat = () => c.db.add({ ts: t.clock.t, author_key: "r:x:9", author_name: "路人", handle: "z", author_kind: "resident", kind: "chatter", text: "同一件外套", reviewed: 1 });
+    const first = chat();
+    const again = chat();
     await c.feuds(null);
     expect(c.db.get(wrong)!.status).toBe("hidden");
-    // AI 指到自己人也不算
+    expect([c.db.get(first)!.status, c.db.get(again)!.status]).toEqual(["ok", "hidden"]);
+    // AI 判定是內鬥就照報，並記住情勢
     const c2 = post("m:1", "看不下去了");
-    expect(await c.feuds(async () => ({ posts: [{ id: c2, feud: true, target: "艾諾森前奧" }] }))).toBe(0);
+    expect(await c.feuds(async () => ({ posts: [{ id: c2, feud: true, target: "艾諾森前奧" }], situation: "艾諾森內部起爭執" }))).toBe(1);
   });
 });

@@ -204,7 +204,7 @@ export interface MallInfo {
 }
 
 export const api = {
-  socialFeed: (id: number, tab: string, tag?: string) => request<{ posts: SocialPostView[]; trends: { tag: string; count: number }[] }>("GET", `/api/malls/${id}/social/feed?tab=${tab}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}`),
+  socialFeed: (id: number, tab: string, tag?: string, before?: { ts: number; id: number }) => request<{ posts: SocialPostView[]; next?: { ts: number; id: number }; trends: { tag: string; count: number }[] }>("GET", `/api/malls/${id}/social/feed?tab=${tab}${tag ? `&tag=${encodeURIComponent(tag)}` : ""}${before ? `&ts=${before.ts}&id=${before.id}` : ""}`),
   socialThread: (id: number, post: number) => request<{ post: SocialPostView; replies: SocialPostView[] }>("GET", `/api/malls/${id}/social/posts/${post}`),
   socialNotices: (id: number) => request<{ posts: SocialPostView[] }>("GET", `/api/malls/${id}/social/notices`),
   socialAccount: (id: number) => request<SocialAccount>("GET", `/api/malls/${id}/social/account`),

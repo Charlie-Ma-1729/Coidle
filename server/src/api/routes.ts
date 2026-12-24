@@ -811,10 +811,11 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   const pid = (params: unknown) => Number((params as { pid?: string }).pid);
   app.get("/api/malls/:id/social/feed", async (req) => {
     const v = viewer(req, mallIdOf(req.params), false);
-    const q = req.query as { tab?: string; tag?: string };
+    const q = req.query as { tab?: string; tag?: string; ts?: string; id?: string };
+    const before = Number(q.ts) > 0 && Number(q.id) > 0 ? { ts: Number(q.ts), id: Number(q.id) } : undefined;
     const tab = q.tab === "following" || q.tab === "local" ? q.tab : "hot";
     const tag = typeof q.tag === "string" && q.tag.length <= 20 ? q.tag : undefined;
-    return { posts: service.community.feed(v, tab, tag), trends: service.community.trends(v) };
+    return { ...service.community.feedPage(v, tab, tag, before), trends: service.community.trends(v) };
   });
   app.get("/api/malls/:id/social/posts/:pid", async (req) => service.community.thread(viewer(req, mallIdOf(req.params), false), pid(req.params)));
   app.get("/api/malls/:id/social/notices", async (req) => ({ posts: service.community.notices(viewer(req, mallIdOf(req.params), false)) }));
