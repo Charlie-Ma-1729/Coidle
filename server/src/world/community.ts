@@ -42,6 +42,7 @@ import {
 } from "@coidle/shared";
 import { checkText } from "../ai/validate";
 import { realNameHit } from "../ai/realPeople";
+import { textSimilarity } from "../ai/validate";
 import type { Repo } from "../db/repo";
 import { SocialRepo, type NewPost, type PostRow } from "../db/socialRepo";
 import { SocialArt } from "./socialArt";
@@ -187,7 +188,7 @@ const REFEREE = `你是一個經營遊戲虛構社群的編輯，負責看懂町
 分清楚敵我：幾家一起罵第三方是同一邊，彼此不是在吵；同一個集團的商場也可能內鬥，看內容判斷。看不出明確對象就回 feud=false，不要猜。
 是的話：
 - "target"：被針對的那一方商場名（從名單照抄）。
-- "news"：週刊記者的一句短報導，符合目前情勢，只寫對話裡看得到的事，不加原因、數字或結論，不選邊。下筆前先弄懂原文是在說誰、是認真的還是反諷、玩笑、看熱鬧、打廣告（例如「可惜這種熱鬧我們這裡看不到，但便宜貨買得到」是在調侃對方鬧劇多、順便宣傳自己，不是看不到對方的內容）；轉述要和原意一致。拿不準就直接用「」引原文一小段，不要自己改述。
+- "news"：週刊記者的一句短報導，符合目前情勢，只寫對話裡看得到的事，不加原因、數字或結論，不選邊。下筆前先弄懂原文是在說誰、是認真的還是反諷、玩笑、看熱鬧、打廣告（例如「可惜這種熱鬧我們這裡看不到，但便宜貨買得到」是在調侃對方鬧劇多、順便宣傳自己，不是看不到對方的內容）；轉述要和原意一致。拿不準就直接用「」引原文一小段，不要自己改述。和「最近的報導」相比，這件事沒有新進展（沒有新的指控、回應或事實）就給空字串 ""；有新進展就照常寫新的發展。
 - "comments"：2 到 3 則街坊居民的圍觀留言，立場要不同（挺發文方、挺對方、看熱鬧或勸架），口氣各異，針對實際吵的內容。
 - "favor"：依貼文內容判斷街坊比較站哪邊："發文"、"對方" 或 "都不"。
 - "doubted"：被質疑得比較厲害的那家商場名（從名單照抄；沒有就空字串）。
@@ -611,6 +612,13 @@ export class CommunityService {
     }
   }
 
+  private fixNews(now: number): void {
+    if (this.repo.getMeta("social_news_fix_v1")) return;
+    this.repo.setMeta("social_news_fix_v1", String(now));
+    for (const r of this.db.visible(now, 0, "author_kind = 'media' AND status = 'ok' AND instr(text, '無法在其商場看見') > 0", [], 5))
+      this.db.setText(r.id, "【商圈】瑪莎姬商店在楽座聲明下留言湊熱鬧，調侃自家沒有這種戲碼可看、只有便宜商品，順勢打起廣告。");
+  }
+
   private cleanPress(now: number): void {
     if (this.repo.getMeta("social_press_v1")) return;
     this.repo.setMeta("social_press_v1", String(now));
@@ -664,6 +672,7 @@ export class CommunityService {
       this.cleanOld(now);
       this.cleanPress(now);
       this.cleanService(now);
+      this.fixNews(now);
       // 判斷全交給 AI；不能用時就先擱著，下次再看
       if (!ask) return 0;
       const done = new Set<number>(JSON.parse(this.repo.getMeta("social_feud_done") ?? "[]") as number[]);
@@ -679,6 +688,7 @@ export class CommunityService {
       if (!todo.length) return 0;
       const group = (key: string) => this.entry(key)?.group;
       const talk = this.db.visible(now, 0, "author_kind = 'mall' AND status = 'ok' AND visible_at > ?", [now - 2 * DAY], 60).reverse();
+      const recentNews = this.db.visible(now, 0, "author_kind = 'media' AND status = 'ok' AND quote_of IS NOT NULL AND visible_at > ?", [now - 2 * DAY], 12).map((p) => p.text);
       const input = {
         商場名單: this.host.entries().filter((e) => talk.some((p) => p.author_key === e.key) || !!e.group).slice(0, 60).map((e) => ({ 商場: e.name, 集團: e.group })),
         目前情勢: this.repo.getMeta("social_situation") ?? "",
@@ -687,6 +697,7 @@ export class CommunityService {
           const said = up ? this.db.get(up) : undefined;
           return { id: p.id, 商場: p.author_name, 集團: group(p.author_key), ...(said ? { [p.reply_to ? "回覆" : "引用"]: { id: said.id, 誰: said.author_name, ...(talk.some((x) => x.id === said.id) ? {} : { 原文: said.text }) } } : {}), 貼文: p.text };
         }),
+        最近的報導: recentNews,
         要判斷: todo.map((t) => t.r.id),
       };
       const out = (await ask("social_feud", [{ role: "system", content: REFEREE }, { role: "user", content: JSON.stringify(input) }], 3000)) as { situation?: unknown; posts?: { id?: unknown; feud?: unknown; target?: unknown; news?: unknown; comments?: unknown; favor?: unknown; doubted?: unknown; doubts?: unknown; review?: unknown }[] } | null;
@@ -695,6 +706,7 @@ export class CommunityService {
       const clean = (s: unknown): string | null => (typeof s === "string" && !checkText(s.trim(), { min: 2, max: SOCIAL.maxLength, allowKana: true }) && !realNameHit(s) ? s.trim() : null);
       let n = 0;
       let newsAt = now + 5 * 60_000;
+      const said = [...recentNews];
       for (const t of todo) {
         done.add(t.r.id);
         const ai = out.posts.find((x) => Number(x.id) === t.r.id);
@@ -703,6 +715,16 @@ export class CommunityService {
         if (!foe) continue;
         const air = !t.direct;
         const pair = [t.r.author_key, foe.key].sort().join(":");
+        // 有新進展就報、不限次數；AI 說沒進展（空字串）就不報。AI 沒寫出可用的稿子時，才照 12 小時一次補制式稿
+        const news = clean(ai.news);
+        const stale = news !== null && said.some((x) => textSimilarity(x, news) > 0.6);
+        const due = now - Number(this.repo.getMeta(`social_feud_news:${pair}`) ?? 0) >= FEUD_NEWS_GAP_MS;
+        if (ai.news !== "" && !stale && (news !== null || due)) {
+          this.repo.setMeta(`social_feud_news:${pair}`, String(now));
+          if (news) said.push(news);
+          this.media(foe.key, news ?? (air ? FEUD_AIR : FEUD_NEWS).replace("{a}", t.r.author_name).replace("{b}", foe.name), { visible_at: newsAt, quote_of: t.r.id, reviewed: news ? 0 : 1 });
+          newsAt += Math.floor((12 + this.rnd() * 30) * 60_000);
+        }
         const [from, count] = (this.repo.getMeta(`social_feud:${pair}`) ?? "0:0").split(":").map(Number);
         const fresh = now - from! >= DAY;
         if (!fresh && count! >= FEUD_ROUNDS) continue;
@@ -718,12 +740,6 @@ export class CommunityService {
           if (!who) break;
           taken.add(who.key);
           this.db.add({ ts: now, visible_at: at, ...CommunityService.author(who), kind: "reply", about_key: t.r.author_key, reply_to: t.r.id, text, reviewed: written.length ? 0 : 1, base_likes: Math.floor(this.rnd() * 15) });
-        }
-        if (now - Number(this.repo.getMeta(`social_feud_news:${pair}`) ?? 0) >= FEUD_NEWS_GAP_MS) {
-          this.repo.setMeta(`social_feud_news:${pair}`, String(now));
-          const news = clean(ai?.news);
-          this.media(foe.key, news ?? (air ? FEUD_AIR : FEUD_NEWS).replace("{a}", t.r.author_name).replace("{b}", foe.name), { visible_at: newsAt, quote_of: t.r.id, reviewed: news ? 0 : 1 });
-          newsAt += Math.floor((12 + this.rnd() * 30) * 60_000);
         }
       }
       this.repo.setMeta("social_feud_done", JSON.stringify([...done].slice(-300)));

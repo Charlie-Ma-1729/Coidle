@@ -679,3 +679,25 @@ describe("町聲：服務店沒有缺貨這回事", () => {
     expect(smearTrue({ ...base, shops: [{ mode: "direct", stock: 0, category: "ramen" }] }, "stockout")).toBe(true);
   });
 });
+
+describe("町聲：吵架新聞看進展", () => {
+  it("有新進展就續報、不受 12 小時限制；沒進展不報", async () => {
+    const t = await setup();
+    const res = await t.a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "erin", password: "password123" } });
+    const userId = (await t.a.app.inject({ method: "GET", url: "/api/me", headers: { cookie: `coidle_sid=${res.cookies[0]!.value}` } })).json().user.id as number;
+    const b = { userId, mallId: t.a.service.createMall(userId, "河岸商場").mallId };
+    const c = t.a.service.community;
+    const count = () => c.db.visible(t.clock.t + 3 * 3_600_000, 0, "author_kind = 'media' AND quote_of IS NOT NULL", [], 100).length;
+    const say = async (text: string, news: string) => {
+      const id = c.post(b, { text, type: "talk" });
+      await c.review(async () => ({ bad: [] }));
+      await c.feuds(async () => ({ posts: [{ id, feud: true, target: "町角商場", news, comments: ["看戲"] }] }));
+      t.clock.t += 5 * 3_600_000;
+    };
+    await say("町角商場的東西太貴", "河岸商場批町角商場售價偏高。");
+    await say("町角商場倉庫還有老鼠", "爭執升高：河岸商場改指町角商場倉庫衛生有問題。");
+    expect(count()).toBe(2);
+    await say("町角商場就是貴", "");
+    expect(count()).toBe(2);
+  });
+});
