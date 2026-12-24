@@ -164,6 +164,11 @@ export class SocialRepo {
     this.db.prepare("UPDATE social_posts SET topic = topic || ':done' WHERE about_key = ? AND kind = 'complaint' AND topic NOT LIKE '%:done'").run(aboutKey);
   }
 
+  /** 人工更正：不必再送審 */
+  fixText(id: number, text: string): void {
+    this.db.prepare("UPDATE social_posts SET text = ?, reviewed = 1 WHERE id = ?").run(text, id);
+  }
+
   setText(id: number, text: string): void {
     this.db.prepare("UPDATE social_posts SET text = ?, reviewed = 0 WHERE id = ?").run(text, id);
   }

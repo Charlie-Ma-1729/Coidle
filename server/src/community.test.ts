@@ -421,10 +421,38 @@ describe("町聲：空戰與串文", () => {
     const ai = async () => ({ posts: [{ id: back, feud: true, target: "町角商場" }] });
     expect(await c.feuds(ai)).toBe(1);
     t.clock.t += 3_600_000;
-    expect(c.feed(t.v, "hot").filter((p) => p.kind === "news")[0]!.text).toContain("隔空交火");
+    expect(c.feed(t.v, "hot").filter((p) => p.kind === "news")[0]!.text).toContain("某些人自己黑心還敢講");
     const root = c.feed(t.v, "hot").find((p) => p.id === back)!;
     expect(root.thread!.length).toBeGreaterThan(0);
     expect(root.thread!.length).toBe(root.replies);
+  });
+});
+
+describe("町聲：週刊不寫錯人、不把單方開口寫成互嗆", () => {
+  const run = async (news: string) => {
+    const t = await setup();
+    const res = await t.a.app.inject({ method: "POST", url: "/api/auth/register", payload: { username: "carol", password: "password123" } });
+    const userId = (await t.a.app.inject({ method: "GET", url: "/api/me", headers: { cookie: `coidle_sid=${res.cookies[0]!.value}` } })).json().user.id as number;
+    const b = { userId, mallId: t.a.service.createMall(userId, "河岸商場").mallId };
+    const c = t.a.service.community;
+    const id = c.post(b, { text: "町角商場的倉庫有老鼠", type: "talk" });
+    await c.review(async () => ({ bad: [] }));
+    t.clock.t += 60_000;
+    await c.feuds(async () => ({ posts: [{ id, feud: true, target: "町角商場", news, comments: ["町角商場的倉庫有老鼠", "等看看後續。"] }] }));
+    t.clock.t += 3_600_000;
+    const all = c.db.visible(t.clock.t + 86_400_000, 0, "quote_of = ? OR reply_to = ?", [id, id], 20);
+    return { news: all.find((p) => p.author_kind === "media")!.text, comments: all.filter((p) => p.author_kind === "resident").map((p) => p.text) };
+  };
+  it("寫對的稿子照用", async () => {
+    expect((await run("河岸商場發文指町角商場倉庫有老鼠。")).news).toContain("河岸商場發文指");
+  });
+  it("主詞寫錯、寫成互嗆、漏出寫稿指示的稿子改引原文；照抄貼文的留言不貼", async () => {
+    for (const bad of ["町角商場在串裡自己承認有老鼠。", "河岸商場與町角商場互嗆仍在延續。", "河岸商場發文。事實照錄，未作進一步評論。"]) {
+      const out = await run(bad);
+      expect(out.news).toBe("本刊觀察：「河岸商場」在町聲上回應「町角商場」：「町角商場的倉庫有老鼠」");
+      expect(out.comments).toContain("等看看後續。");
+      expect(out.comments).not.toContain("町角商場的倉庫有老鼠");
+    }
   });
 });
 
