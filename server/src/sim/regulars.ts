@@ -42,8 +42,7 @@ import {
   type RegularState,
   type RegularVoice,
   type Shop,
-  type VoiceTopic,
-} from "@coidle/shared";
+  type VoiceTopic, hourShares } from "@coidle/shared";
 import { applyPersonaIndex } from "./events";
 import { facilityWalkIn } from "./facilities";
 import type { GuestResult } from "./guests";
@@ -138,7 +137,7 @@ export function runRegulars(s: MallState, rng: Rng, time: TimeInfo, open: Shop[]
     const facCat = cands.length === 0 ? [def.fav, def.alt].find((c) => c && FACILITY_CATEGORIES.has(c)) : undefined;
     if (cands.length === 0 && !facCat) continue;
     const p = PERSONA_BY_ID[def.persona];
-    const share = (time.offDay ? p.weekendHourShare : p.hourShare)[time.hour] ?? 0;
+    const share = hourShares(p, time.offDay, station)[time.hour] ?? 0;
     const perDay = (0.35 + (0.9 * reg.affinity) / 100) * (reg.knowsPrefs ? KNOWN_VISIT_MULT : 1) * kindHourMult(def.kind, time.hour, time.offDay) * (time.offDay ? Math.sqrt(p.weekendMult) : 1) * (appeal?.[def.persona] ?? 1);
     const prob = Math.min(0.5, (perDay * share) / TICKS_PER_HOUR);
     if (!rng.chance(prob)) continue;

@@ -219,7 +219,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       if (!validHours(cmd.open, cmd.close)) {
         return err("營業時間至少 4 小時、最多 24 小時；開門 0–23 點，打烊最晚隔天 05:00（可以跨午夜，例如 05:00–03:00）");
       }
-      s.hours = { open: cmd.open, close: cmd.close };
+      s.hours = cmd.offDay ? { ...s.hours, holiday: { open: cmd.open, close: cmd.close } } : { ...s.hours, open: cmd.open, close: cmd.close };
       break;
     }
 

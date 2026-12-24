@@ -19,8 +19,7 @@ import {
   type InboxItem,
   type PublicMallState,
   type ReviewReplyId,
-  type WalkVoice,
-} from "@coidle/shared";
+  type WalkVoice, hoursOn, siteOf } from "@coidle/shared";
 import { EventChoiceCard } from "../components/EventCards";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { gameDeadline, gameDuration, money } from "../format";
@@ -56,10 +55,10 @@ function Stars({ n }: { n: number }) {
 
 export function WalkCard({ s, bare }: { s: PublicMallState; bare?: boolean }) {
   const t = timeInfo(s.tick);
-  const open = isHourOpen(s.hours.open, s.hours.close, t.hour);
+  const open = isHourOpen(hoursOn(s, timeInfo(s.tick).offDay).open, hoursOn(s, timeInfo(s.tick).offDay).close, t.hour);
   const cooldown = s.walk.nextTick - s.tick;
   const voices = s.walk.voices.filter((v) => v.expireTick >= s.tick);
-  const period = periodOf(t.hour, t.offDay);
+  const period = periodOf(t.hour, t.offDay, siteOf(s.site));
   const hint = !open
     ? "商場打烊中，店裡沒有客人可以聊。"
     : isPaused(s.clock)

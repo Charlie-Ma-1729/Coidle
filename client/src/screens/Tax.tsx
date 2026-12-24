@@ -15,8 +15,7 @@ import {
   laborCostFactor,
   licenseOf,
   timeInfo,
-  type PublicMallState,
-} from "@coidle/shared";
+  type PublicMallState, hoursOn } from "@coidle/shared";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { dateText, gameDeadline, money, moneyShort, pct } from "../format";
 import { categoryIcon } from "../icons";
@@ -111,7 +110,7 @@ function History({ s }: { s: PublicMallState }) {
 function Rules({ s }: { s: PublicMallState }) {
   const date = timeInfo(s.tick).date;
   const credit = invoiceCreditRate(date);
-  const f = laborCostFactor(s.hours.open, s.hours.close);
+  const f = laborCostFactor(hoursOn(s, timeInfo(s.tick).offDay).open, hoursOn(s, timeInfo(s.tick).offDay).close);
   const direct = s.shops.filter((x) => x.mode === "direct");
   const licensed = direct.filter((x) => licenseOf(x.category));
   const nonInvoice = FAMILY_ORDER.map((fam) => ({ fam, c: chosenSupplier(s, fam) })).filter((x) => x.c && x.c.def.invoice === false);
@@ -159,7 +158,7 @@ function Rules({ s }: { s: PublicMallState }) {
             <b class="small">🧑‍💼 勞動與社會保險</b>
             <p class="small dim">
               雇主負擔約 {pct(EMPLOYER_SOCIAL_RATE * 100)} 的社會保險（健保、厚生年金、雇用保險、勞災），每月繳；6、12 月發獎金（約 0.4 個月薪資）。深夜（22 點後）與每天超過 14 小時的班次，薪資加成 25%。
-              目前營業 {hoursRangeLabel(s.hours.open, s.hours.close)}，人事成本係數 ×{f.toFixed(2)}。
+              目前營業 {hoursRangeLabel(hoursOn(s, timeInfo(s.tick).offDay).open, hoursOn(s, timeInfo(s.tick).offDay).close)}，人事成本係數 ×{f.toFixed(2)}。
             </p>
           </div>
           <div>

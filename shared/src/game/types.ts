@@ -1127,7 +1127,8 @@ export interface MallState {
   flags: Record<string, boolean>;
   /** 概念定位（見 concept.ts）；沒選過就沒有這個欄位，視為「綜合型」。since＝選定時的 tick，換定位的冷卻從這裡算 */
   concept?: { id: string; since: number };
-  hours: { open: number; close: number };
+  /** open／close＝平日；holiday＝假日另外設定的時間（沒設就和平日一樣） */
+  hours: { open: number; close: number; holiday?: { open: number; close: number } };
   localRep: number;
   touristHeat: number;
   peakLocal: number;

@@ -8,7 +8,7 @@ export type Command =
   | { type: "setAutoPrice"; shopId: string; on: boolean }
   /** 直營店統一定價：全體、某樓層或某產業，設成參考價的幾 % */
   | { type: "setPriceBulk"; scope: "all" | "zone" | "group"; key?: string; pct: number }
-  | { type: "setHours"; open: number; close: number }
+  | { type: "setHours"; open: number; close: number; offDay?: boolean }
   /** 概念定位：第一次免費，之後要付費並有冷卻 */
   | { type: "setConcept"; id: string }
   | { type: "setRestock"; shopId: string; rule: Partial<RestockRule> }

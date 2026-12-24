@@ -1,4 +1,4 @@
-import { dayLedger, guestTodoCount, hoursRangeLabel, type PublicMallState } from "@coidle/shared";
+import { dayLedger, guestTodoCount, hoursRangeLabel, type PublicMallState, hoursOn, timeInfo } from "@coidle/shared";
 import { money, moneyShort } from "../../format";
 import type { HubId } from "../../stage/model";
 
@@ -12,7 +12,7 @@ export function hubSummary(s: PublicMallState, hub: HubId): Pill[] {
   switch (hub) {
     case "operate":
       return [
-        { label: "營業", value: hoursRangeLabel(s.hours.open, s.hours.close) },
+        { label: "營業", value: hoursRangeLabel(hoursOn(s, timeInfo(s.tick).offDay).open, hoursOn(s, timeInfo(s.tick).offDay).close) },
         { label: "整潔", value: `${Math.round(s.cleanliness)}%` },
         { label: "設備", value: `${Math.round(s.equipment)}%` },
       ];

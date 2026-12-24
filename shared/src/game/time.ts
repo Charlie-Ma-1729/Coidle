@@ -1,3 +1,5 @@
+import { hourShares } from "./siteTraffic";
+import type { Station } from "./site/stations";
 import { calendarDay } from "./calendar";
 import { GAME_UTC_OFFSET_HOURS, PERSONAS, TICKS_PER_DAY, TICK_MINUTES, TIME_SCALE } from "./data";
 import type { MallClock, SpeedId } from "./types";
@@ -208,11 +210,11 @@ export function reanchor(clock: MallClock, tick: number, nowMs: number): void {
 export const WEEKDAY_NAMES = ["週日", "週一", "週二", "週三", "週四", "週五", "週六"] as const;
 
 /** 24 小時的相對客流量（所有客人類型加總） */
-export function hourlyTraffic(weekend: boolean): number[] {
+export function hourlyTraffic(weekend: boolean, station?: Station): number[] {
   const out = new Array<number>(24).fill(0);
   for (const p of PERSONAS) {
     const daily = p.dailyBase * (weekend ? p.weekendMult : 1);
-    const share = weekend ? p.weekendHourShare : p.hourShare;
+    const share = hourShares(p, weekend, station);
     for (let h = 0; h < 24; h++) out[h] = (out[h] ?? 0) + daily * (share[h] ?? 0);
   }
   return out;
@@ -221,8 +223,8 @@ export function hourlyTraffic(weekend: boolean): number[] {
 export type Period = "peak" | "normal" | "quiet";
 
 /** 這個小時是尖峰、一般還是離峰（相對當天最高峰） */
-export function periodOf(hour: number, weekend: boolean): Period {
-  const t = hourlyTraffic(weekend);
+export function periodOf(hour: number, weekend: boolean, station?: Station): Period {
+  const t = hourlyTraffic(weekend, station);
   const max = Math.max(...t);
   const v = (t[hour] ?? 0) / max;
   return v >= 0.72 ? "peak" : v <= 0.3 ? "quiet" : "normal";

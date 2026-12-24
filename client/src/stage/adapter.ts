@@ -4,8 +4,7 @@
  * 純函式、不依賴 DOM／Pixi。
  */
 import { TICKS_PER_DAY, CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, stationById, STATION_TYPE_NAME, spanTicksFactor, techFx, timeInfo, weatherNow, zoneOfSite, type CategoryDef, type PublicMallState, type Shop, UNDERCURRENT,
-  guardOf,
-} from "@coidle/shared";
+  guardOf, hoursOn } from "@coidle/shared";
 import { dateText } from "../format";
 import { buildAttention, shopFlagsFrom, type PendingInvite } from "../ui/attention";
 import type { FloorLinkKind } from "./floorplan";
@@ -197,8 +196,8 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
     weather: weatherNow(s),
     // 「客流預測」科技才看得到明日預報；事件強制的天氣預報不到
     tomorrow: techFx(s.tech.done).forecast ? dayWeather(t.day + 1, zoneOfSite(s.site)) : null,
-    openHour: s.hours.open,
-    closeHour: s.hours.close,
+    openHour: hoursOn(s, timeInfo(s.tick).offDay).open,
+    closeHour: hoursOn(s, timeInfo(s.tick).offDay).close,
     attention,
   };
 }

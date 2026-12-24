@@ -73,8 +73,7 @@ import {
   type MallState,
   type PersonaId,
   type Tenant,
-  type TimeInfo,
-} from "@coidle/shared";
+  type TimeInfo, hoursOn } from "@coidle/shared";
 import { noteChainFacilityDay } from "./chainStore";
 import { applyIndexDelta } from "./events";
 import { facilityCrowd } from "./facilityCrowd";
@@ -222,9 +221,11 @@ function payUpkeep(s: MallState, f: Facility, amount: number, open: boolean): vo
   if (!open) s.today.fixedClosed = (s.today.fixedClosed ?? 0) + amount;
 }
 
+const todayHours = (s: MallState) => hoursOn(s, timeInfo(s.tick).offDay);
+
 function openHourWeights(s: MallState, weights: (h: number) => number): number {
   let sum = 0;
-  for (let h = 0; h < 24; h++) if (isHourOpen(s.hours.open, s.hours.close, h)) sum += weights(h);
+  for (let h = 0; h < 24; h++) if (isHourOpen(todayHours(s).open, todayHours(s).close, h)) sum += weights(h);
   return sum;
 }
 
@@ -621,7 +622,7 @@ function settleBookings(s: MallState, f: Facility, category: string, varRate: nu
     const hour = hours[b.slot];
     if (hour === undefined || time.hour < hour) continue;
     b.paid = true;
-    if (!isHourOpen(s.hours.open, s.hours.close, hour)) continue;
+    if (!isHourOpen(todayHours(s).open, todayHours(s).close, hour)) continue;
     const fee = b.fee * (1 + (extra?.gain ?? 0));
     settleOwn(s, f, category, fee, fee * (varRate + (extra?.cost ?? 0)), 1);
     if (b.kind === "own") applyIndexDelta(s, "touristHeat", RESERVE_HEAT_PER_OWN_SLOT);

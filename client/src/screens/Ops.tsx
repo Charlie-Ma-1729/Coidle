@@ -37,7 +37,7 @@ import {
   weatherNow,
   weatherTrafficAverage,
   PRICE_TOLERANCE,
-  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf, TROLL_MIN_LEVEL, LEGAL_DEPTS, legalOf, DISCLOSE_COST, trollCost, SMUGGLE_MIN_LEVEL, SMUGGLE, TAX_MIN_LEVEL, EVASION, ACCT_DEPTS, TIES_MIN_LEVEL, TIE_FEE, gangFee, dayOfTick } from "@coidle/shared";
+  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf, TROLL_MIN_LEVEL, LEGAL_DEPTS, legalOf, DISCLOSE_COST, trollCost, SMUGGLE_MIN_LEVEL, SMUGGLE, TAX_MIN_LEVEL, EVASION, ACCT_DEPTS, TIES_MIN_LEVEL, TIE_FEE, gangFee, dayOfTick, hoursOn, siteOf } from "@coidle/shared";
 import { CalendarCard } from "../ui/CalendarCard";
 import { ConceptCard } from "../ui/ConceptCard";
 import { FacilityCard } from "../ui/FacilityCard";
@@ -130,19 +130,21 @@ export function TimeSettings() {
 /** 營業時間（含客流預測）。 */
 export function HoursCards() {
   const s = state.value;
-  const [open, setOpen] = useState(s?.hours.open ?? 10);
-  const [close, setClose] = useState(s?.hours.close ?? 22);
   const [weekend, setWeekend] = useState(false);
+  const saved = s ? hoursOn(s, weekend) : { open: 10, close: 22 };
+  const [open, setOpen] = useState(saved.open);
+  const [close, setClose] = useState(saved.close);
 
   useEffect(() => {
     if (s) {
-      setOpen(s.hours.open);
-      setClose(s.hours.close);
+      setOpen(saved.open);
+      setClose(saved.close);
     }
-  }, [s?.hours.open, s?.hours.close]);
+  }, [weekend, saved.open, saved.close]);
+  const station = s ? siteOf(s.site) : undefined;
 
   if (!s) return null;
-  const traffic = hourlyTraffic(weekend);
+  const traffic = hourlyTraffic(weekend, station);
   const peak = Math.max(...traffic);
   const total = traffic.reduce((a, b) => a + b, 0);
   const captured = traffic.reduce((a, v, h) => (isHourOpen(open, close, h) ? a + v : a), 0);
@@ -161,8 +163,8 @@ export function HoursCards() {
               const wk = ti.offDay;
               // 天氣與日曆也算進去：下雨、颱風時整體人流會明顯變少；連假、節日則會變多（i = 0 是此刻，含事件強制的天氣）
               const w = i === 0 ? weatherNow(s) : weatherAt(ti.day, h, zoneOfSite(s.site));
-              const v = (hourlyTraffic(wk)[h] ?? 0) * weatherTrafficAverage(w) * calendarTrafficAverage(ti.day);
-              const mx = Math.max(...hourlyTraffic(wk)) * 1.1;
+              const v = (hourlyTraffic(wk, station)[h] ?? 0) * weatherTrafficAverage(w) * calendarTrafficAverage(ti.day);
+              const mx = Math.max(...hourlyTraffic(wk, station)) * 1.1;
               return <div class="bar" key={i} title={`${h}:00　${weatherName(w)}　${Math.round((v / mx) * 100)}%`} style={{ height: `${Math.max(4, Math.min(100, (v / mx) * 100))}%` }} />;
             })}
           </div>
@@ -186,12 +188,13 @@ export function HoursCards() {
         <div class="stack">
           <div class="row">
             <Btn small kind={!weekend ? "primary" : "ghost"} onClick={() => setWeekend(false)}>
-              平日客流
+              平日
             </Btn>
             <Btn small kind={weekend ? "primary" : "ghost"} onClick={() => setWeekend(true)}>
-              假日客流
+              假日
             </Btn>
           </div>
+          {station && <p class="small">{station.name}站前的{weekend ? "假日" : "平日"}人流：每個車站的時段不一樣。</p>}
           <div class="hours-chart" aria-label="24 小時客流">
             {traffic.map((v, h) => (
               <div key={h} class={`h ${isHourOpen(open, close, h) ? "open" : ""}`} style={{ height: `${(v / peak) * 100}%`, outline: h === nowHour ? "1px solid var(--cyan)" : undefined }} />
@@ -230,8 +233,8 @@ export function HoursCards() {
               </select>
             </Field>
           </div>
-          <p class="small dim">粉紅色是營業中的時段。尖峰時段沒開門就等於把客人送給別人；但開得越久，人事與水電也照算。打烊可以選到隔天凌晨（例如 05:00–03:00），深夜 22–05 點的薪資有 25% 加成。</p>
-          <Btn kind="primary" disabled={!validHours(open, close) || (open === s.hours.open && close === s.hours.close)}onClick={() => run({ type: "setHours", open, close }, "營業時間已更新")}>
+          <p class="small dim">平日和假日分開設定（假日沒設過就和平日一樣）。粉紅色是營業中的時段。尖峰時段沒開門就等於把客人送給別人；但開得越久，人事與水電也照算。打烊可以選到隔天凌晨（例如 05:00–03:00），深夜 22–05 點的薪資有 25% 加成。</p>
+          <Btn kind="primary" disabled={!validHours(open, close) || (open === saved.open && close === saved.close)}onClick={() => run({ type: "setHours", open, close, ...(weekend ? { offDay: true } : {}) }, weekend ? "假日營業時間已更新" : "平日營業時間已更新")}>
             套用營業時間
           </Btn>
         </div>

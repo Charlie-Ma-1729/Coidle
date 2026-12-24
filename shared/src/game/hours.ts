@@ -6,6 +6,11 @@ export const MIN_OPEN_SPAN = 4;
 /** 最晚打烊：隔天 05:00（再晚就和下一個早班接在一起了） */
 export const MAX_CLOSE_HOUR = 29;
 
+/** 這一天用哪一組營業時間：假日另外設定過就用假日的，否則和平日一樣 */
+export function hoursOn(s: { hours: { open: number; close: number; holiday?: { open: number; close: number } } }, offDay: boolean): { open: number; close: number } {
+  return offDay && s.hours.holiday ? s.hours.holiday : s.hours;
+}
+
 /** 這個整點（0–23）有沒有在營業；跨午夜時，隔天凌晨（小時 < close − 24）也算營業中 */
 export function isHourOpen(open: number, close: number, hour: number): boolean {
   if (hour >= open && hour < close) return true;

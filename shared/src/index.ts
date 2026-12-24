@@ -6,6 +6,7 @@ export * from "./game/commands";
 export * from "./game/inputGuard";
 export * from "./game/social";
 export * from "./game/time";
+export * from "./game/siteTraffic";
 export * from "./game/notify";
 export * from "./game/hours";
 export * from "./game/calendar";

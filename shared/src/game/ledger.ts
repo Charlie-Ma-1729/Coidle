@@ -4,6 +4,10 @@ import { upkeepCostPerDay } from "./upkeep";
 import { deptWages } from "./undercurrent";
 import { spanWageFactor } from "./floor";
 import { isHourOpen } from "./hours";
+import { hoursOn } from "./hours";
+import { timeInfo as clockOf } from "./time";
+/** 今天適用的營業時間 */
+const today = (s: { tick?: number; hours: Parameters<typeof hoursOn>[0]["hours"] }) => hoursOn(s, s.tick !== undefined && clockOf(s.tick).offDay);
 import { RESERVE_UPKEEP_PER_DAY } from "./regulars";
 import { laborCostFactor } from "./tax";
 import { techFx } from "./tech";
@@ -18,7 +22,7 @@ export const wageLevelFactor = (level: number): number => 1 + 0.15 * (level - 1)
 export function shopWagePerDay(s: Pick<MallState, "hours" | "tech">, shop: Pick<Shop, "mode" | "category" | "level"> & Partial<Pick<Shop, "span">>): number {
   if (shop.mode === "lease") return 0;
   const cat = CATEGORY_BY_ID[shop.category];
-  return cat ? cat.wage * wageLevelFactor(shop.level) * spanWageFactor(shop.span) * laborCostFactor(s.hours.open, s.hours.close) * techFx(s.tech.done).wageMult : 0;
+  return cat ? cat.wage * wageLevelFactor(shop.level) * spanWageFactor(shop.span) * laborCostFactor(today(s).open, today(s).close) * techFx(s.tech.done).wageMult : 0;
 }
 
 /** 一天的薪資（深夜與長時間營業有加成） */
@@ -61,7 +65,7 @@ export function fixedCostBreakdown(s: CostInput & { regulars: { reserved?: boole
   const wages = dailyWages(s);
   const reserved = s.regulars.filter((r) => r.reserved).length * RESERVE_UPKEEP_PER_DAY;
   const perDay = overhead + wages + reserved;
-  const openHours = Math.max(0, Math.min(24, s.hours.close - s.hours.open));
+  const openHours = Math.max(0, Math.min(24, today(s).close - today(s).open));
   const closedHours = 24 - openHours;
   return { utilities, upkeep, wages, reserved, perDay, perHour: perDay / 24, closedHours, closedPerDay: (perDay / 24) * closedHours };
 }
@@ -199,7 +203,7 @@ export function shopLedger(s: Pick<MallState, "hours" | "tech" | "tick">, shop: 
   if (shop.day.lost >= 3) reasons.push({ tone: "warn", text: `${shop.day.lost} 組客人排不到位子（店太小或人手不足，可以升級）。` });
   if (shop.freshness < 50) reasons.push({ tone: "warn", text: `新鮮感只剩 ${Math.round(shop.freshness)}，客人覺得老氣，辦新鮮活動或研發新品可以補回來。` });
   if (reasons.length === 0) {
-    if (revenue === 0 && hour < s.hours.open && !isHourOpen(s.hours.open, s.hours.close, hour)) reasons.push({ tone: "info", text: "還沒開門，但薪資整天均攤，已經先累計了。" });
+    if (revenue === 0 && hour < today(s).open && !isHourOpen(today(s).open, today(s).close, hour)) reasons.push({ tone: "info", text: "還沒開門，但薪資整天均攤，已經先累計了。" });
     else if (revenue > cost) reasons.push({ tone: "warn", text: `每份都有賺，但客人還不夠多，攤不平這間店每天 ${money(shopWagePerDay(s, shop))} 的薪資。${dayFraction < 0.9 ? "今天還沒結束，營收還在累積。" : "可以考慮促銷、新鮮活動或調整營業時間。"}` });
     else reasons.push({ tone: "info", text: "今天客人還少，營收還沒蓋過薪資。" });
   }

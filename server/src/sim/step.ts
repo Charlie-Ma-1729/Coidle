@@ -63,8 +63,7 @@ import {
   type Shop,
   UPKEEP,
   upkeepCostPerDay,
-  upkeepTarget,
-} from "@coidle/shared";
+  upkeepTarget, hoursOn, hourShares, siteOf } from "@coidle/shared";
 import { closeShop } from "@coidle/shared";
 import { nameDraw, shopNameScore, teamTrafficMult, TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, hqRent, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
@@ -198,7 +197,8 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
 }
 
 export function isOpen(s: MallState, time: TimeInfo): boolean {
-  return isHourOpen(s.hours.open, s.hours.close, time.hour);
+  const h = hoursOn(s, time.offDay);
+  return isHourOpen(h.open, h.close, time.hour);
 }
 
 // ───────── 建造與進貨 ─────────
@@ -491,7 +491,7 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
   const extras: { p: PersonaDef; shops: Shop[]; key: string }[] = [];
 
   for (const p of PERSONAS) {
-    const share = (time.offDay ? p.weekendHourShare : p.hourShare)[time.hour] ?? 0;
+    const share = hourShares(p, time.offDay, siteOf(s.site))[time.hour] ?? 0;
     const daily = p.dailyBase * (time.offDay ? p.weekendMult : 1);
     const lambda =
       TRAFFIC_COMPENSATION *

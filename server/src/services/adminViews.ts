@@ -90,7 +90,7 @@ export class AdminViews {
         ["遊戲日", Math.floor(s.tick / TICKS_PER_DAY)],
         ["在地口碑", Math.round(s.localRep)],
         ["觀光熱度", Math.round(s.touristHeat)],
-        ["營業時間", `${s.hours.open}–${s.hours.close}`],
+        ["營業時間", `${s.hours.open}–${s.hours.close}${s.hours.holiday ? `（假日 ${s.hours.holiday.open}–${s.hours.holiday.close}）` : ""}`],
         ["車站", station],
         ["自有地", s.site?.owned ? "是" : "否"],
         ["待決事件", s.pending.length],
