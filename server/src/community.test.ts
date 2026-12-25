@@ -302,6 +302,32 @@ describe("町聲", () => {
   });
 });
 
+describe("町聲：回覆失敗", () => {
+  it("AI 沒寫出能用的、罐頭句也用完：暫停一段時間再打；一次只送一則", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    await c.converse(null); // 先完成上線補登
+    const post = c.post(t.v, { text: "週末有活動", type: "promo" });
+    await c.review(async () => ({ bad: [] }));
+    t.clock.t += 3_600_000;
+    c.post(t.v, { text: "歡迎來逛", replyTo: c.thread(t.v, post).replies[0]!.id });
+    await c.review(async () => ({ bad: [] }));
+    (c as unknown as { unheard: () => string[] }).unheard = () => [];
+    let calls = 0;
+    const broken = async (_p: string, m: { content: string }[]) => {
+      calls++;
+      expect(JSON.parse(m[1]!.content).replies).toHaveLength(1);
+      return null;
+    };
+    expect(await c.converse(broken)).toBe(0);
+    expect(await c.converse(broken)).toBe(0);
+    expect(calls).toBe(1);
+    t.clock.t += 16 * 60_000;
+    await c.converse(broken);
+    expect(calls).toBe(2);
+  });
+});
+
 describe("町聲：過時內容", () => {
   it("平面圖氣泡只講還成立的事，狀況解除的舊抱怨也不再上動態牆", async () => {
     const t = await setup();

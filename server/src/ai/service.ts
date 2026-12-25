@@ -282,7 +282,7 @@ export class ContentService {
     } catch {
       out = null;
     }
-    this.repo.addLedger({ ts: this.now(), purpose, model: r.model, promptTokens: r.promptTokens, completionTokens: r.completionTokens, costUsd: r.costUsd ?? this.estimate(messages, r.completionTokens || maxTokens), ok: out !== null, note: out === null ? "解析失敗" : "" });
+    this.repo.addLedger({ ts: this.now(), purpose, model: r.model, promptTokens: r.promptTokens, completionTokens: r.completionTokens, costUsd: r.costUsd ?? this.estimate(messages, r.completionTokens || maxTokens), ok: out !== null, note: out === null ? `解析失敗：${r.text.replace(/\s+/g, " ").trim().slice(0, 150) || "（空白）"}` : "" });
     return out;
   }
 
