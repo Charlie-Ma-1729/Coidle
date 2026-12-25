@@ -615,25 +615,16 @@ describe("町聲：頭像與橫幅", () => {
     expect(c.art.faces(null).faces[MEDIA_ACCOUNT.key]?.a).toBeDefined();
   });
 
-  it("上傳待審時只有自己看得到；沒過就丟掉；管理室可下架", async () => {
+  it("上傳直接公開、不叫 AI；非圖片不收；管理室可下架", async () => {
     const t = await setup();
     const key = `m:${t.mallId}`;
     const art = t.a.service.community.art;
     expect((await t.post("art", { slot: "a", data: "data:image/svg+xml;base64,AAAA" })).statusCode).toBe(400);
     expect((await t.post("art", { slot: "a", data: PNG })).statusCode).toBe(200);
-    expect(art.faces(null).faces[key]).toBeUndefined();
-    expect(art.faces(key).pending).toEqual(["a"]);
-    const id = art.faces(key).faces[key]!.a![0];
-    expect(art.read(id, () => false)).toBeNull();
-    await art.review(painter(null));
-    expect(art.faces(key).pending).toEqual(["a"]);
-    await art.review(painter(true));
+    const id = art.faces(null).faces[key]!.a![0];
     expect(art.read(id, () => false)?.mime).toBe("image/png");
     art.takedown(key);
     expect(art.faces(key).faces[key]).toBeUndefined();
-    await t.post("art", { slot: "a", data: PNG });
-    await art.review(painter(false));
-    expect(art.faces(key).faces[key]?.a).toBeUndefined();
   });
 });
 
@@ -731,26 +722,6 @@ describe("町聲：玩家提到地名", () => {
     const c = t.a.service.community;
     const id = c.post({ userId: t.userId, mallId: t.mallId }, { text: "嵐山、長崎、鎌倉、大阪的朋友都歡迎", type: "talk" });
     expect(c.db.get(id)).toBeTruthy();
-  });
-});
-
-describe("町聲：上傳頭像橫幅", () => {
-  it("兩格分開；沒通過的那格告訴本人，另一格不受影響", async () => {
-    const t = await setup();
-    const art = t.a.service.community.art;
-    const key = `m:${t.mallId}`;
-    const img = { mime: "image/png", bytes: Buffer.from("89504e470d0a1a0a", "hex") };
-    const say = (ok: boolean) => ({ image: async () => null, ask: async () => ({ ok, ...(ok ? {} : { reason: "圖裡有網址" }) }) });
-    art.upload(key, "a", img);
-    await art.review(say(true));
-    art.upload(key, "b", img);
-    await art.review(say(false));
-    const f = art.faces(key);
-    expect(f.faces[key]?.a).toBeTruthy();
-    expect(f.faces[key]?.b).toBeUndefined();
-    expect(f.rejected).toEqual(["b"]);
-    expect(f.reasons).toEqual({ b: "圖裡有網址" });
-    expect(art.faces(null).rejected).toEqual([]);
   });
 });
 

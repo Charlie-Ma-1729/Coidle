@@ -46,7 +46,6 @@ const talkTimer = setInterval(() => {
     .then(() => service.community.remember(ask))
     .then(() => service.community.interviews(ask))
     .then(() => service.community.rewriteOld(ask))
-    .then(() => service.community.art.review(content))
     .catch((e) => console.error("[social]", e));
 }, 60_000);
 // 町聲頭像與橫幅：開機後先畫一張，之後每 30 分鐘最多一張（週刊優先）

@@ -872,7 +872,6 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     if (b.data !== null && !img) throw new ServiceError(400, "只收 200KB 以內的 PNG、JPEG、WebP 圖片");
     if (img && service.community.art.uploadsSince(key, now() - 86_400_000) >= 10) throw new ServiceError(429, "今天換太多次了，明天再來");
     service.community.art.upload(key, slot, img);
-    void service.community.art.review(content).catch((e) => console.error("[art]", e));
     return { ok: true };
   });
   app.post("/api/malls/:id/social/me", async (req) => {
