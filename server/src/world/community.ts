@@ -235,6 +235,7 @@ const REFEREE = `你是一個經營遊戲虛構社群的編輯，負責看懂町
 分清楚敵我：幾家一起罵第三方是同一邊，彼此不是在吵；同一個集團的商場也可能內鬥，看內容判斷。看不出明確對象就回 feud=false，不要猜。
 是的話：
 - "target"：被針對的那一方商場名（從名單照抄）。
+- "jab"：這一則本身有沒有在指控、反駁、酸或嗆對方（true／false）。單純解釋自己剛才的話、緩頰、叫大家別吵、歡迎光臨都是 false。
 - "issue"：這一則在爭的是哪一件事，一句話，只寫這一件。
 - "sayA"：發文者在這件事上主張什麼；"sayB"：被針對的那一方主張什麼。各一句，寫清楚誰指控誰、誰否認；對方沒回應過這件事就給空字串。指控不是事實，寫成「某某指稱」。
 - "news"：週刊記者的一句短報導，符合目前情勢，只寫對話裡看得到的事，不加原因、數字或結論，不選邊。下筆前先弄懂原文是在說誰、是認真的還是反諷、玩笑、看熱鬧、打廣告（例如「可惜這種熱鬧我們這裡看不到，但便宜貨買得到」是在調侃對方鬧劇多、順便宣傳自己，不是看不到對方的內容）；轉述要和原意一致。拿不準就直接用「」引原文一小段，不要自己改述。
@@ -247,7 +248,7 @@ const REFEREE = `你是一個經營遊戲虛構社群的編輯，負責看懂町
 - "review"：一句客人留在那家商場網路評價上的質疑，口吻是去過店裡的人。
 另外在 "situation" 用 200 字以內更新目前情勢（誰跟誰、為了什麼、哪些是同一邊、現在到哪一步）。
 繁體中文（台灣用語）；news 與 comments 每則 60 字以內；不提真實人名、品牌、企業或地名；不寫辱罵、歧視、暴力。
-只輸出 JSON：{"situation":"…","posts":[{"id":編號,"feud":true,"target":"商場名","issue":"…","sayA":"…","sayB":"…","news":"…","comments":["…"],"favor":"都不","doubted":"商場名","doubts":["…"],"review":"…"}]}。`;
+只輸出 JSON：{"situation":"…","posts":[{"id":編號,"feud":true,"target":"商場名","jab":true,"issue":"…","sayA":"…","sayB":"…","news":"…","comments":["…"],"favor":"都不","doubted":"商場名","doubts":["…"],"review":"…"}]}。`;
 const HASHTAG = /#[^\s#，。！？、]{1,20}/g;
 /** 遊戲 1 小時＝真實 10 分鐘 */
 const GAME_HOUR_MS = 3_600_000 / TIME_SCALE;
@@ -836,12 +837,10 @@ export class CommunityService {
     // 裁判整理好的爭點：只給這場架的內容，整體情勢會讓別的事件混進來
     const [say, reply] = i === 0 ? [f.sayA, f.sayB] : [f.sayB, f.sayA];
     const stance = { ...(f.issue ? { 爭點: f.issue } : {}), ...(say ? { [`「${mine.name}」的主張`]: say } : {}), ...(reply ? { [`「${other?.name ?? "對方"}」的主張`]: reply } : {}) };
-    const up = post.reply_to ?? post.quote_of;
-    const parent = up ? this.db.get(up) : undefined;
     for (let k = 0; k < n; k++) {
       const who = socks[k]!;
       const id = this.db.add({ ts: now, visible_at: now + Math.floor((3 + this.rnd() * 12 + k * 14) * 60_000), ...sock(who), kind: "troll", topic: run.good ? "troll_good" : "troll_bad", about_key: run.target, reply_to: f.post, text: lines[k]!, reviewed: 1, base_likes: Math.floor(this.rnd() * 9) });
-      this.draft(id, { 誰: `一般居民，${SOCK_VOICE[who % (SOCK_VOICE.length - 1)]}`, 情況: `町聲上「${mine.name}」和「${other?.name ?? "另一家"}」正在吵。在這則貼文下留言，${run.good ? `你挺「${mine.name}」` : `你不認同「${mine.name}」`}。只談下面寫的爭點，不要扯到別的事件；哪句話是誰主張的不要弄反；直接表明立場，不要兩邊各打一下、不要說先觀望。不要把沒證實的事講成事實，也不要每次都叫人拿證據。像一般人講話，不要像廣告或聲明，不要自稱知道內情`, ...stance, 官方貼文: post.text, 發文者: post.author_name, ...(parent ? { 這則在回: `${parent.author_name}：${parent.text.slice(0, 200)}` } : {}), 不附情勢: true, 照內容才貼: true });
+      this.draft(id, { 誰: `一般居民，${SOCK_VOICE[who % (SOCK_VOICE.length - 1)]}`, 情況: `町聲上「${mine.name}」和「${other?.name ?? "另一家"}」正在吵。在這則貼文下留言，${run.good ? `你挺「${mine.name}」` : `你不認同「${mine.name}」`}。只談下面寫的爭點，不要扯到別的事件；哪句話是誰主張的不要弄反；立場要清楚，不要兩邊各打一下、不要說先觀望。挑爭點裡的一個細節，用自己的話講為什麼，理由一定要對你這一邊有利；不要用「我挺」「我站」「我不認同」這種表態句開頭；店名能省就省，要寫就用簡稱。不要把沒證實的事講成事實，也不要每次都叫人拿證據。像一般人講話，不要像廣告或聲明，不要自稱知道內情`, ...stance, 官方貼文: post.text, 發文者: post.author_name, 不附情勢: true, 照內容才貼: true });
     }
     run.left -= n;
     return n;
@@ -1060,7 +1059,7 @@ export class CommunityService {
         要判斷: todo.map((t) => t.r.id),
         貼文資料: todo.map((t) => ({ id: t.r.id, 發文者: t.r.author_name, ...(t.direct ? { 針對: t.direct.name, 對方回過: this.answered(posts, t.direct.key, t.r.author_key) } : {}) })),
       };
-      const out = (await ask("social_feud", [{ role: "system", content: REFEREE }, { role: "user", content: JSON.stringify(input) }], 3000)) as { situation?: unknown; posts?: { id?: unknown; feud?: unknown; target?: unknown; news?: unknown; comments?: unknown; favor?: unknown; doubted?: unknown; doubts?: unknown; review?: unknown; issue?: unknown; sayA?: unknown; sayB?: unknown }[] } | null;
+      const out = (await ask("social_feud", [{ role: "system", content: REFEREE }, { role: "user", content: JSON.stringify(input) }], 3000)) as { situation?: unknown; posts?: { id?: unknown; feud?: unknown; target?: unknown; news?: unknown; comments?: unknown; favor?: unknown; doubted?: unknown; doubts?: unknown; review?: unknown; issue?: unknown; sayA?: unknown; sayB?: unknown; jab?: unknown }[] } | null;
       if (!out || !Array.isArray(out.posts)) return 0;
       if (typeof out.situation === "string" && !realNameHit(out.situation)) this.repo.setMeta("social_situation", out.situation.slice(0, 400));
       const clean = (s: unknown): string | null => (typeof s === "string" && !checkText(s.trim(), { min: 2, max: SOCIAL.maxLength, allowKana: true }) && !realNameHit(s) ? s.trim() : null);
@@ -1078,10 +1077,13 @@ export class CommunityService {
         // 記下現在吵什麼，手上還有水軍的人跟著站隊
         const [issue, sayA, sayB] = [clean(ai.issue), clean(ai.sayA), clean(ai.sayB)];
         const live: LiveFeud = { post: t.r.id, a: t.r.author_key, b: foe.key, at: now, ...(issue ? { issue } : {}), ...(sayA ? { sayA } : {}), ...(sayB ? { sayB } : {}) };
-        this.repo.setMeta("social_feuds_live", JSON.stringify([...this.stored<LiveFeud>("social_feuds_live", now), live].slice(-20)));
-        const runs = this.stored<TrollRun>("social_troll_runs", now);
-        for (const run of runs) this.takeSide(run, live, now);
-        this.repo.setMeta("social_troll_runs", JSON.stringify(runs));
+        // 緩頰、澄清的貼文不引水軍：硬要選邊只會寫出不知所云的話
+        if (ai.jab !== false) {
+          this.repo.setMeta("social_feuds_live", JSON.stringify([...this.stored<LiveFeud>("social_feuds_live", now), live].slice(-20)));
+          const runs = this.stored<TrollRun>("social_troll_runs", now);
+          for (const run of runs) this.takeSide(run, live, now);
+          this.repo.setMeta("social_troll_runs", JSON.stringify(runs));
+        }
         // 有新進展就報、不限次數；AI 說沒進展（空字串）就不報。AI 沒寫出可用的稿子時，才照 12 小時一次補制式稿
         const twoSided = this.answered(posts, foe.key, t.r.author_key);
         const written0 = clean(ai.news);
