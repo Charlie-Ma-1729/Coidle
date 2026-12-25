@@ -154,7 +154,13 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   const gid = (req: { params: unknown }) => Number((req.params as { gid: string }).gid);
   const contribList = (v: unknown) => (Array.isArray(v) ? (v as { mallId: number; shares: number }[]) : []);
   const holdingUser = (req: Parameters<typeof requireUser>[0]) => requireUser(req, repo, now());
-  const holdingOverview = (userId: number) => ({ groups: service.holding.groupsOfUser(userId), apps: service.holding.appsOfUser(userId), sales: service.holding.db.salesTo(userId, now()).map((r) => ({ id: r.id, groupName: service.holding.db.group(r.group_id)?.name ?? "集團", ...(JSON.parse(r.data_json) as object) })) });
+  const holdingOverview = (userId: number) => service.holding.overview(userId);
+  /** 用名單挑的人（inviteIds／toId）只能是認識的人（同商場或同集團）；其他人要打帳號 */
+  const knownPlayer = (userId: number, id: unknown): number => {
+    const hit = service.holding.friendsOf(userId).find((f) => f.userId === Number(id));
+    if (!hit) throw new ServiceError(404, "找不到這位玩家");
+    return hit.userId;
+  };
   app.get("/api/groups", async (req) => holdingOverview(holdingUser(req).id));
   app.post("/api/groups/apps", async (req) => {
     const user = holdingUser(req);
@@ -165,6 +171,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
       if (!u) throw new ServiceError(404, `找不到玩家「${n}」`);
       return u.id;
     });
+    if (Array.isArray(b.inviteIds)) for (const x of b.inviteIds as unknown[]) ids.push(knownPlayer(user.id, x));
     service.holding.createApp(user.id, str(b.name, "集團名稱", 1, 16), ids);
     return holdingOverview(user.id);
   });
@@ -206,9 +213,9 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
       return { ok: true };
     }
     if (action === "sale") {
-      const to = repo.userByName(String(b.to ?? "").trim());
-      if (!to) throw new ServiceError(404, "找不到這位玩家");
-      service.holding.offerSale(id, user.id, to.id, Number(b.shares), Number(b.price));
+      const to = b.toId !== undefined ? knownPlayer(user.id, b.toId) : repo.userByName(String(b.to ?? "").trim())?.id;
+      if (to === undefined) throw new ServiceError(404, "找不到這位玩家");
+      service.holding.offerSale(id, user.id, to, Number(b.shares), Number(b.price));
     } else if (action === "capital") service.holding.requestCapital(id, user.id, Number(b.amount));
     else if (action === "contribute") service.holding.requestContribute(id, user.id, contribList(b.contributions));
     else if (action === "buyback") service.holding.buyback(id, user.id, Number(b.shares));

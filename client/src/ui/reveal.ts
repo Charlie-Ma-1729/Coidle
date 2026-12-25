@@ -122,7 +122,8 @@ export function hubVisible(s: PublicMallState, hub: HubId): boolean {
 /** 某個樞紐目前要顯示的分頁 id（依定義順序）；樞紐不可見時回傳空陣列 */
 export function visibleTabs(s: PublicMallState, hub: HubId): string[] {
   if (!hubVisible(s, hub)) return [];
-  return FEATURES.filter((f) => f.hub === hub && f.tab !== null && f.visible(s)).map((f) => f.tab!);
+  // 集團本部沒有自己的商場：聯名合作、周邊競爭是商場的事
+  return FEATURES.filter((f) => f.hub === hub && f.tab !== null && f.visible(s) && !(s.hq && (f.id === "world.coop" || f.id === "world.rivals"))).map((f) => f.tab!);
 }
 
 export interface IndexEntry {

@@ -1850,7 +1850,7 @@ describe("stage UI panels with real state", () => {
     });
     const { Group } = await import("./screens/Group");
     await mount(<Group />);
-    expect(container.textContent).toContain("個人財務 → 集團"); // 總開關開著：改由集團控股公司成立
+    expect(container.textContent).toContain("成立集團"); // 總開關開著：改由集團控股公司成立
     GROUP_HOLDING.enabled = false; // 以下是關掉開關時的舊畫面（緊急回滾用）
     store.state.value = { ...store.state.value! };
     await mount(<Group />);
@@ -1954,7 +1954,7 @@ describe("stage UI panels with real state", () => {
     });
     const { GroupHome } = await import("./screens/GroupHome");
     await mount(<GroupHome />);
-    await press("資金與股權");
+    await press("股東與資金");
     expect(container.textContent).toContain("集團庫");
     expect(container.textContent).toContain("湯之宿");
     expect(container.textContent).toContain("欠集團");
@@ -1970,6 +1970,48 @@ describe("stage UI panels with real state", () => {
     store.groupPage.value = "home";
   });
 
+
+  it("founding a group: one screen, wallet or mall money, and the mall stake is preselected", async () => {
+    store.user.value = { id: 1, username: "a", displayName: "阿明", role: "player" };
+    store.holdings.value = { groups: [], apps: [], sales: [], friends: [{ userId: 2, name: "小華" }], options: [{ mallId: 1, name: "甲商場", shares: 10_000, total: 10_000, level: 5, revenue: 5_000_000_000, funds: 900_000_000, value: 2_000_000_000 }] };
+    const { FoundGroup } = await import("./components/finance/FoundGroup");
+    await mount(<FoundGroup wallet={1_000_000} />);
+    const submit = () => Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "成立集團")!;
+    expect(container.textContent).toContain("甲商場");
+    expect(submit().disabled).toBe(true); // 還沒取名
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="集團名稱"]')!;
+    input.value = "朝日集團";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    await tick();
+    expect(submit().disabled).toBe(false); // 錢包不夠時預設改用商場的錢
+    Array.from(container.querySelectorAll<HTMLInputElement>('input[name="fg-pay"]'))[0]!.click();
+    await tick();
+    expect(container.textContent).toContain("個人錢包還差"); // 硬選錢包會說差多少
+    expect(submit().disabled).toBe(true);
+    await press("和朋友合資");
+    expect(container.textContent).toContain("小華");
+    store.holdings.value = null;
+  });
+
+  it("the group page opens its windows in place instead of jumping to the mall screen", async () => {
+    store.state.value = publicState(2, (s) => {
+      s.level = 6;
+      s.group = { name: "朝日集團", foundedTick: 0, treasury: 0 };
+      s.hq = { groupId: 1, malls: 1, list: [{ id: 7, name: "甲商場", level: 6, shops: 3, pending: 2 }] };
+    });
+    store.mallId.value = 9;
+    store.myMalls.value = [{ id: 7, name: "甲商場", role: "gm", isOwner: true, paused: false, waiting: 0 }];
+    store.groupPage.value = "home";
+    const { GroupDock } = await import("./screens/GroupDock");
+    await mount(<GroupDock />);
+    await press("待辦");
+    expect(container.textContent).toContain("甲商場有 2 件事等你決定");
+    await press("設定");
+    expect(store.groupPage.value).toBe("home");
+    expect(store.mallId.value).toBe(9);
+    store.groupWindow.value = null;
+    store.myMalls.value = [];
+  });
 
   it("the action log keeps older pages when a live refresh brings new rows", async () => {
     const { mergeLatest } = await import("./admin/ActionsTab");

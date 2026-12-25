@@ -637,11 +637,11 @@ export function World({ part }: { part?: WorldPart } = {}) {
                   </button>
                   {open === e.key && (
                     <div class="small" style={{ marginTop: "6px" }}>
-                      {!isMine && related.includes(e.key) && <p class="small">🔗 {RELATED_BLOCK_TEXT}。</p>}
-                      {!isMine && related.includes(e.key) && <AffiliatePanel entry={e} onDone={() => void load()} />}
-                      {!isMine && !related.includes(e.key) && <TradePanel entry={e} onDone={() => void load()} />}
-                      {!isMine && !related.includes(e.key) && <CompetePanel key={focusPersona?.key === e.key ? focusPersona.persona ?? "f" : "-"} entry={e} shieldedUntil={view?.shields[e.key] ?? 0} scoutedUntil={scouts[e.key] ?? 0} onDone={() => void load()} defaultPersona={focusPersona?.key === e.key ? focusPersona.persona : undefined} />}
-                      {!isMine && !related.includes(e.key) && (
+                      {!s?.hq && !isMine && related.includes(e.key) && <p class="small">🔗 {RELATED_BLOCK_TEXT}。</p>}
+                      {!s?.hq && !isMine && related.includes(e.key) && <AffiliatePanel entry={e} onDone={() => void load()} />}
+                      {!s?.hq && !isMine && !related.includes(e.key) && <TradePanel entry={e} onDone={() => void load()} />}
+                      {!s?.hq && !isMine && !related.includes(e.key) && <CompetePanel key={focusPersona?.key === e.key ? focusPersona.persona ?? "f" : "-"} entry={e} shieldedUntil={view?.shields[e.key] ?? 0} scoutedUntil={scouts[e.key] ?? 0} onDone={() => void load()} defaultPersona={focusPersona?.key === e.key ? focusPersona.persona : undefined} />}
+                      {!s?.hq && !isMine && !related.includes(e.key) && (
                         <Btn
                           small
                           disabled={busy || alliances.some((a) => a.partnerKey === e.key)}

@@ -229,3 +229,19 @@ describe("旗下商場的權限", () => {
     expect(open.statusCode).toBe(403);
   });
 });
+
+describe("畫面用的總覽", () => {
+  it("列出可放入的商場與可邀請的人；用名單邀請只能挑認識的人", async () => {
+    const a = make();
+    const w = await world(a);
+    const before = (await a.app.inject({ method: "GET", url: "/api/groups", headers: { cookie: w.alice.cookie } })).json();
+    expect(before.options.map((o: { mallId: number }) => o.mallId)).toEqual([w.A]);
+    expect(before.friends).toEqual([]);
+    const no = await a.app.inject({ method: "POST", url: "/api/groups/apps", headers: { cookie: w.alice.cookie }, payload: { name: "集團", inviteIds: [w.bob.id] } });
+    expect(no.statusCode).toBe(404);
+    found(a, w);
+    const after = (await a.app.inject({ method: "GET", url: "/api/groups", headers: { cookie: w.alice.cookie } })).json();
+    expect(after.options).toEqual([]);
+    expect(after.friends.map((f: { userId: number }) => f.userId)).toContain(w.bob.id);
+  });
+});

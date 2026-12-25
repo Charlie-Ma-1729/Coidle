@@ -1,4 +1,4 @@
-import { backToGroup, hqHome } from "./groupNav";
+import { backToGroup, groupHomeId } from "./groupNav";
 import { GroupDock } from "./screens/GroupDock";
 import { useEffect, useState } from "preact/hooks";
 import type { ComponentType } from "preact";
@@ -9,7 +9,8 @@ import { Auth } from "./screens/Auth";
 import { Lobby } from "./screens/Lobby";
 import { StageGame } from "./stage/StageGame";
 import { GroupHome, VenturePage } from "./screens/GroupHome";
-import { authReady, bootstrap, groupPage, mallId, state, user } from "./store";
+import { HOLDING } from "@coidle/shared";
+import { authReady, bootstrap, groupPage, holdings, mallId, openPersonal, state, user } from "./store";
 
 // 管理室與開發用範例只有少數人會開，進到那個畫面才下載
 const loadConsole = () => import("./admin/Console").then((m) => m.Console);
@@ -43,6 +44,21 @@ export function App() {
   return <MainApp />;
 }
 
+/** 商場畫面右上的集團捷徑：回集團首頁／有邀請／條件達到可以成立 */
+function GroupShortcut() {
+  const go = (label: string, fn: () => unknown) => (
+    <button type="button" class="group-back" onClick={() => void fn()}>
+      {label}
+    </button>
+  );
+  if (groupHomeId() !== null) return go("🏢 集團首頁", backToGroup);
+  const h = holdings.value;
+  if (!h) return null;
+  if (h.sales.length > 0 || h.apps.some((a) => a.members.some((m) => m.userId === user.value?.id && !m.confirmed))) return go("✉️ 有集團邀請", () => openPersonal("group"));
+  if (h.apps.length === 0 && h.options.some((o) => o.level >= HOLDING.minLevel && o.revenue >= HOLDING.minRevenue)) return go("🏢 成立集團", () => openPersonal("group"));
+  return null;
+}
+
 function MainApp() {
   useEffect(() => {
     bootstrap();
@@ -71,11 +87,7 @@ function MainApp() {
     body = (
       <>
         <StageGame />
-        {(state.value?.group || hqHome.value !== null) && (
-          <button type="button" class="group-back" onClick={() => void backToGroup()}>
-            🏢 {hqHome.value !== null ? "回集團" : "集團首頁"}
-          </button>
-        )}
+        <GroupShortcut />
       </>
     );
 

@@ -146,3 +146,10 @@
 - 撥款只限持股 100% 的商場；上繳記配当、撥入記増資，不課稅無冷卻；有待繳帳單、未還借款或未彌補虧損不能上繳。持股 100% 的商場損益併到本部申報。
 - 本部沒有客人與天氣：`refreshHq` 彙整過半商場最近日報到 `hq.crowd`；金融業不良紀錄看每座過半商場（`hq.gate`）；本部買賣地要指定一座 100% 持股商場。
 - 程式：`shared/src/game/holding.ts`、`server/src/world/holding.ts`、`server/src/db/holdingRepo.ts`、`client/src/components/finance/GroupHolding.tsx`、測試 `server/src/{holding,holdinghq}.test.ts`。
+
+## 13. 前端流程（2026-12-25 改版）
+- 打開遊戲：掌權者直接進集團首頁（`store.ts` 的 `homeGroup`）；一般股東上次看的是集團旗下商場時也是。
+- 成立：一頁式引導（`components/finance/FoundGroup.tsx`），獨資按一次就成立；合資才走申請卡片。商場畫面右上與大廳有入口。
+- 集團首頁下方選單的視窗直接開在集團頁上（`screens/GroupDock.tsx`），不切到商場畫面。
+- 股東名冊、讓朋友入股（＝出售部分股份）、注資、退股、股利在集團首頁「股東與資金」（`components/finance/GroupMembers.tsx`）。
+- `GET /api/groups` 多回傳 `options`（可放入的商場）與 `friends`（同商場或同集團的人，可用 `inviteIds`／`toId` 指定）。

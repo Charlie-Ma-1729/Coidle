@@ -1,6 +1,6 @@
 import { computed, signal } from "@preact/signals";
-import { registerEvents, registerRegulars, type ActivityEntry, type Command, type MallSummary, type MeResponse, type PublicMallState, type WealthView } from "@coidle/shared";
-import { api, ApiError, setReadOnly, type ClockPatch, type MallInfo } from "./api";
+import { registerEvents, registerRegulars, type ActivityEntry, type Command, type HoldingOverview, type HoldingView, type MallSummary, type MeResponse, type PublicMallState, type WealthView } from "@coidle/shared";
+import { api, ApiError, request, setReadOnly, type ClockPatch, type MallInfo } from "./api";
 import type { PendingInvite } from "./ui/attention";
 import { connectMall, disconnectMall } from "./ws";
 
@@ -98,6 +98,40 @@ export function errMsg(e: unknown): string {
   return e instanceof ApiError || e instanceof Error ? e.message : "發生錯誤";
 }
 
+/** 我的集團、成立申請、出價（docs/group-holding.md）。null＝還沒讀到或功能沒開 */
+export const holdings = signal<HoldingOverview | null>(null);
+export async function refreshHoldings(): Promise<HoldingOverview | null> {
+  try {
+    const r = await request<HoldingOverview>("GET", "/api/groups");
+    if (Array.isArray(r?.groups)) holdings.value = r;
+  } catch {
+    // 讀不到就維持原樣
+  }
+  return holdings.value;
+}
+/** 送出集團操作；成功回傳最新的總覽，失敗丟出錯誤 */
+export async function holdingPost(url: string, body: unknown = {}): Promise<HoldingOverview> {
+  const r = await request<HoldingOverview>("POST", url, body);
+  if (Array.isArray(r?.groups)) holdings.value = r;
+  return r;
+}
+/** 「我的集團」：我掌權的那個；沒有就是第一個持股的 */
+export function myGroup(): HoldingView | null {
+  const list = holdings.value?.groups ?? [];
+  return list.find((g) => g.controllerId === user.value?.id) ?? list[0] ?? null;
+}
+/** 打開遊戲時要不要直接到集團首頁：掌權者一定是；一般股東要上次看的就是集團旗下商場 */
+function homeGroup(saved: number): HoldingView | null {
+  const g = myGroup();
+  if (!g?.hqId) return null;
+  if (g.controllerId === user.value?.id || saved === g.hqId || g.malls.some((m) => m.mallId === saved) || myMalls.value.length === 0) return g;
+  return null;
+}
+
+/** 在集團頁上直接開的視窗（不必跳去商場畫面） */
+export type GroupWindow = { kind: "social" | "world" | "todo" | "settings" } | { kind: "event" | "inspection"; uid: string };
+export const groupWindow = signal<GroupWindow | null>(null);
+
 export async function bootstrap(): Promise<void> {
   // 手機從背景回來（或冷啟動）時網路常常還沒恢復：網路錯誤（不是伺服器回的 HTTP 錯誤）先重試幾次，才當作未登入
   for (let attempt = 0; ; attempt++) {
@@ -107,6 +141,18 @@ export async function bootstrap(): Promise<void> {
       myMalls.value = me.malls;
       const saved = Number(localStorage.getItem("coidle.mall"));
       if (me.user.role === "overseer") break; // Overseer 登入後先進管理室，不自動進商場
+      // 開了集團之後，首頁就是集團首頁
+      await refreshHoldings();
+      const home = homeGroup(saved);
+      if (home) {
+        setHqHome(null);
+        groupPage.value = "home";
+        const ok = await openMall(home.hqId!).then(
+          () => true,
+          () => (leaveMall(), false),
+        );
+        if (ok) break;
+      }
       // 集團本部不在「我的商場」清單裡，另外記著；進不去了（退股等）就回大廳
       if (saved && saved === Number(localStorage.getItem("coidle.hqView"))) await openMall(saved).catch(() => leaveMall());
       else if (saved && me.malls.some((m) => m.id === saved)) await openMall(saved);
@@ -180,6 +226,7 @@ export function leaveMall(): void {
   state.value = null;
   activity.value = [];
   invites.value = [];
+  groupWindow.value = null;
   localStorage.removeItem("coidle.mall");
   setHqHome(null);
   localStorage.removeItem("coidle.hqView");
@@ -198,6 +245,7 @@ export async function logout(): Promise<void> {
     user.value = null;
     myMalls.value = [];
     wealth.value = null;
+    holdings.value = null;
     personalPage.value = null;
   }
 }

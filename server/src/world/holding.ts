@@ -24,6 +24,7 @@ import {
   LIMIT_MAX,
   type Contribution,
   type HoldingAppView,
+  type HoldingOverview,
   type HoldingView,
   type LedgerKind,
   type PermLevel,
@@ -222,6 +223,41 @@ export class HoldingService {
       const shares = this.db.holder(id, userId)?.shares ?? 0;
       return { groupId: id, name: g.name, shares, pct: sharePct(shares, g.total_shares), value: Math.floor((this.valueOf(id) * shares) / g.total_shares) };
     });
+  }
+
+  /** 畫面要用的全部資料：我的集團、成立申請、給我的出價、可放入的商場、可邀請的人 */
+  overview(userId: number): HoldingOverview {
+    const groups = this.groupsOfUser(userId).map((g) => {
+      const decides = g.controllerId === userId || this.proxyOf(g.id) === userId;
+      const waiting = decides ? this.requests(g.id, userId).filter((r) => r.userId !== userId && !(r.kind === "sale" && (r.data as SaleData).ctrlOk)).length : 0;
+      return { ...g, waiting };
+    });
+    const apps = this.appsOfUser(userId);
+    const sales = this.db.salesTo(userId, this.now()).map((r) => {
+      const d = JSON.parse(r.data_json) as SaleData;
+      const g = this.db.group(r.group_id);
+      return { id: r.id, groupName: g?.name ?? "集團", fromName: this.userName(r.user_id), shares: d.shares, pct: g ? sharePct(d.shares, g.total_shares) : 0, price: d.price, ctrlOk: d.ctrlOk };
+    });
+    const mine = this.repo.holdingsOfUser(userId).filter((h) => h.shares > 0 && !this.repo.isSandbox(h.mallId) && this.repo.groupOfHq(h.mallId) === null);
+    const options = mine.map((h) => {
+      const f = this.host.facts(h.mallId);
+      const total = this.host.outstanding(h.mallId);
+      return { mallId: h.mallId, name: h.mallName, shares: h.shares, total, level: f.level, revenue: f.totalRevenue, funds: Math.floor(f.funds), value: Math.floor((this.host.entryValue(h.mallId) * h.shares) / total) };
+    });
+    return { groups, apps, sales, options, friends: this.friendsOf(userId) };
+  }
+
+  /** 和我同一座商場或同一個集團的人 */
+  friendsOf(userId: number): { userId: number; name: string }[] {
+    const out = new Map<number, string>();
+    // 用成員資格而不是持股：成立集團後自己的商場持股會是 0
+    for (const mall of this.repo.mallsOfUser(userId)) {
+      if (this.repo.isSandbox(mall.id)) continue;
+      for (const m of this.repo.members(mall.id)) out.set(m.userId, m.displayName);
+    }
+    for (const id of this.db.groupIdsOfUser(userId)) for (const h of this.db.holders(id)) out.set(h.user_id, h.name);
+    out.delete(userId);
+    return [...out].map(([id, name]) => ({ userId: id, name }));
   }
 
   // ───────── 成立 ─────────

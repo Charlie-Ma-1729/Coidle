@@ -82,6 +82,8 @@ export interface HoldingView {
   dividendReadyAt: number;
   /** 掌權者離線 ≥ 3 天時，這位股東今天還能免核准直接注入多少；沒有或 null＝要走申請 */
   capitalRoom?: number | null;
+  /** 等我同意的加入／出讓申請件數（只有掌權者或代行者會大於 0） */
+  waiting?: number;
 }
 
 export interface HoldingAppMemberView {
@@ -105,6 +107,43 @@ export interface HoldingAppView {
   mallPay: { mallId: number; mallName: string; amount: number; waiting: string[] }[];
   /** 現在不能成立的原因（空＝大家確認後就會成立） */
   blocker: string | null;
+}
+
+/** 成立集團時可以放入的一份商場持股（畫面用） */
+export interface HoldingOption {
+  mallId: number;
+  name: string;
+  shares: number;
+  total: number;
+  level: number;
+  revenue: number;
+  funds: number;
+  /** 這份持股的估值 */
+  value: number;
+}
+
+/** 可以邀請合資或讓對方入股的玩家：和我同一座商場或同一個集團的人 */
+export interface HoldingFriend {
+  userId: number;
+  name: string;
+}
+
+export interface HoldingSaleView {
+  id: number;
+  groupName: string;
+  fromName: string;
+  shares: number;
+  pct: number;
+  price: number;
+  ctrlOk: boolean;
+}
+
+export interface HoldingOverview {
+  groups: HoldingView[];
+  apps: HoldingAppView[];
+  sales: HoldingSaleView[];
+  options: HoldingOption[];
+  friends: HoldingFriend[];
 }
 
 /** 總部地租（每月）＝基數 × 該縣最貴車站的地價係數 */

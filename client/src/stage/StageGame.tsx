@@ -29,7 +29,6 @@ import { locateShop, toStageModel } from "./adapter";
 import type { AttentionItem, HubId } from "./model";
 import { useStage } from "./useStage";
 import "./stage.css";
-import { backToGroup, groupJump, groupReturn } from "../groupNav";
 import { confirmThen } from "../components/ConfirmHost";
 
 const SPEEDS: SpeedOption[] = [
@@ -195,21 +194,6 @@ function StageGameInner() {
     const i = trouble >= 0 ? trouble : (model?.floors.findIndex((f) => f.ground) ?? -1);
     if (i >= 0) setFloorIdx(i);
   }, [wantScene]);
-
-  // 從集團頁的主選單進來：直接打開那一頁；關掉就回集團
-  const jump = groupJump.value;
-  useEffect(() => {
-    if (!jump || !s) return;
-    groupJump.value = null;
-    closeOverlays();
-    if (jump === "pending") setAttnOpen(true);
-    else if (jump === "settings") setMenuPage("settings");
-    else openHub(jump);
-  }, [jump, !!s]);
-  const leave = (close: () => void) => () => {
-    close();
-    if (groupReturn.value) void backToGroup();
-  };
 
   const act = (it: AttentionItem) => {
     setAttnOpen(false);
@@ -461,7 +445,7 @@ function StageGameInner() {
       )}
 
       <SitePickerSheet />
-      {attnOpen && <AttentionCenter items={model.attention} onClose={leave(() => setAttnOpen(false))} onAct={act} />}
+      {attnOpen && <AttentionCenter items={model.attention} onClose={() => setAttnOpen(false)} onAct={act} />}
 
       {panelOpen && selected !== null && (
         <RealShopPanel
@@ -474,8 +458,8 @@ function StageGameInner() {
         />
       )}
 
-      {hub && !hidden(hub.id) && <GameHub key={`${hub.id}:${hub.tab ?? ""}`} hub={hub.id} tab={hub.tab} badges={tabBadges(model.attention, hub.id)} onClose={leave(() => setHub(null))} />}
-      {menuPage && <MenuWindow page={menuPage} onClose={leave(() => setMenuPage(null))} onOpenHub={(id, tab) => openHub(id, tab)} />}
+      {hub && !hidden(hub.id) && <GameHub key={`${hub.id}:${hub.tab ?? ""}`} hub={hub.id} tab={hub.tab} badges={tabBadges(model.attention, hub.id)} onClose={() => setHub(null)} />}
+      {menuPage && <MenuWindow page={menuPage} onClose={() => setMenuPage(null)} onOpenHub={(id, tab) => openHub(id, tab)} />}
       <PersonalHost />
       {reportOpen && (
         <ReportPopup
@@ -497,7 +481,6 @@ function StageGameInner() {
           visible={visibleHubs}
           onPick={(id) => {
             const same = hub?.id === id;
-            groupReturn.value = false;
             closeOverlays();
             setSelected(null);
             if (!same) openHub(id);

@@ -1,59 +1,66 @@
-import { useState } from "preact/hooks";
-import { Btn, Sheet } from "../components/ui";
-import { enterMall, type GroupJump } from "../groupNav";
-import { mallId, myMalls, openPersonal, state, toast } from "../store";
+import { AccountCard } from "../components/AccountCard";
+import { DeviceCard } from "../components/DeviceCard";
+import { NotifyCard } from "../components/NotifyCard";
+import { Btn, Empty } from "../components/ui";
+import { groupWindow, leaveMall, logout, openPersonal, state } from "../store";
+import { GameHub, MenuWindow, PendingWindow } from "../ui/hubs/GameHubs";
+import { Window } from "../ui/Window";
+import { GroupTodoList, groupTodos } from "./GroupTodos";
 import { PersonalHost } from "./Personal";
 
-// 集團頁下方的主選單：和商場畫面一樣隨時開得了社群、世界、股市、待辦、設定。
+// 集團頁下方的主選單：視窗直接開在集團頁上，不跳去商場畫面。
 
-const ITEMS: { id: GroupJump | "wealth"; icon: string; label: string }[] = [
+const ITEMS = [
   { id: "social", icon: "💬", label: "社群" },
   { id: "world", icon: "🌐", label: "世界" },
   { id: "wealth", icon: "📈", label: "股市資產" },
-  { id: "pending", icon: "🔔", label: "待辦" },
+  { id: "todo", icon: "🔔", label: "待辦" },
   { id: "settings", icon: "⚙️", label: "設定" },
-];
+] as const;
 
 export function GroupDock() {
   const s = state.value;
-  const [picking, setPicking] = useState<GroupJump | null>(null);
   if (!s) return null;
-  // 本部要先決定看哪一座商場（只列自己進得去的）
-  const malls = s.hq ? (s.hq.list ?? []).filter((m) => myMalls.value.some((x) => x.id === m.id)) : null;
-  const pick = (id: GroupJump | "wealth") => {
-    if (id === "wealth") return openPersonal();
-    if (!malls) return void enterMall(mallId.value!, id);
-    if (malls.length === 0) return toast("還沒有進得去的旗下商場", "error");
-    if (malls.length === 1) return void enterMall(malls[0]!.id, id);
-    setPicking(id);
-  };
+  const todos = groupTodos(s);
+  const win = groupWindow.value;
+  const close = () => (groupWindow.value = null);
   return (
     <>
       <nav class="gdock" aria-label="主選單">
         {ITEMS.map((it) => (
-          <button key={it.id} type="button" onClick={() => pick(it.id)}>
+          <button key={it.id} type="button" onClick={() => (it.id === "wealth" ? openPersonal() : (groupWindow.value = { kind: it.id }))}>
             <span aria-hidden="true">{it.icon}</span>
             {it.label}
+            {it.id === "todo" && todos.length > 0 && <b class="st-badge">{todos.length}</b>}
           </button>
         ))}
       </nav>
-      {picking && malls && (
-        <Sheet title={`看哪一座商場的${ITEMS.find((x) => x.id === picking)!.label}？`} onClose={() => setPicking(null)}>
-          {malls.map((m) => (
-            <Btn
-              key={m.id}
-              onClick={() => {
-                const jump = picking;
-                setPicking(null);
-                void enterMall(m.id, jump);
-              }}
-            >
-              🏬 {m.name}
-            </Btn>
-          ))}
-        </Sheet>
-      )}
       <div class="st-root st-vars">
+        {(win?.kind === "social" || win?.kind === "world") && <GameHub key={win.kind} hub={win.kind} badges={{}} onClose={close} />}
+        {win?.kind === "todo" && (
+          <Window title="待辦" icon="event" tabs={[]} tab="" onTab={() => {}} onClose={close}>
+            {todos.length > 0 ? <GroupTodoList items={todos} /> : <Empty>目前沒有要處理的事。</Empty>}
+          </Window>
+        )}
+        {win?.kind === "settings" &&
+          (s.hq ? (
+            <Window title="設定" icon="gear" tabs={[]} tab="" onTab={() => {}} onClose={close}>
+              <NotifyCard />
+              <DeviceCard />
+              <AccountCard onDeleted={() => logout()} />
+              <div class="row" style={{ gap: 8 }}>
+                <Btn small onClick={() => leaveMall()}>
+                  回大廳
+                </Btn>
+                <Btn small onClick={() => logout()}>
+                  登出
+                </Btn>
+              </div>
+            </Window>
+          ) : (
+            <MenuWindow page="settings" onClose={close} onOpenHub={() => {}} />
+          ))}
+        {(win?.kind === "event" || win?.kind === "inspection") && <PendingWindow kind={win.kind} uid={win.uid} onClose={close} />}
         <PersonalHost />
       </div>
     </>

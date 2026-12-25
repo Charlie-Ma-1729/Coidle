@@ -425,3 +425,50 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .banner.rowdy { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; pointer-events: auto; background: rgba(120, 20, 30, 0.92); color: #fff; }
 .rowdy-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .banner.rowdy.folded { justify-self: center; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+/* 成立集團的引導與股東名冊 */
+.fg { display: grid; gap: 14px; }
+.fg-step { display: grid; gap: 8px; }
+.fg-step h5 { margin: 0; font-size: 0.95rem; }
+.fg-step p { margin: 0; }
+.fg-diagram { display: grid; grid-template-columns: 1fr auto 2fr; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.fg-diagram > div { display: grid; justify-items: center; gap: 2px; }
+.fg-diagram small, .fg-diagram i { color: var(--dim); font-size: 0.72rem; font-style: normal; }
+.fg-diagram .row { flex-wrap: wrap; justify-content: center; gap: 4px; }
+.fg-diagram .node { padding: 3px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); white-space: nowrap; font-size: 0.82rem; }
+.fg-diagram .node.main { border-color: var(--pink); }
+.fg-diagram .node.new { border-style: dashed; }
+.fg-picks, .fg-pay { display: grid; gap: 8px; }
+.fg-pick, .fg-pay label { display: grid; gap: 6px; padding: 10px; border: 2px solid var(--line); border-radius: 12px; }
+.fg-pick.on, .fg-pay label.on { border-color: var(--pink); }
+.fg-pick label, .fg-pay label { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.fg-pick input[type="checkbox"], .fg-pay input[type="radio"] { width: 20px; height: 20px; flex: none; }
+.fg-pick label span, .fg-pay label span { display: grid; gap: 2px; min-width: 0; }
+.fg-pick small, .fg-pay small { color: var(--dim); }
+.fg-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fg-choice button, .fg-friends button { padding: 10px; border: 2px solid var(--line); border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.fg-choice button { display: grid; gap: 4px; align-content: start; }
+.fg-choice small { color: var(--dim); }
+.fg-choice button.on, .fg-friends button.on { border-color: var(--pink); }
+.fg-friends { display: flex; flex-wrap: wrap; gap: 6px; }
+.fg-foot { display: grid; justify-items: stretch; gap: 6px; }
+.fg-why, .fg-warn { color: var(--amber); }
+.fg-invite { border-left: 3px solid var(--amber); padding-left: 10px; display: grid; gap: 10px; }
+.fg-status { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.fg-status li { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; }
+.fg-status li.done { border-color: rgba(90, 220, 150, 0.5); }
+.fg-status small { color: var(--dim); }
+.gm-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: var(--line); }
+.gm-bar i { display: block; height: 100%; }
+.gm-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+.group-todos { display: grid; gap: 6px; }
+.group-todo { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 1px solid var(--amber); border-radius: 12px; background: var(--panel); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.group-todo > span:nth-child(2) { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.group-todo small { color: var(--dim); }
+.group-todo em { font-style: normal; white-space: nowrap; color: var(--amber); font-size: 0.82rem; }
+.gdock .st-badge { position: static; }
+/* 集團首頁：分頁全部看得到、卡片兩欄 */
+.group-home .zones { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; padding-bottom: 0; }
+.group-home .zone-tab { padding-inline: 4px; font-size: 0.86rem; }
+.group-home .company-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+@media (min-width: 700px) { .group-home .zones { grid-template-columns: repeat(6, 1fr); } }
+.fg-invite { margin-bottom: 18px; }

@@ -32,7 +32,8 @@ import {
 } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
-import { leaveMall, run, state } from "../store";
+import { openGroupHome } from "../groupNav";
+import { myGroup, openPersonal, run, state } from "../store";
 import { VenturePanel } from "./VenturePanel";
 import { SpecialCard } from "../components/SpecialCard";
 import { BrandEntryCard } from "../components/BrandEntryCard";
@@ -46,9 +47,9 @@ export function Group() {
   if (GROUP_HOLDING.enabled)
     return (
       <Card title="🏢 集團控股公司">
-        <p class="small">集團是獨立的公司，商場是它旗下的事業。到「個人財務 → 集團」成立集團、進入集團本部開辦事業。</p>
-        <Btn small kind="primary" onClick={() => leaveMall()}>
-          回大廳（開「我的財務」）
+        <p class="small">集團是一家控股公司：商場變成它旗下的事業，之後還能開飯店、物流、電力等新事業。</p>
+        <Btn small kind="primary" onClick={() => (myGroup()?.hqId ? void openGroupHome(myGroup()!.hqId!) : openPersonal("group"))}>
+          {myGroup()?.hqId ? "進入集團首頁" : "成立集團"}
         </Btn>
       </Card>
     );

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
-import { FOUNDING_COST, ROLES, SITE_FEATURE, type RoleId } from "@coidle/shared";
+import { FOUNDING_COST, HOLDING, ROLES, SITE_FEATURE, type RoleId } from "@coidle/shared";
 import { api } from "../api";
 import { Btn, Card, Empty, Field } from "../components/ui";
 import { AccountCard } from "../components/AccountCard";
 import { moneyShort } from "../format";
-import { errMsg, logout, myMalls, openMall, openPersonal, personalPage, refreshMe, refreshWealth, toast, user, wealth } from "../store";
+import { errMsg, holdings, logout, myGroup, myMalls, openMall, openPersonal, personalPage, refreshHoldings, refreshMe, refreshWealth, toast, user, wealth } from "../store";
+import { openGroupHome } from "../groupNav";
 import { SitePicker } from "../components/SitePicker";
 import { PersonalHost } from "./Personal";
 import "../stage/stage.css";
@@ -13,6 +14,7 @@ export function Lobby() {
   const w = wealth.value;
   useEffect(() => {
     void refreshWealth();
+    void refreshHoldings();
   }, []);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -54,6 +56,8 @@ export function Lobby() {
       <div class="auth-card" style={{ width: "min(100%, 520px)" }}>
         <h1>COIDLE</h1>
         <p class="tagline">哈囉，{user.value?.displayName}</p>
+
+        <GroupEntry />
 
         <Card title="我的商場">
           {myMalls.value.length === 0 ? (
@@ -170,5 +174,39 @@ export function Lobby() {
         </div>
       )}
     </main>
+  );
+}
+
+/** 大廳最上面的集團入口：有集團就直接進首頁，有邀請就提示，還沒有就引導成立 */
+function GroupEntry() {
+  const h = holdings.value;
+  if (!h) return null;
+  const g = myGroup();
+  const invited = h.sales.length + h.apps.filter((a) => a.members.some((m) => m.userId === user.value?.id && !m.confirmed)).length;
+  const ready = h.options.some((o) => o.level >= HOLDING.minLevel && o.revenue >= HOLDING.minRevenue);
+  if (!g && invited === 0 && h.apps.length === 0 && !ready) return null;
+  return (
+    <Card title={g ? `🏢 ${g.name}` : "🏢 集團"}>
+      <div class="stack">
+        {g?.hqId != null && (
+          <Btn kind="primary" onClick={() => void openGroupHome(g.hqId!)}>
+            進入集團首頁
+          </Btn>
+        )}
+        {invited > 0 && (
+          <Btn kind={g ? undefined : "primary"} onClick={() => openPersonal("group")}>
+            ✉️ 有 {invited} 個集團邀請
+          </Btn>
+        )}
+        {!g && invited === 0 && (
+          <>
+            <p class="small dim">{h.apps.length > 0 ? "合資申請進行中。" : "你的商場已經可以成立集團：開飯店、物流、電力等新事業。"}</p>
+            <Btn kind="primary" onClick={() => openPersonal("group")}>
+              {h.apps.length > 0 ? "看進度" : "成立集團"}
+            </Btn>
+          </>
+        )}
+      </div>
+    </Card>
   );
 }
