@@ -406,6 +406,27 @@ describe("自己鬧事自己寫", () => {
   });
 });
 
+describe("鬧事的偵辦通知", () => {
+  it.each([
+    [0, "查出鬧場"],
+    [0.99, "不肯供出主使"],
+  ])("抓走人先說偵辦中，時間到告訴結果（亂數 %s）", async (roll, end) => {
+    const { a, malls, rnd } = await setup();
+    a.service.compete.rowdy(malls[0]!, `m:${malls[1]}`);
+    const mine = () => a.service.sync(malls[1]!);
+    (a.service as unknown as { mutate(id: number, fn: (s: MallState) => void): void }).mutate(malls[1]!, (s) => {
+      s.rowdy!.done = "arrested";
+    });
+    rnd.v = roll;
+    a.service.compete.tickIncidents();
+    expect(JSON.stringify(mine().world.notices)).toContain("正在偵辦");
+    expect(JSON.stringify(mine().world.notices)).not.toContain(end);
+    clock.t += POLICE_MS + 1000;
+    a.service.compete.tickIncidents();
+    expect(JSON.stringify(mine().world.notices)).toContain(end);
+  });
+});
+
 describe("鬧事中的應對", () => {
   async function riot(guard: 0 | 3 = 0) {
     const { a, malls } = await setup();

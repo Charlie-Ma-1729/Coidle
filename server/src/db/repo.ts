@@ -1763,8 +1763,8 @@ export class Repo {
   settleRowdy(id: number, result: string, caught: boolean, solveAt: number): void {
     this.db.prepare("UPDATE incidents SET result = ?, caught = ?, solve_at = ? WHERE id = ?").run(result, caught ? 1 : 0, solveAt, id);
   }
-  incidentsDue(now: number): { id: number; kind: string; attacker: number; target_key: string; cost: number; caught: number; user_id: number }[] {
-    return this.db.prepare("SELECT id, kind, attacker, target_key, cost, caught, user_id FROM incidents WHERE done = 0 AND solve_at > 0 AND solve_at <= ? ORDER BY id LIMIT 100").all(now) as never;
+  incidentsDue(now: number): { id: number; kind: string; attacker: number; target_key: string; cost: number; caught: number; user_id: number; result: string }[] {
+    return this.db.prepare("SELECT id, kind, attacker, target_key, cost, caught, user_id, result FROM incidents WHERE done = 0 AND solve_at > 0 AND solve_at <= ? ORDER BY id LIMIT 100").all(now) as never;
   }
   /** 期限內還沒追查過、也還沒結案的匿名攻擊（爆料與負評水軍），最新的一件 */
   openAttack(targetKey: string, since: number): { id: number; solve_at: number } | undefined {

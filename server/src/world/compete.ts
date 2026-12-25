@@ -583,6 +583,10 @@ export class CompeteService {
       // NPC 商場沒有對應的真人商場，回報照樣要寄給出手的人
       if (this.settleCase(i, targetId ?? -1)) continue;
       if (targetId === null) continue;
+      if (i.kind === "rowdy" && i.result.endsWith("-cold")) {
+        this.tellMall(targetId, "🚔 偵辦結束：抓到的人不肯供出主使，也查不到金流，這次查不出是誰。");
+        continue;
+      }
       // 灌自己好評被揭發：只有自己受罰
       if (i.kind === "troll_praise") {
         this.repo.addMail(i.attacker, "rowdy_exposed", { kind: i.kind }, t, t, this.repo.serverTick(t));
@@ -597,6 +601,12 @@ export class CompeteService {
       this.host.deliver(targetId);
       this.host.deliver(i.attacker);
     }
+  }
+
+  private tellMall(mallId: number, text: string): void {
+    const t = this.now();
+    this.repo.addMail(mallId, "intel", { text }, t, t, this.repo.serverTick(t));
+    this.host.deliver(mallId);
   }
 
   /** 鬧場收場了：抓到人或留下錄影的，警方有機會查出主使（之後走一般的偵辦流程） */
@@ -615,7 +625,10 @@ export class CompeteService {
       // 監視器以上留得住畫面
       const camera = (this.host.guardLevel?.(targetId) ?? 0) >= 2 ? 1.25 : 1;
       const p = Math.min(0.9, base * ROWDY_SCALES[(i.scale as RowdyScale)]?.trace * camera * (r.gang ? GANG_TRACE_MULT : 1));
-      this.repo.settleRowdy(i.id, r.done, r.done === "arrested", this.rnd() < p ? t + POLICE_MS : 0);
+      // 有線索就會查到底：成不成當下已定（result 加 -cold＝查不出），時間到才告訴受害者
+      const hit = this.rnd() < p;
+      this.repo.settleRowdy(i.id, base > 0 && !hit ? `${r.done}-cold` : r.done, r.done === "arrested", base > 0 ? t + POLICE_MS : 0);
+      this.tellMall(targetId, base > 0 ? `🚔 警方正在偵辦是誰指使這場鬧事，約 ${POLICE_MS / 3_600_000} 小時後有結果。` : "🚔 這次鬧事沒留下可以追查的紀錄，查不出是誰指使的。");
     }
   }
 
