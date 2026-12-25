@@ -80,7 +80,9 @@ interface FloorCrowd {
 }
 
 /** 鬧事的人上下一層樓花的動畫秒數 */
-const STAIR_SECONDS = 4;
+const STAIR_SECONDS = 9;
+/** 保全趕往現場的小跑速度（像素／秒）；客人走路約 15–35 */
+const GUARD_RUN = 55;
 
 export class StageScene {
   private app!: Application;
@@ -1179,7 +1181,7 @@ export class StageScene {
           // 左右兩側各站一排
           const post = i % 2 ? spot!.x - 42 + rowdy!.n * 18 + 8 + (i >> 1) * 14 : spot!.x - 66 - (i >> 1) * 14;
           const path = fromStair(geo, post);
-          const k = Math.min(1, (t - this.guardRush! - i * 0.3) / 2.5);
+          const k = Math.min(1, ((t - this.guardRush! - i * 0.6) * GUARD_RUN) / pathLength(path));
           if (k <= 0) continue;
           const at = walkPath(path, k * pathLength(path));
           drawFigure(g, at.x + (k >= 1 ? Math.sin(t * 6 + i) * 4 : 0), at.y + (k >= 1 ? (i % 3) * 4 : 0), GUARD_LOOK, k < 1 ? "walk" : "block", t + i, k < 1 ? at.face : i % 2 ? -1 : 1);

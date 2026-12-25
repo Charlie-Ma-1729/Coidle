@@ -91,7 +91,7 @@ export function walkPath(pts: readonly Pt[], dist: number): { x: number; y: numb
 }
 
 /** 一層樓巡多久（秒） */
-export const PATROL_SECONDS = 26;
+export const PATROL_SECONDS = 90;
 
 /**
  * 第 i 位保全現在在哪一層（樓層索引）、這一層走到幾成。
@@ -301,8 +301,8 @@ export function drawPoliceCar(g: Graphics, x: number, y: number, t: number, door
 }
 
 /** 警察到場後的短片：[段落, 秒數]。鬧事在樓上時多了「上樓」「下樓」兩段 */
-const GROUND_SCRIPT = [["drive", 2.5], ["approach", 3], ["grab", 1.5], ["escort", 3.5], ["board", 2], ["leave", 2.5]] as const;
-const UPSTAIRS_SCRIPT = [["drive", 2.5], ["enter", 3], ["approach", 3], ["grab", 1.5], ["escort", 3], ["descend", 3.5], ["board", 2], ["leave", 2.5]] as const;
+const GROUND_SCRIPT = [["drive", 2.5], ["approach", 9], ["grab", 1.5], ["escort", 10], ["board", 3], ["leave", 2.5]] as const;
+const UPSTAIRS_SCRIPT = [["drive", 2.5], ["enter", 7], ["approach", 8], ["grab", 1.5], ["escort", 8], ["descend", 8], ["board", 3], ["leave", 2.5]] as const;
 export type PolicePhase = (typeof UPSTAIRS_SCRIPT)[number][0];
 export const policeScript = (upstairs: boolean): readonly (readonly [PolicePhase, number])[] => (upstairs ? UPSTAIRS_SCRIPT : GROUND_SCRIPT);
 
