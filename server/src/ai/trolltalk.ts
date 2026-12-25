@@ -83,7 +83,8 @@ for (const [key, name] of names) {
   keys.set(key, `m:${app.service.createMall(userId, name).mallId}`);
 }
 // 暫時資料庫沒有集團，照店名補上，跟正式遊戲裡 AI 看到的一樣
-const campOf = (name: string): string | undefined => (/楽座|樂座/.test(name) ? "楽座" : /艾諾森/.test(name) ? "艾諾森" : undefined);
+// （掛「宣伝擔當」的那家控制權正在爭，不算任何一邊）
+const campOf = (name: string): string | undefined => (/宣伝|宣傳/.test(name) ? undefined : /楽座|樂座/.test(name) ? "楽座" : /艾諾森/.test(name) ? "艾諾森" : undefined);
 const host = (c as unknown as { host: { entries(): { key: string; name: string; group?: string }[] } }).host;
 const entries = host.entries.bind(host);
 host.entries = () => entries().map((e) => ({ ...e, ...(campOf(e.name) ? { group: campOf(e.name)! } : {}) }));
@@ -109,7 +110,7 @@ for (let i = 0; i < 16; i++) {
 say("");
 say(`AI 讀完後的情勢：${app.repo.getMeta("social_situation") ?? "（沒寫出來）"}`);
 
-type Feud = { post: number; a: string; b: string; at: number };
+type Feud = { post: number; a: string; b: string; at: number; issue?: string; sayA?: string; sayB?: string };
 const nameOf = (key: string) => host.entries().find((e) => e.key === key)?.name ?? key;
 const feuds = (JSON.parse(app.repo.getMeta("social_feuds_live") ?? "[]") as Feud[]).filter((f) => {
   const [x, y] = [campOf(nameOf(f.a)), campOf(nameOf(f.b))];
@@ -128,6 +129,9 @@ for (const [i, f] of feuds.slice(-5).entries()) {
   say("");
   say(`━━ 話題 ${i + 1}：「${nameOf(f.a)}」對「${nameOf(f.b)}」`);
   say(`原文：${post.text.replaceAll("\n", " / ").slice(0, 300)}`);
+  say(`AI 認為在爭：${f.issue ?? "（沒寫）"}`);
+  say(`　${nameOf(f.a)}：${f.sayA ?? "（沒寫）"}`);
+  say(`　${nameOf(f.b)}：${f.sayB ?? "（沒回應）"}`);
   for (const [buyer, other] of [["艾諾森", "楽座"], ["楽座", "艾諾森"]] as const) {
     const seen = new Set(trolls());
     for (const [camp, good] of [[buyer, true], [other, false]] as const) {
