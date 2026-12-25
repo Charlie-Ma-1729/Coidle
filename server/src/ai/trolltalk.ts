@@ -1,8 +1,9 @@
-// 試寫：讓真正的 AI 寫幾批水軍留言，看口氣像不像人、有沒有答非所問。
-// 用記憶體資料庫，不碰正式資料；會花一點點 AI 費用（約十次呼叫）。
+// 試寫：把匯出的原始貼文灌進暫時資料庫，讓真正的 AI 自己讀、自己判斷在吵什麼，再寫水軍留言。
+// 需要專案資料夾裡的 social-export.txt。
+// 用記憶體資料庫，不碰正式資料；會花一點點 AI 費用（約二、三十次呼叫）。
 //   npx tsx --tsconfig tsconfig.json server/src/ai/trolltalk.ts
 // 結果印在畫面上，也寫到 trolltalk-export.txt
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { WORLD_EPOCH_MS } from "@coidle/shared";
 import { buildApp } from "../app";
 import { loadConfig } from "../config";
@@ -32,6 +33,11 @@ const say = (line: string) => {
 async function ask(purpose: string, messages: ChatMessage[], maxTokens: number): Promise<unknown> {
   calls++;
   if (dry) {
+    if (purpose === "social_feud") {
+      // 假裁判：有點名對方的就算在吵
+      const j = JSON.parse(messages[1]!.content as string) as { 貼文資料: { id: number; 針對?: string }[] };
+      return { situation: "假的情勢", posts: j.貼文資料.map((p) => ({ id: p.id, feud: !!p.針對, target: p.針對, news: "" })) };
+    }
     if (purpose !== "social_talk") return null;
     const input = JSON.parse(messages[1]!.content as string) as { id: number }[];
     return { posts: input.map((x) => ({ id: x.id, text: `假裝寫好的第 ${x.id} 則` })) };
@@ -46,49 +52,101 @@ async function ask(purpose: string, messages: ChatMessage[], maxTokens: number):
   }
 }
 
-/** a＝雇水軍的那邊（灌它好評），b＝發文的對手（灌它負評）。專案資料夾有 trolltalk-cases.json 就改用那份 */
-const SAMPLE = [
-  { a: "町角商場", b: "河岸商場", text: "町角商場最近一直學我們辦集點活動，連海報顏色都一樣，有點誇張了吧。" },
-  { a: "町角商場", b: "河岸商場", text: "聽說町角商場的美食街上週缺貨缺一整天，還敢說自己是站前第一。要吃東西歡迎來我們這裡。" },
-  { a: "町角商場", b: "河岸商場", text: "我們跟町角商場的合作到這個月底結束。原因我們不多說，懂的人就懂。" },
-];
-const CASES: { a: string; b: string; text: string }[] = existsSync("trolltalk-cases.json") ? JSON.parse(readFileSync("trolltalk-cases.json", "utf8")) : SAMPLE;
+// 匯出的一行：#編號 月-日 時:分 [類型] 名稱(帳號) →講誰 引#n 回#n: 內文
+const LINE = /^#(\d+) (\d\d)-(\d\d) (\d\d):(\d\d) \[(\w+)\] (.+?)\(([mw]:\w+)\)(?: →(\S+))?(?: 引#(\d+))?(?: 回#(\d+))?: (.*)$/;
+const rows = readFileSync("social-export.txt", "utf8")
+  .split(/\r?\n/)
+  .flatMap((line) => {
+    const m = LINE.exec(line);
+    if (!m) return [];
+    const [, id, mm, dd, hh, mi, kind, name, key, about, quote, reply, text] = m;
+    return [{ id: Number(id), at: Date.UTC(2026, Number(mm) - 1, Number(dd), Number(hh), Number(mi)), kind: kind!, name: name!, key: key!, about, quote: Number(quote ?? 0), reply: Number(reply ?? 0), text: text!.replaceAll(" / ", "\n") }];
+  });
+if (!rows.length) {
+  console.error("social-export.txt 裡讀不到官方貼文");
+  process.exit(1);
+}
 
-for (const [n, k] of CASES.entries()) {
-  const clock = { t: WORLD_EPOCH_MS + 86_400_000 + 4 * 3_600_000 };
-  const app = buildApp({ config: { dbPath: ":memory:" }, now: () => clock.t });
-  const open = async (username: string, mall: string) => {
-    const res = await app.app.inject({ method: "POST", url: "/api/auth/register", payload: { username, password: "trial-only-123", ...(app.config.signupSecret ? { signupSecret: app.config.signupSecret } : {}) } });
-    const me = await app.app.inject({ method: "GET", url: "/api/me", headers: { cookie: `coidle_sid=${res.cookies[0]!.value}` } });
-    const userId = (me.json() as { user: { id: number } }).user.id;
-    return { userId, mallId: app.service.createMall(userId, mall).mallId };
-  };
-  const a = await open("trial_a", k.a);
-  const b = await open("trial_b", k.b);
-  const c = app.service.community;
-  const id = c.post(b, { text: k.text, type: "talk" });
-  await c.review(async () => ({ bad: [] }));
-  clock.t += 600_000;
-  if (!(await c.feuds(ask))) await c.feuds(async () => ({ posts: [{ id, feud: true, target: k.a }] }));
-  // 上面沒判定成吵架時，換一則同內容的再判一次
-  c.trollBurst(`m:${a.mallId}`, true);
-  c.trollBurst(`m:${b.mallId}`, false);
-  const drafted = c.db.visible(clock.t + 86_400_000, 0, "kind = 'troll'", [], 100);
-  const before = new Map(drafted.map((r) => [r.id, r.text]));
-  for (let i = 0; i < 8; i++) if (!(await c.compose(ask))) break;
+const clock = { t: WORLD_EPOCH_MS + 3 * 86_400_000 };
+const app = buildApp({ config: { dbPath: ":memory:" }, now: () => clock.t });
+const c = app.service.community;
+const shift = clock.t - 60_000 - Math.max(...rows.map((r) => r.at));
+const recent = rows.filter((r) => r.at + shift > clock.t - 2 * 86_400_000);
 
+// 每個官方帳號建一座同名商場（改過名的用最新的名字）
+const names = new Map<string, string>();
+for (const r of recent) if (r.key.startsWith("m:")) names.set(r.key, r.name);
+const keys = new Map<string, string>();
+let n = 0;
+for (const [key, name] of names) {
+  const userId = app.repo.createUser(`trial${++n}`, `trial${n}`, "-", clock.t);
+  keys.set(key, `m:${app.service.createMall(userId, name).mallId}`);
+}
+// 暫時資料庫沒有集團，照店名補上，跟正式遊戲裡 AI 看到的一樣
+const campOf = (name: string): string | undefined => (/楽座|樂座/.test(name) ? "楽座" : /艾諾森/.test(name) ? "艾諾森" : undefined);
+const host = (c as unknown as { host: { entries(): { key: string; name: string; group?: string }[] } }).host;
+const entries = host.entries.bind(host);
+host.entries = () => entries().map((e) => ({ ...e, ...(campOf(e.name) ? { group: campOf(e.name)! } : {}) }));
+
+const ids = new Map<number, number>();
+for (const r of [...recent].sort((x, y) => x.at - y.at || x.id - y.id)) {
+  const media = !r.key.startsWith("m:");
+  const key = media ? "w:weekly" : keys.get(r.key)!;
+  const about = r.about && (keys.get(r.about) ?? r.about);
+  ids.set(
+    r.id,
+    c.db.add({ ts: r.at + shift, visible_at: r.at + shift, author_key: key, author_name: r.name, handle: media ? "weekly" : key.replace(":", "_"), author_kind: media ? "media" : "mall", kind: r.kind, about_key: about ?? null, quote_of: ids.get(r.quote) ?? null, reply_to: ids.get(r.reply) ?? null, text: r.text, reviewed: 1 }),
+  );
+}
+say(`讀了 ${recent.length} 則最近兩天的官方與週刊貼文（原文照灌）`);
+
+// 讓 AI 自己判斷誰在跟誰吵
+for (let i = 0; i < 16; i++) {
+  const before = app.repo.getMeta("social_feud_done");
+  await c.feuds(ask);
+  if (app.repo.getMeta("social_feud_done") === before) break;
+}
+say("");
+say(`AI 讀完後的情勢：${app.repo.getMeta("social_situation") ?? "（沒寫出來）"}`);
+
+type Feud = { post: number; a: string; b: string; at: number };
+const nameOf = (key: string) => host.entries().find((e) => e.key === key)?.name ?? key;
+const feuds = (JSON.parse(app.repo.getMeta("social_feuds_live") ?? "[]") as Feud[]).filter((f) => {
+  const [x, y] = [campOf(nameOf(f.a)), campOf(nameOf(f.b))];
+  return x !== undefined && y !== undefined && x !== y;
+});
+say(`AI 認定兩邊在吵的貼文有 ${feuds.length} 則，下面取最新 5 則`);
+
+const main = (camp: string) => {
+  const own = host.entries().filter((e) => e.group === camp);
+  return (own.find((e) => e.name === "艾諾森財閥" || e.name === "イチャ・楽座京都") ?? own[0])?.key;
+};
+const takeSide = (c as unknown as { takeSide(run: object, f: Feud, now: number): number }).takeSide.bind(c);
+const trolls = () => c.db.visible(clock.t + 86_400_000, 0, "kind = 'troll'", [], 1000).map((r) => r.id);
+for (const [i, f] of feuds.slice(-5).entries()) {
+  const post = c.db.get(f.post)!;
   say("");
-  say(`━━ 情境 ${n + 1}：「${k.a}」雇水軍；「${k.b}」發文：${k.text}`);
-  for (const r of c.db.visible(clock.t + 86_400_000, 0, "kind = 'troll'", [], 100).reverse()) {
-    const side = r.topic === "troll_good" ? `挺${k.a}` : `酸${k.b}`;
-    say(`[${r.reply_to ? "串內站隊" : "一般評價"}・${side}・${r.text === before.get(r.id) ? "預寫" : "AI"}] ${r.author_name}：${r.text}`);
+  say(`━━ 話題 ${i + 1}：「${nameOf(f.a)}」對「${nameOf(f.b)}」`);
+  say(`原文：${post.text.replaceAll("\n", " / ").slice(0, 300)}`);
+  for (const [buyer, other] of [["艾諾森", "楽座"], ["楽座", "艾諾森"]] as const) {
+    const seen = new Set(trolls());
+    for (const [camp, good] of [[buyer, true], [other, false]] as const) {
+      const target = main(camp);
+      if (target) takeSide({ target, good, at: clock.t, left: 3 }, f, clock.t);
+    }
+    const made = trolls().filter((id) => !seen.has(id)).sort((x, y) => x - y);
+    for (let k = 0; k < 4; k++) if (!(await c.compose(ask))) break;
+    say(`〔${buyer}買水軍〕`);
+    for (const id of made) {
+      const r = c.db.get(id)!;
+      if (r.status !== "hidden") say(`  [${r.topic === "troll_good" ? "幫腔" : "開酸"}] ${r.author_name}：${r.text}`);
+    }
+    if (!made.length) say("  （沒有產生留言）");
   }
-  const hidden = drafted.length - c.db.visible(clock.t + 86_400_000, 0, "kind = 'troll'", [], 100).length;
-  if (hidden > 0) say(`（另有 ${hidden} 則 AI 沒寫出可用的內容，沒貼）`);
-  await app.app.close();
 }
 
 say("");
 say(`模型 ${model}，呼叫 ${calls} 次，花費約 US$${cost.toFixed(4)}`);
 writeFileSync("trolltalk-export.txt", `${out.join("\n")}\n`, "utf8");
+await app.app.close();
 process.exit(0);

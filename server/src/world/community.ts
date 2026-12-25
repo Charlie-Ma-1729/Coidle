@@ -830,10 +830,15 @@ export class CommunityService {
     const lines = this.shuffled(this.unheard((run.good ? TROLL_BACK : TROLL_AGAINST).map((t) => t.replaceAll("{mall}", mine.name))));
     const socks = this.shuffled(SOCKS.map((_, k) => k));
     const n = Math.min(run.left, SIDE_PER_POST, lines.length);
+    // 兩邊最近自己講過什麼，原文給寫手看，才接得上話
+    const talk = this.db
+      .visible(post.visible_at, 0, "author_key IN (?, ?) AND visible_at > ?", [f.a, f.b, post.visible_at - DAY], 6)
+      .reverse()
+      .map((p) => `${p.author_name}：${p.text.slice(0, 200)}`);
     for (let k = 0; k < n; k++) {
       const who = socks[k]!;
       const id = this.db.add({ ts: now, visible_at: now + Math.floor((3 + this.rnd() * 12 + k * 14) * 60_000), ...sock(who), kind: "troll", topic: run.good ? "troll_good" : "troll_bad", about_key: run.target, reply_to: f.post, text: lines[k]!, reviewed: 1, base_likes: Math.floor(this.rnd() * 9) });
-      this.draft(id, { 誰: `一般居民，${SOCK_VOICE[who % (SOCK_VOICE.length - 1)]}`, 情況: `町聲上「${mine.name}」和「${other?.name ?? "另一家"}」正在吵。在這則貼文下留言，${run.good ? `幫「${mine.name}」說話` : `質疑或酸「${mine.name}」`}。直接回應吵的內容，立場要清楚：不要兩邊各打一下、不要說先觀望或等誰說明、不要先講自己正在做什麼。${run.good ? `不要承認或認定任何對「${mine.name}」不利的說法是事實，可以質疑對方拿不出證據` : `用提問或個人觀感去酸，不要把沒證實的事講成事實`}。像一般人講話，不要像廣告或聲明，不要自稱知道內情`, 官方貼文: post.text, 發文者: post.author_name, 照內容才貼: true });
+      this.draft(id, { 誰: `一般居民，${SOCK_VOICE[who % (SOCK_VOICE.length - 1)]}`, 情況: `町聲上「${mine.name}」和「${other?.name ?? "另一家"}」正在吵。在這則貼文下留言，${run.good ? `幫「${mine.name}」說話` : `質疑或酸「${mine.name}」`}。直接回應吵的內容，立場要清楚：不要兩邊各打一下、不要說先觀望或等誰說明、不要先講自己正在做什麼。${run.good ? `不要承認或認定任何對「${mine.name}」不利的說法是事實，可以質疑對方拿不出證據` : `用提問或個人觀感去酸，不要把沒證實的事講成事實`}。像一般人講話，不要像廣告或聲明，不要自稱知道內情`, 官方貼文: post.text, 發文者: post.author_name, 兩邊最近的貼文: talk, 照內容才貼: true });
     }
     run.left -= n;
     return n;
