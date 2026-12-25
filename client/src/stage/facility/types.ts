@@ -31,3 +31,8 @@ export interface FacilityView {
 }
 
 export type FacilityFactory<S extends FacilitySpec = FacilitySpec> = (spec: S, rng: Rng, clock: FacilityClock) => FacilityView;
+
+/** 切到設施樓層時先快轉一段：一進畫面車和人就在路上，不是從靜止開始 */
+export function warmFacility(view: FacilityView, clock: FacilityClock, seconds = 90): void {
+  for (let t = 0; t < seconds; t += 0.25) view.update(0.25, clock);
+}

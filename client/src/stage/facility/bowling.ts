@@ -52,6 +52,8 @@ export const bowlingView: FacilityFactory<Spec> = (spec, rng, clock) => {
           if (lane.pins[k]) g.rect(PIN_X + p.x - 1, y + p.y - 1, 2, 2).fill(0xf2f2f7);
           else if (lane.phase === "hit" || lane.phase === "back") g.rect(PIN_X + p.x + 6, y + p.y * 2.2 - 1, 2, 1).fill({ color: 0xf2f2f7, alpha: 0.35 });
         });
+        // 全倒閃金色、補中閃藍色
+        if (lane.mark && Math.floor(performance.now() / 150) % 2 === 0) g.rect(PIN_X - 2, y - 7, 14, 2).fill(lane.mark === "strike" ? 0xffc857 : 0x4fc3ff);
         if (lane.phase === "roll") g.rect(lane.ballX - 1.5, y - 1.5, 3, 3).fill(0x2d3142).rect(lane.ballX - 1.5, y - 1.5, 1, 1).fill(0x9aa3b8);
       });
       drawMovers(g, sim.movers());

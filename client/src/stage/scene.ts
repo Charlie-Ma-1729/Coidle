@@ -15,6 +15,7 @@ import { isShopActive, lotSignature, planKey, type ShopFlag, type StageFloor, ty
 import { FURNITURE } from "./furniture";
 import { createFacilityView } from "./facility/registry";
 import type { FacilityClock, FacilityView } from "./facility/types";
+import { warmFacility } from "./facility/types";
 import { specKey, type FacilitySpec } from "./facilityspec";
 import {
   ROOM_PX_H,
@@ -415,6 +416,7 @@ export class StageScene {
     this.facBg.clear();
     this.facDyn.clear();
     this.facView = createFacilityView(spec, makeRng(0x5eed + key.length * 131 + key.charCodeAt(2) * 17), this.facClock());
+    warmFacility(this.facView, { ...this.facClock(), flow: 1 });
     this.facView.drawStatic(this.facBg);
     this.setFacilitySign("sign" in spec ? (spec.sign ?? null) : null);
     this.fitFacility();

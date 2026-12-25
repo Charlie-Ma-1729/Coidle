@@ -51,6 +51,14 @@ export interface LaneState {
   turn: number;
   /** 這一道已經丟了幾球 */
   throws: number;
+  /** 第幾格（0–9） */
+  frame: number;
+  /** 這一格的第幾球（0 起；只有第 10 格會有第 3 球） */
+  ball: number;
+  /** 第 10 格打出全倒或補中，多一球 */
+  bonus: boolean;
+  /** 剛丟出的好球，給畫面閃一下 */
+  mark: "strike" | "spare" | null;
   phase: "idle" | "arriving" | "wait" | "approach" | "roll" | "hit" | "back" | "leaving";
   timer: number;
   ballX: number;
@@ -73,7 +81,7 @@ export class BowlingSim {
   private acc = 0;
 
   constructor(readonly layout: BowlingLayout, private rng: Rng, builtLanes: boolean[], initialFill = 0.4) {
-    this.lanes = Array.from({ length: layout.lanes }, (_, i) => ({ built: builtLanes[i] ?? true, party: null, turn: 0, throws: 0, phase: "idle", timer: 0, ballX: FOUL_X, pins: Array(10).fill(true) }));
+    this.lanes = Array.from({ length: layout.lanes }, (_, i) => ({ built: builtLanes[i] ?? true, party: null, turn: 0, throws: 0, frame: 0, ball: 0, bonus: false, mark: null, phase: "idle", timer: 0, ballX: FOUL_X, pins: Array(10).fill(true) }));
     // 一開始就有一些道在打
     const free = this.lanes.map((l, i) => (l.built ? i : -1)).filter((i) => i >= 0).sort(() => this.rng() - 0.5);
     const k = Math.round(free.length * initialFill);
@@ -95,6 +103,11 @@ export class BowlingSim {
     });
     L.turn = 0;
     L.throws = 0;
+    // 一開場就在打的那幾道，從半路接著打
+    L.frame = instant ? Math.floor(this.rng() * 9) : 0;
+    L.ball = 0;
+    L.bonus = false;
+    L.mark = null;
     L.pins = Array(10).fill(true);
     L.ballX = FOUL_X;
     L.phase = instant ? "wait" : "arriving";
@@ -130,7 +143,8 @@ export class BowlingSim {
       case "wait":
         L.timer -= dt;
         if (L.timer <= 0) {
-          if (L.throws >= L.party.length * 6 || fill <= 0.01) {
+          // 10 格打完，或打烊了（打完手上這一格才走）
+          if (L.frame >= 10 || (fill <= 0.01 && L.ball === 0)) {
             L.phase = "leaving";
             for (const b of L.party) b.path = [{ x: 40, y: b.seat.y }, { ...this.layout.entrance }];
           } else {
@@ -150,8 +164,10 @@ export class BowlingSim {
         if (L.ballX >= PIN_X - 2) {
           // 撞倒幾支（還立著的裡面隨機倒一些；全倒就重擺）
           const standing = L.pins.map((p, k) => (p ? k : -1)).filter((k) => k >= 0);
-          const down = Math.min(standing.length, 3 + Math.floor(this.rng() * 8));
+          // 滿瓶：兩成全倒、其餘倒 4–9 支；補中球：四成清光，否則只倒一部分（可能洗溝）
+          const down = standing.length === 10 ? (this.rng() < 0.2 ? 10 : 4 + Math.floor(this.rng() * 6)) : this.rng() < 0.4 ? standing.length : Math.floor(this.rng() * standing.length);
           standing.sort(() => this.rng() - 0.5).slice(0, down).forEach((k) => (L.pins[k] = false));
+          L.mark = down === standing.length ? (standing.length === 10 ? "strike" : "spare") : null;
           L.phase = "hit";
           L.timer = 0.9;
         }
@@ -159,16 +175,11 @@ export class BowlingSim {
       case "hit":
         L.timer -= dt;
         if (L.timer <= 0) {
-          L.throws += 1;
-          if (L.throws % 2 === 0 || L.pins.every((p) => !p)) L.pins = Array(10).fill(true);
-          L.ballX = FOUL_X;
-          L.phase = "back";
-          who.path = [{ ...who.seat }];
+          this.afterThrow(L, who);
         }
         break;
       case "back":
         if (who.path.length === 0) {
-          L.turn += 1;
           L.phase = "wait";
           L.timer = 1.2 + this.rng() * 2.5;
         }
@@ -182,6 +193,35 @@ export class BowlingSim {
         }
         break;
     }
+  }
+
+  /** 一球打完：同一人接著丟這一格的下一球，或重擺球瓶換下一位 */
+  private afterThrow(L: LaneState, who: Bowler): void {
+    const cleared = L.pins.every((p) => !p);
+    L.throws += 1;
+    L.mark = null;
+    L.ballX = FOUL_X;
+    let again: boolean;
+    if (L.frame < 9) again = !cleared && L.ball === 0;
+    else {
+      // 第 10 格：全倒或補中就打滿三球
+      if (cleared && L.ball < 2) L.bonus = true;
+      again = L.ball === 0 || (L.ball === 1 && L.bonus);
+    }
+    if (again) {
+      if (cleared) L.pins = Array(10).fill(true);
+      L.ball += 1;
+      L.phase = "wait";
+      L.timer = 1.2 + this.rng(); // 等回球
+      return;
+    }
+    L.pins = Array(10).fill(true);
+    L.ball = 0;
+    L.bonus = false;
+    L.turn += 1;
+    if (L.turn % L.party!.length === 0) L.frame += 1;
+    L.phase = "back";
+    who.path = [{ ...who.seat }];
   }
 
   movers(): Mover[] {
