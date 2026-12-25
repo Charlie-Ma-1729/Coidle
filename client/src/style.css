@@ -338,7 +338,9 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .sx-badge.media { background: var(--cyan); }
 .sx-flags { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
 .sx-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 3px 0 0; }
-.sx-tag { color: var(--cyan); }
+.sx-tag { color: var(--cyan); font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.sx-tag:hover { text-decoration: underline; }
+.sx-tag-title { margin: 0; color: var(--cyan); overflow-wrap: anywhere; }
 .sx-quote { margin: 8px 0 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 14px; display: grid; gap: 2px; font-size: 0.86rem; }
 .sx-actions { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 360px; margin: 6px 0 -4px -8px; }
 .sx-act { justify-self: start; display: inline-flex; align-items: center; gap: 5px; min-width: 44px; min-height: 34px; padding: 4px 8px; border: 0; border-radius: 999px; background: none; color: var(--dim); font-size: 0.82rem; cursor: pointer; }

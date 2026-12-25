@@ -545,7 +545,8 @@ export class CommunityService {
       return rows.length === PROFILE_PAGE && last ? { posts, next: { ts: last.visible_at, id: last.id } } : { posts };
     };
     const current = (rows: PostRow[]) => this.current(rows);
-    if (tag) return page("instr(text, ?) > 0", [`#${tag}`], current);
+    // instr 會連「#楽座沒有陰謀」也算進「#楽座」，撈出來再比對整個標籤
+    if (tag) return page("instr(text, ?) > 0", [`#${tag}`], (rows) => current(rows).filter((r) => hashtagsOf(r.text).includes(tag)));
     if (tab === "following") {
       const keys = [...this.db.follows(v.userId), mallKey(v.mallId), `u:${v.userId}`];
       return page(`reply_to IS NULL AND author_key IN (${keys.map(() => "?").join(",")})`, keys);

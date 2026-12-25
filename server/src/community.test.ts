@@ -725,6 +725,17 @@ describe("町聲：玩家提到地名", () => {
   });
 });
 
+describe("町聲：話題篩選", () => {
+  it("只列帶那個標籤的貼文，較長的標籤不算", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const add = (text: string) => c.db.add({ ts: t.clock.t, author_key: "m:1", author_name: "店", handle: "m1", author_kind: "mall", kind: "post", text, reviewed: 1 });
+    const hit = add("今晚見 #楽座");
+    add("澄清一下 #楽座沒有陰謀");
+    expect(c.feed({ userId: t.userId, mallId: t.mallId }, "hot", "楽座").map((p) => p.id)).toEqual([hit]);
+  });
+});
+
 describe("町聲：集團與事業帳號", () => {
   it("有經營權的人能用事業帳號發文；別人不行；宣傳寄出品牌與營收效果", async () => {
     const t = await setup();

@@ -50,8 +50,26 @@ function Act({ icon, n, label, on, tone, onClick }: { icon: keyof typeof ICONS; 
   );
 }
 
-/** #話題上色 */
-const rich = (text: string) => text.replace(/\n{3,}/g, "\n\n").split(/(#[^\s#，。！？、]+)/).map((x, i) => (x.startsWith("#") ? <span key={i} class="sx-tag">{x}</span> : x));
+/** #話題上色，點了看同話題的貼文 */
+const rich = (text: string, open: (o: Open) => void) =>
+  text.replace(/\n{3,}/g, "\n\n").split(/(#[^\s#，。！？、]{1,20})/).map((x, i) =>
+    x.startsWith("#") ? (
+      <button
+        key={i}
+        type="button"
+        class="sx-tag"
+        onClick={(e) => {
+          e.stopPropagation(); // 在引用框裡時不要順便打開原貼文
+          open({ tag: x.slice(1) });
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        {x}
+      </button>
+    ) : (
+      x
+    ),
+  );
 
 /** 讀一次資料；reload() 重讀 */
 function useData<T>(load: (id: number) => Promise<T>, deps: unknown[]): [T | null, () => void] {
@@ -67,7 +85,7 @@ function useData<T>(load: (id: number) => Promise<T>, deps: unknown[]): [T | nul
   return [data, useCallback(() => setN((x) => x + 1), [])];
 }
 
-type Open = { thread: number } | { profile: string } | null;
+type Open = { thread: number } | { profile: string } | { tag: string } | null;
 
 interface Actions {
   reload: () => void;
@@ -133,7 +151,7 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
             {p.pending && <Chip tone="amber">審核中（只有你看得到）</Chip>}
           </div>
         )}
-        <p class="sx-text">{rich(p.text)}</p>
+        <p class="sx-text">{rich(p.text, act.open)}</p>
         {p.quote && (
           <blockquote
             class="sx-quote"
@@ -149,7 +167,7 @@ function Post({ p, act, inThread }: { p: SocialPostView; act: Actions; inThread?
             }}
           >
             <b>{p.quote.name}</b>
-            <span>{rich(p.quote.text)}</span>
+            <span>{rich(p.quote.text, act.open)}</span>
           </blockquote>
         )}
         <div class="sx-actions">
@@ -393,7 +411,7 @@ function Stack({ children }: { children: (act: (reload: () => void) => Actions) 
           ← 返回
         </Btn>
       </div>
-      {"thread" in open ? <Thread id={open.thread} act={inner} /> : <Profile k={open.profile} act={inner} />}
+      {"thread" in open ? <Thread id={open.thread} act={inner} /> : "tag" in open ? <TagPage key={open.tag} tag={open.tag} act={inner} /> : <Profile k={open.profile} act={inner} />}
     </div>
       )}
     </div>
@@ -480,25 +498,34 @@ export function Timeline() {
   );
 }
 
-export function Topics() {
-  const [tag, setTag] = useState<string | undefined>(undefined);
+/** 單一話題的貼文，往下滑接著讀 */
+function TagPage({ tag, act }: { tag: string; act: Actions }) {
   const [data, reload] = useData((m) => api.socialFeed(m, "hot", tag), [tag]);
+  const inner = { ...act, reload };
+  return (
+    <>
+      <h3 class="sx-tag-title">#{tag}</h3>
+      <List posts={data?.posts} act={inner} empty="沒有相關貼文。" />
+      {data?.next && <Older key={data.next.id} load={(id, before) => api.socialFeed(id, "hot", tag, before)} from={data.next} act={inner} />}
+    </>
+  );
+}
+
+export function Topics() {
+  const [data] = useData((m) => api.socialFeed(m, "hot"), []);
   return (
     <Stack>
       {(act) => (
-        <>
           <div class="sx-trends">
             {data && data.trends.length === 0 && <Empty>今天還沒有話題。</Empty>}
             {data?.trends.map((t, i) => (
-              <button key={t.tag} type="button" class={tag === t.tag ? "active" : ""} aria-pressed={tag === t.tag} onClick={() => setTag(tag === t.tag ? undefined : t.tag)}>
+              <button key={t.tag} type="button" onClick={() => act(() => undefined).open({ tag: t.tag })}>
                 <span class="small dim">{i + 1}・町內熱門</span>
                 <b>#{t.tag}</b>
                 <span class="small dim">{t.count} 則貼文</span>
               </button>
             ))}
           </div>
-          {tag && <List posts={data?.posts} act={act(reload)} empty="沒有相關貼文。" />}
-        </>
       )}
     </Stack>
   );
