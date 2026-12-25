@@ -459,6 +459,55 @@ export function routeTo(plan: FloorPlan, entrance: EntranceId, slot: number): Pt
   return pts;
 }
 
+/**
+ * 從走道上的某點走到最近的出口（街門、手扶梯…），盡量不經過危險點（格）。
+ * 被堵在死角時仍會給一條路（只是得從旁邊擠過去），不會走到一半沒路。
+ */
+export function escapeRoute(plan: FloorPlan, pos: Pt, danger: Pt, radius: number): Pt[] | null {
+  const g = plan.graph;
+  const near = (a: Pt, b: Pt) => {
+    const hitsX = Math.max(a.x, b.x) >= danger.x - radius && Math.min(a.x, b.x) <= danger.x + radius;
+    const hitsY = Math.max(a.y, b.y) >= danger.y - 1 && Math.min(a.y, b.y) <= danger.y + 1;
+    return hitsX && hitsY;
+  };
+  const cost = (a: Pt, b: Pt) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) + (near(a, b) ? 1000 : 0);
+  const lane = plan.corridors.map((c) => c.laneY).sort((a, b) => Math.abs(a - pos.y) - Math.abs(b - pos.y))[0]!;
+  const dist = g.nodes.map(() => Infinity);
+  const prev = g.nodes.map(() => -1);
+  const done = g.nodes.map(() => false);
+  // 起點：同一條走道上左右最近的兩個節點
+  const onLane = g.nodes.map((n, i) => ({ n, i })).filter((x) => x.n.y === lane);
+  const left = onLane.filter((x) => x.n.x <= pos.x).sort((a, b) => b.n.x - a.n.x)[0];
+  const right = onLane.filter((x) => x.n.x >= pos.x).sort((a, b) => a.n.x - b.n.x)[0];
+  for (const s of [left, right]) {
+    if (!s) continue;
+    // 往危險點那側走過去的要加代價；只是人已經在危險範圍裡、往外走的不算
+    const toward = (s.n.x - pos.x) * (danger.x - pos.x) > 0;
+    dist[s.i] = Math.abs(s.n.x - pos.x) + (toward && near(pos, s.n) ? 1000 : 0);
+  }
+  const exits = new Map(plan.entrances.map((e) => [g.index.get(keyOf(e.at)), e]));
+  for (;;) {
+    let u = -1;
+    for (let i = 0; i < dist.length; i++) if (!done[i] && (u === -1 || dist[i]! < dist[u]!)) u = i;
+    if (u === -1 || dist[u] === Infinity) return null;
+    const exit = exits.get(u);
+    if (exit) {
+      const path: Pt[] = [];
+      for (let c = u; c !== -1; c = prev[c]!) path.push(g.nodes[c]!);
+      path.reverse();
+      return exit.from ? [...path, exit.from] : path;
+    }
+    done[u] = true;
+    for (const v of g.adj[u]!) {
+      const d = dist[u]! + cost(g.nodes[u]!, g.nodes[v]!);
+      if (d < dist[v]!) {
+        dist[v] = d;
+        prev[v] = u;
+      }
+    }
+  }
+}
+
 /** 走道上供清潔員巡邏的兩端（格） */
 export function patrolEnds(plan: FloorPlan): [Pt, Pt] {
   const lane = plan.corridors[plan.mainCorridor]!.laneY;

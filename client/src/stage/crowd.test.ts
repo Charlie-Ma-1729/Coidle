@@ -320,7 +320,10 @@ it("走道上碰到鬧事的人會掉頭跑掉，之後離場", () => {
   const a = sim.agents[0]!;
   expect(a.fleeing).toBe(true);
   expect(a.path[0]!.x).toBeGreaterThan(200);
-  for (let i = 0; i < 40; i++) sim.update(0.2, new Map(), 720, 10, 22);
+  const exit = a.path[a.path.length - 1]!;
+  expect(plan.entrances.some((e) => { const p = e.from ?? e.at; return p.x * TILE === exit.x && p.y * TILE === exit.y; })).toBe(true);
+  for (let i = 0; i < 300 && sim.agents.length; i++) sim.update(0.2, new Map(), 720, 10, 22);
   expect(sim.agents).toHaveLength(0);
+  expect([a.x, a.y]).toEqual([exit.x, exit.y]);
 });
 

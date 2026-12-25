@@ -5,7 +5,7 @@
  */
 import { TIME_SCALE, hourlyTraffic, isWet, weatherTrafficAverage, type Weather } from "@coidle/shared";
 import { FURNITURE } from "./furniture";
-import { ROOM_W, TILE, patrolEnds, pickEntrance, routeTo, type FloorPlan, type RoomRect } from "./floorplan";
+import { ROOM_W, TILE, escapeRoute, patrolEnds, pickEntrance, routeTo, type FloorPlan, type RoomRect } from "./floorplan";
 import { isShopActive, type StageShop } from "./model";
 
 export type Rng = () => number;
@@ -189,14 +189,19 @@ export class CrowdSim {
     const d = this.danger;
     if (!d || a.fleeing || a.kind !== "customer" || a.phase !== "walk") return;
     if (Math.abs(a.y - d.y) > 26 || Math.abs(a.x - d.x) > DANGER_RADIUS) return;
-    const dir = a.x >= d.x ? 1 : -1;
+    // 店裡的人不算：只有走在走道上的會轉身
+    const { plan } = this.cfg;
+    if (!plan.corridors.some((c) => Math.abs(a.y - c.laneY * TILE) <= 10)) return;
+    const route = escapeRoute(plan, { x: a.x / TILE, y: a.y / TILE }, { x: d.x / TILE, y: d.y / TILE }, DANGER_RADIUS / TILE);
+    if (!route) return;
     a.fleeing = true;
     a.speed *= 1.8;
     a.sitting = false;
     a.slot = null;
     a.dwell = 0;
     a.back = [];
-    a.path = [{ x: Math.min(this.cfg.plan.width * TILE - 6, Math.max(6, a.x + dir * 120)), y: a.y }];
+    // 一路走到出口才消失
+    a.path = route.map(px);
   }
 
   constructor(private cfg: CrowdConfig) {
