@@ -375,7 +375,7 @@ describe("町聲：吵架與新聞", () => {
     // 查核判到另一邊的論點不會拿來用
     const live = JSON.parse(t.a.repo.getMeta("social_feuds_live")!) as { argA: string[]; dropped: string[] }[];
     expect(live[0]!.argA).not.toContain("町角寫反的那一句");
-    expect(live[0]!.dropped).toEqual(["町角寫反的那一句"]);
+    expect(live[0]!.dropped).toEqual(["町角寫反的那一句〔原分給甲、查核判乙〕"]);
     // 吵架中才雇的水軍：直接加入，打對方
     c.trollBurst(theirs, false);
     t.clock.t += 3_600_000;

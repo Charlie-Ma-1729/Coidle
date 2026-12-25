@@ -136,7 +136,7 @@ for (const [i, f] of feuds.slice(-5).entries()) {
   say(`AI 認為在爭：${f.issue ?? "（沒寫）"}`);
   say(`　挺${nameOf(f.a)}的論點：${f.argA?.join("／") ?? "（沒寫）"}`);
   say(`　挺${nameOf(f.b)}的論點：${f.argB?.join("／") ?? "（沒寫）"}`);
-  if (f.dropped) say(`　查核丟掉：${f.dropped.join("／")}`);
+  if (f.dropped) say(`　查核丟掉（甲＝${nameOf(f.a)}、乙＝${nameOf(f.b)}）：${f.dropped.join("／")}`);
   for (const [buyer, other] of [["艾諾森", "楽座"], ["楽座", "艾諾森"]] as const) {
     const seen = new Set(trolls());
     for (const [camp, good] of [[buyer, true], [other, false]] as const) {
