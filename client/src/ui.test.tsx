@@ -1988,6 +1988,11 @@ describe("stage UI panels with real state", () => {
     await tick();
     expect(container.textContent).toContain("個人錢包還差"); // 硬選錢包會說差多少
     expect(submit().disabled).toBe(true);
+    const pct = container.querySelector<HTMLInputElement>('input[aria-label="甲商場要放入的百分比"]')!;
+    pct.value = "33";
+    pct.dispatchEvent(new Event("input", { bubbles: true }));
+    await tick();
+    expect(container.textContent).toContain("放入 3,300 股，個人名下留 6,700 股"); // 百分比自己填
     await press("和朋友合資");
     expect(container.textContent).toContain("小華");
     store.holdings.value = null;

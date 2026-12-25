@@ -472,3 +472,6 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .group-home .company-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 @media (min-width: 700px) { .group-home .zones { grid-template-columns: repeat(6, 1fr); } }
 .fg-invite { margin-bottom: 18px; }
+.fg-pct { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fg-pct input { width: 6.5em; }
+.fg-pct small { flex-basis: 100%; }

@@ -36,12 +36,28 @@ export function MallPicker({ options, picks, onChange }: { options: HoldingOptio
               </span>
             </label>
             {pct > 0 && (
-              <select aria-label={`${o.name}要放多少`} value={String(pct)} onChange={(e) => onChange({ ...picks, [o.mallId]: Number((e.target as HTMLSelectElement).value) })}>
-                <option value="100">我的股份全部放入</option>
-                <option value="75">只放 75%，其餘留在個人名下</option>
-                <option value="50">只放一半</option>
-                <option value="25">只放 25%</option>
-              </select>
+              <div class="fg-pct">
+                <span>放入我股份的</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0.01}
+                  max={100}
+                  step="any"
+                  aria-label={`${o.name}要放入的百分比`}
+                  value={pct}
+                  onInput={(e) => {
+                    const v = Number((e.target as HTMLInputElement).value);
+                    // 清空或打到一半先不動，離開欄位時補回原值
+                    if (v > 0) onChange({ ...picks, [o.mallId]: Math.min(100, v) });
+                  }}
+                  onBlur={(e) => ((e.target as HTMLInputElement).value = String(pct))}
+                />
+                <span>%</span>
+                <small>
+                  放入 {sharesOf(o, pct).toLocaleString()} 股，個人名下留 {(o.shares - sharesOf(o, pct)).toLocaleString()} 股
+                </small>
+              </div>
             )}
           </div>
         );
