@@ -614,6 +614,7 @@ export class MallService {
       resolve: (key) => this.world.resolve(key),
       ventures: () => this.ventureTalk(),
       brands: () => this.brandAccounts(),
+      groupOf: (userId) => this.holding.db.groups().find((g) => this.holding.controllerOf(g.id) === userId)?.name,
       canOperate: (userId, id) => !!this.repo.member(id, userId) && (this.repo.sharesOf(id, userId) >= 1 || this.groupAccess(id, userId) !== null),
       brandEffect: (stateId, data) => {
         if (!this.repo.mallById(stateId)) return;

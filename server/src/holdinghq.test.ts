@@ -232,6 +232,12 @@ describe("集團本部", () => {
     expect(a.service.holding.groupsOfUser(uid).length).toBe(1);
   });
 
+  it("町聲個人帳號的身分改標自己掌權的集團", async () => {
+    const { a, uid, gid, hq } = await world();
+    const me = a.service.community.account({ userId: uid, mallId: hq }, `u:${uid}`);
+    expect(me.person?.owns).toBe(a.service.holding.db.group(gid)!.name);
+  });
+
   it("用集團庫開新商場：空商場、集團持股 100%、費用遞增，不佔個人開辦座數；非掌權者或庫不夠就整筆不動", async () => {
     const { a, uid, gid, hq } = await world();
     expect(() => a.service.openGroupMall(gid, uid, "二號店")).toThrow(/集團庫不夠|車站/);

@@ -77,6 +77,8 @@ export interface CommunityHost {
   ventures(): VentureTalk[];
   /** 集團與事業的官方帳號 */
   brands?(): BrandAccount[];
+  /** 這個人掌權的集團控股公司名稱 */
+  groupOf?(userId: number): string | undefined;
   canOperate?(userId: number, mallId: number): boolean;
   brandEffect?(stateId: number, data: { amount: number; venture?: string; mult?: number }): void;
   groupMalls?(stateId: number): number[];
@@ -381,6 +383,8 @@ export class CommunityService {
 
   /** 個人帳號公開的身分：有集團標集團，沒有就標商場 */
   private owns(userId: number): string | undefined {
+    const group = this.host.groupOf?.(userId);
+    if (group) return group;
     const home = this.db.mallsOf(userId)[0];
     if (!home) return undefined;
     return this.entry(mallKey(home.id))?.group || home.name;
