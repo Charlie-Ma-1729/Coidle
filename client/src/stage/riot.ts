@@ -3,9 +3,13 @@
  * 只負責「畫在哪、什麼姿勢」，狀態一律以伺服器為準；警察到場後的過程是一段只播一次的短片。
  */
 import type { Graphics } from "pixi.js";
+import { darken, lighten } from "./color";
 
-const OUT = 0x12101e;
-const SKIN = 0xffd0b0;
+// 比例與畫法照 sprites.ts 的客人：12×22 像素、方塊拼成、不描邊、兩點眼睛。
+// 這裡用 Graphics 一格一格畫（才做得出各種手勢），座標一律取整數。
+
+const SKIN = 0xf4d3b0;
+const EYE = 0x20202c;
 
 export type Pose = "stand" | "walk" | "yell" | "throw" | "kick" | "block" | "held" | "escort";
 
@@ -13,162 +17,229 @@ export interface Look {
   shirt: number;
   pants: number;
   hair: number;
+  skin?: number;
   /** 髮型／帽子 */
-  head: "slick" | "hood" | "bald" | "cap" | "police" | "guard";
+  head: "hair" | "hood" | "bald" | "cap" | "police" | "guard";
   shades?: boolean;
   /** 花襯衫、背心之類的胸前細節 */
   chest?: "flower" | "tank" | "zip" | "badge" | "vest";
 }
 
 export const RIOTERS: readonly Look[] = [
-  { shirt: 0x9a2f3c, pants: 0x1b1b24, hair: 0x1a1410, head: "slick", shades: true, chest: "flower" },
-  { shirt: 0x3b3f52, pants: 0x2a3550, hair: 0x2b2140, head: "hood", chest: "zip" },
-  { shirt: 0xdcd6c4, pants: 0x3a2f22, hair: 0x000000, head: "bald", chest: "tank" },
-  { shirt: 0x5b2a6a, pants: 0x22222c, hair: 0xe0a02a, head: "cap", shades: true },
-  { shirt: 0x2f5a3a, pants: 0x1b1b24, hair: 0xc9302c, head: "slick", chest: "zip" },
-  { shirt: 0x1f1f26, pants: 0x4a4a58, hair: 0x1a1410, head: "bald", shades: true, chest: "flower" },
+  { shirt: 0xd9534f, pants: 0x20202c, hair: 0x1c1c28, head: "hair", shades: true, chest: "flower" },
+  { shirt: 0x6a6a8a, pants: 0x2a3050, hair: 0x2a2018, head: "hood", chest: "zip" },
+  { shirt: 0xeeeeee, pants: 0x5a4a3a, hair: 0x2a2018, skin: 0xc58a5c, head: "bald", chest: "tank" },
+  { shirt: 0x8a5ff0, pants: 0x3a3a48, hair: 0xd0842a, head: "cap", shades: true },
+  { shirt: 0x52b788, pants: 0x20202c, hair: 0xb03a5a, skin: 0xe6b88a, head: "hair", chest: "zip" },
+  { shirt: 0x3a3a48, pants: 0x4a5a7a, hair: 0x2a2018, skin: 0x8d5a3a, head: "bald", shades: true, chest: "flower" },
 ];
-export const GUARD_LOOK: Look = { shirt: 0x2f5fb8, pants: 0x1a2440, hair: 0x1a2f66, head: "guard", chest: "vest" };
-export const OFFICER_LOOK: Look = { shirt: 0x223a78, pants: 0x0f1a38, hair: 0x0d1b4a, head: "police", chest: "badge" };
+export const GUARD_LOOK: Look = { shirt: 0x4f8fe3, pants: 0x2a3050, hair: 0x2a3050, head: "guard", chest: "vest" };
+export const OFFICER_LOOK: Look = { shirt: 0x3a4f9a, pants: 0x20202c, hair: 0x20284a, head: "police", chest: "badge" };
+
+type Put = (col: number, dx: number, dy: number, w: number, h: number, alpha?: number) => void;
+
+/** 以 (x, y) 為腳底中心的 12×22 畫布；face -1 時左右翻轉 */
+function canvas(g: Graphics, x: number, y: number, face: 1 | -1): Put {
+  const ox = Math.round(x);
+  const oy = Math.round(y) - 22;
+  return (col, dx, dy, w, h, alpha = 1) => {
+    g.rect(face > 0 ? ox - 6 + dx : ox + 6 - dx - w, oy + dy, w, h).fill({ color: col, alpha });
+  };
+}
 
 /** 一個人。(x, y) 是腳底中心，face 1＝朝右 */
 export function drawFigure(g: Graphics, x: number, y: number, look: Look, pose: Pose, t: number, face: 1 | -1 = 1): void {
+  const put = canvas(g, x, y, face);
+  const skin = look.skin ?? SKIN;
+  const { shirt, pants, hair } = look;
   const moving = pose === "walk" || pose === "escort";
-  const step = moving ? Math.sin(t * 9) * 3 : 0;
-  const bob = pose === "yell" ? Math.abs(Math.sin(t * 7)) * 2 : moving ? Math.abs(Math.cos(t * 9)) : 0;
-  const lean = pose === "block" ? Math.sin(t * 8) * 1.5 : pose === "throw" ? Math.sin(t * 5) * 2 : pose === "held" ? Math.sin(t * 11) * 1.2 : 0;
-  const bx = x + lean * face;
-  const top = y - 19 - bob;
-  g.ellipse(x, y + 1, 8, 2.8).fill({ color: 0x000000, alpha: 0.35 });
-  // 腿與鞋（踢的時候前腳抬起來）
-  const kick = pose === "kick" ? Math.max(0, Math.sin(t * 6)) : 0;
-  g.rect(x - 4 - step * 0.5, y - 7, 3, 7).fill(look.pants);
-  g.rect(x - 5 - step * 0.5, y - 1, 5, 2).fill(OUT);
-  if (kick > 0.2) {
-    g.moveTo(x + 2 * face, y - 7).lineTo(x + (6 + kick * 5) * face, y - 5 - kick * 4).stroke({ width: 3, color: look.pants });
-    g.rect(x + (6 + kick * 5) * face - 2, y - 7 - kick * 4, 5, 3).fill(OUT);
+  const tick = Math.floor(t * 6) % 2;
+  const fast = Math.floor(t * 10) % 2;
+  const bob = moving || (pose === "yell" && tick) ? 1 : 0;
+
+  put(0x000000, 2, 20, 8, 2, 0.28);
+  // 腿
+  if (pose === "kick" && tick) {
+    put(pants, 3, 14, 3, 6);
+    put(darken(pants, 0.4), 3, 19, 3, 1);
+    put(pants, 6, 14, 6, 3);
+    put(darken(pants, 0.4), 11, 14, 2, 3);
   } else {
-    g.rect(x + 1 + step * 0.5, y - 7, 3, 7).fill(look.pants);
-    g.rect(x + step * 0.5, y - 1, 5, 2).fill(OUT);
+    const la = moving ? (tick ? -1 : 1) : 0;
+    put(pants, 3, 14 + (la > 0 ? 1 : 0), 3, 6 - (la > 0 ? 1 : 0));
+    put(pants, 6, 14 + (la < 0 ? 1 : 0), 3, 6 - (la < 0 ? 1 : 0));
+    put(darken(pants, 0.4), 3, 19, 3, 1);
+    put(darken(pants, 0.4), 6, 19, 3, 1);
   }
   // 身體
-  g.roundRect(bx - 6, top, 12, 13, 3).fill(look.shirt).stroke({ width: 1, color: OUT });
-  if (look.chest === "flower") for (const [dx, dy] of [[-3, 3], [2, 6], [-2, 9]] as const) g.circle(bx + dx, top + dy, 1.2).fill(0xffd45a);
-  if (look.chest === "tank") g.rect(bx - 3, top, 6, 3).fill(SKIN);
-  if (look.chest === "zip") g.rect(bx - 0.5, top + 1, 1, 11).fill(0xc8ccd8);
-  if (look.chest === "badge") {
-    g.star(bx + 2.5 * face, top + 4, 5, 2.2, 1).fill(0xffd45a);
-    g.rect(bx - 6, top + 9, 12, 2).fill(OUT);
+  const ty = 8 - bob;
+  put(shirt, 2, ty, 8, 7);
+  put(lighten(shirt, 0.25), 2, ty, 8, 1);
+  put(darken(shirt, 0.25), 2, ty + 6, 8, 1);
+  if (look.chest === "flower") {
+    put(0xf0c040, 3, ty + 2, 1, 1);
+    put(0xf0c040, 7, ty + 3, 1, 1);
+    put(0xf0c040, 4, ty + 5, 1, 1);
+  } else if (look.chest === "tank") {
+    put(skin, 4, ty, 4, 2);
+  } else if (look.chest === "zip") {
+    put(0xc8c8d0, 6, ty + 1, 1, 5);
+  } else if (look.chest === "badge") {
+    put(0xf0c040, 7, ty + 2, 2, 2);
+    put(0x20202c, 2, ty + 5, 8, 1);
+  } else if (look.chest === "vest") {
+    put(0xf0c040, 3, ty + 2, 6, 1);
+    put(0xf0c040, 3, ty + 4, 6, 1);
   }
-  if (look.chest === "vest") {
-    g.rect(bx - 6, top + 4, 12, 2).fill(0xd8ff5a);
-    g.rect(bx - 6, top + 9, 12, 2).fill(OUT);
-  }
-  // 手臂
-  const sh = top + 3;
-  const arm = (side: 1 | -1, hx: number, hy: number) => {
-    g.moveTo(bx + 5 * side, sh).lineTo(hx, hy).stroke({ width: 2.6, color: look.shirt });
-    g.circle(hx, hy, 1.7).fill(SKIN);
+  // 手臂（沒有特別動作就垂在兩側，跟客人一樣）
+  const down = (side: "back" | "front", swing: number) => {
+    const ax = side === "back" ? 1 : 10;
+    put(shirt, ax, ty + 1 + swing, 1, 5);
+    put(skin, ax, ty + 6, 1, 1);
   };
   if (pose === "block") {
-    // 張開雙手擋人
-    arm(-1, bx - 13, sh - 1 + Math.sin(t * 8) * 1.5);
-    arm(1, bx + 13, sh - 1 - Math.sin(t * 8) * 1.5);
+    const k = fast;
+    put(shirt, -3, ty + 1 + k, 5, 2);
+    put(skin, -4, ty + 1 + k, 2, 2);
+    put(shirt, 10, ty + 2 - k, 5, 2);
+    put(skin, 14, ty + 2 - k, 2, 2);
   } else if (pose === "yell") {
-    const up = Math.sin(t * 7) * 3;
-    arm(-1, bx - 10, sh - 8 + up);
-    arm(1, bx + 10, sh - 8 - up);
+    put(shirt, 1, ty - 2 - tick, 1, 5);
+    put(skin, 1, ty - 3 - tick, 1, 1);
+    put(shirt, 10, ty - 3 + tick, 1, 6);
+    put(skin, 10, ty - 4 + tick, 1, 1);
   } else if (pose === "throw") {
-    const k = (t * 1.6) % 1;
-    arm((-face) as 1 | -1, bx - 7 * face, sh + 6);
-    arm(face, bx + (-4 + k * 14) * face, sh - 8 + k * 9);
+    down("back", 0);
+    if (tick) {
+      put(shirt, 10, ty - 3, 1, 5);
+      put(skin, 10, ty - 4, 1, 1);
+    } else {
+      put(shirt, 10, ty + 2, 4, 1);
+      put(skin, 14, ty + 2, 1, 1);
+    }
   } else if (pose === "held") {
-    arm(-1, bx - 3, sh + 9);
-    arm(1, bx + 3, sh + 9);
+    // 雙手反剪在背後
+    put(shirt, 0, ty + 3, 2, 3);
+    put(skin, 0, ty + 6, 2, 1);
+    put(0xc8c8d0, 0, ty + 5, 2, 1);
   } else if (pose === "escort") {
-    arm((-face) as 1 | -1, bx - 6 * face, sh + 7);
-    arm(face, bx + 11 * face, sh + 3);
+    down("back", 0);
+    put(shirt, 10, ty + 2, 4, 1);
+    put(skin, 14, ty + 2, 1, 1);
   } else {
-    arm(-1, bx - 8, sh + 7 + step);
-    arm(1, bx + 8, sh + 7 - step);
+    const swing = moving ? (tick ? 1 : -1) : 0;
+    down("back", swing > 0 ? 1 : 0);
+    down("front", swing < 0 ? 1 : 0);
   }
   // 頭
-  const hy = top - 5.5 + (pose === "held" ? 1.5 : 0);
-  g.circle(bx, hy, 5.8).fill(SKIN).stroke({ width: 1, color: OUT });
-  if (look.head === "slick") g.roundRect(bx - 6, hy - 7, 12, 5, 2).fill(look.hair);
-  else if (look.head === "hood") {
-    g.moveTo(bx - 7, hy).arc(bx, hy, 7, Math.PI, Math.PI * 2).fill(look.shirt);
-    g.rect(bx - 7, hy - 1, 2.5, 6).fill(look.shirt);
-    g.rect(bx + 4.5, hy - 1, 2.5, 6).fill(look.shirt);
-  } else if (look.head === "bald") g.circle(bx - 2 * face, hy - 3, 1.3).fill({ color: 0xffffff, alpha: 0.7 });
-  else if (look.head === "cap") {
-    g.roundRect(bx - 6, hy - 7.5, 12, 5, 2).fill(look.hair);
-    g.rect(face > 0 ? bx + 4 : bx - 10, hy - 4, 6, 2).fill(look.hair);
+  const hy = 1 - bob + (pose === "held" ? 1 : 0);
+  put(skin, 3, hy + 1, 6, 7);
+  if (look.head === "hair") {
+    put(hair, 3, hy, 6, 3);
+    put(hair, 2, hy + 1, 1, 4);
+    put(hair, 9, hy + 1, 1, 4);
+  } else if (look.head === "hood") {
+    put(shirt, 3, hy, 6, 3);
+    put(shirt, 2, hy + 1, 1, 6);
+    put(shirt, 9, hy + 1, 1, 6);
+  } else if (look.head === "bald") {
+    put(lighten(skin, 0.35), 4, hy + 1, 2, 1);
+  } else if (look.head === "cap") {
+    put(hair, 3, hy, 6, 3);
+    put(hair, 9, hy + 2, 3, 1);
+    put(hair, 2, hy + 1, 1, 3);
   } else {
     // 制帽：帽身、帽簷、帽徽
-    g.roundRect(bx - 6.5, hy - 9, 13, 6, 2).fill(look.hair).stroke({ width: 1, color: OUT });
-    g.rect(bx - 7, hy - 4, 14, 2).fill(OUT);
-    g.circle(bx, hy - 6, 1.6).fill(look.head === "police" ? 0xffd45a : 0xe8ecf6);
+    put(hair, 2, hy - 1, 8, 3);
+    put(0x20202c, 2, hy + 2, 9, 1);
+    put(look.head === "police" ? 0xf0c040 : 0xeeeeee, 5, hy, 2, 1);
   }
-  // 臉
-  if (look.shades) g.rect(bx - 4 + face, hy - 1.5, 8, 2.4).fill(0x050508);
+  if (look.shades) put(EYE, 4, hy + 4, 5, 1);
   else {
-    g.rect(bx - 2.5 + face, hy - 1, 1.5, 1.8).fill(OUT);
-    g.rect(bx + 1.5 + face, hy - 1, 1.5, 1.8).fill(OUT);
+    put(EYE, 4, hy + 4, 1, 1);
+    put(EYE, 7, hy + 4, 1, 1);
   }
-  if (pose === "yell") g.ellipse(bx + face, hy + 3, 2, 1.6 + Math.abs(Math.sin(t * 12))).fill(0x6a1f1f);
-  else if (pose === "throw" || pose === "kick" || pose === "held") g.rect(bx - 1.5 + face, hy + 2.5, 3, 1.2).fill(0x6a1f1f);
+  if (pose === "yell") put(0x6a2a2a, 5, hy + 6, 2, 2);
+  else put(darken(skin, 0.15), 5, hy + 6, 2, 1);
 }
 
-/** 罵人時頭上的爆炸框 */
+/** 罵人時頭上的氣泡：跟店面氣泡同一個樣式 */
 export function drawShout(g: Graphics, x: number, y: number, t: number): void {
-  const r = 8 + Math.sin(t * 10) * 1.2;
-  g.star(x + 9, y - 42, 9, r + 2, r - 3).fill(0xfff2b8).stroke({ width: 1, color: 0x8a1f1f });
-  g.rect(x + 8, y - 47, 2.4, 7).fill(0xd83a3a);
-  g.rect(x + 8, y - 38.5, 2.4, 2.4).fill(0xd83a3a);
+  const px = Math.round(x) - 1;
+  const py = Math.round(y) - 37 - (Math.floor(t * 6) % 2);
+  g.rect(px + 1, py, 9, 12).fill(0xd9534f);
+  g.rect(px, py + 1, 11, 10).fill(0xd9534f);
+  g.rect(px + 1, py + 1, 9, 10).fill(0xfffdf4);
+  g.rect(px + 4, py + 12, 3, 2).fill(0xd9534f);
+  g.rect(px + 4, py + 3, 3, 4).fill(0xd9534f);
+  g.rect(px + 4, py + 8, 3, 2).fill(0xd9534f);
 }
 
-/** 被掀翻的桌子與散落一地的東西 */
+/** 被掀翻的桌子（跟咖啡店的桌子同色）與散落一地的東西 */
 export function drawMess(g: Graphics, x: number, y: number): void {
-  g.poly([x - 14, y + 4, x + 6, y - 8, x + 9, y - 5, x - 11, y + 7]).fill(0xa8763a).stroke({ width: 1, color: 0x5a3a18 });
-  g.moveTo(x - 8, y + 2).lineTo(x - 14, y - 7).moveTo(x + 2, y - 4).lineTo(x - 3, y - 13).stroke({ width: 2, color: 0x5a3a18 });
-  for (const [dx, dy, c] of [[12, 3, 0xc9c2a8], [18, -1, 0x8a9a6a], [-22, 6, 0xd86a5a], [24, 5, 0xc9c2a8], [-18, -3, 0x6a8ac9]] as const) g.rect(x + dx, y + dy, 4, 3).fill(c);
+  const px = Math.round(x);
+  const py = Math.round(y);
+  const r = (col: number, dx: number, dy: number, w: number, h: number) => g.rect(px + dx, py + dy, w, h).fill(col);
+  r(0xf0dcb6, -12, -8, 4, 12);
+  r(0xfff3d6, -12, -8, 1, 12);
+  r(0xc9ac7c, -9, -8, 1, 12);
+  r(0x6b4426, -8, -3, 7, 3);
+  for (const [dx, dy, col] of [[10, 2, 0xffffff], [15, -1, 0xe05fa2], [-19, 3, 0x4fe3ff], [20, 3, 0xfff3d6], [-16, -1, 0x52b788]] as const) r(col, dx, dy, 2, 2);
 }
 
-/** 飛出去的椅子 */
+/** 丟出去的椅子：拋物線，四個方向輪著轉 */
 export function drawFlyingChair(g: Graphics, x: number, y: number, t: number, face: 1 | -1): void {
   const k = (t * 0.8) % 1;
-  const cx = x + face * (10 + k * 46);
-  const cy = y - 24 - Math.sin(k * Math.PI) * 22 + k * 20;
-  const a = k * Math.PI * 3 * face;
-  const p = (dx: number, dy: number) => [cx + dx * Math.cos(a) - dy * Math.sin(a), cy + dx * Math.sin(a) + dy * Math.cos(a)] as const;
-  g.moveTo(...p(-4, -7)).lineTo(...p(-4, 5)).moveTo(...p(-4, 0)).lineTo(...p(5, 0)).lineTo(...p(5, 5)).stroke({ width: 2, color: 0xc9a46a });
+  const cx = Math.round(x + face * (10 + k * 44));
+  const cy = Math.round(y - 20 - Math.sin(k * Math.PI) * 20 + k * 18);
+  const turn = Math.floor(k * 8) % 4;
+  const r = (col: number, dx: number, dy: number, w: number, h: number) => {
+    const [a, b, c, d] = turn === 0 ? [dx, dy, w, h] : turn === 1 ? [-dy - h, dx, h, w] : turn === 2 ? [-dx - w, -dy - h, w, h] : [dy, -dx - w, h, w];
+    g.rect(cx + a, cy + b, c, d).fill(col);
+  };
+  r(0x5a3a22, -3, -6, 6, 3);
+  r(0x7a4f2e, -3, -3, 6, 5);
+  r(0x4a2f1b, -3, 2, 1, 3);
+  r(0x4a2f1b, 2, 2, 1, 3);
 }
 
 /** 警車：(x, y) 是車身中央的輪胎底；door＝後車門打開 */
 export function drawPoliceCar(g: Graphics, x: number, y: number, t: number, door: boolean, moving: boolean): void {
-  const flash = Math.sin(t * 12) > 0;
-  g.ellipse(x, y + 2, 42, 5).fill({ color: 0x000000, alpha: 0.35 });
-  if (moving) for (let i = 0; i < 3; i++) g.rect(x - 56 - i * 9, y - 16 + i * 5, 10, 1.5).fill({ color: 0xffffff, alpha: 0.35 });
-  g.roundRect(x - 40, y - 18, 80, 15, 5).fill(0xf2f2f6).stroke({ width: 1, color: OUT });
-  g.roundRect(x - 24, y - 31, 46, 15, 6).fill(0xf2f2f6).stroke({ width: 1, color: OUT });
-  g.rect(x - 40, y - 11, 80, 8).fill(0x1b1b2a);
-  g.roundRect(x - 20, y - 28, 18, 10, 2).fill(0x8ab8e8);
-  g.roundRect(x + 1, y - 28, 17, 10, 2).fill(0x8ab8e8);
-  g.moveTo(x - 17, y - 20).lineTo(x - 11, y - 27).stroke({ width: 1, color: 0xffffff });
-  g.star(x + 10, y - 10, 5, 3.4, 1.6).fill(0xffd45a);
-  g.rect(x + 37, y - 15, 3, 4).fill(0xfff2b8);
-  g.rect(x - 40, y - 15, 3, 4).fill(0xd83a3a);
-  // 警示燈：紅燈輪流亮，順便打在地上
-  g.roundRect(x - 11, y - 37, 22, 6, 2).fill(0x2a2a3a);
-  g.rect(x - 9, y - 36, 8, 4).fill(flash ? 0xff3b3b : 0x6a1a1a);
-  g.rect(x + 1, y - 36, 8, 4).fill(flash ? 0x6a1a1a : 0xff3b3b);
-  g.circle(x + (flash ? -5 : 5), y - 34, 13).fill({ color: 0xff3b3b, alpha: 0.22 });
-  for (const wx of [x - 24, x + 24]) {
-    g.circle(wx, y - 2, 6).fill(0x050508);
-    g.circle(wx, y - 2, 2.4).fill(0x9aa0b8);
+  const px = Math.round(x);
+  const py = Math.round(y);
+  const flash = Math.floor(t * 6) % 2 === 0;
+  const r = (col: number, dx: number, dy: number, w: number, h: number, alpha = 1) => g.rect(px + dx, py + dy, w, h).fill({ color: col, alpha });
+  r(0x000000, -30, -1, 60, 4, 0.28);
+  if (moving) for (let i = 0; i < 3; i++) r(0xffffff, -44 - i * 6, -12 + i * 4, 7, 1, 0.35);
+  // 車身：上白下黑
+  r(0xeeeeee, -30, -14, 60, 6);
+  r(0xffffff, -30, -14, 60, 1);
+  r(0x20202c, -30, -8, 60, 6);
+  // 車頂與窗
+  r(0xeeeeee, -18, -23, 34, 9);
+  r(0xffffff, -18, -23, 34, 1);
+  r(0x6b93c4, -15, -21, 13, 7);
+  r(0x6b93c4, 1, -21, 12, 7);
+  r(0xbfe0ff, -14, -20, 2, 5);
+  r(0xbfe0ff, 2, -20, 2, 5);
+  r(0xf0c040, 6, -7, 3, 3);
+  r(0xfff2b8, 28, -12, 2, 3);
+  r(0xd9534f, -30, -12, 2, 3);
+  // 警示燈：紅藍輪流亮
+  r(0x2a2a38, -8, -27, 16, 4);
+  r(flash ? 0xff5f5f : 0x6a1f1f, -7, -26, 6, 2);
+  r(flash ? 0x6a1f1f : 0xff5f5f, 1, -26, 6, 2);
+  r(0xff5f5f, flash ? -11 : -1, -30, 12, 9, 0.2);
+  for (const wx of [-22, 14]) {
+    r(0x08060f, wx, -5, 8, 6);
+    r(0x08060f, wx + 1, -6, 6, 8);
+    r(0x8a8aa0, wx + 3, -3, 2, 2);
   }
-  if (door) g.poly([x - 22, y - 17, x - 34, y - 14, x - 34, y + 1, x - 22, y - 3]).fill(0x1b1b2a).stroke({ width: 1, color: 0xf2f2f6 });
+  if (door) {
+    r(0x20202c, -24, -13, 6, 12);
+    r(0xeeeeee, -24, -13, 6, 1);
+    r(0x6b93c4, -23, -11, 4, 3);
+  }
 }
 
 /** 警察到場後的短片：各段長度（秒） */
@@ -215,7 +286,7 @@ export function drawArrest(
   }
   const officer = (x: number, y: number, pose: Pose, face: 1 | -1) => drawFigure(g, x, y, OFFICER_LOOK, pose, o.t, face);
   const rioter = (i: number, x: number, y: number, pose: Pose, face: 1 | -1) => drawFigure(g, x, y, RIOTERS[i % RIOTERS.length]!, pose, o.t + i, face);
-  const spot = (i: number) => o.x - 30 + i * 24;
+  const spot = (i: number) => o.x - 22 + i * 18;
   if (phase === "drive") {
     for (let i = 0; i < n; i++) rioter(i, spot(i), o.y + (i % 2) * 7, i % 2 ? "yell" : "stand", -1);
     return;
@@ -234,9 +305,9 @@ export function drawArrest(
   }
   if (phase === "escort") {
     // 排成一列往大門走；被抓的手在背後，勸離的自己走
-    for (let i = 0; i < n; i++) rioter(i, lerp(spot(i), door + 14 + i * 16, k), lerp(o.y + (i % 2) * 7, o.laneY, k), o.arrested ? "held" : "walk", -1);
+    for (let i = 0; i < n; i++) rioter(i, lerp(spot(i), door + 14 + i * 13, k), lerp(o.y + (i % 2) * 7, o.laneY, k), o.arrested ? "held" : "walk", -1);
     officer(lerp(o.x - 52, door, k), o.laneY + 8, o.arrested ? "escort" : "walk", -1);
-    officer(lerp(spot(n - 1) + 22, door + 22 + n * 16, k), o.laneY + 8, o.arrested ? "escort" : "block", -1);
+    officer(lerp(spot(n - 1) + 22, door + 20 + n * 13, k), o.laneY + 8, o.arrested ? "escort" : "block", -1);
     return;
   }
   if (phase === "board") {
@@ -245,12 +316,12 @@ export function drawArrest(
       for (let i = 0; i < n; i++) {
         const gone = k * (n + 0.5) - i;
         if (gone >= 1) continue;
-        rioter(i, lerp(door + 14 + i * 16, door, Math.max(0, gone)), o.laneY - Math.max(0, gone) * 6, "held", -1);
+        rioter(i, lerp(door + 14 + i * 13, door, Math.max(0, gone)), o.laneY - Math.max(0, gone) * 6, "held", -1);
       }
       officer(door + 12, o.laneY + 8, "escort", -1);
-      officer(lerp(door + 22 + n * 16, door + 30, k), o.laneY + 8, "walk", -1);
+      officer(lerp(door + 20 + n * 13, door + 30, k), o.laneY + 8, "walk", -1);
     } else {
-      for (let i = 0; i < n; i++) rioter(i, lerp(door + 14 + i * 16, -40, k), o.laneY + 10, "walk", -1);
+      for (let i = 0; i < n; i++) rioter(i, lerp(door + 14 + i * 13, -40, k), o.laneY + 10, "walk", -1);
       officer(door + 10, o.laneY, "block", -1);
       officer(door + 34, o.laneY + 6, "stand", -1);
     }

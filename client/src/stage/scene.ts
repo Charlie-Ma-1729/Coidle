@@ -1088,14 +1088,9 @@ export class StageScene {
     const width = plan.width * TILE;
     const mid = spot?.x ?? width / 2;
     const t = this.animTime;
-    const person = (x: number, y: number, body: number, hat?: number) => {
-      g.ellipse(x, y + 1, 7, 2.5).fill({ color: 0x000000, alpha: 0.35 });
-      g.rect(x - 5, y - 13, 10, 10).fill(body).stroke({ width: 1, color: 0x12101e });
-      g.rect(x - 4, y - 3, 3, 4).fill(0x1b1b2a);
-      g.rect(x + 1, y - 3, 3, 4).fill(0x1b1b2a);
-      g.circle(x, y - 17, 4.5).fill(0xffd0b0).stroke({ width: 1, color: 0x12101e });
-      if (hat !== undefined) g.rect(x - 5, y - 23, 10, 4).fill(hat);
-    };
+    // 其他路人（記者、調查官、道上的人…）用同一套人物畫法
+    const person = (x: number, y: number, body: number, hat?: number) =>
+      drawFigure(g, x, y, { shirt: body, pants: 0x20202c, hair: hat ?? 0x2a2018, head: hat === undefined ? "hair" : "cap" }, "stand", t);
     // 只有那群人所在的樓層畫得到他們；警察到場後，地面層另外看得到大門口的警車與押人上車
     const rowdy = spot ? sec.rowdy : undefined;
     const police = sec.rowdy?.police;
@@ -1106,7 +1101,7 @@ export class StageScene {
       // 鬧事的人各有造型與動作：叫囂、踹東西、丟椅子
       for (let i = 0; i < rowdy.n; i++) {
         const phase = t * (rowdy.wild ? 2.6 : 1.2) + i * 2.1;
-        const x = mid - 56 + i * 24 + Math.round(Math.sin(phase) * (rowdy.wild ? 14 : 7));
+        const x = mid - 42 + i * 18 + Math.round(Math.sin(phase) * (rowdy.wild ? 14 : 7));
         const y = laneY + (i % 2 === 0 ? 0 : 9);
         const face: 1 | -1 = Math.cos(phase) >= 0 ? 1 : -1;
         const beat = Math.floor(t * 0.7 + i * 1.3) % 3;
@@ -1153,7 +1148,7 @@ export class StageScene {
           continue;
         }
         // 第一位衝到左側、第二位繞到右側、第三位補在中間後方
-        const post = i === 1 ? mid - 56 + rowdy!.n * 24 + 6 : mid - 80 - i * 6;
+        const post = i === 1 ? mid - 42 + rowdy!.n * 18 + 8 : mid - 66 - i * 6;
         const k = Math.min(1, (this.animTime - this.guardRush!) / 2.2);
         const from = i === 1 ? width - 24 : 24;
         const x = from + (post - from) * k + (k >= 1 ? Math.sin(t * 6 + i) * 4 : 0);
