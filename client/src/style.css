@@ -424,3 +424,4 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .sx-bio + .sx-mini { align-self: flex-start; }
 .banner.rowdy { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px; pointer-events: auto; background: rgba(120, 20, 30, 0.92); color: #fff; }
 .rowdy-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.banner.rowdy.folded { justify-self: center; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; font: inherit; font-size: 0.85rem; cursor: pointer; }
