@@ -2,7 +2,7 @@
 // 用記憶體資料庫，不碰正式資料；會花一點點 AI 費用（約十次呼叫）。
 //   npx tsx --tsconfig tsconfig.json server/src/ai/trolltalk.ts
 // 結果印在畫面上，也寫到 trolltalk-export.txt
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { WORLD_EPOCH_MS } from "@coidle/shared";
 import { buildApp } from "../app";
 import { loadConfig } from "../config";
@@ -46,11 +46,13 @@ async function ask(purpose: string, messages: ChatMessage[], maxTokens: number):
   }
 }
 
-const CASES = [
+/** a＝雇水軍的那邊（灌它好評），b＝發文的對手（灌它負評）。專案資料夾有 trolltalk-cases.json 就改用那份 */
+const SAMPLE = [
   { a: "町角商場", b: "河岸商場", text: "町角商場最近一直學我們辦集點活動，連海報顏色都一樣，有點誇張了吧。" },
   { a: "町角商場", b: "河岸商場", text: "聽說町角商場的美食街上週缺貨缺一整天，還敢說自己是站前第一。要吃東西歡迎來我們這裡。" },
   { a: "町角商場", b: "河岸商場", text: "我們跟町角商場的合作到這個月底結束。原因我們不多說，懂的人就懂。" },
 ];
+const CASES: { a: string; b: string; text: string }[] = existsSync("trolltalk-cases.json") ? JSON.parse(readFileSync("trolltalk-cases.json", "utf8")) : SAMPLE;
 
 for (const [n, k] of CASES.entries()) {
   const clock = { t: WORLD_EPOCH_MS + 86_400_000 + 4 * 3_600_000 };
@@ -76,7 +78,7 @@ for (const [n, k] of CASES.entries()) {
   for (let i = 0; i < 8; i++) if (!(await c.compose(ask))) break;
 
   say("");
-  say(`━━ 情境 ${n + 1}：「${k.b}」發文：${k.text}`);
+  say(`━━ 情境 ${n + 1}：「${k.a}」雇水軍；「${k.b}」發文：${k.text}`);
   for (const r of c.db.visible(clock.t + 86_400_000, 0, "kind = 'troll'", [], 100).reverse()) {
     const side = r.topic === "troll_good" ? `挺${k.a}` : `酸${k.b}`;
     say(`[${r.reply_to ? "串內站隊" : "一般評價"}・${side}・${r.text === before.get(r.id) ? "預寫" : "AI"}] ${r.author_name}：${r.text}`);
