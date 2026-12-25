@@ -56,7 +56,7 @@ for (const [n, k] of CASES.entries()) {
   const clock = { t: WORLD_EPOCH_MS + 86_400_000 + 4 * 3_600_000 };
   const app = buildApp({ config: { dbPath: ":memory:" }, now: () => clock.t });
   const open = async (username: string, mall: string) => {
-    const res = await app.app.inject({ method: "POST", url: "/api/auth/register", payload: { username, password: "trial-only-123", ...(app.config.signupSecret ? { secret: app.config.signupSecret } : {}) } });
+    const res = await app.app.inject({ method: "POST", url: "/api/auth/register", payload: { username, password: "trial-only-123", ...(app.config.signupSecret ? { signupSecret: app.config.signupSecret } : {}) } });
     const me = await app.app.inject({ method: "GET", url: "/api/me", headers: { cookie: `coidle_sid=${res.cookies[0]!.value}` } });
     const userId = (me.json() as { user: { id: number } }).user.id;
     return { userId, mallId: app.service.createMall(userId, mall).mallId };
