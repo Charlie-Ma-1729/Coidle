@@ -43,7 +43,7 @@ export function facilitySpec(s: Pick<PublicMallState, "facilities" | "level">, f
   }
   if (rooms.length === 0) return null;
   const built = Math.max(1, units);
-  if (fc.kind === "cinema") return { kind: "cinema", rooms: rooms.map((r) => ({ seats: r.amount, built: r.built })), showBase: cinemaBaseViewers(built, s.level) / ECON.facilityScale / (built * CINEMA_SHOWS_PER_DAY) };
+  if (fc.kind === "cinema") return { kind: "cinema", rooms: rooms.map((r) => ({ seats: r.amount, built: r.built })), showBase: cinemaBaseViewers(built, s.level) / (built * CINEMA_SHOWS_PER_DAY) };
   if ((VENUE_KINDS as string[]).includes(fc.kind)) return { kind: fc.kind as VenueKind, ...(fc.part ? { part: fc.part } : {}), units: rooms, daily: venueDailyVisitors(fc.kind, units, s.level) / ECON.facilityScale, ...(f?.ops?.operator?.chain ? { sign: f.ops.operator.brand } : {}) };
   return null;
 }

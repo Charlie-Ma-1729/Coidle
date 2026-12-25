@@ -53,7 +53,7 @@ export function FacilityDemo() {
     if (kind === "parking") spec = { kind: "parking", spaces: def.units[Math.min(n, def.units.length) - 1]!.amount / ECON.facilityScale, built: true };
     else if (kind === "cinema") {
       const rooms = Array.from({ length: Math.min(4, n) }, (_, i) => ({ seats: def.units[i]!.amount / ECON.facilityScale, built: true }));
-      spec = { kind: "cinema", rooms, showBase: cinemaBaseViewers(n, level) / ECON.facilityScale / (n * CINEMA_SHOWS_PER_DAY) };
+      spec = { kind: "cinema", rooms, showBase: cinemaBaseViewers(n, level) / (n * CINEMA_SHOWS_PER_DAY) };
     } else {
       const us = Array.from({ length: n }, (_, i) => ({ amount: def.units[i]!.amount / ECON.facilityScale, built: true }));
       spec = { kind: kind as (typeof VENUE_KINDS)[number], units: us, daily: venueDailyVisitors(kind, n, level) / ECON.facilityScale };
