@@ -362,10 +362,20 @@ describe("町聲：吵架與新聞", () => {
     t.clock.t += 3_600_000;
     // 先雇的水軍：吵起來之後跟進
     c.trollBurst(mine, true);
-    await c.feuds(async () => ({ posts: [{ id, feud: true, target: "町角商場" }] }));
+    const argA = ["河岸講得有道理", "河岸有憑有據", "町角寫反的那一句"];
+    const argB = ["町角才沒有", "町角是被冤枉的", "町角很老實"];
+    await c.feuds(async (purpose, messages) => {
+      if (purpose !== "social_feud_check") return { posts: [{ id, feud: true, target: "町角商場", argA, argB }] };
+      const j = JSON.parse(messages[1]!.content as string) as { 句子: { n: number; text: string }[] };
+      return { items: j.句子.map((x) => ({ n: x.n, side: x.text.startsWith("町角") ? "乙" : "甲", ok: true })) };
+    });
     t.clock.t += 3_600_000;
     expect(sided(id).length).toBe(3);
     expect(sided(id).every((p) => p.text.includes("町角商場"))).toBe(true);
+    // 查核判到另一邊的論點不會拿來用
+    const live = JSON.parse(t.a.repo.getMeta("social_feuds_live")!) as { argA: string[]; dropped: string[] }[];
+    expect(live[0]!.argA).not.toContain("町角寫反的那一句");
+    expect(live[0]!.dropped).toEqual(["町角寫反的那一句"]);
     // 吵架中才雇的水軍：直接加入，打對方
     c.trollBurst(theirs, false);
     t.clock.t += 3_600_000;

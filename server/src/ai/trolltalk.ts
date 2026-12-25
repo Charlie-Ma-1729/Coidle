@@ -36,7 +36,11 @@ async function ask(purpose: string, messages: ChatMessage[], maxTokens: number):
     if (purpose === "social_feud") {
       // 假裁判：有點名對方的就算在吵
       const j = JSON.parse(messages[1]!.content as string) as { 貼文資料: { id: number; 針對?: string }[] };
-      return { situation: "假的情勢", posts: j.貼文資料.map((p) => ({ id: p.id, feud: !!p.針對, target: p.針對, news: "" })) };
+      return { situation: "假的情勢", posts: j.貼文資料.map((p) => ({ id: p.id, feud: !!p.針對, target: p.針對, news: "", argA: ["假論點甲一", "假論點甲二"], argB: ["假論點乙一", "假論點乙二"] })) };
+    }
+    if (purpose === "social_feud_check") {
+      const j = JSON.parse(messages[1]!.content as string) as { 句子: { n: number }[] };
+      return { items: j.句子.map((x) => ({ n: x.n, side: "甲", ok: true })) };
     }
     if (purpose !== "social_talk") return null;
     const input = JSON.parse(messages[1]!.content as string) as { id: number }[];
@@ -110,7 +114,7 @@ for (let i = 0; i < 16; i++) {
 say("");
 say(`AI 讀完後的情勢：${app.repo.getMeta("social_situation") ?? "（沒寫出來）"}`);
 
-type Feud = { post: number; a: string; b: string; at: number; issue?: string; argA?: string[]; argB?: string[] };
+type Feud = { post: number; a: string; b: string; at: number; issue?: string; argA?: string[]; argB?: string[]; dropped?: string[] };
 const nameOf = (key: string) => host.entries().find((e) => e.key === key)?.name ?? key;
 const feuds = (JSON.parse(app.repo.getMeta("social_feuds_live") ?? "[]") as Feud[]).filter((f) => {
   const [x, y] = [campOf(nameOf(f.a)), campOf(nameOf(f.b))];
@@ -132,6 +136,7 @@ for (const [i, f] of feuds.slice(-5).entries()) {
   say(`AI 認為在爭：${f.issue ?? "（沒寫）"}`);
   say(`　挺${nameOf(f.a)}的論點：${f.argA?.join("／") ?? "（沒寫）"}`);
   say(`　挺${nameOf(f.b)}的論點：${f.argB?.join("／") ?? "（沒寫）"}`);
+  if (f.dropped) say(`　查核丟掉：${f.dropped.join("／")}`);
   for (const [buyer, other] of [["艾諾森", "楽座"], ["楽座", "艾諾森"]] as const) {
     const seen = new Set(trolls());
     for (const [camp, good] of [[buyer, true], [other, false]] as const) {
