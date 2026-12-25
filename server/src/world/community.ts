@@ -298,6 +298,21 @@ const TROLL_BAD = [
   "{mall}冷氣忽冷忽熱，逛到頭痛", "聽隔壁桌在聊{mall}，原來不只我這樣覺得", "{mall}排隊動線亂七八糟，到底誰排的", "說真的{mall}可以再加油一點",
   "今天在{mall}遇到的狀況很難形容，總之下次不去了", "{mall}的廁所…算了不講了",
 ];
+/** 吵起來時的站隊（沒有 AI 時用這些）：{mall}＝被挺或被酸的那一邊 */
+const TROLL_BACK = [
+  "這件事我站{mall}，至少話有講清楚", "看完整串，我覺得{mall}沒什麼問題吧", "{mall}那邊講得比較像有在做事的人",
+  "有些人不用一直追著{mall}打啦", "我常去{mall}，不像被講的那樣啊", "挺一下{mall}，別被帶風向了",
+];
+const TROLL_AGAINST = [
+  "{mall}這次的說法我看不太下去", "怎麼覺得{mall}一直在閃重點", "{mall}要不要先把自己的店顧好再講別人",
+  "本來中立的，看完{mall}的回應反而不想去了", "{mall}那邊講話有點衝吧", "只有我覺得{mall}理虧嗎",
+];
+/** 一個吵架中的話題：哪則貼文、誰跟誰 */
+type LiveFeud = { post: number; a: string; b: string; at: number };
+/** 一批還在活動的水軍：left＝還能出來站隊幾則 */
+type TrollRun = { target: string; good: boolean; at: number; left: number };
+/** 水軍一次最多在一則吵架貼文下出現幾則 */
+const SIDE_PER_POST = 3;
 /** 請 AI 改寫時給每個帳號不同的口氣，免得一整批同一個腔調 */
 const SOCK_VOICE = ["話很少，一句講完", "碎念型，帶一點生活細節", "用問句徵求別人意見", "有點客套、講得保留", "口語、像在跟朋友傳訊息", "先講別的事，順口提到"];
 
@@ -773,7 +788,16 @@ export class CommunityService {
     const e = this.entry(targetKey);
     if (!e) return;
     const now = this.now();
-    const n = posts + Math.floor(this.rnd() * 3) - 1;
+    // 町聲上正在吵、而且牽涉到目標時，一部分水軍改去那串站隊，其餘照常寫評價
+    const run: TrollRun = { target: targetKey, good, at: now, left: Math.max(2, Math.round(posts / 2)) };
+    const runs = [...this.stored<TrollRun>("social_troll_runs", now), run];
+    let sided = 0;
+    for (const f of this.stored<LiveFeud>("social_feuds_live", now).reverse()) {
+      sided = this.takeSide(run, f, now);
+      if (sided) break;
+    }
+    this.repo.setMeta("social_troll_runs", JSON.stringify(runs.slice(-40)));
+    const n = posts - sided + Math.floor(this.rnd() * 3) - 1;
     // 大約三則才有一則寫出店名；整串都寫全名一看就是水軍
     const lines = this.shuffled(this.unheard((good ? TROLL_GOOD : TROLL_BAD).map((t, i) => t.replaceAll("{mall}", i % 3 ? "這裡" : e.name))));
     const socks = this.shuffled(SOCKS.map((_, i) => i));
@@ -782,6 +806,37 @@ export class CommunityService {
       const id = this.db.add({ ts: now, visible_at: now + 3 * 60_000 + Math.floor(this.rnd() * 3_600_000), ...sock(who), kind: "troll", topic: good ? "troll_good" : "troll_bad", about_key: targetKey, text: lines[i]!, reviewed: 1, base_likes: Math.floor(this.rnd() * 9), base_reposts: Math.floor(this.rnd() * 2) });
       this.draft(id, { 誰: `一般居民，${SOCK_VOICE[who % SOCK_VOICE.length]}`, 情況: `${good ? "去過之後覺得不錯" : "去過之後不太滿意"}，隨口發一則。像一般人講話：不用標籤、不連打驚嘆號、不要像廣告或聲明、不要呼籲別人`, 商場: e.name });
     }
+  }
+
+  /** 存在 meta 裡、只留最近一天的清單 */
+  private stored<T extends { at: number }>(key: string, now: number): T[] {
+    return (JSON.parse(this.repo.getMeta(key) ?? "[]") as T[]).filter((x) => now - x.at < DAY);
+  }
+
+  /** 水軍在吵架串裡選邊：灌好評的挺目標那一邊，灌負評的幫另一邊打目標。回傳貼了幾則 */
+  private takeSide(run: TrollRun, f: LiveFeud, now: number): number {
+    if (run.left <= 0) return 0;
+    const me = this.entry(run.target);
+    const real = this.host.resolve(run.target);
+    const sides = [f.a, f.b];
+    // 先找本人，找不到才看是不是同集團
+    let i = sides.findIndex((k) => this.host.resolve(k) === real);
+    if (i < 0) i = sides.findIndex((k) => sameSide(me, this.entry(k)));
+    const post = this.db.get(f.post);
+    if (i < 0 || !post || post.status === "hidden") return 0;
+    const mine = this.entry(sides[i]!);
+    const other = this.entry(sides[1 - i]!);
+    if (!mine) return 0;
+    const lines = this.shuffled(this.unheard((run.good ? TROLL_BACK : TROLL_AGAINST).map((t) => t.replaceAll("{mall}", mine.name))));
+    const socks = this.shuffled(SOCKS.map((_, k) => k));
+    const n = Math.min(run.left, SIDE_PER_POST, lines.length);
+    for (let k = 0; k < n; k++) {
+      const who = socks[k]!;
+      const id = this.db.add({ ts: now, visible_at: now + Math.floor((3 + this.rnd() * 12 + k * 14) * 60_000), ...sock(who), kind: "troll", topic: run.good ? "troll_good" : "troll_bad", about_key: run.target, reply_to: f.post, text: lines[k]!, reviewed: 1, base_likes: Math.floor(this.rnd() * 9) });
+      this.draft(id, { 誰: `一般居民，${SOCK_VOICE[who % SOCK_VOICE.length]}`, 情況: `町聲上「${mine.name}」和「${other?.name ?? "另一家"}」正在吵。在這則貼文下留言，${run.good ? `幫「${mine.name}」說話` : `質疑或酸「${mine.name}」`}。要針對吵的內容，像一般人講話，不要像廣告或聲明，不要自稱知道內情`, 官方貼文: post.text, 發文者: post.author_name, 照內容才貼: true });
+    }
+    run.left -= n;
+    return n;
   }
 
   private shuffled<T>(list: readonly T[]): T[] {
@@ -1012,6 +1067,12 @@ export class CommunityService {
         if (!foe) continue;
         const air = !t.direct;
         const pair = [t.r.author_key, foe.key].sort().join(":");
+        // 記下現在吵什麼，手上還有水軍的人跟著站隊
+        const live: LiveFeud = { post: t.r.id, a: t.r.author_key, b: foe.key, at: now };
+        this.repo.setMeta("social_feuds_live", JSON.stringify([...this.stored<LiveFeud>("social_feuds_live", now), live].slice(-20)));
+        const runs = this.stored<TrollRun>("social_troll_runs", now);
+        for (const run of runs) this.takeSide(run, live, now);
+        this.repo.setMeta("social_troll_runs", JSON.stringify(runs));
         // 有新進展就報、不限次數；AI 說沒進展（空字串）就不報。AI 沒寫出可用的稿子時，才照 12 小時一次補制式稿
         const twoSided = this.answered(posts, foe.key, t.r.author_key);
         const written0 = clean(ai.news);

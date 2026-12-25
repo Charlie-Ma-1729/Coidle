@@ -329,7 +329,7 @@ export function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntr
           {report.shady.length > 0 && <p>檯面下：{report.shady.join("、")}</p>}
         </div>
       )}
-      <span class="small dim">洗負評被查到是雇人寫的，口碑會重挫。收買內線成功會潛伏 3 個遊戲日，期間對同一家出手比較不會被查到、效果也略強；有被識破的風險。</span>
+      <span class="small dim">町聲上正吵到這兩家時，水軍會到那串底下幫腔或圍剿。洗負評被查到是雇人寫的，口碑會重挫。收買內線成功會潛伏 3 個遊戲日，期間對同一家出手比較不會被查到、效果也略強；有被識破的風險。</span>
     </div>
   );
 }

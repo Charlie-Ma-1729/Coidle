@@ -350,6 +350,28 @@ describe("町聲：吵架與新聞", () => {
     return { userId, mallId };
   }
 
+  it("水軍跟著町聲上在吵的事站隊：灌自己好評的挺自己，灌對方負評的打對方", async () => {
+    const t = await setup();
+    const b = await rival(t, "河岸商場");
+    const c = t.a.service.community;
+    const mine = `m:${t.mallId}`;
+    const theirs = `m:${b.mallId}`;
+    const sided = (id: number) => c.thread(t.v, id).replies.filter((p) => p.kind === "troll");
+    const id = c.post(b, { text: "町角商場根本是陰謀", type: "talk" });
+    await c.review(async () => ({ bad: [] }));
+    t.clock.t += 3_600_000;
+    // 先雇的水軍：吵起來之後跟進
+    c.trollBurst(mine, true);
+    await c.feuds(async () => ({ posts: [{ id, feud: true, target: "町角商場" }] }));
+    t.clock.t += 3_600_000;
+    expect(sided(id).length).toBe(3);
+    expect(sided(id).every((p) => p.text.includes("町角商場"))).toBe(true);
+    // 吵架中才雇的水軍：直接加入，打對方
+    c.trollBurst(theirs, false);
+    t.clock.t += 3_600_000;
+    expect(sided(id).filter((p) => p.text.includes("河岸商場")).length).toBe(3);
+  });
+
   it("兩家官方帳號互嗆：居民圍觀、週刊報導、時間軸看得到，同一則只處理一次", async () => {
     const t = await setup();
     const b = await rival(t, "河岸商場");
