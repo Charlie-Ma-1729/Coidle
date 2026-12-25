@@ -835,8 +835,10 @@ export class CommunityService {
     const n = Math.min(run.left, SIDE_PER_POST, lines.length);
     // 每人只拿原文的一句話，挺發文者的相信、挺對手的不信：看不到另一方的主張，就不會幫錯邊
     const agree = run.good ? i === 0 : i === 1;
-    const whole = post.text.replace(HASHTAG, "").trim() || post.text;
+    const whole = post.text.replace(HASHTAG, "").trim();
     const parts = whole.split(/[。！？!?\n]+/).map((x) => x.trim()).filter((x) => x.length >= 8 && !/^【[^】]*】$/.test(x));
+    // 只有標籤、沒講什麼的貼文沒有可以信或不信的話
+    if (!whole) return 0;
     const sentences = this.shuffled(parts.length ? parts : [whole]);
     for (let k = 0; k < n; k++) {
       const who = socks[k]!;
