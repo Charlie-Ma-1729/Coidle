@@ -84,7 +84,7 @@ function Members({ g }: { g: HoldingView }) {
         </Card>
       )}
 
-      <Card title="👥 股東" right={<Chip tone="cyan">你 {((g.myShares / g.total) * 100).toFixed(1)}%</Chip>}>
+      <Card title="👥 股東" right={<Chip tone="cyan">你 {((g.myShares / g.total) * 100).toFixed(1)}%（共 {g.total.toLocaleString()} 股）</Chip>}>
         <div class="stack">
           <div class="gm-bar" aria-hidden="true">
             {g.holders.map((h, i) => (
@@ -95,7 +95,7 @@ function Members({ g }: { g: HoldingView }) {
             <div class="row between tenant" key={h.userId}>
               <span>
                 <i class="gm-dot" style={{ background: `hsl(${(330 + i * 75) % 360} 75% 62%)` }} />
-                <b>{h.name}</b> {h.pct}% {h.isController && <Chip tone="amber">掌權者</Chip>}
+                <b>{h.name}</b> {h.pct}% <span class="small dim">（{h.shares.toLocaleString()} 股）</span> {h.isController && <Chip tone="amber">掌權者</Chip>}
                 {h.daysOffline !== undefined && <span class="small dim">（{h.daysOffline} 天未上線）</span>}
               </span>
               <span class="row" style={{ gap: 6 }}>
