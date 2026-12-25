@@ -3466,6 +3466,8 @@ export class MallService {
     const out = s.shops.filter((x) => x.mode === "direct" && x.tenant === null && CATEGORY_BY_ID[x.category] && categoryHasStock(CATEGORY_BY_ID[x.category]!) && x.stock < 1);
     const stockoutCats = [...new Set(out.map((x) => CATEGORY_BY_ID[x.category]!.name))].slice(0, 6);
     const revenue30 = s.reports.slice(-30).reduce((a, r) => a + r.revenue + r.rentIncome, 0);
+    // 控股公司旗下的商場：集團名稱不在商場狀態裡，要查持股過半的集團
+    const held = this.holding.controllingGroupOfMall(mallId);
     this.repo.upsertDirectory({
       mallId,
       name: row.name,
@@ -3479,7 +3481,7 @@ export class MallService {
       topCategory: top ? CATEGORY_BY_ID[top]?.name ?? "" : "",
       stockouts: out.length,
       stockoutCats,
-      groupName: s.group?.name ?? "",
+      groupName: (held === null ? undefined : this.holding.db.group(held)?.name) ?? s.group?.name ?? "",
       createdAt: row.created_at,
       updatedAt: nowMs,
     });

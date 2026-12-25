@@ -238,6 +238,14 @@ describe("集團本部", () => {
     expect(me.person?.owns).toBe(a.service.holding.db.group(gid)!.name);
   });
 
+  it("名錄：集團持股過半的商場標上集團名稱", async () => {
+    const { a, A, gid } = await world();
+    clock.t += 120_000;
+    a.service.sync(A);
+    const entry = a.service.world.view().entries.find((e) => e.key === `m:${A}`);
+    expect(entry?.group).toBe(a.service.holding.db.group(gid)!.name);
+  });
+
   it("用集團庫開新商場：空商場、集團持股 100%、費用遞增，不佔個人開辦座數；非掌權者或庫不夠就整筆不動", async () => {
     const { a, uid, gid, hq } = await world();
     expect(() => a.service.openGroupMall(gid, uid, "二號店")).toThrow(/集團庫不夠|車站/);
