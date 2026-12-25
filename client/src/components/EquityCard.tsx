@@ -76,10 +76,25 @@ export function EquityCard() {
     <Card title="📊 股權" right={view ? <Chip tone="dim">流通 {view.total.toLocaleString()} 股</Chip> : undefined}>
       <div class="stack">
         <p class="small dim">{EQUITY_TEXT.founder}</p>
-        {!view || view.holders.length === 0 ? (
+        {!view || (view.holders.length === 0 && !view.holdingGroups?.length) ? (
           <Empty>還沒有股東資料。</Empty>
         ) : (
           <>
+            {view.holdingGroups?.map((g) => (
+              <div class="member" key={`g${g.groupId}`}>
+                <div>
+                  <b>{g.name}</b> <Chip tone="cyan">集團</Chip> {g.controller && <Chip tone="green">控股過半</Chip>}
+                </div>
+                <div class="small">
+                  <b>{g.pct}%</b> <span class="dim">（{g.shares.toLocaleString()} 股）</span>
+                </div>
+              </div>
+            ))}
+            {view.holdingGroups?.map((g) => g.controller && (
+              <p class="small" key={`c${g.groupId}`}>
+                這座商場由 <b>{g.name}</b> 控制，{CONTROLLER_TITLE}是集團掌權者 <b>{g.controller}</b>。
+              </p>
+            ))}
             {view.holders.map((h) => {
               const m = info.members.find((x) => x.userId === h.userId);
               return (

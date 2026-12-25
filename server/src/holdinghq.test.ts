@@ -246,6 +246,13 @@ describe("集團本部", () => {
     expect(entry?.group).toBe(a.service.holding.db.group(gid)!.name);
   });
 
+  it("股權表帶出集團持股與掌權者，成員名單的實際控制人跟著集團走", async () => {
+    const { a, uid, A, gid } = await world();
+    const g = a.service.holdings(A).holdingGroups!.find((x) => x.groupId === gid)!;
+    expect(g.controller).toBe("alice");
+    expect(a.service.members(A).find((m) => m.userId === uid)!.isController).toBe(true);
+  });
+
   it("用集團庫開新商場：空商場、集團持股 100%、費用遞增，不佔個人開辦座數；非掌權者或庫不夠就整筆不動", async () => {
     const { a, uid, gid, hq } = await world();
     expect(() => a.service.openGroupMall(gid, uid, "二號店")).toThrow(/集團庫不夠|車站/);

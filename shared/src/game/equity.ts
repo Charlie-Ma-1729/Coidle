@@ -189,7 +189,8 @@ export interface HolderInfo {
 
 export interface HoldingsView {
   /** 持有這座商場的集團控股公司（沒有就沒這欄） */
-  holdingGroups?: { groupId: number; name: string; shares: number; pct: number }[];
+  /** controller 只在這個集團持股過半時帶：實際管這座商場的人 */
+  holdingGroups?: { groupId: number; name: string; shares: number; pct: number; controller?: string }[];
   /** 流通在外的股數（已發行 − 庫藏股）；比例、控制權、價格都用它算，注資換股會讓它增加 */
   total: number;
   /** 達到這個股數就視同經手（總股數的 20%） */

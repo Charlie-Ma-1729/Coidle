@@ -1620,8 +1620,11 @@ export class MallService {
   /** 成員名單（含此刻是否在這座商場）；給玩家看的一律走這裡 */
   members(mallId: number): MemberInfo[] {
     const room = this.presence.get(mallId);
-    const list = this.repo.members(mallId);
-    const sleeping = list.some((m) => m.isController && this.isDormant(m.userId));
+    // 集團控股過半時，實際控制人是集團掌權者（和 authorityOf 一致），不看個人持股
+    const gid = this.repo.groupOfHq(mallId) ?? this.holding.controllingGroupOfMall(mallId);
+    const boss = gid === null ? null : this.holding.controllerOf(gid);
+    const list = this.repo.members(mallId).map((m) => (gid === null ? m : { ...m, isController: m.userId === boss }));
+    const sleeping = gid === null && list.some((m) => m.isController && this.isDormant(m.userId));
     const acting = sleeping ? this.authorityOf(mallId) : null;
     return list.map((m) => ({
       ...m,
@@ -2244,7 +2247,12 @@ export class MallService {
       treasury: this.repo.treasuryOf(mallId),
       ...(this.repo.mallHoldersOf(`m:${mallId}`).length > 0 ? { corporate: this.repo.mallHoldersOf(`m:${mallId}`).map((c) => ({ mallId: c.mallId, mallName: this.mallNameOf(c.mallId), shares: c.shares, pct: sharePct(c.shares, total) })) } : {}),
       ...(this.holding.db.groupsOfMall(mallId).length > 0
-        ? { holdingGroups: this.holding.db.groupsOfMall(mallId).map((g) => ({ groupId: g.group_id, name: this.holding.db.group(g.group_id)?.name ?? "集團", shares: g.shares, pct: sharePct(g.shares, total) })) }
+        ? {
+            holdingGroups: this.holding.db.groupsOfMall(mallId).map((g) => {
+              const boss = this.holding.controllingGroupOfMall(mallId) === g.group_id ? this.holding.controllerOf(g.group_id) : null;
+              return { groupId: g.group_id, name: this.holding.db.group(g.group_id)?.name ?? "集團", shares: g.shares, pct: sharePct(g.shares, total), ...(boss === null ? {} : { controller: this.repo.userById(boss)?.display_name ?? "股東" }) };
+            }),
+          }
         : {}),
       mallCash: cash,
       equityValue: value,
