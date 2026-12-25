@@ -153,6 +153,18 @@ export class VirtualSocial {
     }
 
     if (UNDERCURRENT.enabled && mine && mine.level >= TAX_MIN_LEVEL && p.policy === "diligent") {
+      // 之前查到有問題的，回報到了就去檢舉
+      const caught = hit.find((e) => (this.svc.compete.cases(mallId, e.key).probe?.tier ?? 0) >= 2);
+      if (caught) {
+        cands.push({
+          w: 3,
+          name: "tip",
+          run: () => {
+            this.svc.compete.tip(mallId, caught.key);
+            return `檢舉 → ${caught.name}`;
+          },
+        });
+      }
       const marks = hit.filter((e) => e.level >= TAX_MIN_LEVEL && this.fresh(e.key));
       if (marks.length > 0) {
         cands.push({
@@ -160,9 +172,8 @@ export class VirtualSocial {
           name: "probe",
           run: () => {
             const target = pick(marks);
-            const r = this.svc.compete.probe(mallId, target.key, userId);
+            this.svc.compete.probe(mallId, target.key, userId);
             this.markCovert(target.key);
-            if (r.tier >= 2) this.svc.compete.tip(mallId, target.key);
             return `查帳 → ${target.name}`;
           },
         });

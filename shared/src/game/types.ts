@@ -1169,8 +1169,10 @@ export interface MallState {
     scale?: 1 | 2 | 3;
     power?: number;
     gang?: boolean;
-    /** 鬧大後停業中的店 */
+    /** 鬧大後停業中的店（鬧事的人所在那一層的） */
     closed?: string[];
+    /** 那群人現在在哪一層（舊存檔沒有＝1F） */
+    zone?: ZoneId;
     police?: { at: number; by: "guard" | "manual" };
     calmed?: boolean;
     said?: boolean;

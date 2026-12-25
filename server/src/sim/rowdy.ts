@@ -21,6 +21,36 @@ function hurt(s: MallState, clean: number, rep: number): void {
   applyEffects(s, [{ t: "cleanliness", amount: -clean }, { t: "index", which: "localRep", amount: -rep }], rngOf(s, 0x2b41));
 }
 
+/** 有店開著的樓層（那群人只往有人的地方跑） */
+const busyZones = (s: MallState) => [...new Set(s.slots.filter((x) => x.shopId).map((x) => x.zone))];
+
+/** 換到別層（只有一層有店就留在原地） */
+function wander(s: MallState, r: Riot, salt: number): void {
+  const all = busyZones(s);
+  const next = all.filter((z) => z !== r.zone);
+  if (next.length > 0) r.zone = next[rngOf(s, salt).int(0, next.length - 1)]!;
+  else r.zone ??= all[0];
+}
+
+function reopen(s: MallState, r: Riot): void {
+  for (const shop of s.shops) if (r.closed?.includes(shop.id)) shop.closedUntilTick = Math.min(shop.closedUntilTick, s.tick);
+  r.closed = [];
+}
+
+/** 那群人在哪一層，那一層的店就得拉下鐵門；全商場至少留一間開著 */
+function closeNearby(s: MallState, r: Riot): void {
+  const here = new Set(s.slots.filter((x) => x.zone === r.zone).map((x) => x.shopId));
+  const open = s.shops.filter((x) => x.closedUntilTick <= s.tick);
+  const near = open.filter((x) => here.has(x.id));
+  const rng = rngOf(s, 0x2b44);
+  const count = Math.min(ROWDY_SCALES[r.scale ?? 2].shops, near.length, open.length - 1);
+  for (let i = 0; i < count; i++) {
+    const shop = near.splice(rng.int(0, near.length - 1), 1)[0]!;
+    shop.closedUntilTick = r.until;
+    r.closed!.push(shop.id);
+  }
+}
+
 /** 客流影響掛成一個可撤掉的修正：鬧事散了就拿掉 */
 function crowd(s: MallState, r: Riot): void {
   s.modifiers = s.modifiers.filter((m) => !(m.kind === "traffic" && m.tag === "rowdy"));
@@ -31,6 +61,7 @@ function crowd(s: MallState, r: Riot): void {
 function begin(s: MallState, r: Riot): void {
   r.from = s.tick;
   r.until = s.tick + ROWDY.ticks;
+  wander(s, r, 0x2b47);
   hurt(s, ROWDY.clean.start * strength(r), ROWDY.rep.start * strength(r));
   crowd(s, r);
   const level = guardOf(s);
@@ -54,8 +85,7 @@ function end(s: MallState, r: Riot, outcome: RowdyOutcome): void {
   r.caught = outcome === "arrested";
   r.record = outcome === "arrested" || (outcome === "persuaded" && guardOf(s) === 3);
   s.modifiers = s.modifiers.filter((m) => !(m.kind === "traffic" && m.tag === "rowdy"));
-  for (const shop of s.shops) if (r.closed?.includes(shop.id)) shop.closedUntilTick = Math.min(shop.closedUntilTick, s.tick);
-  r.closed = [];
+  reopen(s, r);
   const rng = rngOf(s, 0x2b43);
   if (outcome !== "arrested" && !r.returned && rng.next() < (r.gang ? ROWDY.returnP.gang : ROWDY.returnP.plain)) r.returnAt = s.tick + rng.int(ROWDY.returnAfter.min, ROWDY.returnAfter.max);
   say(s, outcome === "arrested" ? "🚓 警察到場，當場把鬧事的人帶走。" : outcome === "persuaded" ? `👮 警察到場，但情節不重只能勸離。${r.record ? "保全室的錄影已經交給警方。" : ""}` : "那群人鬧夠了，自己散了。");
@@ -81,14 +111,7 @@ export function tickRowdy(s: MallState): void {
   if (s.tick >= r.until) return end(s, r, "left");
   const since = s.tick - r.from;
   if (since === ROWDY.escalateTicks) {
-    const open = s.shops.filter((x) => x.closedUntilTick <= s.tick);
-    const rng = rngOf(s, 0x2b44);
-    // 至少留一間店開著
-    for (let i = 0; i < ROWDY_SCALES[r.scale ?? 2].shops && open.length > 1; i++) {
-      const shop = open.splice(rng.int(0, open.length - 1), 1)[0]!;
-      shop.closedUntilTick = r.until;
-      r.closed!.push(shop.id);
-    }
+    closeNearby(s, r);
     crowd(s, r);
     hurt(s, ROWDY.burst.clean * strength(r), ROWDY.burst.rep * strength(r));
     const repair = Math.min(Math.max(0, s.funds), Math.round(ROWDY.burst.repair * s.level * strength(r)));
@@ -96,6 +119,11 @@ export function tickRowdy(s: MallState): void {
     s.today.repairs += repair;
     say(s, `💥 鬧大了：開始砸東西、亂丟垃圾，附近的店被迫暫停營業。修理費 ¥${repair.toLocaleString("en-US")}。`);
   }
+  if (since > ROWDY.escalateTicks && since % ROWDY.moveTicks === 0) {
+    reopen(s, r);
+    wander(s, r, 0x2b48);
+    closeNearby(s, r);
+  } else if (since > 0 && since < ROWDY.escalateTicks && since % ROWDY.moveTicks === 0) wander(s, r, 0x2b48);
   if (since > 0 && since % TICKS_PER_HOUR === 0) {
     const hours = ROWDY.ticks / TICKS_PER_HOUR - 1;
     hurt(s, ((ROWDY.clean.total - ROWDY.clean.start - ROWDY.burst.clean) / hours) * strength(r), ((ROWDY.rep.total - ROWDY.rep.start - ROWDY.burst.rep) / hours) * strength(r));

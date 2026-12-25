@@ -1763,8 +1763,8 @@ export class Repo {
   settleRowdy(id: number, result: string, caught: boolean, solveAt: number): void {
     this.db.prepare("UPDATE incidents SET result = ?, caught = ?, solve_at = ? WHERE id = ?").run(result, caught ? 1 : 0, solveAt, id);
   }
-  incidentsDue(now: number): { id: number; kind: string; attacker: number; target_key: string; cost: number }[] {
-    return this.db.prepare("SELECT id, kind, attacker, target_key, cost FROM incidents WHERE done = 0 AND solve_at > 0 AND solve_at <= ? ORDER BY id LIMIT 100").all(now) as never;
+  incidentsDue(now: number): { id: number; kind: string; attacker: number; target_key: string; cost: number; caught: number; user_id: number }[] {
+    return this.db.prepare("SELECT id, kind, attacker, target_key, cost, caught, user_id FROM incidents WHERE done = 0 AND solve_at > 0 AND solve_at <= ? ORDER BY id LIMIT 100").all(now) as never;
   }
   /** 期限內還沒追查過、也還沒結案的匿名攻擊（爆料與負評水軍），最新的一件 */
   openAttack(targetKey: string, since: number): { id: number; solve_at: number } | undefined {
@@ -1775,7 +1775,7 @@ export class Repo {
   }
   /** 查出對方漏稅、還沒檢舉的那次查帳 */
   openProbe(attacker: number, targetKey: string, since: number): { id: number } | undefined {
-    return this.db.prepare("SELECT id FROM incidents WHERE attacker = ? AND target_key = ? AND kind = 'probe' AND caught = 1 AND asked = 0 AND ts > ? ORDER BY id DESC LIMIT 1").get(attacker, targetKey, since) as never;
+    return this.db.prepare("SELECT id FROM incidents WHERE attacker = ? AND target_key = ? AND kind = 'probe' AND caught = 1 AND done = 1 AND asked = 0 AND ts > ? ORDER BY id DESC LIMIT 1").get(attacker, targetKey, since) as never;
   }
   lastIncident(attacker: number, targetKey: string, kind: string, since: number): { ts: number; caught: boolean } | null {
     const r = this.db.prepare("SELECT ts, caught FROM incidents WHERE attacker = ? AND target_key = ? AND kind = ? AND ts > ? ORDER BY ts DESC LIMIT 1").get(attacker, targetKey, kind, since) as { ts: number; caught: number } | undefined;
@@ -1783,6 +1783,14 @@ export class Repo {
   }
   countIncidents(attacker: number, kind: string, since: number): number {
     return Number((this.db.prepare("SELECT COUNT(*) AS n FROM incidents WHERE attacker = ? AND kind = ? AND ts > ?").get(attacker, kind, since) as { n: number }).n);
+  }
+  /** 這個對象最近一件某種案子：solve_at＝回報時間、done＝有結果了沒、scale＝查帳查到的階級 */
+  latestCase(attacker: number, targetKey: string, kind: string, since: number): { solve_at: number; done: number; scale: number } | undefined {
+    return this.db.prepare("SELECT solve_at, done, scale FROM incidents WHERE attacker = ? AND target_key = ? AND kind = ? AND ts > ? ORDER BY id DESC LIMIT 1").get(attacker, targetKey, kind, since) as never;
+  }
+  /** 還在進行中的同類案子（用來算名額） */
+  pendingCases(attacker: number, kind: string): string[] {
+    return (this.db.prepare("SELECT target_key FROM incidents WHERE attacker = ? AND kind = ? AND done = 0").all(attacker, kind) as { target_key: string }[]).map((r) => r.target_key);
   }
   closeIncident(id: number): void {
     this.db.prepare("UPDATE incidents SET done = 1 WHERE id = ?").run(id);

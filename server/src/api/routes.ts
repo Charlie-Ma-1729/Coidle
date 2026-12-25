@@ -997,7 +997,8 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.get("/api/malls/:id/world/leads", async (req) => {
     const { mallId } = memberOf(req, req.params);
     const target = str((req.query as { target?: string }).target, "target", 3, 40);
-    return service.compete.leads(mallId, service.world.resolve(target));
+    const key = service.world.resolve(target);
+    return { ...service.compete.leads(mallId, key), cases: service.compete.cases(mallId, key) };
   });
   app.post("/api/malls/:id/world/mole", async (req) => {
     const { mallId, user } = memberOf(req, req.params);

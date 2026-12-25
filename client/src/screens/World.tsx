@@ -289,9 +289,10 @@ export function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntr
   const [report, setReport] = useState<MoleReport | null>(null);
   const [scale, setScale] = useState<TrollScale>(1);
   const [until, setUntil] = useState(0);
+  const [settling, setSettling] = useState(0);
   useEffect(() => {
     const id = mallId.value;
-    if (id !== null && UNDERCURRENT.enabled) void api.leads(id, entry.key).then((r) => (setReport(r.report), setUntil(r.until)), () => undefined);
+    if (id !== null && UNDERCURRENT.enabled) void api.leads(id, entry.key).then((r) => (setReport(r.report), setUntil(r.until), setSettling(r.cases?.moleUntil ?? 0)), () => undefined);
   }, [entry.key]);
   if (!UNDERCURRENT.enabled || s.level < TROLL_MIN_LEVEL || entry.level < TROLL_MIN_LEVEL) return null;
   const run = async (fn: (id: number) => Promise<void>) => {
@@ -314,10 +315,11 @@ export function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntr
         <Btn small kind="danger" disabled={busy || shielded} onClick={() => void run(async (id) => toast(`「${(await api.troll(id, entry.key, scale)).target}」的負評開始湧出`, "ok"))}>
           📱 洗負評 {moneyShort(Math.round(trollCost(s.level) * TROLL_SCALES[scale].cost))}
         </Btn>
-        <Btn small kind="danger" disabled={busy || shielded} onClick={() => void run(async (id) => { const r = await api.mole(id, entry.key); setReport(r.report); setUntil(r.report ? Date.now() + MOLE_STAY_MS : 0); toast(r.report ? "內線安插好了" : "被抓包了", r.report ? "ok" : "error"); })}>
+        <Btn small kind="danger" disabled={busy || shielded || settling > 0} onClick={() => void run(async (id) => { setSettling((await api.mole(id, entry.key)).until); toast("人派過去了，混熟了再回報", "ok"); })}>
           🕵️ 收買內線 {moneyShort(moleCost(s.level))}
         </Btn>
       </div>
+      {settling > 0 && <span class="small">🕵️ 內線還在想辦法混熟，{waitText(settling)}有消息。</span>}
       {report && (
         <div class="small tenant">
           <b>🕵️ 內線回報</b>
@@ -334,12 +336,25 @@ export function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntr
   );
 }
 
+/** 還要多久（真實時間） */
+const waitText = (until: number): string => {
+  const min = Math.max(1, Math.ceil((until - Date.now()) / 60_000));
+  return min >= 60 ? `約 ${Math.ceil(min / 60)} 小時後` : `約 ${min} 分鐘後`;
+};
+
 /** 查帳與檢舉（暗潮湧動） */
 export function ProbeRow({ entry, onDone }: { entry: DirectoryEntry; onDone: () => void }) {
   const s = state.value!;
   const [busy, setBusy] = useState(false);
-  const [tier, setTier] = useState<number | null>(null);
+  const [probe, setProbe] = useState<{ until: number; tier: number | null } | null>(null);
+  const [exposing, setExposing] = useState(0);
+  useEffect(() => {
+    const id = mallId.value;
+    if (id !== null && UNDERCURRENT.enabled && s.level >= TAX_MIN_LEVEL) void api.leads(id, entry.key).then((r) => (setProbe(r.cases?.probe ?? null), setExposing(r.cases?.exposeUntil ?? 0)), () => undefined);
+  }, [entry.key]);
   if (!UNDERCURRENT.enabled || s.level < TAX_MIN_LEVEL) return null;
+  const tier = probe?.tier ?? null;
+  const probing = !!probe && probe.tier === null;
   const call = async (fn: (id: number) => Promise<void>) => {
     const id = mallId.value;
     if (id === null || busy) return;
@@ -355,22 +370,23 @@ export function ProbeRow({ entry, onDone }: { entry: DirectoryEntry; onDone: () 
   };
   return (
     <div class="row">
-      <Btn small disabled={busy} onClick={() => void call(async (id) => setTier((await api.probe(id, entry.key)).tier))}>
+      <Btn small disabled={busy || probing} onClick={() => void call(async (id) => { setProbe({ until: (await api.probe(id, entry.key)).until, tier: null }); toast("委託徵信社了", "ok"); })}>
         🧾 查帳 {moneyShort(probeCost(s.level))}
       </Btn>
+      {probing && <span class="small">徵信社查帳中，{waitText(probe!.until)}回報</span>}
       {tier !== null && <span class="small">{tier > 0 ? `帳很可疑，像是「${EVASION[tier]!.name}」` : "沒查到東西"}</span>}
       {(s.group || s.inGroup) && (
-        <Btn small kind="danger" disabled={busy} onClick={() => void call(async (id) => { const r = await api.expose(id, entry.key); toast(r.real ? "料是真的，見報了" : "查無實據，反被求償", r.real ? "ok" : "error"); })}>
+        <Btn small kind="danger" disabled={busy || exposing > 0} onClick={() => void call(async (id) => { setExposing((await api.expose(id, entry.key)).until); toast("料交給媒體了，查證要時間", "ok"); })}>
           📰 爆集團黑料 {moneyShort(EXPOSE_GROUP_COST)}
         </Btn>
       )}
       {s.ties?.official && (
-        <Btn small kind="danger" disabled={busy} onClick={() => void call(async (id) => { await api.sic(id, entry.key); toast("招呼打過了", "ok"); })}>
+        <Btn small kind="danger" disabled={busy} onClick={() => void call(async (id) => { await api.sic(id, entry.key); toast("招呼打過了，等公部門動作", "ok"); })}>
           🤝 請官員關照 {moneyShort(SIC_COST)}
         </Btn>
       )}
       {!!tier && (
-        <Btn small kind="danger" disabled={busy} onClick={() => void call(async (id) => { await api.tip(id, entry.key); setTier(null); toast("檢舉信寄出了", "ok"); })}>
+        <Btn small kind="danger" disabled={busy} onClick={() => void call(async (id) => { await api.tip(id, entry.key); setProbe(null); toast("檢舉信寄出了，國稅局受理要些時間", "ok"); })}>
           📮 向國稅局檢舉
         </Btn>
       )}

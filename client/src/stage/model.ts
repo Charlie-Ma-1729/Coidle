@@ -118,7 +118,8 @@ export interface StageSecurity {
   guard: 0 | 1 | 2 | 3;
   /** 正在被鬧場 */
   /** 鬧事現場：n＝鬧事人數（0＝已經散了）、wild＝鬧大了、police＝警察到場後的結果 */
-  rowdy?: { n: number; wild: boolean; police?: "arrested" | "persuaded" };
+  /** zone＝那群人現在在哪一層（缺＝1F） */
+  rowdy?: { n: number; wild: boolean; police?: "arrested" | "persuaded"; zone?: string };
   /** 被爆料：門口有記者 */
   press?: { weekly: boolean };
   /** 水軍洗版：門口上方冒出一堆評價泡泡 */

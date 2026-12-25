@@ -52,7 +52,12 @@ export interface Agent {
   umbrella: boolean;
   /** 出現時的 x（像素）：離入口夠遠就收傘 */
   originX: number;
+  /** 看到有人鬧事，掉頭跑掉中 */
+  fleeing?: boolean;
 }
+
+/** 客人離鬧事的人多近就掉頭（像素） */
+export const DANGER_RADIUS = 80;
 
 /** 走離入口這麼遠（像素）就收傘 */
 export const UMBRELLA_RANGE = 56;
@@ -172,6 +177,28 @@ export class CrowdSim {
     this.scale = weatherTrafficAverage(w);
   }
 
+  /** 鬧事現場（像素座標）；null＝沒事 */
+  private danger: PxPt | null = null;
+
+  setDanger(p: PxPt | null): void {
+    this.danger = p;
+  }
+
+  /** 走道上靠近鬧事現場的客人：不進店了，轉身快步離開 */
+  private scare(a: Agent): void {
+    const d = this.danger;
+    if (!d || a.fleeing || a.kind !== "customer" || a.phase !== "walk") return;
+    if (Math.abs(a.y - d.y) > 26 || Math.abs(a.x - d.x) > DANGER_RADIUS) return;
+    const dir = a.x >= d.x ? 1 : -1;
+    a.fleeing = true;
+    a.speed *= 1.8;
+    a.sitting = false;
+    a.slot = null;
+    a.dwell = 0;
+    a.back = [];
+    a.path = [{ x: Math.min(this.cfg.plan.width * TILE - 6, Math.max(6, a.x + dir * 120)), y: a.y }];
+  }
+
   constructor(private cfg: CrowdConfig) {
     this.max = cfg.maxAgents ?? 100;
   }
@@ -252,6 +279,7 @@ export class CrowdSim {
         continue;
       }
       if (a.umbrella && Math.abs(a.x - a.originX) > UMBRELLA_RANGE) a.umbrella = false;
+      this.scare(a);
       if (a.phase === "walk") {
         let budget = a.speed * dt;
         a.moving = true;

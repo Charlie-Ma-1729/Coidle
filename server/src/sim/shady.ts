@@ -31,6 +31,7 @@ export function auditMall(s: MallState): boolean {
 export function shadyDaily(s: MallState, day: number, closed: DayStats): void {
   if (!UNDERCURRENT.enabled) return;
   specialDaily(s, day);
+  peekResult(s, day);
   groupDaily(s, day);
   if (s.hq) return;
   if (s.ties) tiesDaily(s, day);
@@ -197,13 +198,27 @@ export function peekTender(s: MallState, kind: string, tenderId: string, day: nu
   const cost = Math.round(tender.budget * PEEK_COST_RATE);
   if (groupCash(s) < cost) return "資金不足";
   groupPay(s, cost);
+  if (s.shady?.peek) return "上一件還在打聽，明天才有消息";
+  if (tender.closes <= day) return "今天就開標了，來不及打聽";
+  (s.shady ??= {}).peek = { kind, tenderId, day };
+  say(s, `🕵️ 已經找人去打聽「${tender.title}」，明天回報。`);
+  return null;
+}
+
+/** 打探的結果：隔一個遊戲日才知道 */
+function peekResult(s: MallState, day: number): void {
+  const p = s.shady?.peek;
+  if (!p || day <= p.day) return;
+  delete s.shady!.peek;
+  const tender = tenderById(p.tenderId);
+  if (!tender) return;
+  const cost = Math.round(tender.budget * PEEK_COST_RATE);
   if (createRng(hash32(s.seed ^ 0x51ee, day * 31 + tender.id.length + tender.closes)).chance(PEEK_CAUGHT_P)) {
     groupPay(s, cost * PEEK_FINE_MULT * legalOf(s).fineMult);
     scandalize(s, day);
     say(s, `🚨 打探「${tender.title}」底價被發現，挨罰又上新聞。`);
-    return null;
+    return;
   }
   const best = openBid(tender, { tenderId: tender.id, price: tender.budget, deposit: 0, quality: 0, credit: 0, at: day, nonce: 0 }).ranking.filter((x) => !x.player)[0];
   say(s, best ? `🕵️ 「${tender.title}」：最有力的對手是 ${best.name}，評分約 ${best.score}。` : `🕵️ 「${tender.title}」目前沒有像樣的對手。`);
-  return null;
 }

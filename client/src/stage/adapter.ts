@@ -36,8 +36,8 @@ function rowdyScene(s: PublicMallState): Pick<StageSecurity, "rowdy"> {
   const r = s.rowdy;
   if (!r?.power) return {};
   const wild = r.until - r.from >= ROWDY.escalateTicks && s.tick - r.from >= ROWDY.escalateTicks;
-  if (rowdyActive(s)) return { rowdy: { n: r.scale === 3 ? 6 : r.scale === 1 ? 2 : 4, wild } };
-  if ((r.done === "arrested" || r.done === "persuaded") && s.tick < r.until + 12) return { rowdy: { n: 0, wild: false, police: r.done } };
+  if (rowdyActive(s)) return { rowdy: { n: r.scale === 3 ? 6 : r.scale === 1 ? 2 : 4, wild, zone: r.zone } };
+  if ((r.done === "arrested" || r.done === "persuaded") && s.tick < r.until + 12) return { rowdy: { n: 0, wild: false, police: r.done, zone: r.zone } };
   return {};
 }
 

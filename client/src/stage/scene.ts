@@ -1,5 +1,6 @@
 // 伺服器的 CSP 是 script-src 'self'（不允許 eval）。Pixi 預設會用 new Function 產生著色器同步程式，
 // 在正式環境會直接壞掉（畫面全黑）；這個模組換成不用 eval 的實作。一定要比 Application 先載入。
+import { GUARD_LOOK, RIOTERS, drawArrest, drawFigure, drawFlyingChair, drawMess, drawShout, type Pose } from "./riot";
 import { CHAIN_SIGN } from "./adapter";
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics, Sprite, Text } from "pixi.js";
@@ -114,6 +115,9 @@ export class StageScene {
   private security: StageSecurity | undefined;
   /** 奧客與保全（每幀重畫） */
   private securityGfx = new Graphics();
+  /** 警察到場短片的起點（動畫時間與現場位置）；保全衝過來的起點 */
+  private arrestAt: { at: number; x: number } | null = null;
+  private guardRush: number | null = null;
   private umbrellaSprites = new Map<number, Sprite>();
   /** 夜間的燈：base 是全亮時的不透明度，實際值 = base × 燈光亮度 */
   private lights: { s: Sprite | Graphics; base: number }[] = [];
@@ -999,6 +1003,7 @@ export class StageScene {
     this.fx.update(this.flow > 0 ? dt : 0);
     this.animTime += dt * Math.min(this.flow, 2);
     this.crowd.ensureCleaners(cleanCrewSize(this.cleaningLevel, this.weather, this.floorHasProblems()));
+    this.crowd.setDanger(this.security?.rowdy?.n ? this.riotSpot() : null);
     this.crowd.update(Math.min(dt, 0.1) * this.flow, this.shops, minute, open, close, weekend);
     this.tickBackground(Math.min(dt, 0.1));
     this.syncAgents(this.crowd.agents);
@@ -1058,16 +1063,30 @@ export class StageScene {
     }
   }
 
-  /** 地面層走道：有保全就來回巡邏；有人鬧場時奧客在中庭附近亂晃、丟垃圾，保全抓到人就押往大門 */
+  /** 鬧事的人在這一層的話，現在走到哪（沿著主走道來回闖）；不在這層回 null */
+  private riotSpot(): { x: number; y: number } | null {
+    const r = this.security?.rowdy;
+    const lane = this.plan?.corridors[0];
+    if (!r || !lane || !this.floor || (r.zone ? this.floor.zoneId !== r.zone : !this.floor.ground)) return null;
+    const width = this.plan!.width * TILE;
+    const span = Math.max(1, width - 200);
+    const p = (this.animTime * (r.wild ? 34 : 16) + span / 2) % (span * 2);
+    return { x: 100 + (p < span ? p : span * 2 - p), y: lane.laneY * TILE };
+  }
+
+  /** 走道上的人與事：保全巡邏；有人鬧場時那群人在所在樓層到處闖、客人掉頭閃開；警察與記者等在地面層 */
   private drawSecurity(): void {
     const g = this.securityGfx;
     g.clear();
     const sec = this.security;
     const plan = this.plan;
-    if (!sec || !plan || !this.floor?.ground || !plan.corridors[0]) return;
+    if (!sec || !plan || !plan.corridors[0]) return;
+    const spot = this.riotSpot();
+    const ground = !!this.floor?.ground;
+    if (!spot && !ground) return;
     const laneY = plan.corridors[0].laneY * TILE;
     const width = plan.width * TILE;
-    const mid = width / 2;
+    const mid = spot?.x ?? width / 2;
     const t = this.animTime;
     const person = (x: number, y: number, body: number, hat?: number) => {
       g.ellipse(x, y + 1, 7, 2.5).fill({ color: 0x000000, alpha: 0.35 });
@@ -1077,47 +1096,71 @@ export class StageScene {
       g.circle(x, y - 17, 4.5).fill(0xffd0b0).stroke({ width: 1, color: 0x12101e });
       if (hat !== undefined) g.rect(x - 5, y - 23, 10, 4).fill(hat);
     };
-    const rowdy = sec.rowdy;
-    // 被帶走的：警察押著人往左邊大門走
-    const arrested = rowdy?.police === "arrested";
-    const escort = arrested ? mid - ((t * 26) % Math.max(1, mid - 16)) : 0;
-    if (rowdy) {
+    // 只有那群人所在的樓層畫得到他們；警察到場後，地面層另外看得到大門口的警車與押人上車
+    const rowdy = spot ? sec.rowdy : undefined;
+    const police = sec.rowdy?.police;
+    if (police) this.arrestAt ??= { at: this.animTime, x: mid };
+    else this.arrestAt = null;
+    const arrest = police && this.arrestAt && (spot || ground) ? this.arrestAt : null;
+    if (rowdy && rowdy.n > 0) {
+      // 鬧事的人各有造型與動作：叫囂、踹東西、丟椅子
       for (let i = 0; i < rowdy.n; i++) {
-        const x = mid - 60 + i * 26 + Math.round(Math.sin(t * (rowdy.wild ? 3.4 : 1.6) + i * 2.1) * (rowdy.wild ? 14 : 8));
-        const y = laneY + (i % 2 === 0 ? 0 : 7);
-        person(x, y, 0x5b2a4a, 0x111111);
-        if (Math.sin(t * 4 + i * 2) > 0) {
-          // 大聲嚷嚷
-          g.poly([x + 4, y - 27, x + 10, y - 34, x + 8, y - 28, x + 14, y - 29, x + 5, y - 23]).fill(0xff5a5a);
-        }
-        if (!rowdy.wild) continue;
-        // 鬧大了：亂丟垃圾、東西在飛
-        g.rect(x + 9, y - 1, 4, 3).fill(0xc9c2a8);
-        g.rect(x - 14, y + 3, 3, 3).fill(0x8a9a6a);
-        const k = (t * 0.9 + i * 0.37) % 1;
-        g.rect(x + 8 + k * 26, y - 16 - Math.sin(k * Math.PI) * 18, 5, 5).fill(0xc9a46a).stroke({ width: 1, color: 0x6b4a22 });
-      }
-      if (rowdy.police) {
-        // 警車停在左側大門外，紅燈一閃一閃
-        g.roundRect(12, laneY - 20, 44, 18, 4).fill(0xf0f0f4).stroke({ width: 1, color: 0x12101e });
-        g.rect(12, laneY - 11, 44, 8).fill(0x1b1b2a);
-        g.roundRect(28, laneY - 25, 12, 5, 2).fill(Math.sin(t * 9) > 0 ? 0xff3b3b : 0x7a1f1f);
-        g.circle(20, laneY - 2, 4).fill(0x050508);
-        g.circle(48, laneY - 2, 4).fill(0x050508);
-        if (arrested) {
-          person(escort, laneY, 0x1f3a8a, 0x0d1b4a);
-          person(escort + 14, laneY, 0x5b2a4a, 0x111111);
-          person(escort + 28, laneY, 0x1f3a8a, 0x0d1b4a);
-        } else {
-          // 勸離：兩名警察擋在前面，那群人往大門退
-          const back = mid - 40 - ((t * 14) % Math.max(1, mid - 120));
-          person(back + 40, laneY, 0x1f3a8a, 0x0d1b4a);
-          person(back + 54, laneY + 7, 0x1f3a8a, 0x0d1b4a);
-          person(back, laneY, 0x5b2a4a, 0x111111);
-          person(back - 18, laneY + 7, 0x5b2a4a, 0x111111);
-        }
+        const phase = t * (rowdy.wild ? 2.6 : 1.2) + i * 2.1;
+        const x = mid - 56 + i * 24 + Math.round(Math.sin(phase) * (rowdy.wild ? 14 : 7));
+        const y = laneY + (i % 2 === 0 ? 0 : 9);
+        const face: 1 | -1 = Math.cos(phase) >= 0 ? 1 : -1;
+        const beat = Math.floor(t * 0.7 + i * 1.3) % 3;
+        const pose: Pose = rowdy.wild ? (["yell", "throw", "kick"] as const)[beat]! : beat === 0 ? "yell" : "walk";
+        if (rowdy.wild && i % 2 === 0) drawMess(g, x - 6, y + 4);
+        drawFigure(g, x, y, RIOTERS[i % RIOTERS.length]!, pose, t + i, face);
+        if (pose === "yell" && (i + Math.floor(t)) % 2 === 0) drawShout(g, x, y, t + i);
+        if (pose === "throw") drawFlyingChair(g, x, y, t + i * 0.37, face);
       }
     }
+    // 客人掉頭閃開時頭上冒驚嘆號
+    if (rowdy && rowdy.n > 0) {
+      for (const a of this.crowd?.agents ?? []) {
+        if (!a.fleeing) continue;
+        g.rect(a.x - 1.5, a.y - 36, 3, 8).fill(0xffd45a);
+        g.rect(a.x - 1.5, a.y - 26, 3, 3).fill(0xffd45a);
+      }
+    }
+    if (arrest) {
+      drawArrest(g, {
+        elapsed: this.animTime - arrest.at,
+        t,
+        x: spot ? arrest.x : 170,
+        y: laneY,
+        car: ground,
+        laneY,
+        arrested: police === "arrested",
+        count: 4,
+      });
+    }
+    const guards = () => {
+      if (sec.guard <= 0 || (arrest && spot)) return;
+      const n = Math.max(1, Math.min(3, sec.guard));
+      const riot = !!rowdy && rowdy.n > 0;
+      if (riot) this.guardRush ??= this.animTime;
+      else this.guardRush = null;
+      for (let i = 0; i < n; i++) {
+        const span = width - 32;
+        const p = (t * 20 + i * span) % (span * 2);
+        const patrol = 16 + (p < span ? p : span * 2 - p);
+        const lane = laneY + i * 8;
+        if (!riot) {
+          drawFigure(g, patrol, lane, GUARD_LOOK, "walk", t + i, p < span ? 1 : -1);
+          continue;
+        }
+        // 第一位衝到左側、第二位繞到右側、第三位補在中間後方
+        const post = i === 1 ? mid - 56 + rowdy!.n * 24 + 6 : mid - 80 - i * 6;
+        const k = Math.min(1, (this.animTime - this.guardRush!) / 2.2);
+        const from = i === 1 ? width - 24 : 24;
+        const x = from + (post - from) * k + (k >= 1 ? Math.sin(t * 6 + i) * 4 : 0);
+        drawFigure(g, x, lane, GUARD_LOOK, k < 1 ? "walk" : "block", t + i, i === 1 ? -1 : 1);
+      }
+    };
+    if (!ground) return guards();
     // 記者堵在右側大門口：舉著相機，閃光燈一閃一閃；週刊跟進時人更多
     if (sec.press) {
       const n = sec.press.weekly ? 5 : 3;
@@ -1188,17 +1231,7 @@ export class StageScene {
       g.circle(width - 64, laneY - 1, 5).fill(0x000000);
       g.circle(width - 30, laneY - 1, 5).fill(0x000000);
     }
-    if (sec.guard > 0) {
-      const n = Math.max(1, Math.min(2, sec.guard));
-      for (let i = 0; i < n; i++) {
-        const span = width - 32;
-        const p = (t * 20 + i * span) % (span * 2);
-        const patrol = 16 + (p < span ? p : span * 2 - p);
-        const x = rowdy && rowdy.n > 0 ? mid - 96 - i * 16 : patrol;
-        person(x, laneY + (i ? 7 : 0), 0x2f5fb8, 0x1a2f66);
-        g.rect(x - 2, laneY + (i ? 7 : 0) - 11, 4, 4).fill(0xffd45a);
-      }
-    }
+    guards();
   }
 
   private floorHasProblems(): boolean {

@@ -190,7 +190,9 @@ function StageGameInner() {
   useEffect(() => {
     if (!wantScene) return;
     sceneRequest.value = false;
-    const i = model?.floors.findIndex((f) => f.ground) ?? -1;
+    // 有人鬧事就直接跳到他們現在那一層
+    const trouble = model?.floors.findIndex((f) => f.zoneId !== undefined && f.zoneId === s?.rowdy?.zone) ?? -1;
+    const i = trouble >= 0 ? trouble : (model?.floors.findIndex((f) => f.ground) ?? -1);
     if (i >= 0) setFloorIdx(i);
   }, [wantScene]);
 

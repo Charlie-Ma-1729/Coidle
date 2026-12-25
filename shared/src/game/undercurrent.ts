@@ -37,6 +37,8 @@ export const ROWDY_SCALES: Record<RowdyScale, { name: string; cost: number; powe
 export const ROWDY = {
   ticks: 288,
   escalateTicks: 12,
+  /** 鬧事的人每隔多久換一層（1 遊戲小時） */
+  moveTicks: 12,
   traffic: { noisy: 0.06, escalated: 0.15 },
   clean: { start: 4, total: 35 },
   rep: { start: 0.5, total: 4 },
@@ -196,6 +198,8 @@ export interface ShadyState {
   debt?: number;
   /** tick < auditUntil：調查官在館內（畫面用） */
   auditUntil?: number;
+  /** 打探中的標案底價：過一個遊戲日才回報 */
+  peek?: { kind: string; tenderId: string; day: number };
 }
 
 export const SMUGGLE_MIN_LEVEL = 3;
@@ -236,6 +240,11 @@ export const acctWage = (s: { shady?: ShadyState }): number => (UNDERCURRENT.ena
 export const PROBE_COST_PER_LEVEL = 200_000;
 export const probeCost = (level: number): number => PROBE_COST_PER_LEVEL * Math.max(1, level);
 export const PROBE_MAX_PER_DAY = 3;
+/** 暗地裡的事都要花時間（真實毫秒；4 小時＝1 遊戲日）：徵信社查帳、內線混熟、媒體查證、國稅局受理 */
+export const PROBE_MS = 4 * 3_600_000;
+export const MOLE_SETTLE_MS = 2 * 3_600_000;
+export const EXPOSE_VERIFY_MS = 4 * 3_600_000;
+export const TAX_OFFICE_MS = 4 * 3_600_000;
 export const PROBE_P = [0, 0.3, 0.55, 0.8] as const;
 
 // ───────── 官員、幫派、商店街自治會（L6） ─────────

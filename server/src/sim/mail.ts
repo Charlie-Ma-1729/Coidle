@@ -215,6 +215,12 @@ export function applyMail(s: MallState, mail: Mail): void {
       break;
     }
     // 出手者事跡敗露（賠償已由伺服器扣過）
+    // 徵信社、內線、媒體的回報
+    case "intel": {
+      const text = str(p.text, 120);
+      if (text) notice(s, text);
+      break;
+    }
     case "rowdy_exposed": {
       const rng = createRng(hash32(s.seed ^ 0x2b1e, s.tick));
       const troll = p.kind === "troll" || p.kind === "troll_praise";

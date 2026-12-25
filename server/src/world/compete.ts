@@ -24,6 +24,10 @@ import {
   type MallState,
   UNDERCURRENT,
   POLICE_MS,
+  PROBE_MS,
+  MOLE_SETTLE_MS,
+  EXPOSE_VERIFY_MS,
+  TAX_OFFICE_MS,
   POLICE_SOLVE_P,
   ROWDY_MIN_LEVEL,
   rowdyCost,
@@ -287,6 +291,17 @@ export class CompeteService {
     return written ? null : { caught: hit.caught };
   }
 
+  /** 這家目前在跑的查帳／內線／爆料：畫面用來顯示「還要多久」與查帳結果 */
+  cases(mallId: number, targetKey: string): { probe: { until: number; tier: number | null } | null; moleUntil: number; exposeUntil: number } {
+    const since = this.now() - DISCLOSE_WINDOW_MS;
+    const pending = (kind: string) => {
+      const c = this.repo.latestCase(mallId, targetKey, kind, since);
+      return c && !c.done ? c.solve_at : 0;
+    };
+    const p = this.repo.latestCase(mallId, targetKey, "probe", since);
+    return { probe: p ? { until: p.solve_at, tier: p.done ? p.scale : null } : null, moleUntil: pending("mole"), exposeUntil: pending("expose") };
+  }
+
   /** 對這座商場手上有的線索：社群抱怨＋潛伏中的內線情報 */
   leads(mallId: number, targetKey: string): { topics: SmearTopic[]; report: MoleReport | null; until: number } {
     const row = this.host.moles?.().infiltrationsOf(mallId, this.now()).find((x) => x.target_key === targetKey);
@@ -420,7 +435,7 @@ export class CompeteService {
   }
 
   /** 內鬼：收買對方員工打聽內情。失敗就是被抓包，出手者曝光 */
-  mole(mallId: number, targetKey: string, userId = 0): { cost: number; target: string; report: MoleReport | null } {
+  mole(mallId: number, targetKey: string, userId = 0): { cost: number; target: string; until: number } {
     if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
     const target = this.world.entries().find((e) => e.key === targetKey);
     if (!target) throw new ServiceError(404, "找不到這座商場");
@@ -431,23 +446,22 @@ export class CompeteService {
     const why = this.blocker(mallId, target, me.level);
     if (why) throw new ServiceError(400, why);
     const planted = this.host.moles?.().infiltrationsOf(mallId, this.now()) ?? [];
+    const settling = this.repo.pendingCases(mallId, "mole");
+    if (settling.includes(targetKey)) throw new ServiceError(400, "人還在想辦法混熟，等回報");
     if (planted.some((x) => x.target_key === targetKey)) throw new ServiceError(400, "內線還在對方那裡");
-    if (planted.length >= MOLE_MAX) throw new ServiceError(400, `最多同時安插 ${MOLE_MAX} 家`);
+    if (planted.length + settling.length >= MOLE_MAX) throw new ServiceError(400, `最多同時安插 ${MOLE_MAX} 家`);
     const cost = moleCost(me.level);
     if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
     const t = this.now();
     this.repo.addAttack(t, mallId, targetKey, MOLE_PERSONA);
-    const targetId = keyToId(targetKey);
+    // 成不成當下就定了，但要等人混熟（或露餡）才知道
     const ok = this.rnd() < MOLE_SUCCESS_P;
-    this.repo.addIncident({ ts: t, kind: "mole", attacker: mallId, userId, targetKey, cost, caught: !ok, solveAt: ok ? 0 : t });
-    if (!ok) return { cost, target: target.name, report: null };
-    this.host.moles?.().infiltrate(mallId, targetKey, userId, t, t + MOLE_STAY_MS);
-    const report = this.reportOn(targetKey);
-    return { cost, target: target.name, report };
+    this.repo.addIncident({ ts: t, kind: "mole", attacker: mallId, userId, targetKey, cost, caught: !ok, solveAt: t + MOLE_SETTLE_MS });
+    return { cost, target: target.name, until: t + MOLE_SETTLE_MS };
   }
 
   /** 查帳：請徵信社查某座商場的帳，不保證查得出來。不算出手，對方不會知道 */
-  probe(mallId: number, targetKey: string, userId = 0): { cost: number; target: string; tier: number } {
+  probe(mallId: number, targetKey: string, userId = 0): { cost: number; target: string; until: number } {
     if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
     const target = this.world.entries().find((e) => e.key === targetKey);
     if (!target) throw new ServiceError(404, "找不到這座商場");
@@ -457,13 +471,15 @@ export class CompeteService {
     if (me.level < TAX_MIN_LEVEL) throw new ServiceError(400, `商場 Lv.${TAX_MIN_LEVEL} 才能查帳`);
     const t = this.now();
     if (this.repo.countIncidents(mallId, "probe", t - 86_400_000) >= PROBE_MAX_PER_DAY) throw new ServiceError(400, "徵信社今天接不了更多案子");
+    if (this.repo.pendingCases(mallId, "probe").includes(targetKey)) throw new ServiceError(400, "徵信社還在查這家，等回報");
     const cost = probeCost(me.level);
     if (!this.host.spend(mallId, cost)) throw new ServiceError(400, "資金不足");
     const targetId = keyToId(targetKey);
     const real = targetId === null ? 0 : (this.host.evadeTier?.(targetId) ?? 0);
     const tier = real > 0 && this.rnd() < PROBE_P[real]! ? real : 0;
-    this.repo.addIncident({ ts: t, kind: "probe", attacker: mallId, userId, targetKey, cost, caught: tier > 0, solveAt: 0 });
-    return { cost, target: target.name, tier };
+    const id = this.repo.addIncident({ ts: t, kind: "probe", attacker: mallId, userId, targetKey, cost, caught: tier > 0, solveAt: t + PROBE_MS });
+    this.repo.setIncidentScale(id, tier);
+    return { cost, target: target.name, until: t + PROBE_MS };
   }
 
   /** 向國稅局檢舉：要先查到東西。受保護期與每日被針對次數限制 */
@@ -480,7 +496,7 @@ export class CompeteService {
     this.repo.addAttack(t, mallId, targetKey, TIP_PERSONA);
     const targetId = keyToId(targetKey);
     if (targetId !== null) {
-      this.repo.addMail(targetId, "tax_tip", {}, t, t, this.repo.serverTick(t));
+      this.repo.addMail(targetId, "tax_tip", {}, t, t, this.repo.serverTick(t + TAX_OFFICE_MS));
       this.host.deliver(targetId);
     }
     return { target: target.name };
@@ -500,14 +516,14 @@ export class CompeteService {
     this.repo.addAttack(t, mallId, targetKey, TIP_PERSONA);
     const targetId = keyToId(targetKey);
     if (targetId !== null) {
-      this.repo.addMail(targetId, "tax_tip", { official: true }, t, t, this.repo.serverTick(t));
+      this.repo.addMail(targetId, "tax_tip", { official: true }, t, t, this.repo.serverTick(t + TAX_OFFICE_MS));
       this.host.deliver(targetId);
     }
     return { target: target.name };
   }
 
   /** 爆對手集團的黑料：是真的就壓低對方股權估值，是假的自己賠錢上新聞 */
-  expose(mallId: number, targetKey: string): { target: string; real: boolean } {
+  expose(mallId: number, targetKey: string): { target: string; until: number } {
     if (!UNDERCURRENT.enabled) throw new ServiceError(400, "尚未開放");
     const target = this.world.entries().find((e) => e.key === targetKey);
     if (!target) throw new ServiceError(404, "找不到這座商場");
@@ -517,15 +533,41 @@ export class CompeteService {
     if (targetId === null || !this.host.inGroup(targetId)) throw new ServiceError(400, "對方不是集團企業");
     const why = this.blocker(mallId, target, this.host.snapshot(mallId).level);
     if (why) throw new ServiceError(400, why);
+    if (this.repo.pendingCases(mallId, "expose").includes(targetKey)) throw new ServiceError(400, "媒體還在查證上一份料");
     if (!this.host.spend(mallId, EXPOSE_GROUP_COST)) throw new ServiceError(400, "資金不足");
     const t = this.now();
     this.repo.addAttack(t, mallId, targetKey, SMEAR_PERSONA);
-    const real = this.host.groupDirt?.(targetId) ?? false;
-    const victim = real ? targetId : mallId;
-    if (!real) this.host.spend(mallId, EXPOSE_GROUP_FINE);
-    this.repo.addMail(victim, "scandal", { real }, t, t, this.repo.serverTick(t));
-    this.host.deliver(victim);
-    return { target: target.name, real };
+    this.repo.addIncident({ ts: t, kind: "expose", attacker: mallId, userId: 0, targetKey, cost: EXPOSE_GROUP_COST, caught: false, solveAt: t + EXPOSE_VERIFY_MS });
+    return { target: target.name, until: t + EXPOSE_VERIFY_MS };
+  }
+
+  /** 查帳、內線、爆料的回報時間到了。回傳 true＝處理完了 */
+  private settleCase(i: { kind: string; attacker: number; target_key: string; caught: number; user_id: number }, targetId: number): boolean {
+    const t = this.now();
+    const who = this.repo.mallById(targetId)?.name ?? this.world.entries().find((e) => e.key === i.target_key)?.name ?? "對方";
+    const tell = (text: string) => {
+      this.repo.addMail(i.attacker, "intel", { text }, t, t, this.repo.serverTick(t));
+      this.host.deliver(i.attacker);
+    };
+    if (i.kind === "probe") {
+      tell(i.caught ? `🧾 徵信社回報：「${who}」的帳很可疑，可以拿去檢舉。` : `🧾 徵信社回報：「${who}」的帳沒查到東西。`);
+      return true;
+    }
+    if (i.kind === "mole" && !i.caught) {
+      this.host.moles?.().infiltrate(i.attacker, i.target_key, i.user_id, t, t + MOLE_STAY_MS);
+      tell(`🕵️ 內線在「${who}」混熟了，回報開始進來。`);
+      return true;
+    }
+    if (i.kind === "expose") {
+      const real = this.host.groupDirt?.(targetId) ?? false;
+      const victim = real ? targetId : i.attacker;
+      if (!real) this.host.spend(i.attacker, EXPOSE_GROUP_FINE);
+      this.repo.addMail(victim, "scandal", { real }, t, t, this.repo.serverTick(t));
+      this.host.deliver(victim);
+      tell(real ? `📰 媒體查證屬實，「${who}」集團的事見報了。` : `📰 媒體查不出「${who}」有這回事，反過來登了我們亂爆料。`);
+      return true;
+    }
+    return false;
   }
 
   /** 排程：警方偵辦有結果的案子 */
@@ -537,7 +579,10 @@ export class CompeteService {
       this.repo.closeIncident(i.id);
       const targetId = keyToId(i.target_key);
       const attacker = this.repo.mallById(i.attacker);
-      if (targetId === null || !attacker) continue;
+      if (!attacker) continue;
+      // NPC 商場沒有對應的真人商場，回報照樣要寄給出手的人
+      if (this.settleCase(i, targetId ?? -1)) continue;
+      if (targetId === null) continue;
       // 灌自己好評被揭發：只有自己受罰
       if (i.kind === "troll_praise") {
         this.repo.addMail(i.attacker, "rowdy_exposed", { kind: i.kind }, t, t, this.repo.serverTick(t));

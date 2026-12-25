@@ -1,4 +1,4 @@
-import { ROWDY, UNDERCURRENT, rowdyActive } from "@coidle/shared";
+import { ROWDY, UNDERCURRENT, ZONE_BY_ID, rowdyActive } from "@coidle/shared";
 import { money } from "../format";
 import { busy, hubRequest, run, sceneRequest, spectating, state } from "../store";
 
@@ -17,6 +17,7 @@ export function RowdyBanner() {
   return (
     <div class="banner rowdy" role="alert">
       <b>{wild ? "💥 館內鬧大了：有人砸東西、亂丟垃圾" : "😠 有一群人在館內大吵大鬧"}</b>
+      {r.zone && <span>現在在「{ZONE_BY_ID[r.zone]?.name}」</span>}
       {closed.length > 0 && <span>「{closed.join("」「")}」暫停營業</span>}
       <span>{r.police ? `${r.police.by === "guard" ? "保全已報警" : "已報警"}，警察約 ${eta} 分鐘後到` : wild ? "還沒報警" : "還沒報警，現在到場多半只能勸離；越放越嚴重"}</span>
       <span class="rowdy-acts">

@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { callPolice, calmRowdy, rowdyStatement, startRowdy, tickRowdy } from "./sim/rowdy";
-import { COMPETE_NEWBIE_MS, DISCLOSE_COST, DISCLOSE_MS, GUARDS, POLICE_MS, ROWDY, ROWDY_SCALES, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dayOfTick, specialValueMult, specialView, directPenalty, gangFee, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
+import { COMPETE_NEWBIE_MS, DISCLOSE_COST, DISCLOSE_MS, GUARDS, MOLE_SETTLE_MS, PROBE_MS, TAX_OFFICE_MS, POLICE_MS, ROWDY, ROWDY_SCALES, STARTER_QUESTS, UNDERCURRENT, WORLD_EPOCH_MS, dayOfTick, specialValueMult, specialView, directPenalty, gangFee, dailyWages, rowdyCost, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { applyCommand } from "./sim/commands";
 import { auditMall, groupDaily, scandalize } from "./sim/shady";
@@ -194,10 +194,18 @@ describe("水軍、法務、內線", () => {
   it("收買內線：成功拿到情報，失敗曝光", async () => {
     const ok = await setup([4, 4]);
     ok.rnd.v = 0;
-    expect(ok.a.service.compete.mole(ok.malls[0]!, `m:${ok.malls[1]}`).report).not.toBeNull();
+    ok.a.service.compete.mole(ok.malls[0]!, `m:${ok.malls[1]}`);
+    expect(ok.a.service.compete.leads(ok.malls[0]!, `m:${ok.malls[1]}`).report).toBeNull(); // 還沒混熟
+    expect(() => ok.a.service.compete.mole(ok.malls[0]!, `m:${ok.malls[1]}`)).toThrow();
+    clock.t += MOLE_SETTLE_MS + 1000;
+    ok.a.service.compete.tickIncidents();
+    expect(ok.a.service.compete.leads(ok.malls[0]!, `m:${ok.malls[1]}`).report).not.toBeNull();
     const bad = await setup([4, 4]);
     bad.rnd.v = 0.99;
-    expect(bad.a.service.compete.mole(bad.malls[0]!, `m:${bad.malls[1]}`).report).toBeNull();
+    bad.a.service.compete.mole(bad.malls[0]!, `m:${bad.malls[1]}`);
+    bad.a.service.compete.tickIncidents();
+    expect(JSON.stringify(bad.a.service.sync(bad.malls[1]!).world.notices)).not.toContain("商場0"); // 還沒露餡
+    clock.t += MOLE_SETTLE_MS + 1000;
     bad.a.service.compete.tickIncidents();
     expect(JSON.stringify(bad.a.service.sync(bad.malls[1]!).world.notices)).toContain("商場0");
   });
@@ -224,8 +232,16 @@ describe("走私與逃漏稅", () => {
     s.shady = { evade: 3, hidden: 500_000, hiddenTier: 3 };
     cache.set(malls[1]!, s);
     rnd.v = 0;
-    expect(a.service.compete.probe(malls[0]!, `m:${malls[1]}`).tier).toBe(3);
-    a.service.compete.tip(malls[0]!, `m:${malls[1]}`);
+    const key = `m:${malls[1]}`;
+    a.service.compete.probe(malls[0]!, key);
+    expect(a.service.compete.cases(malls[0]!, key).probe!.tier).toBeNull();
+    expect(() => a.service.compete.tip(malls[0]!, key)).toThrow(); // 徵信社還沒回報
+    clock.t += PROBE_MS + 1000;
+    a.service.compete.tickIncidents();
+    expect(a.service.compete.cases(malls[0]!, key).probe!.tier).toBe(3);
+    a.service.compete.tip(malls[0]!, key);
+    expect(a.service.sync(malls[1]!).shady!.debt ?? 0).toBe(0); // 國稅局還沒受理
+    clock.t += TAX_OFFICE_MS + 1000;
     expect(a.service.sync(malls[1]!).shady!.debt).toBeGreaterThan(0);
   });
 });
@@ -362,9 +378,10 @@ describe("收買內線潛伏", () => {
     rnd.v = 0.2;
     const key = `m:${malls[1]}`;
     expect(a.service.compete.leads(malls[0]!, key).report).toBeNull();
-    const r = a.service.compete.mole(malls[0]!, key);
-    expect(r.report!.details[0]).toContain("清潔");
-    expect(a.service.compete.leads(malls[0]!, key).report).not.toBeNull();
+    a.service.compete.mole(malls[0]!, key);
+    clock.t += MOLE_SETTLE_MS + 1000;
+    a.service.compete.tickIncidents();
+    expect(a.service.compete.leads(malls[0]!, key).report!.details[0]).toContain("清潔");
     expect(() => a.service.compete.mole(malls[0]!, key)).toThrow(); // 冷卻中，且內線還在
     clock.t += 4 * 3_600_000 + 1000;
     rnd.v = 0;
@@ -411,6 +428,7 @@ describe("鬧事中的應對", () => {
     run(ROWDY.escalateTicks);
     expect(s.rowdy!.closed!.length).toBe(1);
     const closed = s.rowdy!.closed![0]!;
+    expect(s.slots.find((x) => x.shopId === closed)!.zone).toBe(s.rowdy!.zone); // 停業的是那群人所在那層的店
     run(ROWDY.ticks);
     expect(s.rowdy!.done).toBe("left");
     expect(s.cleanliness).toBeLessThan(clean);

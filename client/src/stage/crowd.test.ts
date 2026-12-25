@@ -308,3 +308,19 @@ describe("人潮依伺服器的來客曲線", () => {
     expect(perShop).toBeLessThan(6);
   });
 });
+
+it("走道上碰到鬧事的人會掉頭跑掉，之後離場", () => {
+  const plan = layoutFloor([0, 1], { ground: true });
+  const sim = new CrowdSim({ plan, rng: makeRng(1) });
+  sim.ensureCleaners(0);
+  const lane = plan.corridors[0]!.laneY * TILE;
+  sim.agents.push({ id: 999, kind: "customer", variant: 0, x: 200, y: lane, face: -1, phase: "walk", moving: true, sitting: false, slot: 0, path: [{ x: 40, y: lane }], speed: 30, dwell: 9, back: [], umbrella: false, originX: 200 });
+  sim.setDanger({ x: 150, y: lane });
+  sim.update(0.2, new Map(), 720, 10, 22);
+  const a = sim.agents[0]!;
+  expect(a.fleeing).toBe(true);
+  expect(a.path[0]!.x).toBeGreaterThan(200);
+  for (let i = 0; i < 40; i++) sim.update(0.2, new Map(), 720, 10, 22);
+  expect(sim.agents).toHaveLength(0);
+});
+

@@ -201,7 +201,7 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
       )}
       {err && <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>{err}</p>}
       {UNDERCURRENT.enabled && (
-        <Btn small onClick={() => run({ type: "tenderPeek", kind: vkey, tenderId: t.id }, "打探完了，看紀錄")}>
+        <Btn small onClick={() => run({ type: "tenderPeek", kind: vkey, tenderId: t.id }, "派人去打聽了，明天回報")}>
           🕵️ 打探底價 {money(Math.round(t.budget * PEEK_COST_RATE))}
         </Btn>
       )}
