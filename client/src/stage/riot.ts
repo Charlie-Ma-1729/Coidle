@@ -47,6 +47,23 @@ function canvas(g: Graphics, x: number, y: number, face: 1 | -1): Put {
   };
 }
 
+/**
+ * 保全的巡邏路線：兩條以上走道就繞一圈（上排往右、右側通道下樓、下排往左、左側通道回來），
+ * 只有一條就來回走。dist＝累積走過的像素。
+ */
+export function patrolPoint(lanes: readonly number[], width: number, dist: number): { x: number; y: number; face: 1 | -1 } {
+  const left = 16;
+  const span = Math.max(1, width - left * 2);
+  const top = lanes[0]!;
+  const bottom = lanes[lanes.length - 1]!;
+  const drop = bottom - top;
+  const d = dist % (span * 2 + drop * 2);
+  if (d < span) return { x: left + d, y: top, face: 1 };
+  if (d < span + drop) return { x: left + span, y: top + (d - span), face: -1 };
+  if (d < span * 2 + drop) return { x: left + span - (d - span - drop), y: bottom, face: -1 };
+  return { x: left, y: bottom - (d - span * 2 - drop), face: 1 };
+}
+
 /** 一個人。(x, y) 是腳底中心，face 1＝朝右 */
 export function drawFigure(g: Graphics, x: number, y: number, look: Look, pose: Pose, t: number, face: 1 | -1 = 1): void {
   const put = canvas(g, x, y, face);

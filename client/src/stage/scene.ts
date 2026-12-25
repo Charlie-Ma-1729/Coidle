@@ -1,6 +1,6 @@
 // 伺服器的 CSP 是 script-src 'self'（不允許 eval）。Pixi 預設會用 new Function 產生著色器同步程式，
 // 在正式環境會直接壞掉（畫面全黑）；這個模組換成不用 eval 的實作。一定要比 Application 先載入。
-import { GUARD_LOOK, RIOTERS, drawArrest, drawFigure, drawFlyingChair, drawMess, drawShout, type Pose } from "./riot";
+import { GUARD_LOOK, RIOTERS, drawArrest, drawFigure, drawFlyingChair, drawMess, drawShout, patrolPoint, type Pose } from "./riot";
 import { CHAIN_SIGN } from "./adapter";
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics, Sprite, Text } from "pixi.js";
@@ -1083,7 +1083,8 @@ export class StageScene {
     if (!sec || !plan || !plan.corridors[0]) return;
     const spot = this.riotSpot();
     const ground = !!this.floor?.ground;
-    if (!spot && !ground) return;
+    // 保全每一層都巡；沒有保全時，只有現場與地面層有東西要畫
+    if (this.floor?.lockedLevel != null || (!spot && !ground && sec.guard <= 0)) return;
     const laneY = plan.corridors[0].laneY * TILE;
     const width = plan.width * TILE;
     const mid = spot?.x ?? width / 2;
@@ -1138,13 +1139,14 @@ export class StageScene {
       const riot = !!rowdy && rowdy.n > 0;
       if (riot) this.guardRush ??= this.animTime;
       else this.guardRush = null;
+      const lanes = plan.corridors.map((c) => c.laneY * TILE);
+      // 每層起點錯開，換樓層看不會每個人都站在同一個位置
+      const seed = [...(this.floor?.id ?? "")].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 997;
+      const lap = (width - 32 + (lanes[lanes.length - 1]! - lanes[0]!)) * 2;
       for (let i = 0; i < n; i++) {
-        const span = width - 32;
-        const p = (t * 20 + i * span) % (span * 2);
-        const patrol = 16 + (p < span ? p : span * 2 - p);
-        const lane = laneY + i * 8;
+        const at = patrolPoint(lanes, width, t * 24 + seed + (i * lap) / n);
         if (!riot) {
-          drawFigure(g, patrol, lane, GUARD_LOOK, "walk", t + i, p < span ? 1 : -1);
+          drawFigure(g, at.x, at.y, GUARD_LOOK, "walk", t + i, at.face);
           continue;
         }
         // 第一位衝到左側、第二位繞到右側、第三位補在中間後方
@@ -1152,7 +1154,7 @@ export class StageScene {
         const k = Math.min(1, (this.animTime - this.guardRush!) / 2.2);
         const from = i === 1 ? width - 24 : 24;
         const x = from + (post - from) * k + (k >= 1 ? Math.sin(t * 6 + i) * 4 : 0);
-        drawFigure(g, x, lane, GUARD_LOOK, k < 1 ? "walk" : "block", t + i, i === 1 ? -1 : 1);
+        drawFigure(g, x, laneY + i * 8, GUARD_LOOK, k < 1 ? "walk" : "block", t + i, i === 1 ? -1 : 1);
       }
     };
     if (!ground) return guards();
