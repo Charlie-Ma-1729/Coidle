@@ -1,13 +1,13 @@
 // 伺服器的 CSP 是 script-src 'self'（不允許 eval）。Pixi 預設會用 new Function 產生著色器同步程式，
 // 在正式環境會直接壞掉（畫面全黑）；這個模組換成不用 eval 的實作。一定要比 Application 先載入。
-import { GUARD_LOOK, RIOTERS, drawArrest, drawFigure, drawFlyingChair, drawMess, drawShout, patrolPoint, type Pose } from "./riot";
+import { GUARD_LOOK, RIOTERS, drawArrest, drawFigure, drawFlyingChair, drawMess, drawShout, fromStair, guardRound, pathLength, patrolRoute, policePhase, walkPath, type FloorGeo, type Pose, type Pt } from "./riot";
 import { CHAIN_SIGN } from "./adapter";
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics, Sprite, Text } from "pixi.js";
 import { lifeBegin, lifeEnd, retireApp } from "../ui/pixiLife";
 import { CrowdSim, WARMUP_SECONDS, makeRng, type Agent } from "./crowd";
 import { getFloorBackground } from "./background";
-import { cleanCrewSize, type Weather } from "@coidle/shared";
+import { cleanCrewSize, type Weather , GUARD_COUNT } from "@coidle/shared";
 import { CROWD_CAP, FPS_CAP, PerfGovernor, lampWithWeather, stageTint } from "./lighting";
 import { WeatherFx } from "./weatherfx";
 import { TILE, layoutFloor, type FloorPlan, type RoomRect } from "./floorplan";
@@ -78,6 +78,9 @@ interface FloorCrowd {
   shops?: Map<number, StageShop | null>;
 }
 
+/** 鬧事的人上下一層樓花的動畫秒數 */
+const STAIR_SECONDS = 4;
+
 export class StageScene {
   private app!: Application;
   private world = new Container();
@@ -118,6 +121,8 @@ export class StageScene {
   /** 警察到場短片的起點（動畫時間與現場位置）；保全衝過來的起點 */
   private arrestAt: { at: number; x: number } | null = null;
   private guardRush: number | null = null;
+  private riotZone: string | undefined;
+  private riotMove: { from: string; at: number } | null = null;
   private umbrellaSprites = new Map<number, Sprite>();
   /** 夜間的燈：base 是全亮時的不透明度，實際值 = base × 燈光亮度 */
   private lights: { s: Sprite | Graphics; base: number }[] = [];
@@ -1063,58 +1068,93 @@ export class StageScene {
     }
   }
 
-  /** 鬧事的人在這一層的話，現在走到哪（沿著主走道來回闖）；不在這層回 null */
-  private riotSpot(): { x: number; y: number } | null {
-    const r = this.security?.rowdy;
-    const lane = this.plan?.corridors[0];
-    if (!r || !lane || !this.floor || (r.zone ? this.floor.zoneId !== r.zone : !this.floor.ground)) return null;
-    const width = this.plan!.width * TILE;
-    const span = Math.max(1, width - 200);
-    const p = (this.animTime * (r.wild ? 34 : 16) + span / 2) % (span * 2);
-    return { x: 100 + (p < span ? p : span * 2 - p), y: lane.laneY * TILE };
+  private floorGeo(): FloorGeo | null {
+    const plan = this.plan;
+    const top = plan?.corridors[0];
+    if (!plan || !top) return null;
+    const e = plan.escalator;
+    return {
+      stair: { x: (e.x + e.w / 2) * TILE, y: (e.y + e.h / 2) * TILE },
+      top: top.laneY * TILE,
+      bottom: plan.corridors[plan.corridors.length - 1]!.laneY * TILE,
+      width: plan.width * TILE,
+    };
   }
 
-  /** 走道上的人與事：保全巡邏；有人鬧場時那群人在所在樓層到處闖、客人掉頭閃開；警察與記者等在地面層 */
+  /** 主走道上，那群人現在闖到的位置 */
+  private riotX(width: number, wild: boolean): number {
+    const span = Math.max(1, width - 200);
+    const p = (this.animTime * (wild ? 34 : 16) + span / 2) % (span * 2);
+    return 100 + (p < span ? p : span * 2 - p);
+  }
+
+  /** 鬧事的人在這一層的話回傳他們的位置與是否正在上下樓；不在這層回 null */
+  private riotSpot(): { x: number; y: number; via?: { path: Pt[]; k: number } } | null {
+    const r = this.security?.rowdy;
+    const geo = this.floorGeo();
+    if (!r || !geo || !this.floor) return null;
+    const zone = r.zone ?? this.security?.ground;
+    if (r.n > 0 && zone !== this.riotZone) {
+      // 換樓層了：舊樓層的人走向手扶梯、新樓層的人從手扶梯走出來
+      this.riotMove = this.riotZone ? { from: this.riotZone, at: this.animTime } : null;
+      this.riotZone = zone;
+    }
+    const x = this.riotX(geo.width, r.wild);
+    const k = this.riotMove ? (this.animTime - this.riotMove.at) / STAIR_SECONDS : 1;
+    if (r.n > 0 && k < 1 && this.riotMove!.from === this.floor.zoneId) return { x, y: geo.top, via: { path: fromStair(geo, x).reverse(), k } };
+    if (zone !== this.floor.zoneId) return null;
+    return { x, y: geo.top, ...(r.n > 0 && k < 1 ? { via: { path: fromStair(geo, x), k } } : {}) };
+  }
+
+  /** 走道上的人與事：保全上下樓巡邏；鬧事的人跨樓層闖；警察一律從地面層大門進出；記者等在地面層 */
   private drawSecurity(): void {
     const g = this.securityGfx;
     g.clear();
     const sec = this.security;
     const plan = this.plan;
-    if (!sec || !plan || !plan.corridors[0]) return;
+    const geo = this.floorGeo();
+    if (!sec || !plan || !geo || !this.floor || this.floor.lockedLevel != null) return;
     const spot = this.riotSpot();
-    const ground = !!this.floor?.ground;
-    // 保全每一層都巡；沒有保全時，只有現場與地面層有東西要畫
-    if (this.floor?.lockedLevel != null || (!spot && !ground && sec.guard <= 0)) return;
-    const laneY = plan.corridors[0].laneY * TILE;
-    const width = plan.width * TILE;
-    const mid = spot?.x ?? width / 2;
+    const ground = !!this.floor.ground;
+    const laneY = geo.top;
+    const width = geo.width;
     const t = this.animTime;
     // 其他路人（記者、調查官、道上的人…）用同一套人物畫法
     const person = (x: number, y: number, body: number, hat?: number) =>
       drawFigure(g, x, y, { shirt: body, pants: 0x20202c, hair: hat ?? 0x2a2018, head: hat === undefined ? "hair" : "cap" }, "stand", t);
-    // 只有那群人所在的樓層畫得到他們；警察到場後，地面層另外看得到大門口的警車與押人上車
-    const rowdy = spot ? sec.rowdy : undefined;
     const police = sec.rowdy?.police;
-    if (police) this.arrestAt ??= { at: this.animTime, x: mid };
+    const zone = sec.rowdy?.zone ?? sec.ground;
+    if (police) this.arrestAt ??= { at: t, x: this.riotX(width, false) };
     else this.arrestAt = null;
-    const arrest = police && this.arrestAt && (spot || ground) ? this.arrestAt : null;
-    if (rowdy && rowdy.n > 0) {
+    const upstairs = zone !== sec.ground;
+    const arrest = police && this.arrestAt && policePhase(t - this.arrestAt.at, upstairs) ? this.arrestAt : null;
+    const scene = zone === this.floor.zoneId;
+    const rowdy = spot ? sec.rowdy : undefined;
+    const riot = !!rowdy && rowdy.n > 0;
+    if (riot && spot!.via) {
+      // 走手扶梯中：排成一列
+      const total = pathLength(spot!.via.path);
+      for (let i = 0; i < rowdy!.n; i++) {
+        const at = walkPath(spot!.via.path, spot!.via.k * (total + rowdy!.n * 14) - i * 14);
+        drawFigure(g, at.x, at.y, RIOTERS[i % RIOTERS.length]!, "walk", t + i, at.face);
+      }
+    } else if (riot) {
       // 鬧事的人各有造型與動作：叫囂、踹東西、丟椅子
-      for (let i = 0; i < rowdy.n; i++) {
-        const phase = t * (rowdy.wild ? 2.6 : 1.2) + i * 2.1;
-        const x = mid - 42 + i * 18 + Math.round(Math.sin(phase) * (rowdy.wild ? 14 : 7));
+      for (let i = 0; i < rowdy!.n; i++) {
+        const phase = t * (rowdy!.wild ? 2.6 : 1.2) + i * 2.1;
+        const x = spot!.x - 42 + i * 18 + Math.round(Math.sin(phase) * (rowdy!.wild ? 14 : 7));
         const y = laneY + (i % 2 === 0 ? 0 : 9);
         const face: 1 | -1 = Math.cos(phase) >= 0 ? 1 : -1;
         const beat = Math.floor(t * 0.7 + i * 1.3) % 3;
-        const pose: Pose = rowdy.wild ? (["yell", "throw", "kick"] as const)[beat]! : beat === 0 ? "yell" : "walk";
-        if (rowdy.wild && i % 2 === 0) drawMess(g, x - 6, y + 4);
+        const pose: Pose = rowdy!.wild ? (["yell", "throw", "kick"] as const)[beat]! : beat === 0 ? "yell" : "walk";
+        if (rowdy!.wild && i % 2 === 0) drawMess(g, x - 6, y + 4);
         drawFigure(g, x, y, RIOTERS[i % RIOTERS.length]!, pose, t + i, face);
         if (pose === "yell" && (i + Math.floor(t)) % 2 === 0) drawShout(g, x, y, t + i);
         if (pose === "throw") drawFlyingChair(g, x, y, t + i * 0.37, face);
       }
     }
     // 客人掉頭閃開時頭上冒驚嘆號
-    if (rowdy && rowdy.n > 0) {
+    if (riot) {
       for (const a of this.crowd?.agents ?? []) {
         if (!a.fleeing) continue;
         g.rect(a.x - 1.5, a.y - 36, 3, 8).fill(0xffd45a);
@@ -1122,39 +1162,36 @@ export class StageScene {
       }
     }
     if (arrest) {
-      drawArrest(g, {
-        elapsed: this.animTime - arrest.at,
-        t,
-        x: spot ? arrest.x : 170,
-        y: laneY,
-        car: ground,
-        laneY,
-        arrested: police === "arrested",
-        count: 4,
-      });
+      drawArrest(g, { elapsed: t - arrest.at, t, x: arrest.x, arrested: police === "arrested", upstairs, count: 4, ground, scene, geo });
     }
+    // 保全：全館就那幾位。有人鬧事就全部趕到現場，從手扶梯衝過來張開手擋在前面
     const guards = () => {
-      if (sec.guard <= 0 || (arrest && spot)) return;
-      const n = Math.max(1, Math.min(3, sec.guard));
-      const riot = !!rowdy && rowdy.n > 0;
-      if (riot) this.guardRush ??= this.animTime;
+      const count = GUARD_COUNT[sec.guard] ?? 0;
+      if (count <= 0) return;
+      const alarm = !!sec.rowdy && sec.rowdy.n > 0;
+      if (alarm) this.guardRush ??= t;
       else this.guardRush = null;
-      const lanes = plan.corridors.map((c) => c.laneY * TILE);
-      // 每層起點錯開，換樓層看不會每個人都站在同一個位置
-      const seed = [...(this.floor?.id ?? "")].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) % 997;
-      const lap = (width - 32 + (lanes[lanes.length - 1]! - lanes[0]!)) * 2;
-      for (let i = 0; i < n; i++) {
-        const at = patrolPoint(lanes, width, t * 24 + seed + (i * lap) / n);
-        if (!riot) {
-          drawFigure(g, at.x, at.y, GUARD_LOOK, "walk", t + i, at.face);
-          continue;
+      if (alarm) {
+        if (!riot || spot!.via) return;
+        for (let i = 0; i < count; i++) {
+          // 左右兩側各站一排
+          const post = i % 2 ? spot!.x - 42 + rowdy!.n * 18 + 8 + (i >> 1) * 14 : spot!.x - 66 - (i >> 1) * 14;
+          const path = fromStair(geo, post);
+          const k = Math.min(1, (t - this.guardRush! - i * 0.3) / 2.5);
+          if (k <= 0) continue;
+          const at = walkPath(path, k * pathLength(path));
+          drawFigure(g, at.x + (k >= 1 ? Math.sin(t * 6 + i) * 4 : 0), at.y + (k >= 1 ? (i % 3) * 4 : 0), GUARD_LOOK, k < 1 ? "walk" : "block", t + i, k < 1 ? at.face : i % 2 ? -1 : 1);
         }
-        // 第一位衝到左側、第二位繞到右側、第三位補在中間後方
-        const post = i === 1 ? mid - 42 + rowdy!.n * 18 + 8 : mid - 66 - i * 6;
-        const k = Math.min(1, (this.animTime - this.guardRush!) / 2.2);
-        const from = i === 1 ? width - 24 : 24;
-        const x = from + (post - from) * k + (k >= 1 ? Math.sin(t * 6 + i) * 4 : 0);
-        drawFigure(g, x, laneY + i * 8, GUARD_LOOK, k < 1 ? "walk" : "block", t + i, i === 1 ? -1 : 1);
+        return;
+      }
+      if (arrest && scene) return;
+      const floors = sec.floors ?? [];
+      const route = patrolRoute(geo);
+      for (let i = 0; i < count; i++) {
+        const round = guardRound(i, count, floors.length, t);
+        if (floors[round.floor] !== this.floor!.zoneId) continue;
+        const at = walkPath(route, round.k * pathLength(route));
+        drawFigure(g, at.x, at.y, GUARD_LOOK, "walk", t + i, at.face);
       }
     };
     if (!ground) return guards();

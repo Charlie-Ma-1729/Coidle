@@ -18,6 +18,8 @@ export const GUARDS: readonly { name: string; wage: number; catchP: number }[] =
   { name: "監視器＋巡邏", wage: 40_000, catchP: 0.65 },
   { name: "保全室", wage: 90_000, catchP: 0.85 },
 ];
+/** 各級在館內走動的保全人數（畫面用） */
+export const GUARD_COUNT: readonly number[] = [0, 1, 2, 4];
 export const guardOf = (s: { guard?: number }): GuardLevel => (s.guard === 1 || s.guard === 2 || s.guard === 3 ? s.guard : 0);
 /** 保全部每日薪水 */
 export const guardWage = (s: { guard?: number }): number => (UNDERCURRENT.enabled ? GUARDS[guardOf(s)]!.wage : 0);

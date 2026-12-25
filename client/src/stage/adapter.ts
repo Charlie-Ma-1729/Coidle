@@ -202,7 +202,7 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
     dateBadge: calendarLabel(calendarDay(t.day)),
     weekend: t.offDay,
     cleaningLevel: s.cleaningLevel,
-    ...(UNDERCURRENT.enabled ? { security: { guard: guardOf(s), ...rowdyScene(s), ...(s.smear && s.tick < s.smear.until ? { press: { weekly: s.smear.weekly } } : {}), ...(s.trolls && s.tick < s.trolls.until ? { reviews: { good: s.trolls.good } } : {}), ...((s.shady?.smuggle ?? 0) >= 2 ? { blackTruck: true } : {}), ...(s.shady?.auditUntil && s.tick < s.shady.auditUntil ? { raid: true } : {}), ...(s.ties?.guild ? { guild: true } : {}), ...(s.ties?.gang !== undefined ? { gang: true } : {}), ...(s.ties?.official ? { official: true } : {}) } } : {}),
+    ...(UNDERCURRENT.enabled ? { security: { guard: guardOf(s), floors: ZONES.filter((z) => isZoneUnlocked(s as never, z.id)).map((z) => z.id), ground: GROUND_ZONE, ...rowdyScene(s), ...(s.smear && s.tick < s.smear.until ? { press: { weekly: s.smear.weekly } } : {}), ...(s.trolls && s.tick < s.trolls.until ? { reviews: { good: s.trolls.good } } : {}), ...((s.shady?.smuggle ?? 0) >= 2 ? { blackTruck: true } : {}), ...(s.shady?.auditUntil && s.tick < s.shady.auditUntil ? { raid: true } : {}), ...(s.ties?.guild ? { guild: true } : {}), ...(s.ties?.gang !== undefined ? { gang: true } : {}), ...(s.ties?.official ? { official: true } : {}) } } : {}),
     weather: weatherNow(s),
     // 「客流預測」科技才看得到明日預報；事件強制的天氣預報不到
     tomorrow: techFx(s.tech.done).forecast ? dayWeather(t.day + 1, zoneOfSite(s.site)) : null,

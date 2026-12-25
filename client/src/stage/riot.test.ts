@@ -1,27 +1,36 @@
 import { describe, expect, it } from "vitest";
-import { POLICE_SCRIPT, patrolPoint, policePhase } from "./riot";
+import { PATROL_SECONDS, guardRound, pathLength, patrolRoute, policePhase, policeScript, walkPath } from "./riot";
+
+const phases = (upstairs: boolean) => {
+  let at = 0;
+  const seen = policeScript(upstairs).map(([, len]) => {
+    const p = policePhase(at + 0.01, upstairs)!.phase;
+    at += len;
+    return p;
+  });
+  expect(policePhase(at + 0.01, upstairs)).toBeNull();
+  return seen;
+};
 
 describe("警察到場短片", () => {
-  it("照順序播：開車、走近、制伏、押送、上車、開走，播完就沒了", () => {
-    let at = 0;
-    const seen = POLICE_SCRIPT.map(([, len]) => {
-      const p = policePhase(at + 0.01)!.phase;
-      at += len;
-      return p;
-    });
-    expect(seen).toEqual(["drive", "approach", "grab", "escort", "board", "leave"]);
-    expect(policePhase(at + 0.01)).toBeNull();
+  it("一樓直接走過去；樓上多了上樓與下樓", () => {
+    expect(phases(false)).toEqual(["drive", "approach", "grab", "escort", "board", "leave"]);
+    expect(phases(true)).toEqual(["drive", "enter", "approach", "grab", "escort", "descend", "board", "leave"]);
   });
 });
 
-describe("保全巡邏路線", () => {
-  it("兩條走道繞一圈回到原點；一條走道來回走", () => {
-    const loop = (d: number) => patrolPoint([100, 300], 232, d);
-    expect(loop(0)).toMatchObject({ x: 16, y: 100 });
-    expect(loop(200)).toMatchObject({ x: 216, y: 100 });
-    expect(loop(400)).toMatchObject({ x: 216, y: 300 });
-    expect(loop(600)).toMatchObject({ x: 16, y: 300 });
-    expect(loop(800)).toEqual(loop(0));
-    expect(patrolPoint([100], 232, 300)).toEqual({ x: 116, y: 100, face: -1 });
+describe("保全巡邏", () => {
+  it("從手扶梯出來、繞一圈回手扶梯", () => {
+    const route = patrolRoute({ stair: { x: 100, y: 300 }, top: 100, bottom: 260, width: 232 });
+    expect(route[0]).toEqual(route[route.length - 1]);
+    expect(walkPath(route, 0)).toMatchObject({ x: 100, y: 300 });
+    expect(walkPath(route, pathLength(route) + 99)).toMatchObject({ x: 100, y: 300 });
+  });
+
+  it("全館就這幾個人，一層一層上下", () => {
+    const floors = [0, 1, 2, 3, 4, 5].map((n) => guardRound(0, 1, 3, n * PATROL_SECONDS).floor);
+    expect(floors).toEqual([0, 1, 2, 1, 0, 1]);
+    // 兩個人錯開，不擠在同一層
+    expect(guardRound(1, 2, 5, 0).floor).not.toBe(guardRound(0, 2, 5, 0).floor);
   });
 });

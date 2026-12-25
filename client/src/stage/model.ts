@@ -116,6 +116,9 @@ export function attentionShopId(it: AttentionItem): string | null {
 
 export interface StageSecurity {
   guard: 0 | 1 | 2 | 3;
+  /** 已開放的樓層（由下而上的區域 id）與地面層；保全上下樓、警察進出都靠它 */
+  floors?: string[];
+  ground?: string;
   /** 正在被鬧場 */
   /** 鬧事現場：n＝鬧事人數（0＝已經散了）、wild＝鬧大了、police＝警察到場後的結果 */
   /** zone＝那群人現在在哪一層（缺＝1F） */

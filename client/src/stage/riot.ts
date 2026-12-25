@@ -47,21 +47,62 @@ function canvas(g: Graphics, x: number, y: number, face: 1 | -1): Put {
   };
 }
 
+export interface Pt {
+  x: number;
+  y: number;
+}
+
+/** 一層樓裡跟上下樓有關的位置（像素） */
+export interface FloorGeo {
+  /** 手扶梯：人從這裡出現、消失 */
+  stair: Pt;
+  /** 主走道（鬧事的地方）與最下面那條走道的行走線 */
+  top: number;
+  bottom: number;
+  width: number;
+}
+
+/** 手扶梯 → 中庭通道 → 主走道上的 x */
+export const fromStair = (geo: FloorGeo, x: number): Pt[] => [geo.stair, { x: geo.stair.x, y: geo.bottom }, { x: geo.stair.x, y: geo.top }, { x, y: geo.top }];
+
+/** 保全在一層樓的路線：從手扶梯出來繞一圈，再回手扶梯 */
+export function patrolRoute(geo: FloorGeo): Pt[] {
+  const l = 16;
+  const r = geo.width - 16;
+  return [...fromStair(geo, r), { x: r, y: geo.bottom }, { x: l, y: geo.bottom }, { x: l, y: geo.top }, { x: geo.stair.x, y: geo.top }, { x: geo.stair.x, y: geo.bottom }, geo.stair];
+}
+
+export const pathLength = (pts: readonly Pt[]): number => pts.slice(1).reduce((n, p, i) => n + Math.hypot(p.x - pts[i]!.x, p.y - pts[i]!.y), 0);
+
+/** 沿路線走了 dist 像素時在哪（超出就停在兩端） */
+export function walkPath(pts: readonly Pt[], dist: number): { x: number; y: number; face: 1 | -1 } {
+  let left = Math.max(0, dist);
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (left <= len || i === pts.length - 1) {
+      const k = len ? Math.min(1, left / len) : 1;
+      return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, face: b.x >= a.x ? 1 : -1 };
+    }
+    left -= len;
+  }
+  return { ...pts[0]!, face: 1 };
+}
+
+/** 一層樓巡多久（秒） */
+export const PATROL_SECONDS = 26;
+
 /**
- * 保全的巡邏路線：兩條以上走道就繞一圈（上排往右、右側通道下樓、下排往左、左側通道回來），
- * 只有一條就來回走。dist＝累積走過的像素。
+ * 第 i 位保全現在在哪一層（樓層索引）、這一層走到幾成。
+ * 全館就這幾個人：一層巡完上下一層，到頂再往下，彼此錯開。
  */
-export function patrolPoint(lanes: readonly number[], width: number, dist: number): { x: number; y: number; face: 1 | -1 } {
-  const left = 16;
-  const span = Math.max(1, width - left * 2);
-  const top = lanes[0]!;
-  const bottom = lanes[lanes.length - 1]!;
-  const drop = bottom - top;
-  const d = dist % (span * 2 + drop * 2);
-  if (d < span) return { x: left + d, y: top, face: 1 };
-  if (d < span + drop) return { x: left + span, y: top + (d - span), face: -1 };
-  if (d < span * 2 + drop) return { x: left + span - (d - span - drop), y: bottom, face: -1 };
-  return { x: left, y: bottom - (d - span * 2 - drop), face: 1 };
+export function guardRound(i: number, count: number, floors: number, t: number): { floor: number; k: number } {
+  const beat = t / PATROL_SECONDS + i / count;
+  if (floors <= 1) return { floor: 0, k: beat % 1 };
+  const cycle = (floors - 1) * 2;
+  const step = (Math.floor(beat) + Math.floor((i * cycle) / count)) % cycle;
+  return { floor: step < floors ? step : cycle - step, k: beat % 1 };
 }
 
 /** 一個人。(x, y) 是腳底中心，face 1＝朝右 */
@@ -259,21 +300,16 @@ export function drawPoliceCar(g: Graphics, x: number, y: number, t: number, door
   }
 }
 
-/** 警察到場後的短片：各段長度（秒） */
-export const POLICE_SCRIPT = [
-  ["drive", 2.5],
-  ["approach", 3],
-  ["grab", 1.5],
-  ["escort", 3.5],
-  ["board", 2],
-  ["leave", 2.5],
-] as const;
-export type PolicePhase = (typeof POLICE_SCRIPT)[number][0];
+/** 警察到場後的短片：[段落, 秒數]。鬧事在樓上時多了「上樓」「下樓」兩段 */
+const GROUND_SCRIPT = [["drive", 2.5], ["approach", 3], ["grab", 1.5], ["escort", 3.5], ["board", 2], ["leave", 2.5]] as const;
+const UPSTAIRS_SCRIPT = [["drive", 2.5], ["enter", 3], ["approach", 3], ["grab", 1.5], ["escort", 3], ["descend", 3.5], ["board", 2], ["leave", 2.5]] as const;
+export type PolicePhase = (typeof UPSTAIRS_SCRIPT)[number][0];
+export const policeScript = (upstairs: boolean): readonly (readonly [PolicePhase, number])[] => (upstairs ? UPSTAIRS_SCRIPT : GROUND_SCRIPT);
 
 /** 播到第幾段、這段走了幾成（0–1）；播完回 null */
-export function policePhase(elapsed: number): { phase: PolicePhase; k: number } | null {
+export function policePhase(elapsed: number, upstairs: boolean): { phase: PolicePhase; k: number } | null {
   let from = 0;
-  for (const [phase, len] of POLICE_SCRIPT) {
+  for (const [phase, len] of policeScript(upstairs)) {
     if (elapsed < from + len) return { phase, k: Math.max(0, (elapsed - from) / len) };
     from += len;
   }
@@ -282,65 +318,101 @@ export function policePhase(elapsed: number): { phase: PolicePhase; k: number } 
 
 /** 警車停在左側大門外的位置 */
 const PARK_X = 52;
+/** 一列人之間的距離 */
+const GAP = 14;
 
-/**
- * 畫警察到場的整段過程。
- * scene＝鬧事位置（x, y）；car＝這層看不看得到大門口的車；arrested＝押走，否則勸離；inside＝這層是不是現場。
- */
-export function drawArrest(
-  g: Graphics,
-  o: { elapsed: number; t: number; x: number; y: number; car: boolean; laneY: number; arrested: boolean; count: number },
-): void {
-  const now = policePhase(o.elapsed);
+export interface Arrest {
+  elapsed: number;
+  t: number;
+  /** 鬧事的人最後的位置（主走道上的 x） */
+  x: number;
+  arrested: boolean;
+  upstairs: boolean;
+  count: number;
+  /** 這層是不是地面層（大門、警車）與鬧事現場 */
+  ground: boolean;
+  scene: boolean;
+  geo: FloorGeo;
+}
+
+/** 畫警察到場的整段過程裡，這一層看得到的部分 */
+export function drawArrest(g: Graphics, o: Arrest): void {
+  const now = policePhase(o.elapsed, o.upstairs);
   if (!now) return;
   const { phase, k } = now;
+  const { geo } = o;
   const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
-  const door = PARK_X - 26;
   const n = Math.min(4, Math.max(2, o.count));
-  if (o.car) {
-    const cx = phase === "drive" ? lerp(-60, PARK_X, 1 - (1 - k) * (1 - k)) : phase === "leave" ? lerp(PARK_X, -80, k * k) : PARK_X;
-    drawPoliceCar(g, cx, o.laneY - 4, o.t, phase === "approach" || phase === "escort" || (phase === "board" && k < 0.75), phase === "drive" || phase === "leave");
-  }
+  // 大門在地面層的主走道（下面那條），鬧事在上面那條：中間走中庭通道
+  const door = { x: PARK_X - 18, y: geo.bottom };
+  const spot = (i: number) => o.x - 22 + i * 18;
   const officer = (x: number, y: number, pose: Pose, face: 1 | -1) => drawFigure(g, x, y, OFFICER_LOOK, pose, o.t, face);
   const rioter = (i: number, x: number, y: number, pose: Pose, face: 1 | -1) => drawFigure(g, x, y, RIOTERS[i % RIOTERS.length]!, pose, o.t + i, face);
-  const spot = (i: number) => o.x - 22 + i * 18;
-  if (phase === "drive") {
-    for (let i = 0; i < n; i++) rioter(i, spot(i), o.y + (i % 2) * 7, i % 2 ? "yell" : "stand", -1);
-    return;
+  const caught: Pose = o.arrested ? "held" : "walk";
+  if (o.ground) {
+    const cx = phase === "drive" ? lerp(-60, PARK_X, 1 - (1 - k) * (1 - k)) : phase === "leave" ? lerp(PARK_X, -80, k * k) : PARK_X;
+    const open = phase === "enter" || phase === "descend" || (phase === "approach" && !o.upstairs) || (phase === "escort" && !o.upstairs) || (phase === "board" && k < 0.75);
+    drawPoliceCar(g, cx, geo.bottom - 4, o.t, open, phase === "drive" || phase === "leave");
   }
-  if (phase === "approach") {
-    for (let i = 0; i < n; i++) rioter(i, spot(i), o.y + (i % 2) * 7, "yell", -1);
-    for (let i = 0; i < 2; i++) officer(lerp(door - i * 18, o.x - 52 - i * 20, k), o.y + i * 8, "walk", 1);
-    return;
+  // 整列人沿路線前進：第 j 個落後 j×GAP；走到終點（手扶梯、車門）就不畫了
+  const line = (path: Pt[], p: number, members: ((x: number, y: number, face: 1 | -1) => void)[]) => {
+    const total = pathLength(path) + members.length * GAP;
+    members.forEach((draw, j) => {
+      const d = p * total - j * GAP;
+      if (d <= 0 || d >= pathLength(path)) return;
+      const at = walkPath(path, d);
+      draw(at.x, at.y, at.face);
+    });
+  };
+  const officers = [0, 1].map(() => (x: number, y: number, face: 1 | -1) => officer(x, y, "walk", face));
+  const column = [
+    (x: number, y: number, face: 1 | -1) => officer(x, y, o.arrested ? "escort" : "walk", face),
+    ...Array.from({ length: n }, (_, i) => (x: number, y: number, face: 1 | -1) => rioter(i, x, y, caught, face)),
+    (x: number, y: number, face: 1 | -1) => officer(x, y, o.arrested ? "escort" : "block", face),
+  ];
+  const upToSpot = fromStair(geo, o.x - 46);
+  const toDoor = [door, { x: geo.stair.x, y: geo.bottom }, geo.stair];
+  const fromDoor = (x: number): Pt[] => [door, { x: geo.stair.x, y: geo.bottom }, { x: geo.stair.x, y: geo.top }, { x, y: geo.top }];
+  const waiting = () => {
+    for (let i = 0; i < n; i++) rioter(i, spot(i), geo.top + (i % 2) * 7, "yell", -1);
+  };
+  if (o.ground && o.upstairs) {
+    if (phase === "enter") line(toDoor, k, officers);
+    if (phase === "descend") line([...toDoor].reverse(), k, column);
   }
-  if (phase === "grab") {
-    for (let i = 0; i < n; i++) {
-      rioter(i, spot(i) + Math.sin(o.t * 14 + i) * 2, o.y + (i % 2) * 7, o.arrested ? "held" : "stand", -1);
+  if (o.scene) {
+    if (phase === "drive" || phase === "enter") waiting();
+    if (phase === "approach") {
+      waiting();
+      const path = o.upstairs ? upToSpot : fromDoor(o.x - 46);
+      for (let j = 0; j < 2; j++) {
+        const d = k * (pathLength(path) + 20) - j * 20;
+        if (d <= 0) continue;
+        const at = walkPath(path, d);
+        officer(at.x, at.y + (k > 0.9 ? j * 8 : 0), "walk", at.face);
+      }
     }
-    for (let i = 0; i < 2; i++) officer(o.arrested ? spot(i) - 12 : o.x - 52 - i * 20, o.y + i * 8, "block", 1);
-    return;
+    if (phase === "grab") {
+      for (let i = 0; i < n; i++) rioter(i, spot(i) + Math.sin(o.t * 14 + i) * 2, geo.top + (i % 2) * 7, o.arrested ? "held" : "stand", -1);
+      for (let j = 0; j < 2; j++) officer(o.arrested ? spot(j) - 12 : o.x - 46 - j * 20, geo.top + j * 8, "block", 1);
+    }
+    if (phase === "escort") line(o.upstairs ? [...upToSpot].reverse() : fromDoor(o.x + 30).reverse(), k, column);
   }
-  if (phase === "escort") {
-    // 排成一列往大門走；被抓的手在背後，勸離的自己走
-    for (let i = 0; i < n; i++) rioter(i, lerp(spot(i), door + 14 + i * 13, k), lerp(o.y + (i % 2) * 7, o.laneY, k), o.arrested ? "held" : "walk", -1);
-    officer(lerp(o.x - 52, door, k), o.laneY + 8, o.arrested ? "escort" : "walk", -1);
-    officer(lerp(spot(n - 1) + 22, door + 20 + n * 13, k), o.laneY + 8, o.arrested ? "escort" : "block", -1);
-    return;
-  }
-  if (phase === "board") {
+  if (o.ground && phase === "board") {
     if (o.arrested) {
       // 一個一個被塞進後座
       for (let i = 0; i < n; i++) {
         const gone = k * (n + 0.5) - i;
         if (gone >= 1) continue;
-        rioter(i, lerp(door + 14 + i * 13, door, Math.max(0, gone)), o.laneY - Math.max(0, gone) * 6, "held", -1);
+        rioter(i, lerp(door.x + 14 + i * 13, door.x, Math.max(0, gone)), geo.bottom - Math.max(0, gone) * 6, "held", -1);
       }
-      officer(door + 12, o.laneY + 8, "escort", -1);
-      officer(lerp(door + 20 + n * 13, door + 30, k), o.laneY + 8, "walk", -1);
+      officer(door.x + 12, geo.bottom + 8, "escort", -1);
+      officer(lerp(door.x + 20 + n * 13, door.x + 30, k), geo.bottom + 8, "walk", -1);
     } else {
-      for (let i = 0; i < n; i++) rioter(i, lerp(door + 14 + i * 13, -40, k), o.laneY + 10, "walk", -1);
-      officer(door + 10, o.laneY, "block", -1);
-      officer(door + 34, o.laneY + 6, "stand", -1);
+      // 只能勸離：人自己走出大門
+      for (let i = 0; i < n; i++) rioter(i, lerp(door.x + 14 + i * 13, -40, k), geo.bottom + 10, "walk", -1);
+      officer(door.x + 10, geo.bottom, "block", -1);
+      officer(door.x + 34, geo.bottom + 6, "stand", -1);
     }
   }
 }

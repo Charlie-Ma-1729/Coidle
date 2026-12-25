@@ -38,7 +38,7 @@ import {
   weatherNow,
   weatherTrafficAverage,
   PRICE_TOLERANCE,
-  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf, TROLL_MIN_LEVEL, TROLL_SCALES, type TrollScale, LEGAL_DEPTS, legalOf, DISCLOSE_COST, trollCost, SMUGGLE_MIN_LEVEL, SMUGGLE, TAX_MIN_LEVEL, EVASION, ACCT_DEPTS, TIES_MIN_LEVEL, TIE_FEE, gangFee, dayOfTick, hoursOn, siteOf } from "@coidle/shared";
+  ZONES, UNDERCURRENT, ROWDY_MIN_LEVEL, GUARD_COUNT, GUARDS, guardOf, SMEAR_MIN_LEVEL, PR_DEPTS, prOf, INTEL_DEPTS, intelOf, TROLL_MIN_LEVEL, TROLL_SCALES, type TrollScale, LEGAL_DEPTS, legalOf, DISCLOSE_COST, trollCost, SMUGGLE_MIN_LEVEL, SMUGGLE, TAX_MIN_LEVEL, EVASION, ACCT_DEPTS, TIES_MIN_LEVEL, TIE_FEE, gangFee, dayOfTick, hoursOn, siteOf } from "@coidle/shared";
 import { CalendarCard } from "../ui/CalendarCard";
 import { ConceptCard } from "../ui/ConceptCard";
 import { FacilityCard } from "../ui/FacilityCard";
@@ -309,7 +309,7 @@ function GuardCard() {
       <p class="small dim">
         {level === 0
           ? "沒有保全：有人鬧事不會自動報警，要自己按。"
-          : `有人鬧事時，保全自動報警的機率 ${Math.round(Math.min(0.95, GUARDS[level]!.catchP + techFx(s.tech.done).rowdyCatch) * 100)}%。`}
+          : `館內有 ${GUARD_COUNT[level]} 位保全上下樓巡邏。有人鬧事時，保全自動報警的機率 ${Math.round(Math.min(0.95, GUARDS[level]!.catchP + techFx(s.tech.done).rowdyCatch) * 100)}%。`}
         {level === 3 ? "保全室會先蒐證，就算警察只能勸離，也留得下追查的紀錄。" : level === 2 ? "監視器讓警方比較查得出主使。" : ""}
       </p>
     </Card>
