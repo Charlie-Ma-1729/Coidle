@@ -1,6 +1,6 @@
 // 伺服器的 CSP 是 script-src 'self'（不允許 eval）。Pixi 預設會用 new Function 產生著色器同步程式，
 // 在正式環境會直接壞掉（畫面全黑）；這個模組換成不用 eval 的實作。一定要比 Application 先載入。
-import { GUARD_LOOK, RIOTERS, drawArrest, drawFigure, drawFlyingChair, drawMess, drawShout, fromStair, guardRound, pathLength, patrolRoute, policePhase, walkPath, type FloorGeo, type Pose, type Pt } from "./riot";
+import { GUARD_LOOK, RIOTERS, drawArrest, drawFigure, drawFlyingChair, drawMess, drawShout, fromStair, guardRound, pathLength, patrolRoute, policePhase, policeScript, RUN, WALK, walkPath, type FloorGeo, type PoliceScript, type Pose, type Pt } from "./riot";
 import { CHAIN_SIGN } from "./adapter";
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics, Sprite, Text } from "pixi.js";
@@ -79,11 +79,6 @@ interface FloorCrowd {
   shops?: Map<number, StageShop | null>;
 }
 
-/** 鬧事的人上下一層樓花的動畫秒數 */
-const STAIR_SECONDS = 9;
-/** 保全趕往現場的小跑速度（像素／秒）；客人走路約 15–35 */
-const GUARD_RUN = 55;
-
 export class StageScene {
   private app!: Application;
   private world = new Container();
@@ -122,7 +117,7 @@ export class StageScene {
   /** 奧客與保全（每幀重畫） */
   private securityGfx = new Graphics();
   /** 警察到場短片的起點（動畫時間與現場位置）；保全衝過來的起點 */
-  private arrestAt: { at: number; x: number } | null = null;
+  private arrestAt: { at: number; x: number; script: PoliceScript } | null = null;
   private guardRush: number | null = null;
   private riotZone: string | undefined;
   private riotMove: { from: string; at: number } | null = null;
@@ -1104,7 +1099,7 @@ export class StageScene {
       this.riotZone = zone;
     }
     const x = this.riotX(geo.width, r.wild);
-    const k = this.riotMove ? (this.animTime - this.riotMove.at) / STAIR_SECONDS : 1;
+    const k = this.riotMove ? ((this.animTime - this.riotMove.at) * WALK) / pathLength(fromStair(geo, x)) : 1;
     if (r.n > 0 && k < 1 && this.riotMove!.from === this.floor.zoneId) return { x, y: geo.top, via: { path: fromStair(geo, x).reverse(), k } };
     if (zone !== this.floor.zoneId) return null;
     return { x, y: geo.top, ...(r.n > 0 && k < 1 ? { via: { path: fromStair(geo, x), k } } : {}) };
@@ -1128,10 +1123,13 @@ export class StageScene {
       drawFigure(g, x, y, { shirt: body, pants: 0x20202c, hair: hat ?? 0x2a2018, head: hat === undefined ? "hair" : "cap" }, "stand", t);
     const police = sec.rowdy?.police;
     const zone = sec.rowdy?.zone ?? sec.ground;
-    if (police) this.arrestAt ??= { at: t, x: this.riotX(width, false) };
-    else this.arrestAt = null;
     const upstairs = zone !== sec.ground;
-    const arrest = police && this.arrestAt && policePhase(t - this.arrestAt.at, upstairs) ? this.arrestAt : null;
+    if (police && !this.arrestAt) {
+      const x = this.riotX(width, false);
+      this.arrestAt = { at: t, x, script: policeScript(upstairs, geo, x) };
+    }
+    if (!police) this.arrestAt = null;
+    const arrest = police && this.arrestAt && policePhase(t - this.arrestAt.at, this.arrestAt.script) ? this.arrestAt : null;
     const scene = zone === this.floor.zoneId;
     const rowdy = spot ? sec.rowdy : undefined;
     const riot = !!rowdy && rowdy.n > 0;
@@ -1166,7 +1164,7 @@ export class StageScene {
       }
     }
     if (arrest) {
-      drawArrest(g, { elapsed: t - arrest.at, t, x: arrest.x, arrested: police === "arrested", upstairs, count: 4, ground, scene, geo });
+      drawArrest(g, { elapsed: t - arrest.at, t, x: arrest.x, script: arrest.script, arrested: police === "arrested", upstairs, count: 4, ground, scene, geo });
     }
     // 保全：全館就那幾位。有人鬧事就全部趕到現場，從手扶梯衝過來張開手擋在前面
     const guards = () => {
@@ -1181,7 +1179,7 @@ export class StageScene {
           // 左右兩側各站一排
           const post = i % 2 ? spot!.x - 42 + rowdy!.n * 18 + 8 + (i >> 1) * 14 : spot!.x - 66 - (i >> 1) * 14;
           const path = fromStair(geo, post);
-          const k = Math.min(1, ((t - this.guardRush! - i * 0.6) * GUARD_RUN) / pathLength(path));
+          const k = Math.min(1, ((t - this.guardRush! - i * 0.6) * RUN) / pathLength(path));
           if (k <= 0) continue;
           const at = walkPath(path, k * pathLength(path));
           drawFigure(g, at.x + (k >= 1 ? Math.sin(t * 6 + i) * 4 : 0), at.y + (k >= 1 ? (i % 3) * 4 : 0), GUARD_LOOK, k < 1 ? "walk" : "block", t + i, k < 1 ? at.face : i % 2 ? -1 : 1);

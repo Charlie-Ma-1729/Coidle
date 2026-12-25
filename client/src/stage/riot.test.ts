@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { PATROL_SECONDS, guardRound, pathLength, patrolRoute, policePhase, policeScript, walkPath } from "./riot";
+import { PATROL_SECONDS, RUN, WALK, guardRound, pathLength, patrolRoute, policePhase, policeScript, walkPath } from "./riot";
 
+const geo = { stair: { x: 280, y: 420 }, top: 100, bottom: 320, width: 560 };
 const phases = (upstairs: boolean) => {
+  const script = policeScript(upstairs, geo, 300);
   let at = 0;
-  const seen = policeScript(upstairs).map(([, len]) => {
-    const p = policePhase(at + 0.01, upstairs)!.phase;
+  const seen = script.map(([, len]) => {
+    const p = policePhase(at + 0.01, script)!.phase;
     at += len;
     return p;
   });
-  expect(policePhase(at + 0.01, upstairs)).toBeNull();
+  expect(policePhase(at + 0.01, script)).toBeNull();
   return seen;
 };
 
@@ -16,6 +18,11 @@ describe("警察到場短片", () => {
   it("一樓直接走過去；樓上多了上樓與下樓", () => {
     expect(phases(false)).toEqual(["drive", "approach", "grab", "escort", "board", "leave"]);
     expect(phases(true)).toEqual(["drive", "enter", "approach", "grab", "escort", "descend", "board", "leave"]);
+  });
+
+  it("跑步比走路快，但不超過兩倍", () => {
+    expect(RUN).toBeGreaterThan(WALK);
+    expect(RUN).toBeLessThanOrEqual(WALK * 2);
   });
 });
 

@@ -300,16 +300,37 @@ export function drawPoliceCar(g: Graphics, x: number, y: number, t: number, door
   }
 }
 
-/** 警察到場後的短片：[段落, 秒數]。鬧事在樓上時多了「上樓」「下樓」兩段 */
-const GROUND_SCRIPT = [["drive", 2.5], ["approach", 9], ["grab", 1.5], ["escort", 10], ["board", 3], ["leave", 2.5]] as const;
-const UPSTAIRS_SCRIPT = [["drive", 2.5], ["enter", 7], ["approach", 8], ["grab", 1.5], ["escort", 8], ["descend", 8], ["board", 3], ["leave", 2.5]] as const;
-export type PolicePhase = (typeof UPSTAIRS_SCRIPT)[number][0];
-export const policeScript = (upstairs: boolean): readonly (readonly [PolicePhase, number])[] => (upstairs ? UPSTAIRS_SCRIPT : GROUND_SCRIPT);
+/** 人的移動速度（像素／秒）：客人走路約 15–35，跑步比走路快但不超過兩倍 */
+export const WALK = 30;
+export const RUN = 50;
+
+/** 警察到場後的短片：[段落, 秒數]。走與跑的段落依實際路程算，不寫死秒數 */
+export type PolicePhase = "drive" | "enter" | "approach" | "grab" | "escort" | "descend" | "board" | "leave";
+export type PoliceScript = readonly (readonly [PolicePhase, number])[];
+
+/** 鬧事在樓上時多了「上樓」「下樓」兩段；x＝鬧事的人在主走道上的位置 */
+export function policeScript(upstairs: boolean, geo: FloorGeo, x: number): PoliceScript {
+  const door = { x: PARK_X - 18, y: geo.bottom };
+  const toStair = pathLength([door, { x: geo.stair.x, y: geo.bottom }, geo.stair]);
+  const toSpot = upstairs ? pathLength(fromStair(geo, x - 46)) : pathLength([door, { x: geo.stair.x, y: geo.bottom }, { x: geo.stair.x, y: geo.top }, { x: x - 46, y: geo.top }]);
+  // 押送是一整列人走：隊尾也走完才算
+  const column = (len: number) => (len + 6 * GAP) / WALK;
+  return [
+    ["drive", 2.5],
+    ...(upstairs ? ([["enter", (toStair + 2 * GAP) / RUN]] as const) : []),
+    ["approach", (toSpot + 20) / RUN],
+    ["grab", 1.5],
+    ["escort", column(toSpot)],
+    ...(upstairs ? ([["descend", column(toStair)]] as const) : []),
+    ["board", 3],
+    ["leave", 2.5],
+  ];
+}
 
 /** 播到第幾段、這段走了幾成（0–1）；播完回 null */
-export function policePhase(elapsed: number, upstairs: boolean): { phase: PolicePhase; k: number } | null {
+export function policePhase(elapsed: number, script: PoliceScript): { phase: PolicePhase; k: number } | null {
   let from = 0;
-  for (const [phase, len] of policeScript(upstairs)) {
+  for (const [phase, len] of script) {
     if (elapsed < from + len) return { phase, k: Math.max(0, (elapsed - from) / len) };
     from += len;
   }
@@ -328,6 +349,7 @@ export interface Arrest {
   x: number;
   arrested: boolean;
   upstairs: boolean;
+  script: PoliceScript;
   count: number;
   /** 這層是不是地面層（大門、警車）與鬧事現場 */
   ground: boolean;
@@ -337,7 +359,7 @@ export interface Arrest {
 
 /** 畫警察到場的整段過程裡，這一層看得到的部分 */
 export function drawArrest(g: Graphics, o: Arrest): void {
-  const now = policePhase(o.elapsed, o.upstairs);
+  const now = policePhase(o.elapsed, o.script);
   if (!now) return;
   const { phase, k } = now;
   const { geo } = o;
