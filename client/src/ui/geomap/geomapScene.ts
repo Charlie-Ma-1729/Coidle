@@ -112,6 +112,8 @@ export class GeoMapScene {
   private group: GeoGroup = "prefecture";
   private fillMap = new Map<PrefId, ResolvedFill>();
   private fillsKey = "";
+  private landId = 0;
+  private landRef: GeoMapProps["land"];
   private frame = { pins: [] as PinFrame[], links: [] as LinkFrame[], circles: [] as CircleFrame[] };
   private pulses = new Map<string, { key: string | number | undefined; t0: number }>();
   private hover: GeoHit | null = null;
@@ -431,7 +433,7 @@ export class GeoMapScene {
       if (d < 8) return { kind: "circle", id: cf.c.id };
     }
     const ll = makeProjection(this.view, this.w, this.h).toLonLat(x, y);
-    const pref = prefectureAt(ll.lon, ll.lat);
+    const pref = this.props.land ? null : prefectureAt(ll.lon, ll.lat);
     if (pref) return { kind: "region", group: this.group, id: groupIdOf(this.group, pref), pref };
     const real = fromMapSpace(ll.lon, ll.lat);
     return { kind: "sea", lon: real.lon, lat: real.lat };
@@ -470,16 +472,17 @@ export class GeoMapScene {
     const boxes: LabelBox[] = [];
     const draws: (() => void)[] = [];
     this.overlay.clear();
-    this.drawOkinawaFrame(proj, layers.okinawaFrame !== false);
-    this.drawRail(proj);
-    this.drawCities(proj, night);
+    const japan = !this.props.land;
+    this.drawOkinawaFrame(proj, japan && layers.okinawaFrame !== false);
+    if (japan) this.drawRail(proj);
+    if (japan) this.drawCities(proj, night);
     this.drawFreq(proj, !!layers.freqLine, boxes, draws);
     this.drawCircles(proj, layers.circles !== false, boxes, draws);
     this.drawLinks(proj, layers.links !== false, boxes, draws);
-    this.drawBoats(proj);
+    if (japan) this.drawBoats(proj);
     this.drawClouds();
     this.drawPins(proj, layers.pins !== false, night, boxes, draws);
-    this.collectRegionLabels(proj, layers, boxes, draws);
+    if (japan) this.collectRegionLabels(proj, layers, boxes, draws);
     this.flushLabels(boxes, draws);
     this.overlayCanvas.getContext("2d")!.putImageData(this.overlayImg, 0, 0);
     this.overlayTex?.source.update();
@@ -503,7 +506,11 @@ export class GeoMapScene {
   private renderTerrain(proj: Projection, layers: NonNullable<GeoMapProps["layers"]>, night: number): void {
     const { hover, sel } = this.highlightSets();
     const frame = Math.floor(this.time * 2.5);
-    const key = `${this.view.lon.toFixed(4)}|${this.view.lat.toFixed(4)}|${this.view.zoom.toFixed(4)}|${this.fillsKey}|${[...hover].join()}|${[...sel].join()}|${night.toFixed(2)}|${frame}|${layers.coast}|${layers.borders}|${this.lw}x${this.lh}`;
+    if (this.landRef !== this.props.land) {
+      this.landRef = this.props.land;
+      this.landId++;
+    }
+    const key = `${this.landId}|${this.view.lon.toFixed(4)}|${this.view.lat.toFixed(4)}|${this.view.zoom.toFixed(4)}|${this.fillsKey}|${[...hover].join()}|${[...sel].join()}|${night.toFixed(2)}|${frame}|${layers.coast}|${layers.borders}|${this.lw}x${this.lh}`;
     if (key === this.terrainKey) return;
     this.terrainKey = key;
     const outline = new Map<PrefId, number>();
@@ -517,7 +524,7 @@ export class GeoMapScene {
     }
     this.terrain.render({
       view: this.view, cw: this.w / this.cell, ch: this.h / this.cell, scale: proj.scale / this.cell, fills, dim, hover, selected: sel, outline,
-      night, warm: duskWarmth(night), time: this.time, coast: layers.coast !== false, borders: layers.borders !== false,
+      night, warm: duskWarmth(night), time: this.time, coast: layers.coast !== false, borders: layers.borders !== false, land: this.props.land,
     });
     this.terrainTex?.source.update();
   }

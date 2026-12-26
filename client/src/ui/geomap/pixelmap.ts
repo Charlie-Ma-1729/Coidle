@@ -206,6 +206,7 @@ export interface TerrainInput {
   time: number;
   coast: boolean;
   borders: boolean;
+  land?: [number, number][][];
 }
 
 const SEA_DEEP_TOP = 0x0f1d3d;
@@ -240,7 +241,10 @@ export class TerrainRenderer {
     const cx = t.view.lon;
     const cy = mercY(t.view.lat);
     const s = t.scale;
-    const rings = worldRings();
+    // 自訂陸地借用一個縣的位置畫（整塊同色、不分界）
+    const rings: Record<PrefId, RingXY[]> = t.land
+      ? (Object.fromEntries(PREF_IDS.map((id) => [id, id === "tokyo" ? t.land!.map((r) => ({ lon: Float64Array.from(r, (p) => p[0]), my: Float64Array.from(r, (p) => mercY(p[1])) })) : []])) as Record<PrefId, RingXY[]>)
+      : worldRings();
     ictx.clearRect(0, 0, w, h);
     ictx.imageSmoothingEnabled = false;
     PREF_IDS.forEach((id, idx) => {
@@ -249,7 +253,7 @@ export class TerrainRenderer {
       const x1 = t.cw / 2 + (b.maxLon - cx) * s;
       const y0 = t.ch / 2 - (mercY(b.maxLat) - cy) * s;
       const y1 = t.ch / 2 - (mercY(b.minLat) - cy) * s;
-      if (x1 < 0 || x0 > w || y1 < 0 || y0 > h) return;
+      if (t.land ? !rings[id].length : x1 < 0 || x0 > w || y1 < 0 || y0 > h) return;
       ictx.fillStyle = `rgb(${(idx + 1) * 5},0,0)`;
       ictx.beginPath();
       for (const r of rings[id]) {
@@ -262,6 +266,12 @@ export class TerrainRenderer {
         ictx.closePath();
       }
       ictx.fill();
+      if (t.land) {
+        // 小島不到一個像素：描邊讓它看得見
+        ictx.strokeStyle = ictx.fillStyle;
+        ictx.lineWidth = 2;
+        ictx.stroke();
+      }
     });
     const src = ictx.getImageData(0, 0, w, h).data;
     const ids = this.ids;

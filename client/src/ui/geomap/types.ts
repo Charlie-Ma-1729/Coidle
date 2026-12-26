@@ -145,6 +145,8 @@ export type GeoHit =
   | { kind: "sea"; lon: number; lat: number };
 
 export interface GeoMapProps {
+  /** 自訂陸地（[經度, 緯度] 外環）：給了就畫它、不畫日本的縣、鐵路與城市。座標要落在日本地圖範圍內 */
+  land?: [number, number][][];
   /** 區塊的粒度：prefecture（預設）、region（八大地方）、power（電力管內） */
   groupBy?: GeoGroup;
   /** 各區塊樣式，key 是 groupBy 對應的 id */

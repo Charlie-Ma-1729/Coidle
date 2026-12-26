@@ -4,7 +4,10 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 
 const st = (id: string, name: string, pref: string, tier: string, extra = {}) => ({ id, name, pref, prefName: pref, type: "res", typeName: "住宅", tier, tierName: tier, metro: "none", metroName: "", zoneName: "z", coastal: false, capacity: 1, used: 0, traffic: 1, ...extra });
 vi.mock("../api", () => ({ api: { sites: async () => ({ stations: [st("taipei", "台北", "taiwan", "l"), st("nago", "名護", "okinawa", "s", { build: "rail", built: null })] }) } }));
-vi.mock("../ui/geomap/GeoMapView", () => ({ GeoMapView: () => null }));
+vi.mock("../ui/geomap/GeoMapView", () => ({
+  GeoMapView: (p: { land?: unknown; pins: { id: string }[]; onPick: (h: { kind: "pin"; id: string }) => void }) =>
+    p.land ? p.pins.map((x) => <i class="area-pin" onClick={() => p.onPick({ kind: "pin", id: x.id })} />) : null,
+}));
 
 beforeAll(async () => {
   const { Window } = await import("happy-dom");

@@ -44,3 +44,11 @@ describe("區域日曆（7.5）", () => {
     expect(START_HEAT_BY_TYPE.res).toBeLessThan(START_HEAT_BY_TYPE.biz!);
   });
 });
+
+describe("台灣照學校寒暑假", () => {
+  it("只有寒假和暑假，沒有日本的節慶", () => {
+    const ids = new Set<string>();
+    for (let d = 0; d < 365; d++) for (const z of ["tn", "ts"] as const) for (const e of regionEvents(Date.UTC(2027, 0, 1) / 86_400_000 + d, z)) ids.add(e.id);
+    expect([...ids].sort()).toEqual(["tw_summer", "tw_winter"]);
+  });
+});

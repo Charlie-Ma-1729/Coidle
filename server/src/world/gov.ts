@@ -63,6 +63,9 @@ export interface GovHost {
   mallIds(): number[];
 }
 
+/** 47 都道府県以外的日本領土（台灣不適用日本的地方政策） */
+const OUTER_GOV: Record<string, string> = { karafuto: "樺太県", nanyo: "南洋県" };
+
 export class GovError extends Error {}
 
 const BOND_DAYS = AUCTION.quarterDays;
@@ -357,7 +360,7 @@ export class GovService {
 
   private prefOf(s: MallState): string | null {
     const station = s.site && stationById(s.site.station);
-    return station ? (GEO_PREF_BY_ID[station.pref as PrefId]?.ja ?? null) : null;
+    return station ? (GEO_PREF_BY_ID[station.pref as PrefId]?.ja ?? OUTER_GOV[station.pref] ?? null) : null;
   }
 
   private prefBands = new Map<string, FiscalBand>();
@@ -367,7 +370,8 @@ export class GovService {
     let band = this.prefBands.get(key);
     if (band) return band;
     const ids = this.host.mallIds().filter((id) => this.prefOf(this.host.peek(id)) === pref);
-    ids.push(-(PREFS.indexOf(pref) + 1));
+    const i = PREFS.indexOf(pref);
+    ids.push(i >= 0 ? -(i + 1) : -(PREFS.length + 1 + Object.values(OUTER_GOV).indexOf(pref)));
     const total = (q: number) => ids.reduce((a, id) => a + this.repo.govTaxSum(id, q, q), 0);
     band = fiscalBand(fiscalIndex(total(quarter - 1), [2, 3, 4, 5].map((n) => total(quarter - n))));
     this.prefBands.set(key, band);
