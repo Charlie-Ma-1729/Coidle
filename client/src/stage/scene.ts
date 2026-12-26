@@ -11,7 +11,7 @@ import { cleanCrewSize, type Weather , GUARD_COUNT } from "@coidle/shared";
 import { CROWD_CAP, FPS_CAP, PerfGovernor, lampWithWeather, stageTint } from "./lighting";
 import { WeatherFx } from "./weatherfx";
 import { TILE, layoutFloor, type FloorPlan, type RoomRect } from "./floorplan";
-import { isShopActive, lotSignature, planKey, type ShopFlag, type StageFloor, type StageShop, type StageSecurity } from "./model";
+import { StageModel, isShopActive, lotSignature, planKey, type ShopFlag, type StageFloor, type StageShop, type StageSecurity } from "./model";
 import { FURNITURE } from "./furniture";
 import { createFacilityView } from "./facility/registry";
 import type { FacilityClock, FacilityView } from "./facility/types";
@@ -116,6 +116,7 @@ export class StageScene {
   private security: StageSecurity | undefined;
   /** 奧客與保全（每幀重畫） */
   private securityGfx = new Graphics();
+  private civic: StageModel["civic"];
   /** 警察到場短片的起點（動畫時間與現場位置）；保全衝過來的起點 */
   private arrestAt: { at: number; x: number; script: PoliceScript } | null = null;
   private guardRush: number | null = null;
@@ -459,6 +460,10 @@ export class StageScene {
     this.facView.update(Math.min(dt, 0.1) * c.flow, c);
     this.facDyn.clear();
     this.facView.drawDynamic(this.facDyn, c);
+  }
+
+  setCivic(civic: StageModel["civic"]): void {
+    this.civic = civic;
   }
 
   setSecurity(security: StageSecurity | undefined): void {
@@ -1013,6 +1018,7 @@ export class StageScene {
     this.syncAgents(this.crowd.agents);
     this.tickChats(Math.min(dt, 0.1));
     this.drawMedia();
+    this.drawCivic();
     this.drawSecurity();
 
     for (const s of this.staffSprites) s.s.y = s.baseY + (Math.sin(this.animTime * 2 + s.phase) > 0.6 ? -1 : 0);
@@ -1063,6 +1069,59 @@ export class StageScene {
         const y = by - 2 + Math.floor(i / 8) * 8 + jitter;
         g.rect(x, y - 7, 5, 7).fill([0x8ad0ff, 0xff9ac0, 0xa8e88a, 0xffc857][i % 4]!);
         g.circle(x + 2.5, y - 10, 2.5).fill(0xffd0b0);
+      }
+    }
+  }
+
+  /** 政府特許櫃台（各樓層的店內）與一樓走道上的公家物件。畫在 mediaGfx 上，緊接著 drawMedia */
+  private drawCivic(): void {
+    const g = this.mediaGfx;
+    for (const room of this.plan?.rooms ?? []) {
+      if (!this.shops.get(room.slot)?.license || room.dead) continue;
+      const x = room.x * TILE + 3;
+      const y = room.y * TILE + 18;
+      // 特許牌：金框白底的立牌，配紅印章
+      g.rect(x, y, 13, 16).fill(0xfff4d6).stroke({ width: 2, color: 0xd9a21b });
+      g.circle(x + 6.5, y + 6, 3.5).fill(0xc0392b);
+      g.rect(x + 3, y + 11, 7, 2).fill(0x5a4420);
+      if (Math.floor(this.time * 2) % 3 === 0) g.rect(x - 2, y - 2, 3, 3).fill(0xffffff);
+    }
+    const civic = this.civic;
+    const geo = this.floorGeo();
+    if (!civic || !geo || !this.floor?.ground || this.floor.lockedLevel != null) return;
+    const y = geo.top;
+    const t = this.animTime;
+    if (civic.naming) {
+      // 命名權：走道上方的大型冠名橫幅
+      const cx = geo.width / 2;
+      g.rect(cx - 46, y - 34, 92, 13).fill(0x1f5fa8).stroke({ width: 1, color: 0xffffff });
+      for (let i = 0; i < 6; i++) g.rect(cx - 38 + i * 13, y - 31, 8, 7).fill(0xffffff);
+      g.rect(cx - 46, y - 21, 2, 8).fill(0x8a8a96);
+      g.rect(cx + 44, y - 21, 2, 8).fill(0x8a8a96);
+    }
+    if (civic.desk) {
+      // 委託窗口：公告欄與櫃台
+      const x = 26;
+      g.rect(x, y - 30, 22, 16).fill(0x2f6b4f).stroke({ width: 2, color: 0x8a6a3c });
+      for (let i = 0; i < 3; i++) g.rect(x + 3 + i * 6, y - 27 + (i % 2) * 3, 4, 6).fill(0xf5f0e0);
+      g.rect(x + 26, y - 14, 14, 8).fill(0xb08a5a);
+      g.circle(x + 33, y - 19, 3.5).fill(0xffd0b0);
+      g.rect(x + 30, y - 16, 6, 4).fill(0x2a4a8a);
+    }
+    if (civic.works) {
+      // 整備工程：黃黑圍籬與閃燈
+      const x = geo.width - 74;
+      for (let i = 0; i < 6; i++) g.rect(x + i * 9, y - 14, 9, 6).fill(i % 2 ? 0x20202c : 0xf2c230);
+      g.rect(x + 2, y - 8, 2, 6).fill(0x8a8a96);
+      g.rect(x + 50, y - 8, 2, 6).fill(0x8a8a96);
+      g.circle(x + 27, y - 18, 2.5).fill(Math.floor(t * 3) % 2 ? 0xff7a2f : 0x7a3a18);
+    }
+    if (civic.race) {
+      // 附近競馬場開催：入口掛一串彩旗
+      for (let i = 0; i < 12; i++) {
+        const x = 60 + i * 14;
+        const sway = Math.sin(t * 4 + i) * 1.5;
+        g.poly([x, y - 40, x + 9, y - 40, x + 4.5 + sway, y - 31]).fill([0xd9534f, 0xf0c040, 0x52b788, 0x4f8fe3][i % 4]!);
       }
     }
   }

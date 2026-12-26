@@ -3,7 +3,7 @@
  * 場景只認 StageModel；真實資料與示範資料（fixtures）走同一條路。
  * 純函式、不依賴 DOM／Pixi。
  */
-import { TICKS_PER_DAY, CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, stationById, STATION_TYPE_NAME, spanTicksFactor, techFx, timeInfo, weatherNow, zoneOfSite, type CategoryDef, type PublicMallState, type Shop, ROWDY, rowdyActive, UNDERCURRENT,
+import { TICKS_PER_DAY, CASE_BY_ID, dayOfTick, CATEGORY_BY_ID, FACILITY_BY_KIND, ZONES, calendarDay, facilityFloors, dayLedger, calendarLabel, dayWeather, expandInfo, isZoneUnlocked, licenseOf, mallStars, moveQuote, stationById, STATION_TYPE_NAME, spanTicksFactor, techFx, timeInfo, weatherNow, zoneOfSite, type CategoryDef, type PublicMallState, type Shop, ROWDY, rowdyActive, UNDERCURRENT,
   guardOf, hoursOn } from "@coidle/shared";
 import { dateText } from "../format";
 import { buildAttention, shopFlagsFrom, type PendingInvite } from "../ui/attention";
@@ -65,12 +65,25 @@ export function colorOfCategory(id: string): number {
   return SIGN_COLORS[h % SIGN_COLORS.length]!;
 }
 
+function civicScene(s: PublicMallState): Pick<StageModel, "civic"> {
+  const day = dayOfTick(s.tick);
+  const cases = (s.govCases ?? []).filter((h) => day >= h.from && day <= h.until).map((h) => CASE_BY_ID[h.id]).filter((c) => !!c);
+  const civic = {
+    naming: cases.some((c) => c.cat === "naming"),
+    desk: cases.some((c) => c.cat === "commission" || c.cat === "facility"),
+    works: cases.some((c) => c.cat === "redev") || (s.govFx ?? []).some((g) => g.id === "works" && day >= g.from && day <= g.until),
+    race: s.raceDay === day,
+  };
+  return civic.naming || civic.desk || civic.works || civic.race ? { civic } : {};
+}
+
 function toStageShop(s: PublicMallState, shop: Shop, flags: Set<ShopFlag>): StageShop {
   const cat = CATEGORY_BY_ID[shop.category];
   const closed = shop.closedUntilTick > s.tick;
   const media = s.modifiers?.find((m) => m.kind === "demand" && m.tag === "media" && m.category === shop.category && m.endTick > s.tick);
   return {
     ...(media?.kind === "demand" && media.poster ? { poster: media.poster, ...(media.queue ? { queue: media.queue } : {}) } : {}),
+    ...(s.licenses?.some((h) => h.shopId === shop.id && dayOfTick(s.tick) >= h.from && dayOfTick(s.tick) <= h.until) ? { license: true } : {}),
     id: shop.id,
     slot: shop.slot,
     // 事業的自有品牌進駐店：金色招牌＋菱形記號
@@ -203,6 +216,7 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
     weekend: t.offDay,
     cleaningLevel: s.cleaningLevel,
     ...(UNDERCURRENT.enabled ? { security: { guard: guardOf(s), floors: ZONES.filter((z) => isZoneUnlocked(s as never, z.id)).map((z) => z.id), ground: GROUND_ZONE, ...rowdyScene(s), ...(s.smear && s.tick < s.smear.until ? { press: { weekly: s.smear.weekly } } : {}), ...(s.trolls && s.tick < s.trolls.until ? { reviews: { good: s.trolls.good } } : {}), ...((s.shady?.smuggle ?? 0) >= 2 ? { blackTruck: true } : {}), ...(s.shady?.auditUntil && s.tick < s.shady.auditUntil ? { raid: true } : {}), ...(s.ties?.guild ? { guild: true } : {}), ...(s.ties?.gang !== undefined ? { gang: true } : {}), ...(s.ties?.official ? { official: true } : {}) } } : {}),
+    ...civicScene(s),
     weather: weatherNow(s),
     // 「客流預測」科技才看得到明日預報；事件強制的天氣預報不到
     tomorrow: techFx(s.tech.done).forecast ? dayWeather(t.day + 1, zoneOfSite(s.site)) : null,

@@ -28,6 +28,8 @@ export interface StageShop {
   chain?: boolean;
   /** 藝人新作：gold＝首發店、small＝上架店 */
   poster?: "gold" | "small";
+  /** 有政府特許商品在賣：店面掛「特許」牌與櫃台 */
+  license?: boolean;
   /** 首發當天的簽售隊伍 */
   queue?: "normal" | "big" | "ticket";
   level: number;
@@ -163,6 +165,8 @@ export interface StageModel {
   cleaningLevel: 0 | 1 | 2;
   /** 保全與鬧場（暗潮湧動）；沒有＝不畫 */
   security?: StageSecurity;
+  /** 政府相關的場景物件（命名權看板、委託公告欄、整備工程圍籬、競馬開催旗） */
+  civic?: { naming: boolean; desk: boolean; works: boolean; race: boolean };
   /** 此刻的天氣（含事件強制的天氣） */
   weather: Weather;
   /** 明日預報；沒有「客流預測」科技時為 null */
