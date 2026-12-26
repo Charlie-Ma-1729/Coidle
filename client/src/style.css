@@ -723,3 +723,4 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .vg-sign small { font-size: 11px; }
 .vg-sign-add { border-style: dashed; border-top-style: dashed; justify-content: center; }
 .tg:has(.kv-full) .tg-next { display: none; }
+.vg-issues.vg-others { order: 0; }

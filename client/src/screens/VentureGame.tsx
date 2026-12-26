@@ -166,7 +166,7 @@ function SharedGame(props: GameProps) {
           </header>
           <div class="tg-panel-body">
             {"issue" in pop ? (
-              <VentureIssueCard kind={spec.kind} v={v} vkey={vkey} id={pop.issue} />
+              <VentureIssueCard kind={spec.kind} v={v} vkey={vkey} id={pop.issue} onNext={(id) => setPop({ issue: id })} />
             ) : pop.tab === "help" ? (
               <VentureHelp kind={spec.kind} v={v} />
             ) : (

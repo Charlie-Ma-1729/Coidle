@@ -59,10 +59,14 @@ export function CutawayView({ s, kind, v, onOpen, issues = [], onIssue }: { s: P
           </span>
         </button>
       ))}
-      {issues.map((q) => {
-        const room = plan.rooms.find((x) => x.def.theme === q.room) ?? plan.rooms[0]!;
+      {issues.map((q, i) => {
+        const roomOf = (x: VentureIssue) => plan.rooms.find((r) => r.def.theme === x.room) ?? plan.rooms[0]!;
+        const room = roomOf(q);
+        // 同一間房有好幾件時左右排開
+        const same = issues.filter((x) => roomOf(x) === room).length;
+        const at = issues.slice(0, i).filter((x) => roomOf(x) === room).length;
         return (
-          <button key={q.id} type="button" class="vg-bang" style={`left:${view.x + (room.x + room.w / 2) * view.scale}px;top:${view.y + (room.y + room.h / 2) * view.scale}px`} aria-label={q.title} onClick={() => onIssue?.(q.id)}>
+          <button key={q.id} type="button" class="vg-bang" style={`left:${view.x + (room.x + room.w / 2) * view.scale + (at - (same - 1) / 2) * 34}px;top:${view.y + (room.y + room.h / 2) * view.scale}px`} aria-label={q.title} onClick={() => onIssue?.(q.id)}>
             !
           </button>
         );

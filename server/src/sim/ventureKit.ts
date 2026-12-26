@@ -21,7 +21,7 @@ import {
   type MallState,
   type TimeInfo,
   type VentureSpec,
-  ISSUE_CHOICES,
+  choicesOf,
   issueById,
   issueCost,
   rollIssue,
@@ -161,7 +161,7 @@ function resolveIssue(s: MallState, key: string, args: Record<string, unknown>):
   const def = x && issueById(baseKind(key), x.id);
   if (!x || !def) return "這件事已經過去了";
   const i = Number(args.option);
-  const choice = ISSUE_CHOICES[i];
+  const choice = choicesOf(def)[i];
   if (!choice) return "沒有這個辦法";
   const cost = issueCost(v, def, i);
   if (walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;

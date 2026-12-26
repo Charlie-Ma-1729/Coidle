@@ -13,6 +13,6 @@ describe("現場狀況指令", () => {
     expect(act("queue")).toBeNull();
     expect(v.issues).toEqual([]);
     expect(v.cash).toBeLessThan(10_000_000);
-    expect(v.handled).toEqual({ day: 9, rate: 0 });
+    expect(v.handled).toEqual({ day: 9, rate: -0.03 });
   });
 });
