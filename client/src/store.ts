@@ -133,6 +133,12 @@ function homeGroup(saved: number): HoldingView | null {
 /** 在集團頁上直接開的視窗（不必跳去商場畫面） */
 export type GroupWindow = { kind: "social" | "world" | "todo" | "settings" } | { kind: "event" | "inspection"; uid: string };
 export const groupWindow = signal<GroupWindow | null>(null);
+/** 打開町聲並直接看某個 hashtag（事業畫面用） */
+export const socialTag = signal<string | null>(null);
+export function openSocialTag(tag: string): void {
+  socialTag.value = tag;
+  groupWindow.value = { kind: "social" };
+}
 
 export async function bootstrap(): Promise<void> {
   // 手機從背景回來（或冷啟動）時網路常常還沒恢復：網路錯誤（不是伺服器回的 HTTP 錯誤）先重試幾次，才當作未登入

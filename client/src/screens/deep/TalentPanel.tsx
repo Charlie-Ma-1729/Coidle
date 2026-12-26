@@ -5,7 +5,7 @@ import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { MediaCard } from "../../components/MediaCard";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
 import { money } from "../../format";
-import { run } from "../../store";
+import { openSocialTag, run } from "../../store";
 import { askOf, balanceOf, groupById, talentById, traitLabels } from "../../../../shared/src/game/talent/pool";
 import type { DeepSceneProps } from "./index";
 import { TalentGame, type Sel } from "./talent/TalentGame";
@@ -146,6 +146,11 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
         </>
       )}
 
+      {tl && (
+        <Btn small kind="ghost" onClick={() => openSocialTag(tl.name.replace(/\s+/g, ""))}>
+          💬 町聲上的 #{tl.name.replace(/\s+/g, "")}
+        </Btn>
+      )}
       {tl && (
         <small class="dim">
           {traitLabels(tl).join("・")}・{tl.birthplace}。{tl.persona}

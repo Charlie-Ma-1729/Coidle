@@ -51,6 +51,7 @@ import { ALLY_HELLO, ANSWER, COMMENT, FOLLOWUP, RIVAL_JAB, VIRTUAL_SORRY, WRAP }
 import { ServiceError } from "../services/errors";
 import { MAIN_HOURS, NEWS_HOURS, cityNews, pastEvents } from "./cityNews";
 import { collectNews, type NewsItem, type NewsState } from "./newsDesk";
+import { artistNews, artistPost, artistTag, type ArtistNews, type ArtistTalk, type Seen } from "./artistTalk";
 
 // 町聲：虛擬社群。貼文由遊戲事實產生（範本或 AI），玩家用商場官方帳號發文與回覆。
 // 數值效果由引擎依類型決定（信件 social_effect），文字內容不影響數值。
@@ -75,6 +76,8 @@ export interface CommunityHost {
   openNow(mallId: number): boolean;
   /** 玩家集團的各項事業 */
   ventures(): VentureTalk[];
+  /** 各藝人事務所旗下的藝人 */
+  artists?(): ArtistTalk[];
   /** 集團與事業的官方帳號 */
   brands?(): BrandAccount[];
   /** 這個人掌權的集團控股公司名稱 */
@@ -340,6 +343,10 @@ const SIDE_PER_POST = 3;
 /** 請 AI 改寫時給每個帳號不同的口氣，免得一整批同一個腔調 */
 const SOCK_VOICE = ["話很少，一句講完", "碎念型，帶一點生活細節", "用問句徵求別人意見", "有點客套、講得保留", "口語、像在跟朋友傳訊息", "先講別的事，順口提到"];
 
+
+const ARTIST_LOOK_MS = 4 * 60_000;
+const ARTIST_STALE_MS = 3 * 60 * 60_000;
+const ARTIST_QUEUE = 12;
 
 export class CommunityService {
   readonly db: SocialRepo;
@@ -1240,6 +1247,26 @@ export class CommunityService {
     this.repo.setMeta("social_news_queue", JSON.stringify(queue));
   }
 
+  /** 藝人的近況：簽約、開工、收工、累倒、退社時自己發文，粉絲在底下回。一次最多一則，排隊慢慢出 */
+  private artistDesk(): void {
+    const now = this.now();
+    if (now - Number(this.repo.getMeta("social_artist_look") ?? 0) < ARTIST_LOOK_MS) return;
+    this.repo.setMeta("social_artist_look", String(now));
+    const artists = this.host.artists?.() ?? [];
+    const state = JSON.parse(this.repo.getMeta("social_artist_state") ?? "null") as Record<string, Seen> | null;
+    const { items, next } = artistNews(state, artists);
+    this.repo.setMeta("social_artist_state", JSON.stringify(next));
+    const queue = [...(JSON.parse(this.repo.getMeta("social_artist_queue") ?? "[]") as (ArtistNews & { at: number })[]), ...items.map((x) => ({ ...x, at: now }))].filter((x) => now - x.at < ARTIST_STALE_MS).slice(-ARTIST_QUEUE);
+    const n = queue.shift();
+    this.repo.setMeta("social_artist_queue", JSON.stringify(queue));
+    if (!n) return;
+    const p = artistPost(n, this.rnd);
+    const at = now + this.lead;
+    const id = this.db.add({ ts: now, visible_at: at, author_key: `a:${n.key}`, author_name: n.who.name, handle: `talent_${n.key.split(":").pop()}`, author_kind: "resident", kind: "talk", about_key: n.who.agency, text: p.text, reviewed: 1, base_likes: p.likes, base_reposts: p.reposts });
+    p.replies.forEach((r, i) => this.db.add({ ts: now, visible_at: at + (i + 1) * 90_000, author_key: `t:${r.handle}`, author_name: r.name, handle: r.handle, author_kind: "resident", kind: "reply", reply_to: id, about_key: n.who.agency, text: r.text, reviewed: 1, base_likes: Math.floor(this.rnd() * 10), base_reposts: 0 }));
+    if (n.moment !== "left") this.draft(id, { 誰: `${n.who.area}藝人 ${n.who.name}：${n.who.persona}`, 情況: `用本人口吻寫一則簡短的近況，意思照「範例」，保留最後的 #${artistTag(n.who.name)}，不加新的事件、人名或數字` });
+  }
+
   // ───────── 審核 ─────────
   /** 公開一則玩家貼文，並套用它的效果 */
   /** 集團／事業帳號的主貼文：集團品牌加分；宣傳另外帶動事業營收或旗下商場客流 */
@@ -2117,6 +2144,7 @@ export class CommunityService {
   tick(): void {
     this.liveComplaints();
     this.newsDesk();
+    this.artistDesk();
     this.cityDesk();
     this.settlePersonal();
     const now = this.now();

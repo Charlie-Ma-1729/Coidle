@@ -917,3 +917,21 @@ describe("町聲：自介與 AI 記憶", () => {
     expect(JSON.stringify(news)).toContain("阿町表示");
   });
 });
+
+describe("町聲上的藝人", () => {
+  it("藝人開工後自己發文，粉絲在底下回", async () => {
+    const t = await setup();
+    const c = t.a.service.community;
+    const host = (c as unknown as { host: Record<string, unknown> }).host;
+    let job: string | null = null;
+    host.artists = () => [{ key: "1:talent:x", agency: `v:${t.mallId}:talent`, agencyName: "町角事務所", name: "早瀬恭介", persona: "抒情歌手", area: "歌手", job, done: 0, tired: false, morale: 70, pop: 30, mallKey: `m:${t.mallId}`, tag: `biz:m${t.mallId}` }];
+    c.tick();
+    job = "現場演唱";
+    t.clock.t += 10 * 60_000;
+    c.tick();
+    t.clock.t += 30 * 60_000;
+    const post = c.feed(t.v, "hot", "早瀬恭介").find((p) => p.author.name === "早瀬恭介")!;
+    expect(post.text).toContain("#早瀬恭介");
+    expect(c.thread(t.v, post.id).replies.length).toBeGreaterThan(0);
+  });
+});

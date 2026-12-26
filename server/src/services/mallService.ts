@@ -68,6 +68,9 @@ import { MALL_RENAME, mallRenameCost, timeInfo,
   EQUITY_MIN_MALL_REVENUE,
   equityBlocker,
   dayOfTick,
+  artistsOf,
+  JOB_BY_ID,
+  SPECIALTY_NAME,
   CONTROLLER_TITLE,
   DIVIDEND_COOLDOWN_MS,
   DORMANT_DAYS,
@@ -216,6 +219,8 @@ import { AllianceService } from "../world/alliances";
 import { TradeService } from "../world/trade";
 import { isOpen } from "../sim/step";
 import { CommunityService, type BrandAccount, type VentureTalk } from "../world/community";
+import type { ArtistTalk } from "../world/artistTalk";
+import { talentById } from "../../../shared/src/game/talent/pool";
 import { insiderReport } from "../world/insider";
 import { CompeteService } from "../world/compete";
 import { NpcActor } from "../world/npcActor";
@@ -613,6 +618,7 @@ export class MallService {
       entries: () => this.world.view().entries,
       resolve: (key) => this.world.resolve(key),
       ventures: () => this.ventureTalk(),
+      artists: () => this.artistTalk(),
       brands: () => this.brandAccounts(),
       groupOf: (userId) => this.holding.db.groups().find((g) => this.holding.controllerOf(g.id) === userId)?.name,
       canOperate: (userId, id) => !!this.repo.member(id, userId) && (this.repo.sharesOf(id, userId) >= 1 || this.groupAccess(id, userId) !== null),
@@ -3277,6 +3283,24 @@ export class MallService {
         const kind = key.split("#")[0]!;
         const label = ALL_VENTURE_BY_KIND[kind]?.name ?? "事業";
         out.push({ kind, name: v.name ?? `${s.group.name}的${label}`, tag: gid === null ? `biz:m${id}` : `biz:g${gid}`, mallKey: `m:${home}`, trouble: !!v.event });
+      }
+    }
+    return out;
+  }
+
+  /** 町聲用：各藝人事務所旗下藝人的現況 */
+  private artistTalk(): ArtistTalk[] {
+    const out: ArtistTalk[] = [];
+    for (const b of this.brandAccounts()) {
+      if (b.kind !== "venture" || b.venture!.split("#")[0] !== "talent") continue;
+      const s = this.peek(b.stateId);
+      const v = (s?.ventures as Record<string, GState> | undefined)?.[b.venture!];
+      if (!s || !v) continue;
+      const day = dayOfTick(s.tick);
+      for (const a of artistsOf(v)) {
+        const t = talentById(a.id);
+        if (!t) continue;
+        out.push({ key: `${b.stateId}:${b.venture}:${a.id}`, agency: b.key, agencyName: b.name, name: t.name, persona: t.persona, area: SPECIALTY_NAME[a.area], job: a.job ? (JOB_BY_ID[a.job.id]?.name ?? null) : null, done: a.done ?? 0, tired: (a.hurt ?? 0) > day || a.stamina < 25, morale: a.morale, pop: a.pop, mallKey: `m:${b.home}`, tag: this.bizTag(b.home) });
       }
     }
     return out;

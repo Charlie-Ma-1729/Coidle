@@ -6,7 +6,7 @@ import { api, type SocialAccount, type SocialProfile } from "../api";
 import { actingAs, actingKey, Banner, FaceEditor, faceImage, loadFaces } from "./socialFaces";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { money } from "../format";
-import { mallId, state, toast } from "../store";
+import { mallId, state, toast, socialTag } from "../store";
 import { ask } from "../components/ConfirmHost";
 
 // 町聲：虛擬社群。時間軸、話題、通知、官方帳號；點貼文看回覆串，點名字看個人頁。
@@ -384,7 +384,10 @@ function ToTop({ scroller }: { scroller: () => HTMLElement | null | undefined })
 
 /** 清單頁共用：點進回覆串或個人頁時，整頁換成它，上方可返回 */
 function Stack({ children }: { children: (act: (reload: () => void) => Actions) => ComponentChildren }) {
-  const [open, setOpenState] = useState<Open>(null);
+  const [open, setOpenState] = useState<Open>(socialTag.value ? { tag: socialTag.value } : null);
+  useEffect(() => {
+    socialTag.value = null;
+  }, []);
   const top = useRef<HTMLDivElement>(null);
   const back = useRef(0);
   const scroller = () => top.current?.closest<HTMLElement>(".st-win-body");
