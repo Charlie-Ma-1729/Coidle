@@ -483,7 +483,8 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 
 /* 事業主畫面（場景＝主畫面） */
 .tg { position: relative; display: flex; flex-direction: column; height: 82vh; min-height: 460px; background: #1a1a3d; overflow: hidden; }
-.tg-full { position: fixed; inset: 0; z-index: 50; height: auto; }
+.tg-full { position: fixed; inset: 0; z-index: 44; height: auto; min-height: 0; }
+.tg-full .tg-bottom { padding-bottom: 0; }
 .tg-top { display: flex; align-items: center; gap: 10px; padding: max(8px, env(safe-area-inset-top)) 12px 8px; background: var(--panel-solid); border-bottom: 1px solid var(--line); }
 .tg-name, .tg-money { display: flex; flex-direction: column; line-height: 1.25; }
 .tg-name { flex: 1; min-width: 0; }

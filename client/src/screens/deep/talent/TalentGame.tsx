@@ -45,6 +45,19 @@ export function TalentGame(props: { s: PublicMallState; v: GState; vkey: string;
     return () => document.body.classList.remove("no-scroll");
   }, []);
 
+  // 下面那列（社群／世界／待辦）高度會因徽章、手機底部安全區而不同：量出來讓開
+  const [below, setBelow] = useState(0);
+  useEffect(() => {
+    const bar = props.onBack ? document.querySelector<HTMLElement>(".gdock") : null;
+    if (!bar) return;
+    const measure = () => setBelow(bar.offsetHeight);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
+
   useEffect(() => {
     let dead = false;
     let ro: ResizeObserver | null = null;
@@ -83,7 +96,7 @@ export function TalentGame(props: { s: PublicMallState; v: GState; vkey: string;
   const badge = (tab: Tab) => (tab === "jobs" ? (t.offers ?? []).length : tab === "people" ? actors.filter((a) => a.mark === "poach" || a.mark === "contract").length : tab === "books" && v.event ? 1 : 0);
 
   return (
-    <div class={`tg${props.onBack ? " tg-full" : ""}`}>
+    <div class={`tg${props.onBack ? " tg-full" : ""}`} style={below ? `bottom:${below}px` : undefined}>
       <header class="tg-top">
         {props.onBack && (
           <button type="button" class="btn btn-sm btn-ghost" onClick={props.onBack} aria-label="回集團首頁">
