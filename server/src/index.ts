@@ -1,4 +1,6 @@
 import { buildApp } from "./app";
+import { loadConfig } from "./config";
+import { registerTestRoutes, testClock, testModeEnabled } from "./dev/testServer";
 
 // 開發時讀取 .env（正式環境由 systemd 的 EnvironmentFile 提供）
 try {
@@ -9,7 +11,10 @@ try {
 
 // 開發用：DEV_CLOCK_OFFSET_HOURS 讓伺服器的時鐘往前撥（快轉測試離線／日報）。正式環境請勿設定。
 const clockOffsetMs = Number(process.env.DEV_CLOCK_OFFSET_HOURS ?? 0) * 3_600_000;
-const { app, service, repo, config, content, metrics, tracker, health } = buildApp({ now: () => Date.now() + clockOffsetMs });
+// 本機測試服（TEST_SERVER=1）：時鐘可以在執行中往前撥
+const test = testModeEnabled() ? testClock(loadConfig().dbPath) : null;
+const { app, service, repo, config, content, metrics, tracker, health } = buildApp({ now: () => (test ? test.now() : Date.now()) + clockOffsetMs });
+if (test) registerTestRoutes(app, { repo, service, clock: test });
 
 // 虛擬玩家：啟動後在背景回填起始 10 位（8 位舊 NPC 就地轉換）；總開關與人數上限在管理室
 service.virtual.autoStart = true;
