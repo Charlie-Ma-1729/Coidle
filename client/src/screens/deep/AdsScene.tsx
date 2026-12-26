@@ -178,14 +178,16 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
   const ti = timeInfo(s.tick);
   return (
     <div class="ads-scene" style="max-width:calc(100vw - 24px);min-width:0">
-      <Card title={`📺 媒體網 M${a.stage}・${stage?.name ?? ""}`} right={<Chip tone="cyan">口碑 {a.rep.toFixed(1)}（{repName(a.rep)}）</Chip>}>
+      {tab === "map" && (
+        <Card title={`📺 媒體網 M${a.stage}・${stage?.name ?? ""}`} right={<Chip tone="cyan">口碑 {a.rep.toFixed(1)}（{repName(a.rep)}）</Chip>}>
         <p class="dim">
           媒體分 {Math.round(a.score).toLocaleString("en-US")}
           {next ? `（下一階 M${next.n} 要 ${next.score.toLocaleString("en-US")} 分、商場 Lv.${next.level}）` : "（已是目前最高階）"}。嫌吵點數 {totalNoise(a, v.assets).toFixed(1)}，曝光飽和度 {Math.round((a.sat ?? 1) * 100)}%。
         </p>
       </Card>
+      )}
 
-      {ev && a.event && (
+      {tab === "map" && ev && a.event && (
         <Card title={`${ev.icon} ${ev.title}`} right={<Chip tone="amber">{Math.max(0, a.event.deadline - day)} 天內處理</Chip>}>
           <p class="dim">
             {ev.text}

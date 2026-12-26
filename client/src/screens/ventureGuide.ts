@@ -28,29 +28,29 @@ export function stepsOf(kind: string, v: GState): Step[] {
       ];
     case "staffing": {
       const s = v as unknown as { workers?: number; classes?: number };
-      return [step("招募第一批派遣人員", "ops", (s.workers ?? 0) > 0), step("開第一個補習班級", "ops", (s.classes ?? 0) > 0)];
+      return [step("招募第一批派遣人員", "disp", (s.workers ?? 0) > 0), step("開第一個補習班級", "class", (s.classes ?? 0) > 0)];
     }
     case "finance":
-      return [step("開第一間分行", "sum", (v.assets.branch ?? 0) > 0), step("設發卡中心", "sum", (v.assets.center ?? 0) > 0)];
+      return [step("開第一間分行", "branch", (v.assets.branch ?? 0) > 0), step("設發卡中心", "card", (v.assets.center ?? 0) > 0)];
     case "food":
       return [
-        step("蓋第一座中央廚房", "sum", plantsOf(v) > 0),
-        step("拿到超市櫃位", "sum", shelvesOf(v) > 0),
+        step("蓋第一座中央廚房", "plant", plantsOf(v) > 0),
+        step("拿到超市櫃位", "shelf", shelvesOf(v) > 0),
         step("研發第一個自有品牌", "brand", (deep<{ brands?: unknown[] }>(v, "food")?.brands?.length ?? 0) > 0),
         step("開第一間外食分店", "sales", outletsOf(v).length > 0),
       ];
     case "pharma":
       return [
-        step("開第一家藥妝店", "build", storesOf(v) > 0),
-        step("取得診所許可、開診所", "build", clinicsOf(v) > 0),
+        step("開第一家藥妝店", "store", storesOf(v) > 0),
+        step("取得診所許可、開診所", "clinic", clinicsOf(v) > 0),
         step("投入第一個製藥研發", "rnd", (deep<{ rnd?: { projects?: unknown[] } }>(v, "pharma")?.rnd?.projects?.length ?? 0) > 0),
       ];
     case "tech":
       return [
-        step("蓋第一座物流中心", "build", fcOf(v) > 0),
-        step("裝取貨置物櫃", "build", lockersOf(v) > 0),
-        step("建支付據點", "build", hubsOf(v) > 0),
-        step("蓋基地台", "build", towersOf(v) > 0),
+        step("蓋第一座物流中心", "fc", fcOf(v) > 0),
+        step("裝取貨置物櫃", "locker", lockersOf(v) > 0),
+        step("建支付據點", "pay", hubsOf(v) > 0),
+        step("蓋基地台", "data", towersOf(v) > 0),
       ];
     case "keiba":
       return [step("選定賽馬場用地", "map", !!keibaSiteOf(v)), step("蓋好跑道與場地", "map", asset(v, "course") > 0), step("蓋第一區看台", "stand", asset(v, "stand") > 0), step("蓋廄舍收寄養馬", "stable", asset(v, "stable") > 0)];

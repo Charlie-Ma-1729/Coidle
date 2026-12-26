@@ -42,6 +42,37 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
       ))}
     </div>
   );
+  const facility = (only: (typeof ASSET_IDS)[number][]) => (
+      <Card title="🏭 設施">
+        <div class="stack">
+          {ASSET_IDS.filter((x) => only.includes(x)).map((id) => {
+            const a = spec.assets.find((x) => x.id === id)!;
+            const max = a.max(s.level);
+            const n = counts[id];
+            return (
+              <div key={id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
+                <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <span class="small">
+                    <b>
+                      {a.icon} {a.name}　{n}／{max} {a.unit}
+                    </b>
+                    　<span class="dim">{a.hint}</span>
+                  </span>
+                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                    <Btn small kind="primary" disabled={n >= max} onClick={() => act("build", { asset: id, n: 1 }, `已新增${a.name}`)}>
+                      {n >= max ? `最多 ${max} ${a.unit}` : `新增 ${money(a.cost)}`}
+                    </Btn>
+                    <Btn small kind="ghost" disabled={n <= 0} onClick={() => act("sell", { asset: id }, `已收掉一${a.unit}${a.name}`)}>
+                      收掉（退 {Math.round(a.refund * 100)}%）
+                    </Btn>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+  );
   return (
     <>
       <VTab id="map">
@@ -55,7 +86,7 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="ops">
+      <VTab id="sum">
       <Card title="📊 營運報表" right={<Chip tone="dim">{`今天旺季係數 ×${season.toFixed(2)}`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -104,37 +135,11 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="build">
-      <Card title="🏭 設施" right={<Chip tone="dim">{`${fc} 中心・${lockers} 櫃・${hubs} 支付・${towers} 基地台・${wifi} 網路・${buys} 採購`}</Chip>}>
-        <div class="stack">
-          {ASSET_IDS.map((id) => {
-            const a = spec.assets.find((x) => x.id === id)!;
-            const max = a.max(s.level);
-            const n = counts[id];
-            return (
-              <div key={id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
-                <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                  <span class="small">
-                    <b>
-                      {a.icon} {a.name}　{n}／{max} {a.unit}
-                    </b>
-                    　<span class="dim">{a.hint}</span>
-                  </span>
-                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                    <Btn small kind="primary" disabled={n >= max} onClick={() => act("build", { asset: id, n: 1 }, `已新增${a.name}`)}>
-                      {n >= max ? `最多 ${max} ${a.unit}` : `新增 ${money(a.cost)}`}
-                    </Btn>
-                    <Btn small kind="ghost" disabled={n <= 0} onClick={() => act("sell", { asset: id }, `已收掉一${a.unit}${a.name}`)}>
-                      收掉（退 {Math.round(a.refund * 100)}%）
-                    </Btn>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </Card>
-      </VTab>
+      <VTab id="fc">{facility(["fc"])}</VTab>
+      <VTab id="locker">{facility(["locker"])}</VTab>
+      <VTab id="pay">{facility(["hub"])}</VTab>
+      <VTab id="data">{facility(["tower", "wifi"])}</VTab>
+      <VTab id="boss">{facility(["buy"])}</VTab>
       <VTab id="ops">
       <Card title="🎛️ 方案" right={<Chip tone="dim">每天都能調</Chip>}>
         <div class="stack">
@@ -197,7 +202,7 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="build">
+      <VTab id="boss">
       <Card title="🧩 採購折扣（半導體・機器人）" right={<Chip tone="dim">{`${buys} 座採購中心`}</Chip>}>
         <div class="stack">
           {(() => {
@@ -216,7 +221,7 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="data">
+      <VTab id="sum">
       <Card title="🏬 與商場的連動" right={<Chip tone="dim">{`商場 ${link} 間店・取貨櫃站 ${lockers} 座`}</Chip>}>
         <div class="stack">
           <p class="small dim">
@@ -229,7 +234,7 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="data">
+      <VTab id="locker">
       <BrandEntryCard venture={vkey} />
       </VTab>
     </>

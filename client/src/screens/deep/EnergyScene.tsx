@@ -171,12 +171,12 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   );
   return (
     <>
-      <EnergyEventCard st={st} day={day} act={act} />
+      {tab === "map" && <EnergyEventCard st={st} day={day} act={act} />}
       <VTab id="map">
         <EnergyGridMap st={st} day={day} minute={nowHour * 60} act={act} />
         {mapView}
       </VTab>
-      {tab === "sum" ? null : tab === "ops" ? (
+      {!["map", "ops", "report"].includes(tab) ? null : tab === "ops" ? (
         <EnergyOps st={st} day={day} cash={cash} act={act} />
       ) : tab === "map" ? (
         <Card title="⚡ 電廠" right={<Chip tone="cyan">{RANK_NAMES[st.rank] ?? "—"}（rank {st.rank}）</Chip>}>

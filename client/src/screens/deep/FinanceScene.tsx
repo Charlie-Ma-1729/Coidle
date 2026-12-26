@@ -60,7 +60,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="ops">
+      <VTab id="sum">
       <Card title="📊 營運報表" right={<Chip tone="dim">{`季節 ×${finSeason(today).toFixed(2)}`}</Chip>}>
         <div class="kv-grid">
           <div>
@@ -237,7 +237,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="lend">
+      <VTab id="broker">
       <Card title="📈 證券營業所" right={<Chip tone={input.brokers === 0 ? "dim" : input.heat <= 0 ? "dim" : input.heat >= 1.3 ? "green" : "amber"}>{input.brokers === 0 ? "還沒設營業所" : input.heat <= 0 ? "休市" : `行情熱度 ${input.heat.toFixed(2)}×`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -261,7 +261,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="ops">
+      <VTab id="reserve">
       <Card title="🔒 鎖定準備金" right={<Chip tone="amber">{money(reserve)}</Chip>}>
         <div class="stack">
           <p class="small dim">
@@ -279,7 +279,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="ops">
+      <VTab id="sum">
       <Card title="🗺️ 接下來會長出來的業務">
         <ul class="small dim" style={{ margin: 0, paddingLeft: 18 }}>
           <li>✅ 8.1a 集團點數／信用卡（已開放，見上方集團點數卡）。</li>

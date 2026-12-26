@@ -642,8 +642,8 @@ export function VenturePage({ vkey }: { vkey: string }) {
     return (
       <div class="venture-page">
         <VentureGame s={s} spec={{ kind: "staffing" as never, icon: "🧑‍🏫" }} title={sv.name ?? "人力派遣・教育"} v={v as unknown as GState} vkey={vkey} onBack={() => (groupPage.value = "home")}>
-          <Staffing s={s} v={sv} />
-          <VTab id="sum">
+          <Staffing s={s} v={sv} game />
+          <VTab id="boss">
             <SpecialCard s={s} vkey={vkey} />
             <RenameRow vkey={vkey} name={sv.name} fallback="人力派遣・教育" cash={cash} />
             {cash !== undefined && <FundsCard s={s} to={vkey} from="treasury" />}

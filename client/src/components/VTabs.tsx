@@ -5,12 +5,12 @@ import { useContext } from "preact/hooks";
 /** 事業頁分頁：實景在第一頁，報表、設定分到其他頁，不再一長條往下捲 */
 export const VENTURE_TABS: Record<string, [string, string][]> = {
   keiba: [["map", "🏇 場內"], ["stand", "🪑 看台"], ["stable", "🐴 廄舍"], ["farm", "🌾 牧場"], ["food", "🍱 美食"], ["park", "🚌 停車"], ["sum", "📊 總覽"]],
-  staffing: [["map", "🏫 街景"], ["ops", "🧑‍🏫 規模報價"], ["sum", "📊 總覽"]],
+  staffing: [["class", "🏫 補習教室"], ["disp", "🧑‍💼 派遣人員"], ["ops", "📊 營運室"], ["boss", "👔 社長室"], ["sum", "📊 總覽"]],
   talent: [["map", "🎤 實景"], ["people", "🌟 藝人"], ["jobs", "📋 案子"], ["office", "🏢 經營"], ["sum", "📊 總覽"]],
-  food: [["map", "🍱 街景"], ["ops", "📊 營運"], ["brand", "🔬 品牌研發"], ["sales", "🍜 展店通路"], ["sum", "🏭 設施總覽"]],
-  pharma: [["map", "💊 街景"], ["market", "📦 備貨市場"], ["build", "🏪 設施"], ["rnd", "🧪 研發"], ["sum", "📊 總覽"]],
-  tech: [["map", "📱 街景"], ["ops", "📊 營運"], ["build", "🏭 設施"], ["data", "📡 通信數據"], ["sum", "📊 總覽"]],
-  finance: [["map", "🏦 街景"], ["ops", "📊 報表"], ["card", "💳 點數卡"], ["ins", "🛡️ 保險"], ["lend", "🤝 放款證券"], ["sum", "📊 總覽"]],
+  food: [["plant", "🏭 中央廚房"], ["brand", "🔬 品牌研發"], ["shelf", "🛒 超市櫃位"], ["sales", "🍜 外食分店"], ["ops", "📊 營運室"], ["boss", "👔 社長室"], ["sum", "📊 總覽"]],
+  pharma: [["store", "🏪 藥妝店"], ["clinic", "🩺 診所"], ["depot", "📦 倉庫備貨"], ["rnd", "🧪 製藥研發"], ["market", "📡 市場情報"], ["boss", "👔 社長室"], ["sum", "📊 總覽"]],
+  tech: [["fc", "🏭 物流中心"], ["locker", "🔒 取貨櫃"], ["pay", "💳 支付據點"], ["data", "📡 基地台機房"], ["ops", "📊 營運室"], ["boss", "👔 社長室"], ["sum", "📊 總覽"]],
+  finance: [["branch", "🏦 分行櫃台"], ["reserve", "🔒 金庫準備金"], ["card", "💳 發卡中心"], ["ins", "🛡️ 保險公司"], ["lend", "🤝 放款部"], ["broker", "📈 證券營業所"], ["sum", "📊 總覽"]],
   estate: [["geo", "🗾 地圖"], ["map", "🏙️ 街景"], ["lots", "📐 地塊"], ["sum", "📊 總覽"]],
   rail: [["geo", "🗺️ 路線圖"], ["map", "🚃 實景"], ["ops", "🏗️ 工程營運"], ["link", "🤝 協同"], ["sum", "📊 總覽"]],
   ads: [["map", "📺 街景"], ["sched", "🗓️ 檔期表"], ["grow", "🌱 成長目標"], ["report", "📋 案件合約"], ["sum", "📊 總覽"]],

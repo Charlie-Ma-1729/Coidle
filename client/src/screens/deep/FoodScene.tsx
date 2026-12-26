@@ -52,6 +52,36 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
     </div>
   );
   const risk = recallScore(v);
+  const facility = (only: "plant" | "shelf") => (
+      <Card title={only === "plant" ? "🏭 食品工廠" : "🛒 超市櫃位"}>
+        <div class="stack">
+          {spec.assets
+            .filter((a) => a.id === only)
+            .map((a) => {
+              const max = a.max(s.level);
+              const n = a.id === "plant" ? plants : shelves;
+              return (
+                <div key={a.id} class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
+                  <span class="small">
+                    <b>
+                      {a.icon} {a.name}　{n}／{max} {a.unit}
+                    </b>
+                    　<span class="dim">{a.hint}</span>
+                  </span>
+                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                    <Btn small kind="primary" disabled={n >= max} onClick={() => act("build", { asset: a.id, n: 1 }, `已新增${a.name}`)}>
+                      {n >= max ? `最多 ${max} ${a.unit}` : `新增 ${money(a.cost)}`}
+                    </Btn>
+                    <Btn small kind="ghost" disabled={n <= 0} onClick={() => act("sell", { asset: a.id }, `已收掉一${a.unit}${a.name}`)}>
+                      收掉（退 {Math.round(a.refund * 100)}%）
+                    </Btn>
+                  </div>
+                </div>
+              );
+            })}
+        </div>
+      </Card>
+  );
   return (
     <>
       <VTab id="map">
@@ -65,7 +95,7 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="ops">
+      <VTab id="sum">
       <Card title="📊 營運報表" right={<Chip tone="dim">{`本月食材係數 ×${(foodSeason(today) * ingIndex(today) * (d.ingSite ?? 1)).toFixed(2)}`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -110,36 +140,8 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="sum">
-      <Card title="🏭 設施" right={<Chip tone="dim">{`${plants} 工廠・${shelves} 櫃位・${outlets.length} 分店`}</Chip>}>
-        <div class="stack">
-          {spec.assets
-            .filter((a) => a.id !== "outlet" && a.id !== "lab")
-            .map((a) => {
-              const max = a.max(s.level);
-              const n = a.id === "plant" ? plants : shelves;
-              return (
-                <div key={a.id} class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
-                  <span class="small">
-                    <b>
-                      {a.icon} {a.name}　{n}／{max} {a.unit}
-                    </b>
-                    　<span class="dim">{a.hint}</span>
-                  </span>
-                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                    <Btn small kind="primary" disabled={n >= max} onClick={() => act("build", { asset: a.id, n: 1 }, `已新增${a.name}`)}>
-                      {n >= max ? `最多 ${max} ${a.unit}` : `新增 ${money(a.cost)}`}
-                    </Btn>
-                    <Btn small kind="ghost" disabled={n <= 0} onClick={() => act("sell", { asset: a.id }, `已收掉一${a.unit}${a.name}`)}>
-                      收掉（退 {Math.round(a.refund * 100)}%）
-                    </Btn>
-                  </div>
-                </div>
-              );
-            })}
-        </div>
-      </Card>
-      </VTab>
+      <VTab id="plant">{facility("plant")}</VTab>
+      <VTab id="shelf">{facility("shelf")}</VTab>
       <VTab id="brand">
       <Card title="🔬 研發室與自有品牌" right={<Chip tone="dim">{`品牌 ${inUse}／${cap}`}</Chip>}>
         <div class="stack">
@@ -258,7 +260,7 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="sales">
+      <VTab id="shelf">
       <Card title="🚚 外部通路合約" right={<Chip tone="dim">{`${(d.contracts ?? []).filter((x) => x.end > today).length}／${FOOD.maxContracts} 份`}</Chip>}>
         <div class="stack">
           {Object.entries(FOOD.channels).map(([id, ch]) => {
@@ -310,7 +312,7 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="ops">
+      <VTab id="sum">
       <Card title="🏬 與商場和其他事業的連動" right={<Chip tone="dim">{`商場食品店 ${link} 間`}</Chip>}>
         <div class="stack">
           <p class="small dim">
@@ -321,7 +323,7 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="sales">
+      <VTab id="shelf">
       <BrandEntryCard venture={vkey} />
       </VTab>
     </>

@@ -144,7 +144,7 @@ function Founded({ s }: { s: PublicMallState }) {
 
 const MONTH_HINT: Record<number, string> = { 4: "四月：新年度與新學期，兩條線都最旺", 12: "年末：派遣補人旺季", 8: "盛夏：派遣較淡，夏季講習不錯", 9: "九月：新學期", 1: "一月：受験期，課程不錯" };
 
-export function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
+export function Staffing({ s, v, game }: { s: PublicMallState; v: StaffingState; game?: boolean }) {
   // 現有＋招募／開班中
   const haveW = v.workers + orderedOf(v, "w:workers");
   const haveC = v.classes + orderedOf(v, "w:classes");
@@ -162,6 +162,72 @@ export function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
   const seasonNow = `${dispatchSeason(day).toFixed(2)}×（派遣）／${trainingSeason(day).toFixed(2)}×（課程）`;
   const ev = v.event ? STAFFING_EVENT_BY_ID[v.event.id] : undefined;
   const focus = (f: StaffingLine | "none") => run({ type: "staffingOps", focus: f }, "專攻已更新");
+  const scaleCard = (part?: "disp" | "class") => (
+      <Card title={part === "class" ? "班級" : "人手"}>
+        <div class="stack">
+          <div class="row">
+            {part !== "class" && (
+            <Field label={`派遣人員（最多 ${mw}）`}>
+              <input type="number" min={0} max={mw} step={1} value={workers} onInput={(e) => setWorkers(Math.max(0, Math.min(mw, Math.round(Number((e.target as HTMLInputElement).value) || 0))))} />
+            </Field>
+            )}
+            {part !== "disp" && (
+            <Field label={`班級（最多 ${mc}）`}>
+              <input type="number" min={0} max={mc} step={1} value={classes} onInput={(e) => setClasses(Math.max(0, Math.min(mc, Math.round(Number((e.target as HTMLInputElement).value) || 0))))} />
+            </Field>
+            )}
+          </div>
+          <p class="small dim">
+            招募一人 {money(STAFF_HIRE_COST)}、資遣一人要付 {STAFF_RELEASE_DAYS} 天薪水、開一班 {money(CLASS_OPEN_COST)}（關班免費，但再開要重付）。
+            {changed ? `這次要花 ${money(total)}。` : ""}
+          </p>
+          <Btn kind="primary" disabled={!changed || s.funds < total} onClick={() => run({ type: "staffingOps", workers, classes }, "已調整")}>
+            套用（{money(total)}）
+          </Btn>
+        </div>
+      </Card>
+  );
+  const priceCard = (part?: "disp" | "class") => (
+      <Card title={part === "class" ? "學費" : part === "disp" ? "派遣報價" : "專攻"}>
+        <div class="stack">
+          {part && (
+          <div class="row">
+            {part !== "class" && (
+            <Field label="派遣報價倍率" hint="約 ×1.2 以內客人還接受，再高會流失">
+              <input type="number" min={0.7} max={1.5} step={0.05} value={v.priceMult ?? 1} onChange={(e) => run({ type: "staffingOps", priceMult: Number((e.target as HTMLInputElement).value) }, "報價已更新")} />
+            </Field>
+            )}
+            {part !== "disp" && (
+            <Field label="學費倍率" hint="同樣約 ×1.2 為上限">
+              <input type="number" min={0.7} max={1.5} step={0.05} value={v.tuitionMult ?? 1} onChange={(e) => run({ type: "staffingOps", tuitionMult: Number((e.target as HTMLInputElement).value) }, "學費已更新")} />
+            </Field>
+            )}
+          </div>
+          )}
+          {!part && (
+          <>
+          <div class="row">
+            <Btn small kind={!v.focus ? "primary" : "ghost"} onClick={() => focus("none")}>
+              不專攻
+            </Btn>
+            <Btn small kind={v.focus === "dispatch" ? "primary" : "ghost"} onClick={() => focus("dispatch")}>
+              專攻派遣（經驗 {Math.floor(v.xp.dispatch)}）
+            </Btn>
+            <Btn small kind={v.focus === "training" ? "primary" : "ghost"} onClick={() => focus("training")}>
+              專攻教育（經驗 {Math.floor(v.xp.training)}）
+            </Btn>
+          </div>
+          <p class="small dim">
+            專攻的那條線，經驗越多單價越高（最多 +12%，越後面越慢）；另一條只拿一半。兩條線都開卻不專攻，兩邊都分心、單價打 94 折，另付 2.5% 管理費。
+          </p>
+          <p class="small dim">
+            研修班的好處：三班以上、教育經驗滿 60，商場店員的研發手藝 +1{trainingSkillBonus(s.ventures) ? "（已生效）" : "（還沒達成）"}。
+          </p>
+          </>
+          )}
+        </div>
+      </Card>
+  );
   return (
     <>
       <VTab id="sum">
@@ -224,56 +290,24 @@ export function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
         </div>
       </Card>
       </VTab>
-      <VTab id="ops">
-      <Card title="調整規模">
-        <div class="stack">
-          <div class="row">
-            <Field label={`派遣人員（最多 ${mw}）`}>
-              <input type="number" min={0} max={mw} step={1} value={workers} onInput={(e) => setWorkers(Math.max(0, Math.min(mw, Math.round(Number((e.target as HTMLInputElement).value) || 0))))} />
-            </Field>
-            <Field label={`班級（最多 ${mc}）`}>
-              <input type="number" min={0} max={mc} step={1} value={classes} onInput={(e) => setClasses(Math.max(0, Math.min(mc, Math.round(Number((e.target as HTMLInputElement).value) || 0))))} />
-            </Field>
-          </div>
-          <p class="small dim">
-            招募一人 {money(STAFF_HIRE_COST)}、資遣一人要付 {STAFF_RELEASE_DAYS} 天薪水、開一班 {money(CLASS_OPEN_COST)}（關班免費，但再開要重付）。
-            {changed ? `這次要花 ${money(total)}。` : ""}
-          </p>
-          <Btn kind="primary" disabled={!changed || s.funds < total} onClick={() => run({ type: "staffingOps", workers, classes }, "已調整")}>
-            套用（{money(total)}）
-          </Btn>
-        </div>
-      </Card>
-      <Card title="報價與專攻">
-        <div class="stack">
-          <div class="row">
-            <Field label="派遣報價倍率" hint="約 ×1.2 以內客人還接受，再高會流失">
-              <input type="number" min={0.7} max={1.5} step={0.05} value={v.priceMult ?? 1} onChange={(e) => run({ type: "staffingOps", priceMult: Number((e.target as HTMLInputElement).value) }, "報價已更新")} />
-            </Field>
-            <Field label="學費倍率" hint="同樣約 ×1.2 為上限">
-              <input type="number" min={0.7} max={1.5} step={0.05} value={v.tuitionMult ?? 1} onChange={(e) => run({ type: "staffingOps", tuitionMult: Number((e.target as HTMLInputElement).value) }, "學費已更新")} />
-            </Field>
-          </div>
-          <div class="row">
-            <Btn small kind={!v.focus ? "primary" : "ghost"} onClick={() => focus("none")}>
-              不專攻
-            </Btn>
-            <Btn small kind={v.focus === "dispatch" ? "primary" : "ghost"} onClick={() => focus("dispatch")}>
-              專攻派遣（經驗 {Math.floor(v.xp.dispatch)}）
-            </Btn>
-            <Btn small kind={v.focus === "training" ? "primary" : "ghost"} onClick={() => focus("training")}>
-              專攻教育（經驗 {Math.floor(v.xp.training)}）
-            </Btn>
-          </div>
-          <p class="small dim">
-            專攻的那條線，經驗越多單價越高（最多 +12%，越後面越慢）；另一條只拿一半。兩條線都開卻不專攻，兩邊都分心、單價打 94 折，另付 2.5% 管理費。
-          </p>
-          <p class="small dim">
-            研修班的好處：三班以上、教育經驗滿 60，商場店員的研發手藝 +1{trainingSkillBonus(s.ventures) ? "（已生效）" : "（還沒達成）"}。
-          </p>
-        </div>
-      </Card>
-      </VTab>
+      {game ? (
+        <>
+          <VTab id="disp">
+            {scaleCard("disp")}
+            {priceCard("disp")}
+          </VTab>
+          <VTab id="class">
+            {scaleCard("class")}
+            {priceCard("class")}
+          </VTab>
+          <VTab id="ops">{priceCard()}</VTab>
+        </>
+      ) : (
+        <>
+          {scaleCard()}
+          {priceCard()}
+        </>
+      )}
       <VTab id="sum">
       <BrandEntryCard venture="staffing" />
       </VTab>

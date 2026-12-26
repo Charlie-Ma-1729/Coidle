@@ -37,6 +37,72 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
   const loy = d.loyalty ?? 0;
   const rep = Math.round(d.rep ?? 50);
   const rnd = rndOf(d);
+  const facility = (only: (typeof ASSET_IDS)[number]) => (
+      <Card title={`${spec.assets.find((x) => x.id === only)!.icon} ${spec.assets.find((x) => x.id === only)!.name}`}>
+        <div class="stack">
+          {ASSET_IDS.filter((x) => x === only).map((id) => {
+            const a = spec.assets.find((x) => x.id === id)!;
+            const max = a.max(s.level);
+            const n = counts[id];
+            const why = id === "clinic" && lic !== "ok" ? "要先通過診所開設申報" : n >= max ? `最多 ${max} ${a.unit}` : null;
+            return (
+              <div key={id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
+                <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                  <span class="small">
+                    <b>
+                      {a.icon} {a.name}　{n}／{max} {a.unit}
+                    </b>
+                    　<span class="dim">{a.hint}</span>
+                  </span>
+                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                    <Btn small kind="primary" disabled={!!why} onClick={() => act("build", { asset: id, n: 1 }, `已新增${a.name}`)}>
+                      {why ? `${why}` : `新增 ${money(a.cost)}`}
+                    </Btn>
+                    <Btn small kind="ghost" disabled={n <= 0} onClick={() => act("sell", { asset: id }, `已收掉一${a.unit}${a.name}`)}>
+                      收掉（退 {Math.round(a.refund * 100)}%）
+                    </Btn>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {only === "clinic" && (
+          <div class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
+            <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <span class="small">
+                <b>📋 診所開設申報：{lic === "ok" ? "已通過" : lic === "pending" ? `審查中（${Math.max(0, (d.lic?.due ?? today) - today)} 天後核發）` : "尚未申請"}</b>
+                　<span class="dim">醫療法：開設者須為醫師或醫療法人，這裡以掛名院長與顧問的方式處理；規費與代辦費 {money(PH.licenseFee)}，審查約 {PH.licenseDays} 天。</span>
+              </span>
+              <Btn small kind="primary" disabled={lic !== "none"} onClick={() => act("applyClinic", {}, "已送出診所開設申報")}>
+                {lic === "none" ? `申請（${money(PH.licenseFee)}）` : lic === "pending" ? "審查中" : "已通過"}
+              </Btn>
+            </div>
+          </div>
+          )}
+          {only === "clinic" && clinics > 0 && lic === "ok" && (
+            <div class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
+              <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <span class="small">
+                  <b>
+                    🧑‍⚕️ 醫師 {docs} 位（每間診所附 1 位，額外 {extraDocs} 位）　昨日看診 {Math.round(m.patients ?? 0)} 人
+                    {(m.turned ?? 0) > 0 ? `，擋掉 ${Math.round(m.turned ?? 0)} 人` : ""}
+                  </b>
+                  　<span class="dim">每位醫師一天最多 {PH.doctorCap} 人、日薪 {money(PH.doctorDay)}；病人被擋掉會傷口碑。</span>
+                </span>
+                <div class="row" style={{ gap: 6 }}>
+                  <Btn small kind="primary" disabled={extraDocs >= clinics * PH.extraDoctorMax} onClick={() => act("hireDoctor", {}, "已加聘一位醫師")}>
+                    加聘醫師
+                  </Btn>
+                  <Btn small kind="ghost" disabled={extraDocs <= 0} onClick={() => act("fireDoctor", {}, "已減少一位醫師")}>
+                    減少
+                  </Btn>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </Card>
+  );
   return (
     <>
       <VTab id="map">
@@ -92,71 +158,11 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="build">
-      <Card title="🏪 設施與診所許可" right={<Chip tone="dim">{`${stores} 店・${clinics} 診所・${depots} 倉・${labs} 研究所`}</Chip>}>
-        <div class="stack">
-          {ASSET_IDS.map((id) => {
-            const a = spec.assets.find((x) => x.id === id)!;
-            const max = a.max(s.level);
-            const n = counts[id];
-            const why = id === "clinic" && lic !== "ok" ? "要先通過診所開設申報" : n >= max ? `最多 ${max} ${a.unit}` : null;
-            return (
-              <div key={id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
-                <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                  <span class="small">
-                    <b>
-                      {a.icon} {a.name}　{n}／{max} {a.unit}
-                    </b>
-                    　<span class="dim">{a.hint}</span>
-                  </span>
-                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                    <Btn small kind="primary" disabled={!!why} onClick={() => act("build", { asset: id, n: 1 }, `已新增${a.name}`)}>
-                      {why ? `${why}` : `新增 ${money(a.cost)}`}
-                    </Btn>
-                    <Btn small kind="ghost" disabled={n <= 0} onClick={() => act("sell", { asset: id }, `已收掉一${a.unit}${a.name}`)}>
-                      收掉（退 {Math.round(a.refund * 100)}%）
-                    </Btn>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-          <div class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
-            <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <span class="small">
-                <b>📋 診所開設申報：{lic === "ok" ? "已通過" : lic === "pending" ? `審查中（${Math.max(0, (d.lic?.due ?? today) - today)} 天後核發）` : "尚未申請"}</b>
-                　<span class="dim">醫療法：開設者須為醫師或醫療法人，這裡以掛名院長與顧問的方式處理；規費與代辦費 {money(PH.licenseFee)}，審查約 {PH.licenseDays} 天。</span>
-              </span>
-              <Btn small kind="primary" disabled={lic !== "none"} onClick={() => act("applyClinic", {}, "已送出診所開設申報")}>
-                {lic === "none" ? `申請（${money(PH.licenseFee)}）` : lic === "pending" ? "審查中" : "已通過"}
-              </Btn>
-            </div>
-          </div>
-          {clinics > 0 && lic === "ok" && (
-            <div class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
-              <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                <span class="small">
-                  <b>
-                    🧑‍⚕️ 醫師 {docs} 位（每間診所附 1 位，額外 {extraDocs} 位）　昨日看診 {Math.round(m.patients ?? 0)} 人
-                    {(m.turned ?? 0) > 0 ? `，擋掉 ${Math.round(m.turned ?? 0)} 人` : ""}
-                  </b>
-                  　<span class="dim">每位醫師一天最多 {PH.doctorCap} 人、日薪 {money(PH.doctorDay)}；病人被擋掉會傷口碑。</span>
-                </span>
-                <div class="row" style={{ gap: 6 }}>
-                  <Btn small kind="primary" disabled={extraDocs >= clinics * PH.extraDoctorMax} onClick={() => act("hireDoctor", {}, "已加聘一位醫師")}>
-                    加聘醫師
-                  </Btn>
-                  <Btn small kind="ghost" disabled={extraDocs <= 0} onClick={() => act("fireDoctor", {}, "已減少一位醫師")}>
-                    減少
-                  </Btn>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </Card>
-      </VTab>
-      <VTab id="market">
+      <VTab id="store">{facility("store")}</VTab>
+      <VTab id="clinic">{facility("clinic")}</VTab>
+      <VTab id="depot">{facility("depot")}</VTab>
+      <VTab id="rnd">{facility("lab")}</VTab>
+      <VTab id="depot">
       <Card title="📦 備貨與品類" right={<Chip tone="dim">備貨天數＝目標庫存是近期日均需求的幾倍</Chip>}>
         <div class="stack">
           {stores === 0 && <p class="small dim">先開一間藥妝店，才有貨架可以備貨。</p>}
@@ -326,7 +332,7 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="build">
+      <VTab id="store">
       <BrandEntryCard venture={vkey} />
       </VTab>
     </>

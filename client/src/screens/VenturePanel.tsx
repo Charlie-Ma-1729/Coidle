@@ -1,4 +1,4 @@
-import { CASE_BY_ID } from "@coidle/shared";
+import { CASE_BY_ID, TENDER_KINDS } from "@coidle/shared";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { dayOfTick, instanceName, orderedOf, type GMetric, type GState, type MallFx, type PublicMallState, type VentureSpec } from "@coidle/shared";
@@ -78,6 +78,74 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
       )}
     </>
   );
+  // 整頁畫面裡資產在各自的店面買賣（外食、製藥、科技有自己的建置卡；金融用下面這張）
+  const split = !!(game && onBack) && ["food", "pharma", "tech", "finance"].includes(spec.kind);
+  const hasBoss = split && spec.kind !== "finance";
+  const only = (ids?: string[]) => spec.assets.filter((a) => !ids || ids.includes(a.id));
+  const adjust = (ids?: string[]) => (
+      <Card title="調整規模">
+        <div class="stack">
+          <div class="row">
+            {only(ids).map((a) => {
+              const max = a.max(s.level);
+              return (
+                <Field key={a.id} label={`${a.name}（最多 ${max}）`} hint={a.hint}>
+                  <input
+                    type="number"
+                    min={0}
+                    max={max}
+                    step={1}
+                    value={target[a.id] ?? have(a.id)}
+                    onInput={(e) => setTarget({ ...target, [a.id]: Math.max(0, Math.min(max, Math.round(Number((e.target as HTMLInputElement).value) || 0))) })}
+                  />
+                </Field>
+              );
+            })}
+          </div>
+          <p class="small dim">
+            新增一{only(ids).map((a) => `${a.unit}${a.name} ${money(a.cost)}`).join("、")}；賣出只拿回 {only(ids).map((a) => `${Math.round(a.refund * 100)}%`).join("／")}。
+            {changed ? `這次要花 ${money(cost)}${refund > 0 ? `、拿回 ${money(refund)}` : ""}。` : ""}
+          </p>
+          <Btn kind="primary" disabled={!changed || s.funds < cost} onClick={() => run({ type: "ventureOps", kind: key, assets: target }, "已調整")}>
+            套用（淨 {money(cost - refund)}）
+          </Btn>
+        </div>
+      </Card>
+  );
+  // 有政府標案的事業：整頁畫面裡標案自己一頁（功能列的「標案」）
+  const tenderPage = !!(game && onBack) && (TENDER_KINDS as string[]).includes(spec.kind);
+  const manage = (
+    <>
+      <Card title="報價與專攻">
+        <div class="stack">
+          {spec.prices.length > 0 && spec.kind !== "keiba" && (
+            <div class="row">
+              {spec.prices.map((p) => (
+                <Field key={p.id} label={p.label} hint={p.hint}>
+                  <span class="kv-num">
+                    <input type="number" inputMode="numeric" min={70} max={150} step={1} value={Math.round((v.prices[p.id] ?? 1) * 100)} onChange={(e) => run({ type: "ventureOps", kind: key, prices: { [p.id]: Math.min(150, Math.max(70, Math.round(Number((e.target as HTMLInputElement).value) || 100))) / 100 } }, "已更新")} />
+                    ％
+                  </span>
+                </Field>
+              ))}
+            </div>
+          )}
+          <div class="row">
+            <Btn small kind={!v.focus ? "primary" : "ghost"} onClick={() => run({ type: "ventureOps", kind: key, focus: "none" }, "專攻已更新")}>
+              不專攻
+            </Btn>
+            {spec.lines.map((l) => (
+              <Btn key={l.id} small kind={v.focus === l.id ? "primary" : "ghost"} onClick={() => run({ type: "ventureOps", kind: key, focus: l.id }, "專攻已更新")}>
+                專攻{l.name}（經驗 {Math.floor(v.xp[l.id] ?? 0)}）
+              </Btn>
+            ))}
+          </div>
+          <p class="small dim">專攻的那條線，經驗越多單價越高（最多 +12%，越後面越慢）；另一條只拿一半。兩條線都在做卻不專攻，兩邊都分心、單價打 94 折，另付 2.5% 管理費。</p>
+        </div>
+      </Card>
+      {!(game && onBack) && <TenderPanel s={s} v={v} vkey={key} kind={spec.kind} />}
+    </>
+  );
   const common = (
     <>
       {/* 整頁畫面的事件卡收在總覽，由「下一步」帶過去 */}
@@ -121,64 +189,23 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
           <p class="small dim">對商場的影響：{fx.length > 0 ? fx.join("、") : "目前沒有（還沒投資對應的資產）"}。</p>
         </div>
       </Card>
-      {spec.kind !== "keiba" && <Card title="調整規模">
-        <div class="stack">
-          <div class="row">
-            {spec.assets.map((a) => {
-              const max = a.max(s.level);
-              return (
-                <Field key={a.id} label={`${a.name}（最多 ${max}）`} hint={a.hint}>
-                  <input
-                    type="number"
-                    min={0}
-                    max={max}
-                    step={1}
-                    value={target[a.id] ?? have(a.id)}
-                    onInput={(e) => setTarget({ ...target, [a.id]: Math.max(0, Math.min(max, Math.round(Number((e.target as HTMLInputElement).value) || 0))) })}
-                  />
-                </Field>
-              );
-            })}
-          </div>
-          <p class="small dim">
-            新增一{spec.assets.map((a) => `${a.unit}${a.name} ${money(a.cost)}`).join("、")}；賣出只拿回 {spec.assets.map((a) => `${Math.round(a.refund * 100)}%`).join("／")}。
-            {changed ? `這次要花 ${money(cost)}${refund > 0 ? `、拿回 ${money(refund)}` : ""}。` : ""}
-          </p>
-          <Btn kind="primary" disabled={!changed || s.funds < cost} onClick={() => run({ type: "ventureOps", kind: key, assets: target }, "已調整")}>
-            套用（淨 {money(cost - refund)}）
-          </Btn>
-        </div>
-      </Card>}
-      <Card title="報價與專攻">
-        <div class="stack">
-          {spec.prices.length > 0 && spec.kind !== "keiba" && (
-            <div class="row">
-              {spec.prices.map((p) => (
-                <Field key={p.id} label={p.label} hint={p.hint}>
-                  <span class="kv-num">
-                    <input type="number" inputMode="numeric" min={70} max={150} step={1} value={Math.round((v.prices[p.id] ?? 1) * 100)} onChange={(e) => run({ type: "ventureOps", kind: key, prices: { [p.id]: Math.min(150, Math.max(70, Math.round(Number((e.target as HTMLInputElement).value) || 100))) / 100 } }, "已更新")} />
-                    ％
-                  </span>
-                </Field>
-              ))}
-            </div>
-          )}
-          <div class="row">
-            <Btn small kind={!v.focus ? "primary" : "ghost"} onClick={() => run({ type: "ventureOps", kind: key, focus: "none" }, "專攻已更新")}>
-              不專攻
-            </Btn>
-            {spec.lines.map((l) => (
-              <Btn key={l.id} small kind={v.focus === l.id ? "primary" : "ghost"} onClick={() => run({ type: "ventureOps", kind: key, focus: l.id }, "專攻已更新")}>
-                專攻{l.name}（經驗 {Math.floor(v.xp[l.id] ?? 0)}）
-              </Btn>
-            ))}
-          </div>
-          <p class="small dim">專攻的那條線，經驗越多單價越高（最多 +12%，越後面越慢）；另一條只拿一半。兩條線都在做卻不專攻，兩邊都分心、單價打 94 折，另付 2.5% 管理費。</p>
-        </div>
-      </Card>
-      <TenderPanel s={s} v={v} vkey={key} kind={spec.kind} />
+      {!split && spec.kind !== "keiba" && adjust()}
+      {!hasBoss && manage}
       {extra}
       </VTab>
+      {tenderPage && <VTab id="tender"><TenderPanel s={s} v={v} vkey={key} kind={spec.kind} /></VTab>}
+      {hasBoss && (
+        <VTab id="boss">
+          {manage}
+        </VTab>
+      )}
+      {spec.kind === "finance" && split && (
+        <>
+          <VTab id="branch">{adjust(["branch"])}</VTab>
+          <VTab id="card">{adjust(["center"])}</VTab>
+          <VTab id="broker">{adjust(["broker"])}</VTab>
+        </>
+      )}
     </>
   );
   if (game && Scene && spec.kind === "talent") return <Scene s={s} spec={spec} v={v} vkey={key} common={common} onBack={onBack} />;
