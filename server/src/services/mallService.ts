@@ -207,7 +207,10 @@ import { MALL_RENAME, mallRenameCost, timeInfo,
   INTEL_DEPTS,
   prOf,
   intelOf,
-  smearTrue, outOfStock, SMEAR_TOPICS } from "@coidle/shared";
+  smearTrue, outOfStock, SMEAR_TOPICS,
+  placeName,
+  type PrefId
+} from "@coidle/shared";
 import { newInviteCode } from "../auth/password";
 import { addLog } from "../sim/state";
 import { ensureWorldSalt } from "../sim/deep/salt";
@@ -1043,7 +1046,7 @@ export class MallService {
     for (const id of this.repo.playerStateIds()) {
       const s = this.sync(id);
       const station = s.site && stationById(s.site.station);
-      if (!station || s.raceDay === day || !prefs.has(GEO_PREF_BY_ID[station.pref].ja)) continue;
+      if (!station || s.raceDay === day || !prefs.has(GEO_PREF_BY_ID[station.pref as PrefId]?.ja ?? "")) continue;
       this.mutate(id, (m) => void (m.raceDay = day));
     }
   }
@@ -1962,7 +1965,7 @@ export class MallService {
           id: st.id,
           name: st.name,
           pref: st.pref,
-          prefName: prefName(st.pref),
+          prefName: placeName(st.pref),
           type: st.type,
           typeName: STATION_TYPE_NAME[st.type],
           tier: st.tier,
@@ -1989,7 +1992,7 @@ export class MallService {
     return {
       station: st.id,
       name: st.name,
-      prefName: prefName(st.pref),
+      prefName: placeName(st.pref),
       tierName: STATION_TIER_NAME[st.tier],
       typeName: STATION_TYPE_NAME[st.type],
       zoneName: SITE_ZONES[stationZone(st)!].name,

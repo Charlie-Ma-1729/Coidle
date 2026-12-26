@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { PERSONAS } from "../data";
 import { PREF_IDS } from "../geo/prefectures";
-import { STATIONS, STATION_BY_ID } from "./stations";
-import { SITE, SITE_MIX, STATION_CAPACITY_TOTAL, siteDistance, siteDistanceCoef, siteMix, siteMonthlyRent, siteMoveCost, siteOf, siteTraffic, stationZone } from "./site";
+import { BASE_STATIONS as STATIONS, STATIONS as ALL, STATION_BY_ID } from "./stations";
+import { EXTRA_STATIONS } from "./stationsExtra";
+import { SITE, SITE_MIX, siteDistance, siteDistanceCoef, siteMix, siteMonthlyRent, siteMoveCost, siteOf, siteTraffic, stationZone, stationCapacity } from "./site";
 import { ZONE_OF_PREF } from "./zones";
 
 const st = (id: string) => STATION_BY_ID[id]!;
@@ -14,15 +15,15 @@ describe("站表", () => {
     expect(new Set(STATIONS.map((s) => s.name)).size).toBe(160);
     const n = (t: string) => STATIONS.filter((s) => s.tier === t).length;
     expect([n("xl"), n("l"), n("m"), n("s")]).toEqual([8, 24, 64, 64]);
-    expect(STATION_CAPACITY_TOTAL).toBe(328);
+    expect(STATIONS.reduce((a, x) => a + stationCapacity(x), 0)).toBe(328);
   });
   it("除沖繩外每個都道府縣至少 1 站，且每站都有氣候區", () => {
     for (const p of PREF_IDS) {
-      if (p === "okinawa") expect(STATIONS.some((s) => s.pref === p)).toBe(false);
+      if (p === "okinawa") expect(STATIONS.some((s) => s.pref === p)).toBe(false); // 原本的 160 站沒有沖繩
       else expect(STATIONS.some((s) => s.pref === p), p).toBe(true);
     }
     for (const s of STATIONS) expect(stationZone(s), s.id).toBeTruthy();
-    expect(Object.keys(ZONE_OF_PREF).length).toBe(46);
+    expect(Object.keys(ZONE_OF_PREF).length).toBe(47);
   });
   it("站型都有客群權重", () => {
     for (const s of STATIONS) expect(SITE_MIX[s.type]).toBeTruthy();
@@ -37,7 +38,7 @@ describe("位置係數", () => {
     expect(siteMonthlyRent(1e6, undefined, 10)).toBe(0);
   });
   it("客流以容量加權平均＝1，大站高於小站", () => {
-    const mean = STATIONS.reduce((a, s) => a + siteTraffic(s) * (s.tier === "xl" ? 5 : s.tier === "l" ? 4 : s.tier === "m" ? 2 : 1), 0) / STATION_CAPACITY_TOTAL;
+    const mean = STATIONS.reduce((a, s) => a + siteTraffic(s) * (s.tier === "xl" ? 5 : s.tier === "l" ? 4 : s.tier === "m" ? 2 : 1), 0) / STATIONS.reduce((a, x) => a + stationCapacity(x), 0);
     expect(mean).toBeCloseTo(1, 6);
     expect(siteTraffic(st("tokyo"))).toBeGreaterThan(siteTraffic(st("saga")));
   });
@@ -85,7 +86,7 @@ describe("區域天氣（7.5b）", () => {
     expect(avg("ky")).toBeGreaterThan(avg("kt") + 2);
     const storms = (z: Parameters<typeof dayWeather>[1]) => days.filter((d) => dayWeather(d, z).typhoon !== undefined).length;
     expect(storms("ky")).toBeGreaterThan(storms("hk"));
-    expect(new Set(SITE_ZONE_IDS.map((z) => days.map((d) => dayWeather(d, z).temp).join())).size).toBe(8);
+    expect(new Set(SITE_ZONE_IDS.map((z) => days.map((d) => dayWeather(d, z).temp).join())).size).toBe(SITE_ZONE_IDS.length);
   });
   it("weatherNow 依商場所在站；沒有位置與舊版相同", () => {
     const base = { tick: 288 * 20100 + 100, modifiers: [] as never[] };
@@ -99,5 +100,17 @@ describe("區域天氣（7.5b）", () => {
     expect(zoneTouristSeason(undefined, 4)).toBe(1);
     expect(zoneTouristSeason("kt", 4)).toBeGreaterThan(1);
     expect(zoneTouristSeason("kt", 9)).toBe(1);
+  });
+});
+
+describe("擴張地區（docs/map-expansion.md）", () => {
+  it("站名與 id 不重複、都有氣候區與座標；超小站客流遠低於小站", () => {
+    expect(new Set(ALL.map((s) => s.id)).size).toBe(ALL.length);
+    for (const st of EXTRA_STATIONS) {
+      expect(stationZone(st), st.id).toBeTruthy();
+      expect(st.lat, st.id).toBeGreaterThan(0);
+      expect(st.name.length, st.id).toBeGreaterThan(0);
+    }
+    expect(siteTraffic(ALL.find((s) => s.tier === "xs"))).toBeLessThan(siteTraffic(ALL.find((s) => s.tier === "s")) / 2);
   });
 });

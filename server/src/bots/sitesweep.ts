@@ -2,7 +2,7 @@
 // 階段 7.5k：各站型／各分級的期望利潤與地租占比。沒給站 id 時，每種站型挑每個分級各一站（有的話），另跑「沒有位置」當基準。
 // 地租用 siteMonthlyRent 以「結束時的等級」估算（sim 內也會開 site_rent 帳單，但機器人不看帳單，這裡的利潤是報表營運利潤）。
 // 大型天災與區域事件在 SITE_FEATURE 開啟時照常發生（這裡打開）。
-import { SITE, SITE_FEATURE, STATIONS, mallBookValue, siteMoveCost, SITE_ZONES, ZONE_OF_PREF, siteMonthlyRent, siteRentScale, stationById, type Station } from "@coidle/shared";
+import { SITE, SITE_FEATURE, STATIONS, mallBookValue, siteMoveCost, SITE_ZONES, zoneOfStation, siteMonthlyRent, siteRentScale, stationById, type Station } from "@coidle/shared";
 import { runBot, type BotKind } from "./bots";
 
 SITE_FEATURE.enabled = true;
@@ -44,7 +44,7 @@ for (const st of pick()) {
   const lv = level / seeds.length;
   const rent = st ? siteMonthlyRent(siteRentScale(Math.round(lv)), st, days, 0) / 30 : 0;
   const prof = n ? profit / n : 0;
-  rows.push({ label: st ? `${st.name}` : "（無位置）", type: st?.type ?? "-", tier: st?.tier ?? "-", zone: st ? SITE_ZONES[ZONE_OF_PREF[st.pref]!]?.name ?? "" : "", rev: n ? rev / n : 0, profit: prof, rent, net: prof - rent, level: lv, funds: funds / seeds.length, book: book / seeds.length });
+  rows.push({ label: st ? `${st.name}` : "（無位置）", type: st?.type ?? "-", tier: st?.tier ?? "-", zone: st ? SITE_ZONES[zoneOfStation(st)!]?.name ?? "" : "", rev: n ? rev / n : 0, profit: prof, rent, net: prof - rent, level: lv, funds: funds / seeds.length, book: book / seeds.length });
   const x = rows[rows.length - 1]!;
   console.log(`${x.label.padEnd(8)} ${x.type.padEnd(6)} ${x.tier.padEnd(3)} ${x.zone.padEnd(8)} 日營收 ${Math.round(x.rev).toLocaleString().padStart(11)}  日利潤 ${Math.round(x.profit).toLocaleString().padStart(11)}  日租 ${Math.round(x.rent).toLocaleString().padStart(9)}  租/利 ${x.profit > 0 ? ((x.rent / x.profit) * 100).toFixed(1) : "—"}%  淨 ${Math.round(x.net).toLocaleString().padStart(11)}  Lv${x.level.toFixed(1)}  資金 ${Math.round(x.funds).toLocaleString()}`);
 }

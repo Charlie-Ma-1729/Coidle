@@ -71,13 +71,13 @@ function rollS(day: number, salt: number, depth = 0): number {
   return rnd(day, salt + 1);
 }
 
-const ZI: Record<SiteZoneId, number> = { hk: 0, th: 1, kt: 2, hs: 3, tk: 4, ks: 5, cs: 6, ky: 7 };
+const ZI: Record<SiteZoneId, number> = { hk: 0, th: 1, kt: 2, hs: 3, tk: 4, ks: 5, cs: 6, ky: 7, ok: 8, kf: 9, tn: 10, ts: 11, ny: 12 };
 /** 相鄰的一帶：北日本／東日本／西日本（同一帶的天氣常常一起變） */
-const BELT: Record<SiteZoneId, number> = { hk: 0, th: 0, kt: 1, hs: 1, tk: 1, ks: 2, cs: 2, ky: 2 };
+const BELT: Record<SiteZoneId, number> = { hk: 0, th: 0, kt: 1, hs: 1, tk: 1, ks: 2, cs: 2, ky: 2, ok: 2, kf: 0, tn: 2, ts: 2, ny: 2 };
 /** 冬季（12–2 月）的降水倍率：日本海側（北海道、東北、北陸、山陰）雪多，太平洋側（關東、東海）乾燥晴朗 */
-const WINTER_WET: Record<SiteZoneId, number> = { hk: 1.6, th: 1.4, kt: 0.45, hs: 2.2, tk: 0.55, ks: 0.8, cs: 1.2, ky: 0.9 };
+const WINTER_WET: Record<SiteZoneId, number> = { hk: 1.6, th: 1.4, kt: 0.45, hs: 2.2, tk: 0.55, ks: 0.8, cs: 1.2, ky: 0.9, ok: 1, kf: 1.5, tn: 1.2, ts: 0.3, ny: 0.6 };
 /** 颱風路徑由西南往東北：比九州晚幾天才到 */
-const TYPHOON_LAG: Record<SiteZoneId, number> = { ky: 0, cs: 0, ks: 0, tk: 0, hs: 1, kt: 1, th: 1, hk: 2 };
+const TYPHOON_LAG: Record<SiteZoneId, number> = { ky: 0, cs: 0, ks: 0, tk: 0, hs: 1, kt: 1, th: 1, hk: 2, ok: 0, kf: 2, tn: 0, ts: 0, ny: 0 };
 
 /** 區域的天氣擲骰：約三分之一跟全國同一個天氣系統、三分之一跟同一帶、其餘是這區自己的 */
 function zoneRoll(day: number, zone: SiteZoneId): number {

@@ -2,8 +2,8 @@
 import { PERSONAS } from "../data";
 import { landIndex, prefLand } from "../estate";
 import type { PersonaId } from "../types";
-import { STATIONS, stationById, type MetroId, type Station, type StationTier, type StationType } from "./stations";
-import { ZONE_OF_PREF, type SiteZoneId } from "./zones";
+import { BASE_STATIONS, STATIONS, stationById, type MetroId, type Station, type StationTier, type StationType } from "./stations";
+import { zoneOfStation, type SiteZoneId } from "./zones";
 
 export interface MallSite {
   /** 站 id（stations.ts） */
@@ -28,6 +28,7 @@ export const SITE_TIER: Record<StationTier, { capacity: number; traffic: number;
   l: { capacity: 4, traffic: 1.05, rent: 1.3 },
   m: { capacity: 2, traffic: 0.9, rent: 1.0 },
   s: { capacity: 1, traffic: 0.7, rent: 0.75 },
+  xs: { capacity: 1, traffic: 0.22, rent: 0.3 },
 };
 
 /** 站型 × 客群的需求權重（尚未正規化）；順序見 PERSONA 鍵 */
@@ -42,7 +43,7 @@ export const SITE_MIX: Record<StationType, Record<PersonaId, number>> = {
 };
 
 /** 被搶客時的曝險倍率（乘在 poach_hit 的損失幅度上）：大站人多嘴雜、對手環伺，被針對時損失更大；小站相對安全 */
-export const SITE_COMPETE_EXPOSURE: Record<StationTier, number> = { xl: 1.5, l: 1.25, m: 1, s: 0.85 };
+export const SITE_COMPETE_EXPOSURE: Record<StationTier, number> = { xl: 1.5, l: 1.25, m: 1, s: 0.85, xs: 0.7 };
 /** 無位置＝1 */
 export const siteCompeteExposure = (st?: Station): number => (st ? SITE_COMPETE_EXPOSURE[st.tier] : 1);
 
@@ -74,13 +75,14 @@ export const SITE = {
 /** 月租規模基數（依商場等級） */
 export const siteRentScale = (level: number): number => Math.round(SITE.rentBase * Math.max(1, level) ** SITE.rentExp);
 
-export const stationZone = (st?: Station): SiteZoneId | undefined => (st ? ZONE_OF_PREF[st.pref] : undefined);
+export const stationZone = (st?: Station): SiteZoneId | undefined => (st ? zoneOfStation(st) : undefined);
 export const siteOf = (site?: Pick<MallSite, "station">): Station | undefined => stationById(site?.station);
 export const stationCapacity = (st: Station): number => SITE_TIER[st.tier].capacity;
 export const STATION_CAPACITY_TOTAL = STATIONS.reduce((a, s) => a + stationCapacity(s), 0);
+const BASE_CAPACITY_TOTAL = BASE_STATIONS.reduce((a, s) => a + stationCapacity(s), 0);
 
 /** 以容量加權的平均客流基數（用來正規化，讓全服平均＝1） */
-const TRAFFIC_MEAN = STATIONS.reduce((a, s) => a + SITE_TIER[s.tier].traffic * stationCapacity(s), 0) / STATION_CAPACITY_TOTAL;
+const TRAFFIC_MEAN = BASE_STATIONS.reduce((a, s) => a + SITE_TIER[s.tier].traffic * stationCapacity(s), 0) / BASE_CAPACITY_TOTAL;
 /** 客流總量乘數（無位置＝1） */
 export const siteTraffic = (st?: Station): number => (st ? SITE_TIER[st.tier].traffic / TRAFFIC_MEAN : 1);
 

@@ -24,6 +24,11 @@ export const SUPPLIER_ZONE: Record<string, SiteZoneId> = {
 const CENTER: Record<SiteZoneId, [number, number]> = {
   hk: [43.06, 141.35], th: [38.27, 140.87], kt: [35.7, 139.7], hs: [37.0, 138.5],
   tk: [35.0, 137.0], ks: [34.7, 135.5], cs: [34.4, 133.0], ky: [33.2, 130.9],
+  ok: [26.3, 127.8],
+  kf: [47, 142.7],
+  tn: [24.9, 121.3],
+  ts: [22.8, 120.4],
+  ny: [15, 145.7],
 };
 
 /** 兩區中心的直線距離（km） */

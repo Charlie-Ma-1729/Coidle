@@ -98,7 +98,9 @@ export const PREF_LAND: Record<PrefId, number> = {
   // 人口少、地價低
   akita: 0.6, iwate: 0.6, shimane: 0.6, tottori: 0.6, kochi: 0.6,
 };
-export const prefLand = (pref?: PrefId): number => (pref ? (PREF_LAND[pref] ?? 0.78) : 1);
+/** 日本以外地區的地價水準 */
+const AREA_LAND: Record<string, number> = { karafuto: 0.35, taiwan: 1.1, nanyo: 0.3 };
+export const prefLand = (pref?: PrefId | string): number => (pref ? (PREF_LAND[pref as PrefId] ?? AREA_LAND[pref] ?? 0.78) : 1);
 /** 租金行情（地價的 0.5 次方）、造價係數 */
 export const prefRent = (pref?: PrefId): number => Math.sqrt(prefLand(pref));
 export const prefBuild = (pref?: PrefId): number => 1 + 0.3 * (prefLand(pref) - 1);
@@ -217,8 +219,8 @@ export function holdingsValue(lots: readonly EstateLot[], day: number): { land: 
 }
 
 /** 地價指數（約 0.85–1.15）：長週期的景氣循環加上短週期的小波動；決定性，只看日期 */
-export function landIndex(day: number, pref?: PrefId): number {
-  const ph = pref ? (PREF_IDS.indexOf(pref) * 37) % 280 : 0; // 各縣景氣錯開，分散持有比較穩
+export function landIndex(day: number, pref?: PrefId | string): number {
+  const ph = pref ? (PREF_IDS.indexOf(pref as PrefId) * 37) % 280 : 0; // 各縣景氣錯開，分散持有比較穩
   return Math.round((1 + 0.1 * Math.sin((2 * Math.PI * (day + 30 + ph)) / 280) + 0.05 * Math.sin((2 * Math.PI * (day + ph)) / 83)) * 1000) / 1000;
 }
 

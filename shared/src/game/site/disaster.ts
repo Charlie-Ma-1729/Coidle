@@ -2,7 +2,7 @@
 // 每座商場各自模擬都算出同一份，不需要信件或資料庫。位置功能關閉時一律不排程。
 import { SITE_FEATURE } from "./assign";
 import { stationById, type Station } from "./stations";
-import { SITE_ZONES, SITE_ZONE_IDS, ZONE_OF_PREF, type SiteZoneId } from "./zones";
+import { SITE_ZONES, SITE_ZONE_IDS, zoneOfStation, type SiteZoneId } from "./zones";
 
 export type DisasterKind = "quake" | "tsunami" | "snow" | "typhoon";
 
@@ -101,7 +101,7 @@ export function minorOnDay(day: number): Disaster[] {
 
 /** 這個災害會不會波及這座車站（海嘯只打臨海站） */
 export function disasterHits(d: Pick<Disaster, "kind" | "zone">, st: Station | undefined): boolean {
-  if (!st || ZONE_OF_PREF[st.pref] !== d.zone) return false;
+  if (!st || zoneOfStation(st) !== d.zone) return false;
   return d.kind === "tsunami" ? st.coastal : true;
 }
 

@@ -3,14 +3,14 @@
 // 只讀商場自己的 `ventures`，所以只有自己集團的商場拿得到（服務別人的商場走既有「事業委託」）。
 // 沒有位置、沒有物流事業＝全部中性。上限見 COVER_CAP（對應 docs/venture-logistics.md H1：cover ≤ 0.6）。
 import type { MallState } from "../types";
-import { ZONE_OF_PREF, type SiteZoneId } from "../site/zones";
+import { zoneOfStation, type SiteZoneId } from "../site/zones";
 import { stationById } from "../site/stations";
 import { baseKind, type GState } from "../ventureKit";
 import { zoneHops } from "./logisticsQual";
 import type { LogisticsExt } from "./logisticsTypes";
 
 /** 商場氣候區 → 物流地方（中國・四國取中國） */
-export const LOGI_ZONE_OF_SITE: Record<SiteZoneId, string> = { hk: "hokkaido", th: "tohoku", kt: "kanto", hs: "chubu", tk: "chubu", ks: "kinki", cs: "chugoku", ky: "kyushu" };
+export const LOGI_ZONE_OF_SITE: Record<SiteZoneId, string> = { hk: "hokkaido", th: "tohoku", kt: "kanto", hs: "chubu", tk: "chubu", ks: "kinki", cs: "chugoku", ky: "kyushu", ok: "kyushu", kf: "hokkaido", tn: "kyushu", ts: "kyushu", ny: "kyushu" };
 
 export const COVER_CAP = 0.6;
 export const LOGI_COVER = {
@@ -32,7 +32,7 @@ const NONE: LogiCover = { cover: 0, price: 1, lead: 1, fill: 0 };
 
 export function logisticsCover(s: Pick<MallState, "ventures" | "groupVentures" | "site">): LogiCover {
   const st0 = stationById(s.site?.station);
-  const zone = st0 ? ZONE_OF_PREF[st0.pref] : undefined;
+  const zone = st0 ? zoneOfStation(st0) : undefined;
   const vs = (s.groupVentures ?? s.ventures) as Record<string, GState> | undefined;
   if (!zone || !vs) return NONE;
   const here = LOGI_ZONE_OF_SITE[zone];

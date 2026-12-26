@@ -1,6 +1,7 @@
 // 車站座標（緯度、經度，約 1 公里精度）與實際距離；給「附近的對手」取最近的商場。
 // 只用站 id 查表；沒有登錄的站距離回 undefined。
 import { stationById } from "./stations";
+import { EXTRA_STATIONS } from "./stationsExtra";
 
 const ROWS = `
 tokyo 35.681 139.767|shinjuku 35.690 139.700|shibuya 35.658 139.702|ikebukuro 35.730 139.711|yokohama 35.466 139.622|nagoya 35.171 136.882|osaka 34.702 135.496|hakata 33.590 130.421
@@ -25,12 +26,13 @@ shingu 33.726 135.995|shirahama 33.683 135.349|miyajimaguchi 34.314 132.318|kure
 moji-ko 33.945 130.962|sasebo 33.169 129.724|beppu 33.279 131.501|yufuin 33.265 131.358|karatsu 33.450 129.968|takeo-onsen 33.194 130.019|ibusuki 31.253 130.633|miyazaki-airport 31.877 131.449
 `;
 
-export const STATION_COORD: Record<string, [number, number]> = Object.fromEntries(
-  ROWS.split(/[|\n]/)
+export const STATION_COORD: Record<string, [number, number]> = Object.fromEntries([
+  ...ROWS.split(/[|\n]/)
     .map((r) => r.trim().split(/\s+/))
     .filter((p) => p.length === 3)
-    .map(([id, lat, lon]) => [id!, [Number(lat), Number(lon)] as [number, number]]),
-);
+    .map(([id, lat, lon]) => [id!, [Number(lat), Number(lon)] as [number, number]] as const),
+  ...EXTRA_STATIONS.map((st) => [st.id, [st.lat!, st.lon!] as [number, number]] as const),
+]);
 
 /**
  * 地圖圖釘位置（經度、緯度）。沒登錄的站退回 undefined。

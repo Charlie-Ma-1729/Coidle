@@ -4,7 +4,7 @@ import { SITE, siteLandPrice, siteMix, siteMonthlyRent, siteRentScale, siteTraff
 import { stationById, STATION_TYPE_NAME, type Station } from "./stations";
 import { SUPPLIER_ZONE, supplyReach } from "./supplyRegion";
 import { siteVentureMult } from "./ventureLink";
-import { SITE_ZONES, ZONE_OF_PREF } from "./zones";
+import { SITE_ZONES, zoneOfStation } from "./zones";
 
 export type RiskLevel = "低" | "中" | "高";
 const lvl = (v: number): RiskLevel => (v >= 0.8 ? "高" : v >= 0.5 ? "中" : "低");
@@ -60,7 +60,7 @@ function supplyAvg(st: Station): { p: number; l: number } {
 export function siteProfile(stationId: string, day = 1, crowd = 0): SiteProfile | null {
   const st = stationById(stationId);
   if (!st) return null;
-  const zone = ZONE_OF_PREF[st.pref];
+  const zone = zoneOfStation(st);
   const z = zone ? SITE_ZONES[zone] : undefined;
   const mix = siteMix(st);
   const up: SiteProfile["mixUp"] = [];

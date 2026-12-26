@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STATIONS, ZONE_OF_PREF, SUPPLIERS, TICKS_PER_DAY, chosenSupplier, worldEventsOnDay, type MallState } from "@coidle/shared";
+import { STATIONS, zoneOfStation, SUPPLIERS, TICKS_PER_DAY, chosenSupplier, worldEventsOnDay, type MallState } from "@coidle/shared";
 import { createInitialState } from "./sim";
 import { createRng } from "./sim/rng";
 import { spawnWorldEvents, maybeSpawnEvent } from "./sim/events";
@@ -7,7 +7,7 @@ import { timeInfo } from "./sim/time";
 const timeInfoAt = (t: number) => timeInfo(t);
 
 // 共同事件：同區／同供應商的商場在同一個 tick 一起遇到；個別事件不進排程
-const stationIn = (zone: string) => STATIONS.find((s) => ZONE_OF_PREF[s.pref] === zone)!.id;
+const stationIn = (zone: string) => STATIONS.find((s) => zoneOfStation(s) === zone)!.id;
 function mall(seed: number, zone: string): MallState {
   const s = createInitialState(seed, 0);
   s.site = { station: stationIn(zone) } as MallState["site"];

@@ -11,7 +11,10 @@ export const KINKI_FIVE_PREFS: readonly PrefId[] = ["osaka", "hyogo", "kyoto", "
 /** 事業的起步縣：商場所在站的縣；沒有位置＝大阪府 */
 export function homePrefOf(site?: { station: string } | undefined): PrefId {
   if (!SITE_FEATURE.enabled) return DEFAULT_HOME_PREF;
-  return stationById(site?.station)?.pref ?? DEFAULT_HOME_PREF;
+  const pref = stationById(site?.station)?.pref;
+  if (pref === "karafuto") return "hokkaido";
+  if (pref === "taiwan" || pref === "nanyo") return "okinawa";
+  return pref ?? DEFAULT_HOME_PREF;
 }
 
 /** 起步縣是不是舊規則涵蓋的近畿（是＝全部沿用舊表） */

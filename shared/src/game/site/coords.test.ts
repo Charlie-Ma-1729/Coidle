@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STATIONS } from "./stations";
+import { BASE_STATIONS as STATIONS } from "./stations";
 import { STATION_COORD, mixOverlap, nearestMalls, stationKm, stationLonLat } from "./coords";
 import { prefectureAt } from "../geo/shapes";
 import { siteMix } from "./site";

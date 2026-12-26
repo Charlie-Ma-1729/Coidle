@@ -32,7 +32,7 @@ import {
   hashtagsOf,
   isPostType,
   stationById,
-  ZONE_OF_PREF,
+  zoneOfStation,
   type DirectoryEntry,
   type FactTopic,
   type PostKind,
@@ -584,7 +584,7 @@ export class CommunityService {
     if (tab === "local") {
       const zoneOf = (e?: DirectoryEntry) => {
         const st = e ? stationById(e.station) : undefined;
-        return st ? ZONE_OF_PREF[st.pref] : undefined;
+        return st ? zoneOfStation(st) : undefined;
       };
       const mine = zoneOf(this.entry(mallKey(v.mallId)));
       const keys = mine === undefined ? [mallKey(v.mallId)] : this.host.entries().filter((e) => zoneOf(e) === mine).map((e) => e.key);

@@ -1,9 +1,12 @@
 // 商場位置（階段 7.5）：160 個 JR 站。真實站名是「商場內容不點名真實地點」的例外（見 docs/mall-site.md）。
 // 氣候區由縣推得（zones.ts 的 ZONE_OF_PREF）；地價基準由縣地價水準（estate.ts PREF_LAND）× 站分級。
 import type { PrefId } from "../geo/prefectures";
+import { EXTRA_STATIONS, type AreaId, type BuildKind } from "./stationsExtra";
+import type { SiteZoneId } from "./zones";
 
 export type StationType = "biz" | "shop" | "tour" | "res" | "air" | "retro" | "campus";
-export type StationTier = "xl" | "l" | "m" | "s";
+/** xs＝超小站：幾乎沒有客人，開店多半虧損 */
+export type StationTier = "xl" | "l" | "m" | "s" | "xs";
 /** 都市圈：tk 首都圈、os 京阪神、ng 名古屋、sp 札幌、sd 仙台、fk 福岡北九州、none 獨立 */
 export type MetroId = "tk" | "os" | "ng" | "sp" | "sd" | "fk" | "none";
 
@@ -11,7 +14,13 @@ export interface Station {
   id: string;
   /** 站名（漢字；繁中與日文共用） */
   name: string;
-  pref: PrefId;
+  /** 都道府縣；日本以外的地區用 AreaId */
+  pref: PrefId | AreaId;
+  /** 擴張地區的站才有：氣候區、座標、需要自建軌道的種類 */
+  zone?: SiteZoneId;
+  lat?: number;
+  lon?: number;
+  build?: BuildKind;
   type: StationType;
   tier: StationTier;
   metro: MetroId;
@@ -20,7 +29,7 @@ export interface Station {
 }
 
 export const STATION_TYPE_NAME: Record<StationType, string> = { biz: "商務", shop: "繁華", tour: "觀光", res: "住宅", air: "機場", retro: "老街", campus: "學園" };
-export const STATION_TIER_NAME: Record<StationTier, string> = { xl: "特大", l: "大", m: "中", s: "小" };
+export const STATION_TIER_NAME: Record<StationTier, string> = { xl: "特大", l: "大", m: "中", s: "小", xs: "超小" };
 export const METRO_NAME: Record<MetroId, string> = { tk: "首都圈", os: "京阪神圈", ng: "名古屋圈", sp: "札幌圈", sd: "仙台圈", fk: "福岡北九州圈", none: "" };
 
 // id|站名|縣|站型|分級|都市圈|臨海(1)
@@ -187,12 +196,14 @@ ibusuki|指宿|kagoshima|tour|s|none|1
 miyazaki-airport|宮崎空港|miyazaki|air|s|none|0
 `;
 
-export const STATIONS: Station[] = ROWS.trim()
+/** 原本的 160 站（客流正規化的基準，不受擴張影響） */
+export const BASE_STATIONS: Station[] = ROWS.trim()
   .split("\n")
   .map((line) => {
     const [id, name, pref, type, tier, metro, coast] = line.split("|");
     return { id: id!, name: name!, pref: pref as PrefId, type: type as StationType, tier: tier as StationTier, metro: metro as MetroId, coastal: coast === "1" };
   });
 
+export const STATIONS: Station[] = [...BASE_STATIONS, ...EXTRA_STATIONS];
 export const STATION_BY_ID: Record<string, Station> = Object.fromEntries(STATIONS.map((s) => [s.id, s]));
 export const stationById = (id?: string): Station | undefined => (id ? STATION_BY_ID[id] : undefined);

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "preact/hooks";
 import { TrollScalePick } from "../ui/TrollScalePick";
-import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, ZONE_OF_PREF, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, ROWDY_SCALES, type RowdyScale, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, TROLL_SCALES, type TrollScale, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, MOLE_STAY_MS, LEGAL_DEPTS, TAX_MIN_LEVEL, probeCost, EVASION, SIC_COST, EXPOSE_GROUP_COST, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult } from "@coidle/shared";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, zoneOfStation, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, ROWDY_SCALES, type RowdyScale, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, TROLL_SCALES, type TrollScale, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, MOLE_STAY_MS, LEGAL_DEPTS, TAX_MIN_LEVEL, probeCost, EVASION, SIC_COST, EXPOSE_GROUP_COST, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult, placeName, type PrefId } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
@@ -481,7 +481,7 @@ export function World({ part }: { part?: WorldPart } = {}) {
   const siteOf = (e: DirectoryEntry) => stationById(e.station);
   const zoneName = (e: DirectoryEntry): string => {
     const st = siteOf(e);
-    return st ? SITE_ZONES[ZONE_OF_PREF[st.pref]!]?.name ?? "" : "";
+    return st ? SITE_ZONES[zoneOfStation(st)!]?.name ?? "" : "";
   };
   const areas = [...new Set(rankedAll.flatMap((e) => { const st = siteOf(e); return st ? [zoneName(e), METRO_NAME[st.metro]] : []; }).filter(Boolean))];
   const ranked = area ? rankedAll.filter((e) => { const st = siteOf(e); return !!st && (zoneName(e) === area || METRO_NAME[st.metro] === area); }) : rankedAll;
@@ -490,7 +490,7 @@ export function World({ part }: { part?: WorldPart } = {}) {
     const st = siteOf(e);
     if (!st) return [];
     const k = (seenPref[st.id] = (seenPref[st.id] ?? 0) + 1) - 1;
-    const base = GEO_PREF_BY_ID[st.pref];
+    const base = GEO_PREF_BY_ID[st.pref as PrefId];
     const at = stationLonLat(st.id, k) ?? (base && { lon: base.lon, lat: base.lat });
     if (!at) return [];
     return [{ id: e.key, lon: at.lon, lat: at.lat, icon: "station" as const, color: e.key === mine ? 0xff5fa2 : 0x4ad0e0, label: e.name, sub: `${st.name}站`, size: e.key === mine ? 1.4 : 1, priority: e.key === mine ? 5 : 0 }];
@@ -628,7 +628,7 @@ export function World({ part }: { part?: WorldPart } = {}) {
                     {e.group && <div class="small dim">{e.group}</div>}
                     {siteOf(e) && (
                       <div class="small dim" data-testid="world-site">
-                        📍 {siteOf(e)!.name}站・{GEO_PREF_BY_ID[siteOf(e)!.pref].short}・{STATION_TIER_NAME[siteOf(e)!.tier]}站／{STATION_TYPE_NAME[siteOf(e)!.type]}
+                        📍 {siteOf(e)!.name}站・{placeName(siteOf(e)!.pref)}・{STATION_TIER_NAME[siteOf(e)!.tier]}站／{STATION_TYPE_NAME[siteOf(e)!.type]}
                       </div>
                     )}
                     <div class="row between small dim">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STATIONS } from "./stations";
+import { BASE_STATIONS as STATIONS } from "./stations";
 import { siteProfile } from "./profile";
 
 describe("siteProfile（選站前的影響摘要）", () => {

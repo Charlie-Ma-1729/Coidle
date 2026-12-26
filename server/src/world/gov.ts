@@ -45,6 +45,7 @@ import {
   type GovView,
   type LicenseGood,
   type MallState,
+  type PrefId
 } from "@coidle/shared";
 import { h32 } from "@coidle/shared";
 import type { Repo } from "../db/repo";
@@ -356,7 +357,7 @@ export class GovService {
 
   private prefOf(s: MallState): string | null {
     const station = s.site && stationById(s.site.station);
-    return station ? GEO_PREF_BY_ID[station.pref].ja : null;
+    return station ? (GEO_PREF_BY_ID[station.pref as PrefId]?.ja ?? null) : null;
   }
 
   private prefBands = new Map<string, FiscalBand>();

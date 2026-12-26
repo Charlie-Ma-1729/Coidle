@@ -1,7 +1,7 @@
 // 附近的對手（2026-12 重新設計）：依「實際距離」取最近的幾座真實商場（真人與世界商場一視同仁，不標類型），
 // 不看縣界，所以沒有同站、同縣也找得到。每座標出距離、站型、客群重疊與搶客效力，按鈕直接去名錄出手。
 import { useEffect, useState } from "preact/hooks";
-import { GEO_PREF_BY_ID, NEARBY_EVENT, PERSONA_BY_ID, nearbyDef, nearbyEventPersonas, SITE_DIST, STATION_TIER_NAME, STATION_TYPE_NAME, mixOverlap, nearestMalls, siteDistance, siteMix, stationById, type DirectoryEntry, type PersonaId } from "@coidle/shared";
+import { GEO_PREF_BY_ID, NEARBY_EVENT, PERSONA_BY_ID, nearbyDef, nearbyEventPersonas, SITE_DIST, STATION_TIER_NAME, STATION_TYPE_NAME, mixOverlap, nearestMalls, siteDistance, siteMix, stationById, type DirectoryEntry, type PersonaId, placeName } from "@coidle/shared";
 import { api, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { mallId, sitePickerOpen, state, worldFocus, worldTabRequest } from "../store";
@@ -74,7 +74,7 @@ export function NearbyMalls() {
                       </Chip>
                     )}
                     <div class="small dim">
-                      {st ? `${st.name}站・${GEO_PREF_BY_ID[st.pref].short}・${STATION_TIER_NAME[st.tier]}站／${STATION_TYPE_NAME[st.type]}` : ""}
+                      {st ? `${st.name}站・${placeName(st.pref)}・${STATION_TIER_NAME[st.tier]}站／${STATION_TYPE_NAME[st.type]}` : ""}
                       {e.group ? `・${e.group}` : ""}
                     </div>
                   </div>
