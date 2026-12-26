@@ -329,6 +329,8 @@ export const api = {
   mall: (id: number) => request<MallInfo>("GET", `/api/malls/${id}`),
   state: (id: number) => request<PublicMallState>("GET", `/api/malls/${id}/state`),
   activity: (id: number) => request<ActivityEntry[]>("GET", `/api/malls/${id}/activity?limit=40`),
+  /** 這道指令會花多少（只試算） */
+  previewCost: (id: number, command: Command) => request<{ cost: number }>("POST", `/api/malls/${id}/commands/preview`, { command }),
   command: (id: number, command: Command) => request<PublicMallState>("POST", `/api/malls/${id}/commands`, { command }),
   /** 融資與保險頁：各金融機構的授信氣候與每個產品的預審 */
   finance: (id: number) => request<FinanceView>("GET", `/api/malls/${id}/finance`),

@@ -684,8 +684,12 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .kv-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .kv-slots button { display: grid; padding: 4px 2px; border-radius: 8px; border: 1px solid var(--line, #2c3350); background: transparent; color: inherit; }
 .kv-slots button.on { border-color: var(--amber, #e0a526); }
-.kv-floor { width: 100%; aspect-ratio: 320 / 150; max-height: 340px; }
-.kv-floor canvas { display: block; }
+.kv-floor { position: relative; width: 100%; height: min(52vh, 420px); overflow: hidden; border-radius: 10px; }
+.kv-floor canvas { display: block; image-rendering: pixelated; }
 .vg-orders { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 0 auto; margin-bottom: 8px; }
 .vg-orders span { border: 1px solid rgba(240, 192, 64, 0.5); background: rgba(240, 192, 64, 0.12); color: #ffd98a; border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; }
 .vg-scene .vg-orders { order: -2; }
+/* 轉播、攤位街：佔滿上方列和底部列之間 */
+.tg-panel.kv-full { top: 0; bottom: var(--kv-dock, 62px); max-height: none; max-width: none; border-radius: 0; border: 0; box-shadow: none; animation: none; }
+.kv-on-full .tg-next { display: none; }
+.kv-full .kv-floor { height: min(68vh, 640px); }

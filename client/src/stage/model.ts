@@ -70,6 +70,8 @@ export interface StageFloor {
   lots: StageLot[];
   /** 地面層（1F）：主走道兩端是對外街道門；其他樓層客人只能搭電扶梯／電梯 */
   ground?: boolean;
+  /** 賽馬場的攤位街版型 */
+  stalls?: boolean;
   /** 露天樓層（屋頂廣場）：風雨直接打在整層上 */
   outdoor?: boolean;
   /** 非地面層另外連通的外部出入口（車站連通道、停車場） */
@@ -178,7 +180,7 @@ export interface StageModel {
 
 /** 平面圖的版型鍵：店面格或出入口條件變了才需要重排平面圖 */
 export function planKey(floor: StageFloor): string {
-  return floor.lots.map((l) => (l.into === undefined ? l.slot : `${l.slot}>${l.into}`)).join(",") + "|" + (floor.ground ? "g" : "") + (floor.links ?? []).join("+");
+  return floor.lots.map((l) => (l.into === undefined ? l.slot : `${l.slot}>${l.into}`)).join(",") + "|" + (floor.ground ? "g" : "") + (floor.links ?? []).join("+") + (floor.stalls ? "s" : "");
 }
 
 /** 營業中才會有人潮與店員 */

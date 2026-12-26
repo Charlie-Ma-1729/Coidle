@@ -279,7 +279,20 @@ export async function setClock(patch: ClockPatch, okText?: string): Promise<bool
 export async function run(cmd: Command, okText?: string): Promise<boolean> {
   const id = mallId.value;
   if (id === null) return false;
-  const c = confirmFor(cmd, state.value);
+  let c = confirmFor(cmd, state.value);
+  // 事業裡會花錢的操作一律先問：金額由伺服器試算
+  if (cmd.type === "ventureOps" || cmd.type === "ventureAct" || cmd.type === "ventureSpecial") {
+    let cost = 0;
+    try {
+      cost = (await api.previewCost(id, cmd)).cost;
+    } catch {
+      // 試算失敗：照原本流程送出，錯誤由指令本身回報
+    }
+    if (cost > 0) {
+      const paid = `這次要花 ¥${cost.toLocaleString("en-US")}。`;
+      c = c ? { ...c, message: `${c.message}\n${paid}` } : { message: `確定要付款？\n${paid}`, ok: "付款" };
+    }
+  }
   if (c && !(await ask(c.message, { ok: c.ok, danger: c.danger }))) return false;
   busy.value = true;
   try {

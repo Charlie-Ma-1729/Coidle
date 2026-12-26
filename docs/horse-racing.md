@@ -207,3 +207,5 @@
 - 取消場外發售所（受託發售收入一併取消）。收入係數 `VENTURE_REV.keiba` 1.15：全蓋滿回收約 183／120／112 日（全年開賽 39／78／156 天），和改版前 177／120／112 相近。
 - 程式：`shared/src/game/deep/keibaRules.ts`、`server/src/sim/deep/keiba.ts`、`client/src/screens/deep/keiba/`。
 - 沒做：開辦的主辦方指定／地方同意／工期、清掃與轉播製作外包。
+
+**主畫面改版（2026-12-26，取代上面的分頁）**：蓋好跑道後，整頁是俯視的賽馬場園區（`screens/deep/keiba/KeibaGame.tsx`＋`GroundsScene.ts`），不用大樓剖面、不把房間放在底部列。跑道畫轉播同一場；點看台／廄舍／牧場／停車，或直接點練馬師、招募牌、幼駒。攤位街用商場場景（`FloorPlan.stalls` 版型），有售價、庫存、進貨。練馬師要花錢招募（三位應徵者）。接駁車開賽日另付油料加班費。事業指令只要會花錢，一律先跳金額確認（`POST /api/malls/:id/commands/preview` 只試算）。其他事業尚未改版。

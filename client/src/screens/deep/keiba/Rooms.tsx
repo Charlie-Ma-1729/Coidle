@@ -6,24 +6,30 @@ import {
   HORSES_PER_STABLE,
   KEIBA_PROMOS,
   MAX_TRAINERS,
+  RECRUIT_COST,
+  SUPPLY_LOT,
+  orderedOf,
+  stallCap,
+  stallDay,
+  stallUnitCost,
   STALLIONS,
-  TRAINERS,
   VENUE_FOODS,
   auctionPrice,
   dayOfTick,
   keibaDay,
   keibaOf,
   shopBuildCost,
-  shopProfit,
   shopUpgradeCost,
   stallionFee,
   vScale,
   type GState,
   type KeibaShop,
   type PublicMallState,
+  type Trainer,
   type VentureSpec,
 } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../../../components/ui";
+import { confirmThen } from "../../../components/ConfirmHost";
 import { money } from "../../../format";
 import { run } from "../../../store";
 import { FoodFloorView } from "./FoodFloor";
@@ -40,7 +46,8 @@ const act = (vkey: string, action: string, args: Record<string, unknown>, done: 
 /** 一項設施：現有幾個、加減一個 */
 function Asset({ s, spec, v, vkey, id }: RoomProps & { id: string }) {
   const a = spec.assets.find((x) => x.id === id)!;
-  const n = v.assets[id] ?? 0;
+  const coming = orderedOf(v, `a:${id}`);
+  const n = (v.assets[id] ?? 0) + coming;
   const max = a.max(s.level);
   const set = (to: number) => run({ type: "ventureOps", kind: vkey, assets: { [id]: to } }, "已調整");
   return (
@@ -48,6 +55,7 @@ function Asset({ s, spec, v, vkey, id }: RoomProps & { id: string }) {
       <div>
         <b>
           {a.icon} {a.name} {n}／{max} {a.unit}
+          {coming > 0 && <Chip tone="amber">到貨中 {coming}</Chip>}
         </b>
         <small class="dim">{a.hint}・每{a.unit} {money(a.cost)}</small>
       </div>
@@ -106,9 +114,32 @@ export function StandPage(p: RoomProps) {
   );
 }
 
+export function TrainerRow(p: RoomProps & { t: Trainer }) {
+  const t = p.t;
+  const hired = keibaOf(p.v).hired ?? [];
+  const on = hired.some((x) => x.id === t.id);
+  return (
+    <div class="kv-row">
+      <div>
+        <b>
+          {t.name}（{t.good}）
+        </b>
+        <small class="dim">
+          日薪 {money(vScale(t.salary))}・吸引寄養 +{t.appeal} 匹・自產馬素質 +{Math.round(t.boost * 100)}
+        </small>
+      </div>
+      <button type="button" class={`btn btn-sm ${on ? "btn-ghost" : "btn-primary"}`} disabled={!on && hired.length >= MAX_TRAINERS} onClick={() => (on ? confirmThen(`解聘練馬師 ${t.name}？\n解聘後名單上找不回來。`, () => act(p.vkey, "hire", { id: t.id }, "已解聘"), { danger: true }) : confirmThen(`聘用 ${t.name}？\n每天薪水 ${money(vScale(t.salary))}。`, () => act(p.vkey, "hire", { id: t.id }, "已聘用")))}>
+        {on ? "解聘" : "聘用"}
+      </button>
+    </div>
+  );
+}
+
 export function StablePage(p: RoomProps) {
   const d = keibaOf(p.v);
-  const hired = d.trainers ?? [];
+  const hired = d.hired ?? [];
+  const cands = d.cands ?? [];
+  const row = (t: Trainer) => <TrainerRow key={t.id} {...p} t={t} />;
   return (
     <>
       <Card title="🐴 廄舍與人手" right={<Chip tone="cyan">寄養 {Math.round(p.v.last?.m.horses ?? 0)} 匹／可收 {(p.v.assets.stable ?? 0) * HORSES_PER_STABLE}</Chip>}>
@@ -120,29 +151,45 @@ export function StablePage(p: RoomProps) {
           {d.homebred ? <p class="small dim">其中自家牧場出身 {d.homebred} 匹。</p> : null}
         </div>
       </Card>
-      <Card title={`👤 調教師（最多 ${MAX_TRAINERS} 位）`}>
+      <Card title={`👤 練馬師 ${hired.length}／${MAX_TRAINERS}`}>
         <div class="stack">
-          {TRAINERS.map((t) => {
-            const on = hired.includes(t.id);
-            return (
-              <div class="kv-row" key={t.id}>
-                <div>
-                  <b>
-                    {t.name}（{t.good}）
-                  </b>
-                  <small class="dim">
-                    日薪 {money(vScale(t.salary))}・吸引寄養 +{t.appeal} 匹・自產馬素質 +{Math.round(t.boost * 100)}
-                  </small>
-                </div>
-                <button type="button" class={`btn btn-sm ${on ? "btn-ghost" : "btn-primary"}`} disabled={!on && hired.length >= MAX_TRAINERS} onClick={() => act(p.vkey, "trainer", { id: t.id }, on ? "已解聘" : "已聘用")}>
-                  {on ? "解聘" : "聘用"}
-                </button>
-              </div>
-            );
-          })}
+          {hired.map(row)}
+          {!hired.length && <p class="small dim">還沒有練馬師。</p>}
+          <b class="small">應徵名單</b>
+          {cands.map(row)}
+          <Btn small onClick={() => act(p.vkey, "recruit", {}, "有新的人來應徵")}>
+            招募 {money(RECRUIT_COST())}
+          </Btn>
         </div>
       </Card>
     </>
+  );
+}
+
+export function FoalRow(p: RoomProps & { id: number }) {
+  const today = dayOfTick(p.s.tick);
+  const f = keibaOf(p.v).foals?.find((x) => x.id === p.id);
+  if (!f) return <p class="small dim">這匹已經離開牧場。</p>;
+  const ready = today >= f.ready;
+  return (
+    <div class="kv-row">
+      <div>
+        <b>
+          母 {f.dam} × {STALLIONS.find((x) => x.id === f.stallion)?.name}
+        </b>
+        <small class="dim">{ready ? `成長完成・素質 ${Math.round(f.quality * 100)}・拍賣估價 ${money(auctionPrice(f))}` : `還要 ${f.ready - today} 天`}</small>
+      </div>
+      {ready && (
+        <>
+          <button type="button" class="btn btn-sm btn-primary" onClick={() => act(p.vkey, "foal", { id: f.id, to: "auction" }, "已拍賣")}>
+            拍賣
+          </button>
+          <button type="button" class="btn btn-sm btn-ghost" onClick={() => act(p.vkey, "foal", { id: f.id, to: "keep" }, "已留廄寄養")}>
+            寄養
+          </button>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -186,55 +233,34 @@ export function FarmPage(p: RoomProps) {
       <Card title="🐎 幼駒">
         <div class="stack">
           {!foals.length && <p class="small dim">還沒有幼駒。配種後 60 天成長完成，可以拍賣或留在自家廄舍；兩種都會進名冊出賽。</p>}
-          {foals.map((f) => {
-            const ready = today >= f.ready;
-            return (
-              <div class="kv-row" key={f.id}>
-                <div>
-                  <b>
-                    母 {f.dam} × {STALLIONS.find((x) => x.id === f.stallion)?.name}
-                  </b>
-                  <small class="dim">{ready ? `成長完成・素質 ${Math.round(f.quality * 100)}・拍賣估價 ${money(auctionPrice(f))}` : `還要 ${f.ready - today} 天`}</small>
-                </div>
-                {ready && (
-                  <>
-                    <button type="button" class="btn btn-sm btn-primary" onClick={() => act(p.vkey, "foal", { id: f.id, to: "auction" }, "已拍賣")}>
-                      拍賣
-                    </button>
-                    <button type="button" class="btn btn-sm btn-ghost" onClick={() => act(p.vkey, "foal", { id: f.id, to: "keep" }, "已留廄寄養")}>
-                      寄養
-                    </button>
-                  </>
-                )}
-              </div>
-            );
-          })}
+          {foals.map((f) => (
+            <FoalRow key={f.id} {...p} id={f.id} />
+          ))}
         </div>
       </Card>
     </>
   );
 }
 
-export function FoodPage(p: RoomProps) {
+export function FoodPage(p: RoomProps & { at?: number }) {
   const shops = keibaOf(p.v).shops ?? [];
-  const [slot, setSlot] = useState(0);
+  const [slot, setSlot] = useState(p.at ?? 0);
   const [category, setCategory] = useState(VENUE_FOODS[0]!.id as string);
   const [mode, setMode] = useState<"direct" | "lease">("direct");
   const shop = shops.find((x) => x.slot === slot);
   const crowd = Math.round(keibaDay(p.v, dayOfTick(p.s.tick)).m.crowd || p.v.last?.m.crowd || 15_000);
-  const gain = (x: KeibaShop) => vScale(shopProfit(x, shops, crowd));
   return (
     <>
-      <Card title="🍱 美食層" right={<Chip tone="cyan">{shops.length}／{FOOD_SLOTS} 櫃</Chip>}>
+      <Card title="🍱 攤位" right={<Chip tone="cyan">{shops.length}／{FOOD_SLOTS} 櫃</Chip>}>
         <div class="stack">
-          <FoodFloorView shops={shops} selected={slot} crowd={crowd} />
+          <FoodFloorView s={p.s} shops={shops} selected={slot} crowd={crowd} onSelect={setSlot} />
           <div class="kv-slots">
             {Array.from({ length: FOOD_SLOTS }, (_, i) => {
               const x = shops.find((y) => y.slot === i);
               return (
                 <button type="button" key={i} class={slot === i ? "on" : ""} aria-pressed={slot === i} onClick={() => setSlot(i)}>
                   <b>{i + 1}</b>
-                  <small>{x ? `${CATEGORY_BY_ID[x.category]?.name} Lv${x.level}` : "空櫃"}</small>
+                  <small>{x ? CATEGORY_BY_ID[x.category]?.name : "空櫃"}</small>
                 </button>
               );
             })}
@@ -242,24 +268,7 @@ export function FoodPage(p: RoomProps) {
         </div>
       </Card>
       {shop ? (
-        <Card title={`${slot + 1} 號櫃・${CATEGORY_BY_ID[shop.category]?.name} Lv${shop.level}`} right={<Chip tone="green">{shop.mode === "lease" ? "招商" : "自營"}</Chip>}>
-          <div class="stack">
-            <p class="small">開賽日毛利約 {money(gain(shop))}（非開賽日約一成）。</p>
-            <Field label="定價（倍率）" hint="超過 1.2 倍客人嫌貴走掉">
-              <input key={slot} type="number" min={0.7} max={1.5} step={0.05} value={shop.price} onChange={(e) => act(p.vkey, "price", { slot, price: Number((e.target as HTMLInputElement).value) }, "已更新")} />
-            </Field>
-            <div class="row">
-              {shop.level < 3 && (
-                <Btn small kind="primary" onClick={() => act(p.vkey, "shop", { slot, op: "upgrade" }, "已升級")}>
-                  升級 {money(shopUpgradeCost(shop.level))}
-                </Btn>
-              )}
-              <Btn small kind="ghost" onClick={() => act(p.vkey, "shop", { slot, op: "close" }, "已撤店")}>
-                撤店（拿回 {money(Math.round(shopBuildCost() * 0.3))}）
-              </Btn>
-            </div>
-          </div>
-        </Card>
+        <StallCard key={slot} {...p} shop={shop} shops={shops} crowd={crowd} />
       ) : (
         <Card title={`${slot + 1} 號櫃・開店`}>
           <div class="stack">
@@ -272,7 +281,7 @@ export function FoodPage(p: RoomProps) {
                 ))}
               </select>
             </Field>
-            <Field label="經營方式" hint="招商省事，收入略低於自營">
+            <Field label="經營方式" hint="招商只收租和抽成，不用管進貨">
               <select value={mode} onChange={(e) => setMode((e.target as HTMLSelectElement).value as "direct" | "lease")}>
                 <option value="direct">自營</option>
                 <option value="lease">招商</option>
@@ -285,6 +294,61 @@ export function FoodPage(p: RoomProps) {
         </Card>
       )}
     </>
+  );
+}
+
+function StallCard(p: RoomProps & { shop: KeibaShop; shops: KeibaShop[]; crowd: number }) {
+  const { shop, shops, crowd } = p;
+  const slot = shop.slot;
+  const cat = CATEGORY_BY_ID[shop.category]!;
+  const next = stallDay(shop, shops, crowd);
+  const cap = stallCap(shop.level);
+  const unit = stallUnitCost(shop.category);
+  const room = Math.floor((cap - shop.stock) / SUPPLY_LOT) * SUPPLY_LOT;
+  return (
+    <Card title={`${slot + 1} 號櫃・${cat.name} Lv${shop.level}`} right={<Chip tone="green">{shop.mode === "lease" ? "招商" : "自營"}</Chip>}>
+      <div class="stack">
+        {shop.last && (
+          <p class="small">
+            上個開賽日：賣 {shop.last.sold.toLocaleString()} 份，獲利 {money(shop.last.profit)}
+            {shop.last.missed > 0 ? `，缺貨少做 ${shop.last.missed.toLocaleString()} 份` : ""}
+          </p>
+        )}
+        <p class="small dim">
+          下個開賽日預估賣 {next.sold.toLocaleString()} 份、獲利 {money(next.profit)}
+        </p>
+        <Field label="售價（日圓）" hint={`參考價 ${money(cat.refPrice)}；超過 1.2 倍客人嫌貴走掉`}>
+          <input type="number" min={1} step={10} value={shop.price} onChange={(e) => act(p.vkey, "price", { slot, price: Number((e.target as HTMLInputElement).value) }, "已更新")} />
+        </Field>
+        {shop.mode === "direct" && (
+          <>
+            <p class="small">
+              庫存 {shop.stock.toLocaleString()}／{cap.toLocaleString()} 份・進貨每份 {money(unit)}
+            </p>
+            <div class="row wrap">
+              {[SUPPLY_LOT * 2, room].filter((q, i, l) => q > 0 && q <= room && l.indexOf(q) === i).map((q) => (
+                <Btn key={q} small onClick={() => act(p.vkey, "restock", { slot, qty: q }, "進貨了")}>
+                  進 {q} 份 {money(q * unit)}
+                </Btn>
+              ))}
+              <label class="small">
+                <input type="checkbox" checked={shop.restock} onChange={(e) => act(p.vkey, "restock", { slot, auto: (e.target as HTMLInputElement).checked }, "已更新")} /> 自動進貨
+              </label>
+            </div>
+          </>
+        )}
+        <div class="row">
+          {shop.level < 3 && (
+            <Btn small kind="primary" onClick={() => act(p.vkey, "shop", { slot, op: "upgrade" }, "已升級")}>
+              升級 {money(shopUpgradeCost(shop.level))}
+            </Btn>
+          )}
+          <Btn small kind="ghost" onClick={() => confirmThen("撤掉這個攤位？\n只拿回三成開店費。", () => act(p.vkey, "shop", { slot, op: "close" }, "已撤店"), { danger: true })}>
+            撤店（拿回 {money(Math.round(shopBuildCost() * 0.3))}）
+          </Btn>
+        </div>
+      </div>
+    </Card>
   );
 }
 

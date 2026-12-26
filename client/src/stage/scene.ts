@@ -286,7 +286,7 @@ export class StageScene {
       // 第一次看這層，或店面格增減（擴建）：重排平面圖、重新生成人潮並熱身到穩態
       this.plan = layoutFloor(
         floor.lots.map((l) => l.slot),
-        { ground: floor.ground, links: floor.links, into: Object.fromEntries(floor.lots.filter((l) => l.into !== undefined).map((l) => [l.slot, l.into!])) },
+        { ground: floor.ground, links: floor.links, stalls: floor.stalls, into: Object.fromEntries(floor.lots.filter((l) => l.into !== undefined).map((l) => [l.slot, l.into!])) },
       );
       this.crowd = new CrowdSim({ plan: this.plan, rng: makeRng(this.seed + floor.id.length * 7919), maxAgents: CROWD_CAP[this.perf.level] });
       this.crowds.set(floor.id, { crowd: this.crowd, plan: this.plan, key, leftAt: this.time });
@@ -886,9 +886,11 @@ export class StageScene {
         if (lx > x0 * TILE - 8 && lx < x1 * TILE + 8) continue;
         glow(lx, cor.laneY * TILE, 84, 0xfff1b8, 0.4);
       }
-    glow(plan.fountain.x * TILE, plan.fountain.y * TILE, 110, 0x9fe0ff, 0.5);
-    const e = plan.escalator;
-    glow((e.x + e.w / 2) * TILE, (e.y + e.h / 2) * TILE, 90, 0xffe29a, 0.4);
+    if (!plan.stalls) {
+      glow(plan.fountain.x * TILE, plan.fountain.y * TILE, 110, 0x9fe0ff, 0.5);
+      const e = plan.escalator;
+      glow((e.x + e.w / 2) * TILE, (e.y + e.h / 2) * TILE, 90, 0xffe29a, 0.4);
+    }
   }
 
   private updateSelect(): void {

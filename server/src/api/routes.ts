@@ -439,6 +439,16 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return result.publicState;
   });
 
+  app.post("/api/malls/:id/commands/preview", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireOperator(req, mallId);
+    const cmd = body(req).command;
+    if (typeof cmd !== "object" || cmd === null || typeof (cmd as { type?: unknown }).type !== "string") {
+      throw new ServiceError(400, "指令格式不正確");
+    }
+    return { cost: service.previewCost(mallId, { id: user.id, displayName: user.display_name }, cmd as Command) };
+  });
+
   /** 融資與保險頁：各金融機構的授信氣候與每個產品的預審（不扣任何東西） */
   app.get("/api/malls/:id/finance", async (req) => {
     const mallId = mallIdOf(req.params);

@@ -3732,6 +3732,16 @@ export class MallService {
     return { ...result, state: after, publicState: this.pub(mallId, after) };
   }
 
+  /** 事業指令會花多少（只試算、不套用）；不能做的指令回 0，讓真正送出時回報原因 */
+  previewCost(mallId: number, user: { id: number; displayName: string }, cmd: Command): number {
+    if (cmd.type !== "ventureOps" && cmd.type !== "ventureAct" && cmd.type !== "ventureSpecial") return 0;
+    const current = this.sync(mallId);
+    const r = applyCommand(current, cmd, { id: String(user.id), name: user.displayName });
+    if (!r.ok) return 0;
+    const total = (x: MallState) => x.funds + groupCashOf(x);
+    return Math.max(0, Math.round(total(current) - total(r.state)));
+  }
+
   // ───────── 集團內授權（階段 3 的 0b） ─────────
   /** 這個成員能不能下這道指令。pass（附這筆要記的額度花費）、deny（403）、queued（超過額度，已送待核准） */
   private permGate(mallId: number, user: { id: number; displayName: string }, current: MallState, cmd: Command): PermGate {

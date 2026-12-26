@@ -2,17 +2,26 @@
 // 藝人事務所有自己的版本（deep/talent/TalentGame）；其他事業共用這一個。
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { dayOfTick, ordersOf, type GState, type PublicMallState, type VentureSpec } from "@coidle/shared";
+import { dayOfTick, keibaSiteOf, ordersOf, type GState, type PublicMallState, type VentureSpec } from "@coidle/shared";
 import { money } from "../format";
 import { VENTURE_TABS, VTabs, setVTab, vtabOf } from "../components/VTabs";
 import { nextOf } from "./ventureGuide";
+import { KeibaGame } from "./deep/keiba/KeibaGame";
 import { CutawayView } from "./cutaway/CutawayView";
 import { CUTAWAYS } from "./cutaway/rooms";
 
-export function VentureGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "kind" | "icon">; title: string; v: GState; vkey: string; onBack: () => void; children: ComponentChildren }) {
+type GameProps = { s: PublicMallState; spec: Pick<VentureSpec, "kind" | "icon">; v: GState; vkey: string; onBack: () => void; title: string; children: ComponentChildren };
+
+/** 賽馬場蓋好之後是自己的園區主畫面，其他事業共用下面這一個 */
+export function VentureGame(props: GameProps) {
+  const built = props.spec.kind === "keiba" && !!keibaSiteOf(props.v) && (props.v.assets.course ?? 0) > 0;
+  return built ? <KeibaGame {...props} /> : <SharedGame {...props} />;
+}
+
+function SharedGame(props: GameProps) {
   const { s, spec, v, vkey } = props;
   // 有房間剖面的事業：第一頁是「館內」，原本的街景排第二
-  const cutaway = !!CUTAWAYS[spec.kind];
+  const cutaway = !!CUTAWAYS[spec.kind] && spec.kind !== "keiba";
   const tabs: [string, string][] = cutaway ? [["home", "🏠 館內"], ...VENTURE_TABS[spec.kind]!] : VENTURE_TABS[spec.kind]!;
   const cur = vtabOf(vkey, tabs);
   const scene = tabs[0]![0];

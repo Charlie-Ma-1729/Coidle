@@ -14,7 +14,7 @@ export const KEIBA_SPEC: VentureSpec = {
   kind: "keiba",
   name: "賽馬事業",
   icon: "🏇",
-  blurb: "經營看台、美食層、停車接駁、廄舍與繁殖牧場。主辦和馬票是政府的事。",
+  blurb: "經營看台、美食攤位、停車接駁、廄舍與繁殖牧場。主辦和馬票是政府的事。",
   cost: 1_500_000,
   minLevel: 6,
   assets: [
@@ -26,7 +26,7 @@ export const KEIBA_SPEC: VentureSpec = {
     asset("ads", "廣告看板", "📣", "面", 60_000, 12, "開賽日的廣告收入"),
     asset("night", "夜間照明", "💡", "套", 500_000, 1, "開賽日收入 +15%"),
     asset("parking", "停車場", "🅿️", "區", 200_000, 12, "收停車費；不夠的話想來的人進不來"),
-    asset("shuttle", "接駁車", "🚌", "輛", 60_000, 15, "從車站接人；不收費"),
+    asset("shuttle", "接駁車", "🚌", "輛", 60_000, 15, "從車站接人；不收費，開賽日另付油料與加班費"),
     asset("stable", "廄舍", "🐴", "棟", 150_000, 36, "每棟最多寄養 10 匹"),
     asset("hands", "廄務員", "🧑‍🌾", "名", 20_000, 30, "照顧得好，馬主比較願意寄養"),
     asset("slope", "坡道訓練場", "⛰️", "座", 500_000, 1, "寄養意願與自產馬素質提高"),
@@ -68,5 +68,5 @@ export const KEIBA_SPEC: VentureSpec = {
   activeLines: (v) => [(v.assets.course ?? 0) > 0 ? "facility" : "", (v.assets.stable ?? 0) + (v.assets.farm ?? 0) > 0 ? "breeding" : ""].filter(Boolean),
   day: (v, c) => keibaDay(v, c.day),
   season: (day) => ([4, 5, 10, 11].includes(new Date(day * 86_400_000).getUTCMonth() + 1) ? "大賽季節：觀眾熱度高" : "平常月份"),
-  tips: ["開賽日依府縣的全年額度排在平日；沒開賽的日子靠廄舍、牧場與美食層。", "自己場地的比賽和轉播是同一場，事業主對賽果沒有任何影響力。"],
+  tips: ["開賽日依府縣的全年額度排在平日；沒開賽的日子靠廄舍、牧場與美食攤位。", "自己場地的比賽和轉播是同一場，事業主對賽果沒有任何影響力。"],
 };

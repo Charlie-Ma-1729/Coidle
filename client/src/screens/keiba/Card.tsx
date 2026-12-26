@@ -47,7 +47,7 @@ function HorseDetail({ r, win, place, onHorse }: { r: Runner; win: number; place
     ["騎手・負重", `${r.jockey}・${r.load}kg`],
     ["馬體重（較上場）", `${r.weight}kg（${diff(r.weightDiff)}）`],
     ["跑法", STYLE_LABEL[r.style]],
-    ["調教師", r.trainer ?? "-"],
+    ["練馬師", r.trainer ?? "-"],
     ["父／母", `${r.sire ?? "-"}／${r.dam ?? "-"}`],
     ["外祖父", r.damsire ?? "-"],
     ["生涯成績", r.record ? recordText(r.record) : "-"],

@@ -1,5 +1,5 @@
 // 賽馬事業的經營內容：看台、廄舍與招主、繁殖牧場、美食層（沿用商場的餐飲業態）、停車接駁、活動。全是純資料與純函式。
-import { CATEGORIES, CATEGORY_BY_ID, PRICE_TOLERANCE, SHOP_LEVEL_DRAW } from "../data";
+import { CATEGORIES, CATEGORY_BY_ID, PRICE_REJECT_RATE, PRICE_TOLERANCE, SHOP_LEVEL_DRAW } from "../data";
 import { vScale } from "../economy";
 import { isHostDay, type KeibaSite } from "../keiba/venue";
 import { rnd01, strHash } from "../keiba/race";
@@ -10,7 +10,21 @@ export interface KeibaShop {
   category: string;
   level: 1 | 2 | 3;
   mode: "direct" | "lease";
+  /** 售價（日圓） */
   price: number;
+  /** 庫存份數 */
+  stock: number;
+  /** 自動進貨：賣多少補多少；關掉就只賣庫存 */
+  restock: boolean;
+  /** 上一個開賽日的結果 */
+  last?: StallDay;
+}
+export interface StallDay {
+  sold: number;
+  revenue: number;
+  profit: number;
+  /** 缺貨沒做到的份數 */
+  missed: number;
 }
 export interface KeibaFoal {
   id: number;
@@ -29,7 +43,12 @@ export interface KeibaBirth {
 }
 export interface KeibaState {
   site?: KeibaSite;
-  trainers?: string[];
+  /** 聘用中的練馬師 */
+  hired?: Trainer[];
+  /** 目前來應徵的人 */
+  cands?: Trainer[];
+  /** 招募過幾次（候選人的種子） */
+  recruits?: number;
   shops?: KeibaShop[];
   foals?: KeibaFoal[];
   /** 下一匹幼駒的流水號 */
@@ -44,7 +63,17 @@ export interface KeibaState {
   auto?: string | null;
 }
 
-export const keibaOf = (v: { deep?: Record<string, unknown> }): KeibaState => (v.deep?.keiba ?? {}) as KeibaState;
+export const keibaOf = (v: { deep?: Record<string, unknown> }): KeibaState => {
+  const d = (v.deep?.keiba ?? {}) as KeibaState;
+  // 改版前開的攤位沒有庫存欄位、定價是倍率：補上預設值
+  for (const x of d.shops ?? []) {
+    if (x.stock !== undefined) continue;
+    x.stock = 0;
+    x.restock = true;
+    x.price = CATEGORY_BY_ID[x.category]?.refPrice ?? 500;
+  }
+  return d;
+};
 
 // ── 廄舍 ──
 export interface Trainer {
@@ -58,14 +87,26 @@ export interface Trainer {
   /** 自產馬素質加成 */
   boost: number;
 }
-export const TRAINERS: Trainer[] = [
-  { id: "sakai", name: "坂井 孝", good: "短距離", salary: 2500, appeal: 40, boost: 0.03 },
-  { id: "mori", name: "森田 和美", good: "中距離", salary: 4000, appeal: 60, boost: 0.05 },
-  { id: "kudo", name: "工藤 誠", good: "長距離", salary: 4000, appeal: 60, boost: 0.05 },
-  { id: "oba", name: "大場 玲子", good: "泥地", salary: 3000, appeal: 50, boost: 0.04 },
-  { id: "kaneko", name: "金子 修", good: "名伯樂", salary: 9000, appeal: 110, boost: 0.1 },
-  { id: "hara", name: "原 美香", good: "新馬調教", salary: 2000, appeal: 30, boost: 0.06 },
-];
+const FAMILY = ["坂井", "森田", "工藤", "大場", "金子", "原", "宮本", "石原", "片山", "藤井", "秋山", "西川", "菅野", "久保", "荒木", "松尾", "今村", "吉川"];
+const GIVEN = ["孝", "和美", "誠", "玲子", "修", "美香", "隆", "由紀", "健一", "直美", "勝", "千尋", "学", "恵"];
+const GOOD = ["短距離", "中距離", "長距離", "泥地", "草地", "新馬訓練"];
+/** 招募時來應徵的三個人：實力和薪水成正比，偶爾出現名練馬師 */
+export function trainerCands(seed: number): Trainer[] {
+  return [0, 1, 2].map((i) => {
+    const h = seed + i * 7919;
+    const at = <T,>(k: number, l: T[]): T => l[Math.floor(rnd01(h, k) * l.length)]!;
+    const skill = rnd01(h, 3) ** 1.6;
+    return {
+      id: `t${seed}-${i}`,
+      name: `${at(1, FAMILY)} ${at(2, GIVEN)}`,
+      good: at(4, GOOD),
+      salary: Math.round((1500 + 8000 * skill) / 100) * 100,
+      appeal: Math.round(25 + 95 * skill),
+      boost: Math.round((0.02 + 0.09 * skill) * 100) / 100,
+    };
+  });
+}
+export const RECRUIT_COST = (): number => vScale(8_000);
 export const MAX_TRAINERS = 3;
 export const HORSES_PER_STABLE = 10;
 
@@ -93,34 +134,54 @@ export const stallionFee = (id: string): number => vScale(STALLIONS.find((s) => 
 /** 幼駒素質：種公馬基準 ± 運氣 ＋ 調教師與設施的小幅加成（運氣佔大部分，養不出穩贏的馬） */
 export function foalQuality(v: GState, stallion: string, seed: number): number {
   const s = STALLIONS.find((x) => x.id === stallion)!;
-  const boost = (keibaOf(v).trainers ?? []).reduce((a, id) => Math.max(a, TRAINERS.find((t) => t.id === id)?.boost ?? 0), 0);
+  const boost = (keibaOf(v).hired ?? []).reduce((a, t) => Math.max(a, t.boost), 0);
   const facility = ((v.assets.slope ?? 0) + (v.assets.pool ?? 0)) * 0.02;
   return Math.min(1, Math.max(0, s.base + (rnd01(seed, 3) - 0.5) * 0.7 + boost + facility));
 }
 /** 拍賣價＝配種費 ×（0.6～1.6，看素質）；好種公馬期望值略高於配種費，不是印鈔機 */
 export const auctionPrice = (f: Pick<KeibaFoal, "stallion" | "quality">): number => Math.round(stallionFee(f.stallion) * (0.6 + f.quality));
 
-// ── 美食層 ──
+// ── 美食攤位（照商場的規則：業態、定價、庫存、進貨、三級、自營／招商） ──
 export const FOOD_SLOTS = 10;
-/** 商場的餐飲業態直接拿來用 */
 export const VENUE_FOODS = CATEGORIES.filter((c) => c.group === "food" && !c.facility && !c.minLevel);
 export const shopBuildCost = (): number => vScale(150_000);
 export const shopUpgradeCost = (level: number): number => vScale(level === 1 ? 100_000 : 150_000);
-/** 客單價越高的業態，一天做的毛利略高（開店費一樣，差在客層） */
-const catPull = (id: string): number => {
-  const c = CATEGORY_BY_ID[id];
-  if (!c) return 0;
-  return 0.8 + Math.min(0.4, (c.refPrice * (1 - c.costRatio)) / 3000);
+export const stallUnitCost = (category: string): number => {
+  const c = CATEGORY_BY_ID[category]!;
+  return Math.max(1, Math.ceil(c.refPrice * c.costRatio));
 };
-/** 一間店在開賽日的毛利（原始值）。重複業態互相搶客；定價超過 1.2 倍客人走掉（和商場一樣） */
-export function shopProfit(shop: KeibaShop, all: KeibaShop[], crowd: number): number {
+export const stallCap = (level: number): number => 400 + 300 * (level - 1);
+/** 開賽日每個攤位的固定人事 */
+export const stallWage = (s: Pick<KeibaShop, "category" | "level">): number => CATEGORY_BY_ID[s.category]!.wage * s.level;
+/** 超過參考價約 1.2 倍客人逐步放棄（和商場同一條曲線，敏感度取中間值） */
+export const stallAcceptance = (s: Pick<KeibaShop, "category" | "price">): number => {
+  const ratio = s.price / CATEGORY_BY_ID[s.category]!.refPrice;
+  return ratio <= PRICE_TOLERANCE ? 1 : Math.exp(-1.4 * PRICE_REJECT_RATE * (ratio - PRICE_TOLERANCE));
+};
+/** 想買的份數：看入場人數、同業態有幾攤、等級和定價 */
+export function stallDemand(shop: KeibaShop, all: KeibaShop[], crowd: number, boost = 1): number {
   const same = all.filter((s) => s.category === shop.category).length;
   const variety = 1 + 0.02 * Math.min(8, new Set(all.map((s) => s.category)).size - 1);
-  const demand = shop.price > PRICE_TOLERANCE ? Math.max(0.3, 1 - (shop.price - PRICE_TOLERANCE) * 3) : 1.1 - (shop.price - 1) * 0.5;
-  const traffic = Math.min(1.2, Math.sqrt(crowd / 30_000));
-  const direct = 12_000 * catPull(shop.category) * SHOP_LEVEL_DRAW[shop.level]! * shop.price * demand * traffic * variety / Math.sqrt(same);
-  // 招商省事但略低於自營
-  return shop.mode === "lease" ? direct * 0.88 : direct;
+  const cat = CATEGORY_BY_ID[shop.category]!;
+  // 貴的東西買的人少一點（以 900 圓為中心）
+  const pull = Math.min(1.5, Math.max(0.5, (900 / cat.refPrice) ** 0.5));
+  const cheap = Math.min(1.25, Math.max(0.8, 1 + (cat.refPrice - shop.price) / cat.refPrice / 2));
+  return Math.round((crowd * 0.011 * pull * SHOP_LEVEL_DRAW[shop.level]! * stallAcceptance(shop) * cheap * variety * boost) / Math.sqrt(same));
+}
+/** 一個開賽日的結果（不改狀態） */
+export function stallDay(shop: KeibaShop, all: KeibaShop[], crowd: number, boost = 1): StallDay {
+  const want = stallDemand(shop, all, crowd, boost);
+  const unit = stallUnitCost(shop.category);
+  const can = Math.min(want, CATEGORY_BY_ID[shop.category]!.baseCapacity * 72 * shop.level);
+  const stock = shop.stock ?? 0;
+  const sold = (shop.restock ?? true) || shop.mode === "lease" ? can : Math.min(can, stock);
+  const sales = sold * shop.price;
+  // 招商：收租金抽成，成本和人事由租戶出
+  if (shop.mode === "lease") {
+    const take = Math.round(sales * 0.12 + stallWage(shop));
+    return { sold, revenue: take, profit: take, missed: 0 };
+  }
+  return { sold, revenue: sales, profit: sales - sold * unit - stallWage(shop), missed: can - sold };
 }
 
 // ── 活動 ──
@@ -166,12 +227,14 @@ export function keibaDay(v: GState, day: number): GDay {
   const parkPrice = clampPrice(v.prices.parking);
   const park = host ? vScale(Math.min(crowd / 4, n("parking") * 1200) * 2 * parkPrice * demandOf(parkPrice) * thin) : 0;
 
+  // 攤位只在開賽日營業
   const shops = d.shops ?? [];
-  const foodBase = shops.reduce((a, s) => a + shopProfit(s, shops, host ? crowd : 2000), 0);
-  const food = vScale(foodBase * (host ? thin * (promo?.id === "gourmet" ? 1.3 : 1) : 0.1));
+  const stalls = host ? shops.map((x) => stallDay(x, shops, crowd, promo?.id === "gourmet" ? 1.3 : 1)) : [];
+  const food = stalls.reduce((a, x) => a + x.revenue, 0);
+  const foodCost = stalls.reduce((a, x) => a + x.revenue - x.profit, 0);
 
   // 廄舍：馬主寄養
-  const trainers = (d.trainers ?? []).map((id) => TRAINERS.find((t) => t.id === id)!).filter(Boolean);
+  const trainers = d.hired ?? [];
   const fee = clampPrice(v.prices.boarding);
   const wish = (100 + trainers.reduce((a, t) => a + t.appeal, 0) + 40 * n("slope") + 30 * n("pool") + 4 * n("hands")) * demandOf(fee);
   const horses = Math.round(Math.min(n("stable") * HORSES_PER_STABLE, wish + (d.homebred ?? 0)));
@@ -182,7 +245,10 @@ export function keibaDay(v: GState, day: number): GDay {
   const venue = vScale(2500 * n("course") + 1200 * (n("stand") + n("reserved") + n("vip")) + 600 * n("screen") + 500 * n("night") + 400 * n("parking"));
   const cost =
     venue * (host ? 3 : 0.4) +
-    vScale(800 * n("stable") + 500 * n("hands") + 1000 * (n("slope") + n("pool")) + 800 * n("farm") + trainers.reduce((a, t) => a + t.salary, 0) + 600 * n("shuttle"));
+    vScale(800 * n("stable") + 500 * n("hands") + 1000 * (n("slope") + n("pool")) + 800 * n("farm") + trainers.reduce((a, t) => a + t.salary, 0) + 600 * n("shuttle")) +
+    // 接駁車開賽日另付油料和駕駛加班
+    (host ? vScale(1500 * n("shuttle")) : 0) +
+    foodCost;
 
   return {
     day,

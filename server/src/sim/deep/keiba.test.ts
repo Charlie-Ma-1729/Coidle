@@ -11,13 +11,16 @@ const make = () => {
 const act = (x: ReturnType<typeof make>, action: string, args: Record<string, unknown>, day = 20000) => keibaSim.act!(x.s, x.v, "keiba", action, args, day);
 
 describe("賽馬事業的經營動作", () => {
-  it("美食層：開店、升級、定價、撤店；非餐飲不能開", () => {
+  it("攤位：開店、升級、定價、撤店；非餐飲不能開", () => {
     const x = make();
     expect(act(x, "shop", { slot: 0, op: "open", category: "electronics" })).toBeTruthy();
     expect(act(x, "shop", { slot: 0, op: "open", category: "grocery" })).toBeNull();
     expect(x.s.funds).toBe(100_000_000_000 - shopBuildCost());
     expect(act(x, "shop", { slot: 0, op: "upgrade" })).toBeNull();
-    expect(act(x, "price", { slot: 0, price: 9 })).toBeTruthy();
+    expect(act(x, "price", { slot: 0, price: 0 })).toBeTruthy();
+    expect(act(x, "restock", { slot: 0, qty: 7 })).toBeTruthy();
+    expect(act(x, "restock", { slot: 0, qty: 100 })).toBeNull();
+    expect(keibaOf(x.v).shops![0]!.stock).toBe(100);
     const withShop = keibaDay(x.v, 20000).revenue;
     expect(act(x, "shop", { slot: 0, op: "close" })).toBeNull();
     expect(keibaDay(x.v, 20000).revenue).toBeLessThan(withShop);

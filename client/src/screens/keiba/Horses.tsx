@@ -1,4 +1,4 @@
-// 馬匹資料庫：搜尋名冊、看一匹馬的血統、調教師與戰績。
+// 馬匹資料庫：搜尋名冊、看一匹馬的血統、練馬師與戰績。
 import { useEffect, useState } from "preact/hooks";
 import type { HorseProfile, HorseRecord, HorseSummary } from "@coidle/shared";
 import { request } from "../../api";
@@ -23,7 +23,7 @@ function Search({ onPick }: { onPick: (id: number) => void }) {
   }, [q]);
   return (
     <div>
-      <input type="search" class="kb-search" placeholder="用馬名、調教師或父馬搜尋" aria-label="搜尋馬匹" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
+      <input type="search" class="kb-search" placeholder="用馬名、練馬師或父馬搜尋" aria-label="搜尋馬匹" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
       {!list ? (
         <p class="empty">載入中…</p>
       ) : list.length === 0 ? (
@@ -65,7 +65,7 @@ function Profile({ id, onBack, onRace }: { id: number; onBack: () => void; onRac
               [
                 ["性別年齡・毛色", `${h.sexAge}・${COAT_NAMES[h.coat] ?? "-"}`],
                 ["所屬", baseName(h.base)],
-                ["調教師", h.trainer],
+                ["練馬師", h.trainer],
                 ["父", h.sire],
                 ["母", h.dam],
                 ["外祖父", h.damsire],

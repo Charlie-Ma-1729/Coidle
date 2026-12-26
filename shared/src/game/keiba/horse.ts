@@ -1,4 +1,4 @@
-// 馬匹名冊的規則：一匹馬的名字、血統、調教師（全部虛構），以及每個班別收哪些馬。純函式；紀錄存在伺服器。
+// 馬匹名冊的規則：一匹馬的名字、血統、練馬師（全部虛構），以及每個班別收哪些馬。純函式；紀錄存在伺服器。
 import { COATS, rnd01, strHash, type RunStyle } from "./race";
 
 export type HorseBase = "central" | "local";

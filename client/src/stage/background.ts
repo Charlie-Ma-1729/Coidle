@@ -319,34 +319,37 @@ export function getFloorBackground(plan: FloorPlan, key: string): Texture {
   }
 
   // 中庭兩側的地面金線
-  r(x, 0xb89a4a, x0 * TILE, TILE, 1, (bottomEdge - 1) * TILE, 0.7);
-  r(x, 0xb89a4a, x1 * TILE - 1, TILE, 1, (bottomEdge - 1) * TILE, 0.7);
+  if (!plan.stalls) r(x, 0xb89a4a, x0 * TILE, TILE, 1, (bottomEdge - 1) * TILE, 0.7);
+  if (!plan.stalls) r(x, 0xb89a4a, x1 * TILE - 1, TILE, 1, (bottomEdge - 1) * TILE, 0.7);
 
   // 服務區塊（沒店面的欄位）
   plan.serviceBlocks.forEach((b, i) => drawServiceBlock(x, t, b, i));
 
-  // 側廊盡頭的區塊：左上廁所、右上電梯、左下樓梯、右下提款機
-  const topH = 6;
-  const bottomY = plan.height - 1 - topH;
-  block(x, t, 0, TILE, SIDE * TILE, topH * TILE, "wc", "top");
-  block(x, t, (plan.width - SIDE) * TILE, TILE, SIDE * TILE, topH * TILE, "elevator", "top");
-  block(x, t, 0, bottomY * TILE, SIDE * TILE, topH * TILE, "stairs", "bottom");
-  block(x, t, (plan.width - SIDE) * TILE, bottomY * TILE, SIDE * TILE, topH * TILE, "atm", "bottom");
-  // island 版型：兩條走道之間的側廊是行人通道（保持地板），只放盆栽
-  if (plan.layout === "island") {
-    const sideMidTop = (plan.corridors[0]!.y + plan.corridors[0]!.h) * TILE;
-    const sideMidBottom = plan.corridors[1]!.y * TILE;
-    for (const px of [0.9, plan.width - 0.9]) {
-      palm(x, px * TILE, sideMidTop + 3 * TILE);
-      palm(x, px * TILE, sideMidBottom - 2 * TILE);
+  // 攤位街沒有中庭與服務設施
+  if (!plan.stalls) {
+    // 側廊盡頭的區塊：左上廁所、右上電梯、左下樓梯、右下提款機
+    const topH = 6;
+    const bottomY = plan.height - 1 - topH;
+    block(x, t, 0, TILE, SIDE * TILE, topH * TILE, "wc", "top");
+    block(x, t, (plan.width - SIDE) * TILE, TILE, SIDE * TILE, topH * TILE, "elevator", "top");
+    block(x, t, 0, bottomY * TILE, SIDE * TILE, topH * TILE, "stairs", "bottom");
+    block(x, t, (plan.width - SIDE) * TILE, bottomY * TILE, SIDE * TILE, topH * TILE, "atm", "bottom");
+    // island 版型：兩條走道之間的側廊是行人通道（保持地板），只放盆栽
+    if (plan.layout === "island") {
+      const sideMidTop = (plan.corridors[0]!.y + plan.corridors[0]!.h) * TILE;
+      const sideMidBottom = plan.corridors[1]!.y * TILE;
+      for (const px of [0.9, plan.width - 0.9]) {
+        palm(x, px * TILE, sideMidTop + 3 * TILE);
+        palm(x, px * TILE, sideMidBottom - 2 * TILE);
+      }
     }
-  }
 
-  // 中庭擺設
-  const f = plan.fountain;
-  fountain(x, f.x * TILE, f.y * TILE);
-  const e = plan.escalator;
-  escalator(x, e.x * TILE, e.y * TILE, e.w * TILE, e.h * TILE);
+    // 中庭擺設
+    const f = plan.fountain;
+    fountain(x, f.x * TILE, f.y * TILE);
+    const e = plan.escalator;
+    escalator(x, e.x * TILE, e.y * TILE, e.w * TILE, e.h * TILE);
+  }
   if (plan.layout === "island") {
     // 上方中庭：棕櫚與長椅
     const ty = 4 * TILE;
