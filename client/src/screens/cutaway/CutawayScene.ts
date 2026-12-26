@@ -19,8 +19,8 @@ export interface SceneInput {
   sign: number;
 }
 
-const WALL: Record<Theme, number> = { kitchen: 0x6a6f7a, lab: 0x2f4a5a, shelf: 0x54604a, diner: 0x6a4436, office: 0x3f4466, boss: 0x3d3a46, drugstore: 0x4a6a5a, clinic: 0x7a8a9a, depot: 0x55504a, market: 0x26304f, fulfil: 0x4a4f62, locker: 0x445066, pay: 0x5a4a62, server: 0x1f2a40 };
-const FLOOR: Record<Theme, number> = { kitchen: 0x9aa0aa, lab: 0x8a96a0, shelf: 0xb09a6a, diner: 0x8a5a38, office: 0x5a5a72, boss: 0x5b4636, drugstore: 0xc0c4b8, clinic: 0xbcc4cc, depot: 0x6a6258, market: 0x3a4054, fulfil: 0x6a6a70, locker: 0x70747e, pay: 0x8a7a6a, server: 0x2a3248 };
+const WALL: Record<Theme, number> = { classroom: 0x54684a, dispatch: 0x5a4f40, kitchen: 0x6a6f7a, lab: 0x2f4a5a, shelf: 0x54604a, diner: 0x6a4436, office: 0x3f4466, boss: 0x3d3a46, drugstore: 0x4a6a5a, clinic: 0x7a8a9a, depot: 0x55504a, market: 0x26304f, fulfil: 0x4a4f62, locker: 0x445066, pay: 0x5a4a62, server: 0x1f2a40 };
+const FLOOR: Record<Theme, number> = { classroom: 0xa9854f, dispatch: 0x7a7266, kitchen: 0x9aa0aa, lab: 0x8a96a0, shelf: 0xb09a6a, diner: 0x8a5a38, office: 0x5a5a72, boss: 0x5b4636, drugstore: 0xc0c4b8, clinic: 0xbcc4cc, depot: 0x6a6258, market: 0x3a4054, fulfil: 0x6a6a70, locker: 0x70747e, pay: 0x8a7a6a, server: 0x2a3248 };
 const GOODS = [0xd9534f, 0x4f8fe3, 0x52b788, 0xf0c040, 0xe05fa2, 0x8a5ff0];
 
 const box = (x: Ctx, px: number, py: number, w: number, h: number, col: number) => {
@@ -35,6 +35,26 @@ const shelves = (x: Ctx, px: number, floorY: number, cols: number, rows: number,
 
 /** 每種房間的擺設；座標以地板（fy）與房間左緣（rx）為準 */
 const PROPS: Record<Theme, (x: Ctx, rx: number, fy: number, n: number) => void> = {
+  classroom: (x, rx, fy, n) => {
+    box(x, rx + 24, fy - 68, 80, 30, 0x2f5a44);
+    for (let i = 0; i < 4; i++) r(x, 0xfffdf4, rx + 30, fy - 62 + i * 6, 26 + ((i * 17) % 40), 1);
+    const desks = Math.max(1, Math.min(8, n * 2));
+    for (let i = 0; i < desks; i++) {
+      const px = rx + 14 + (i % 4) * 28;
+      const py = fy - (i < 4 ? 14 : 2);
+      box(x, px, py, 18, 3, 0xc9a86a);
+      r(x, 0x6a4a30, px + 2, py + 3, 2, 7);
+      r(x, 0x6a4a30, px + 14, py + 3, 2, 7);
+    }
+  },
+  dispatch: (x, rx, fy, n) => {
+    box(x, rx + 8, fy - 66, 54, 34, 0xc9a86a);
+    for (let i = 0; i < 9; i++) r(x, i < n ? 0xfffdf4 : 0xb8985a, rx + 13 + (i % 3) * 16, fy - 62 + Math.floor(i / 3) * 10, 12, 7);
+    for (let i = 0; i < 3; i++) box(x, rx + 74 + i * 17, fy - 56, 15, 56, 0x8a909c);
+    box(x, rx + 14, fy - 12, 44, 5, 0x4f6a9a);
+    r(x, 0x6a6f7a, rx + 16, fy - 7, 3, 7);
+    r(x, 0x6a6f7a, rx + 53, fy - 7, 3, 7);
+  },
   kitchen: (x, rx, fy) => {
     box(x, rx + 10, fy - 52, 50, 12, 0xc8ccd4);
     r(x, 0x6a6f7a, rx + 26, fy - 66, 14, 14);

@@ -1,7 +1,7 @@
 // 房間剖面主畫面的純邏輯（食品、藥妝、科技）：有哪些房間、點了去哪一頁、各有幾座。不碰 Pixi／DOM。
 import { clinicsOf, depotsOf, fcOf, hubsOf, labsOf, lockersOf, outletsOf, plantsOf, shelvesOf, storesOf, towersOf, type GState } from "@coidle/shared";
 
-export type Theme = "kitchen" | "lab" | "shelf" | "diner" | "office" | "boss" | "drugstore" | "clinic" | "depot" | "market" | "fulfil" | "locker" | "pay" | "server";
+export type Theme = "classroom" | "dispatch" | "kitchen" | "lab" | "shelf" | "diner" | "office" | "boss" | "drugstore" | "clinic" | "depot" | "market" | "fulfil" | "locker" | "pay" | "server";
 
 export interface RoomDef {
   theme: Theme;
@@ -15,6 +15,15 @@ export interface RoomDef {
 const deep = <T,>(v: GState, kind: string): T | undefined => (v.deep as Record<string, unknown> | undefined)?.[kind] as T | undefined;
 
 export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
+  staffing: {
+    sign: 0xf0c040,
+    rooms: [
+      { theme: "classroom", name: "補習教室", tab: "ops", count: (v) => (v as unknown as { classes?: number }).classes ?? 0 },
+      { theme: "dispatch", name: "派遣人員", tab: "ops", count: (v) => (v as unknown as { workers?: number }).workers ?? 0 },
+      { theme: "office", name: "營運室", tab: "ops" },
+      { theme: "boss", name: "社長室", tab: "sum" },
+    ],
+  },
   food: {
     sign: 0xff8a3a,
     rooms: [
@@ -72,7 +81,7 @@ export interface Plan {
 
 /** 直向 2 欄 3 層、橫向 3 欄 2 層 */
 export function planFor(kind: string, v: GState, portrait: boolean): Plan {
-  const cols = portrait ? 2 : 3;
+  const cols = portrait || CUTAWAYS[kind]!.rooms.length === 4 ? 2 : 3;
   const h = portrait ? 126 : 96;
   const defs = CUTAWAYS[kind]!.rooms;
   return {

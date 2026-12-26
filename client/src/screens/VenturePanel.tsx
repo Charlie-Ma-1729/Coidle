@@ -177,7 +177,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
   if (game && Scene && spec.kind === "talent") return <Scene s={s} spec={spec} v={v} vkey={key} common={common} onBack={onBack} />;
   if (game && Scene && onBack)
     return (
-      <VentureGame s={s} spec={spec} v={v} vkey={key} onBack={onBack}>
+      <VentureGame s={s} spec={spec} title={instanceName(spec, key, v)} v={v} vkey={key} onBack={onBack}>
         <Scene s={s} spec={spec} v={v} vkey={key} />
         {common}
       </VentureGame>

@@ -14,6 +14,10 @@ const step = (label: string, tab: string, done: boolean): Step => ({ label, tab,
 
 export function stepsOf(kind: string, v: GState): Step[] {
   switch (kind) {
+    case "staffing": {
+      const s = v as unknown as { workers?: number; classes?: number };
+      return [step("招募第一批派遣人員", "ops", (s.workers ?? 0) > 0), step("開第一個補習班級", "ops", (s.classes ?? 0) > 0)];
+    }
     case "food":
       return [
         step("蓋第一座中央廚房", "sum", plantsOf(v) > 0),

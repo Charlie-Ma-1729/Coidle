@@ -36,6 +36,7 @@ import { VentureIntroSheet, type Intro } from "../components/VentureIntro";
 import { openGroupHome } from "../groupNav";
 import { myGroup, openPersonal, run, state } from "../store";
 import { VenturePanel } from "./VenturePanel";
+import { VTab } from "../components/VTabs";
 import { SpecialCard } from "../components/SpecialCard";
 import { BrandEntryCard } from "../components/BrandEntryCard";
 import { StaffingStageView } from "./deep/StaffingStageView";
@@ -159,6 +160,7 @@ export function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
   const focus = (f: StaffingLine | "none") => run({ type: "staffingOps", focus: f }, "專攻已更新");
   return (
     <>
+      <VTab id="sum">
       {ev && (
         <Card title={`${ev.icon} ${ev.title}`} right={<Chip tone="amber">要處理</Chip>}>
           <div class="stack">
@@ -171,6 +173,8 @@ export function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
           </div>
         </Card>
       )}
+      </VTab>
+      <VTab id="map">
       <Card title="🏫 補習班與派遣事務所">
         <StaffingStageView
           input={{
@@ -185,7 +189,8 @@ export function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
         />
         <p class="small dim">一扇亮窗＝一班（9–21 點上課，學生多寡跟著昨天人數）；巴士接走派出去的人；左邊是進駐商場的補習班與研修中心。</p>
       </Card>
-      <BrandEntryCard venture="staffing" />
+      </VTab>
+      <VTab id="sum">
       <Card title="🧑‍🏫 人力派遣・教育" right={<Chip tone={month30 >= 0 ? "green" : "red"}>近 {v.hist.length} 天 {money(month30)}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -214,6 +219,8 @@ export function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="ops">
       <Card title="調整規模">
         <div class="stack">
           <div class="row">
@@ -262,6 +269,10 @@ export function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="sum">
+      <BrandEntryCard venture="staffing" />
+      </VTab>
     </>
   );
 }
