@@ -59,13 +59,10 @@ hengchun|恆春|taiwan|tour|s|ts|22.004|120.744|1|rail
 nantou|南投|taiwan|res|s|tn|23.916|120.685|0|rail
 magong|馬公|taiwan|tour|xs|ts|23.566|119.579|1|lrt
 kinmen|金城|taiwan|tour|xs|tn|24.434|118.317|1|lrt
-garapan|ガラパン|nanyo|tour|s|ny|15.207|145.720|1|lrt
-tinian|テニアン|nanyo|tour|xs|ny|14.968|145.622|1|lrt
+garapan|彩帆|nanyo|tour|s|ny|15.207|145.720|1|lrt
+tinian|天仁央|nanyo|tour|xs|ny|14.968|145.622|1|lrt
 rota|ロタ|nanyo|res|xs|ny|14.140|145.146|1|lrt
-koror|コロール|nanyo|tour|s|ny|7.342|134.479|1|lrt
-natsushima|夏島|nanyo|res|xs|ny|7.367|151.883|1|lrt
-kolonia|コロニア|nanyo|res|xs|ny|6.964|158.208|1|lrt
-jaluit|ヤルート|nanyo|res|xs|ny|5.919|169.643|1|lrt
+akashi_guam|大宮島明石|nanyo|tour|s|ny|13.475|144.750|1|lrt
 ryotsu|両津|niigata|retro|xs|hs|38.079|138.433|1|lrt
 izuhara|厳原|nagasaki|retro|xs|ky|34.202|129.287|1|lrt
 gonoura|郷ノ浦|nagasaki|res|xs|ky|33.749|129.691|1|lrt
@@ -76,6 +73,8 @@ saigo|西郷|shimane|res|xs|cs|36.203|133.335|1|lrt
 sumoto|洲本|hyogo|tour|xs|ks|34.343|134.895|1|lrt
 hachijo|八丈島|tokyo|tour|xs|kt|33.113|139.790|1|lrt
 chichijima|父島|tokyo|tour|xs|ny|27.094|142.192|1|lrt
+hahajima|母島|tokyo|res|xs|ny|26.640|142.160|1|lrt
+iwoto|硫黄島|tokyo|res|xs|ny|24.784|141.323|1|lrt
 wajima|輪島|ishikawa|retro|xs|hs|37.391|136.899|1|rail
 esashi|江差|hokkaido|retro|xs|hk|41.869|140.127|1|rail
 towada|十和田|aomori|res|xs|th|40.612|141.206|0|rail

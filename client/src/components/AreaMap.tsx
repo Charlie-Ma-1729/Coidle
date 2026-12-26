@@ -13,7 +13,7 @@ const BOX: Record<AreaKey, [number, number, number, number]> = {
   karafuto: [141.2, 45.6, 145.2, 54.6],
   taiwan: [117.8, 21.6, 122.6, 25.6],
   okinawa: [123.6, 23.9, 129.0, 27.2],
-  nanyo: [132, 3, 173, 29],
+  nanyo: [139, 11.6, 148, 28],
 };
 
 /** 把地區等比例（麥卡托）搬進日本地圖的範圍，沿用同一套視角與縮放 */
@@ -37,7 +37,7 @@ function areaView(area: AreaKey, at: (lon: number, lat: number) => [number, numb
   return { lon: (minLon + maxLon) / 2, lat: invMercY((mercY(minLat) + mercY(maxLat)) / 2), zoom };
 }
 
-export const areaOfStation = (s: { pref: string; id: string }): AreaKey | undefined => (s.pref === "okinawa" ? "okinawa" : s.pref === "karafuto" || s.pref === "taiwan" || s.pref === "nanyo" ? s.pref : s.id === "chichijima" ? "nanyo" : undefined);
+export const areaOfStation = (s: { pref: string; id: string }): AreaKey | undefined => (s.pref === "okinawa" ? "okinawa" : s.pref === "karafuto" || s.pref === "taiwan" || s.pref === "nanyo" ? s.pref : ["chichijima", "hahajima", "iwoto"].includes(s.id) ? "nanyo" : undefined);
 
 const TIER_COLOR: Record<string, number> = { xl: 0xff6fa5, l: 0xffc24a, m: 0x4ad0e0, s: 0x8fa3c0, xs: 0x6b7388 };
 const TIER_SIZE: Record<string, number> = { xl: 1.5, l: 1.2, m: 1, s: 0.8, xs: 0.6 };
