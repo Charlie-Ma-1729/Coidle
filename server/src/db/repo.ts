@@ -400,6 +400,10 @@ export class Repo {
     return (this.db.prepare("SELECT hq_group AS g FROM malls WHERE id = ?").get(mallId) as { g: number | null } | undefined)?.g ?? null;
   }
 
+  /** 參加國家更新與競馬的：一般商場＋集團本部（本部在資料表上是 sandbox，但集團的稅和事業都在那裡） */
+  playerStateIds(): number[] {
+    return (this.db.prepare("SELECT id FROM malls WHERE sandbox = 0 OR hq_group IS NOT NULL ORDER BY id").all() as { id: number }[]).map((r) => r.id);
+  }
   sandboxIds(): number[] {
     return (this.db.prepare("SELECT id FROM malls WHERE sandbox = 1 AND hq_group IS NULL ORDER BY id").all() as { id: number }[]).map((r) => r.id);
   }

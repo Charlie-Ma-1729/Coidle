@@ -914,7 +914,7 @@ export class MallService {
       peek: (id) => this.sync(id),
       mutate: (id, fn) => this.mutate(id, fn),
       controllingGroup: (id) => this.holding.controllingGroupOfMall(id),
-      mallIds: () => repo.allMalls().filter((m) => !m.sandbox).map((m) => m.id),
+      mallIds: () => repo.playerStateIds(),
     });
     this.keiba = new KeibaService(repo, { now: () => this.now(), serverTick: () => this.serverTick(), realMsAtTick: (tick) => serverRealMsAt(tick, repo.serverClock()), playerVenues: () => this.keibaVenues() });
     this.book = new BookService(repo, now, {
@@ -1020,11 +1020,10 @@ export class MallService {
   private keibaCache: { at: number; venues: Venue[] } | null = null;
   keibaVenues(): Venue[] {
     if (this.keibaCache && Math.abs(this.now() - this.keibaCache.at) < 5000) return this.keibaCache.venues;
-    const venues = this.repo.allMalls().flatMap((m) => {
-      if (m.sandbox) return [];
-      const v = this.sync(m.id).ventures?.keiba;
+    const venues = this.repo.playerStateIds().flatMap((id) => {
+      const v = this.sync(id).ventures?.keiba;
       const site = v && keibaSiteOf(v);
-      return site && (v.assets.course ?? 0) > 0 ? [{ id: `p${m.id}`, name: site.name, pref: site.pref, kind: "local" as const, lap: 1400, straight: 310, turn: site.turn, hostDays: site.days }] : [];
+      return site && (v.assets.course ?? 0) > 0 ? [{ id: `p${id}`, name: site.name, pref: site.pref, kind: "local" as const, lap: 1400, straight: 310, turn: site.turn, hostDays: site.days }] : [];
     });
     this.keibaCache = { at: this.now(), venues };
     return venues;
@@ -3278,7 +3277,7 @@ export class MallService {
     }
     // 納稅額：搬進國庫帳（測試商場不記）
     if (s.govTax) {
-      if (!this.repo.isSandbox(mallId)) this.repo.addGovTax(mallId, govQuarterOf(dayOfTick(s.tick)), s.govTax);
+      if (!this.repo.isSandbox(mallId) || this.repo.groupOfHq(mallId) !== null) this.repo.addGovTax(mallId, govQuarterOf(dayOfTick(s.tick)), s.govTax);
       delete s.govTax;
     }
     this.repo.saveState(mallId, s.tick, JSON.stringify(s), this.now());
