@@ -7,6 +7,7 @@ import { Application, Container, Graphics, Text } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { H, W, crowdSize, daylight, spotOf, type ArtistView, type StageInput, STREET_H, POSTER_H, sceneHeight } from "./TalentStage.sim";
+import { placeWorld, type Cam } from "../../ui/camera";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -23,6 +24,12 @@ const DESK = [0xe0577b, 0x4f9dde, 0xe0b44a, 0x6fbf73, 0xb99be0];
 export class TalentStage {
   private app!: Application;
   private world = new Container();
+  private cam: Cam | null = null;
+
+  setCamera(c: Cam | null): void {
+    this.cam = c;
+    this.fit();
+  }
   private g = new Graphics();
   /** 海報牆下的文字（首發中／上架座數） */
   private labels: Text[] = [];
@@ -90,10 +97,7 @@ export class TalentStage {
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
     const h = sceneHeight(this.input?.entry, this.input?.posters?.length);
-    const raw = Math.min(sw / W, sh / h);
-    const sc = raw >= 1 ? Math.floor(raw * 4) / 4 : raw;
-    this.world.scale.set(sc);
-    this.world.position.set(Math.round((sw - W * sc) / 2), Math.round((sh - h * sc) / 2));
+    placeWorld(this.world, sw, sh, W, h, this.cam);
   }
 
   private tick(dt: number): void {

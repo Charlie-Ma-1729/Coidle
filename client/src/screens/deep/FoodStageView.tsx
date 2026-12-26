@@ -2,6 +2,8 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { FoodStage } from "./FoodStage";
 import type { StageInput } from "./FoodStage.sim";
+import { CameraBar } from "../../ui/camera";
+import { foodCams } from "./cameras";
 
 export function FoodStageView({ input }: { input: StageInput }) {
   const host = useRef<HTMLDivElement>(null);
@@ -29,5 +31,10 @@ export function FoodStageView({ input }: { input: StageInput }) {
     stage.current?.setInput(input);
   }, [input]);
 
-  return <div class="st-facmap" ref={host} style="aspect-ratio:360/170;max-height:420px;min-height:200px;width:100%" aria-label="食品工廠、通路與外食分店的街景" />;
+  return (
+    <>
+      <CameraBar stage={stage} cams={foodCams(input)} />
+      <div class="st-facmap" ref={host} style="aspect-ratio:360/170;max-height:420px;min-height:200px;width:100%" aria-label="食品工廠、通路與外食分店的街景" />
+    </>
+  );
 }

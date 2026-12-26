@@ -2,6 +2,8 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { TechStage } from "./TechStage";
 import type { StageInput } from "./TechStage.sim";
+import { CameraBar } from "../../ui/camera";
+import { techCams } from "./cameras";
 
 export function TechStageView({ input }: { input: StageInput }) {
   const host = useRef<HTMLDivElement>(null);
@@ -29,5 +31,10 @@ export function TechStageView({ input }: { input: StageInput }) {
     stage.current?.setInput(input);
   }, [input]);
 
-  return <div class="st-facmap" ref={host} style="aspect-ratio:360/170;max-height:420px;min-height:200px;width:100%" aria-label="物流中心、取貨櫃站與支付營運中心的街景" />;
+  return (
+    <>
+      <CameraBar stage={stage} cams={techCams(input)} />
+      <div class="st-facmap" ref={host} style="aspect-ratio:360/170;max-height:420px;min-height:200px;width:100%" aria-label="物流中心、取貨櫃站與支付營運中心的街景" />
+    </>
+  );
 }

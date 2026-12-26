@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { ROOM_TYPES } from "../../../../shared/src/game/deep/hotelData";
 import { roomStatus, type RoomCell, type StageInput } from "./HotelStage.sim";
 import type { HotelStage } from "./HotelStage";
+import { CameraBar } from "../../ui/camera";
+import { hotelCams } from "./cameras";
 
 const STATUS_TEXT = { vacant: "空房", occupied: "住客入住中", reserved: "已預約・尚未入住", leaving: "退房中", closed: "休業中" } as const;
 
@@ -36,10 +38,11 @@ export function HotelStageView({ input }: { input: StageInput }) {
   const room = picked ? ROOM_TYPES[picked.type] : null;
   return (
     <div class="stack">
+      <CameraBar stage={stage} cams={hotelCams()} />
       <div
         class="st-facmap"
         ref={host}
-        style="height:min(68vh,560px);min-height:280px;cursor:pointer"
+        style="aspect-ratio:360/226;max-height:560px;min-height:220px;width:100%;cursor:pointer"
         aria-label="飯店剖面圖"
         onClick={(e) => setPicked(stage.current?.cellAtClient(e.clientX, e.clientY) ?? null)}
       />

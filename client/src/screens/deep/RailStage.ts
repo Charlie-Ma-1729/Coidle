@@ -5,6 +5,7 @@ import { Application, Container, Graphics } from "pixi.js";
 import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { gateLights, H, LINE_Y, SLOTS, W, X0, X1, boundaryX, daylight, nextFreeBoundary, platformCrowd, slotsToDraw, stationBoundaries, trainPos, trainSpeed, trainsOnScreen, type StageInput } from "./RailStage.sim";
+import { placeWorld, type Cam } from "../../ui/camera";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -16,6 +17,12 @@ const TRAIN_COLORS = [0xe05a47, 0x4f9dde, 0x5bb581, 0xe0a640, 0xa77bd6, 0x4fc7c0
 export class RailStage {
   private app!: Application;
   private world = new Container();
+  private cam: Cam | null = null;
+
+  setCamera(c: Cam | null): void {
+    this.cam = c;
+    this.fit();
+  }
   private g = new Graphics();
   private input: StageInput | null = null;
   private minute = 8 * 60;
@@ -84,10 +91,7 @@ export class RailStage {
     if (!this.app) return;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
-    const raw = Math.min(sw / W, sh / H);
-    const sc = raw >= 1 ? Math.floor(raw * 4) / 4 : raw;
-    this.world.scale.set(sc);
-    this.world.position.set(Math.round((sw - W * sc) / 2), Math.round((sh - H * sc) / 2));
+    placeWorld(this.world, sw, sh, W, H, this.cam);
   }
 
   private tick(dt: number): void {

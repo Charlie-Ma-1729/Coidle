@@ -2,6 +2,8 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { FinanceStage } from "./FinanceStage";
 import type { StageInput } from "./FinanceStage.sim";
+import { CameraBar } from "../../ui/camera";
+import { financeCams } from "./cameras";
 
 export function FinanceStageView({ input }: { input: StageInput }) {
   const host = useRef<HTMLDivElement>(null);
@@ -29,5 +31,10 @@ export function FinanceStageView({ input }: { input: StageInput }) {
     stage.current?.setInput(input);
   }, [input]);
 
-  return <div class="st-facmap" ref={host} style="aspect-ratio:360/170;max-height:420px;min-height:200px;width:100%" aria-label="銀行總行、金庫與分行的街景" />;
+  return (
+    <>
+      <CameraBar stage={stage} cams={financeCams(input)} />
+      <div class="st-facmap" ref={host} style="aspect-ratio:360/170;max-height:420px;min-height:200px;width:100%" aria-label="銀行總行、金庫與分行的街景" />
+    </>
+  );
 }

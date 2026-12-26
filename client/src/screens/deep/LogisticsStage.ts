@@ -9,12 +9,19 @@ import { getBubbleTexture, getGlowTexture, getPersonTexture, mix } from "../../s
 import { BAYS, BAY_W, DOOR_TOP, PLATFORM_Y, STAGE_H, STAGE_W, TRUCK_STYLE } from "./LogisticsStage.geo";
 import { Depot, type StageInput } from "./LogisticsStage.sim";
 import { getBackdrop, getCartonTexture, getForkliftTextures, getPalletTexture, getPuffTexture, getTruckTexture } from "./LogisticsSprites";
+import { placeWorld, type Cam } from "../../ui/camera";
 
 const rn = (n: number): number => Math.round(n);
 
 export class LogisticsStage {
   private app!: Application;
   private world = new Container();
+  private cam: Cam | null = null;
+
+  setCamera(c: Cam | null): void {
+    this.cam = c;
+    this.fit();
+  }
   private sky = new Graphics();
   private far = new Container();
   private backdrop = new Sprite();
@@ -99,10 +106,7 @@ export class LogisticsStage {
     if (!this.app) return;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
-    const raw = Math.min(sw / STAGE_W, sh / STAGE_H);
-    const scale = raw >= 1 ? Math.floor(raw * 4) / 4 : raw;
-    this.world.scale.set(scale);
-    this.world.position.set(Math.round((sw - STAGE_W * scale) / 2), Math.round((sh - STAGE_H * scale) / 2));
+    placeWorld(this.world, sw, sh, STAGE_W, STAGE_H, this.cam);
   }
 
   /** 取得 n 個可重用的 Sprite（每一幀重新排列） */

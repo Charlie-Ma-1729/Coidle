@@ -8,6 +8,7 @@ import { makeRng } from "../../stage/crowd";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { daylight } from "./PharmaStage.sim";
 import { GROUND_Y, H, MAX_OUTLET, PLANT_W, SHELF_W, W, layoutOf, rarityColor, trafficOf, type Slot, type StageInput } from "./FoodStage.sim";
+import { placeWorld, type Cam } from "../../ui/camera";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -46,6 +47,12 @@ interface Puff {
 export class FoodStage {
   private app!: Application;
   private world = new Container();
+  private cam: Cam | null = null;
+
+  setCamera(c: Cam | null): void {
+    this.cam = c;
+    this.fit();
+  }
   private g = new Graphics();
   private input: StageInput | null = null;
   private minute = 9 * 60;
@@ -119,10 +126,7 @@ export class FoodStage {
     if (!this.app) return;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
-    const raw = Math.min(sw / W, sh / H);
-    const sc = raw >= 1 ? Math.floor(raw * 4) / 4 : raw;
-    this.world.scale.set(sc);
-    this.world.position.set(Math.round((sw - W * sc) / 2), Math.round((sh - H * sc) / 2));
+    placeWorld(this.world, sw, sh, W, H, this.cam);
   }
 
   private tick(dt: number): void {
