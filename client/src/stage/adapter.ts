@@ -42,6 +42,10 @@ function rowdyScene(s: PublicMallState): Pick<StageSecurity, "rowdy"> {
 }
 
 export function archetypeOf(cat: Pick<CategoryDef, "name" | "group">): Archetype {
+  // 有自己內裝的店
+  if (cat.name.includes("銀行")) return "bank";
+  if (cat.name.includes("保險")) return "desk";
+  if (cat.name.includes("充電")) return "charge";
   switch (cat.group) {
     case "food":
       return CAFE_RE.test(cat.name) ? "cafe" : "counter";

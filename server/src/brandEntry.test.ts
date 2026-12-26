@@ -251,6 +251,13 @@ describe("自有品牌進駐：其他事業", () => {
     expect(after.builds.some((x) => x.slot === slot && x.category === "mobile_shop" && x.tenant?.brand === "甲通訊")).toBe(true);
     expect(svc.ownBrands(w.mall, w.u.id).find((x) => x.cat === "mobile_shop")).toMatchObject({ here: true, used: 1 });
   });
+  it("能源事業的機組記在場址底下，也算充電站的上限", async () => {
+    const a = world();
+    const w = await setup(a);
+    const s = (a.service as unknown as { cache: Map<number, MallState> }).cache.get(w.mall)!;
+    (s.ventures as Record<string, GState>).energy = { ...pharmaState(), assets: {}, deep: { energy: { sites: [{ units: [{ n: 3 }] }] } } } as unknown as GState;
+    expect(a.service.brandEntries.list(w.mall).options.find((o) => o.vkey === "energy")).toMatchObject({ cat: "ev_charging", max: 2 });
+  });
 });
 
 describe("自有品牌進駐：設施營運商（飯店）", () => {

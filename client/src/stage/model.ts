@@ -9,7 +9,7 @@ import type { GlyphKey } from "./glyphs";
  */
 
 /** 店面原型：84 種業種只對應到少數幾種室內擺設 */
-export type Archetype = "cafe" | "counter" | "shelf" | "rack" | "arcade";
+export type Archetype = "cafe" | "counter" | "shelf" | "rack" | "arcade" | "bank" | "desk" | "charge";
 
 export type ShopFlag = "complaint" | "stockout" | "broken" | "stale" | "regular";
 

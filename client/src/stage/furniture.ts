@@ -56,6 +56,43 @@ export const FURNITURE: Record<Archetype, Furniture> = {
     ],
     staff: [{ x: 52, y: 47 }],
   },
+  bank: {
+    spots: [
+      { x: 24, y: 68 },
+      { x: 52, y: 68 },
+      { x: 110, y: 78 },
+      { x: 40, y: 90, sit: true },
+      { x: 62, y: 90, sit: true },
+    ],
+    staff: [
+      { x: 24, y: 47 },
+      { x: 52, y: 47 },
+      { x: 80, y: 47 },
+    ],
+  },
+  desk: {
+    spots: [
+      { x: 34, y: 80, sit: true },
+      { x: 92, y: 80, sit: true },
+      { x: 62, y: 90 },
+      { x: 112, y: 90 },
+      { x: 12, y: 90 },
+    ],
+    staff: [
+      { x: 34, y: 52 },
+      { x: 92, y: 52 },
+    ],
+  },
+  charge: {
+    spots: [
+      { x: 58, y: 62 },
+      { x: 112, y: 62 },
+      { x: 58, y: 90 },
+      { x: 112, y: 90 },
+      { x: 84, y: 92 },
+    ],
+    staff: [{ x: 8, y: 56 }],
+  },
   arcade: {
     spots: [
       { x: 20, y: 54 },

@@ -97,6 +97,26 @@ function drawFloor(x: Ctx, a: Archetype, color: number): void {
       r(x, 0xb07fc4, 6, y0 + 58, ROOM_PX_W - 12, 1);
       break;
     }
+    case "bank": {
+      for (let j = 0; j < 4; j++)
+        for (let i = 0; i < 8; i++) r(x, (i + j) % 2 ? 0xe4ddcb : 0xd6cdb6, i * 16, y0 + j * 16, 16, 16);
+      r(x, 0x2f5d8a, 0, y0 + 40, ROOM_PX_W, 2, 0.35);
+      break;
+    }
+    case "desk": {
+      r(x, 0x4f7a6e, 0, y0, ROOM_PX_W, 64);
+      for (let j = 0; j < 64; j += 3) for (let i = (j / 3) % 2; i < ROOM_PX_W; i += 3) r(x, 0x477066, i, y0 + j, 1, 1);
+      break;
+    }
+    case "charge": {
+      r(x, 0x3b3f4a, 0, y0, ROOM_PX_W, 64);
+      for (let k = 0; k < 90; k++) r(x, 0x4a4f5c, (k * 47) % 126, y0 + ((k * 29) % 62), 2, 1);
+      // 車格線
+      for (const lx of [16, 70, 124]) r(x, 0xdfe6ee, lx, y0 + 8, 2, 46);
+      r(x, 0x52e0a4, 18, y0 + 50, 52, 2);
+      r(x, 0x52e0a4, 72, y0 + 50, 52, 2);
+      break;
+    }
     case "arcade": {
       r(x, 0x1c1830, 0, y0, ROOM_PX_W, 64);
       for (let i = 0; i < 8; i++) r(x, mix(color, 0x1c1830, 0.55), i * 16, y0, 1, 64);
@@ -300,6 +320,89 @@ function drawFurnitureBase(x: Ctx, a: Archetype, color: number): void {
       r(x, 0xffffff, 38, 36, 28, 1);
       break;
     }
+    case "bank": {
+      // 利率看板
+      r(x, 0x1b2a44, 8, 8, 30, 18);
+      for (let j = 0; j < 3; j++) {
+        r(x, 0xdfe6ee, 11, 11 + j * 5, 12, 2);
+        r(x, 0x52e0a4, 27, 11 + j * 5, 8, 2);
+      }
+      // 金庫門
+      r(x, 0x8a92a8, 100, 6, 22, 24);
+      r(x, 0xb8c0d4, 104, 10, 14, 16);
+      r(x, 0x5a6278, 109, 16, 4, 4);
+      r(x, 0x5a6278, 104, 17, 14, 2);
+      // 兩台 ATM
+      for (const ay of [40, 66]) {
+        r(x, 0x000000, 100, ay + 22, 22, 2, 0.2);
+        r(x, 0x2f5d8a, 100, ay, 22, 22);
+        r(x, 0x6fa0d0, 100, ay, 22, 2);
+        r(x, 0x4fe3ff, 104, ay + 4, 14, 8);
+        r(x, 0x14223a, 104, ay + 15, 14, 3);
+        r(x, 0x52e0a4, 116, ay + 19, 3, 2);
+      }
+      // 號碼機與排隊欄
+      r(x, 0xd9534f, 84, 76, 6, 10);
+      r(x, 0xffffff, 85, 78, 4, 3);
+      for (const px of [8, 38, 68]) r(x, 0xc9a23f, px, 74, 2, 10);
+      r(x, 0x8a2a3a, 10, 76, 58, 1);
+      break;
+    }
+    case "desk": {
+      // 保障海報（傘）
+      for (const px of [10, 98]) {
+        r(x, 0xf4efe2, px, 7, 20, 22);
+        r(x, color, px + 4, 12, 12, 3);
+        r(x, color, px + 6, 10, 8, 2);
+        r(x, 0x3a3a48, px + 9, 15, 2, 8);
+        r(x, 0x9a9aae, px + 3, 25, 14, 2);
+      }
+      // 隔屏
+      r(x, 0xbfe0ff, 62, 40, 3, 36, 0.8);
+      r(x, 0x8a92a8, 62, 40, 3, 2);
+      // 客人椅
+      for (const cx of [28, 86]) {
+        r(x, 0x000000, cx, 82, 12, 2, 0.2);
+        r(x, 0xc0704a, cx, 70, 12, 12);
+        r(x, 0xe0906a, cx, 70, 12, 2);
+      }
+      // 盆栽
+      r(x, 0x7a4b2a, 112, 46, 9, 8);
+      r(x, 0x52b788, 110, 36, 13, 11);
+      r(x, 0x6fd0a0, 113, 33, 7, 5);
+      break;
+    }
+    case "charge": {
+      // 太陽能板
+      for (let i = 0; i < 3; i++) {
+        r(x, 0x1b3a6a, 8 + i * 40, 7, 34, 14);
+        for (let k = 1; k < 4; k++) r(x, 0x4a7ac0, 8 + i * 40 + k * 8, 7, 1, 14);
+        r(x, 0x4a7ac0, 8 + i * 40, 14, 34, 1);
+      }
+      const car = (cx: number, body: number) => {
+        r(x, 0x000000, cx - 1, 77, 32, 3, 0.25);
+        r(x, body, cx, 54, 30, 20);
+        r(x, lighten(body, 0.25), cx + 3, 46, 24, 10);
+        r(x, 0x9fd8ff, cx + 6, 48, 18, 7);
+        r(x, lighten(body, 0.35), cx, 54, 30, 2);
+        r(x, 0xfff2b0, cx + 2, 64, 5, 3);
+        r(x, 0xfff2b0, cx + 23, 64, 5, 3);
+        r(x, 0x14141c, cx + 1, 73, 7, 5);
+        r(x, 0x14141c, cx + 22, 73, 7, 5);
+      };
+      car(28, 0xf0f0f4);
+      car(82, 0x4f8fe3);
+      // 充電樁與電纜
+      for (const px of [19, 73]) {
+        r(x, 0x2a8a62, px, 36, 8, 22);
+        r(x, 0x52e0a4, px, 36, 8, 2);
+        r(x, 0xdfffee, px + 2, 40, 4, 5);
+        r(x, 0x14141c, px + 7, 50, 3, 2);
+        r(x, 0x14141c, px + 9, 50, 2, 14);
+        r(x, 0x14141c, px + 9, 63, 4, 2);
+      }
+      break;
+    }
     case "arcade": {
       for (let i = 0; i < 7; i++) cabinet(x, 14 + i * 16, 26, [0xff5f9f, 0x4fe3ff, 0xf0c040, 0x52e0a4, 0x8a5ff0, 0xff8a3a, 0x4f8fe3][i]!);
       cabinet(x, 36, 66, 0x52e0a4);
@@ -337,6 +440,30 @@ function drawFurnitureFront(x: Ctx, a: Archetype): void {
       r(x, 0x7d7a8a, 38, 40, 28, 10);
       r(x, 0xa6a3b6, 38, 40, 28, 1);
       r(x, 0x56546a, 38, 49, 28, 1);
+      break;
+    case "bank":
+      // 櫃台與玻璃隔板
+      r(x, 0x6a4a34, 8, 44, 86, 10);
+      r(x, 0xc9a67a, 8, 44, 86, 2);
+      for (const px of [8, 36, 64, 92]) {
+        r(x, 0x8a92a8, px, 30, 2, 14);
+      }
+      for (const px of [12, 40, 68]) r(x, 0xbfe0ff, px, 32, 22, 10, 0.22);
+      break;
+    case "desk":
+      for (const px of [16, 74]) {
+        r(x, 0x8a5a36, px, 56, 36, 8);
+        r(x, 0xd9b184, px, 56, 36, 2);
+        r(x, 0x2a2a38, px + 4, 49, 12, 8);
+        r(x, 0x4fe3ff, px + 6, 51, 8, 4);
+        r(x, 0xf4efe2, px + 22, 58, 9, 4);
+      }
+      break;
+    case "charge":
+      // 繳費亭
+      r(x, 0x2f5d8a, 2, 52, 13, 18);
+      r(x, 0x6fa0d0, 2, 52, 13, 2);
+      r(x, 0x4fe3ff, 5, 56, 7, 5);
       break;
     case "arcade":
       r(x, 0x7d7a8a, 94, 88, 30, 6);

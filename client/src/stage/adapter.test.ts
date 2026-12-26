@@ -20,7 +20,7 @@ describe("archetypeOf / colorOfCategory", () => {
     const seen = new Set<string>();
     for (const c of CATEGORIES) {
       const a = archetypeOf(c);
-      expect(["cafe", "counter", "shelf", "rack", "arcade"]).toContain(a);
+      expect(["cafe", "counter", "shelf", "rack", "arcade", "bank", "desk", "charge"]).toContain(a);
       seen.add(a);
     }
     expect(seen.size).toBe(5);

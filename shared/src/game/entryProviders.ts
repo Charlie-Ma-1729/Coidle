@@ -73,7 +73,7 @@ export function entryCapacity(kind: string, v: EntryVenture, cat: string): numbe
     case "finance":
       return a.branch ?? 0;
     case "energy":
-      return Math.ceil((a.solar ?? 0) / 2);
+      return Math.ceil(plantsOf(v) / 2);
     case "staffing":
       return cat === "conference" ? Math.floor(classes / 3) : cat === "language_school" ? Math.ceil(classes / 3) : Math.ceil(classes / 2);
     case "hotel":
@@ -89,6 +89,12 @@ const hotelOf = (v: EntryVenture): HotelDeep | undefined => v.deep?.hotel as Hot
 function hotelRooms(v: EntryVenture): number {
   const rooms = hotelOf(v)?.rooms;
   return rooms ? Object.values(rooms).reduce((a, n) => a + (n ?? 0), 0) : v.assets?.rooms ?? 0;
+}
+
+/** 能源事業的發電機組數：深度版記在各場址底下，舊資產是太陽能機組 */
+function plantsOf(v: EntryVenture): number {
+  const sites = (v.deep?.energy as { sites?: { units: { n: number }[] }[] } | undefined)?.sites ?? [];
+  return sites.reduce((t, x) => t + x.units.reduce((m, u) => m + u.n, 0), v.assets?.solar ?? 0);
 }
 
 /** 知名度與品質（0–100），跟著事業現況 */
@@ -125,7 +131,7 @@ function standing(kind: string, v: EntryVenture, cat: string): { fame: number; q
     case "energy": {
       // 沒有自己的知名度：口碑加上規模
       const rep = (v.deep?.[kind] as { rep?: number } | undefined)?.rep ?? 50;
-      const n = (kind === "logistics" ? a.trucks : kind === "rail" ? a.stations : kind === "finance" ? a.branch : a.solar) ?? 0;
+      const n = kind === "energy" ? plantsOf(v) : ((kind === "logistics" ? a.trucks : kind === "rail" ? a.stations : a.branch) ?? 0);
       return { fame: clamp100(rep * 0.5 + n * 4), q: clamp100(rep) };
     }
     default:
