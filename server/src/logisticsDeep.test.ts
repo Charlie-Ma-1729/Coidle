@@ -7,6 +7,7 @@ const START = (Date.UTC(2027, 3, 1) - 9 * 3_600_000) / 300_000;
 const DAY = 288;
 const mk = (): MallState => {
   const s = createInitialState(7, START, 0);
+  s.flags["feature:instant_build"] = true; // 這裡不驗工期（見 orders.test.ts）
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
   s.funds = 100_000_000_000;

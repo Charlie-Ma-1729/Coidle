@@ -16,6 +16,7 @@ const fails = (s: MallState, c: Command): string => {
 };
 function base(level = 9): MallState {
   let s = createInitialState(7, START, 0);
+  s.flags["feature:instant_build"] = true; // 這裡不驗工期（見 orders.test.ts）
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = level;
   s.funds = 100_000_000_000;

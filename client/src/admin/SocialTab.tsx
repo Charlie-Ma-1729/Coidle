@@ -27,7 +27,7 @@ export function SocialTab() {
     <Card title="町聲貼文">
       <div class="row">
         {FILTERS.map((f) => (
-          <button key={f.id} type="button" aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+          <button key={f.id} type="button" class={`ad-btn sm${filter === f.id ? " pri" : ""}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
             {f.label}
           </button>
         ))}
@@ -44,14 +44,14 @@ export function SocialTab() {
             </span>
             {p.status === "hidden" && <Badge>已下架</Badge>}
             {!p.reviewed && <Badge>未審</Badge>}
-            <button type="button" onClick={() => void act(() => adminApi.socialHide(p.id, p.status !== "hidden"))}>
+            <button type="button" class="ad-btn sm" onClick={() => void act(() => adminApi.socialHide(p.id, p.status !== "hidden"))}>
               {p.status === "hidden" ? "復原" : "下架"}
             </button>
-            <button type="button" onClick={() => void act(() => adminApi.socialFaceHide(p.authorKey))}>
+            <button type="button" class="ad-btn sm" onClick={() => void act(() => adminApi.socialFaceHide(p.authorKey))}>
               下架頭像橫幅
             </button>
             {p.player && (
-              <button type="button" onClick={() => void act(() => adminApi.socialBan(p.authorKey, !p.banned))}>
+              <button type="button" class="ad-btn sm" onClick={() => void act(() => adminApi.socialBan(p.authorKey, !p.banned))}>
                 {p.banned ? "解除停權" : "停權帳號"}
               </button>
             )}

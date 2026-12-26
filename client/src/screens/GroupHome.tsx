@@ -48,6 +48,8 @@ import { Staffing } from "./Group";
 import { GroupTownView } from "./GroupTownView";
 import { VenturePanel } from "./VenturePanel";
 import { GAME_KINDS } from "./deep";
+import { VentureGame } from "./VentureGame";
+import { VTab } from "../components/VTabs";
 import { SpecialCard } from "../components/SpecialCard";
 import { GroupShadowCard } from "../components/GroupShadowCard";
 import { TenderSummary } from "./TenderCard";
@@ -87,6 +89,8 @@ export function GroupHome() {
   const hq = s.hq; // 集團控股公司的本部：沒有自己的商場現金
   const groupCash = s.funds + groupCashOf(s);
   const todos = groupTodos(s);
+  // 稽查決定好怎麼應對就不算「待處理」
+  const mallWaiting = s.pending.length + s.inspections.pending.filter((n) => n.prep === null).length;
   // 本部才有街景與旗下商場；一般集團首頁直接看事業
   const picked = groupTab.value;
   const tab = !picked || (!hq && (picked === "overview" || picked === "malls")) ? (hq ? "overview" : "ventures") : picked;
@@ -171,13 +175,13 @@ export function GroupHome() {
         <>
           <div class="company-grid">
             {!hq && (
-              <button type="button" class={`company-card ${s.pending.length + s.inspections.pending.length > 0 ? "alert" : ""}`} onClick={() => (groupPage.value = "mall")}>
+              <button type="button" class={`company-card ${mallWaiting > 0 ? "alert" : ""}`} onClick={() => (groupPage.value = "mall")}>
                 <span class="c-ico">🏬</span>
                 <span class="c-name">商場</span>
                 <small class="dim">Lv.{s.level}・{s.shops.length} 間店</small>
                 <small>現金 {money(s.funds)}</small>
                 <small>昨日本業約 {money(total - ventureNet)}</small>
-                {s.pending.length + s.inspections.pending.length > 0 && <Chip tone="amber">{s.pending.length + s.inspections.pending.length} 件待處理</Chip>}
+                {mallWaiting > 0 && <Chip tone="amber">{mallWaiting} 件待處理</Chip>}
               </button>
             )}
             {vents.map(([key, v]) => (
@@ -629,6 +633,22 @@ export function VenturePage({ vkey }: { vkey: string }) {
             </>
           }
         />
+      </div>
+    );
+  }
+  if (!spec && vkey === "staffing") {
+    const sv = v as StaffingState;
+    const cash = (v as { cash?: number }).cash;
+    return (
+      <div class="venture-page">
+        <VentureGame s={s} spec={{ kind: "staffing" as never, icon: "🧑‍🏫" }} title={sv.name ?? "人力派遣・教育"} v={v as unknown as GState} vkey={vkey} onBack={() => (groupPage.value = "home")}>
+          <Staffing s={s} v={sv} />
+          <VTab id="sum">
+            <SpecialCard s={s} vkey={vkey} />
+            <RenameRow vkey={vkey} name={sv.name} fallback="人力派遣・教育" cash={cash} />
+            {cash !== undefined && <FundsCard s={s} to={vkey} from="treasury" />}
+          </VTab>
+        </VentureGame>
       </div>
     );
   }

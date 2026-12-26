@@ -3,6 +3,10 @@
 import { specOfKey, vScale, type GState, type MallState } from "@coidle/shared";
 import { MAX_STAGE as ADS_MAX_STAGE, PLACEMENTS, TECHS as AD_TECHS, boardCount, placementMax, researchBlock, type AdsDeep, type AdsPlacementId } from "../../../shared/src/game/deep/ads";
 import type { Command } from "../sim";
+import { CATEGORY_BY_ID } from "@coidle/shared";
+import { STATIONS } from "../../../shared/src/game/site/stations";
+import { FOOD, brandCap, foodOf, improveCostOf } from "../../../shared/src/game/deep/foodRules";
+import { LESSON_FIT, TALENT, artistsOf, askOf, rosterMax, talentOf, troupeOfArtist, troupesOf, type Specialty } from "../../../shared/src/game/deep/talentRules";
 
 export interface Ctx {
   s: MallState;
@@ -224,7 +228,97 @@ function capacity(ids: string[], buy: (c: Ctx, id: string, cur: number) => boole
 const buildAsset = (c: Ctx, id: string): boolean => act(c, "build", { asset: id, n: 1 });
 const pharma = capacity(["store", "clinic", "depot", "lab"], (c, id) => buildAsset(c, id), (c) => { if (c.v().deep && (c.v().assets.clinic ?? 0) === 0) act(c, "applyClinic"); });
 const tech = capacity(["fc", "locker", "hub", "tower", "wifi", "buy"], (c, id) => buildAsset(c, id));
-const food = capacity(["plant", "shelf", "lab"], (c, id) => buildAsset(c, id));
-const talent = capacity(["rehearsal", "studio"], (c, id) => act(c, "buildFacility", { id }));
+// ───────────────────────── 食品（經營版） ─────────────────────────
+// 研發品牌 → 工廠量產 → 通路櫃位／外食分店／外部合約；稀有度掉了就改良。資產蓋滿仍是「到頂」定義。
+const FOOD_CATS = Object.values(CATEGORY_BY_ID).filter((x) => x.group === "food" && !x.facility).map((x) => x.id);
+const BOT_STATIONS = STATIONS.filter((x) => x.tier === "l" || x.tier === "m").slice(0, 40);
+const foodAssets = capacity(["plant", "shelf", "lab"], (c, id) => buildAsset(c, id));
+const food: Policy = {
+  step(c, mark) {
+    const v = c.v();
+    const d = foodOf(v);
+    const reserve = reserveOf(c, 8);
+    const spare = () => c.cash() - reserve;
+    const brands = d.brands ?? [];
+    const plants = v.assets.plant ?? 0;
+    // 品牌：第一個一定要有；之後每座工廠配 2 個品牌（分攤稀有度流失）
+    const want = Math.min(brandCap(v), Math.max(1, plants * 2));
+    const pendingNew = (d.rnd ?? []).filter((r) => !r.topic).length;
+    if (brands.length + pendingNew < want && spare() > FOOD.devCost) act(c, "developBrand", { cat: FOOD_CATS[(brands.length + pendingNew) % FOOD_CATS.length], name: `品牌${brands.length + pendingNew + 1}` });
+    // 改良：稀有度最低且低於 60 的先補（限定改良補最多）
+    const low = [...brands].sort((a, b) => a.rarity - b.rarity).find((b) => b.rarity < 60 && !d.rnd?.some((r) => r.brand === b.dish));
+    if (low && spare() > improveCostOf(low)) act(c, "improveBrand", { dish: low.dish, topic: (low.imp?.limited ?? 0) < FOOD.impMax ? "limited" : (low.imp?.shelf ?? 0) < FOOD.impMax ? "shelf" : "taste" });
+    // 方案：標準生產、品管 1、行銷 1
+    if ((d.qa ?? 0) !== 1) act(c, "setQa", { tier: 1 });
+    if ((d.mkt ?? 0) !== 1) act(c, "setMkt", { tier: 1 });
+    // 先有工廠，再蓋櫃位與研發中心
+    if (plants === 0) { if (spare() > spec(c).assets.find((a) => a.id === "plant")!.cost) buildAsset(c, "plant"); }
+    else foodAssets.step(c, mark);
+    // 外食分店：工廠產能有餘（扣掉櫃位需求）才開
+    const outlets = d.outlets?.length ?? 0;
+    const room = plants * FOOD.plantCap - (v.assets.shelf ?? 0) * FOOD.shelfDemand - outlets * FOOD.outletUnits;
+    if (brands.length > 0 && outlets < FOOD.outletCap && room >= FOOD.outletUnits) {
+      const st = BOT_STATIONS.find((x) => !d.outlets?.some((o) => o.st === x.id));
+      if (st && spare() > spec(c).assets.find((a) => a.id === "outlet")!.cost * 1.5) act(c, "openOutlet", { station: st.id });
+    }
+    for (const chain of ["cvs", "export"]) if (!d.contracts?.some((x) => x.chain === chain) && room > FOOD.channels[chain]!.units) act(c, "signContract", { chain });
+    if (foodAssets.top(c)) mark("資產滿", c.day);
+  },
+  top: foodAssets.top,
+  info: (c) => { const d = foodOf(c.v()); return `${foodAssets.info!(c)} 分店 ${d.outlets?.length ?? 0} 品牌 ${d.brands?.length ?? 0} 稀有度 ${Math.round((d.brands ?? []).reduce((a, b) => a + b.rarity, 0) / Math.max(1, d.brands?.length ?? 0))} 知名度 ${Math.round(d.aw ?? 0)} 供貨 ${Math.round((d.fill ?? 0) * 100)}% 產量 ${Math.round(d.produced ?? 0)}`; },
+};
+
+// ───────────────────────── 藝人（經營版） ─────────────────────────
+// 選專攻、徵選、簽滿名額、自動排檔接案、空檔上課、續約與慰留、第二專攻、組團與周邊授權。
+const BOT_AREA = (process.env.BOT_AREA ?? "singer") as Specialty;
+const BOT_AREA2 = (process.env.BOT_AREA2 ?? (BOT_AREA === "idol" ? "comedian" : "idol")) as Specialty;
+const talentAssets = capacity(["rehearsal", "studio"], (c, id) => act(c, "buildFacility", { id }));
+const talent: Policy = {
+  init(c) {
+    act(c, "setSpecialty", { area: BOT_AREA });
+    act(c, "setAuto", { on: true });
+  },
+  step(c, mark) {
+    const v = c.v();
+    const t = talentOf(v);
+    const reserve = reserveOf(c, 8);
+    const spare = () => c.cash() - reserve;
+    const artists = () => artistsOf(c.v());
+    if (t.area && !t.area2 && c.level() >= TALENT.secondMinLevel && spare() > TALENT.secondFee * 1.5) act(c, "openSecond", { area: BOT_AREA2 });
+    // 簽人：出價 ×1.15（一定肯簽），素質高的先
+    for (const x of [...(talentOf(c.v()).cands ?? [])].sort((a, b) => b.pot - a.pot)) {
+      if (artists().length >= rosterMax(c.v()) || spare() < x.ask * 1.15) break;
+      if (x.pot >= 55 || artists().length < 3) act(c, "sign", { id: x.id, offer: 1.15 });
+    }
+    // 名額沒滿就徵選（付得起最高級就用最高級）
+    const tn = talentOf(c.v());
+    if (artists().length < rosterMax(c.v()) && !tn.pending) {
+      const tier = ([3, 2, 1] as const).find((n) => spare() > TALENT.audition[n] * 6);
+      const area = tn.area2 && artists().filter((a) => a.area === tn.area2).length < artists().filter((a) => a.area === tn.area).length ? tn.area2 : tn.area;
+      if (tier) act(c, "audition", { tier, area });
+    }
+    for (const a of artists()) {
+      if (a.poach && spare() > askOf(a.pop, a.pot) * TALENT.counterFee * a.poach.raise) act(c, "counter", { id: a.id });
+      if (a.end - c.day <= 60 && spare() > askOf(a.pop, a.pot) * TALENT.renewMult * 1.1) act(c, "renew", { id: a.id, offer: 1.1 });
+      // 空檔且實力離素質還有距離：上自己領域效果最好的課
+      if (!a.job && !a.lesson && a.pot - a.skill > 8 && a.stamina > 60 && spare() > TALENT.lessonFee.vocal * 3) act(c, "lesson", { id: a.id, kind: LESSON_FIT[a.area].vocal >= LESSON_FIT[a.area].acting ? "vocal" : "acting" });
+    }
+    // 組團（偶像／樂團）與周邊授權
+    for (const area of ["idol", "band"] as const) {
+      const solo = artists().filter((a) => a.area === area && !troupeOfArtist(c.v(), a.id));
+      // 自動排檔會讓大家一直在忙：要組團時先把案子停下來
+      if (solo.length >= TALENT.groupMin && c.level() >= TALENT.groupMinLevel && !troupesOf(c.v()).some((g) => g.area === area)) for (const a of solo.slice(0, TALENT.groupMax)) if (a.job) act(c, "cancelJob", { id: a.id });
+      const free = artists().filter((a) => a.area === area && !a.job && !a.lesson && !troupeOfArtist(c.v(), a.id));
+      if (free.length >= TALENT.groupMin && c.level() >= TALENT.groupMinLevel && spare() > TALENT.groupFee * 2) act(c, "formGroup", { ids: free.slice(0, TALENT.groupMax).map((a) => a.id) });
+    }
+    for (const g of troupesOf(c.v())) if (!g.merch && g.chem >= 25 && spare() > TALENT.merchFee * 3) act(c, "licenseMerch", { id: g.id });
+    talentAssets.step(c, mark);
+    const n = artists().length;
+    if (n >= 3) mark("3人", c.day);
+    if (n >= rosterMax(c.v())) mark("滿員", c.day);
+  },
+  top: talentAssets.top,
+  info: (c) => { const as = artistsOf(c.v()); const avg = (f: (a: (typeof as)[number]) => number) => Math.round(as.reduce((s, a) => s + f(a), 0) / Math.max(1, as.length)); return `${talentAssets.info!(c)} 藝人 ${as.length}/${rosterMax(c.v())} 人氣 ${avg((a) => a.pop)} 實力 ${avg((a) => a.skill)} 案件 ${talentOf(c.v()).gigs ?? 0} 團 ${troupesOf(c.v()).length}`; },
+};
 
 export const POLICIES: Record<string, Policy> = { ads, hotel, logistics, energy, pharma, tech, food, talent };

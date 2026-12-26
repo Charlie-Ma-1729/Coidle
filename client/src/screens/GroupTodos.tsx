@@ -35,7 +35,7 @@ export function groupTodos(s: PublicMallState): GroupTodo[] {
     }
   } else {
     for (const p of s.pending) out.push({ key: p.uid, icon: "🏬", title: "商場有待決事件", action: "去處理", go: () => (groupWindow.value = { kind: "event", uid: p.uid }) });
-    for (const n of s.inspections.pending) out.push({ key: n.uid, icon: "🧾", title: "商場收到稽查預告", action: "去處理", go: () => (groupWindow.value = { kind: "inspection", uid: n.uid }) });
+    for (const n of s.inspections.pending.filter((x) => x.prep === null)) out.push({ key: n.uid, icon: "🧾", title: "商場收到稽查預告", action: "去處理", go: () => (groupWindow.value = { kind: "inspection", uid: n.uid }) });
   }
   const h = holdings.value;
   const gid = s.hq?.groupId;

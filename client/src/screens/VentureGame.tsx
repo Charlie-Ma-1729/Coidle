@@ -2,14 +2,14 @@
 // 藝人事務所有自己的版本（deep/talent/TalentGame）；其他事業共用這一個。
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { instanceName, type GState, type PublicMallState, type VentureSpec } from "@coidle/shared";
+import { dayOfTick, ordersOf, type GState, type PublicMallState, type VentureSpec } from "@coidle/shared";
 import { money } from "../format";
 import { VENTURE_TABS, VTabs, setVTab, vtabOf } from "../components/VTabs";
 import { nextOf } from "./ventureGuide";
 import { CutawayView } from "./cutaway/CutawayView";
 import { CUTAWAYS } from "./cutaway/rooms";
 
-export function VentureGame(props: { s: PublicMallState; spec: VentureSpec; v: GState; vkey: string; onBack: () => void; children: ComponentChildren }) {
+export function VentureGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "kind" | "icon">; title: string; v: GState; vkey: string; onBack: () => void; children: ComponentChildren }) {
   const { s, spec, v, vkey } = props;
   // 有房間剖面的事業：第一頁是「館內」，原本的街景排第二
   const cutaway = !!CUTAWAYS[spec.kind];
@@ -42,7 +42,7 @@ export function VentureGame(props: { s: PublicMallState; spec: VentureSpec; v: G
         </button>
         <div class="tg-name">
           <b>
-            {spec.icon} {instanceName(spec, vkey, v)}
+            {spec.icon} {props.title}
           </b>
         </div>
         <div class="tg-money">
@@ -56,6 +56,15 @@ export function VentureGame(props: { s: PublicMallState; spec: VentureSpec; v: G
 
       <div class={`vg-body${["home", "map", "room", "geo"].includes(cur) && !(cur === "map" && spec.kind === "keiba") ? " vg-scene" : ""}`} key={cur}>
         {cur === "home" && <CutawayView s={s} kind={spec.kind} v={v} onOpen={(t) => setVTab(vkey, t)} />}
+        {ordersOf(v).length > 0 && (
+          <div class="vg-orders">
+            {ordersOf(v).map((o, i) => (
+              <span key={i}>
+                🚧 {o.label}{o.n > 1 ? ` ×${o.n}` : ""}　剩 {Math.max(1, o.due - dayOfTick(s.tick))} 天
+              </span>
+            ))}
+          </div>
+        )}
         <VTabs vkey={vkey} tabs={tabs} bar={false}>
           {props.children}
         </VTabs>

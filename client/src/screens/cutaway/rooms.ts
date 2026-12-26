@@ -1,13 +1,15 @@
-// 房間剖面主畫面的純邏輯（食品、藥妝、科技、賽馬）：有哪些房間、點了去哪一頁、各有幾座。不碰 Pixi／DOM。
-import { clinicsOf, depotsOf, fcOf, hubsOf, labsOf, lockersOf, outletsOf, plantsOf, shelvesOf, storesOf, towersOf, type GState } from "@coidle/shared";
+// 房間剖面主畫面的純邏輯（食品、藥妝、科技、金融、人力、賽馬）：有哪些房間、點了去哪一頁、各有幾座。不碰 Pixi／DOM。
+import { assetOf, clinicsOf, depotsOf, fcOf, hubsOf, labsOf, lockersOf, outletsOf, plantsOf, shelvesOf, storesOf, towersOf, type GState } from "@coidle/shared";
 
-export type Theme = "kitchen" | "lab" | "shelf" | "diner" | "office" | "boss" | "drugstore" | "clinic" | "depot" | "market" | "fulfil" | "locker" | "pay" | "server" | "track" | "stand" | "stable" | "pasture" | "foodcourt" | "parking";
+export type Theme = "teller" | "vault" | "cards" | "insurance" | "loan" | "broker" | "classroom" | "dispatch" | "kitchen" | "lab" | "shelf" | "diner" | "office" | "boss" | "drugstore" | "clinic" | "depot" | "market" | "fulfil" | "locker" | "pay" | "server" | "track" | "stand" | "stable" | "pasture" | "foodcourt" | "parking";
 
 export interface RoomDef {
   theme: Theme;
   name: string;
   /** 點房間打開哪一頁 */
   tab: string;
+  /** 還沒蓋（0 座）時改開這一頁（建置在別頁的事業） */
+  buildTab?: string;
   /** 設施座數；省略＝不是設施（辦公室），永遠開著 */
   count?: (v: GState) => number;
 }
@@ -26,6 +28,26 @@ export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
       { theme: "pasture", name: "繁殖牧場", tab: "farm", count: owned("farm") },
       { theme: "foodcourt", name: "美食層", tab: "food", count: (v) => deep<{ shops?: unknown[] }>(v, "keiba")?.shops?.length ?? 0 },
       { theme: "parking", name: "停車接駁", tab: "park", count: (v) => (v.assets?.parking ?? 0) + (v.assets?.shuttle ?? 0) },
+    ],
+  },
+  finance: {
+    sign: 0xe0c060,
+    rooms: [
+      { theme: "teller", name: "分行櫃台", tab: "ops", buildTab: "sum", count: (v) => assetOf(v, "branch") },
+      { theme: "vault", name: "金庫準備金", tab: "ops" },
+      { theme: "cards", name: "發卡中心", tab: "card", buildTab: "sum", count: (v) => assetOf(v, "center") },
+      { theme: "insurance", name: "保險公司", tab: "ins" },
+      { theme: "loan", name: "放款部", tab: "lend" },
+      { theme: "broker", name: "證券營業所", tab: "lend", buildTab: "sum", count: (v) => assetOf(v, "broker") },
+    ],
+  },
+  staffing: {
+    sign: 0xf0c040,
+    rooms: [
+      { theme: "classroom", name: "補習教室", tab: "ops", count: (v) => (v as unknown as { classes?: number }).classes ?? 0 },
+      { theme: "dispatch", name: "派遣人員", tab: "ops", count: (v) => (v as unknown as { workers?: number }).workers ?? 0 },
+      { theme: "office", name: "營運室", tab: "ops" },
+      { theme: "boss", name: "社長室", tab: "sum" },
     ],
   },
   food: {
@@ -85,7 +107,7 @@ export interface Plan {
 
 /** 直向 2 欄 3 層、橫向 3 欄 2 層 */
 export function planFor(kind: string, v: GState, portrait: boolean): Plan {
-  const cols = portrait ? 2 : 3;
+  const cols = portrait || CUTAWAYS[kind]!.rooms.length === 4 ? 2 : 3;
   const h = portrait ? 126 : 96;
   const defs = CUTAWAYS[kind]!.rooms;
   return {

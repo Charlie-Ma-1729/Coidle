@@ -8,6 +8,7 @@ import type { CardState } from "./deep/financeCard";
 import type { InsDeep } from "./deep/financeIns";
 import { lendOutstanding, type LendDeep } from "./deep/financeLend";
 import { jvAssetValue } from "./jv";
+import { ordersOf } from "./orders";
 import type { GState } from "./ventureKit";
 import { specOfKey } from "./ventureKit";
 
@@ -20,6 +21,8 @@ export const JV_DEEP = {
   techUser: 300,
 } as const;
 
+const ORDER_BACK = 0.3;
+
 /**
  * 設施清算價值（撤退、合資解散、出售、估值共用）。不動產要照每塊地實際的縣價與工程款算，
  * 用規格單價會讓便宜縣份「買進、撤退」套利。
@@ -28,7 +31,14 @@ export function ventureAssetValue(key: string, v: GState): number {
   const spec = specOfKey(key);
   if (!spec) return 0;
   const lots = spec.kind === "estate" ? (v.deep?.estate as { lots?: EstateLot[] } | undefined)?.lots : undefined;
-  if (!lots) return jvAssetValue(spec.assets, v.assets ?? {});
+  if (!lots) {
+    // 下單中的也是資產：有對應規格的照回收率，其他照付款的三成
+    const coming = ordersOf(v).reduce((n, o) => {
+      const a = spec.assets.find((x) => `a:${x.id}` === o.slot);
+      return n + (a ? a.cost * a.refund * o.n : o.paid * ORDER_BACK);
+    }, 0);
+    return Math.round(jvAssetValue(spec.assets, v.assets ?? {}) + coming);
+  }
   const back = (id: string): number => spec.assets.find((a) => a.id === id)?.refund ?? 0;
   return Math.round(
     lots.reduce((n, l) => {

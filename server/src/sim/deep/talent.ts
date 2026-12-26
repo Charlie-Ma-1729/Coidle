@@ -20,6 +20,7 @@ import {
   alumniOf,
   areasOf,
   auditionDiscount,
+  instantBuildEnabled,
   renewThreshold,
   signThreshold,
   SPECIALTIES,
@@ -75,6 +76,7 @@ export function setSpecialty(v: GState, area: unknown): Err {
   if (t.area && t.area !== area && artistsOf(v).length > 0) return "已有簽約藝人時不能改專攻領域（先解約或等合約到期）";
   t.area = area as Specialty;
   t.cands = [];
+  delete t.pending;
   return null;
 }
 
@@ -83,6 +85,7 @@ export function audition(s: MallState, v: GState, tier: unknown, day: number, ar
   const n = Number(tier);
   if (n !== 1 && n !== 2 && n !== 3) return "徵選等級要是 1、2、3";
   if (!t.area) return "先選專攻領域";
+  if (t.pending) return `上一場徵選還在進行中（剩 ${Math.max(1, t.pending.due - day)} 天）`;
   const want = (area ?? t.area) as Specialty;
   if (!areasOf(t).includes(want)) return "這個領域不是你的專攻";
   const fee = Math.round(TALENT.audition[n] * (1 - auditionDiscount(t)));
@@ -90,7 +93,9 @@ export function audition(s: MallState, v: GState, tier: unknown, day: number, ar
   spendOut(s, v, fee);
   t.seq = (t.seq ?? 0) + 1;
   t.auditionDay = day;
-  t.cands = drawCands(want, n, s.seed, day, t.seq, new Set(artistsOf(v).map((a) => a.id)), TALENT.candCount, alumniOf(t));
+  const drawn = drawCands(want, n, s.seed, day, t.seq, new Set(artistsOf(v).map((a) => a.id)), TALENT.candCount, alumniOf(t));
+  if (instantBuildEnabled(s)) t.cands = drawn;
+  else t.pending = { due: day + TALENT.auditionDays[n], cands: drawn };
   return null;
 }
 
@@ -390,6 +395,12 @@ export const talentSim: DeepSim = {
     v.assets.rehearsal = Math.max(1, v.assets.rehearsal ?? 0);
   },
   daily(s, v, _key, c: GCtx, _base: GDay): GDay {
+    const dt = deepOf(v);
+    if (dt.pending && dt.pending.due <= c.day) {
+      dt.cands = dt.pending.cands;
+      delete dt.pending;
+      addLog(s, "info", `🔍 徵選結果出爐：${dt.cands.length} 位候選人到櫃台等你洽談。`);
+    }
     const { logs, ...out } = talentDay(v, c, s.seed);
     for (const l of logs) addLog(s, "info", l.replace(ID_RE, nameOf).replace(GID_RE, groupName));
     releaseFilm(s, v, c.day);

@@ -101,6 +101,7 @@ import { reviewChoice, withdrawVenture } from "./groupReview";
 import { foundGroup, foundVenture, groupTransfer, renameGroup, renameVenture, resolveStaffingEvent, staffingOps, upgradeGroupFunds } from "./ventures";
 import { resolveVentureEvent, ventureAct, ventureOps } from "./ventureKit";
 import { tenderBid, tenderWithdraw } from "./tender";
+import { withOrders } from "./orders";
 
 /** 「建造立刻完工」旗標：把所有施工中的案子改成現在完工並當場收尾（開店、翻新） */
 function finishBuildsNow(s: MallState): void {
@@ -943,13 +944,13 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
     }
 
     case "staffingOps": {
-      const e = staffingOps(s, cmd);
+      const e = withOrders(s, "staffing", () => staffingOps(s, cmd));
       if (e) return err(e);
       break;
     }
 
     case "ventureOps": {
-      const e = ventureOps(s, cmd);
+      const e = withOrders(s, cmd.kind, () => ventureOps(s, cmd));
       if (e) return err(e);
       break;
     }
@@ -961,7 +962,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
     }
 
     case "ventureAct": {
-      const e = ventureAct(s, cmd, dayOfTick(s.tick));
+      const e = withOrders(s, cmd.kind, () => ventureAct(s, cmd, dayOfTick(s.tick)));
       if (e) return err(e);
       break;
     }

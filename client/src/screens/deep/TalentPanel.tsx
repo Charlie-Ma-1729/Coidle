@@ -444,7 +444,7 @@ function Recruit(p: Ctx) {
   const { day, t, artists, act, max, area } = useTalent(p);
   const [pickArea, setPickArea] = useState<Specialty>(area ?? "singer");
   return (
-        <Card title="🔍 徵選" right={<Chip tone="dim">{t.cands?.length ? `候選 ${t.cands.length} 位` : "尚無候選"}</Chip>}>
+        <Card title="🔍 徵選" right={<Chip tone={t.pending ? "amber" : "dim"}>{t.pending ? `報名中・剩 ${Math.max(1, t.pending.due - dayOfTick(s.tick))} 天` : t.cands?.length ? `候選 ${t.cands.length} 位` : "尚無候選"}</Chip>}>
           <div class="stack">
             {areasOf(t).length > 1 && (
               <div class="row" style={{ gap: 6 }}>
@@ -457,8 +457,8 @@ function Recruit(p: Ctx) {
             )}
             <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
               {([1, 2, 3] as const).map((n) => (
-                <Btn key={n} small kind={n === 2 ? "primary" : "ghost"} onClick={() => act("audition", { tier: n, area: pickArea }, "徵選完成")}>
-                  {n === 1 ? "公開徵選" : n === 2 ? "星探推薦" : "挖角名單"} {money(Math.round(TALENT.audition[n] * (1 - auditionDiscount(t))))}
+                <Btn key={n} small kind={n === 2 ? "primary" : "ghost"} disabled={!!t.pending} onClick={() => act("audition", { tier: n, area: pickArea }, "徵選開始，候選人幾天後出爐")}>
+                  {n === 1 ? "公開徵選" : n === 2 ? "星探推薦" : "挖角名單"} {money(Math.round(TALENT.audition[n] * (1 - auditionDiscount(t))))}・{TALENT.auditionDays[n]} 天
                 </Btn>
               ))}
             </div>
