@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TECH_NEWS, techNews, type TechNewsTopic } from "./techCopy";
 import { towerSiteOf } from "../site/ventureLink";
-import { STATIONS } from "../site/stations";
+import { BASE_STATIONS as STATIONS } from "../site/stations";
 import { stationCapacity } from "../site/site";
 import { entitiesOfKind, validateRegistry, worldEntity } from "../world/entities";
 
