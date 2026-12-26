@@ -5,20 +5,23 @@ import type { GState, GDay, VentureSpec } from "../ventureKit";
 
 export const keibaSiteOf = (v: { deep?: Record<string, unknown> }): KeibaSite | undefined => (v.deep?.keiba as { site?: KeibaSite } | undefined)?.site;
 
+/** 只能蓋一套（上限會乘 VENTURE.capMult，先除回去） */
+const ONE = 1 / 3;
+// 開辦費與資產價格寫原始值，registerSpec 會放大；每日收支在 day 裡自己用 vScale
 const have = (v: GState, id: string): number => v.assets[id] ?? 0;
-const asset = (id: string, name: string, icon: string, unit: string, cost: number, max: number, hint: string) => ({ id, name, icon, unit, cost: vScale(cost), refund: 0.3, max: () => max, hint });
+const asset = (id: string, name: string, icon: string, unit: string, cost: number, max: number, hint: string) => ({ id, name, icon, unit, cost, refund: 0.3, max: () => max, hint });
 
 export const KEIBA_SPEC: VentureSpec = {
   kind: "keiba",
   name: "競馬事業",
   icon: "🏇",
   blurb: "經營競馬場設施、受託營運、生產育成與廄舍。主辦和馬券是政府的事。",
-  cost: vScale(1_500_000),
+  cost: 1_500_000,
   minLevel: 6,
   assets: [
-    asset("course", "跑道與場地", "🏟️", "座", 2_500_000, 1, "有跑道才能出租給主辦方開催；要先選定用地"),
+    asset("course", "跑道與場地", "🏟️", "座", 2_500_000, ONE, "有跑道才能出租給主辦方開催；要先選定用地"),
     asset("stand", "看台與大螢幕", "🪑", "區", 600_000, 5, "開催日的入場費與租金"),
-    asset("night", "夜間照明", "💡", "套", 500_000, 1, "開催日收入 +15%"),
+    asset("night", "夜間照明", "💡", "套", 500_000, ONE, "開催日收入 +15%"),
     asset("food", "場內餐飲與停車場", "🍱", "處", 250_000, 6, "開催日的附帶收入"),
     asset("offtrack", "場外發售所", "🎫", "處", 350_000, 8, "每天受託發售他場馬券的委託費"),
     asset("stable", "廄舍", "🐴", "棟", 150_000, 12, "NPC 馬主寄養的預託費；馬多比賽熱鬧"),
@@ -58,7 +61,7 @@ export const KEIBA_SPEC: VentureSpec = {
     const price = Math.min(1.5, Math.max(0.7, v.prices.admission ?? 1));
     const demand = price > 1.2 ? Math.max(0.3, 1 - (price - 1.2) * 3) : 1.1 - (price - 1) * 0.5;
     const draw = (1 + Math.min(0.5, have(v, "stable") * 0.04)) * (have(v, "night") ? 1.15 : 1);
-    const raceDay = host ? (vScale(20_000) * have(v, "stand") + vScale(6_000) * have(v, "food") + vScale(16_000)) * draw * price * demand : 0;
+    const raceDay = host ? (vScale(20_000) * have(v, "stand") + vScale(6_000) * have(v, "food") + vScale(180_000)) * draw * price * demand : 0;
     const daily = vScale(3_500) * have(v, "offtrack") + vScale(1_600) * have(v, "stable") + vScale(1_200) * have(v, "farm");
     const cost = vScale(2_500) * have(v, "course") + vScale(1_200) * have(v, "stand") + vScale(800) * (have(v, "food") + have(v, "stable")) + vScale(700) * have(v, "offtrack") + vScale(500) * (have(v, "farm") + have(v, "night"));
     const crowd = host ? Math.round((1500 + 2500 * have(v, "stand")) * draw * demand) : 0;
