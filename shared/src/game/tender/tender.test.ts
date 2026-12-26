@@ -20,6 +20,7 @@ import {
   priceScore,
   qualityOf,
   tenderById,
+  NEW_TENDER_TYPES,
   type Tender,
   type TenderBook,
 } from "./index";
@@ -27,7 +28,7 @@ import {
 const ctx = (over = {}) => ({ day: 100, avgRevenue: 1_000_000, cash: 50_000_000, groupAlreadyBid: false, ...over });
 
 describe("標案公告", () => {
-  it("決定性：同一天永遠一樣；跨天不同；每事業每天最多 2 件", () => {
+  it("決定性：同一天永遠一樣；跨天不同；每事業每天最多 3 件", () => {
     expect(announcedOn(120)).toEqual(announcedOn(120));
     let total = 0;
     for (let d = 1; d <= 200; d++) {
@@ -45,7 +46,7 @@ describe("標案公告", () => {
   it("內容合理：發案方在登記範圍、預算在類型範圍、權重和為 1、2–4 家 NPC 對手", () => {
     for (let d = 1; d <= 60; d++)
       for (const x of announcedOn(d)) {
-        const type = TENDER_TYPES.find((y) => y.id === x.typeId)!;
+        const type = [...TENDER_TYPES, ...NEW_TENDER_TYPES].find((y) => y.id === x.typeId)!;
         expect(type).toBeTruthy();
         expect([...ISSUERS, ...Object.values(REGIONAL_ISSUERS).flat()].some((i) => i.id === x.issuer.id)).toBe(true);
         expect(x.budget).toBeGreaterThanOrEqual(type.daily[0]);

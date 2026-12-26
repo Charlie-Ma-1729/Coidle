@@ -18,6 +18,9 @@ import { UNDERCURRENT, PEEK_COST_RATE,
   contractCostRatio,
   contractMargin,
   creditOf,
+  mergeTaxRec,
+  registerFiscalBands,
+  taxRank,
   jvTenderCredit,
   brandCredit,
   brandOf,
@@ -56,6 +59,8 @@ export function TenderPanel({ s, v, vkey, kind }: { s: PublicMallState; v: GStat
   const hook = ventureGradeHook(vkey, v);
   const gradeIn = (p: string) => hook?.(p) ?? gradeFor(book, p);
   const ctxOf = (t: Tender) => ({ day, avgRevenue: avgRevenue(v), cash: cashOf(s, v), groupAlreadyBid: groupBids(s, t.id, vkey), gradeOf: hook });
+  registerFiscalBands(s.govBands);
+  const rank = taxRank(mergeTaxRec([s.taxRec, s.taxPeer]), day);
   const open = openOn(day, kind)
     .filter((t) => !book?.bids[t.id])
     .map((t) => ({ t, ok: !checkBid(book, t, defaultPrice(v, t), ctxOf(t)) }))
@@ -75,6 +80,7 @@ export function TenderPanel({ s, v, vkey, kind }: { s: PublicMallState; v: GStat
             </Chip>
           ))}
           <Chip tone="dim">信用 {Math.round(creditOf(book))}</Chip>
+          {rank.label !== "普通" && <Chip tone={rank.bonus > 0 ? "green" : "amber"}>{rank.label}</Chip>}
           {(book?.breach ?? 0) > 0 && <Chip tone="red">違約／查獲 {book!.breach} 次</Chip>}
           {(book?.ban ?? 0) >= day && <Chip tone="red">指名停止到 {book!.ban} 日</Chip>}
         </div>

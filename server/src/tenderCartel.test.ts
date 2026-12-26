@@ -44,7 +44,7 @@ function boost(s: MallState, cartel: number): MallState {
 }
 const nextTender = (s: MallState): { s: MallState; t: Tender } => {
   for (let i = 0; i < 60; i++) {
-    const t = openOn(dayOfTick(s.tick), "logistics").find((x) => !x.id.endsWith("-r0") && !vOf(s).tn?.bids[x.id]); // 地方案（-r0）另測，這裡只用原本的近畿案
+    const t = openOn(dayOfTick(s.tick), "logistics").find((x) => /-[01]$/.test(x.id) && !vOf(s).tn?.bids[x.id]); // 地方案與新案型另測，這裡只用原本的近畿案
     if (t) return { s: boost(s, vOf(s).tn?.cartel ?? 0), t };
     s = advanceTo(structuredClone(s), s.tick + DAY);
   }

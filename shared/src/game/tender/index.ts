@@ -3,6 +3,8 @@
 // 第一版：發案方是政府（虛構部局）；對手是 NPC 集團（不標示是 NPC）；玩家集團之間不互搶（之後再做）。
 // 事業出面投標、集團背書（保證金從事業自己的現金出）；標案收入是系統發放的獲利，有上限。
 import { entitiesOfKind } from "../world/entities";
+import { govQuarterOf } from "../gov/licenses";
+import type { FiscalBand } from "../gov/policy";
 import { vScale } from "../economy";
 import { noticedOn, type Election } from "../election";
 
@@ -14,7 +16,7 @@ export const TENDER = {
   /** 公告日起到截止日（含）的天數 */
   window: 5,
   /** 每個事業每天最多新公告幾件 */
-  maxPerKindPerDay: 2,
+  maxPerKindPerDay: 3,
   /** 一份標案最多報到預算上限的幾成才不會被「低價調查」質疑（低於這條線不收） */
   floorRatio: 0.7,
   /** 合約每日金額加總 ≤ 事業近 7 日平均日營收 × 這個比例（docs：每集團每日得標金額 ≤ 事業日營收 30%） */
@@ -186,8 +188,64 @@ export const TENDER_TYPES: TenderType[] = [
   t("food", "bosai-stock", "自治體防災儲備食品與避難所供餐", "M", [10, 25], "C", ["iss:osaka-bosai", "iss:hyogo-pref", "iss:kinki-bureau", "iss:wakayama-pref"]),
   t("food", "expo-catering", "大型活動園區餐飲營運", "L", [20, 45], "B", ["iss:osaka-city-econ", "iss:kinki-bureau", "iss:kyoto-city"]),
 ];
+/** 國家更新新增的案型：另外抽，不動上面舊案的抽選 */
+export const NEW_TENDER_TYPES: TenderType[] = [
+  t("logistics", "n-s", "學校教材與公文配送", "S", [14, 30], "D"),
+  t("logistics", "n-m", "大型活動物資運輸", "M", [10, 25], "C"),
+  t("logistics", "n-l", "廣域防災物流據點營運", "L", [25, 45], "B"),
+  t("ads", "n-s", "市政刊物版面編製", "S", [14, 30], "D"),
+  t("ads", "n-m", "移住定住宣傳案", "M", [10, 25], "C"),
+  t("ads", "n-l", "觀光跨年度整合行銷", "L", [25, 45], "B"),
+  t("hotel", "n-s", "合宿與修學旅行接待", "S", [14, 30], "D"),
+  t("hotel", "n-m", "災害二次避難住宿", "M", [10, 25], "C"),
+  t("hotel", "n-l", "國際會議指定住宿", "L", [25, 45], "B"),
+  t("energy", "n-s", "路燈 LED 化與維護", "S", [14, 30], "D"),
+  t("energy", "n-m", "廢棄物焚化發電收購", "M", [10, 25], "C"),
+  t("energy", "n-l", "地域新電力共同營運", "L", [25, 45], "B"),
+  t("rail", "n-s", "高齡者乘車優惠代辦", "S", [14, 30], "D"),
+  t("rail", "n-m", "廢線代替巴士營運", "M", [10, 25], "C"),
+  t("rail", "n-l", "平交道改良工程受託", "L", [25, 45], "B"),
+  t("estate", "n-s", "空屋活用媒合", "S", [14, 30], "D"),
+  t("estate", "n-m", "舊校舍再利用", "M", [10, 25], "C"),
+  t("estate", "n-l", "市役所新廳舍 PFI", "L", [25, 45], "B"),
+  t("talent", "n-s", "交通安全宣導大使", "S", [14, 30], "D"),
+  t("talent", "n-m", "地方台冠名節目", "M", [10, 25], "C"),
+  t("talent", "n-l", "大型藝術祭總製作", "L", [25, 45], "B"),
+  t("pharma", "n-s", "高齡者送藥服務", "S", [14, 30], "D"),
+  t("pharma", "n-m", "介護預防教室", "M", [10, 25], "C"),
+  t("pharma", "n-l", "夜間假日急病中心營運", "L", [25, 45], "B"),
+  t("tech", "n-m", "學校平板與網路維護", "M", [10, 25], "C"),
+  t("tech", "n-l", "智慧城市資料平台", "L", [25, 45], "B"),
+  t("food", "n-s", "高齡者配食服務", "S", [14, 30], "D"),
+  t("food", "n-m", "市役所食堂營運", "M", [10, 25], "C"),
+  t("food", "n-l", "給食中心整建營運", "L", [25, 45], "B"),
+  t("finance", "n-s", "制度融資代辦與稅款代收", "S", [14, 30], "D"),
+  t("finance", "n-m", "中小企業振興基金管理與公共債券代銷", "M", [10, 25], "C"),
+  t("finance", "n-l", "公營事業融資聯貸與指定代理金融機關", "L", [25, 45], "B"),
+];
+/** 大幅剩餘才出現的公共工程大案 */
+export const WORKS_TYPES: TenderType[] = [
+  t("estate", "w-underpass", "站前地下通道整備", "L", [30, 45], "B"),
+  t("logistics", "w-hub", "防災物流據點建置", "L", [25, 40], "B"),
+  t("energy", "w-solar", "公共建築太陽能改修", "L", [25, 45], "B"),
+  t("ads", "w-signage", "城市導覽數位看板", "M", [15, 30], "C"),
+  t("tech", "w-cloud", "行政雲端移轉", "L", [30, 45], "B"),
+];
+
+/** 每季的財政狀況（伺服器公告、client 從商場狀態帶入）；沒登記的季＝持平，出案和以前一樣 */
+const BANDS = new Map<number, FiscalBand>();
+export function registerFiscalBands(bands: Record<string, FiscalBand> | undefined): void {
+  for (const [q, b] of Object.entries(bands ?? {})) BANDS.set(Number(q), b);
+}
+export function clearFiscalBands(): void {
+  BANDS.clear();
+}
+const BUDGET_MULT: Record<FiscalBand, number> = { surplus: 1.1, rich: 1.05, normal: 1, tight: 0.95, deficit: 0.9 };
+
 const TYPES_BY_KIND = (kind: string): TenderType[] => TENDER_TYPES.filter((x) => x.kind === kind);
 export const TENDER_KINDS = [...new Set(TENDER_TYPES.map((x) => x.kind))];
+/** 有新案型的事業（多了金融） */
+const NEW_KINDS = [...new Set(NEW_TENDER_TYPES.map((x) => x.kind))];
 
 export interface Rival {
   name: string;
@@ -254,6 +312,7 @@ export const KIND_SECTORS: Record<string, string[]> = {
   pharma: ["製藥", "藥妝", "醫療器材", "保險"],
   tech: ["資訊科技", "電信", "電商支付", "半導體", "機械機器人"],
   food: ["食品", "飲料", "外食連鎖", "超市便利店", "百貨零售"],
+  finance: ["銀行", "保險", "證券"],
 };
 /** 這個主業的集團對該事業的標案是不是本行 */
 export const isSpecialist = (sector: string, kind: string): boolean => (KIND_SECTORS[kind] ?? []).includes(sector);
@@ -417,6 +476,7 @@ function makeTender(day: number, kind: string, label: string, sd: number, type: 
 /** 某一天新公告的標案（決定性；每個事業最多 TENDER.maxPerKindPerDay 件近畿案，另加地方案與當天公示的選舉案） */
 export function announcedOn(day: number): Tender[] {
   const out: Tender[] = [];
+  const band = BANDS.get(govQuarterOf(day)) ?? "normal";
   for (const kind of TENDER_KINDS) {
     const types = TYPES_BY_KIND(kind);
     const base = h32(h32(WORLD_SEED, day), hs(kind));
@@ -438,8 +498,36 @@ export function announcedOn(day: number): Tender[] {
       out.push(makeTender(day, kind, "r0", h32(rb, 3), type, pool[h32(rb, 4) % pool.length]!));
     }
   }
-  for (const e of noticedOn(day)) out.push(...electionTenders(day, e));
-  return out;
+  // 新案型與財政加開：各用各的骰子
+  const near = (label: string, sd: number, type: TenderType): void => {
+    const pool = type.issuers ? ISSUERS.filter((x) => type.issuers!.includes(x.id)) : ISSUERS;
+    out.push(makeTender(day, type.kind, label, sd, type, pool[h32(sd, 1) % pool.length]!));
+  };
+  for (const kind of NEW_KINDS) {
+    const base = h32(h32(WORLD_SEED, day), hs(kind) ^ 0x4e57);
+    const fresh = NEW_TENDER_TYPES.filter((x) => x.kind === kind);
+    if (fresh.length && base % 100 < 50) near("n0", h32(base, 1), fresh[h32(base, 2) % fresh.length]!);
+    // 寬裕：半數事業多一件；大幅剩餘：每個事業多一件
+    const all = [...TYPES_BY_KIND(kind), ...fresh];
+    if (band === "surplus" || (band === "rich" && h32(base, 3) % 2 === 0)) near("f0", h32(base, 4), all[h32(base, 5) % all.length]!);
+  }
+  if (band === "surplus") {
+    const sd = h32(h32(WORLD_SEED, day), 0x3075);
+    if (sd % 100 < 30) near("w0", h32(sd, 1), WORKS_TYPES[h32(sd, 2) % WORKS_TYPES.length]!);
+  }
+  if (band === "deficit") {
+    const sd = h32(h32(WORLD_SEED, day), 0x5e1);
+    const small = NEW_TENDER_TYPES.filter((x) => x.size === "S");
+    if (sd % 100 < 30) {
+      const type = small[h32(sd, 2) % small.length]!;
+      near("e0", h32(sd, 1), { ...type, title: `緊急撙節案：${type.title}` });
+    }
+  }
+  // 吃緊 L 級減半、赤字不出 L 級
+  const kept = out.filter((x) => x.size !== "L" || (band === "tight" ? hs(x.id) % 2 === 0 : band !== "deficit"));
+  for (const x of kept) x.budget = Math.round(x.budget * BUDGET_MULT[band]);
+  for (const e of noticedOn(day)) kept.push(...electionTenders(day, e));
+  return kept;
 }
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
 
@@ -452,7 +540,7 @@ export function openOn(day: number, kind?: string): Tender[] {
 
 /** 依編號找標案（編號是 `T<公告日>-<種類>-<序>`，直接重算公告日） */
 export function tenderById(id: string): Tender | undefined {
-  const m = /^T(\d+)-([a-z]+)-(r?\d+)$/.exec(id);
+  const m = /^T(\d+)-([a-z]+)-([a-z]?\d+)$/.exec(id);
   if (!m) return undefined;
   return announcedOn(Number(m[1])).find((x) => x.id === id);
 }

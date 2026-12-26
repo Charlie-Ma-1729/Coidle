@@ -1124,6 +1124,11 @@ export interface MallState {
   govFx?: import("./gov/policy").GovFx[];
   /** 已經收過政策的季 */
   govSeen?: number;
+  /** 最近幾季的財政狀況（只用來決定標案出案） */
+  govBands?: Record<string, import("./gov/policy").FiscalBand>;
+  /** 自己的納稅紀錄；集團本部另外看旗下商場最差的（taxPeer） */
+  taxRec?: import("./gov/credit").TaxRec;
+  taxPeer?: import("./gov/credit").TaxRec;
   /** 還沒被伺服器收走的納稅額（國庫記帳） */
   govTax?: number;
   /** 町聲風向：吵架之後一陣子，街坊給評價時會偏高或偏低（星等增減） */

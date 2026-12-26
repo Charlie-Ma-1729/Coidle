@@ -23,6 +23,7 @@ export function auditMall(s: MallState): boolean {
   sh.hiddenTier = 0;
   sh.evade = 0;
   sh.auditUntil = s.tick + TICKS_PER_DAY;
+  (s.taxRec ??= { since: dayOfTick(s.tick) }).evade = dayOfTick(s.tick);
   if (AUDIT_REP[tier]) applyIndexDelta(s, "localRep", AUDIT_REP[tier]!);
   say(s, `🕵️ 稅務調查官上門，認定漏報。追徵本稅與加算稅共 ¥${total.toLocaleString("en-US")}，繳清前每天從現金扣。`);
   return true;

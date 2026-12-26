@@ -11,6 +11,8 @@ import {
   contractCostRatio,
   normalMarginOf,
   creditOf,
+  mergeTaxRec,
+  taxRank,
   REVIEW,
   brandCredit,
   brandOf,
@@ -64,6 +66,8 @@ export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; p
   if (!tender) return "找不到這份標案";
   if (tender.kind !== spec.kind) return "這份標案不是這個事業能投的";
   const price = Math.round(Number(cmd.price));
+  const rank = taxRank(mergeTaxRec([s.taxRec, s.taxPeer]), day);
+  if (rank.noLarge && tender.size === "L") return "納稅信用不良，暫時不能投 L 級案";
   const groupAlreadyBid = Object.entries(ventures(s)).some(([k, o]) => k !== cmd.kind && !!o.tn?.bids[tender.id]);
   const err = checkBid(v.tn, tender, price, { day, avgRevenue: baseRevenue(v), cash: walletOf(s, v), groupAlreadyBid, gradeOf: ventureGradeHook(cmd.kind, v) });
   if (err) return err;
@@ -74,7 +78,7 @@ export function tenderBid(s: MallState, cmd: { kind: string; tenderId: string; p
   if (collude && walletOf(s, v) < deposit + fee) return `保證金加談合費不夠：要 ${money(deposit + fee)}`;
   pay(s, v, deposit + fee);
   const quality = qualityOf(v.hist.length, book);
-  const cr = Math.min(100, brandCredit(jvTenderCredit(creditOf(book), v.jv?.rel), brandOf(s.group)) + tenderLocalBonus(s.site, tender.issuer.pref) + politicsCredit(s.politics, day)); // 在地加成（7.5）、政界人脈
+  const cr = Math.max(0, Math.min(100, brandCredit(jvTenderCredit(creditOf(book), v.jv?.rel), brandOf(s.group)) + tenderLocalBonus(s.site, tender.issuer.pref) + politicsCredit(s.politics, day) + rank.bonus)); // 在地加成（7.5）、政界人脈、納稅信用
   const nonce = bidNonce(s.seed, tender.id);
   book.bids[tender.id] = { tenderId: tender.id, price, deposit, quality, credit: cr, at: day, nonce, ...(collude ? { collude: true, fee } : {}) };
   (book.outbox ??= []).push({ tenderId: tender.id, score: scoreOf(tender.weights, price, tender.budget, quality, cr), nonce }); // 通知其他玩家集團（D3 互搶）

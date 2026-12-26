@@ -15,6 +15,10 @@ import {
   type CaseDef,
   POLICY_MONEY,
   fiscalBand,
+  mergeTaxRec,
+  registerFiscalBands,
+  type FiscalBand,
+  type TaxRec,
   fiscalIndex,
   quarterPolicies,
   type PolicyId,
@@ -381,12 +385,47 @@ export class GovService {
     }
   }
 
+  private synced = -1;
+  /** 財政狀況帶進出案；每個遊戲日把旗下商場的納稅紀錄帶給集團本部 */
+  private syncFiscal(quarter: number): void {
+    const day = this.day();
+    if (this.synced === day) return;
+    this.synced = day;
+    const bands: Record<string, FiscalBand> = {};
+    for (const q of [quarter - 1, quarter]) {
+      this.policies(q);
+      const saved = this.repo.govPolicy(q);
+      if (saved) bands[q] = saved.band as FiscalBand;
+    }
+    registerFiscalBands(bands);
+    const recs = new Map<number, (TaxRec | undefined)[]>();
+    const ids = this.host.mallIds();
+    for (const mallId of ids) {
+      const s = this.host.peek(mallId);
+      if (s.hq) continue;
+      const g = this.host.controllingGroup(mallId);
+      if (g !== null && g !== undefined) recs.set(g, [...(recs.get(g) ?? []), s.taxRec]);
+    }
+    for (const mallId of ids) {
+      const s = this.host.peek(mallId);
+      const peer = s.hq ? mergeTaxRec(recs.get(s.hq.groupId) ?? []) : undefined;
+      if (JSON.stringify(s.govBands) === JSON.stringify(bands) && JSON.stringify(s.taxPeer) === JSON.stringify(peer) && s.taxRec) continue;
+      this.host.mutate(mallId, (m) => {
+        m.govBands = bands;
+        m.taxRec ??= { since: day };
+        if (peer) m.taxPeer = peer;
+        else delete m.taxPeer;
+      });
+    }
+  }
+
   /** 排程：季初公告政策、公債到期、開標日開標 */
   tick(): void {
     if (!GOV_FEATURE.enabled) return;
     const day = this.day();
     const current = govQuarterOf(day);
     this.announce(current);
+    this.syncFiscal(current);
     this.payBonds();
     for (const quarter of this.repo.govOpenQuarters()) {
       if (quarter < current || (quarter === current && govDayInQuarter(day) >= AUCTION.openDay)) this.resolve(quarter);

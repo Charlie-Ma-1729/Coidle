@@ -251,6 +251,7 @@ export function settleBills(s: MallState): void {
       t.bills = t.bills.filter((x) => x.uid !== b.uid);
     } else {
       overdue = true;
+      (s.taxRec ??= { since: dayOfTick(s.tick) }).late = dayOfTick(s.tick);
       if (b.lateFee === 0 || pay > 0 || s.tick - b.dueTick < TICKS_PER_DAY) {
         addLog(s, "warn", `${OBLIGATION_NAMES[b.kind].icon} 資金不足！「${b.label}」還差 ${money(billOutstanding(b))}，逾期每天加收延滯稅。`);
       }
