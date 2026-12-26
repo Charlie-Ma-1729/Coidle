@@ -16,14 +16,14 @@ function stateAt(days: number, mutate?: (s: Mutable) => void): PublicMallState {
 }
 
 describe("archetypeOf / colorOfCategory", () => {
-  it("84 種業態都有原型，四個群組都用得到", () => {
+  it("每個業態都有原型，八種內裝都用得到", () => {
     const seen = new Set<string>();
     for (const c of CATEGORIES) {
       const a = archetypeOf(c);
       expect(["cafe", "counter", "shelf", "rack", "arcade", "bank", "desk", "charge"]).toContain(a);
       seen.add(a);
     }
-    expect(seen.size).toBe(5);
+    expect(seen.size).toBe(8);
   });
   it("娛樂一律是電玩擺設；飲品是咖啡館；其餘餐飲是吧台", () => {
     expect(archetypeOf({ name: "電影院", group: "entertainment" })).toBe("arcade");

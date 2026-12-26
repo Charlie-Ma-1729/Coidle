@@ -117,7 +117,7 @@ export const TENANT_REV_RATIO: Record<string, number> = {
   teppanyaki: 2.09, kaiseki: 1.50, observatory: 1.45, food_truck: 2.79, flea_market: 2.57, beer_garden: 1.00,
   yatai: 2.66, rooftop_cafe: 1.90, planetarium: 1.80, petting_zoo: 2.13, garden_market: 1.84, coworking: 1.64,
   travel_agency: 3.75, luggage: 0.54, print_shop: 1.34, language_school: 1.88, quick_massage: 1.83,
-  tax_office: 2.37, mobile_shop: 3.63, suit_tailor: 2.86,
+  tax_office: 2.37, mobile_shop: 3.63, suit_tailor: 2.86, bank_branch: 2.86, insurance_shop: 2.79, ev_charging: 2.31,
 };
 export const tenantRevRatio = (category: string): number => TENANT_REV_RATIO[category] ?? TENANT_REV_FACTOR;
 /** 平均抽成（8–14% 隨機的中間值，估算用） */
@@ -198,7 +198,7 @@ export const DIRECT_REV_RATIO: Record<string, number> = {
   wine_bar: 1.03, teppanyaki: 1.15, kaiseki: 0.85, observatory: 0.97, food_truck: 1.13, flea_market: 1.19,
   beer_garden: 0.67, yatai: 1.25, rooftop_cafe: 1.08, planetarium: 1.04, petting_zoo: 1.15, garden_market: 1.01,
   coworking: 0.96, travel_agency: 1.52, luggage: 0.38, print_shop: 0.86, language_school: 1.06, quick_massage: 1.05,
-  tax_office: 1.17, mobile_shop: 1.53, suit_tailor: 1.21,
+  tax_office: 1.17, mobile_shop: 1.53, suit_tailor: 1.21, bank_branch: 1.31, insurance_shop: 1.11, ev_charging: 1.32,
 };
 
 /** 自己經營這個業態一間店一天大約賺多少（毛利 − 店員薪資，一級店；不含建置費與進貨週轉金、水電） */

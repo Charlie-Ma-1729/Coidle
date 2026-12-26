@@ -19,7 +19,7 @@ export const ENTRY = {
   /** 進駐店的營運費（配送、水電、廣告、總部管理），占營業額；另付開店裝潢費＝該業態蓋店費 */
   opex: 0.22,
   /** 毛利結構和餐飲差很多的業態另訂營運費率（entrysweep 調的） */
-  opexBy: { drugstore: 0.12, cosmetics: 0.15, clinic: 0.31, cram_school: 0.31, print_shop: 0.11, mobile_shop: 0.125, electronics: 0.085, convenience: 0.095, travel_agency: 0.41, bank_branch: 0.51, insurance_shop: 0.49, ev_charging: 0.18, language_school: 0.31, quick_massage: 0.2, planetarium: 0.22 } as Record<string, number>,
+  opexBy: { drugstore: 0.12, cosmetics: 0.15, clinic: 0.31, cram_school: 0.31, print_shop: 0.11, mobile_shop: 0.105, electronics: 0.073, convenience: 0.095, travel_agency: 0.385, bank_branch: 0.34, insurance_shop: 0.365, ev_charging: 0.18, language_school: 0.31, quick_massage: 0.2, planetarium: 0.22 } as Record<string, number>,
   /** 設施營運商：抽成行情；開辦費＝已蓋單位建設費的比例 */
   facilityCommission: 0.065,
   facilityFitout: 0.2,
