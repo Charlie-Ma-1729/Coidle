@@ -278,9 +278,9 @@ export function Broadcast({ view, offset }: { view: RaceView; offset: number }) 
       {view.bets.length > 0 && (
         <div class="kb-tickets">
           {view.bets.map((b) => (
-            <span key={b.id} class={b.status === "won" ? "won" : b.status === "lost" ? "lost" : order && running && onTrack(b, order, waku) ? "hot" : ""}>
-              🎫 {BET_TYPES[b.type].label} {b.combo.join("-")} {money(b.stake)}
-              {b.status === "won" ? `・払戻 ${money(b.payout)}` : b.status === "lost" ? "・不的中" : order && running ? (onTrack(b, order, waku) ? "・的中圏内！" : "・圏外") : ""}
+            <span key={b.id} class={b.status === "won" ? "won" : b.status === "lost" ? "lost" : order && running && onTrack(b as never, order, waku) ? "hot" : ""}>
+              🎫 {b.type === "win5" ? "WIN5" : BET_TYPES[b.type].label} {b.combo.join("-")} {money(b.stake)}
+              {b.status === "won" ? `・払戻 ${money(b.payout)}` : b.status === "lost" ? "・不的中" : order && running ? (onTrack(b as never, order, waku) ? "・的中圏内！" : "・圏外") : ""}
             </span>
           ))}
         </div>

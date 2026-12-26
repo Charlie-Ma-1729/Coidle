@@ -11,12 +11,14 @@ export interface KeibaBoard {
   wallet: number;
   races: RaceSummary[];
   bets: KeibaBetView[];
+  /** 下一個還能買的 WIN5；沒有就是 null */
+  win5: { day: number; closesMs: number; legs: { id: string; label: string; runners: number }[] } | null;
 }
 export interface KeibaBetView {
   id: number;
   raceId: string;
   label: string;
-  type: BetType;
+  type: BetType | "win5";
   combo: number[];
   stake: number;
   status: "open" | "won" | "lost";

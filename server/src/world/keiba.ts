@@ -30,6 +30,9 @@ import {
   SYSTEM_VENUES,
   PREFS,
   prefQuota,
+  WIN5_LEGS,
+  win5Odds,
+  win5Races,
   isHostDay,
   prefVenueCap,
 } from "@coidle/shared";
@@ -105,10 +108,11 @@ export class KeibaService {
     const extra = this.host.playerVenues();
     return rows.map((b) => {
       const r = raceById(b.race_id, extra);
+      const w = /^W(\d+)$/.exec(b.race_id);
       return {
         id: b.id,
         raceId: b.race_id,
-        label: r ? `${r.venue.name} ${r.no}R ${r.name}` : b.race_id,
+        label: r ? `${r.venue.name} ${r.no}R ${r.name}` : w ? `WIN5（${new Date(Number(w[1]) * 86_400_000).toISOString().slice(5, 10).replace("-", "/")}）` : b.race_id,
         type: b.type as BetType,
         combo: b.combo.split("-").map(Number),
         stake: b.stake,
@@ -149,7 +153,7 @@ export class KeibaService {
       .flatMap((d) => racesOn(d, extra))
       .map((r) => this.summary(r))
       .sort((a, b) => a.postMs - b.postMs);
-    return { nowMs: now, wallet: this.repo.walletOf(userId), races, bets: this.betViews(this.repo.keibaBetsOfUser(userId, 60)) };
+    return { nowMs: now, wallet: this.repo.walletOf(userId), races, bets: this.betViews(this.repo.keibaBetsOfUser(userId, 60)), win5: this.nextWin5() };
   }
 
   view(userId: number, raceId: string): RaceView {
@@ -222,6 +226,56 @@ export class KeibaService {
     for (const c of combos) this.repo.addKeibaBet(userId, raceId, type, betKey(type, c), stake, now);
   }
 
+  private nextWin5(): KeibaBoard["win5"] {
+    const today = dayOfTick(this.host.serverTick());
+    for (let day = today; day < today + 7; day++) {
+      const legs = win5Races(day).map((r) => this.summary(r));
+      if (!legs.length) continue;
+      const closesMs = legs[0]!.postMs - CUTOFF_SECONDS * 1000;
+      if (this.host.now() < closesMs) return { day, closesMs, legs: legs.map((r) => ({ id: r.id, label: `${r.venue.name} ${r.no}R`, runners: r.runners })) };
+    }
+    return null;
+  }
+
+  /** picks＝五場各自選的馬番；組合是全部展開 */
+  betWin5(userId: number, day: number, picks: number[][], stake: number): void {
+    const open = this.nextWin5();
+    if (!open || open.day !== day) throw new KeibaError("這一期已經締切");
+    if (!Array.isArray(picks) || picks.length !== WIN5_LEGS || picks.some((p, i) => !Array.isArray(p) || p.length === 0 || new Set(p).size !== p.length || p.some((n) => !Number.isInteger(n) || n < 1 || n > open.legs[i]!.runners))) throw new KeibaError("五場都要選馬");
+    if (picks.reduce((a, p) => a * p.length, 1) > BET_LIMIT.maxCombos) throw new KeibaError("組合數太多");
+    if (!Number.isInteger(stake) || stake < BET_LIMIT.unit || stake % BET_LIMIT.unit !== 0) throw new KeibaError(`每組以 ${BET_LIMIT.unit} 為單位`);
+    const combos = picks.reduce<number[][]>((acc, p) => acc.flatMap((c) => p.map((n) => [...c, n])), [[]]);
+    const total = stake * combos.length;
+    const now = this.host.now();
+    const mine = this.repo.keibaBetsOfUser(userId, 5000);
+    if (mine.filter((b) => b.race_id === `W${day}`).reduce((a, b) => a + b.stake, 0) + total > BET_LIMIT.perRace) throw new KeibaError("超過單場投注上限");
+    if (mine.filter((b) => b.placed_at > now - 4 * 3_600_000).reduce((a, b) => a + b.stake, 0) + total > BET_LIMIT.perDay) throw new KeibaError("超過每日投注上限");
+    if (this.repo.walletOf(userId) < total) throw new KeibaError("錢包現金不足");
+    this.repo.addCash(userId, -total, { kind: "keiba_bet", note: "WIN5", at: now });
+    for (const c of combos) this.repo.addKeibaBet(userId, `W${day}`, "win5", c.join("-"), stake, now);
+  }
+
+  private settleWin5(id: string, day: number): void {
+    const now = this.host.now();
+    const legs = win5Races(Number(id.slice(1))).map((r) => this.summary(r));
+    if (!legs.length) return;
+    const last = legs[legs.length - 1]!;
+    if (now < last.postMs || now < last.postMs + (this.result(last).tl.duration + CONFIRM_SECONDS) * 1000) return;
+    const winners = legs.map((r) => this.result(r).tl.order[0]!);
+    const probs = legs.map((r) => winProbs(runners(r.id, r.runners)));
+    const bets = this.repo.keibaBetsOfRace(id).filter((b) => b.status === "open");
+    const pool = bets.reduce((a, b) => a + b.stake, 0);
+    if (pool > 0) this.host.treasury(Math.round(pool * 0.1), day);
+    const hit = winners.join("-");
+    const on = bets.filter((b) => b.combo === hit).reduce((a, b) => a + b.stake, 0);
+    const odds = win5Odds(winners.reduce((a, no, i) => a * probs[i]![no - 1]!, 1), pool, on);
+    for (const b of bets) {
+      const payout = b.combo === hit ? Math.floor(b.stake * odds) : 0;
+      this.repo.settleKeibaBet(b.id, payout ? "won" : "lost", payout);
+      if (payout > 0) this.repo.addCash(b.user_id, payout, { kind: "keiba_payout", note: "WIN5", at: now });
+    }
+  }
+
   /** 確定的場次結算払戻（賠率用締切時的彩池） */
   private marked = -1;
   tick(): void {
@@ -233,6 +287,10 @@ export class KeibaService {
       if (open.length) this.host.raceDay(open, day);
     }
     for (const raceId of this.repo.keibaOpenRaces()) {
+      if (raceId.startsWith("W")) {
+        this.settleWin5(raceId, day);
+        continue;
+      }
       const meta = raceById(raceId, this.host.playerVenues());
       if (!meta) continue;
       const race = this.summary(meta);

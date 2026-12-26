@@ -85,6 +85,7 @@ function KeibaPage({ onClose }: { onClose: () => void }) {
         <div class="kb-main">
           {view && view.race.id === selected ? <Broadcast key={view.race.id} view={view} offset={offset.current} /> : <p class="empty">載入中…</p>}
           {view && view.race.id === selected && <Betting view={view} now={now} onDone={(v) => setView(v)} />}
+          {board?.win5 && board.win5.closesMs > now && <Win5 key={board.win5.day} open={board.win5} now={now} onDone={setBoard} />}
         </div>
 
         <aside class="kb-schedule">
@@ -141,11 +142,11 @@ function KeibaPage({ onClose }: { onClose: () => void }) {
                 購入 {money(board.bets.reduce((a, b) => a + b.stake, 0))}・払戻 {money(board.bets.reduce((a, b) => a + b.payout, 0))}
               </p>
               {board.bets.slice(0, 12).map((b) => (
-                <button type="button" key={b.id} onClick={() => setSelected(b.raceId)}>
+                <button type="button" key={b.id} onClick={() => b.type !== "win5" && setSelected(b.raceId)}>
                   <span>
                     {b.label}
                     <small>
-                      {BET_TYPES[b.type].label} {b.combo.join("-")} {money(b.stake)}
+                      {b.type === "win5" ? "WIN5" : BET_TYPES[b.type].label} {b.combo.join("-")} {money(b.stake)}
                     </small>
                   </span>
                   <em>{b.status === "open" ? "未確定" : b.status === "won" ? money(b.payout) : "不的中"}</em>
@@ -156,6 +157,50 @@ function KeibaPage({ onClose }: { onClose: () => void }) {
         </aside>
       </div>
     </div>
+  );
+}
+
+function Win5({ open, now, onDone }: { open: NonNullable<KeibaBoard["win5"]>; now: number; onDone: (b: KeibaBoard) => void }) {
+  const [picks, setPicks] = useState<number[][]>(() => open.legs.map(() => []));
+  const [busy, setBusy] = useState(false);
+  const combos = picks.reduce((a, p) => a * p.length, 1);
+  const toggle = (leg: number, n: number) => setPicks(picks.map((p, i) => (i !== leg ? p : p.includes(n) ? p.filter((x) => x !== n) : [...p, n])));
+  const buy = async () => {
+    setBusy(true);
+    try {
+      onDone(await request<KeibaBoard>("POST", "/api/keiba/win5", { day: open.day, picks, stake: 100 }));
+      toast("WIN5 を購入しました", "info");
+      setPicks(open.legs.map(() => []));
+    } catch (e) {
+      toast(errMsg(e), "error");
+    }
+    setBusy(false);
+  };
+  return (
+    <section class="kb-bet">
+      <h2>
+        WIN5 {gameDate(open.day)}（締切まで {countdown(open.closesMs - now)}）
+      </h2>
+      {open.legs.map((leg, i) => (
+        <div class="kb-controls" key={leg.id}>
+          <b>{leg.label}</b>
+          {Array.from({ length: leg.runners }, (_, k) => k + 1).map((n) => (
+            <button type="button" key={n} class={picks[i]!.includes(n) ? "on" : ""} aria-pressed={picks[i]!.includes(n)} onClick={() => toggle(i, n)}>
+              {n}
+            </button>
+          ))}
+        </div>
+      ))}
+      <div class="gov-bid">
+        <span>
+          {combos} 組 × ¥100 ＝ {money(combos * 100)}
+        </span>
+        <button type="button" disabled={busy || combos === 0 || combos > BET_LIMIT.maxCombos} onClick={() => void buy()}>
+          購入する
+        </button>
+      </div>
+      <p class="gov-note">五場的冠軍全中才算中。返還率 70%。</p>
+    </section>
   );
 }
 

@@ -471,6 +471,13 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return service.keiba.view(user.id, raceId(req.params));
   });
 
+  app.post("/api/keiba/win5", async (req) => {
+    const user = requireUser(req, repo, now());
+    const b = body(req);
+    keibaRun(() => service.keiba.betWin5(user.id, Number(b.day), b.picks as number[][], Number(b.stake)));
+    return service.keiba.board(user.id);
+  });
+
   // ── 特許競拍
   const govRun = <T>(fn: () => T): T => {
     try {
