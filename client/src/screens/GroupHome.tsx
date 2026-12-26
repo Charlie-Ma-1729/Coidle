@@ -47,6 +47,7 @@ import { GroupTodoList, groupTodos } from "./GroupTodos";
 import { Staffing } from "./Group";
 import { GroupTownView } from "./GroupTownView";
 import { VenturePanel } from "./VenturePanel";
+import { GAME_KINDS } from "./deep";
 import { SpecialCard } from "../components/SpecialCard";
 import { GroupShadowCard } from "../components/GroupShadowCard";
 import { TenderSummary } from "./TenderCard";
@@ -608,6 +609,26 @@ export function VenturePage({ vkey }: { vkey: string }) {
       <div class="venture-page">
         {back}
         <p class="empty">找不到這個事業。</p>
+      </div>
+    );
+  }
+  if (spec && GAME_KINDS.has(spec.kind) && (v as { deep?: Record<string, unknown> }).deep?.[spec.kind]) {
+    return (
+      <div class="venture-page">
+        <VenturePanel
+          s={s}
+          spec={spec}
+          v={v as GState}
+          vkey={vkey}
+          onBack={() => (groupPage.value = "home")}
+          extra={
+            <>
+              <SpecialCard s={s} vkey={vkey} />
+              <RenameRow vkey={vkey} name={(v as { name?: string }).name} fallback={instanceName(spec, vkey, v as GState)} cash={(v as { cash?: number }).cash} />
+              {(v as { cash?: number }).cash !== undefined && <FundsCard s={s} to={vkey} from="treasury" />}
+            </>
+          }
+        />
       </div>
     );
   }

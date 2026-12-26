@@ -4,7 +4,7 @@ import { dayOfTick, instanceName, type GMetric, type GState, type MallFx, type P
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { run } from "../store";
-import { DEEP_SCENES } from "./deep";
+import { DEEP_SCENES, GAME_KINDS } from "./deep";
 import { TenderPanel } from "./TenderCard";
 import { VENTURE_TABS, VTab, VTabs } from "../components/VTabs";
 
@@ -36,7 +36,7 @@ function fxLines(fx: MallFx): string[] {
 }
 
 /** 通用事業面板：資產、報價、專攻、事件、成果。階段 4 的四個事業共用，內容全來自規格 */
-export function VenturePanel({ s, spec, v, vkey, extra }: { s: PublicMallState; spec: VentureSpec; v: GState; vkey?: string; extra?: ComponentChildren }) {
+export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMallState; spec: VentureSpec; v: GState; vkey?: string; extra?: ComponentChildren; onBack?: () => void }) {
   const key = vkey ?? spec.kind;
   const [target, setTarget] = useState<Record<string, number>>({ ...v.assets });
   const day = dayOfTick(s.tick);
@@ -55,10 +55,10 @@ export function VenturePanel({ s, spec, v, vkey, extra }: { s: PublicMallState; 
   const fx = fxLines(spec.fx ? spec.fx(v, s.level) : {});
   const slump = v.slump && v.slump.until > day ? v.slump : null;
   const Scene = DEEP_SCENES[spec.kind];
-  return (
+  // 整頁畫面的事業：下面這些共用卡片交給場景收進自己的面板
+  const game = GAME_KINDS.has(spec.kind) && !!(v.deep as Record<string, unknown> | undefined)?.[spec.kind];
+  const common = (
     <>
-      <VTabs vkey={key} tabs={(v.deep as Record<string, unknown> | undefined)?.[spec.kind] ? VENTURE_TABS[spec.kind] : undefined}>
-      {Scene && <Scene s={s} spec={spec} v={v} vkey={key} />}
       {ev && (
         <Card title={`${ev.icon} ${ev.title}`} right={<Chip tone="amber">要處理</Chip>}>
           <div class="stack">
@@ -165,7 +165,13 @@ export function VenturePanel({ s, spec, v, vkey, extra }: { s: PublicMallState; 
       <TenderPanel s={s} v={v} vkey={key} kind={spec.kind} />
       {extra}
       </VTab>
-      </VTabs>
     </>
+  );
+  if (game && Scene) return <Scene s={s} spec={spec} v={v} vkey={key} common={common} onBack={onBack} />;
+  return (
+    <VTabs vkey={key} tabs={(v.deep as Record<string, unknown> | undefined)?.[spec.kind] ? VENTURE_TABS[spec.kind] : undefined}>
+      {Scene && <Scene s={s} spec={spec} v={v} vkey={key} />}
+      {common}
+    </VTabs>
   );
 }

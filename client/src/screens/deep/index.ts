@@ -20,7 +20,13 @@ export interface DeepSceneProps {
   v: GState;
   /** 實例鍵（hotel、hotel#2…）；送指令的 kind 就是它 */
   vkey: string;
+  /** 整頁畫面的事業（藝人）用：收支、規模、事件等共用卡片收在畫面裡；有 onBack 就佔滿全螢幕 */
+  common?: import("preact").ComponentChildren;
+  onBack?: () => void;
 }
+
+/** 主畫面就是場景、自己管版面的事業 */
+export const GAME_KINDS = new Set(["talent"]);
 
 export const DEEP_SCENES: Record<string, ComponentType<DeepSceneProps>> = {
   logistics: LogisticsScene,
