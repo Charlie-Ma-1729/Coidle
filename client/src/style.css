@@ -525,3 +525,8 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .vg-scene .card p.small.dim { max-height: 3.4em; overflow-y: auto; }
 .vg-dock { overflow-x: auto; justify-content: safe center; }
 .vg-dock button { flex: 1 0 62px; }
+/* 地圖／場景排在最上面，事件與報表往下捲 */
+.vg-scene .card:has(.st-facmap, .ads-map, .en-map, .en-gridmap, .gm-root) { order: -1; }
+.vg-scene .ads-scene { display: flex; flex-direction: column; gap: 10px; }
+.vg-scene div:has(> .gm-root), .vg-scene .en-gridmap { height: clamp(320px, calc(100dvh - 340px), 620px) !important; }
+.vg-body > .tg-stage { flex: 1 0 320px; }

@@ -1,0 +1,60 @@
+// 房間剖面主畫面：Pixi 場景＋每個房間一個可點的熱區。點房間打開它的分頁。
+import { timeInfo, type GState, type PublicMallState } from "@coidle/shared";
+import { useEffect, useRef, useState } from "preact/hooks";
+import type { CutawayScene, View } from "./CutawayScene";
+import { CUTAWAYS, planFor } from "./rooms";
+
+export function CutawayView({ s, kind, v, onOpen }: { s: PublicMallState; kind: string; v: GState; onOpen: (tab: string) => void }) {
+  const [portrait, setPortrait] = useState(true);
+  const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
+  const [ready, setReady] = useState(false);
+  const host = useRef<HTMLDivElement>(null);
+  const scene = useRef<CutawayScene | null>(null);
+  const plan = planFor(kind, v, portrait);
+  const clock = timeInfo(s.tick);
+
+  useEffect(() => {
+    let dead = false;
+    let ro: ResizeObserver | null = null;
+    const el = host.current;
+    if (el && typeof ResizeObserver !== "undefined") {
+      ro = new ResizeObserver(() => el.clientWidth && setPortrait(el.clientWidth < el.clientHeight * 1.15));
+      ro.observe(el);
+    }
+    void import("./CutawayScene")
+      .then(async ({ CutawayScene }) => {
+        if (dead || !host.current) return;
+        const sc = await CutawayScene.create(host.current, setView);
+        if (dead) return sc.destroy();
+        scene.current = sc;
+        setReady(true);
+      })
+      .catch(() => {
+        // 沒有畫布（無 WebGL／測試環境）：熱區按鈕照常可用
+      });
+    return () => {
+      dead = true;
+      ro?.disconnect();
+      scene.current?.destroy();
+      scene.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (ready) scene.current?.setInput({ plan, minute: clock.hour * 60 + clock.minute, sign: CUTAWAYS[kind]!.sign });
+  });
+
+  return (
+    <div class="tg-stage">
+      <div class="tg-canvas" ref={host} />
+      {plan.rooms.map((r) => (
+        <button key={r.def.name} type="button" class="tg-room" style={`left:${view.x + r.x * view.scale}px;top:${view.y + r.y * view.scale}px;width:${r.w * view.scale}px;height:${r.h * view.scale}px`} onClick={() => onOpen(r.def.tab)}>
+          <span>
+            {r.def.name}
+            {r.def.count ? (r.n > 0 ? ` ×${r.n}` : "　＋建置") : ""}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}

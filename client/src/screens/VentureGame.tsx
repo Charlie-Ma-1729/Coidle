@@ -6,10 +6,14 @@ import { instanceName, type GState, type PublicMallState, type VentureSpec } fro
 import { money } from "../format";
 import { VENTURE_TABS, VTabs, setVTab, vtabOf } from "../components/VTabs";
 import { nextOf } from "./ventureGuide";
+import { CutawayView } from "./cutaway/CutawayView";
+import { CUTAWAYS } from "./cutaway/rooms";
 
 export function VentureGame(props: { s: PublicMallState; spec: VentureSpec; v: GState; vkey: string; onBack: () => void; children: ComponentChildren }) {
   const { s, spec, v, vkey } = props;
-  const tabs = VENTURE_TABS[spec.kind]!;
+  // 有房間剖面的事業：第一頁是「館內」，原本的街景排第二
+  const cutaway = !!CUTAWAYS[spec.kind];
+  const tabs: [string, string][] = cutaway ? [["home", "🏠 館內"], ...VENTURE_TABS[spec.kind]!] : VENTURE_TABS[spec.kind]!;
   const cur = vtabOf(vkey, tabs);
   const scene = tabs[0]![0];
   const next = nextOf(spec.kind, v, scene);
@@ -50,7 +54,8 @@ export function VentureGame(props: { s: PublicMallState; spec: VentureSpec; v: G
         </div>
       </header>
 
-      <div class={`vg-body${cur === "map" || cur === "room" ? " vg-scene" : ""}`} key={cur}>
+      <div class={`vg-body${["home", "map", "room", "geo"].includes(cur) ? " vg-scene" : ""}`} key={cur}>
+        {cur === "home" && <CutawayView s={s} kind={spec.kind} v={v} onOpen={(t) => setVTab(vkey, t)} />}
         <VTabs vkey={vkey} tabs={tabs} bar={false}>
           {props.children}
         </VTabs>

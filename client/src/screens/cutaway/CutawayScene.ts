@@ -1,0 +1,383 @@
+// 房間剖面的像素場景（Pixi）：底圖用像素畫布畫一次，員工與客人用商場同一套小人走動，蒸氣、燈號、輸送帶每幀畫。
+// 點擊由 DOM 熱區處理（CutawayView.tsx）。和藝人事務所同一套畫法。
+import "pixi.js/unsafe-eval";
+import { Application, Container, Graphics, Sprite, Texture } from "pixi.js";
+import { retireApp, lifeBegin, lifeEnd } from "../../ui/pixiLife";
+import { darken, lighten } from "../../stage/color";
+import { getPersonTexture, makeCanvas, r, toTexture, type Ctx } from "../../stage/sprites";
+import { dayTint, lampLevel } from "../../stage/lighting";
+import { GROUND, ROOF, type Plan, type Room, type Theme } from "./rooms";
+
+export interface View {
+  scale: number;
+  x: number;
+  y: number;
+}
+export interface SceneInput {
+  plan: Plan;
+  minute: number;
+  sign: number;
+}
+
+const WALL: Record<Theme, number> = { kitchen: 0x6a6f7a, lab: 0x2f4a5a, shelf: 0x54604a, diner: 0x6a4436, office: 0x3f4466, boss: 0x3d3a46, drugstore: 0x4a6a5a, clinic: 0x7a8a9a, depot: 0x55504a, market: 0x26304f, fulfil: 0x4a4f62, locker: 0x445066, pay: 0x5a4a62, server: 0x1f2a40 };
+const FLOOR: Record<Theme, number> = { kitchen: 0x9aa0aa, lab: 0x8a96a0, shelf: 0xb09a6a, diner: 0x8a5a38, office: 0x5a5a72, boss: 0x5b4636, drugstore: 0xc0c4b8, clinic: 0xbcc4cc, depot: 0x6a6258, market: 0x3a4054, fulfil: 0x6a6a70, locker: 0x70747e, pay: 0x8a7a6a, server: 0x2a3248 };
+const GOODS = [0xd9534f, 0x4f8fe3, 0x52b788, 0xf0c040, 0xe05fa2, 0x8a5ff0];
+
+const box = (x: Ctx, px: number, py: number, w: number, h: number, col: number) => {
+  r(x, col, px, py, w, h);
+  r(x, lighten(col, 0.25), px, py, w, 1);
+  r(x, darken(col, 0.3), px, py + h - 1, w, 1);
+};
+const shelves = (x: Ctx, px: number, floorY: number, cols: number, rows: number, seed: number) => {
+  box(x, px, floorY - rows * 14 - 2, cols * 6 + 4, rows * 14 + 2, 0x8a6a4a);
+  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) r(x, GOODS[(i * 3 + j + seed) % GOODS.length]!, px + 2 + i * 6, floorY - (j + 1) * 14 + 4 + (i % 2), 4, 9 - (i % 2));
+};
+
+/** 每種房間的擺設；座標以地板（fy）與房間左緣（rx）為準 */
+const PROPS: Record<Theme, (x: Ctx, rx: number, fy: number, n: number) => void> = {
+  kitchen: (x, rx, fy) => {
+    box(x, rx + 10, fy - 52, 50, 12, 0xc8ccd4);
+    r(x, 0x6a6f7a, rx + 26, fy - 66, 14, 14);
+    box(x, rx + 8, fy - 18, 56, 18, 0xb8bcc6);
+    for (let i = 0; i < 3; i++) box(x, rx + 13 + i * 17, fy - 26, 12, 8, 0x4a4a55);
+    box(x, rx + 74, fy - 40, 22, 40, 0xd8dce4);
+    r(x, 0x6a6f7a, rx + 77, fy - 34, 2, 10);
+    box(x, rx + 100, fy - 12, 22, 12, 0x9a6a3a);
+  },
+  lab: (x, rx, fy, n) => {
+    box(x, rx + 8, fy - 16, 70, 4, 0xd8dce4);
+    r(x, 0x6a6f7a, rx + 12, fy - 12, 3, 12);
+    r(x, 0x6a6f7a, rx + 70, fy - 12, 3, 12);
+    for (let i = 0; i < 5; i++) {
+      r(x, 0xbfe6f2, rx + 14 + i * 13, fy - 28, 6, 12, 0.6);
+      r(x, GOODS[i % GOODS.length]!, rx + 14 + i * 13, fy - 22, 6, 6);
+    }
+    box(x, rx + 86, fy - 44, 34, 30, 0x20283c);
+    for (let i = 0; i < Math.min(6, n); i++) r(x, 0x8bff6f, rx + 90 + (i % 3) * 9, fy - 40 + Math.floor(i / 3) * 9, 5, 5);
+  },
+  shelf: (x, rx, fy, n) => {
+    for (let k = 0; k < Math.max(1, Math.min(3, n)); k++) shelves(x, rx + 8 + k * 38, fy, 5, 3, k);
+  },
+  diner: (x, rx, fy, n) => {
+    for (let i = 0; i < 9; i++) box(x, rx + 8 + i * 9, fy - 58, 8, 9, i % 2 ? 0xd9534f : 0xf2efe6);
+    box(x, rx + 8, fy - 20, 60, 20, 0x9a5a34);
+    r(x, 0xd9a86a, rx + 6, fy - 22, 64, 3);
+    for (let i = 0; i < Math.max(1, Math.min(2, n)); i++) {
+      box(x, rx + 78 + i * 24, fy - 11, 18, 3, 0xa9774a);
+      r(x, 0x6a4020, rx + 86 + i * 24, fy - 8, 2, 8);
+    }
+    box(x, rx + 80, fy - 46, 34, 18, 0x3a2a20);
+    for (let i = 0; i < 3; i++) r(x, 0xfffdf4, rx + 84, fy - 42 + i * 5, 20 + i * 2, 1);
+  },
+  office: (x, rx, fy) => {
+    box(x, rx + 8, fy - 58, 52, 28, 0xf2efe6);
+    for (let i = 0; i < 7; i++) r(x, i % 3 ? 0x4f8fe3 : 0xd9534f, rx + 12 + i * 6, fy - 34 - ((i * 7) % 20), 4, ((i * 7) % 20) + 1);
+    for (let k = 0; k < 2; k++) {
+      box(x, rx + 66 + k * 30, fy - 14, 24, 4, 0x8a5a32);
+      r(x, 0x20202c, rx + 72 + k * 30, fy - 26, 13, 10);
+      r(x, 0x4fe3ff, rx + 74 + k * 30, fy - 24, 9, 6, 0.8);
+      r(x, 0x6a4020, rx + 68 + k * 30, fy - 10, 3, 10);
+    }
+  },
+  boss: (x, rx, fy) => {
+    r(x, 0x6f93c8, rx + 8, fy - 62, 46, 32);
+    for (let k = 0; k < 6; k++) r(x, 0x2a3050, rx + 10 + k * 7, fy - 38 - ((k * 5) % 13), 6, 8 + ((k * 5) % 13));
+    r(x, 0xd9d9e6, rx + 30, fy - 62, 2, 32);
+    box(x, rx + 84, fy - 56, 36, 56, 0x6a4a30);
+    for (let k = 0; k < 3; k++) for (let j = 0; j < 7; j++) r(x, GOODS[(j + k) % 4]!, rx + 88 + j * 4, fy - 52 + k * 16, 3, 10);
+    box(x, rx + 16, fy - 14, 50, 4, 0x8a5a32);
+    r(x, 0x20202c, rx + 30, fy - 28, 20, 13);
+    r(x, 0x4fe3ff, rx + 32, fy - 26, 16, 9, 0.8);
+    r(x, 0x6a4020, rx + 18, fy - 10, 6, 10);
+    r(x, 0x6a4020, rx + 58, fy - 10, 6, 10);
+  },
+  drugstore: (x, rx, fy, n) => {
+    box(x, rx + 46, fy - 68, 36, 12, 0xf2efe6);
+    r(x, 0x2fa36b, rx + 61, fy - 66, 5, 8);
+    r(x, 0x2fa36b, rx + 58, fy - 64, 11, 4);
+    for (let k = 0; k < Math.max(1, Math.min(2, n)); k++) shelves(x, rx + 8 + k * 36, fy, 5, 3, k + 2);
+    box(x, rx + 92, fy - 20, 30, 20, 0xd8dce4);
+    r(x, 0x20202c, rx + 100, fy - 28, 10, 8);
+  },
+  clinic: (x, rx, fy) => {
+    box(x, rx + 8, fy - 18, 44, 8, 0xf2f6fa);
+    r(x, 0x8ab8d8, rx + 8, fy - 24, 12, 6);
+    r(x, 0x6a6f7a, rx + 11, fy - 10, 3, 10);
+    r(x, 0x6a6f7a, rx + 46, fy - 10, 3, 10);
+    box(x, rx + 60, fy - 62, 24, 22, 0x20283c);
+    for (let i = 0; i < 18; i += 2) r(x, 0x8bff6f, rx + 63 + i, fy - 51 - (i === 8 ? 6 : i === 10 ? -3 : 0), 2, 1);
+    box(x, rx + 94, fy - 44, 28, 44, 0xf2f6fa);
+    r(x, 0xd9534f, rx + 106, fy - 38, 4, 10);
+    r(x, 0xd9534f, rx + 103, fy - 35, 10, 4);
+  },
+  depot: (x, rx, fy, n) => {
+    const boxes = Math.max(2, Math.min(12, n * 4));
+    for (let i = 0; i < boxes; i++) box(x, rx + 8 + (i % 4) * 17, fy - 14 - Math.floor(i / 4) * 14, 16, 13, 0xc8964f);
+    box(x, rx + 84, fy - 50, 36, 50, 0x8a909c);
+    for (let y = 4; y < 46; y += 6) r(x, 0x6a707c, rx + 86, fy - 50 + y, 32, 2);
+  },
+  market: (x, rx, fy) => {
+    box(x, rx + 8, fy - 66, 110, 44, 0x0e1428);
+    for (let i = 0; i < 20; i++) r(x, i % 5 === 0 ? 0xff6b6b : 0x6fdc8c, rx + 14 + i * 5, fy - 32 - ((i * 11) % 26), 3, 3);
+    for (let i = 0; i < 100; i += 4) r(x, 0x2a3a66, rx + 13 + i, fy - 45, 2, 1);
+    box(x, rx + 24, fy - 14, 76, 4, 0x8a5a32);
+    for (let k = 0; k < 3; k++) r(x, 0x20202c, rx + 32 + k * 24, fy - 23, 11, 9);
+  },
+  fulfil: (x, rx, fy, n) => {
+    for (let k = 0; k < Math.max(1, Math.min(3, n)); k++) shelves(x, rx + 8 + k * 26, fy - 22, 3, 2, k);
+    box(x, rx + 6, fy - 12, 100, 6, 0x3a3f52);
+    for (let i = 0; i < 10; i++) r(x, 0x8a909c, rx + 8 + i * 10, fy - 6, 3, 6);
+    box(x, rx + 108, fy - 40, 16, 40, 0x8a909c);
+  },
+  locker: (x, rx, fy, n) => {
+    const cells = Math.max(6, Math.min(24, n * 2));
+    for (let i = 0; i < cells; i++) {
+      const px = rx + 10 + (i % 8) * 13;
+      const py = fy - 18 - Math.floor(i / 8) * 17;
+      box(x, px, py, 12, 16, i % 5 === 0 ? 0xf0c040 : 0x8fa6c8);
+      r(x, 0x20202c, px + 8, py + 8, 2, 2);
+    }
+  },
+  pay: (x, rx, fy) => {
+    box(x, rx + 10, fy - 20, 56, 20, 0xc89a6a);
+    box(x, rx + 20, fy - 34, 18, 14, 0x20202c);
+    r(x, 0x4fe3ff, rx + 23, fy - 31, 12, 7, 0.8);
+    box(x, rx + 46, fy - 28, 8, 8, 0x3a3a48);
+    box(x, rx + 80, fy - 50, 22, 50, 0x4f8fe3);
+    r(x, 0xbfe6f2, rx + 84, fy - 44, 14, 12);
+    r(x, 0x20202c, rx + 86, fy - 26, 10, 3);
+    for (let i = 0; i < 3; i++) r(x, 0xf0c040, rx + 108 + (i % 2) * 6, fy - 8 - i * 3, 8, 3);
+  },
+  server: (x, rx, fy, n) => {
+    for (let k = 0; k < Math.max(2, Math.min(4, n)); k++) {
+      box(x, rx + 8 + k * 22, fy - 54, 18, 54, 0x11182a);
+      for (let y = 4; y < 50; y += 7) r(x, 0x2a3a66, rx + 11 + k * 22, fy - 54 + y, 12, 3);
+    }
+    // 鐵塔
+    for (let y = 0; y < 56; y += 6) {
+      const half = 2 + y / 7;
+      r(x, 0xc8ccd4, rx + 111 - half, fy - 62 + y, 1, 6);
+      r(x, 0xc8ccd4, rx + 111 + half, fy - 62 + y, 1, 6);
+      r(x, 0x8a909c, rx + 111 - half, fy - 62 + y, half * 2 + 1, 1);
+    }
+  },
+};
+
+function drawRoom(x: Ctx, room: Room) {
+  const { x: rx, y: ry, w, h, def, n } = room;
+  const wall = WALL[def.theme];
+  const fy = ry + h - 22;
+  r(x, wall, rx, ry, w, h);
+  for (let k = 0; k < w; k += 12) r(x, darken(wall, 0.1), rx + k, ry + 2, 1, fy - ry - 2);
+  r(x, lighten(wall, 0.18), rx, ry, w, 2);
+  r(x, darken(wall, 0.3), rx, fy - 3, w, 3);
+  r(x, FLOOR[def.theme], rx, fy, w, 22);
+  r(x, lighten(FLOOR[def.theme], 0.15), rx, fy, w, 1);
+  for (let k = 0; k < 4; k++) r(x, darken(FLOOR[def.theme], 0.16), rx, fy + 4 + k * 5, w, 1);
+  if (n > 0) PROPS[def.theme](x, rx, fy, n);
+  else {
+    // 還沒蓋：空地、紙箱、施工三角錐
+    box(x, rx + 22, fy - 14, 18, 14, 0xa9824f);
+    box(x, rx + 40, fy - 10, 14, 10, 0x9a7444);
+    for (let k = 0; k < 2; k++) {
+      r(x, 0xff8a3a, rx + 82 + k * 16, fy - 4, 10, 4);
+      r(x, 0xff8a3a, rx + 85 + k * 16, fy - 12, 4, 8);
+      r(x, 0xf2efe6, rx + 85 + k * 16, fy - 9, 4, 2);
+    }
+  }
+  r(x, 0x171327, rx, ry + h - 2, w, 2);
+  r(x, 0x171327, rx, ry, 2, h);
+  r(x, 0x171327, rx + w - 2, ry, 2, h);
+}
+
+function paint(input: SceneInput): HTMLCanvasElement {
+  const { plan, sign } = input;
+  const { c, x } = makeCanvas(plan.W, plan.H);
+  r(x, 0x1a1a3d, 0, 0, plan.W, plan.H);
+  for (let k = 0; k < plan.W; k += 22) {
+    const hh = 10 + ((k * 7) % 17);
+    r(x, 0x26264f, k, ROOF - hh, 18, hh);
+    for (let j = 0; j < 3; j++) r(x, 0xffd98a, k + 3 + j * 5, ROOF - hh + 3, 2, 2, (k + j) % 3 ? 0.7 : 0.15);
+  }
+  r(x, 0x3a2f5c, 4, ROOF - 6, plan.W - 8, 6);
+  r(x, 0x2a2347, plan.W / 2 - 34, 4, 68, 17);
+  r(x, sign, plan.W / 2 - 34, 4, 68, 2);
+  r(x, sign, plan.W / 2 - 34, 19, 68, 2);
+  for (let k = 0; k < 6; k++) r(x, k % 2 ? lighten(sign, 0.3) : sign, plan.W / 2 - 27 + k * 10, 9, 6, 7);
+  for (const room of plan.rooms) drawRoom(x, room);
+  const gy = plan.H - GROUND;
+  r(x, 0x6a6a7a, 0, gy, plan.W, 5);
+  r(x, 0x2c2c3a, 0, gy + 5, plan.W, 9);
+  for (let k = 0; k < plan.W; k += 18) r(x, 0xe0c060, k + 3, gy + 9, 8, 1);
+  return c;
+}
+
+/** 房間裡有幾個人走動：設施越多越熱鬧 */
+export const staffOf = (room: Room): number => (room.n <= 0 ? 0 : !room.def.count ? 1 : Math.min(3, 1 + Math.floor(room.n / 2)));
+
+export class CutawayScene {
+  private app!: Application;
+  private world = new Container();
+  private bg = new Sprite();
+  private people = new Container();
+  private fx = new Graphics();
+  private night = new Graphics();
+  private lamps = new Graphics();
+  private input: SceneInput | null = null;
+  private painted = "";
+  private t = 0;
+  private destroyed = false;
+  private ro: ResizeObserver | null = null;
+  private walkers: { sp: Sprite; room: Room; seed: number; staff: boolean }[] = [];
+  private onView: (v: View) => void = () => {};
+
+  static async create(host: HTMLElement, onView: (v: View) => void): Promise<CutawayScene> {
+    const s = new CutawayScene();
+    s.onView = onView;
+    const app = new Application();
+    lifeBegin();
+    try {
+      await app.init({ background: 0x1a1a3d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+    } catch (e) {
+      lifeEnd(null);
+      throw e;
+    }
+    lifeEnd(app);
+    s.app = app;
+    host.appendChild(app.canvas);
+    app.canvas.style.display = "block";
+    s.world.addChild(s.bg, s.people, s.fx, s.night, s.lamps);
+    app.stage.addChild(s.world);
+    s.ro = new ResizeObserver(() => {
+      if (s.destroyed) return;
+      s.app.resize();
+      s.fit();
+    });
+    s.ro.observe(host);
+    app.ticker.add((tk) => s.tick(tk.deltaMS / 1000));
+    return s;
+  }
+
+  setInput(input: SceneInput): void {
+    if (this.destroyed || !this.app) return;
+    this.input = input;
+    const key = `${input.plan.W}:${input.plan.rooms.map((r0) => r0.n).join(",")}`;
+    if (key !== this.painted) {
+      this.painted = key;
+      const old = this.bg.texture;
+      this.bg.texture = toTexture(paint(input));
+      if (old !== Texture.EMPTY) old.destroy(true);
+      for (const w of this.walkers) w.sp.destroy();
+      this.walkers = [];
+      input.plan.rooms.forEach((room, ri) => {
+        for (let i = 0; i < staffOf(room); i++) {
+          const sp = new Sprite();
+          this.people.addChild(sp);
+          // 店面類房間的第二個人起是客人
+          const shop = room.def.theme === "diner" || room.def.theme === "shelf" || room.def.theme === "drugstore" || room.def.theme === "pay" || room.def.theme === "locker";
+          this.walkers.push({ sp, room, seed: ri * 31 + i * 17 + 3, staff: !shop || i === 0 });
+        }
+      });
+    }
+    this.fit();
+  }
+
+  destroy(): void {
+    this.destroyed = true;
+    this.ro?.disconnect();
+    if (this.app) retireApp(this.app, true, { children: true });
+  }
+
+  private fit(): void {
+    if (!this.app || !this.input) return;
+    const sw = this.app.screen.width;
+    const sh = this.app.screen.height;
+    const { W, H } = this.input.plan;
+    const f = Math.min(sw / W, sh / H);
+    const scale = f >= 1 ? Math.floor(f * 8) / 8 : f;
+    const x = Math.round((sw - W * scale) / 2);
+    const y = Math.round((sh - H * scale) / 2);
+    this.world.scale.set(scale);
+    this.world.position.set(x, y);
+    this.onView({ scale, x, y });
+  }
+
+  private tick(dt: number): void {
+    const input = this.input;
+    if (this.destroyed || !input) return;
+    this.t += dt;
+    const t = this.t;
+    for (const w of this.walkers) {
+      const speed = 0.25 + (w.seed % 5) * 0.06;
+      const phase = t * speed + w.seed;
+      const px = w.room.x + 16 + ((Math.sin(phase) + 1) / 2) * (w.room.w - 44);
+      const moving = Math.abs(Math.cos(phase)) > 0.35;
+      w.sp.texture = getPersonTexture(w.seed % 48, moving ? (Math.floor(t * 4 + w.seed) % 2 ? "stepA" : "stepB") : "idle", w.staff);
+      w.sp.position.set(Math.round(px), w.room.y + w.room.h - 30);
+    }
+    const fx = this.fx;
+    fx.clear();
+    for (const room of input.plan.rooms) {
+      if (room.n <= 0) continue;
+      const rx = room.x;
+      const fy = room.y + room.h - 22;
+      switch (room.def.theme) {
+        case "kitchen":
+          for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) {
+            const up = (t * 9 + i * 7 + k * 11) % 20;
+            fx.rect(rx + 17 + i * 17 + Math.sin(t * 3 + up) * 2, fy - 28 - up, 3, 3).fill({ color: 0xffffff, alpha: 0.5 * (1 - up / 20) });
+          }
+          break;
+        case "lab":
+          for (let i = 0; i < 5; i++) fx.rect(rx + 16 + i * 13, fy - 20 - ((t * 8 + i * 5) % 9), 2, 2).fill(0xffffff);
+          break;
+        case "diner":
+          for (let k = 0; k < 3; k++) fx.rect(rx + 16 + k * 18, fy - 26 - ((t * 6 + k * 4) % 8), 2, 3).fill({ color: 0xffffff, alpha: 0.45 });
+          break;
+        case "fulfil":
+          for (let k = 0; k < 4; k++) fx.rect(rx + 8 + ((t * 16 + k * 26) % 90), fy - 20, 10, 8).fill(0xc8964f).rect(rx + 8 + ((t * 16 + k * 26) % 90), fy - 17, 10, 1).fill(0x8a6030);
+          break;
+        case "server":
+          for (let k = 0; k < Math.max(2, Math.min(4, room.n)); k++) for (let y = 4; y < 50; y += 7) fx.rect(rx + 11 + k * 22 + ((y + k) % 3) * 4, fy - 54 + y + 1, 2, 1).fill(Math.sin(t * 7 + k * 3 + y) > 0 ? 0x8bff6f : 0x2a4a3a);
+          for (let k = 0; k < 2; k++) {
+            const rad = ((t * 14 + k * 12) % 24) + 3;
+            fx.circle(rx + 111, fy - 62, rad).stroke({ width: 1, color: 0x4fe3ff, alpha: 1 - rad / 27 });
+          }
+          break;
+        case "market":
+          fx.rect(rx + 14 + ((t * 20) % 100), fy - 62, 1, 36).fill({ color: 0x4fe3ff, alpha: 0.7 });
+          break;
+        case "clinic":
+          fx.rect(rx + 63 + ((t * 12) % 18), fy - 58, 2, 14).fill({ color: 0x8bff6f, alpha: 0.35 });
+          break;
+        case "locker":
+          fx.rect(rx + 18 + (Math.floor(t * 0.7) % 8) * 13, fy - 10, 2, 2).fill(0x8bff6f);
+          break;
+        case "office":
+        case "boss":
+          fx.rect(rx + (room.def.theme === "boss" ? 34 : 76), fy - 23 + (Math.floor(t * 3) % 3) * 2, 7, 1).fill(0xffffff);
+          break;
+        default:
+          break;
+      }
+    }
+    const gy = input.plan.H - GROUND;
+    for (let k = 0; k < 3; k++) {
+      const x = ((t * (12 + k * 5) + k * 97) % (input.plan.W + 40)) - 20;
+      const px = k % 2 ? input.plan.W - x : x;
+      fx.rect(px, gy + 4, 14, 6).fill([0x4f8fe3, 0xf2efe6, 0x52b788][k]!).rect(px + 3, gy + 1, 7, 3).fill(0xbfe6f2);
+    }
+    const tint = dayTint(input.minute);
+    const lamp = lampLevel(input.minute);
+    this.night.clear().rect(0, 0, input.plan.W, input.plan.H).fill({ color: tint.color, alpha: Math.min(0.35, tint.alpha) });
+    this.lamps.clear();
+    for (const room of input.plan.rooms) {
+      if (room.n <= 0) {
+        this.lamps.rect(room.x + 2, room.y + 2, room.w - 4, room.h - 4).fill({ color: 0x0a0a18, alpha: 0.45 });
+        continue;
+      }
+      this.lamps.rect(room.x + room.w / 2 - 8, room.y + 2, 16, 2).fill({ color: 0xfff2c0, alpha: 0.4 + lamp * 0.6 });
+      if (lamp > 0.05) this.lamps.ellipse(room.x + room.w / 2, room.y + 12, 34, 12).fill({ color: 0xffc870, alpha: 0.1 * lamp });
+    }
+  }
+}

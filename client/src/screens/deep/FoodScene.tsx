@@ -221,9 +221,6 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
       </Card>
       </VTab>
       <VTab id="sales">
-      <BrandEntryCard venture={vkey} />
-      </VTab>
-      <VTab id="sales">
       <Card title="🍜 外食分店" right={<Chip tone="dim">{`${outlets.length}／${FOOD.outletCap}（每站最多 1 間）`}</Chip>}>
         <div class="stack">
           {outlets.map((o) => {
@@ -323,6 +320,9 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">原料行情在 ±{Math.round(FOOD.ingWave * 100)}% 內波動，所在區域的產地遠近另乘一個倍率（目前 ×{(d.ingSite ?? 1).toFixed(2)}）。</p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="sales">
+      <BrandEntryCard venture={vkey} />
       </VTab>
     </>
   );

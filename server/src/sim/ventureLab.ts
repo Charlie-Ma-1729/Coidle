@@ -72,6 +72,10 @@ export function ventureLab(input: MallState, days: number): LabResult {
     act("setRoute", { site: "s_koga", route: "fit" });
   }
 
+  // 食品、藥妝、科技：先蓋幾座設施，房間裡才有東西
+  const builds: [string, string, number][] = [["food", "plant", 2], ["food", "shelf", 3], ["pharma", "store", 3], ["pharma", "clinic", 1], ["pharma", "depot", 1], ["pharma", "lab", 2], ["tech", "fc", 2], ["tech", "locker", 6], ["tech", "hub", 2], ["tech", "tower", 3]];
+  for (const [kind, asset, num] of builds) if ((s.ventures as Record<string, GState> | undefined)?.[kind]) step({ type: "ventureAct", kind, action: "build", args: { asset, n: num } });
+
   for (let d = 0; d < n; d++) {
     // 廣告：每天把名單上的第一位廣告主簽下來（簽不起就略過）
     const ads = (s.ventures as Record<string, GState> | undefined)?.ads;

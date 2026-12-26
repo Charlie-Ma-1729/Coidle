@@ -60,7 +60,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </Card>
       )}
-      {tab === "room" && (
+      {tab === "geo" && (
         <Card title="🗾 分區管理" right={<Chip>全日本</Chip>}>
           <LogisticsZoneMap v={v} st={st} level={s.level} minute={clock.hour * 60 + clock.minute} weather={wx.kind} temp={wx.temp} day={today} frameworkEvent={v.event?.id} act={act} />
         </Card>

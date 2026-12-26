@@ -55,9 +55,6 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="data">
-      <BrandEntryCard venture={vkey} />
-      </VTab>
       <VTab id="ops">
       <Card title="📊 營運報表" right={<Chip tone="dim">{`今天旺季係數 ×${season.toFixed(2)}`}</Chip>}>
         <div class="stack">
@@ -231,6 +228,9 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">⑤ 館內網路：站前客流 +{(wifiTrafficOf(wifi, wifi > 0 ? (d.ana ?? 0) : 0) * 100).toFixed(1)}%（每個 +{(TECH.wifiTraffic * 100).toFixed(1)}%、最多 +{(TECH.wifiTrafficCap * 100).toFixed(1)}%，進階分析更好；和取貨櫃站合併後仍夾在 +4%）。⑥ 採購中心：商場工坊的研發費折扣（見上）。點數互通已開放：和私鐵的交通卡互通，開關在「方案」卡。</p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="data">
+      <BrandEntryCard venture={vkey} />
       </VTab>
     </>
   );

@@ -53,9 +53,6 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="build">
-      <BrandEntryCard venture={vkey} />
-      </VTab>
       <VTab id="market">
       <Card title="📡 訊號（只看得到已發生的）" right={<Chip tone="dim">{`${month} 月・${zoneName(d.zone)}`}</Chip>}>
         <div class="stack">
@@ -328,6 +325,9 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">標準方案大致打平略賺，加強方案不划算——點數比較像穩住回頭客的保險。口碑（現在 {rep}）會影響所有需求：滿足率越高，口碑越往上；缺貨與擋病人都會讓它掉。</p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="build">
+      <BrandEntryCard venture={vkey} />
       </VTab>
     </>
   );
