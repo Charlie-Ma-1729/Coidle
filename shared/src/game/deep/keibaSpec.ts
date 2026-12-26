@@ -11,6 +11,9 @@ const ONE = 1 / 3;
 const have = (v: GState, id: string): number => v.assets[id] ?? 0;
 const asset = (id: string, name: string, icon: string, unit: string, cost: number, max: number, hint: string) => ({ id, name, icon, unit, cost, refund: 0.3, max: () => max, hint });
 
+/** 開催日多的府縣，每場分到的觀眾比較少：超過 78 日的部分遞減，免得年間額度高的府縣回收快太多 */
+const crowding = (days: number): number => Math.min(1, (78 / days) ** 0.75);
+
 export const KEIBA_SPEC: VentureSpec = {
   kind: "keiba",
   name: "競馬事業",
@@ -61,7 +64,7 @@ export const KEIBA_SPEC: VentureSpec = {
     const price = Math.min(1.5, Math.max(0.7, v.prices.admission ?? 1));
     const demand = price > 1.2 ? Math.max(0.3, 1 - (price - 1.2) * 3) : 1.1 - (price - 1) * 0.5;
     const draw = (1 + Math.min(0.5, have(v, "stable") * 0.04)) * (have(v, "night") ? 1.15 : 1);
-    const raceDay = host ? (vScale(20_000) * have(v, "stand") + vScale(6_000) * have(v, "food") + vScale(180_000)) * draw * price * demand : 0;
+    const raceDay = host ? (vScale(20_000) * have(v, "stand") + vScale(6_000) * have(v, "food") + vScale(180_000)) * draw * price * demand * crowding(site!.days) : 0;
     const daily = vScale(3_500) * have(v, "offtrack") + vScale(1_600) * have(v, "stable") + vScale(1_200) * have(v, "farm");
     const cost = vScale(2_500) * have(v, "course") + vScale(1_200) * have(v, "stand") + vScale(800) * (have(v, "food") + have(v, "stable")) + vScale(700) * have(v, "offtrack") + vScale(500) * (have(v, "farm") + have(v, "night"));
     const crowd = host ? Math.round((1500 + 2500 * have(v, "stand")) * draw * demand) : 0;
