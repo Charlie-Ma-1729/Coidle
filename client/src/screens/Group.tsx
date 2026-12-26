@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import {
+  orderedOf,
   CLASS_OPEN_COST,
   CLASS_SEATS,
   timeInfo,
@@ -144,14 +145,17 @@ function Founded({ s }: { s: PublicMallState }) {
 const MONTH_HINT: Record<number, string> = { 4: "四月：新年度與新學期，兩條線都最旺", 12: "年末：派遣補人旺季", 8: "盛夏：派遣較淡，夏季講習不錯", 9: "九月：新學期", 1: "一月：受験期，課程不錯" };
 
 export function Staffing({ s, v }: { s: PublicMallState; v: StaffingState }) {
-  const [workers, setWorkers] = useState(v.workers);
-  const [classes, setClasses] = useState(v.classes);
+  // 現有＋招募／開班中
+  const haveW = v.workers + orderedOf(v, "w:workers");
+  const haveC = v.classes + orderedOf(v, "w:classes");
+  const [workers, setWorkers] = useState(haveW);
+  const [classes, setClasses] = useState(haveC);
   const mw = maxWorkers(s.level);
   const mc = maxClasses(s.level);
-  const hireCost = workers > v.workers ? (workers - v.workers) * STAFF_HIRE_COST : (v.workers - workers) * STAFF_WAGE * STAFF_RELEASE_DAYS;
-  const classCost = classes > v.classes ? (classes - v.classes) * CLASS_OPEN_COST : 0;
+  const hireCost = workers > haveW ? (workers - haveW) * STAFF_HIRE_COST : (haveW - workers) * STAFF_WAGE * STAFF_RELEASE_DAYS;
+  const classCost = classes > haveC ? (classes - haveC) * CLASS_OPEN_COST : 0;
   const total = hireCost + classCost;
-  const changed = workers !== v.workers || classes !== v.classes;
+  const changed = workers !== haveW || classes !== haveC;
   const last = v.last;
   const month30 = v.hist.reduce((a, r) => a + r.revenue - r.cost, 0);
   const day = dayOfTick(s.tick); // 只用來顯示季節提示

@@ -26,7 +26,7 @@ import { bathNeed, circFraction, flowSupply, labelHonest } from "../../../../sha
 type Act = (action: string, args: Record<string, unknown>, ok?: string) => unknown;
 const tone = (n: number): "green" | "amber" | "red" => (n >= 75 ? "green" : n >= 55 ? "amber" : "red");
 
-export function HotelSpaPanel({ h, act, day }: { h: HotelDeep; act: Act; day: number }) {
+export function HotelSpaPanel({ h, act, day, ordered = () => 0 }: { h: HotelDeep; act: Act; day: number; ordered?: (slot: string) => number }) {
   const springs = h.springs ?? [];
   const baths = h.baths ?? {};
   const kit = h.kitchen ?? { style: "washoku" as StyleId, sourcing: "market" as Sourcing };
@@ -136,7 +136,7 @@ export function HotelSpaPanel({ h, act, day }: { h: HotelDeep; act: Act; day: nu
                     <tr key={r}>
                       <td>{ROLES[r].name}（{money(ROLES[r].wage)}/日）</td>
                       <td style="text-align:center">
-                        <input type="number" min={0} max={40} step={0.5} style="width:64px" value={st?.n ?? 0} onChange={(e) => act("hire", { role: r, n: Number((e.target as HTMLInputElement).value) })} />
+                        <input type="number" min={0} max={40} step={0.5} style="width:64px" value={(st?.n ?? 0) + ordered(`hire:${r}`)} onChange={(e) => act("hire", { role: r, n: Number((e.target as HTMLInputElement).value) })} />
                       </td>
                       <td style="text-align:center">Lv.{st?.lv ?? 1}</td>
                       <td style="text-align:center">{cover === undefined ? "—" : `${Math.round(cover * 100)}%`}</td>

@@ -20,6 +20,7 @@ const DAY0 = 100;
 /** 集團＋私鐵（海風線，兵庫縣 4 座車站已通車）＋廣告＋飯店（有馬，兵庫縣） */
 function world(withRail = true): MallState {
   let s = createInitialState(7, START, 0);
+  s.flags["feature:instant_build"] = true; // 這裡不驗工期（見 orders.test.ts）
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 9;
   s.funds = 100_000_000_000;

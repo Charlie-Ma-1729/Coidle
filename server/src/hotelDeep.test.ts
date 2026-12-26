@@ -11,6 +11,7 @@ const DAY = 288;
 const TRANSFER = 3_600_000_000;
 const mk = (): MallState => {
   const s = createInitialState(7, START, 0);
+  s.flags["feature:instant_build"] = true; // 這裡不驗工期（見 orders.test.ts）
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
   s.funds = 100_000_000_000;

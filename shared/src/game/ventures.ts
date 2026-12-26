@@ -122,6 +122,8 @@ export interface StaffingDay {
 }
 
 export interface StaffingState {
+  /** 招募／開班中（見 orders.ts） */
+  orders?: import("./orders").VentureOrder[];
   /** 實例名稱與自己的現金（分配制；沒有 cash＝舊事業，收支直接進商場現金） */
   name?: string;
   cash?: number;

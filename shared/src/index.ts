@@ -71,6 +71,7 @@ export * from "./game/tender/joint";
 export * from "./game/tender/npc";
 export * from "./game/ventures";
 export * from "./game/ventureKit";
+export * from "./game/orders";
 export * from "./game/ventureSpecs";
 export * from "./game/rail";
 export * from "./game/railCard";

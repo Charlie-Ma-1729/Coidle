@@ -2,7 +2,7 @@
 // 藝人事務所有自己的版本（deep/talent/TalentGame）；其他事業共用這一個。
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
-import { type GState, type PublicMallState, type VentureSpec } from "@coidle/shared";
+import { dayOfTick, ordersOf, type GState, type PublicMallState, type VentureSpec } from "@coidle/shared";
 import { money } from "../format";
 import { VENTURE_TABS, VTabs, setVTab, vtabOf } from "../components/VTabs";
 import { nextOf } from "./ventureGuide";
@@ -56,6 +56,15 @@ export function VentureGame(props: { s: PublicMallState; spec: Pick<VentureSpec,
 
       <div class={`vg-body${["home", "map", "room", "geo"].includes(cur) ? " vg-scene" : ""}`} key={cur}>
         {cur === "home" && <CutawayView s={s} kind={spec.kind} v={v} onOpen={(t) => setVTab(vkey, t)} />}
+        {ordersOf(v).length > 0 && (
+          <div class="vg-orders">
+            {ordersOf(v).map((o, i) => (
+              <span key={i}>
+                🚧 {o.label}{o.n > 1 ? ` ×${o.n}` : ""}　剩 {Math.max(1, o.due - dayOfTick(s.tick))} 天
+              </span>
+            ))}
+          </div>
+        )}
         <VTabs vkey={vkey} tabs={tabs} bar={false}>
           {props.children}
         </VTabs>

@@ -129,6 +129,8 @@ export interface TalentDeep {
   artists?: TalentArtist[];
   cands?: TalentCand[];
   auditionDay?: number;
+  /** 徵選進行中：due 那天才看得到候選人 */
+  pending?: { due: number; cands: TalentCand[] };
   /** 自動排檔：閒置的藝人自動接最划算的案子、體力低自動休養 */
   auto?: boolean;
   seq?: number;
@@ -157,6 +159,8 @@ export const TALENT = {
   /** 徵選：費用與一次出幾個人 */
   audition: { 1: vScale(30_000), 2: vScale(120_000), 3: vScale(450_000) } as Record<1 | 2 | 3, number>,
   candCount: 3,
+  /** 徵選要幾個遊戲日（依等級） */
+  auditionDays: { 1: 1, 2: 2, 3: 3 } as Record<1 | 2 | 3, number>,
   lessonDays: 4,
   lessonFee: { vocal: vScale(50_000), acting: vScale(45_000), media: vScale(70_000) } as Record<LessonKind, number>,
   /** 解約違約金（占簽約金估價的比例） */

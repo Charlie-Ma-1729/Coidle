@@ -17,6 +17,7 @@ const fails = (s: MallState, c: Command): string => {
 };
 function base(level = 9): MallState {
   let s = createInitialState(7, START, 0);
+  s.flags["feature:instant_build"] = true; // 這裡不驗工期（見 orders.test.ts）
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = level;
   s.funds = 100_000_000_000;
@@ -164,6 +165,7 @@ describe("集團 IPO：有藝人事務所的集團，資金守恆、發行價含
     s.funds = 60_000_000_000;
     const day = Math.floor(s.tick / 288);
     s.reports = Array.from({ length: 7 }, (_, i) => ({ day: day - 7 + i, date: "", revenue: 10_000_000, rentIncome: 0, purchases: 0, fixed: 0, repairs: 0, profit: 1_000_000, groups: 0, units: 0, walkouts: 0, avgSat: {}, shops: [], localRep: { start: 0, end: 0 }, touristHeat: { start: 0, end: 0 }, events: [], headline: "", notes: [] })) as unknown as MallState["reports"];
+    s.flags["feature:instant_build"] = true; // 這裡不驗工期
     s = apply(s, { type: "foundGroup", name: "星見集團" });
     s.group!.foundedTick -= (IPO.minGroupDays + 10) * 288;
     s = apply(s, { type: "foundVenture", kind: "talent" });

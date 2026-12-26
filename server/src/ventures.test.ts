@@ -25,6 +25,7 @@ const START = (Date.UTC(2027, 3, 1) - 9 * 3_600_000) / 300_000; // 2027-04-01 JS
 const DAY = 288;
 const mk = (level = 5, funds = 20_000_000_000): MallState => {
   const s = createInitialState(7, START, 0);
+  s.flags["feature:instant_build"] = true; // 這裡不驗工期（見 orders.test.ts）
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = level;
   s.funds = funds;

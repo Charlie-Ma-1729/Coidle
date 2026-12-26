@@ -111,7 +111,7 @@ button.chip:disabled { opacity: 0.4; cursor: default; }
 .field { display: grid; gap: 4px; }
 .field-label { font-size: 0.82rem; color: var(--dim); }
 .field-hint { font-size: 0.76rem; color: var(--dim); }
-input[type="text"], input[type="password"], input[type="number"], select {
+input:not([type]), input[type="text"], input[type="search"], input[type="password"], input[type="number"], select {
   width: 100%; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-height: 40px; outline: none;
 }
 input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(79, 227, 255, 0.15); }
@@ -530,3 +530,6 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .vg-scene .ads-scene { display: flex; flex-direction: column; gap: 10px; }
 .vg-scene div:has(> .gm-root), .vg-scene .en-gridmap { height: clamp(320px, calc(100dvh - 340px), 620px) !important; }
 .vg-body > .tg-stage { flex: 1 0 320px; }
+.vg-orders { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 0 auto; margin-bottom: 8px; }
+.vg-orders span { border: 1px solid rgba(240, 192, 64, 0.5); background: rgba(240, 192, 64, 0.12); color: #ffd98a; border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; }
+.vg-scene .vg-orders { order: -2; }

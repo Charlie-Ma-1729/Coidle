@@ -123,6 +123,7 @@ export function nextStep(v: GState, day: number): NextStep {
   const name = (a: TalentArtist) => talentById(a.id)?.name ?? a.id;
   if (v.event) return { text: "有突發事件等你決定", open: { room: "office" }, urgent: true };
   if (!t.area) return { text: "先到櫃台決定事務所的專攻", open: { room: "desk" } };
+  if (artists.length === 0 && !t.cands?.length && t.pending) return { text: "徵選報名中，過幾天到櫃台看候選人", open: { room: "desk" } };
   if (artists.length === 0) return t.cands?.length ? { text: "從候選名單簽下第一位藝人", open: { room: "desk" } } : { text: "到櫃台辦一場徵選，找第一位藝人", open: { room: "desk" } };
   const poach = artists.find((a) => a.poach);
   if (poach) return { text: `別家在挖 ${name(poach)}，要不要慰留？`, open: { artist: poach.id }, urgent: true };

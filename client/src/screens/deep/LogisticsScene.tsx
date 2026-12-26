@@ -5,7 +5,7 @@ import { ROUTES, VEHICLES, WAREHOUSES, ROUTE_BY_ID } from "../../../../shared/sr
 import { fleetCount, fleetTotal, whCount, routeUnlocked, logiLocalGroup } from "../../../../shared/src/game/deep/logisticsSim";
 import { INTERNAL, type LogisticsExt } from "../../../../shared/src/game/deep/logisticsTypes";
 import { useState } from "preact/hooks";
-import { calendarDay, dayOfTick, dayWeather, timeInfo } from "@coidle/shared";
+import { calendarDay, dayOfTick, dayWeather, orderedOf, timeInfo } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -121,7 +121,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
       {(tab === "fleet" || tab === "wh") && <Card title={tab === "fleet" ? "車隊" : "倉庫"} right={<Chip>{fleetTotal(v, st)} 輛車</Chip>}>
         <div class="stack">
           {tab === "fleet" && VEHICLES.map((d) => {
-            const n = fleetCount(v, st, d.id);
+            const n = fleetCount(v, st, d.id) + orderedOf(v, d.id === "trucks" ? "a:trucks" : `fleet:${d.id}`);
             return (
               <div key={d.id} class="row">
                 <span style="flex:1">{d.icon} {d.name}　<small class="dim">{money(d.price)}，{d.hint}</small></span>
@@ -132,7 +132,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
             );
           })}
           {tab === "wh" && WAREHOUSES.map((d) => {
-            const n = whCount(v, st, d.id);
+            const n = whCount(v, st, d.id) + orderedOf(v, d.id === "cold" ? "a:cold" : `wh:${d.id}`);
             return (
               <div key={d.id} class="row">
                 <span style="flex:1">{d.icon} {d.name}　<small class="dim">{money(d.price)}，{d.hint}</small></span>

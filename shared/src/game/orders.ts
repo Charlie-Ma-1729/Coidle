@@ -1,0 +1,27 @@
+// 事業的「下單到到貨」：花錢當下只記訂單，工期到了（遊戲日）才真的增加設施／人員。
+// 1 遊戲日＝真實 4 小時。不動產、私鐵、電力、掘削溫泉、自有品牌研發等原本就有工期，不走這裡。
+
+export interface VentureOrder {
+  /** 哪一種數量：a:設施、room:客房、bath:浴場、outlet:車站、fleet:車、wh:倉庫、base:營業所、hire:職位、doc:醫師、w:派遣／班級 */
+  slot: string;
+  n: number;
+  /** 到貨的遊戲日 */
+  due: number;
+  label: string;
+  /** 下單時付的錢（算估值、撤退回收用） */
+  paid: number;
+}
+
+const FAST = new Set(["a:trucks", "w:workers"]);
+const MEDIUM = new Set(["a:shelf", "a:locker", "a:hub", "a:wifi", "a:buy", "a:screens", "a:broker", "a:counter", "w:classes"]);
+
+/** 這種東西要幾個遊戲日 */
+export function orderDays(slot: string): number {
+  if (FAST.has(slot) || /^(fleet|hire|doc):/.test(slot)) return 1;
+  if (MEDIUM.has(slot) || /^outlet:/.test(slot)) return 2;
+  return 3;
+}
+
+export const ordersOf = (v: unknown): VentureOrder[] => (v as { orders?: VentureOrder[] } | undefined)?.orders ?? [];
+/** 下單中（還沒到貨）的數量 */
+export const orderedOf = (v: unknown, slot: string): number => ordersOf(v).reduce((n, o) => (o.slot === slot ? n + o.n : n), 0);

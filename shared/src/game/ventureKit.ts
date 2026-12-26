@@ -106,6 +106,8 @@ export interface GDay {
 }
 
 export interface GState {
+  /** 下單中的設施／人員（工期到了才到貨，見 orders.ts） */
+  orders?: import("./orders").VentureOrder[];
   /** 實例名稱（沒寫就用規格名；第 2 間起加序號） */
   name?: string;
   /** 自己的現金（分配制才有；沒有＝舊事業，收支直接進商場現金）。可以是負的＝欠集團 */

@@ -1,7 +1,7 @@
 // hotel 的專屬畫面（第一期：收益管理）。設計見 docs/venture-hotel.md；框架見 docs/venture-deep-framework.md。歸「hotel」那個子對話所有。
 // 沒有深度狀態的舊飯店不顯示（回到共用面板）。送動作：run({ type: "ventureAct", kind: vkey, action, args }, "已…")。
 import { HOTEL_LINK_LABEL } from "../../../../shared/src/game/deep/hotelLinks";
-import { SYN, calendarDay, dayOfTick, dayWeather, hotelPref, ESTATE_HOTEL, estateHotelByPref, railSummary, timeInfo, type GState } from "@coidle/shared";
+import { orderedOf, SYN, calendarDay, dayOfTick, dayWeather, hotelPref, ESTATE_HOTEL, estateHotelByPref, railSummary, timeInfo, type GState } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { Btn, Card, Chip, Field } from "../../components/ui";
@@ -282,7 +282,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
       {tab === "geo" && <HotelMap h={h} act={act} day={today} minute={input.minute} />}
       {tab === "ops" && (
         <>
-      <HotelSpaPanel h={h} act={act} day={today} />
+      <HotelSpaPanel ordered={(slot) => orderedOf(v, slot)} h={h} act={act} day={today} />
 
       <Card title="🏗️ 客房" right={<Chip>{rooms}／{cap} 間</Chip>}>
         <div class="stack">

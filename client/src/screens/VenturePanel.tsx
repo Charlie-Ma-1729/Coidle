@@ -1,6 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { dayOfTick, instanceName, type GMetric, type GState, type MallFx, type PublicMallState, type VentureSpec } from "@coidle/shared";
+import { dayOfTick, instanceName, orderedOf, type GMetric, type GState, type MallFx, type PublicMallState, type VentureSpec } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { run } from "../store";
@@ -39,7 +39,9 @@ function fxLines(fx: MallFx): string[] {
 /** 通用事業面板：資產、報價、專攻、事件、成果。階段 4 的四個事業共用，內容全來自規格 */
 export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMallState; spec: VentureSpec; v: GState; vkey?: string; extra?: ComponentChildren; onBack?: () => void }) {
   const key = vkey ?? spec.kind;
-  const [target, setTarget] = useState<Record<string, number>>({ ...v.assets });
+  const [target, setTarget] = useState<Record<string, number>>({});
+  // 現有＋下單中；輸入框填的是總量
+  const have = (id: string): number => (v.assets[id] ?? 0) + orderedOf(v, `a:${id}`);
   const day = dayOfTick(s.tick);
   const ev = v.event ? spec.events.find((e) => e.id === v.event!.id) : undefined;
   const last = v.last;
@@ -47,12 +49,12 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
   let cost = 0;
   let refund = 0;
   for (const a of spec.assets) {
-    const want = target[a.id] ?? v.assets[a.id] ?? 0;
-    const cur = v.assets[a.id] ?? 0;
+    const want = target[a.id] ?? have(a.id);
+    const cur = have(a.id);
     if (want > cur) cost += (want - cur) * a.cost;
     else refund += (cur - want) * a.cost * a.refund;
   }
-  const changed = spec.assets.some((a) => (target[a.id] ?? v.assets[a.id] ?? 0) !== (v.assets[a.id] ?? 0));
+  const changed = spec.assets.some((a) => (target[a.id] ?? have(a.id)) !== have(a.id));
   const fx = fxLines(spec.fx ? spec.fx(v, s.level) : {});
   const slump = v.slump && v.slump.until > day ? v.slump : null;
   const Scene = DEEP_SCENES[spec.kind];
@@ -129,7 +131,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
                     min={0}
                     max={max}
                     step={1}
-                    value={target[a.id] ?? v.assets[a.id] ?? 0}
+                    value={target[a.id] ?? have(a.id)}
                     onInput={(e) => setTarget({ ...target, [a.id]: Math.max(0, Math.min(max, Math.round(Number((e.target as HTMLInputElement).value) || 0))) })}
                   />
                 </Field>

@@ -38,6 +38,7 @@ import {
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
 import { genericVenturesDaily, initGeneric } from "./ventureKit";
+import { deliverOrders } from "./orders";
 import { addTo, balanceOf, credit, pay, walletOf } from "./wallet";
 
 type Err = string | null;
@@ -280,6 +281,7 @@ export function resolveStaffingEvent(s: MallState, optionId: string, time: { day
 
 /** 每日結算（在日報之前）：營收與成本進同一套每日帳，事件出現與逾時處理，專精度累積 */
 export function venturesDaily(s: MallState, time: TimeInfo): void {
+  deliverOrders(s, time.day); // 工期到了的訂單先到貨
   genericVenturesDaily(s, time); // 階段 4 的事業（通用框架）
   const v = s.ventures?.staffing;
   if (!v) return;
