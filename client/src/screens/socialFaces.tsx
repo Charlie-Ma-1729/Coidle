@@ -2,11 +2,20 @@
 import { signal } from "@preact/signals";
 import { useRef } from "preact/hooks";
 import { api, type SocialFaces } from "../api";
-import { mallId, toast } from "../store";
+import { groupPage, mallId, state, toast } from "../store";
 
 /** 現在用哪個集團／事業帳號發言（null＝目前的商場） */
 export const actingAs = signal<{ key: string; name: string; mall: number } | null>(null);
-export const actingKey = (): string | undefined => (actingAs.value && actingAs.value.mall === mallId.value ? actingAs.value.key : undefined);
+/** 在某個事業的畫面裡：只能用這個事業或個人帳號發言 */
+export const ventureLock = (): string | undefined => {
+  const page = groupPage.value;
+  return state.value?.group && mallId.value !== null && page !== "home" && page !== "mall" ? `v:${mallId.value}:${page}` : undefined;
+};
+export const actingKey = (): string | undefined => {
+  const picked = actingAs.value && actingAs.value.mall === mallId.value ? actingAs.value.key : undefined;
+  const lock = ventureLock();
+  return lock && !picked?.startsWith("u:") ? lock : picked;
+};
 
 export const faces = signal<SocialFaces>({ faces: {}, pending: [], rejected: [] });
 let loadedAt = 0;

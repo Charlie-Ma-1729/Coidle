@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preac
 import type { ComponentChildren } from "preact";
 import { DISCLOSE_COST, SOCIAL, TIME_SCALE, TROLL_MIN_LEVEL, UNDERCURRENT, type SocialPostView } from "@coidle/shared";
 import { api, type SocialAccount, type SocialProfile } from "../api";
-import { actingAs, actingKey, Banner, FaceEditor, faceImage, loadFaces } from "./socialFaces";
+import { actingAs, actingKey, Banner, FaceEditor, faceImage, loadFaces, ventureLock } from "./socialFaces";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { money } from "../format";
 import { mallId, state, toast, socialTag } from "../store";
@@ -216,7 +216,7 @@ function Composer({ placeholder, submit, children, disabled, action = "發佈", 
       {children}
       <div class="sx-compose-bar">
         <span class="small dim">
-          {actingKey() ? `以「${actingAs.value!.name}」發言・` : ""}
+          {actingKey() && actingAs.value?.key === actingKey() ? `以「${actingAs.value!.name}」發言・` : ""}
           {text.length}／{SOCIAL.maxLength}{instant ? "" : "・AI 審核"}
         </span>
         <button type="button" class="sx-send" disabled={busy || disabled || !text.trim()} onClick={() => void send()}>
@@ -662,15 +662,17 @@ export function Account({ extra }: { extra?: ComponentChildren }) {
     const id = mallId.value;
     actingAs.value = a.kind === "mall" || id === null ? null : { key: a.key, name: a.name, mall: id };
   };
+  const lock = ventureLock();
+  const accounts = (data?.accounts ?? []).filter((a) => !lock || a.key === lock || a.kind === "person");
   return (
     <Stack>
       {(act) => (
         <>
           {data ? (
             <div class="sx-feed">
-              {(data.accounts?.length ?? 0) > 1 && (
+              {accounts.length > 1 && (
                 <div class="sx-types" aria-label="切換發言帳號">
-                  {data.accounts!.map((a) => (
+                  {accounts.map((a) => (
                     <button key={a.key} type="button" class={a.key === data.key ? "active" : ""} aria-pressed={a.key === data.key} onClick={() => pick(a)}>
                       {a.kind === "group" ? "集團・" : a.kind === "venture" ? "事業・" : a.kind === "person" ? (a.name === "個人帳號" ? "" : "個人・") : "商場・"}
                       {a.name}
