@@ -4,11 +4,12 @@ import { render } from "preact";
 import type { GState, PublicMallState, VentureSpec } from "@coidle/shared";
 import { emptyAds } from "../../../../shared/src/game/deep/adsData";
 import { AdsScene, defaultAlloc } from "./AdsScene";
+import { VENTURE_TABS, VTabs } from "../../components/VTabs";
 
 const base = (deep?: object): GState => ({ since: 0, assets: { screens: 4, studio: 1 }, prices: {}, xp: {}, hist: [], profit: 0, cash: 1e8, deep: deep ? { ads: deep } : undefined });
 const mount = (v: GState): HTMLElement => {
   const el = document.createElement("div");
-  render(<AdsScene s={{ tick: 288 * 20000, level: 6, funds: 1e8, modifiers: [] } as unknown as PublicMallState} spec={{} as VentureSpec} v={v} vkey="ads" />, el);
+  render(<VTabs vkey="ads" tabs={VENTURE_TABS.ads}><AdsScene s={{ tick: 288 * 20000, level: 6, funds: 1e8, modifiers: [] } as unknown as PublicMallState} spec={{} as VentureSpec} v={v} vkey="ads" /></VTabs>, el);
   return el;
 };
 
@@ -23,7 +24,7 @@ describe("AdsScene", () => {
     expect(defaultAlloc(a, v.assets, a.leads[0]!)).toEqual({ screens: 4 });
     const el = mount(v);
     expect(el.textContent).toContain("街景");
-    (Array.from(el.querySelectorAll("button")).find((b) => b.textContent?.startsWith("報表與設定")) as HTMLButtonElement).click();
+    (Array.from(el.querySelectorAll("button")).find((b) => b.textContent?.startsWith("📋 案件合約")) as HTMLButtonElement).click();
     await Promise.resolve();
     const t = el.textContent!;
     expect(t).toContain("朝霧フーズ");

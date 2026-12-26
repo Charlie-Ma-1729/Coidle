@@ -10,6 +10,7 @@ import { askOf, balanceOf, groupById, talentById, traitLabels } from "../../../.
 import type { DeepSceneProps } from "./index";
 import { TalentStageView } from "./TalentStageView";
 import { snapshotOf } from "./TalentStage.sim";
+import { VTab } from "../../components/VTabs";
 
 const OFFERS = [0.9, 1, 1.2] as const;
 const PLAN_NAME: Record<TalentPlan, string> = { rest: "休養", normal: "一般", push: "衝刺" };
@@ -59,6 +60,7 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
 
   return (
     <>
+      <VTab id="map">
       <Card title="🎤 事務所實景" right={<Chip tone={area ? "pink" : "dim"}>{area ? `專攻：${SPECIALTY_NAME[area]}` : "尚未選專攻"}</Chip>}>
         <div class="stack">
           <TalentStageView input={posters.length ? { ...input, posters } : input} />
@@ -68,10 +70,16 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="office">
       <MediaCard venture={vkey} onData={(d) => setPosters(d.deals.filter((x) => x.mine && x.vkey === vkey && (x.status === "live" || x.status === "listing")).map((x) => ({ icon: MEDIA_KINDS[x.kind].icon, live: x.status === "live", malls: x.listedMalls })))} />
+      </VTab>
+      <VTab id="office">
       <BrandEntryCard venture={vkey} />
+      </VTab>
 
       {!area && (
+        <VTab id="people">
         <Card title="🎯 選定專攻領域">
           <div class="stack">
             <p class="small dim">先選一個專攻領域（專攻槽 1）。專攻的領域拿專精度加成；之後可以開第二專攻，但多角化要付管理費、專精也會分散。已有藝人時不能改。</p>
@@ -85,9 +93,11 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
             <p class="small dim">{SPECIALTIES.map((a) => `${SPECIALTY_NAME[a]}：${AREA_NOTE[a]}`).join("　")}</p>
           </div>
         </Card>
+        </VTab>
       )}
 
       {area && (
+        <VTab id="people">
         <Card title="🌟 所屬藝人" right={<Chip tone="dim">{`${artists.length}／${max} 位`}</Chip>}>
           <div class="stack">
             <div class="kv-grid">
@@ -193,9 +203,11 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
             })}
           </div>
         </Card>
+        </VTab>
       )}
 
       {area && (
+        <VTab id="jobs">
         <Card title="📨 外部邀約" right={<Chip tone={(t.offers ?? []).length ? "amber" : "dim"}>{`待回覆 ${(t.offers ?? []).length} 件`}</Chip>}>
           <div class="stack">
             <p class="small dim">
@@ -240,9 +252,11 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
             <p class="small dim">外部邀約不在案子目錄裡：{EXT_JOBS.map((j) => `${j.icon}${j.name}`).join("、")}。</p>
           </div>
         </Card>
+        </VTab>
       )}
 
       {area && (
+        <VTab id="office">
         <Card title="📈 事務所評價（集團 IPO 估值）" right={<Chip tone="cyan">{money(talentAppraisal(s))}</Chip>}>
           <div class="stack">
             <p class="small">
@@ -254,9 +268,11 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
             </p>
           </div>
         </Card>
+        </VTab>
       )}
 
       {area && (
+        <VTab id="jobs">
         <Card title="🎪 商場場地演出・🎥 自製電影" right={<Chip tone="cyan">{`已演出 ${t.venues ?? 0} 場・拍片 ${t.films ?? 0} 部`}</Chip>}>
           <div class="stack">
             <p class="small dim">
@@ -342,9 +358,11 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
             })()}
           </div>
         </Card>
+        </VTab>
       )}
 
       {area && hasGroupArea && (
+        <VTab id="jobs">
         <Card title="🎼 團體" right={<Chip tone="dim">{`${troupes.length} 個團體`}</Chip>}>
           <div class="stack">
             {troupes.map((g) => {
@@ -428,9 +446,11 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
             })()}
           </div>
         </Card>
+        </VTab>
       )}
 
       {area && (
+        <VTab id="people">
         <Card title="🔍 徵選" right={<Chip tone="dim">{t.cands?.length ? `候選 ${t.cands.length} 位` : "尚無候選"}</Chip>}>
           <div class="stack">
             {areasOf(t).length > 1 && (
@@ -472,9 +492,11 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
             })}
           </div>
         </Card>
+        </VTab>
       )}
 
       {area && (
+        <VTab id="people">
         <Card title="🎯 專攻槽" right={<Chip tone="dim">{t.area2 ? "2／2" : "1／2"}</Chip>}>
           <div class="stack">
             <p class="small">
@@ -501,9 +523,11 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
             <p class="small dim">多角化的代價：沒設為重點的領域單價 94 折、再收 2.5% 管理費，專精度也分散；換來案子與季節互補。</p>
           </div>
         </Card>
+        </VTab>
       )}
 
       {area && (
+        <VTab id="office">
         <Card title="🏢 設施與排檔">
           <div class="stack">
             <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
@@ -531,9 +555,11 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
             </p>
           </div>
         </Card>
+        </VTab>
       )}
 
       {area && (
+        <VTab id="jobs">
         <Card title="📋 案子目錄">
           <div class="stack">
             {areasOf(t).flatMap((x) => jobsOf(x)).map((j) => (
@@ -549,6 +575,7 @@ export function TalentPanel({ s, v, vkey }: DeepSceneProps) {
             ))}
           </div>
         </Card>
+        </VTab>
       )}
     </>
   );

@@ -9,6 +9,7 @@ import { mallId, run } from "../../store";
 import type { DeepSceneProps } from "./index";
 import { FinanceStageView } from "./FinanceStageView";
 import { snapshotOf } from "./FinanceStage.sim";
+import { VTab } from "../../components/VTabs";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -49,6 +50,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
   const ratio = FIN.reserveBase > 0 ? reserve / FIN.reserveBase : 0;
   return (
     <>
+      <VTab id="map">
       <Card title="🏦 銀行街景" right={<Chip tone={ratio >= 1 ? "green" : "red"}>{`準備金 ${ratio.toFixed(2)}×`}</Chip>}>
         <div class="stack">
           <FinanceStageView input={input} />
@@ -57,6 +59,8 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="ops">
       <Card title="📊 營運報表" right={<Chip tone="dim">{`季節 ×${finSeason(today).toFixed(2)}`}</Chip>}>
         <div class="kv-grid">
           <div>
@@ -77,6 +81,8 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      </VTab>
+      <VTab id="card">
       <Card title="💳 集團點數卡" right={<Chip tone={card.capped ? "red" : card.tier > 0 ? "green" : "dim"}>{card.capped ? "停發中（準備金不足）" : CARD_TIER_NAMES[card.tier]}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -120,6 +126,8 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      </VTab>
+      <VTab id="ins">
       <Card title="🛡️ 保險公司" right={<Chip tone={ins.advance > 0 ? "red" : ins.open ? "green" : "dim"}>{ins.advance > 0 ? "重整中（暫停承保）" : ins.open ? "承保中" : "未開放"}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -166,6 +174,8 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           )}
         </div>
       </Card>
+      </VTab>
+      <VTab id="lend">
       <Card title="🤝 放款業務" right={<Chip tone={lend.open ? "green" : "dim"}>{lend.open ? "放款中" : "未開放"}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -226,6 +236,8 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           )}
         </div>
       </Card>
+      </VTab>
+      <VTab id="lend">
       <Card title="📈 證券營業所" right={<Chip tone={input.brokers === 0 ? "dim" : input.heat <= 0 ? "dim" : input.heat >= 1.3 ? "green" : "amber"}>{input.brokers === 0 ? "還沒設營業所" : input.heat <= 0 ? "休市" : `行情熱度 ${input.heat.toFixed(2)}×`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -248,6 +260,8 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="ops">
       <Card title="🔒 鎖定準備金" right={<Chip tone="amber">{money(reserve)}</Chip>}>
         <div class="stack">
           <p class="small dim">
@@ -264,6 +278,8 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      </VTab>
+      <VTab id="ops">
       <Card title="🗺️ 接下來會長出來的業務">
         <ul class="small dim" style={{ margin: 0, paddingLeft: 18 }}>
           <li>✅ 8.1a 集團點數／信用卡（已開放，見上方集團點數卡）。</li>
@@ -272,6 +288,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           <li>✅ 8.2 玩家放款（已開放，見上方放款業務；借款方在「融資與保險」頁借款）。</li>
         </ul>
       </Card>
+      </VTab>
     </>
   );
 }

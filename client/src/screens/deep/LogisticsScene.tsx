@@ -15,12 +15,10 @@ import { LogisticsGrowth } from "./LogisticsGrowth";
 import { LogisticsZoneMap } from "./LogisticsZoneMap";
 import { snapshotOf } from "./LogisticsStage.sim";
 import { confirmThen } from "../../components/ConfirmHost";
-
-const TABS = [["room", "調度室"], ["board", "貨單板"], ["fleet", "車隊"], ["wh", "倉庫"], ["routes", "路線"], ["crew", "排班與保險"], ["growth", "成長"]] as const;
-type Tab = (typeof TABS)[number][0];
+import { useVTab } from "../../components/VTabs";
 
 export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
-  const [tab, setTab] = useState<Tab>("room");
+  const tab = useVTab() || "room";
   const st = v.deep?.logistics as LogisticsExt | undefined;
   const act = (action: string, args: Record<string, unknown>, ok: string) => run({ type: "ventureAct", kind: vkey, action, args }, ok);
   if (!st) {
@@ -54,9 +52,6 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </Card>
       )}
-      <div class="row" style="flex-wrap:wrap;gap:4px">
-        {TABS.map(([id, label]) => <Btn key={id} small kind={tab === id ? "primary" : "ghost"} onClick={() => setTab(id)}>{label}</Btn>)}
-      </div>
       {tab === "room" && (
         <Card title="🏭 調度室・倉庫碼頭">
           <div class="stack">

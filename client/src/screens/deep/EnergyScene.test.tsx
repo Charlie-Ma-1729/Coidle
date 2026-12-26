@@ -10,6 +10,7 @@ import { setDest } from "../../../../shared/src/game/deep/energyCore";
 import type { GState, PublicMallState, VentureSpec } from "@coidle/shared";
 import { energyDaily, initEnergyDeep, siteApply, unitBuild, type EnergyEnv } from "../../../../shared/src/game/deep/energyCore";
 import { EnergyScene } from "./EnergyScene";
+import { VENTURE_TABS, VTabs } from "../../components/VTabs";
 
 const base = (deep?: object): GState => ({ since: 0, assets: {}, prices: {}, xp: {}, hist: [], profit: 0, cash: 1e8, deep: deep ? { energy: deep } : undefined });
 const mounted: HTMLElement[] = [];
@@ -19,12 +20,12 @@ afterEach(() => {
 const mount = (v: GState): HTMLElement => {
   const el = document.createElement("div");
   mounted.push(el);
-  render(<EnergyScene s={{ tick: 288 * 20000, level: 6, funds: 1e8 } as unknown as PublicMallState} spec={{} as VentureSpec} v={v} vkey="energy" />, el);
+  render(<VTabs vkey="energy" tabs={VENTURE_TABS.energy}><EnergyScene s={{ tick: 288 * 20000, level: 6, funds: 1e8 } as unknown as PublicMallState} spec={{} as VentureSpec} v={v} vkey="energy" /></VTabs>, el);
   return el;
 };
 const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 30));
 const openReport = async (el: HTMLElement): Promise<void> => {
-  [...el.querySelectorAll("button")].find((b) => b.textContent === "報表與設定")!.click();
+  [...el.querySelectorAll("button")].find((b) => b.textContent === "📋 場址合約")!.click();
   await tick();
 };
 const START = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
@@ -65,6 +66,7 @@ describe("EnergyScene", () => {
     for (let d = START; d < START + 30; d++) energyDaily(e, env, d);
     expect(setDest(e, { site: "s_koga", area: "tokyo" }, START + 30)).toBeNull();
     const el = mount(base(e));
+    [...el.querySelectorAll("button")].find((x) => x.textContent === "⚡ 電廠")!.click();
     await tick();
     expect(el.querySelector('[data-testid="geomap"]')).not.toBeNull();
     const p = mapProps.last!;
@@ -105,7 +107,7 @@ describe("EnergyScene", () => {
     const el = mount(base(e));
     await tick();
     expect(el.querySelector('[data-testid="energy-event"]')?.textContent).toContain("全力放電");
-    [...el.querySelectorAll("button")].find((b) => b.textContent === "營運與成長")!.click();
+    [...el.querySelectorAll("button")].find((b) => b.textContent === "🌱 營運成長")!.click();
     await tick();
     const t = el.textContent!;
     expect(t).toContain("高效率面板包");

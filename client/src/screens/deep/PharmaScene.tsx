@@ -8,6 +8,7 @@ import type { DeepSceneProps } from "./index";
 import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { PharmaStageView } from "./PharmaStageView";
 import { snapshotOf } from "./PharmaStage.sim";
+import { VTab } from "../../components/VTabs";
 
 const ASSET_IDS: PharmaAssetId[] = ["store", "clinic", "depot", "lab"];
 const TIER_NAME: Record<string, string> = { safe: "穩健", mid: "中等", moon: "豪賭", device: "器材" };
@@ -38,6 +39,7 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
   const rnd = rndOf(d);
   return (
     <>
+      <VTab id="map">
       <Card title="💊 商店街實景" right={<Chip tone={rep >= 60 ? "green" : rep >= 40 ? "amber" : "red"}>{`口碑 ${rep}（${zoneName(d.zone)}）`}</Chip>}>
         <div class="stack">
           <PharmaStageView input={input} />
@@ -50,7 +52,11 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="build">
       <BrandEntryCard venture={vkey} />
+      </VTab>
+      <VTab id="market">
       <Card title="📡 訊號（只看得到已發生的）" right={<Chip tone="dim">{`${month} 月・${zoneName(d.zone)}`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -88,6 +94,8 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="build">
       <Card title="🏪 設施與診所許可" right={<Chip tone="dim">{`${stores} 店・${clinics} 診所・${depots} 倉・${labs} 研究所`}</Chip>}>
         <div class="stack">
           {ASSET_IDS.map((id) => {
@@ -150,6 +158,8 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           )}
         </div>
       </Card>
+      </VTab>
+      <VTab id="market">
       <Card title="📦 備貨與品類" right={<Chip tone="dim">備貨天數＝目標庫存是近期日均需求的幾倍</Chip>}>
         <div class="stack">
           {stores === 0 && <p class="small dim">先開一間藥妝店，才有貨架可以備貨。</p>}
@@ -188,6 +198,8 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="rnd">
       <Card title="🧪 製藥研發" right={<Chip tone="dim">{`${rnd.projects.length}／${Math.min(RND.maxPipes, labs)} 條・上市 ${rnd.products.length} 項`}</Chip>}>
         <div class="stack">
           {labs === 0 && <p class="small dim">先在上面蓋一間研究所（每間能同時進行 1 條研發，最多 3 條），才能立項。</p>}
@@ -279,6 +291,8 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="sum">
       <Card title="🏬 與商場的連動" right={<Chip tone="dim">{`商場健康／美容店 ${d.link ?? 0} 間・診所牙科 ${d.clinical ?? 0} 間`}</Chip>}>
         <div class="stack">
           <p class="small dim">
@@ -300,6 +314,8 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      </VTab>
+      <VTab id="market">
       <Card title="🎟️ 會員點數" right={<Chip tone="dim">{["不辦", "標準", "加強"][loy]}</Chip>}>
         <div class="stack">
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
@@ -312,6 +328,7 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">標準方案大致打平略賺，加強方案不划算——點數比較像穩住回頭客的保險。口碑（現在 {rep}）會影響所有需求：滿足率越高，口碑越往上；缺貨與擋病人都會讓它掉。</p>
         </div>
       </Card>
+      </VTab>
     </>
   );
 }

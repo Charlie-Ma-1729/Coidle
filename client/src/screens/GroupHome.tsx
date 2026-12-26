@@ -615,8 +615,8 @@ export function VenturePage({ vkey }: { vkey: string }) {
     <div class="venture-page">
       {back}
       <RenameRow vkey={vkey} name={(v as { name?: string }).name} fallback={spec ? instanceName(spec, vkey, v as GState) : "人力派遣・教育"} cash={(v as { cash?: number }).cash} />
-      {spec ? <VenturePanel s={s} spec={spec} v={v as GState} vkey={vkey} /> : <Staffing s={s} v={v as StaffingState} />}
-      <SpecialCard s={s} vkey={vkey} />
+      {spec ? <VenturePanel s={s} spec={spec} v={v as GState} vkey={vkey} extra={<SpecialCard s={s} vkey={vkey} />} /> : <Staffing s={s} v={v as StaffingState} />}
+      {!spec && <SpecialCard s={s} vkey={vkey} />}
       {(v as { cash?: number }).cash !== undefined && <FundsCard s={s} to={vkey} from="treasury" />}
     </div>
   );

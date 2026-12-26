@@ -9,6 +9,7 @@ import type { DeepSceneProps } from "./index";
 import { RailMap } from "./RailMap";
 import { RailStageView } from "./RailStageView";
 import { snapshotOf } from "./RailStage.sim";
+import { VTab } from "../../components/VTabs";
 
 const ASSET_NAMES: Record<string, string> = { tracks: "區間", stations: "車站", trains: "編成" };
 const COSTS: Record<string, number> = { tracks: 6_000_000, stations: 3_000_000, trains: 5_000_000 };
@@ -68,9 +69,12 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
   const off = calendarDay(today).offDay;
   return (
     <>
+      <VTab id="geo">
       <Card title="🗺️ 路線圖" right={<Chip tone={running ? (input.suspended ? "red" : "green") : "dim"}>{running ? (input.suspended ? "颱風停駛" : "營運中") : "尚未通車"}</Chip>}>
         <RailMap input={{ stage: input, net, queue: mapQueue, lines }} eventSeq={today} build={buildOnMap} lock={lock} claim={claim} claiming={claiming} />
       </Card>
+      </VTab>
+      <VTab id="map">
       <Card title="🚃 沿線實景" right={<Chip tone={running ? (input.suspended ? "red" : "green") : "dim"}>{running ? (input.suspended ? "颱風停駛" : "營運中") : "尚未通車"}</Chip>}>
         <div class="stack">
           <RailStageView input={input} />
@@ -79,6 +83,8 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="ops">
       <Card title="🏗️ 工程與營運">
         <div class="stack">
           <div class="kv-grid">
@@ -161,7 +167,11 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      </VTab>
+      <VTab id="link">
       <CardPanel s={s} v={v} act={act} />
+      </VTab>
+      <VTab id="link">
       <Card title="🤝 事業協同" right={<Chip tone={adBoards + syn.pkgHotels > 0 || estLift > 0 ? "green" : "dim"}>{adBoards + syn.pkgHotels > 0 || estLift > 0 ? "有合作" : "尚無合作"}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -198,6 +208,7 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
     </>
   );
 }

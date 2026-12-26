@@ -14,6 +14,7 @@ import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
+import { VTab, useVTab } from "../../components/VTabs";
 
 const RANK_NAMES = ["小規模發電者", ...RANK_UP.map((r) => r.name)];
 const entName = (id: string): string => worldEntity(id)?.name ?? id;
@@ -101,7 +102,7 @@ export function DispatchPainter({ site, spot, avg, onSave }: { site: EnergySite;
 export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   const st = v.deep?.energy as EnergyDeep | undefined;
   const [pick, setPick] = useState<string>("");
-  const [tab, setTab] = useState<"map" | "ops" | "report">("map");
+  const tab = useVTab() || "map";
   const nowHour = (((s.tick * 300_000 + 9 * 3_600_000) % 86_400_000) / 3_600_000);
   const [hourF, setHourF] = useState<number>(nowHour);
   const [playing, setPlaying] = useState(true);
@@ -171,14 +172,11 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
   return (
     <>
       <EnergyEventCard st={st} day={day} act={act} />
-      <EnergyGridMap st={st} day={day} minute={nowHour * 60} act={act} />
-      {mapView}
-      <div class="row">
-        <Btn small kind={tab === "map" ? "primary" : "ghost"} onClick={() => setTab("map")}>概況</Btn>
-        <Btn small kind={tab === "ops" ? "primary" : "ghost"} onClick={() => setTab("ops")}>營運與成長</Btn>
-        <Btn small kind={tab === "report" ? "primary" : "ghost"} onClick={() => setTab("report")}>報表與設定</Btn>
-      </div>
-      {tab === "ops" ? (
+      <VTab id="map">
+        <EnergyGridMap st={st} day={day} minute={nowHour * 60} act={act} />
+        {mapView}
+      </VTab>
+      {tab === "sum" ? null : tab === "ops" ? (
         <EnergyOps st={st} day={day} cash={cash} act={act} />
       ) : tab === "map" ? (
         <Card title="⚡ 電廠" right={<Chip tone="cyan">{RANK_NAMES[st.rank] ?? "—"}（rank {st.rank}）</Chip>}>
@@ -188,7 +186,7 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
             <div><small class="dim">昨日營收</small><b>{d ? money(d.revenue) : "—"}</b></div>
             <div><small class="dim">電價</small><b>{d ? `¥${d.spotAvg.toFixed(1)}` : "—"}</b></div>
           </div>
-          <small class="dim">場址、機組與合約的設定在「報表與設定」。</small>
+          <small class="dim">場址、機組與合約的設定在「場址合約」。</small>
         </Card>
       ) : (<>
       <Card title="⚡ 電廠" right={<Chip tone="cyan">{RANK_NAMES[st.rank] ?? "—"}（rank {st.rank}）</Chip>}>

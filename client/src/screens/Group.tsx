@@ -111,8 +111,7 @@ function Founded({ s }: { s: PublicMallState }) {
         if (keys.length > 0 && spec)
           return keys.map((k) => (
             <div key={k} class="stack">
-              <VenturePanel vkey={k} s={s} spec={spec} v={(s.ventures as Record<string, GState>)[k]!} />
-              <SpecialCard s={s} vkey={k} />
+              <VenturePanel vkey={k} s={s} spec={spec} v={(s.ventures as Record<string, GState>)[k]!} extra={<SpecialCard s={s} vkey={k} />} />
             </div>
           ));
         const v = s.ventures?.[def.kind];
