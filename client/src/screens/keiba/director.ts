@@ -24,6 +24,19 @@ export interface Program {
 }
 
 const REPLAY_AT = 7;
+
+/** 進閘時間表（距起跑秒數）。馬開始走的時間和字幕、號角共用，才不會字幕慢半拍。奇數號先進。 */
+export const LOAD_FIRST = -50;
+export const LOAD_STEP = 3.2;
+/** 每匹馬走進閘門要幾秒 */
+export const LOAD_WALK = 6;
+export const loadedAt = (no: number, n: number): number => LOAD_FIRST + (no % 2 === 1 ? (no - 1) / 2 : Math.ceil(n / 2) + no / 2 - 1) * LOAD_STEP;
+export function loadingCall(t: number, n: number): string {
+  if (t < LOAD_FIRST - LOAD_WALK) return "投注截止。各馬在閘門後方繞圈等待。";
+  if (t < loadedAt(2, n) - LOAD_WALK) return "號角響起！單號馬先進閘。";
+  if (t < loadedAt(n - (n % 2), n)) return "接著雙號馬進閘。";
+  return "各馬進閘完畢，即將起跑。";
+}
 /** t＝距發走的秒數（負＝發走前） */
 export function programAt(t: number, tl: Timeline | null): Program {
   if (t < -660) return { phase: "soon", raceT: 0 };
@@ -37,8 +50,9 @@ export function programAt(t: number, tl: Timeline | null): Program {
   if (t <= end + 1) return { phase: "race", raceT: t };
   const a = t - end - 1;
   if (a < REPLAY_AT) return { phase: "after", raceT: t };
-  if (a < 30) return { phase: "replay", raceT: Math.max(0, win - 11 + (a - REPLAY_AT) * 0.55) };
-  if (a < 48) return { phase: "replaysky", raceT: Math.max(0, win - 14 + (a - 30) * 0.9) };
+  // 重播只放衝線前後：側面慢動作 4.5 秒前開始，再俯瞰一次
+  if (a < 19) return { phase: "replay", raceT: Math.max(0, win - 4.5 + (a - REPLAY_AT) * 0.5) };
+  if (a < 31) return { phase: "replaysky", raceT: Math.max(0, win - 5 + (a - 19) * 0.6) };
   if (a < 60) return { phase: "photo", raceT: win };
   return { phase: "official", raceT: end };
 }

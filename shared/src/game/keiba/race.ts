@@ -149,7 +149,7 @@ export function laneAt(tl: Timeline, no: number, t: number): number {
 export function lanesAt(tl: Timeline, t: number): number[] {
   const lanes = tl.styles.map((_, i) => laneAt(tl, i + 1, t));
   const meters = tl.styles.map((_, i) => metersAt(tl, i + 1, t));
-  const k = Math.min(1, Math.max(0, (t - 1) / 4));
+  const k = Math.min(1, Math.max(0, (t - 3) / 9));
   if (k === 0) return lanes;
   const inner = tl.styles.map((_, i) => i).sort((a, b) => laneAt(tl, a + 1, 60) - laneAt(tl, b + 1, 60) || a - b);
   inner.forEach((i, rank) => {

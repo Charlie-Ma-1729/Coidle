@@ -1,7 +1,7 @@
 // Pixi 畫面：同一個世界（賽道、看台、馬群），依鏡位換攝影機。
 import { Container, Graphics, Text } from "pixi.js";
 import { WAKU_COLORS, COATS, lanesAt, metersAt, standingsAt, type Runner, type Timeline } from "@coidle/shared";
-import type { Shot } from "./director";
+import { LOAD_WALK, loadedAt, type Shot } from "./director";
 import { drawHorse } from "./horse";
 import { LANE_M, TRACK_WIDTH, poseAt, projector, v3, type Camera, type Projector, type Track, type V3 } from "./world";
 
@@ -97,9 +97,7 @@ export class RaceRenderer {
         phase = clock * 1.8 + i * 0.3;
       } else if (s.t < 0 || !s.tl) {
         // 進閘：奇數號先入
-        const rank = r.no % 2 === 1 ? (r.no - 1) / 2 : Math.ceil(runners.length / 2) + r.no / 2 - 1;
-        const loadedAt = -50 + rank * 3.2;
-        const k = Math.max(0, Math.min(1, (s.t - loadedAt + 6) / 6));
+        const k = Math.max(0, Math.min(1, (s.t - loadedAt(r.no, runners.length) + LOAD_WALK) / LOAD_WALK));
         u = -s.distance - 9 * (1 - k) - 1;
         off = 1.5 + i * 1.35;
         gallop = 0;

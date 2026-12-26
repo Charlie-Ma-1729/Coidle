@@ -5,7 +5,7 @@ import { CUTOFF_SECONDS, GOING_LABEL, WAKU_COLORS, metersAt, standingsAt, timeli
 import { isWinner, BET_TYPES } from "@coidle/shared";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { money } from "../../format";
-import { MANUAL_SHOTS, PHASE_LABEL, direct, programAt, wantedShot, type DirectorState, type Program, type Shot } from "./director";
+import { LOAD_FIRST, LOAD_WALK, MANUAL_SHOTS, PHASE_LABEL, direct, loadingCall, programAt, wantedShot, type DirectorState, type Program, type Shot } from "./director";
 import { RaceRenderer } from "./renderer";
 import { poseAt, trackOf } from "./world";
 
@@ -26,13 +26,16 @@ function callOf(view: RaceView, tl: Timeline | null, p: Program, t: number): str
   if (p.phase === "paddock") return `${view.race.venue.name}第 ${view.race.no} 場，各馬正在亮相圈。`;
   if (p.phase === "betting") return "投注中，起跑前 1 分鐘截止。";
   if (p.phase === "parade") return "各馬進場，開始熱身。";
-  if (p.phase === "load") return t < -20 ? "投注截止。各馬在閘門後方繞圈等待。" : "號角響起！單號馬先進閘。";
+  if (p.phase === "load") return loadingCall(t, view.runners.length);
   if (!tl) return "正在接收比賽畫面…";
   const order = standingsAt(tl, p.raceT);
   const [a, b] = order as [number, number];
   if (p.phase === "replay" || p.phase === "replaysky") return `再看一次。勝出的是 ${tl.order[0]} 號 ${name(tl.order[0]!)}。`;
   if (p.phase === "photo") return tl.finish[tl.order[1]! - 1]! - tl.finish[tl.order[0]! - 1]! < 0.08 ? "太接近了！進入照片判定。" : "正在確認名次。";
   if (p.phase === "official" || p.phase === "after") return `${name(tl.order[0]!)} 衝線！第 2 名是 ${name(tl.order[1]!)}。`;
+  // 第一匹一衝線就報，不等最後一匹跑完
+  const [first, second] = tl.order as [number, number];
+  if (p.raceT >= tl.finish[first - 1]!) return p.raceT >= tl.finish[second - 1]! ? `${name(first)} 衝線！第 2 名是 ${name(second)}。` : `${name(first)} 衝線！`;
   if (p.raceT < 3) {
     const late = view.runners.filter((r) => tl.delay[r.no - 1]! > 0.5);
     return late.length ? `起跑！${late[0]!.name} 出閘慢了！` : "起跑！各馬整齊衝出閘門。";
@@ -157,7 +160,7 @@ export function Broadcast({ view, offset }: { view: RaceView; offset: number }) 
   useEffect(() => {
     if (!sound) return;
     const ac = (audio.current ??= new AudioContext());
-    if (p.phase === "load" && t >= -20 && played.current !== view.race.id) {
+    if (p.phase === "load" && t >= LOAD_FIRST - LOAD_WALK && played.current !== view.race.id) {
       played.current = view.race.id;
       fanfare(ac);
     }

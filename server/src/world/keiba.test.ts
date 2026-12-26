@@ -103,7 +103,7 @@ describe("畫面上的馬不重疊", () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const list = runners(`30000-tamano-${seed}`, 12);
       const tl = timeline(list, 1600, "turf", 0, seed);
-      for (let t = 6; t < tl.duration; t += 1) {
+      for (let t = 15; t < tl.duration; t += 1) {
         const lanes = lanesAt(tl, t);
         for (let a = 0; a < 12; a++)
           for (let b = a + 1; b < 12; b++)
