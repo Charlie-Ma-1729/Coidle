@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { GovError } from "../world/gov";
 import type { FastifyInstance } from "fastify";
 import { npcIdFromNumeric, NPC_CONVERTED, NPC_STATION, SITE_FEATURE, SITE_ZONES, zoneOfSite, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, isPaused, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, unsafeInput,type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
 import { covertLog } from "../world/covert";
@@ -442,6 +443,41 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const mallId = mallIdOf(req.params);
     const { user } = requireMember(req, mallId);
     return service.financeView(mallId, user.id);
+  });
+
+  // ── 特許競拍
+  const govRun = <T>(fn: () => T): T => {
+    try {
+      return fn();
+    } catch (e) {
+      if (e instanceof GovError) throw new ServiceError(400, e.message);
+      throw e;
+    }
+  };
+  app.get("/api/malls/:id/gov", async (req) => {
+    const mallId = mallIdOf(req.params);
+    requireMember(req, mallId);
+    return service.gov.view(mallId);
+  });
+  app.post("/api/malls/:id/gov/bid", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireOperator(req, mallId);
+    const b = body(req);
+    govRun(() => service.gov.bid(mallId, user.id, str(b.good, "商品", 1, 40), Number(b.amount)));
+    return service.gov.view(mallId);
+  });
+  app.post("/api/malls/:id/gov/withdraw", async (req) => {
+    const mallId = mallIdOf(req.params);
+    requireOperator(req, mallId);
+    govRun(() => service.gov.withdraw(mallId, str(body(req).good, "商品", 1, 40)));
+    return service.gov.view(mallId);
+  });
+  app.post("/api/malls/:id/gov/shop", async (req) => {
+    const mallId = mallIdOf(req.params);
+    requireOperator(req, mallId);
+    const b = body(req);
+    govRun(() => service.gov.setShop(mallId, str(b.good, "商品", 1, 40), str(b.shopId, "店", 1, 40)));
+    return service.gov.view(mallId);
   });
 
   app.post("/api/malls/:id/role", async (req) => {

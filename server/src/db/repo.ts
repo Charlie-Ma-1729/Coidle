@@ -211,6 +211,18 @@ export interface BalanceRow {
   extra_json?: string;
 }
 
+export interface GovBidRow {
+  quarter: number;
+  good: string;
+  bidder: string;
+  mall_id: number;
+  user_id: number;
+  tier: string;
+  amount: number;
+  status: string;
+  paid: number;
+}
+
 export class Repo {
   constructor(readonly db: Db) {}
 
@@ -1110,6 +1122,50 @@ export class Repo {
   }
   bookFeesTotal(): number {
     return (this.db.prepare("SELECT COALESCE(SUM(fees), 0) AS n FROM book_trades").get() as { n: number }).n;
+  }
+
+  // ── 國庫與特許競拍
+  addGovTax(mallId: number, quarter: number, amount: number): void {
+    this.db.prepare("INSERT INTO gov_tax (mall_id, quarter, amount) VALUES (?, ?, ?) ON CONFLICT(mall_id, quarter) DO UPDATE SET amount = amount + excluded.amount").run(mallId, quarter, Math.round(amount));
+  }
+  govTaxSum(mallId: number, from: number, to: number): number {
+    return Number((this.db.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM gov_tax WHERE mall_id = ? AND quarter BETWEEN ? AND ?").get(mallId, from, to) as { n: number }).n);
+  }
+  govQuarter(quarter: number): string | null {
+    return (this.db.prepare("SELECT data FROM gov_quarters WHERE quarter = ?").get(quarter) as { data: string } | undefined)?.data ?? null;
+  }
+  saveGovQuarter(quarter: number, data: string): void {
+    this.db.prepare("INSERT OR IGNORE INTO gov_quarters (quarter, data) VALUES (?, ?)").run(quarter, data);
+  }
+  closeGovQuarter(quarter: number): void {
+    this.db.prepare("UPDATE gov_quarters SET closed = 1 WHERE quarter = ?").run(quarter);
+  }
+  govOpenQuarters(): number[] {
+    return (this.db.prepare("SELECT DISTINCT quarter FROM gov_bids WHERE status = 'open' ORDER BY quarter").all() as { quarter: number }[]).map((r) => r.quarter);
+  }
+  /** 那一季有人出價但沒人得標的「商品:組別」 */
+  govUnsold(quarter: number): string[] {
+    return (this.db.prepare("SELECT good || ':' || tier AS k FROM gov_bids WHERE quarter = ? GROUP BY good, tier HAVING SUM(status = 'won') = 0").all(quarter) as { k: string }[]).map((r) => r.k);
+  }
+  govBid(quarter: number, good: string, bidder: string): GovBidRow | undefined {
+    return this.db.prepare("SELECT * FROM gov_bids WHERE quarter = ? AND good = ? AND bidder = ?").get(quarter, good, bidder) as GovBidRow | undefined;
+  }
+  govBidsOfMall(mallId: number, quarter: number): GovBidRow[] {
+    return this.db.prepare("SELECT * FROM gov_bids WHERE mall_id = ? AND quarter = ?").all(mallId, quarter) as unknown as GovBidRow[];
+  }
+  govBidsOfQuarter(quarter: number): GovBidRow[] {
+    return this.db.prepare("SELECT * FROM gov_bids WHERE quarter = ?").all(quarter) as unknown as GovBidRow[];
+  }
+  saveGovBid(quarter: number, good: string, bidder: string, mallId: number, userId: number, tier: string, amount: number): void {
+    this.db
+      .prepare("INSERT INTO gov_bids (quarter, good, bidder, mall_id, user_id, tier, amount) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(quarter, good, bidder) DO UPDATE SET amount = excluded.amount, user_id = excluded.user_id")
+      .run(quarter, good, bidder, mallId, userId, tier, amount);
+  }
+  deleteGovBid(quarter: number, good: string, bidder: string): void {
+    this.db.prepare("DELETE FROM gov_bids WHERE quarter = ? AND good = ? AND bidder = ?").run(quarter, good, bidder);
+  }
+  settleGovBid(quarter: number, good: string, bidder: string, status: string, paid: number): void {
+    this.db.prepare("UPDATE gov_bids SET status = ?, paid = ? WHERE quarter = ? AND good = ? AND bidder = ?").run(status, paid, quarter, good, bidder);
   }
 
   // ── 個人錢包

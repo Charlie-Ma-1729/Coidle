@@ -63,7 +63,11 @@ import {
   type Shop,
   UPKEEP,
   upkeepCostPerDay,
-  upkeepTarget, hoursOn, hourShares, siteOf } from "@coidle/shared";
+  upkeepTarget, hoursOn, hourShares, siteOf, AUCTION,
+  LICENSE_EFFECT,
+  activeLicenses,
+  dayOfTick,
+} from "@coidle/shared";
 import { tickRowdy } from "./rowdy";
 import { closeShop } from "@coidle/shared";
 import { nameDraw, shopNameScore, teamTrafficMult, TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, hqRent, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
@@ -506,6 +510,12 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
       if (hit && hit.mode === "lease" && hit.tenant && !hit.tenant.own && rng.chance(TENANT_BOOST.draw - 1)) units += serveGroup(s, rng, p, open, hit);
       // 升級過的直營店同樣自己多帶客人來
       else if (hit && hit.mode === "direct" && hit.level > 1 && rng.chance((SHOP_LEVEL_DRAW[hit.level] ?? 1) - 1)) units += serveGroup(s, rng, p, open, hit);
+      // 特許商品招客：持有特許的直營店偶爾多帶一組客人（沒有特許時不抽亂數，舊商場結果不變）
+      if (hit && hit.mode === "direct" && s.licenses?.length) {
+        const day = dayOfTick(s.tick);
+        const draw = activeLicenses(s.licenses, hit.id, day).reduce((a, x) => a + LICENSE_EFFECT[x.good.kind].draw * (x.good.kind === "buzz" && day > x.held.from + AUCTION.quarterDays / 2 ? 0.5 : 1), 0);
+        if (draw > 0 && rng.chance(draw)) units += serveGroup(s, rng, p, open, hit);
+      }
       // 順路消費：逛零售、娛樂的客人再去歇腳的店
       const group = hit ? CATEGORY_BY_ID[hit.category]?.group : undefined;
       if (strollShops.length && (group === "retail" || group === "entertainment") && rng.chance(SYNERGY.strollChance * strollStack)) extras.push({ p, shops: strollShops, key: "stroll" });
@@ -674,6 +684,26 @@ function serveGroup(s: MallState, rng: Rng, p: PersonaDef, open: Shop[], forced?
   return recordSale(s, rng, p, shop, cat, qty);
 }
 
+/** 特許商品加購：按機率多賣一件，進貨成本當場付 */
+function sellLicensed(s: MallState, rng: Rng, shop: Shop, cat: CategoryDef): void {
+  for (const { held, good } of activeLicenses(s.licenses, shop.id, dayOfTick(s.tick))) {
+    const e = LICENSE_EFFECT[good.kind];
+    if (!rng.chance(e.attach)) continue;
+    const price = Math.round(cat.refPrice * e.price);
+    const cost = Math.round(price * (1 - e.margin));
+    const rate = consumptionRate(shop.category);
+    noteSale(s, price);
+    shop.day.revenue += price;
+    s.today.revenue += price;
+    s.totalRevenue += price;
+    s.today.outTax += taxPortion(price, rate);
+    s.today.purchases += cost;
+    s.today.inTax += taxPortion(cost, rate);
+    s.funds += price - cost;
+    held.earned = (held.earned ?? 0) + price - cost;
+  }
+}
+
 /** 把一筆成交記進帳：營收、庫存、統計、滿意度，以及（可能的）客訴累積。回傳份數。 */
 export function recordSale(s: MallState, rng: Rng, p: PersonaDef, shop: Shop, cat: CategoryDef, qty: number): number {
   const hasStock = categoryHasStock(cat) && shop.mode === "direct";
@@ -695,6 +725,7 @@ export function recordSale(s: MallState, rng: Rng, p: PersonaDef, shop: Shop, ca
     s.today.revenue += revenue;
     s.totalRevenue += revenue;
     earnPoints(s, revenue); // 會員消費累積點數（負債，兌換時才算成本）
+    if (s.licenses?.length) sellLicensed(s, rng, shop, cat);
     // 服務型業態沒有庫存：耗材成本受供應商價格與供貨衝擊影響（餐飲／零售的成本在進貨時已反映）
     const consumable = categoryHasStock(cat) ? 1 : consumableCostMult(s, shop.category);
     shop.day.cost = (shop.day.cost ?? 0) + Math.round(qty * cat.refPrice * cat.costRatio * consumable); // 各店損益用

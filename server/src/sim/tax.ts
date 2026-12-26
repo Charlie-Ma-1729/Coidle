@@ -227,6 +227,8 @@ function record(s: MallState, kind: ObligationKind, label: string, amount: numbe
   s.tax.history.unshift({ tick: s.tick, kind, label, amount: Math.round(amount), late });
   if (s.tax.history.length > MAX_HISTORY) s.tax.history.length = MAX_HISTORY;
   if (amount > 0 && kind !== "site_rent") s.tax.totalPaid[kind] = (s.tax.totalPaid[kind] ?? 0) + amount; // 地租不是稅，不算進納稅成就
+  // 國庫：稅款才算（地租、社會保險、獎金、著作權使用費不是付給政府的稅）
+  if (amount > 0 && (kind === "consumption" || kind === "corporate" || kind === "corporate_interim" || kind === "property")) s.govTax = (s.govTax ?? 0) + amount;
 }
 
 /** 到期的帳單自動扣款；錢不夠就先繳一部分，餘額每天加收延滯稅，並拉低合規分數 */

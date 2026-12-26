@@ -244,6 +244,8 @@ import { TobService } from "../world/tob";
 import { InsuranceService } from "../world/insurance";
 import { LendingService } from "../world/lending";
 import { drainRivalNotes } from "../sim/tender";
+import { GovService } from "../world/gov";
+import { govQuarterOf } from "@coidle/shared";
 import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
 import { ServiceError } from "./errors";
@@ -904,6 +906,13 @@ export class MallService {
       sharesOf: (id, uid) => this.repo.sharesOf(id, uid),
       userName: (uid) => this.repo.userById(uid)?.display_name ?? "投資人",
     });
+    this.gov = new GovService(repo, {
+      serverTick: () => this.serverTick(),
+      peek: (id) => this.sync(id),
+      mutate: (id, fn) => this.mutate(id, fn),
+      controllingGroup: (id) => this.holding.controllingGroupOfMall(id),
+      mallIds: () => repo.allMalls().filter((m) => !m.sandbox).map((m) => m.id),
+    });
     this.book = new BookService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
       sellBanned: (id, uid) => this.tobSellBanned(id, uid),
@@ -1002,6 +1011,9 @@ export class MallService {
   serverTick(): number {
     return this.repo.serverTick(this.now());
   }
+
+  /** 國家更新：特許競拍（docs/government-tenders.md） */
+  readonly gov: GovService;
 
   /** 給玩家的狀態：附上「這一刻」的伺服器 tick，畫面才能算出商場與伺服器差多少（測試商場不受夾限，不附） */
   private pub(mallId: number, s: MallState): PublicMallState {
@@ -3245,6 +3257,11 @@ export class MallService {
         console.error(`mall flows save failed for ${mallId}`, e);
       }
     }
+    // 納稅額：搬進國庫帳（測試商場不記）
+    if (s.govTax) {
+      if (!this.repo.isSandbox(mallId)) this.repo.addGovTax(mallId, govQuarterOf(dayOfTick(s.tick)), s.govTax);
+      delete s.govTax;
+    }
     this.repo.saveState(mallId, s.tick, JSON.stringify(s), this.now());
     this.recordBalance(mallId, s);
     this.onPersist?.(mallId, s);
@@ -4014,6 +4031,7 @@ export class MallService {
       this.compete.tickMoles();
       this.community.tick();
       this.virtual.tick();
+      this.gov.tick();
     } catch (e) {
       console.error("world tick failed", e);
     }

@@ -1106,6 +1106,23 @@ export const MIGRATIONS: string[] = [
   -- 改版前的鬧場是一次性的，早就結束了
   UPDATE incidents SET result = 'old' WHERE kind = 'rowdy';
   `,
+  // 國家更新：納稅紀錄與特許商品競拍
+  `
+  CREATE TABLE gov_tax (mall_id INTEGER NOT NULL, quarter INTEGER NOT NULL, amount INTEGER NOT NULL, PRIMARY KEY (mall_id, quarter));
+  CREATE TABLE gov_quarters (quarter INTEGER PRIMARY KEY, data TEXT NOT NULL, closed INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE gov_bids (
+    quarter INTEGER NOT NULL,
+    good TEXT NOT NULL,
+    bidder TEXT NOT NULL,
+    mall_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    tier TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    paid INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (quarter, good, bidder)
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {
