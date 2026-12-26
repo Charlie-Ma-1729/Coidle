@@ -251,6 +251,13 @@ export class GovService {
   }
 
   /** 從商場資金圈存（正數）或退還（負數）；視同費用入帳 */
+  /** 持股兩成以上的人（集團投標看本部的股東） */
+  private majorHolders(mallId: number): number[] {
+    const rows = this.repo.holdingsOfMall(mallId);
+    const total = rows.reduce((a, r) => a + r.shares, 0);
+    return rows.filter((r) => r.shares >= total * 0.2 && r.shares > 0).map((r) => r.userId);
+  }
+
   private move(mallId: number, amount: number, note?: string): void {
     this.host.mutate(mallId, (s) => {
       if (amount > 0 && govMoney(s) < amount) throw new GovError(s.hq ? "集團庫資金不足" : "商場資金不足");
@@ -290,6 +297,9 @@ export class GovService {
       if (same.filter((h) => h.until >= from).length + open.length >= CASE_LIMIT[kase.cat]) throw new GovError(`${CASE_LABEL[kase.cat]}最多同時 ${CASE_LIMIT[kase.cat]} 項`);
       if (same.filter((h) => h.id === goodId).length >= 2) throw new GovError("同一案最多連續得標 2 屆");
     }
+    const owners = this.majorHolders(mallId);
+    if (this.repo.govBidsOfQuarter(quarter).some((b) => b.good === goodId && b.status === "open" && b.bidder !== bidder && this.majorHolders(b.mall_id).some((u) => owners.includes(u))))
+      throw new GovError("持股兩成以上的關係企業已經對這案出價了");
     const nextFrom = govQuarterStart(quarter) + AUCTION.effectiveDay - 1;
     const holding = new Set((s.licenses ?? []).filter((h) => h.until >= nextFrom && h.good !== goodId).map((h) => h.good));
     for (const b of this.repo.govBidsOfMall(mallId, quarter)) if (b.good !== goodId && b.status === "open") holding.add(b.good);
