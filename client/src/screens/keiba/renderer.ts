@@ -75,7 +75,7 @@ export class RaceRenderer {
       const R = 4 + runners.length * 0.9;
       return runners.map((r, i) => {
         const a = clock * (1.5 / R) + (i / runners.length) * Math.PI * 2;
-        return { r, pos: v3(cx + Math.cos(a) * R, cy + Math.sin(a) * R), dir: v3(-Math.sin(a), Math.cos(a)), u: 0, gallop: 0, phase: clock * 0.8 + i * 0.37, rider: false };
+        return { r, pos: v3(cx + Math.cos(a) * R, cy + Math.sin(a) * R), dir: v3(-Math.sin(a), Math.cos(a)), u: 0, gallop: 0, phase: clock * 0.8 + i * 0.37, rider: shot === "winner" };
       });
     }
     return runners.map((r, i) => {
