@@ -295,12 +295,9 @@ export function keibaDay(v: GState, day: number): GDay {
   const farm = vScale(2500 * n("farm"));
 
   const venue = vScale(2500 * n("course") + 1200 * (n("stand") + n("reserved") + n("vip")) + 600 * n("screen") + 500 * n("night") + 400 * n("parking"));
-  const cost =
-    venue * (host ? 3 : 0.4) +
-    vScale(800 * n("stable") + 500 * n("hands") + 1000 * (n("slope") + n("pool")) + 800 * n("farm") + trainers.reduce((a, t) => a + t.salary, 0) + 600 * n("shuttle")) +
-    // 接駁車開賽日另付油料和駕駛加班
-    (host ? vScale(1500 * n("shuttle")) : 0) +
-    foodCost;
+  // 只有開賽日才需要的成本集中在開賽日：場館平日只留看守維護、接駁車不出車。馬房人事和訓練設施每天照常
+  const care = vScale(800 * n("stable") + 500 * n("hands") + 1000 * (n("slope") + n("pool")) + 800 * n("farm") + trainers.reduce((a, t) => a + t.salary, 0));
+  const cost = venue * (host ? 4.3 : 0.05) + care + (host ? vScale(4000 * n("shuttle")) : 0) + foodCost;
 
   return {
     day,

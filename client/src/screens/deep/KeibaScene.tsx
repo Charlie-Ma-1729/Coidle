@@ -1,4 +1,4 @@
-// 賽馬事業的分頁：場內（轉播）、看台、廄舍、牧場、美食層、停車接駁。「館內」剖面在 screens/cutaway。
+// 賽馬事業的分頁：場內（轉播）、看台、廄舍、牧場、停車接駁。「館內」剖面在 screens/cutaway。
 import { useEffect, useState } from "preact/hooks";
 import { PREFS, keibaSiteOf } from "@coidle/shared";
 import { Card, Btn } from "../../components/ui";
@@ -6,7 +6,7 @@ import { VTab } from "../../components/VTabs";
 import { request } from "../../api";
 import { errMsg, run, toast } from "../../store";
 import { VenuePage } from "./keiba/VenuePage";
-import { FarmPage, FoodPage, ParkPage, StablePage, StandPage } from "./keiba/Rooms";
+import { FarmPage, ParkPage, StablePage, StandPage } from "./keiba/Rooms";
 import type { DeepSceneProps } from "./index";
 
 interface PrefUse {
@@ -49,7 +49,7 @@ export function KeibaScene(p: DeepSceneProps) {
         <FarmPage {...p} />
       </VTab>
       <VTab id="food">
-        <FoodPage {...p} />
+        <p class="small dim">蓋好跑道之後，攤位街會出現在園區。</p>
       </VTab>
       <VTab id="park">
         <ParkPage {...p} />

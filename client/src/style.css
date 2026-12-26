@@ -677,47 +677,30 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 /* 賽馬事業各頁 */
 .kv .kb-races small { display: block; }
 .kv-row { display: flex; align-items: center; gap: 8px; }
-.kv-row > div:not(.kv-face) { flex: 1; min-width: 0; display: grid; }
+.kv-row > div { flex: 1; min-width: 0; display: grid; }
 .kv-row .btn { min-width: 40px; }
 .kv-odds { display: flex; align-items: center; gap: 8px; }
 .kv-odds em { flex: 1; font-style: normal; }
-.kv-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-.kv-slots button { display: grid; padding: 4px 2px; border-radius: 8px; border: 1px solid var(--line, #2c3350); background: transparent; color: inherit; }
-.kv-slots button.on { border-color: var(--amber, #e0a526); }
-.kv-floor { position: relative; width: 100%; height: min(52vh, 420px); overflow: hidden; border-radius: 10px; }
-.kv-floor canvas { display: block; image-rendering: pixelated; }
 .vg-orders { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 0 auto; margin-bottom: 8px; }
 .vg-orders span { border: 1px solid rgba(240, 192, 64, 0.5); background: rgba(240, 192, 64, 0.12); color: #ffd98a; border-radius: 999px; padding: 3px 10px; font-size: 0.8rem; }
 .vg-scene .vg-orders { order: -2; }
 /* 轉播、攤位街：佔滿上方列和底部列之間 */
 .tg-panel.kv-full { top: 0; bottom: var(--kv-dock, 62px); max-height: none; max-width: none; border-radius: 0; border: 0; box-shadow: none; animation: none; }
 .kv-on-full .tg-next { display: none; }
-.kv-full .kv-floor { height: min(68vh, 640px); }
 .kv-scene-icon { text-align: center; font-size: 4rem; animation: kv-bob 1.2s ease-in-out infinite; }
 @keyframes kv-bob { 50% { transform: translateY(-6px); } }
 .kv-done { text-align: center; font-size: 1.2rem; }
 .kv-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .kv-choices button { display: grid; justify-items: center; gap: 4px; padding: 14px 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; }
 .kv-choices button > span { font-size: 2.2rem; }
-.kv-build p { display: flex; justify-content: space-between; margin: 0 0 4px; }
-.kv-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); gap: 4px; }
-.kv-tiles button { aspect-ratio: 1; border: 1px dashed var(--line); border-radius: 8px; background: transparent; color: inherit; font-size: 1.3rem; padding: 0; cursor: pointer; }
-.kv-tiles button.on { border-style: solid; background: #2f4a3a; opacity: 1; }
-.kv-tiles button.coming { border-color: var(--amber, #e0a526); }
-.kv-tiles button:disabled { cursor: default; }
 .kv-price label { display: grid; gap: 4px; font-size: 0.85rem; }
-.kv-faces { display: flex; justify-content: center; gap: 8px; font-size: 1.7rem; }
 .kv-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .kv-picks button { display: grid; justify-items: center; gap: 2px; padding: 10px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; }
 .kv-picks button > span { font-size: 2rem; }
 .kv-picks button.on { border-color: var(--amber, #e0a526); }
 .kv-picks button:disabled { opacity: 0.5; }
-.kv-shelf { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2px; font-size: 1.2rem; text-align: center; }
-.kv-shelf span { opacity: 0.15; }
-.kv-shelf span.on { opacity: 1; }
-.kv-stock { display: grid; gap: 8px; }
-.kv-sales { display: flex; gap: 8px; margin: 0; }
-.kv-sales span { flex: 1; display: grid; justify-items: center; padding: 6px; border-radius: 10px; background: var(--panel); font-size: 0.75rem; }
-.kv-sales b { font-size: 1.1rem; }
-.kv-row > span.kv-face { flex: none; font-size: 2rem; }
-.kv-row > div:has(> .kv-face) { min-width: 0; }
+/* 攤位街：商場版面塞在事業的全畫面面板裡 */
+.kv-full .tg-panel-body.kv-bare { padding: 0; flex: 1; min-height: 0; display: block; position: relative; overflow: hidden; }
+.kv-street.st-root { position: absolute; inset: 0; }
+.kv-hud { padding: 6px 12px; font-size: 0.85rem; }
+.kv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

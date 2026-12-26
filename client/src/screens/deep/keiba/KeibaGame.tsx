@@ -9,7 +9,8 @@ import { setVTab, VTabs } from "../../../components/VTabs";
 import type { GroundsScene, View } from "./GroundsScene";
 import { groundsPlan, spotsOf, type AreaId, type Spot } from "./grounds";
 import { IssueCard } from "./Issue";
-import { FarmPage, FoalRow, FoodPage, ParkPage, StablePage, StandPage, TrainerRow } from "./Rooms";
+import { FarmPage, FoalRow, ParkPage, StablePage, StandPage, TrainerRow } from "./Rooms";
+import { StallStreet } from "./StallStreet";
 import { VenuePage } from "./VenuePage";
 
 /** 轉播和攤位街在底部列有自己的按鈕，打開是全畫面 */
@@ -122,7 +123,7 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
       if (sel.area === "stand") return <StandPage {...page} />;
       if (sel.area === "stable") return <StablePage {...page} />;
       if (sel.area === "pasture") return <FarmPage {...page} />;
-      if (sel.area === "stalls") return <FoodPage {...page} />;
+      if (sel.area === "stalls") return <StallStreet {...page} />;
       return <ParkPage {...page} />;
     }
     const spot = sel.spot;
@@ -199,7 +200,7 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
               ✕
             </button>
           </header>
-          <div class="tg-panel-body">{body()}</div>
+          <div class={`tg-panel-body${sel && "area" in sel && sel.area === "stalls" ? " kv-bare" : ""}`}>{body()}</div>
         </div>
       )}
     </div>

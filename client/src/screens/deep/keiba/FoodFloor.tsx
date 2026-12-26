@@ -9,9 +9,9 @@ import "../../../stage/stage.css";
 interface Input {
   s: PublicMallState;
   shops: KeibaShop[];
-  selected: number;
+  selected: number | null;
   crowd: number;
-  onSelect: (slot: number) => void;
+  onSelect: (slot: number | null) => void;
 }
 
 export function stallFloor(shops: KeibaShop[], crowd: number): StageFloor {
@@ -55,14 +55,14 @@ export function FoodFloorView({ s, shops, selected, crowd, onSelect }: Input) {
   useStage(host, {
     floor,
     selected,
-    panelOpen: false,
+    panelOpen: selected !== null,
     minuteOfDay: clock.hour * 60 + clock.minute,
     weather: weatherNow(s),
     cleaningLevel: 1,
     openHour: 9,
     closeHour: 18,
     weekend: true,
-    onTap: (slot) => slot !== null && onSelect(slot),
+    onTap: onSelect,
   });
-  return <div class="kv-floor" ref={host} aria-label="賽馬場攤位街" />;
+  return <div class="st-scene" ref={host} aria-label="賽馬場攤位街" />;
 }
