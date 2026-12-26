@@ -15,7 +15,7 @@ export const FOOD = {
   openCost: 9_000_000,
   minLevel: 5,
   /** 資產單價基準（registerSpec 會 ×scale）；外食分店實際單價再乘站分級 */
-  assetCost: { plant: 18_000_000, shelf: 2_000_000, outlet: 10_000_000, lab: 3_000_000 } as Record<FoodAssetId, number>,
+  assetCost: { plant: 3_000_000, shelf: 350_000, outlet: 1_600_000, lab: 500_000 } as Record<FoodAssetId, number>,
   /** 外食分店上限（每個集團 12 家、每站最多 1 家） */
   outletCap: 12,
   outletTierCost: { xl: 1.5, l: 1.2, m: 1, s: 0.8 } as Record<Station["tier"], number>,
@@ -26,7 +26,7 @@ export const FOOD = {
   /** 工廠：每座一天產能（份）、一份的原料與包裝成本、批發基準價 */
   plantCap: 1_200,
   unitIng: 300,
-  unitPrice: 520,
+  unitPrice: 360,
   /** 生產強度 0–2（停產／標準／加班）：產能倍率、單份成本倍率 */
   runMult: [0, 1, 1.25] as number[],
   runCost: [1, 1, 1.2] as number[],
@@ -70,7 +70,7 @@ export const FOOD = {
   qaDay: [0, vScale(10_000), vScale(30_000)] as number[],
   qaRep: [0, 4, 9] as number[],
   /** 外食分店：每天客數、客單（円）、一天用掉的自有品牌份數、變動成本率、地租（依站分級）、開幕後爬坡天數、稀釋（每多一家）、最低稀釋 */
-  mealsPerDay: 200,
+  mealsPerDay: 140,
   ticket: 1_000,
   outletUnits: 90,
   outletVar: 0.42,
