@@ -17,6 +17,9 @@
 |---|---|
 | `calendar.md`／`weather.md` | 日本日曆／天氣 |
 | `japan-law.md` | 稅、稽查、法規 |
+| `government.md` | 政府財政與政策：國庫、季預算、建設、公債、納稅信用（2026-12-26 定案，未實作） |
+| `horse-racing.md` | 競馬：事業、賽程、馬券、轉播（2026-12-26 定案，未實作） |
+| `government-tenders.md` | 特許競拍與政府標案詳細設計（2026-12-26 定案，未實作） |
 | `supply.md` | 供應商、補貨、倉儲、供應衝擊 |
 | `regulars-patrol.md` | 熟客、會員點數、巡店 |
 | `regional-regulars.md` | 常客地區化、店名 AI 評分、共營加成、統一補貨預算、事件顯示實際供應商 |
