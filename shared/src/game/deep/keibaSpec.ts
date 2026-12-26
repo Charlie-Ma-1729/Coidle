@@ -14,6 +14,9 @@ const asset = (id: string, name: string, icon: string, unit: string, cost: numbe
 /** 開催日多的府縣，每場分到的觀眾比較少：超過 78 日的部分遞減，免得年間額度高的府縣回收快太多 */
 const crowding = (days: number): number => Math.min(1, (78 / days) ** 0.75);
 
+const IDLE_COST = 0.4;
+const RACE_DAY_COST = 2.6;
+
 export const KEIBA_SPEC: VentureSpec = {
   kind: "keiba",
   name: "競馬事業",
@@ -66,7 +69,9 @@ export const KEIBA_SPEC: VentureSpec = {
     const draw = (1 + Math.min(0.5, have(v, "stable") * 0.04)) * (have(v, "night") ? 1.15 : 1);
     const raceDay = host ? (vScale(20_000) * have(v, "stand") + vScale(6_000) * have(v, "food") + vScale(180_000)) * draw * price * demand * crowding(site!.days) : 0;
     const daily = vScale(3_500) * have(v, "offtrack") + vScale(1_600) * have(v, "stable") + vScale(1_200) * have(v, "farm");
-    const cost = vScale(2_500) * have(v, "course") + vScale(1_200) * have(v, "stand") + vScale(800) * (have(v, "food") + have(v, "stable")) + vScale(700) * have(v, "offtrack") + vScale(500) * (have(v, "farm") + have(v, "night"));
+    // 場地相關：平常只付基本維護，開催日另付人事、警備、清潔與電費；開催日越多成本越高
+    const venue = vScale(2_500) * have(v, "course") + vScale(1_200) * have(v, "stand") + vScale(800) * have(v, "food") + vScale(500) * have(v, "night");
+    const cost = venue * (host ? IDLE_COST + RACE_DAY_COST : IDLE_COST) + vScale(800) * have(v, "stable") + vScale(700) * have(v, "offtrack") + vScale(500) * have(v, "farm");
     const crowd = host ? Math.round((1500 + 2500 * have(v, "stand")) * draw * demand) : 0;
     return { day: c.day, revenue: Math.round(raceDay + daily), cost: Math.round(cost), m: { raceDay: host ? 1 : 0, crowd, horses: have(v, "stable") * 10 } };
   },
