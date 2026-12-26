@@ -52,6 +52,7 @@ import { lagText, money } from "../format";
 import { api } from "../api";
 import { mallId, run, setClock, state, toast } from "../store";
 import { fullTimeText, lagDetail, lagNow, serverExtraMinutes, serverTickNow, shownSpeed, speedLocked, useLiveExtra, useTicker } from "../serverTime";
+import { confirmThen } from "../components/ConfirmHost";
 
 
 
@@ -382,10 +383,10 @@ function LegalCard() {
       </p>
       <TrollScalePick value={scale} onChange={setScale} />
       <div class="row">
-        <Btn small disabled={busy} onClick={() => void call((id) => api.disclose(id), "律師開始追查了")}>
+        <Btn small disabled={busy} onClick={() => confirmThen(`請律師追查匿名貼文？\n費用 ${money(DISCLOSE_COST)}，沒查到也不退。`, () => call((id) => api.disclose(id), "律師開始追查了"))}>
           🔍 請律師追查匿名貼文 {money(DISCLOSE_COST)}
         </Btn>
-        <Btn small disabled={busy} onClick={() => void call((id) => api.troll(id, null, scale), "水軍開始寫好評了")}>
+        <Btn small disabled={busy} onClick={() => confirmThen(`雇人寫好評？\n費用 ${money(Math.round(trollCost(s.level) * TROLL_SCALES[scale].cost))}，不能取消；被查到口碑會重挫。`, () => call((id) => api.troll(id, null, scale), "水軍開始寫好評了"))}>
           ⭐ 雇人寫好評 {money(Math.round(trollCost(s.level) * TROLL_SCALES[scale].cost))}
         </Btn>
       </div>

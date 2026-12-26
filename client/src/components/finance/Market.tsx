@@ -654,7 +654,7 @@ function Detail(props: { initialAcct?: number | null; row: MarketRow; view: Mark
               <button
                 class="st-btn pri"
                 disabled={busy || !valid || shares > maxBuy}
-                onClick={() => run(async () => void (await api.buyStock(row.key, shares)), `已買進 ${shares.toLocaleString()} 股`).then((ok) => ok && setQty(""))}
+                onClick={() => confirmThen(`買進 ${shares.toLocaleString()} 股「${row.name}」？\n立刻成交，不能取消。`, () => run(async () => void (await api.buyStock(row.key, shares)), `已買進 ${shares.toLocaleString()} 股`).then((ok) => ok && setQty("")))}
               >
                 買進
               </button>
@@ -764,7 +764,7 @@ function CorporatePanel(props: { row: MarketRow; view: MarketView; corp: Corpora
         <button
           class="st-btn pri"
           disabled={busy || !can || !valid || shares > cap.maxShares}
-          onClick={() => run(async () => void (await api.corporateTrade(a.mallId, row.key, "buy", shares)), `「${a.mallName}」已買進 ${shares.toLocaleString()} 股`).then((ok) => ok && setQty(""))}
+          onClick={() => confirmThen(`用「${a.mallName}」的名義買進 ${shares.toLocaleString()} 股「${row.name}」？\n立刻成交，不能取消。`, () => run(async () => void (await api.corporateTrade(a.mallId, row.key, "buy", shares)), `「${a.mallName}」已買進 ${shares.toLocaleString()} 股`).then((ok) => ok && setQty("")))}
         >
           公司買進
         </button>

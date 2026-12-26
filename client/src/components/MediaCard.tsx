@@ -6,6 +6,7 @@ import { errMsg, mallId, spectating, toast } from "../store";
 import { money } from "../format";
 import { talentById } from "../../../shared/src/game/talent/pool";
 import { Btn, Card, Chip } from "./ui";
+import { confirmThen } from "./ConfirmHost";
 
 const STATUS: Record<string, string> = { open: "等商場回覆", live: "首發中", listing: "上架期", done: "已結束", declined: "沒談成", expired: "逾期作廢" };
 export const mediaArtistName = (id: string): string => talentById(id)?.name ?? id;
@@ -47,7 +48,7 @@ export function MediaCard({ venture, onData }: { venture?: string; onData?: (d: 
       {d.status === "open" && !ro ? (
         <div class="row" style={{ gap: 6 }}>
           {!venture ? (
-            <Btn small kind="primary" onClick={() => go(api.mediaAct(id, d.id, "accept"), "已同意首發")}>
+            <Btn small kind="primary" onClick={() => confirmThen("同意首發？\n宣傳費立刻支付，簽售會照排程舉辦。", () => go(api.mediaAct(id, d.id, "accept"), "已同意首發"))}>
               同意首發
             </Btn>
           ) : null}

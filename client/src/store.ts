@@ -1,3 +1,5 @@
+import { ask } from "./components/ConfirmHost";
+import { confirmFor } from "./irreversible";
 import { computed, signal } from "@preact/signals";
 import { registerEvents, registerRegulars, type ActivityEntry, type Command, type HoldingOverview, type HoldingView, type MallSummary, type MeResponse, type PublicMallState, type WealthView } from "@coidle/shared";
 import { api, ApiError, request, setReadOnly, type ClockPatch, type MallInfo } from "./api";
@@ -271,6 +273,8 @@ export async function setClock(patch: ClockPatch, okText?: string): Promise<bool
 export async function run(cmd: Command, okText?: string): Promise<boolean> {
   const id = mallId.value;
   if (id === null) return false;
+  const c = confirmFor(cmd, state.value);
+  if (c && !(await ask(c.message, { ok: c.ok, danger: c.danger }))) return false;
   busy.value = true;
   try {
     state.value = await api.command(id, cmd);

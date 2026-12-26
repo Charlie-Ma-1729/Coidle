@@ -7,6 +7,7 @@ import { moneyShort, timeText } from "../format";
 import { useAction } from "./finance/useAction";
 import { PriceChart, canCandle } from "./PriceChart";
 import { ShareholderMeeting } from "./ShareholderMeeting";
+import { confirmThen } from "./ConfirmHost";
 
 const whole = (v: string) => Math.floor(Number(v));
 const price = (n: number) => `¥${(Math.round(n * 100) / 100).toLocaleString("en-US")}`;
@@ -362,14 +363,14 @@ export function TobSection(props: { reload?: () => Promise<unknown> }) {
                 </>
               )}
               {o.canAccept && (
-                <Btn small disabled={busy} onClick={() => run(() => api.tobAccept(o.id), "已同意這檔友好收購")}>
+                <Btn small disabled={busy} onClick={() => confirmThen("同意這檔友好收購？\n同意後不能撤回。", () => run(() => api.tobAccept(o.id), "已同意這檔友好收購"))}>
                   同意收購
                 </Btn>
               )}
               {o.raiseMax !== undefined && (
                 <>
                   <input type="number" min={o.price} max={o.raiseMax} step={0.01} placeholder={`提價（≤ ${price(o.raiseMax)}）`} style={{ width: "190px" }} value={up[o.id] ?? ""} onInput={(e) => setUp({ ...up, [o.id]: (e.target as HTMLInputElement).value })} />
-                  <Btn small disabled={busy || !(Number(up[o.id]) > o.price)} onClick={() => run(() => api.tobRaise(o.id, Number(up[o.id])), "已提價，差額進託管")}>
+                  <Btn small disabled={busy || !(Number(up[o.id]) > o.price)} onClick={() => confirmThen("提高收購價？\n差額立刻進託管，提了就不能降回。", () => run(() => api.tobRaise(o.id, Number(up[o.id])), "已提價，差額進託管"))}>
                     提價
                   </Btn>
                 </>
@@ -380,7 +381,7 @@ export function TobSection(props: { reload?: () => Promise<unknown> }) {
                 </Btn>
               )}
               {o.pillCost !== undefined && (
-                <Btn small disabled={busy} onClick={() => run(() => api.tobPill(o.id), "已發動毒藥丸")}>
+                <Btn small disabled={busy} onClick={() => confirmThen("發動毒藥丸？\n會立刻生效，不能收回。", () => run(() => api.tobPill(o.id), "已發動毒藥丸"), { danger: true })}>
                   毒藥丸（¥{o.pillCost.toLocaleString()}）
                 </Btn>
               )}
@@ -409,7 +410,7 @@ export function TobSection(props: { reload?: () => Promise<unknown> }) {
           <input type="number" min={0.01} step={0.01} placeholder={target ? `收購價（${price(target.ref * (1 + range.min))}–${price(target.ref * (1 + range.max))}）` : "收購價"} style={{ width: "190px" }} value={f.price} onInput={(e) => setF({ ...f, price: (e.target as HTMLInputElement).value })} />
           <input type="number" min={1} step={1} placeholder="上限股數" style={{ width: "100px" }} value={f.max} onInput={(e) => setF({ ...f, max: (e.target as HTMLInputElement).value })} />
           <input type="number" min={1} step={1} placeholder="最低股數" style={{ width: "100px" }} value={f.min} onInput={(e) => setF({ ...f, min: (e.target as HTMLInputElement).value })} />
-          <Btn small disabled={busy || !target || !(Number(f.price) > 0) || whole(f.max) < 1 || whole(f.min) < 1} onClick={() => run(() => api.tobCreate(target!.mallId, f.kind, Number(f.price), whole(f.max), whole(f.min)), "已宣告收購，預扣已進託管")}>
+          <Btn small disabled={busy || !target || !(Number(f.price) > 0) || whole(f.max) < 1 || whole(f.min) < 1} onClick={() => confirmThen("宣告公開收購？\n收購款會先扣進託管，並公開給所有股東。", () => run(() => api.tobCreate(target!.mallId, f.kind, Number(f.price), whole(f.max), whole(f.min)), "已宣告收購，預扣已進託管"))}>
             宣告收購
           </Btn>
         </div>

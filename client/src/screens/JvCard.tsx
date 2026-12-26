@@ -1,9 +1,11 @@
 import { useEffect, useState } from "preact/hooks";
-import { ALL_VENTURE_BY_KIND, JV, jvCapitalSplit, jvMinCapital, type JvView, type PublicMallState } from "@coidle/shared";
+import { ALL_VENTURE_BY_KIND, JV, jvCapitalSplit, jvMinCapital, type JvView, type PublicMallState, type VentureKind } from "@coidle/shared";
 import { api } from "../api";
 import { Btn, Card, Chip } from "../components/ui";
 import { money } from "../format";
 import { errMsg, mallId, toast } from "../store";
+import { confirmThen } from "../components/ConfirmHost";
+import { VENTURE_INTRO } from "../components/VentureIntro";
 
 type Partner = { key: string; name: string };
 const STATUS: Record<JvView["status"], string> = { pending: "邀請中", active: "合資中", ending: "解散中", ended: "已解散", declined: "已婉拒", cancelled: "已撤回", expired: "已過期" };
@@ -83,7 +85,7 @@ export function JvCard({ s }: { s: PublicMallState }) {
             <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
               {d.status === "pending" && d.role === "partner" && (
                 <>
-                  <Btn small kind="primary" disabled={busy} onClick={() => act(() => api.jvRespond(id, d.id, true), "合資成立")}>
+                  <Btn small kind="primary" disabled={busy} onClick={() => confirmThen(`確定合資？\n從你的集團庫出資 ${money(d.capital)}。`, () => act(() => api.jvRespond(id, d.id, true), "合資成立"))}>
                     接受（出資 {money(d.capital)}）
                   </Btn>
                   <Btn small kind="ghost" disabled={busy} onClick={() => act(() => api.jvRespond(id, d.id, false), "已婉拒")}>
@@ -97,13 +99,13 @@ export function JvCard({ s }: { s: PublicMallState }) {
                 </Btn>
               )}
               {d.status === "active" && (
-                <Btn small kind="danger" disabled={busy} onClick={() => act(() => api.jvEnd(id, d.id), "已提出解散，等對方回應")}>
+                <Btn small kind="danger" disabled={busy} onClick={() => confirmThen("提出解散合資？\n提出後不能撤回。", () => act(() => api.jvEnd(id, d.id), "已提出解散，等對方回應"), { danger: true })}>
                   提出解散
                 </Btn>
               )}
               {d.status === "ending" &&
                 (d.endBy === "other" ? (
-                  <Btn small kind="primary" disabled={busy} onClick={() => act(() => api.jvAgree(id, d.id), "已同意解散並完成清算")}>
+                  <Btn small kind="primary" disabled={busy} onClick={() => confirmThen("同意解散？\n立刻清算，不能復原。", () => act(() => api.jvAgree(id, d.id), "已同意解散並完成清算"), { danger: true })}>
                     同意解散（清算）
                   </Btn>
                 ) : (
@@ -146,7 +148,7 @@ export function JvCard({ s }: { s: PublicMallState }) {
               small
               kind="primary"
               disabled={busy || !target || pct < JV.minSharePct || pct > JV.maxSharePct || total < jvMinCapital(def.cost)}
-              onClick={() => act(() => api.jvPropose(id, target, kind, Math.round(pct), total), "已送出合資邀請")}
+              onClick={() => confirmThen(`送出合資邀請？\n對方接受後，你出資 ${money(split.operator)}。\n${VENTURE_INTRO[kind as VentureKind].join(" ")}`, () => act(() => api.jvPropose(id, target, kind, Math.round(pct), total), "已送出合資邀請"))}
             >
               送出邀請
             </Btn>

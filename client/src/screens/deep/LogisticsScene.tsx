@@ -14,6 +14,7 @@ import { LogisticsMapView } from "./LogisticsMapView";
 import { LogisticsGrowth } from "./LogisticsGrowth";
 import { LogisticsZoneMap } from "./LogisticsZoneMap";
 import { snapshotOf } from "./LogisticsStage.sim";
+import { confirmThen } from "../../components/ConfirmHost";
 
 const TABS = [["room", "調度室"], ["board", "貨單板"], ["fleet", "車隊"], ["wh", "倉庫"], ["routes", "路線"], ["crew", "排班與保險"], ["growth", "成長"]] as const;
 type Tab = (typeof TABS)[number][0];
@@ -129,7 +130,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
             return (
               <div key={d.id} class="row">
                 <span style="flex:1">{d.icon} {d.name}　<small class="dim">{money(d.price)}，{d.hint}</small></span>
-                <Btn small disabled={n <= 0} onClick={() => act("fleet", { id: d.id, n: n - 1 }, "已賣出")}>−</Btn>
+                <Btn small disabled={n <= 0} onClick={() => confirmThen("賣掉一台車？\n只拿回一部分金額。", () => act("fleet", { id: d.id, n: n - 1 }, "已賣出"), { danger: true })}>−</Btn>
                 <b>{n}</b>
                 <Btn small kind="primary" disabled={d.permit > st.permit} onClick={() => act("fleet", { id: d.id, n: n + 1 }, "已購買")}>＋</Btn>
               </div>
@@ -140,7 +141,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
             return (
               <div key={d.id} class="row">
                 <span style="flex:1">{d.icon} {d.name}　<small class="dim">{money(d.price)}，{d.hint}</small></span>
-                <Btn small disabled={n <= 0} onClick={() => act("warehouse", { id: d.id, n: n - 1 }, "已賣出")}>−</Btn>
+                <Btn small disabled={n <= 0} onClick={() => confirmThen("賣掉一座倉庫？\n只拿回一部分金額。", () => act("warehouse", { id: d.id, n: n - 1 }, "已賣出"), { danger: true })}>−</Btn>
                 <b>{n}</b>
                 <Btn small kind="primary" disabled={d.permit > st.permit} onClick={() => act("warehouse", { id: d.id, n: n + 1 }, "已購買")}>＋</Btn>
               </div>

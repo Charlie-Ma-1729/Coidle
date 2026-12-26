@@ -7,6 +7,7 @@ import { actingAs, actingKey, Banner, FaceEditor, faceImage, loadFaces } from ".
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { money } from "../format";
 import { mallId, state, toast } from "../store";
+import { ask } from "../components/ConfirmHost";
 
 // 町聲：虛擬社群。時間軸、話題、通知、官方帳號；點貼文看回覆串，點名字看個人頁。
 
@@ -538,6 +539,7 @@ export function Notices() {
   const disclose = async () => {
     const id = mallId.value;
     if (id === null || busy) return;
+    if (!(await ask(`請律師追查匿名貼文？\n費用 ${money(DISCLOSE_COST)}，沒查到也不退。`))) return;
     setBusy(true);
     try {
       await api.disclose(id);

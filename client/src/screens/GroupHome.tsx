@@ -38,6 +38,7 @@ import { api, request } from "../api";
 import { IpoIssuerBlock } from "../components/IpoPanels";
 import { ShareholderMeeting } from "../components/ShareholderMeeting";
 import { money } from "../format";
+import { VentureIntroSheet, type Intro } from "../components/VentureIntro";
 import { SitePicker } from "../components/SitePicker";
 import { errMsg, groupPage, groupTab, leaveMall, mallId, mallInfo, myMalls, refreshHoldings, refreshMe, run, state, toast, user } from "../store";
 import { confirmThen } from "../components/ConfirmHost";
@@ -515,8 +516,10 @@ export function FundsCard({ s, to, from }: { s: PublicMallState; to?: string; fr
 /** 開辦新事業（含同類多開，門檻極高） */
 function OpenNew({ s }: { s: PublicMallState }) {
   const [names, setNames] = useState<Record<string, string>>({});
+  const [intro, setIntro] = useState<Intro | null>(null);
   const mode = groupMode(s);
   return (
+    <>
     <Card title="➕ 開辦事業">
       <div class="company-grid">
         {ALL_VENTURE_DEFS.map((def) => {
@@ -555,11 +558,21 @@ function OpenNew({ s }: { s: PublicMallState }) {
               />
               <Btn
                 small
-                kind="primary"
-                disabled={!!why || (!!names[def.kind]?.trim() && !cleanGroupName(names[def.kind]))}
-                onClick={() => run({ type: "foundVenture", kind: def.kind, ...(names[def.kind]?.trim() ? { name: names[def.kind]!.trim() } : {}) }, `開辦了「${names[def.kind]?.trim() || def.name}」`)}
+                kind={why ? "ghost" : "primary"}
+                disabled={!!names[def.kind]?.trim() && !cleanGroupName(names[def.kind])}
+                onClick={() => {
+                  const title = names[def.kind]?.trim() || def.name;
+                  setIntro({
+                    def,
+                    cost,
+                    why,
+                    name: title,
+                    payNote: [mode ? (s.hq || (s.group?.treasury ?? 0) >= cost ? "集團庫出資" : "商場出資") : "", def.kind === "finance" ? `另鎖定準備金 ${money(FIN.reserveBase)}` : ""].filter(Boolean).join("，") || undefined,
+                    onFound: () => run({ type: "foundVenture", kind: def.kind, ...(names[def.kind]?.trim() ? { name: names[def.kind]!.trim() } : {}) }, `開辦了「${title}」`),
+                  });
+                }}
               >
-                開辦{mode ? `（${s.hq || (s.group?.treasury ?? 0) >= cost ? "集團庫出資" : "商場出資"}）` : ""}
+                看簡介・開辦
               </Btn>
               {why && <small class="dim">{why}。只有掌權者可以開辦。</small>}
             </div>
@@ -567,6 +580,8 @@ function OpenNew({ s }: { s: PublicMallState }) {
         })}
       </div>
     </Card>
+      {intro && <VentureIntroSheet {...intro} onClose={() => setIntro(null)} />}
+    </>
   );
 }
 

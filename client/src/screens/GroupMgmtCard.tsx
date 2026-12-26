@@ -4,6 +4,7 @@ import { api } from "../api";
 import { Btn, Card, Chip } from "../components/ui";
 import { money } from "../format";
 import { errMsg, mallId, run, toast } from "../store";
+import { confirmThen } from "../components/ConfirmHost";
 
 type Sellable = { vkey: string; name: string; value: number; min: number; max: number; blocker: string | null };
 type Partner = { key: string; name: string };
@@ -137,7 +138,7 @@ export function GroupMgmtCard({ s }: { s: PublicMallState }) {
             <span class="row" style={{ gap: 6 }}>
               {d.role === "buyer" ? (
                 <>
-                  <Btn small kind="primary" disabled={busy} onClick={() => act(() => api.saleRespond(id, d.id, true), "已買下事業")}>
+                  <Btn small kind="primary" disabled={busy} onClick={() => confirmThen("買下這個事業？\n款項立刻支付，成交後不能退。", () => act(() => api.saleRespond(id, d.id, true), "已買下事業"))}>
                     買下
                   </Btn>
                   <Btn small kind="ghost" disabled={busy} onClick={() => act(() => api.saleRespond(id, d.id, false), "已婉拒")}>
