@@ -30,6 +30,8 @@ export interface GroundsInput {
   stalls: { slot: number; color: number; level: number; out: boolean }[];
   parking: number;
   shuttle: number;
+  /** 正在發生的狀況 */
+  issues: { kind: string; x: number; y: number }[];
 }
 
 const COATS = [0x8a4a2a, 0x3a2a26, 0xa86a3a, 0x8f8f9a, 0x5a3020];
@@ -123,8 +125,25 @@ export class GroundsScene {
     g.rect(0, 0, input.plan.W, input.plan.H).fill(0x2f5a34);
     for (let k = 0; k < 90; k++) g.rect((k * 61) % input.plan.W, (k * 37) % input.plan.H, 2, 2).fill(0x3a6b3f);
     for (const a of input.plan.areas) this.draw(a.id, a.x, a.y, a.w, a.h, input);
+    for (const q of input.issues) this.trouble(q.kind, q.x, q.y);
     const tint = dayTint(input.minute);
     g.rect(0, 0, input.plan.W, input.plan.H).fill({ color: tint.color, alpha: Math.min(0.3, tint.alpha) });
+  }
+
+  /** 狀況的現場：排隊人龍、塞住的車、雪花螢幕、雨、躺下的馬、垃圾；上面一顆跳動的驚嘆號 */
+  private trouble(kind: string, x: number, y: number): void {
+    const g = this.g;
+    const t = this.t;
+    if (kind === "queue") for (let i = 0; i < 6; i++) this.person(x - 2 + Math.round(Math.sin(t * 2 + i)), y + 2 + i * 6, SHIRTS[i % SHIRTS.length]!);
+    else if (kind === "jam") for (let i = 0; i < 4; i++) g.rect(x - 34 + i * 17 + (Math.floor(t * 3 + i) % 2), y + 6, 15, 9).fill(SHIRTS[(i * 3) % SHIRTS.length]!).rect(x - 30 + i * 17, y + 8, 8, 3).fill(0x20283c).rect(x - 34 + i * 17, y + 7, 2, 2).fill(Math.floor(t * 4) % 2 ? 0xff5050 : 0x802020);
+    else if (kind === "screen") for (let i = 0; i < 60; i++) g.rect(x - 24 + ((i * 17 + Math.floor(t * 20) * 7) % 48), y - 14 + ((i * 11 + Math.floor(t * 20) * 3) % 22), 2, 2).fill(i % 2 ? 0xffffff : 0x20202c);
+    else if (kind === "rain") for (let i = 0; i < 50; i++) g.rect(x - 60 + ((i * 29) % 120), y - 34 + ((i * 13 + t * 90) % 60), 1, 5).fill({ color: 0x9fd8ff, alpha: 0.8 });
+    else if (kind === "lame") {
+      g.rect(x - 9, y + 4, 18, 6).fill(0x8a4a2a).rect(x + 7, y + 1, 6, 5).fill(0x8a4a2a).rect(x - 5, y + 9, 3, 4).fill(0xfffdf4);
+    } else for (let i = 0; i < 14; i++) g.rect(x - 16 + ((i * 7) % 32), y + 2 + ((i * 5) % 9), 4, 3).fill(i % 3 ? 0xd8d0b8 : 0x6a8a5a);
+    const up = Math.round(Math.abs(Math.sin(t * 4)) * 4);
+    g.circle(x, y - 22 - up, 8).fill(0xe03a3a).stroke({ width: 1, color: 0xffffff });
+    g.rect(x - 1, y - 27 - up, 3, 6).fill(0xffffff).rect(x - 1, y - 20 - up, 3, 2).fill(0xffffff);
   }
 
   private draw(id: AreaId, x: number, y: number, w: number, h: number, input: GroundsInput): void {
@@ -224,7 +243,7 @@ export class GroundsScene {
         this.horse(x + 20 + (i % 3) * 40 + walk * 10, y + 28 + Math.floor(i / 3) * 42, COATS[i % COATS.length]!, Math.cos(t * 0.3 + i * 2.1) >= 0 ? 1 : -1, Math.abs(walk) < 0.6 ? t * 5 : 0);
       }
       for (const s of input.spots) if (s.kind === "foal") this.horse(s.x, s.y + 2, 0xc08a5a, Math.sin(t * 0.8 + s.x) > 0 ? 1 : -1, t * 3 + s.x, undefined, 0.65);
-      for (const s of input.spots) if (s.alert) g.rect(s.x - 1, s.y - 22 + Math.round(Math.sin(t * 5)), 3, 7).fill(0xffd23f).rect(s.x - 1, s.y - 13 + Math.round(Math.sin(t * 5)), 3, 3).fill(0xffd23f);
+      for (const s of input.spots) if (s.alert && s.kind === "foal") g.rect(s.x - 1, s.y - 22 + Math.round(Math.sin(t * 5)), 3, 7).fill(0xffd23f).rect(s.x - 1, s.y - 13 + Math.round(Math.sin(t * 5)), 3, 3).fill(0xffd23f);
     } else if (id === "stalls") {
       g.rect(x, y, w, h).fill(0x8a8f9e);
       const step = (w - 4) / 10;
@@ -253,7 +272,7 @@ export class GroundsScene {
       }
     }
     for (const s of input.spots) {
-      if (id !== "stable" || s.kind === "foal") continue;
+      if (id !== "stable" || (s.kind !== "trainer" && s.kind !== "recruit")) continue;
       if (s.kind === "recruit") g.rect(s.x - 7, s.y - 14, 14, 10).fill(0xfffdf4).rect(s.x - 1, s.y - 4, 2, 7).fill(0x6a4a30).rect(s.x - 4, s.y - 11, 8, 2).fill(0xd9534f);
       else {
         const walk = Math.sin(t * 0.7 + s.x);

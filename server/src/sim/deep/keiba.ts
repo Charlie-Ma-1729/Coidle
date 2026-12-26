@@ -15,6 +15,10 @@ import {
   damName,
   foalQuality,
   foalSeed,
+  ISSUES,
+  fixStalls,
+  isHostDay,
+  rollIssues,
   keibaOf,
   prefQuota,
   shopBuildCost,
@@ -39,7 +43,7 @@ import type { DeepSim } from "./index";
 type Err = string | null;
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
 
-const stateOf = (v: GState): KeibaState => ((v.deep ??= {}) as { keiba?: KeibaState }).keiba ?? ((v.deep as { keiba?: KeibaState }).keiba = {});
+const stateOf = (v: GState): KeibaState => fixStalls(((v.deep ??= {}) as { keiba?: KeibaState }).keiba ?? ((v.deep as { keiba?: KeibaState }).keiba = {}));
 
 function spend(s: MallState, v: GState, cost: number): Err {
   if (walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
@@ -96,7 +100,15 @@ export const keibaSim: DeepSim = {
       // 活動只辦一次開賽日
       st.promo = null;
     }
-    return base;
+    // 狀況：到期還沒處理的扣收入（處理過的照選的辦法加減），再排下一個開賽日的
+    const due = (st.issues ?? []).filter((x) => x.day <= c.day);
+    const handled = st.handled && st.handled.day <= c.day ? st.handled.rate : 0;
+    const rate = due.reduce((a, x) => a + ISSUES[x.kind].penalty, 0) + handled;
+    const loss = Math.round(base.revenue * rate);
+    if (due.length || handled) st.issueLoss = loss;
+    if (st.handled && st.handled.day <= c.day) delete st.handled;
+    st.issues = isHostDay(d.site.days, c.day + 1) ? rollIssues(v, c.day + 1) : [];
+    return loss ? { ...base, revenue: Math.max(0, base.revenue - loss) } : base;
   },
   act(s, v, _key, action, args, day) {
     const d = stateOf(v);
@@ -113,6 +125,17 @@ export const keibaSim: DeepSim = {
       return null;
     }
     if (!d.site) return "先選定賽馬場用地";
+    if (action === "issue") {
+      const x = d.issues?.find((i) => i.id === Number(args.id));
+      if (!x) return "這件事已經過去了";
+      const o = ISSUES[x.kind].options.find((q) => q.id === args.option);
+      if (!o) return "沒有這個辦法";
+      const bad = spend(s, v, vScale(o.cost));
+      if (bad) return bad;
+      d.issues = d.issues!.filter((i) => i.id !== x.id);
+      d.handled = { day: x.day, rate: (d.handled?.day === x.day ? d.handled.rate : 0) + ISSUES[x.kind].penalty * o.keep };
+      return null;
+    }
     if (action === "recruit") {
       const bad = spend(s, v, RECRUIT_COST());
       if (bad) return bad;

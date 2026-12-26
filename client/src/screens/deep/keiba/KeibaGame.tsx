@@ -8,6 +8,7 @@ import { useVenueRace } from "../../keiba/venueRace";
 import { setVTab, VTabs } from "../../../components/VTabs";
 import type { GroundsScene, View } from "./GroundsScene";
 import { groundsPlan, spotsOf, type AreaId, type Spot } from "./grounds";
+import { IssueCard } from "./Issue";
 import { FarmPage, FoalRow, FoodPage, ParkPage, StablePage, StandPage, TrainerRow } from "./Rooms";
 import { VenuePage } from "./VenuePage";
 
@@ -98,6 +99,7 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
       stalls: (d.shops ?? []).map((x) => ({ slot: x.slot, color: colorOfCategory(x.category), level: x.level, out: x.mode === "direct" && !(x.restock ?? true) && !(x.stock ?? 0) })),
       parking: v.assets.parking ?? 0,
       shuttle: v.assets.shuttle ?? 0,
+      issues: spots.filter((q) => q.issue).map((q) => ({ kind: q.issue!.kind, x: q.x, y: q.y })),
     });
   });
 
@@ -107,8 +109,9 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
   };
   const box = (x: number, y: number, w: number, h: number) => `left:${view.x + x * view.scale}px;top:${view.y + y * view.scale}px;width:${w * view.scale}px;height:${h * view.scale}px`;
   const ready_ = (d.foals ?? []).filter((f) => day >= f.ready).length;
-  const next = ready_ ? { text: `${ready_} 匹幼駒成長完成`, open: { area: "pasture" } as Sel } : !(v.assets.stand ?? 0) ? { text: "蓋第一區看台", open: { area: "stand" } as Sel } : !(v.assets.stable ?? 0) ? { text: "蓋廄舍收寄養馬", open: { area: "stable" } as Sel } : !(d.shops ?? []).length ? { text: "在攤位街開第一攤", open: { area: "stalls" } as Sel } : { text: host_ ? "今天開賽，看轉播" : "看賽程", open: { area: "track" } as Sel };
-  const title = !sel ? "" : "books" in sel ? "帳本" : "area" in sel ? plan.areas.find((a) => a.id === sel.area)!.name : sel.spot.kind === "trainer" ? "練馬師" : sel.spot.kind === "recruit" ? "招募練馬師" : "幼駒";
+  const trouble = spots.find((q) => q.issue);
+  const next = trouble ? { text: `${trouble.name}，去現場處理`, open: { spot: trouble } as Sel } : ready_ ? { text: `${ready_} 匹幼駒成長完成`, open: { area: "pasture" } as Sel } : !(v.assets.stand ?? 0) ? { text: "蓋第一區看台", open: { area: "stand" } as Sel } : !(v.assets.stable ?? 0) ? { text: "蓋廄舍收寄養馬", open: { area: "stable" } as Sel } : !(d.shops ?? []).length ? { text: "在攤位街開第一攤", open: { area: "stalls" } as Sel } : { text: host_ ? "今天開賽，看轉播" : "看賽程", open: { area: "track" } as Sel };
+  const title = !sel ? "" : "books" in sel ? "帳本" : "area" in sel ? plan.areas.find((a) => a.id === sel.area)!.name : sel.spot.kind === "issue" ? sel.spot.name : sel.spot.kind === "trainer" ? "練馬師" : sel.spot.kind === "recruit" ? "招募練馬師" : "幼駒";
   const page = { s, spec, v, vkey };
 
   const body = () => {
@@ -123,6 +126,7 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
       return <ParkPage {...page} />;
     }
     const spot = sel.spot;
+    if (spot.kind === "issue") return <IssueCard {...page} id={Number(spot.id)} />;
     if (spot.kind === "foal") return <FoalRow {...page} id={Number(spot.id)} />;
     if (spot.kind === "recruit") return <StablePage {...page} />;
     const t = d.hired?.find((x) => x.id === spot.id);
@@ -163,7 +167,7 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
         ))}
         {spots.map((p) => (
           <button key={p.key} type="button" class="tg-actor" style={box(p.x - 14, p.y - 24, 28, 30)} aria-label={`${p.name}`} onClick={() => open({ spot: p })}>
-            <span>{p.name}</span>
+            <span>{p.issue ? "處理" : p.name}</span>
           </button>
         ))}
       </div>

@@ -45,6 +45,12 @@ export interface KeibaState {
   site?: KeibaSite;
   /** 聘用中的練馬師 */
   hired?: Trainer[];
+  /** 還沒處理的開賽日狀況 */
+  issues?: KeibaIssue[];
+  /** 上一個開賽日因為狀況沒處理少賺（負的是多賺） */
+  issueLoss?: number;
+  /** 已經付錢處理、結算時才算的比例 */
+  handled?: { day: number; rate: number };
   /** 目前來應徵的人 */
   cands?: Trainer[];
   /** 招募過幾次（候選人的種子） */
@@ -63,17 +69,63 @@ export interface KeibaState {
   auto?: string | null;
 }
 
-export const keibaOf = (v: { deep?: Record<string, unknown> }): KeibaState => {
-  const d = (v.deep?.keiba ?? {}) as KeibaState;
-  // 改版前開的攤位沒有庫存欄位、定價是倍率：補上預設值
+/** 改版前開的攤位沒有庫存欄位、定價是倍率：就地補上預設值（讀取和寫入端都要經過這裡） */
+export function fixStalls(d: KeibaState): KeibaState {
   for (const x of d.shops ?? []) {
-    if (x.stock !== undefined) continue;
-    x.stock = 0;
-    x.restock = true;
-    x.price = CATEGORY_BY_ID[x.category]?.refPrice ?? 500;
+    if (x.restock === undefined) {
+      x.restock = true;
+      if (x.price < 2) x.price = CATEGORY_BY_ID[x.category]?.refPrice ?? 500;
+    }
+    if (!Number.isFinite(x.stock)) x.stock = 0;
   }
   return d;
+}
+export const keibaOf = (v: { deep?: Record<string, unknown> }): KeibaState => fixStalls((v.deep?.keiba ?? {}) as KeibaState);
+
+// ── 開賽日狀況 ──
+export type IssueKind = "queue" | "jam" | "screen" | "rain" | "lame" | "litter";
+export interface KeibaIssue {
+  id: number;
+  kind: IssueKind;
+  /** 哪個開賽日的狀況：那天結算前沒處理就扣收入 */
+  day: number;
+  /** 大排長龍的是哪一櫃 */
+  slot?: number;
+}
+export interface IssueDef {
+  area: "stalls" | "parking" | "stand" | "stable" | "track";
+  icon: string;
+  title: string;
+  /** 沒處理時當天收入少幾成 */
+  penalty: number;
+  /** keep＝處理後還剩多少損失；0 是完全解決，負的是反而多賺 */
+  options: { id: string; icon: string; label: string; cost: number; keep: number }[];
+}
+export const ISSUES: Record<IssueKind, IssueDef> = {
+  queue: { area: "stalls", icon: "🧍", title: "攤位大排長龍", penalty: 0.03, options: [{ id: "help", icon: "🙋", label: "派人支援", cost: 2_000, keep: 0 }, { id: "rush", icon: "🛺", label: "加開臨時攤車", cost: 6_000, keep: -0.5 }] },
+  jam: { area: "parking", icon: "🚗", title: "停車場塞車", penalty: 0.05, options: [{ id: "guide", icon: "🚩", label: "派引導員", cost: 3_000, keep: 0.3 }, { id: "bus", icon: "🚌", label: "加開臨時接駁車", cost: 9_000, keep: 0 }] },
+  screen: { area: "stand", icon: "📺", title: "大螢幕故障", penalty: 0.04, options: [{ id: "patch", icon: "🔧", label: "先應急修理", cost: 2_000, keep: 0.5 }, { id: "full", icon: "🧑‍🔧", label: "叫原廠整修", cost: 8_000, keep: 0 }] },
+  rain: { area: "stand", icon: "🌧️", title: "下雨了", penalty: 0.05, options: [{ id: "coat", icon: "🧥", label: "發放雨衣", cost: 4_000, keep: 0.4 }, { id: "tent", icon: "⛱️", label: "搭遮雨棚", cost: 12_000, keep: 0 }] },
+  lame: { area: "stable", icon: "🩹", title: "寄養馬腳不舒服", penalty: 0.03, options: [{ id: "rest", icon: "🛌", label: "讓牠休養", cost: 1_000, keep: 0.5 }, { id: "vet", icon: "🩺", label: "請獸醫", cost: 5_000, keep: 0 }] },
+  litter: { area: "track", icon: "🗑️", title: "場邊垃圾滿出來", penalty: 0.02, options: [{ id: "clean", icon: "🧹", label: "加派清掃", cost: 2_000, keep: 0 }, { id: "bins", icon: "♻️", label: "增設分類站", cost: 5_000, keep: -0.5 }] },
 };
+/** 一個開賽日出 2–3 件狀況（和場子現況有關的才會出） */
+export function rollIssues(v: GState, day: number): KeibaIssue[] {
+  const d = keibaOf(v);
+  const seed = strHash(`issue:${d.site?.name}:${day}`);
+  const stalls = d.shops ?? [];
+  const pool: IssueKind[] = ["jam", "rain", "litter"];
+  if (stalls.length) pool.push("queue");
+  if ((v.assets.screen ?? 0) > 0) pool.push("screen");
+  if ((v.assets.stable ?? 0) > 0) pool.push("lame");
+  const n = 2 + (rnd01(seed, 1) < 0.35 ? 1 : 0);
+  const out: KeibaIssue[] = [];
+  for (let i = 0; i < n && pool.length; i++) {
+    const kind = pool.splice(Math.floor(rnd01(seed, 2 + i) * pool.length), 1)[0]!;
+    out.push({ id: day * 10 + i, kind, day, ...(kind === "queue" ? { slot: stalls[Math.floor(rnd01(seed, 9) * stalls.length)]!.slot } : {}) });
+  }
+  return out;
+}
 
 // ── 廄舍 ──
 export interface Trainer {

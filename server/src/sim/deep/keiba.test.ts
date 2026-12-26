@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUCTION_AFTER, FOAL_DAYS, auctionPrice, keibaDay, keibaOf, shopBuildCost, stallionFee, type GState, type MallState } from "@coidle/shared";
+import { AUCTION_AFTER, FOAL_DAYS, auctionPrice, keibaDay, keibaOf, shopBuildCost, stallionFee, type GState, type MallState, ISSUES, rollIssues, vScale } from "@coidle/shared";
 import { keibaSim } from "./keiba";
 
 const make = () => {
@@ -24,6 +24,29 @@ describe("賽馬事業的經營動作", () => {
     const withShop = keibaDay(x.v, 20000).revenue;
     expect(act(x, "shop", { slot: 0, op: "close" })).toBeNull();
     expect(keibaDay(x.v, 20000).revenue).toBeLessThan(withShop);
+  });
+
+  it("改版前開的攤位（沒有庫存欄位）也能定價和進貨", () => {
+    const x = make();
+    (x.v.deep as { keiba: { shops: unknown[] } }).keiba.shops = [{ slot: 0, category: "ramen", level: 1, mode: "direct", price: 1 }];
+    expect(act(x, "price", { slot: 0, price: 1000 })).toBeNull();
+    expect(act(x, "restock", { slot: 0, qty: 100 })).toBeNull();
+    expect(keibaOf(x.v).shops![0]).toMatchObject({ price: 1000, stock: 100 });
+  });
+
+  it("開賽日狀況：付錢處理後消失；沒處理的到結算扣收入", () => {
+    const x = make();
+    const d = keibaOf(x.v);
+    d.site!.days = 364;
+    const issues = rollIssues(x.v, 20000);
+    expect(issues.length).toBeGreaterThanOrEqual(2);
+    (x.v.deep as { keiba: { issues: unknown } }).keiba.issues = issues;
+    expect(act(x, "issue", { id: issues[0]!.id, option: "nope" })).toBeTruthy();
+    const before = x.s.funds;
+    const o = ISSUES[issues[0]!.kind].options[0]!;
+    expect(act(x, "issue", { id: issues[0]!.id, option: o.id })).toBeNull();
+    expect(before - x.s.funds).toBe(vScale(o.cost));
+    expect(keibaOf(x.v).issues).toHaveLength(issues.length - 1);
   });
 
   it("配種受母馬數限制；成長完才能拍賣或寄養，之後交給名冊登記", () => {

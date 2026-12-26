@@ -2,6 +2,7 @@
 import { useState } from "preact/hooks";
 import {
   CATEGORY_BY_ID,
+  FOAL_DAYS,
   FOOD_SLOTS,
   HORSES_PER_STABLE,
   KEIBA_PROMOS,
@@ -43,38 +44,81 @@ export interface RoomProps {
 
 const act = (vkey: string, action: string, args: Record<string, unknown>, done: string) => run({ type: "ventureAct", kind: vkey, action, args } as never, done);
 
-/** 一項設施：現有幾個、加減一個 */
+/** 一項設施畫成一排格子：亮的是已經蓋好的，點「＋」那格蓋一個，點最後一個亮格拆掉 */
 function Asset({ s, spec, v, vkey, id }: RoomProps & { id: string }) {
   const a = spec.assets.find((x) => x.id === id)!;
   const coming = orderedOf(v, `a:${id}`);
-  const n = (v.assets[id] ?? 0) + coming;
+  const built = v.assets[id] ?? 0;
+  const n = built + coming;
   const max = a.max(s.level);
   const set = (to: number) => run({ type: "ventureOps", kind: vkey, assets: { [id]: to } }, "已調整");
+  const poor = (v.cash ?? s.funds) < a.cost;
   return (
-    <div class="kv-row">
-      <div>
-        <b>
-          {a.icon} {a.name} {n}／{max} {a.unit}
-          {coming > 0 && <Chip tone="amber">到貨中 {coming}</Chip>}
-        </b>
-        <small class="dim">{a.hint}・每{a.unit} {money(a.cost)}</small>
+    <div class="kv-build">
+      <p>
+        <b>{a.name}</b>
+        <small class="dim">
+          下一{a.unit} {money(a.cost)}
+        </small>
+      </p>
+      <div class="kv-tiles">
+        {Array.from({ length: Math.max(max, n) }, (_, i) => {
+          if (i < built)
+            return (
+              <button type="button" key={i} class="on" disabled={i !== n - 1} aria-label={i === n - 1 ? `減少${a.name}` : `${a.name}第 ${i + 1} ${a.unit}`} onClick={() => set(Math.min(max, n - 1))}>
+                {a.icon}
+              </button>
+            );
+          if (i < n)
+            return (
+              <button type="button" key={i} class="coming" disabled={i !== n - 1} aria-label={i === n - 1 ? `減少${a.name}` : "施工中"} onClick={() => set(n - 1)}>
+                🚧
+              </button>
+            );
+          return (
+            <button type="button" key={i} disabled={i !== n || i >= max || poor} aria-label={i === n ? `增加${a.name}` : "空位"} onClick={() => set(n + 1)}>
+              {i === n ? "＋" : ""}
+            </button>
+          );
+        })}
       </div>
-      <button type="button" class="btn btn-sm btn-ghost" aria-label={`減少${a.name}`} disabled={n <= 0} onClick={() => set(Math.min(max, n - 1))}>
-        −
-      </button>
-      <button type="button" class="btn btn-sm btn-primary" aria-label={`增加${a.name}`} disabled={n >= max || (v.cash ?? s.funds) < a.cost} onClick={() => set(n + 1)}>
-        ＋
-      </button>
+    </div>
+  );
+}
+
+/** 定價拉桿：上面一排客人的臉跟著價錢變 */
+function Slider(p: { label: string; value: number; min: number; max: number; step: number; refValue: number; show: (n: number) => string; onSet: (n: number) => void }) {
+  const [val, setVal] = useState(p.value);
+  const ratio = val / p.refValue;
+  const sad = Math.max(0, Math.min(5, Math.round((ratio - 1) * 10)));
+  return (
+    <div class="kv-price">
+      <div class="kv-faces" aria-hidden="true">
+        {Array.from({ length: 5 }, (_, i) => (
+          <span key={i}>{i < sad ? (ratio > 1.3 ? "😠" : "😕") : ratio < 0.95 ? "😄" : "🙂"}</span>
+        ))}
+      </div>
+      <label>
+        {p.label} <b>{p.show(val)}</b>
+        <input type="range" min={p.min} max={p.max} step={p.step} value={val} onInput={(e) => setVal(Number((e.target as HTMLInputElement).value))} onChange={(e) => p.onSet(Number((e.target as HTMLInputElement).value))} />
+      </label>
     </div>
   );
 }
 
 function Price({ spec, v, vkey, id }: RoomProps & { id: string }) {
   const p = spec.prices.find((x) => x.id === id)!;
+  return <Slider label={p.label} value={v.prices[id] ?? 1} min={0.7} max={1.5} step={0.05} refValue={1} show={(n) => `${Math.round(n * 100)}%`} onSet={(n) => run({ type: "ventureOps", kind: vkey, prices: { [id]: n } }, "已更新")} />;
+}
+
+/** 大按鈕卡片：圖示、名稱、一行重點 */
+function Pick(p: { icon: string; name: string; note: string; on?: boolean; disabled?: boolean; onClick: () => void }) {
   return (
-    <Field label={`${p.label}（倍率）`} hint={p.hint}>
-      <input type="number" min={0.7} max={1.5} step={0.05} value={v.prices[id] ?? 1} onChange={(e) => run({ type: "ventureOps", kind: vkey, prices: { [id]: Number((e.target as HTMLInputElement).value) } }, "已更新")} />
-    </Field>
+    <button type="button" class={p.on ? "on" : ""} disabled={p.disabled} onClick={p.onClick}>
+      <span aria-hidden="true">{p.icon}</span>
+      <b>{p.name}</b>
+      <small>{p.note}</small>
+    </button>
   );
 }
 
@@ -101,12 +145,10 @@ export function StandPage(p: RoomProps) {
           ))}
         </div>
       </Card>
-      <Card title="🎆 活動" right={d.promo ? <Chip tone="green">下個開賽日：{KEIBA_PROMOS.find((x) => x.id === d.promo)?.name}</Chip> : undefined}>
-        <div class="stack">
+      <Card title="🎆 下個開賽日的活動">
+        <div class="kv-picks">
           {KEIBA_PROMOS.map((x) => (
-            <Btn key={x.id} small disabled={!!d.promo || (x.id === "night" && !(p.v.assets.night ?? 0))} onClick={() => act(p.vkey, "promo", { id: x.id }, "活動已排定")}>
-              {x.name} {money(vScale(x.cost))}　<span class="small dim">{x.hint}</span>
-            </Btn>
+            <Pick key={x.id} icon={x.id === "family" ? "🎈" : x.id === "night" ? "🏮" : "🍜"} name={x.name} note={d.promo === x.id ? "已排定" : money(vScale(x.cost))} on={d.promo === x.id} disabled={!!d.promo || (x.id === "night" && !(p.v.assets.night ?? 0))} onClick={() => act(p.vkey, "promo", { id: x.id }, "活動已排定")} />
           ))}
         </div>
       </Card>
@@ -120,13 +162,15 @@ export function TrainerRow(p: RoomProps & { t: Trainer }) {
   const on = hired.some((x) => x.id === t.id);
   return (
     <div class="kv-row">
+      <span class="kv-face" aria-hidden="true">
+        🧑‍🌾
+      </span>
       <div>
         <b>
-          {t.name}（{t.good}）
+          {t.name}・{t.good}
         </b>
-        <small class="dim">
-          日薪 {money(vScale(t.salary))}・吸引寄養 +{t.appeal} 匹・自產馬素質 +{Math.round(t.boost * 100)}
-        </small>
+        <small>{"★".repeat(Math.max(1, Math.round(t.appeal / 24)))}</small>
+        <small class="dim">日薪 {money(vScale(t.salary))}</small>
       </div>
       <button type="button" class={`btn btn-sm ${on ? "btn-ghost" : "btn-primary"}`} disabled={!on && hired.length >= MAX_TRAINERS} onClick={() => (on ? confirmThen(`解聘練馬師 ${t.name}？\n解聘後名單上找不回來。`, () => act(p.vkey, "hire", { id: t.id }, "已解聘"), { danger: true }) : confirmThen(`聘用 ${t.name}？\n每天薪水 ${money(vScale(t.salary))}。`, () => act(p.vkey, "hire", { id: t.id }, "已聘用")))}>
         {on ? "解聘" : "聘用"}
@@ -177,7 +221,13 @@ export function FoalRow(p: RoomProps & { id: number }) {
         <b>
           母 {f.dam} × {STALLIONS.find((x) => x.id === f.stallion)?.name}
         </b>
-        <small class="dim">{ready ? `成長完成・素質 ${Math.round(f.quality * 100)}・拍賣估價 ${money(auctionPrice(f))}` : `還要 ${f.ready - today} 天`}</small>
+        {ready ? (
+          <small>
+            {"★".repeat(Math.max(1, Math.min(5, Math.round(f.quality * 5))))} 估價 {money(auctionPrice(f))}
+          </small>
+        ) : (
+          <progress max={FOAL_DAYS} value={FOAL_DAYS - (f.ready - today)} />
+        )}
       </div>
       {ready && (
         <>
@@ -203,22 +253,15 @@ export function FarmPage(p: RoomProps) {
       <Card title="🌾 繁殖母馬" right={<Chip tone="cyan">懷胎／育成中 {foals.length}／{mares}</Chip>}>
         <Asset {...p} id="farm" />
       </Card>
-      <Card title="🧬 配種">
+      <Card title="🧬 挑一匹種公馬配種">
         <div class="stack">
-          {STALLIONS.map((x) => (
-            <div class="kv-row" key={x.id}>
-              <div>
-                <b>{x.name}</b>
-                <small class="dim">
-                  配種費 {money(stallionFee(x.id))}・素質基準 {Math.round(x.base * 100)}
-                </small>
-              </div>
-              <button type="button" class="btn btn-sm btn-primary" disabled={foals.length >= mares} onClick={() => act(p.vkey, "breed", { stallion: x.id }, "已配種")}>
-                配種
-              </button>
-            </div>
-          ))}
-          <Field label="自動配種" hint="有空的母馬自動配，成長完成後自動拍賣">
+          <div class="kv-picks">
+            {STALLIONS.map((x, i) => (
+              <Pick key={x.id} icon={["🐎", "🐴", "🦄"][i]!} name={x.name} note={`${money(stallionFee(x.id))}・${"★".repeat(i + 1)}`} disabled={foals.length >= mares} onClick={() => act(p.vkey, "breed", { stallion: x.id }, "已配種")} />
+            ))}
+          </div>
+          <label class="small">
+            自動配種{" "}
             <select value={d.auto ?? ""} onChange={(e) => act(p.vkey, "auto", { stallion: (e.target as HTMLSelectElement).value || null }, "已更新")}>
               <option value="">不自動</option>
               {STALLIONS.map((x) => (
@@ -227,7 +270,7 @@ export function FarmPage(p: RoomProps) {
                 </option>
               ))}
             </select>
-          </Field>
+          </label>
         </div>
       </Card>
       <Card title="🐎 幼駒">
@@ -308,34 +351,37 @@ function StallCard(p: RoomProps & { shop: KeibaShop; shops: KeibaShop[]; crowd: 
   return (
     <Card title={`${slot + 1} 號櫃・${cat.name} Lv${shop.level}`} right={<Chip tone="green">{shop.mode === "lease" ? "招商" : "自營"}</Chip>}>
       <div class="stack">
-        {shop.last && (
-          <p class="small">
-            上個開賽日：賣 {shop.last.sold.toLocaleString()} 份，獲利 {money(shop.last.profit)}
-            {shop.last.missed > 0 ? `，缺貨少做 ${shop.last.missed.toLocaleString()} 份` : ""}
-          </p>
-        )}
-        <p class="small dim">
-          下個開賽日預估賣 {next.sold.toLocaleString()} 份、獲利 {money(next.profit)}
+        <p class="kv-sales">
+          <span>
+            下個開賽日<b>{money(next.profit)}</b>
+          </span>
+          {shop.last && (
+            <span>
+              上次<b>{money(shop.last.profit)}</b>
+            </span>
+          )}
         </p>
-        <Field label="售價（日圓）" hint={`參考價 ${money(cat.refPrice)}；超過 1.2 倍客人嫌貴走掉`}>
-          <input type="number" min={1} step={10} value={shop.price} onChange={(e) => act(p.vkey, "price", { slot, price: Number((e.target as HTMLInputElement).value) }, "已更新")} />
-        </Field>
+        <Slider key={shop.price} label="售價" value={shop.price} min={Math.round(cat.refPrice * 0.7)} max={Math.round(cat.refPrice * 1.5)} step={10} refValue={cat.refPrice} show={money} onSet={(price) => act(p.vkey, "price", { slot, price }, "已更新")} />
         {shop.mode === "direct" && (
-          <>
-            <p class="small">
-              庫存 {shop.stock.toLocaleString()}／{cap.toLocaleString()} 份・進貨每份 {money(unit)}
-            </p>
+          <div class="kv-stock">
+            <div class="kv-shelf" role="img" aria-label={`庫存 ${shop.stock}／${cap} 份`}>
+              {Array.from({ length: cap / SUPPLY_LOT }, (_, i) => (
+                <span key={i} class={i < shop.stock / SUPPLY_LOT ? "on" : ""}>
+                  📦
+                </span>
+              ))}
+            </div>
             <div class="row wrap">
               {[SUPPLY_LOT * 2, room].filter((q, i, l) => q > 0 && q <= room && l.indexOf(q) === i).map((q) => (
-                <Btn key={q} small onClick={() => act(p.vkey, "restock", { slot, qty: q }, "進貨了")}>
-                  進 {q} 份 {money(q * unit)}
+                <Btn key={q} small kind="primary" onClick={() => act(p.vkey, "restock", { slot, qty: q }, "貨送到了")}>
+                  🚚 {q === room ? "補滿" : `進 ${q} 份`} {money(q * unit)}
                 </Btn>
               ))}
               <label class="small">
                 <input type="checkbox" checked={shop.restock} onChange={(e) => act(p.vkey, "restock", { slot, auto: (e.target as HTMLInputElement).checked }, "已更新")} /> 自動進貨
               </label>
             </div>
-          </>
+          </div>
         )}
         <div class="row">
           {shop.level < 3 && (
@@ -358,7 +404,6 @@ export function ParkPage(p: RoomProps) {
   return (
     <Card title="🚌 停車與接駁" right={<Chip tone="cyan">最多容納 {(6000 + cars + bus).toLocaleString()} 人</Chip>}>
       <div class="stack">
-        <p class="small dim">走路和電車可到 6,000 人；停車場每區再加 2,500 人，接駁車每輛加 1,500 人。超過上限的人進不來。</p>
         <Asset {...p} id="parking" />
         <Price {...p} id="parking" />
         <Asset {...p} id="shuttle" />

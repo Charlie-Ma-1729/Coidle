@@ -1,5 +1,5 @@
 // 賽馬場園區主畫面的版面（不碰 Pixi／DOM）：各區位置、畫面上可以直接點的人和馬。
-import { dayOfTick, keibaOf, type GState } from "@coidle/shared";
+import { ISSUES, dayOfTick, keibaOf, type GState, type KeibaIssue } from "@coidle/shared";
 
 export type AreaId = "track" | "stand" | "stable" | "pasture" | "stalls" | "parking";
 export interface Area {
@@ -27,7 +27,8 @@ export function groundsPlan(portrait: boolean): GroundsPlan {
 
 export interface Spot {
   key: string;
-  kind: "trainer" | "recruit" | "foal";
+  kind: "trainer" | "recruit" | "foal" | "issue";
+  issue?: KeibaIssue;
   id: string;
   name: string;
   x: number;
@@ -53,5 +54,15 @@ export function spotsOf(v: GState, plan: GroundsPlan, tick: number): Spot[] {
     y: pasture.y + 46 + Math.floor(i / 3) * 34,
     ...(today >= f.ready ? { alert: true } : {}),
   }));
-  return [...trainers, gate, ...foals];
+  // 開賽日狀況冒在發生的那一區上
+  const used = new Map<string, number>();
+  const issues = (d.issues ?? []).map((q): Spot => {
+    const def = ISSUES[q.kind];
+    const a = plan.areas.find((x) => x.id === def.area)!;
+    const k = used.get(def.area) ?? 0;
+    used.set(def.area, k + 1);
+    const x = q.kind === "queue" ? a.x + 2 + (q.slot! + 0.5) * ((a.w - 4) / 10) : a.x + a.w / 2 - 20 + k * 44;
+    return { key: `i${q.id}`, kind: "issue", id: String(q.id), issue: q, name: `${def.icon} ${def.title}`, x, y: a.y + a.h / 2 + 8, alert: true };
+  });
+  return [...trainers, gate, ...foals, ...issues];
 }
