@@ -724,3 +724,8 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .vg-sign-add { border-style: dashed; border-top-style: dashed; justify-content: center; }
 .tg:has(.kv-full) .tg-next { display: none; }
 .vg-issues.vg-others { order: 0; }
+.avg-net { width: 100%; border-collapse: collapse; font-size: .85rem; }
+.avg-net th, .avg-net td { padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.08); text-align: right; white-space: nowrap; }
+.avg-net th:first-child { text-align: left; white-space: normal; font-weight: 600; }
+.avg-net th small { display: block; font-weight: 400; }
+.avg-net td:last-child { font-weight: 700; }

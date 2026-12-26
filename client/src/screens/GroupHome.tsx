@@ -1,3 +1,4 @@
+import { AvgNetTable } from "../components/AvgNetTable";
 import { enterMall } from "../groupNav";
 import { SubsidiaryList } from "./SubsidiaryList";
 import { useEffect, useState } from "preact/hooks";
@@ -173,6 +174,15 @@ export function GroupHome() {
       )}
       {tab === "ventures" && (
         <>
+          <AvgNetTable
+            title="各事業日均淨利"
+            note="淨利＝當天營收扣營運成本。"
+            rows={vents.map(([key, v]) => {
+              const spec = specOfKey(key);
+              const def = ALL_VENTURE_DEFS.find((d) => d.kind === baseKind(key));
+              return { id: key, icon: def?.icon ?? "🏢", name: spec ? instanceName(spec, key, v as GState) : (def?.name ?? key), days: (v.hist ?? []).map((h) => ({ day: h.day, net: h.revenue - h.cost })) };
+            })}
+          />
           <div class="company-grid">
             {!hq && (
               <button type="button" class={`company-card ${mallWaiting > 0 ? "alert" : ""}`} onClick={() => (groupPage.value = "mall")}>

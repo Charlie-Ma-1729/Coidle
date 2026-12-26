@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { CATEGORY_BY_ID, FACILITY_BY_KIND, PERSONAS, WEEKDAY_NAMES, dayLedger, dayOfTick, timeInfo, type DailyReport, type ReportLine } from "@coidle/shared";
+import { AvgNetTable, type AvgRow } from "../components/AvgNetTable";
 import { Card, Chip, Empty, Meter } from "../components/ui";
 import { money, moneyShort, num, signed } from "../format";
 import { categoryIcon, PERSONA_ICONS } from "../icons";
@@ -140,8 +141,21 @@ export function Reports() {
     }),
   ].sort((a, b) => b.revenue - a.revenue);
 
+  // 各店／設施每天的淨利（店的淨利舊日報沒有，略過那幾天）
+  const byId = new Map<string, AvgRow>();
+  const add = (id: string, icon: string, name: string, day: number, net: number) => {
+    const row = byId.get(id) ?? { id, icon, name, days: [] };
+    row.days.push({ day, net });
+    byId.set(id, row);
+  };
+  for (const x of s.reports) {
+    for (const sh of x.shops) if (sh.net !== undefined && s.shops.some((c) => c.id === sh.id)) add(sh.id, categoryIcon(sh.category), sh.name, x.day, sh.net);
+    for (const f of x.facilities ?? []) add(`fac:${f.kind}`, categoryIcon(FACILITY_BY_KIND[f.kind]?.legacyCategory ?? ""), f.name, x.day, f.revenue - f.cost);
+  }
+
   return (
     <>
+      <AvgNetTable title="日均淨利排行" rows={[...byId.values()]} note="店鋪淨利＝營收扣賣出成本與薪資（招商店是租金＋抽成）；設施＝收入扣成本。不含整座商場的固定開銷。" />
       <Card title="每日利潤" right={<span class="small dim">近 {list.length} 天・點選查看</span>}>
         <div class="bars">
           {list.map((x, i) => (

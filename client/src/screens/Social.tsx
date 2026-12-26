@@ -216,7 +216,7 @@ function Composer({ placeholder, submit, children, disabled, action = "發佈", 
       {children}
       <div class="sx-compose-bar">
         <span class="small dim">
-          {actingKey() && actingAs.value?.key === actingKey() ? `以「${actingAs.value!.name}」發言・` : ""}
+          {actingKey() ? `以「${actingAs.value && actingAs.value.key === actingKey() ? actingAs.value.name : "這個事業"}」發言・` : ""}
           {text.length}／{SOCIAL.maxLength}{instant ? "" : "・AI 審核"}
         </span>
         <button type="button" class="sx-send" disabled={busy || disabled || !text.trim()} onClick={() => void send()}>
