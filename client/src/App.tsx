@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { ComponentType } from "preact";
 import { ConfirmHost } from "./components/ConfirmHost";
 import { Toasts } from "./components/ui";
+import { KeibaButton } from "./screens/keiba/KeibaPage";
 import { GovButton } from "./screens/GovAuction";
 import { TestBar } from "./components/TestBar";
 import { UpdateBanner } from "./components/UpdateBanner";
@@ -101,6 +102,7 @@ function MainApp() {
       <UpdateBanner />
       <TestBar loggedIn={!!user.value} />
       {user.value && <GovButton />}
+      <KeibaButton />
     </>
   );
 }

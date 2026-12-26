@@ -17,11 +17,11 @@ export function testModeEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
 /** 可以往前撥的時鐘；撥過的量存在資料庫旁邊，重啟後時間不會倒退 */
 export function testClock(dbPath: string, real: () => number = Date.now) {
   const file = `${dbPath}.clock`;
-  let offset = existsSync(file) ? Number(readFileSync(file, "utf8")) || 0 : 0;
+  let offset = existsSync(file) ? Math.round(Number(readFileSync(file, "utf8")) || 0) : 0;
   return {
     now: () => real() + offset,
     advance(realMs: number): void {
-      offset += realMs;
+      offset += Math.round(realMs); // 時間戳要是整數（資料表欄位是 INTEGER）
       writeFileSync(file, String(offset));
     },
     offsetMs: () => offset,
@@ -45,6 +45,14 @@ export function registerTestRoutes(app: FastifyInstance, deps: { repo: Repo; ser
 
   app.post("/api/test/forward", async (req) => {
     requireUser(req);
+    // 短跳（看賽事用）：以真實秒數往前
+    const seconds = (req.body as { realSeconds?: unknown } | null)?.realSeconds;
+    if (typeof seconds === "number" && seconds > 0 && seconds <= 3600) {
+      clock.advance(seconds * 1000);
+      service.tickMarket();
+      service.tickAll();
+      return { ok: true };
+    }
     const hours = (req.body as { gameHours?: unknown } | null)?.gameHours;
     if (typeof hours !== "number" || !Number.isInteger(hours) || hours < 1 || hours > MAX_GAME_DAYS * 24) {
       throw new ServiceError(400, `一次可以快轉 1 小時到 ${MAX_GAME_DAYS} 天`);

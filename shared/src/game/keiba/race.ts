@@ -5,7 +5,7 @@ import { h32 } from "../tender";
 export type RunStyle = "nige" | "senko" | "sashi" | "oikomi";
 export const STYLE_LABEL: Record<RunStyle, string> = { nige: "逃げ", senko: "先行", sashi: "差し", oikomi: "追込" };
 /** 前半段的速度傾向：正值一開始快，負值後段追 */
-const STYLE_BIAS: Record<RunStyle, number> = { nige: 0.07, senko: 0.035, sashi: -0.025, oikomi: -0.065 };
+const STYLE_BIAS: Record<RunStyle, number> = { nige: 0.013, senko: 0.006, sashi: -0.004, oikomi: -0.012 };
 
 export type Surface = "turf" | "dirt";
 export const WAKU_COLORS = ["#ffffff", "#1c1c1c", "#d7263d", "#1f5fc4", "#f2c400", "#1f8a4c", "#f07f1c", "#ef7fa8"] as const;
@@ -98,8 +98,8 @@ export function timeline(list: RatedRunner[], distance: number, surface: Surface
   const base = distance / (surface === "turf" ? 16.7 : 16.1) + going * 0.6;
   const delay = list.map((r) => (rnd01(seed, 300 + r.no) < 0.06 ? 0.7 + rnd01(seed, 400 + r.no) : rnd01(seed, 400 + r.no) * 0.25));
   const finish = list.map((r, i) => {
-    const day = (rnd01(seed, r.no) + rnd01(seed, 100 + r.no) + rnd01(seed, 200 + r.no) - 1.5) * 0.045;
-    return base * (1 - (r.ability - 0.5) * 0.035 + day) + delay[i]!;
+    const day = (rnd01(seed, r.no) + rnd01(seed, 100 + r.no) + rnd01(seed, 200 + r.no) - 1.5) * 0.02;
+    return base * (1 - (r.ability - 0.5) * 0.018 + day) + delay[i]!;
   });
   // 完全同時間極少見，用馬番拉開 1ms 讓名次唯一
   finish.forEach((t, i) => (finish[i] = Math.round(t * 1000 + i) / 1000));
@@ -121,7 +121,7 @@ export function metersAt(tl: Timeline, no: number, t: number): number {
   }
   // 端點為 0 的起伏，讓位置交錯但起終點與完賽時間不變
   const bias = STYLE_BIAS[tl.styles[i]!];
-  const wave = 0.012 * Math.sin(Math.PI * u) * Math.sin(u * 9 + rnd01(tl.seed, 700 + no) * 6.28);
+  const wave = 0.0025 * Math.sin(Math.PI * u) * Math.sin(u * 9 + rnd01(tl.seed, 700 + no) * 6.28);
   return tl.distance * (u + bias * Math.sin(Math.PI * u) + wave);
 }
 
