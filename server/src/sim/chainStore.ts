@@ -31,6 +31,8 @@ import { addLog, nextId } from "./state";
 import { credit } from "./wallet";
 
 export interface ChainOpen {
+  /** 指定空格（自己的商場直接招自己的品牌時） */
+  slot?: number;
   chain: ChainRef;
   name: string;
   cat: string;
@@ -109,7 +111,8 @@ export function openChainStore(s: MallState, o: ChainOpen): string | null {
   const cat = CATEGORY_BY_ID[o.cat];
   if (!cat) return "業態不存在";
   const free = fitSlots(s, cat.zone, 1);
-  const slot = free.find((x) => legacyFor(s.slots[x], cat.id, 1)) ?? free[0];
+  if (o.slot !== undefined && !free.includes(o.slot)) return "這個空格不能開這種店";
+  const slot = o.slot ?? free.find((x) => legacyFor(s.slots[x], cat.id, 1)) ?? free[0];
   if (slot === undefined) return "那座商場的這個區域沒有空店面了";
   // 品牌進駐也一樣：同業態的舊裝潢直接沿用
   const legacy = legacyFor(s.slots[slot], cat.id, 1);

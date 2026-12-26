@@ -3,7 +3,6 @@
 import { HOTEL_LINK_LABEL } from "../../../../shared/src/game/deep/hotelLinks";
 import { orderedOf, SYN, calendarDay, dayOfTick, dayWeather, hotelPref, ESTATE_HOTEL, estateHotelByPref, railSummary, timeInfo, type GState } from "@coidle/shared";
 import { useState } from "preact/hooks";
-import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { Btn, Card, Chip, Field } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -140,7 +139,6 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-          <BrandEntryCard venture={vkey} />
         </>
       )}
       {tab === "revenue" && (

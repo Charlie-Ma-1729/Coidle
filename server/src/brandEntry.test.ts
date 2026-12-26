@@ -232,6 +232,25 @@ describe("自有品牌進駐：其他事業", () => {
     svc.nameBrand(w.mall, w.u.id, "tech", "mobile_shop", "甲通訊");
     expect(svc.list(w.mall).options.find((o) => o.vkey === "tech")).toMatchObject({ cat: "mobile_shop", name: "甲通訊", max: 1 });
   });
+  it("自己的商場可以照行情直接招自己的品牌，開在指定的空格", async () => {
+    const a = world();
+    const w = await setup(a);
+    const svc = a.service.brandEntries;
+    svc.nameBrand(w.mall, w.u.id, "tech", "mobile_shop", "甲通訊");
+    const b = svc.ownBrands(w.mall, w.u.id).find((x) => x.cat === "mobile_shop")!;
+    expect(b).toMatchObject({ owner: w.mall, name: "甲通訊", here: false });
+    expect(svc.ownBrands(w.mall, w.other.id)).toEqual([]);
+    const s = (a.service as unknown as { cache: Map<number, MallState> }).cache.get(w.mall)!;
+    s.flags["feature:lease"] = true;
+    const free = s.slots.map((x, i) => ({ x, i })).filter(({ x }) => x.zone === "biz" && !x.shopId);
+    expect(free.length).toBeGreaterThan(1);
+    const slot = free.at(-1)!.i;
+    expect(() => svc.openOwn(w.mall, w.other.id, w.mall, "tech", "mobile_shop", slot)).toThrow();
+    svc.openOwn(w.mall, w.u.id, w.mall, "tech", "mobile_shop", slot);
+    const after = a.service.sync(w.mall);
+    expect(after.builds.some((x) => x.slot === slot && x.category === "mobile_shop" && x.tenant?.brand === "甲通訊")).toBe(true);
+    expect(svc.ownBrands(w.mall, w.u.id).find((x) => x.cat === "mobile_shop")).toMatchObject({ here: true, used: 1 });
+  });
 });
 
 describe("自有品牌進駐：設施營運商（飯店）", () => {

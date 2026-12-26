@@ -1,6 +1,6 @@
 // 外食自有品牌進駐商場：申請與雙方議價（規則在 shared/src/game/brandEntry.ts）。握手在 brand_entries 表。
 // owner＝持有外食事業的那一份商場狀態（集團本部，或沒有集團時玩家自己的商場）。
-import { BRAND_ENTRY, ENTRY, ENTRY_LOSS_DAYS, ENTRY_RENEW_DAYS, TICKS_PER_DAY, type EntryOption, type FoodStore, type EntryVenture, ENTRY_TARGETS, checkTerms, cleanShopName, entryCatName, entryFacilityFitout, entryFacilityQuote, facilityBaselineRevenue, facilityOf, isFacilityEntry, FACILITY_BY_KIND, entryFitout, entryKindOf, entryOptions, entryQuality, entryQuote, entryStores, foodOf, isCategoryAvailable, setEntryStores, type BrandEntryView, type BrandTarget, type EntrySide, type EntryTerms, type GState, type MallState } from "@coidle/shared";
+import { BRAND_ENTRY, ENTRY, type OwnBrand, ENTRY_LOSS_DAYS, ENTRY_RENEW_DAYS, TICKS_PER_DAY, type EntryOption, type FoodStore, type EntryVenture, ENTRY_TARGETS, checkTerms, cleanShopName, entryCatName, entryFacilityFitout, entryFacilityQuote, facilityBaselineRevenue, facilityOf, isFacilityEntry, FACILITY_BY_KIND, entryFitout, entryKindOf, entryOptions, entryQuality, entryQuote, entryStores, foodOf, isCategoryAvailable, setEntryStores, type BrandEntryView, type BrandTarget, type EntrySide, type EntryTerms, type GState, type MallState } from "@coidle/shared";
 import type { BrandEntryRow, Repo } from "../db/repo";
 import { ServiceError } from "../services/errors";
 import { chainBuild, chainShop, chainTenant, chainWithdrawPenalty, closeChain, drainChainNotes, facilityChainBlocker, openChainStore } from "../sim/chainStore";
@@ -14,6 +14,8 @@ export interface BrandEntryHost {
   assertBoss(mallId: number, userId: number, what: string): void;
   /** owner 可以申請進駐的商場（集團持股 ≥1 股；沒有集團＝自己） */
   eligibleMalls(ownerId: number): number[];
+  /** 商場自己，加上持股這座商場的集團本部 */
+  ownersOf(mallId: number): number[];
   nameOf(mallId: number): string;
   /** 這一份狀態是集團本部時的集團名稱 */
   groupNameOf(ownerId: number): string | undefined;
@@ -31,6 +33,9 @@ interface Data {
   offer: EntryTerms;
   turn: EntrySide;
 }
+
+/** 自己商場直接進駐的租期 */
+const OWN_TERM_DAYS = 60;
 
 export class BrandEntryService {
   constructor(
@@ -143,7 +148,7 @@ export class BrandEntryService {
     this.repo.setBrandEntry(id, "open", null, data);
   }
 
-  accept(viewer: number, userId: number, id: number): void {
+  accept(viewer: number, userId: number, id: number, slot?: number): void {
     const { row, data, side } = this.table(viewer, userId, id);
     if (data.turn !== side) throw new ServiceError(409, "只能接受對方開的條件");
     if (!this.host.eligibleMalls(row.owner_mall).includes(row.mall_id)) throw new ServiceError(409, "集團已經沒有這座商場的股份了");
@@ -165,7 +170,7 @@ export class BrandEntryService {
     if (fitout > walletOf(this.host.peek(row.owner_mall), found.v)) throw new ServiceError(402, `事業資金不足（開店裝潢費 ¥${fitout.toLocaleString("en-US")}）`);
     const fame = found.b.fame;
     this.host.mutate(row.mall_id, (s) => {
-      const err = openChainStore(s, { chain: { entry: id, owner: row.owner_mall, vkey: row.vkey, brand: row.brand }, name: data.name, cat: data.cat, ...data.offer, quality: entryQuality(found.b.q), fame });
+      const err = openChainStore(s, { chain: { entry: id, owner: row.owner_mall, vkey: row.vkey, brand: row.brand }, name: data.name, cat: data.cat, ...data.offer, quality: entryQuality(found.b.q), fame, ...(slot === undefined ? {} : { slot }) });
       if (err) throw new ServiceError(409, err);
     });
     this.host.mutate(row.owner_mall, (s) => {
@@ -176,6 +181,48 @@ export class BrandEntryService {
       setEntryStores(row.vkey, v as EntryVenture, [...entryStores(row.vkey, v as EntryVenture), { entry: id, mall: row.mall_id, mallName: this.host.nameOf(row.mall_id), brand: row.brand }]);
     });
     this.repo.setBrandEntry(id, "agreed", this.now(), data);
+  }
+
+  private isBoss(ownerId: number, userId: number): boolean {
+    try {
+      this.host.assertBoss(ownerId, userId, "招商");
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** 這座商場可以直接招進來的自有品牌：商場自己的事業，加上持股本商場、由我掌權的集團事業 */
+  ownBrands(mallId: number, userId: number): OwnBrand[] {
+    if (!BRAND_ENTRY.enabled || !this.isBoss(mallId, userId)) return [];
+    this.expire();
+    return this.host.ownersOf(mallId).filter((owner) => this.isBoss(owner, userId)).flatMap((owner) => {
+      const here = new Set(this.repo.brandEntriesOf(owner).filter((r) => r.owner_mall === owner && r.mall_id === mallId && (r.status === "open" || r.status === "agreed")).map((r) => `${r.vkey}:${r.brand}`));
+      return this.entryVentures(owner).flatMap(([k, v]) =>
+        entryOptions(k, v as EntryVenture)
+          .filter((o) => !isFacilityEntry(o.cat))
+          .map((o) => ({ ...o, owner, here: here.has(`${o.vkey}:${o.brand}`), fitout: entryFitout(o.cat), quote: entryQuote(o.cat, o.fame) })),
+      );
+    });
+  }
+
+  /** 自己的商場招自己的品牌：照行情直接進駐，不用議價 */
+  openOwn(mallId: number, userId: number, owner: number, vkey: string, brandId: string, slot: number): void {
+    this.assertOpen();
+    this.host.assertBoss(mallId, userId, "招商");
+    if (!this.host.ownersOf(mallId).includes(owner)) throw new ServiceError(403, "這不是自己旗下的品牌");
+    const found = this.brandOfEntry(owner, vkey, brandId);
+    if (!found) throw new ServiceError(404, "找不到這個品牌");
+    const quote = entryQuote(found.b.cat, found.b.fame);
+    const id = this.propose(owner, userId, vkey, brandId, mallId, { rent: quote.rent, commission: quote.commission, termDays: OWN_TERM_DAYS });
+    try {
+      // 雙方都是自己：直接由商場這邊接受
+      this.accept(mallId, userId, id, slot);
+    } catch (e) {
+      const row = this.repo.brandEntryById(id);
+      if (row?.status === "open") this.repo.setBrandEntry(id, "ended", this.now(), JSON.parse(row.data) as Data);
+      throw e;
+    }
   }
 
   private renewable(r: BrandEntryRow): boolean {

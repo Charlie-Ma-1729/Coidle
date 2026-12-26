@@ -715,3 +715,11 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .vg-books { display: flex; flex-wrap: wrap; gap: 6px; order: -3; }
 .vg-books button { flex: 1; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 0.85rem; padding: 8px; cursor: pointer; }
 .vg-books button.on { background: var(--panel); border-color: #4fc3f7; }
+
+/* 事業主畫面的自家招牌列 */
+.vg-stores { display: flex; gap: 6px; overflow-x: auto; padding: 6px 8px; flex: none; }
+.vg-sign { flex: none; display: flex; flex-direction: column; align-items: flex-start; min-width: 118px; padding: 4px 10px; border-radius: 8px; border: 1px solid #3a466e; border-top: 3px solid #d9a441; background: #1b2238; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.vg-sign b { font-size: 13px; white-space: nowrap; }
+.vg-sign small { font-size: 11px; }
+.vg-sign-add { border-style: dashed; border-top-style: dashed; justify-content: center; }
+.tg:has(.kv-full) .tg-next { display: none; }

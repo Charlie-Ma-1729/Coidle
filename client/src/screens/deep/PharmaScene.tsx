@@ -5,7 +5,6 @@ import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
-import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { PharmaStageView } from "./PharmaStageView";
 import { snapshotOf } from "./PharmaStage.sim";
 import { VTab } from "../../components/VTabs";
@@ -331,9 +330,6 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">標準方案大致打平略賺，加強方案不划算——點數比較像穩住回頭客的保險。口碑（現在 {rep}）會影響所有需求：滿足率越高，口碑越往上；缺貨與擋病人都會讓它掉。</p>
         </div>
       </Card>
-      </VTab>
-      <VTab id="store">
-      <BrandEntryCard venture={vkey} />
       </VTab>
     </>
   );

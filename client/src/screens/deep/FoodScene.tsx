@@ -3,7 +3,6 @@
 import { useState } from "preact/hooks";
 import { CATEGORIES, FOOD, FOOD_TOPICS, SPECS, brandCap, improveCostOf, labOf, rndLines, vScale, foodNews, STATIONS, dayOfTick, dayWeather, foodOf, foodSeason, ingIndex, outletCostOf, outletsOf, plantsOf, rarityTierName, recallScore, shelvesOf, stationById, timeInfo } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
-import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { money } from "../../format";
 import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
@@ -322,9 +321,6 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">原料行情在 ±{Math.round(FOOD.ingWave * 100)}% 內波動，所在區域的產地遠近另乘一個倍率（目前 ×{(d.ingSite ?? 1).toFixed(2)}）。</p>
         </div>
       </Card>
-      </VTab>
-      <VTab id="shelf">
-      <BrandEntryCard venture={vkey} />
       </VTab>
     </>
   );

@@ -42,7 +42,7 @@ export const ROUTE_NAMES: Record<string, string> = {
   "malls/:id/world/insurance": "向玩家保險公司投保", "malls/:id/world/loans": "向玩家借款", "malls/:id/world/loans/repay": "償還玩家借款",
   "malls/:id/world/jv": "邀請合資", "malls/:id/world/jv/:jid/respond": "回應合資邀請", "malls/:id/world/jv/:jid/cancel": "取消合資邀請", "malls/:id/world/jv/:jid/end": "提出解散合資", "malls/:id/world/jv/:jid/agree": "同意解散合資",
   "malls/:id/world/sales": "出售事業", "malls/:id/world/sales/:sid/respond": "回應事業收購", "malls/:id/world/sales/:sid/cancel": "取消事業出售",
-  "malls/:id/brand-entries": "申請品牌進駐", "malls/:id/brand-names": "設定品牌名稱", "malls/:id/brand-entries/:eid/counter": "進駐條件還價", "malls/:id/brand-entries/:eid/accept": "接受品牌進駐", "malls/:id/brand-entries/:eid/leave": "品牌撤出", "malls/:id/brand-entries/:eid/withdraw": "撤回進駐申請",
+  "malls/:id/brand-entries": "申請品牌進駐", "malls/:id/brand-names": "設定品牌名稱", "malls/:id/own-brands": "招自己的品牌進駐", "malls/:id/brand-entries/:eid/counter": "進駐條件還價", "malls/:id/brand-entries/:eid/accept": "接受品牌進駐", "malls/:id/brand-entries/:eid/leave": "品牌撤出", "malls/:id/brand-entries/:eid/withdraw": "撤回進駐申請",
   "malls/:id/media": "提出作品首發", "malls/:id/media/:mid/accept": "接受作品首發", "malls/:id/media/:mid/decline": "婉拒作品首發", "malls/:id/media/:mid/list": "作品上架", "malls/:id/media/:mid/delist": "作品下架",
   "malls/:id/world/deals/commission": "發包事業委託", "malls/:id/world/deals/joint": "邀請聯合投標", "malls/:id/world/deals/:did/respond": "回應集團合作", "malls/:id/world/deals/:did/cancel": "取消集團合作",
   "ipo/:oid/order": "認購 IPO", "ipo/:oid/withdraw": "撤回 IPO 認購", "malls/:id/world/ipo": "發起 IPO", "malls/:id/world/ipo/:oid/cancel": "取消 IPO",

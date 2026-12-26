@@ -789,6 +789,7 @@ export class MallService {
         const gid = this.repo.groupOfHq(owner);
         return gid === null ? [owner] : this.holding.db.mallsOfGroup(gid).filter((x) => x.shares > 0).map((x) => x.mall_id);
       },
+      ownersOf: (mallId) => [...new Set([mallId, ...this.holding.db.groupsOfMall(mallId).filter((x) => x.shares > 0).flatMap((x) => this.repo.hqOfGroup(x.group_id) ?? [])])],
       nameOf: (id) => this.mallNameOf(id),
       groupNameOf: (owner) => {
         const gid = this.repo.groupOfHq(owner);

@@ -39,7 +39,6 @@ import { myGroup, openPersonal, run, state } from "../store";
 import { VenturePanel } from "./VenturePanel";
 import { VTab } from "../components/VTabs";
 import { SpecialCard } from "../components/SpecialCard";
-import { BrandEntryCard } from "../components/BrandEntryCard";
 import { StaffingStageView } from "./deep/StaffingStageView";
 
 /** 集團：設立、命名、開辦事業；第一個事業是人力派遣・教育 */
@@ -308,9 +307,6 @@ export function Staffing({ s, v, game }: { s: PublicMallState; v: StaffingState;
           {priceCard()}
         </>
       )}
-      <VTab id="sum">
-      <BrandEntryCard venture="staffing" />
-      </VTab>
     </>
   );
 }

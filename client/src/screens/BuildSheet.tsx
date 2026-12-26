@@ -4,6 +4,7 @@ import { Btn, Chip, Sheet } from "../components/ui";
 import { gameDeadline, gameDuration, money } from "../format";
 import { categoryIcon, PERSONA_ICONS } from "../icons";
 import { run, state } from "../store";
+import { OwnBrands } from "../components/OwnBrands";
 import { GroupChip } from "../ui/GroupChip";
 import { SpanPreview, mergeCandidates } from "./SpanPreview";
 
@@ -29,7 +30,7 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
           招商（租給品牌）
         </button>
       </div>
-      {tab === "lease" && <LeaseTab s={s} slotId={slotId} zoneId={slot.zone} canLease={canLease} />}
+      {tab === "lease" && <LeaseTab s={s} slotId={slotId} zoneId={slot.zone} canLease={canLease} onDone={onClose} />}
       {tab === "build" && (<>
       <p class="small dim">選一種業態開在這個店面，錢由你出、營收全歸你。組合越多元，整體客流越大；同一種開太多則會互相搶客。</p>
       <label class="small">
@@ -141,13 +142,14 @@ export function BuildSheet({ slotId, onClose }: { slotId: number; onClose: () =>
 }
 
 /** 主動招商：付洽談費邀請品牌，約 1.5 遊戲日後在「開發 → 招商」收到回覆 */
-function LeaseTab({ s, slotId, zoneId, canLease }: { s: PublicMallState; slotId: number; zoneId: string; canLease: boolean }) {
+function LeaseTab({ s, slotId, zoneId, canLease, onDone }: { s: PublicMallState; slotId: number; zoneId: string; canLease: boolean; onDone: () => void }) {
   const [picked, setPicked] = useState<Record<string, Span>>({});
   if (!canLease) return <p class="small dim">商場升到 Lv.{LEASE_MIN_LEVEL} 就能招商。目前 Lv.{s.level}。</p>;
   const options = CATEGORIES.filter((c) => c.zone === zoneId && !c.facility && isCategoryAvailable(s, c.id));
   const invites = s.leasing.invites ?? [];
   return (
     <>
+      <OwnBrands slotId={slotId} zoneId={zoneId} onDone={onDone} />
       <p class="small dim">
         不想自己出錢蓋店：付一筆洽談費邀請品牌，約 1.5 遊戲日後，最多 3 家願意來的品牌會出現在「開發 → 招商」，挑 1 家簽約。簽約後租戶自己裝修、經營，你收租金與抽成。簽約有鎖定期（租期的 1/4），期間不能解約，之後提前解約要付剩餘租金 30% 的違約金。邀約數量不限，同一業態一次一個。
       </p>

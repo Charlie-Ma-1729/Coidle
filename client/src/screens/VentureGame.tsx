@@ -8,6 +8,7 @@ import { VENTURE_TABS, VTabs, setVTab, vtabOf } from "../components/VTabs";
 import { nextOf } from "./ventureGuide";
 import { VentureHelp } from "./VentureHelp";
 import { VentureIssueCard } from "./VentureIssueCard";
+import { OwnStores } from "../components/OwnStores";
 import { KeibaGame } from "./deep/keiba/KeibaGame";
 import { CutawayView } from "./cutaway/CutawayView";
 import { CUTAWAYS } from "./cutaway/rooms";
@@ -106,6 +107,7 @@ function SharedGame(props: GameProps) {
           </small>
         </div>
       </header>
+      <OwnStores venture={vkey} />
 
       <div class={`vg-body${cutaway || ["map", "geo"].includes(cur) && spec.kind !== "keiba" ? " vg-scene" : ""}`} key={cur}>
         {cutaway && <CutawayView s={s} kind={spec.kind} v={v} onOpen={(t, name) => setPop({ tab: t, name })} issues={issues} onIssue={(id) => setPop({ issue: id })} />}

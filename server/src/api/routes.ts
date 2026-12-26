@@ -1304,6 +1304,18 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.brandEntries.nameBrand(mallId, user.id, str(b.vkey, "vkey", 2, 30), str(b.cat, "cat", 1, 40), str(b.name, "name", 1, 40));
     return service.brandEntries.list(mallId);
   });
+  app.get("/api/malls/:id/own-brands", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireOperator(req, mallId);
+    return { brands: service.brandEntries.ownBrands(mallId, user.id) };
+  });
+  app.post("/api/malls/:id/own-brands", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireOperator(req, mallId);
+    const b = body(req);
+    service.brandEntries.openOwn(mallId, user.id, Number(b.owner), str(b.vkey, "vkey", 2, 30), str(b.brand, "brand", 1, 40), Number(b.slot));
+    return { brands: service.brandEntries.ownBrands(mallId, user.id) };
+  });
   app.post("/api/malls/:id/brand-entries/:eid/:action", async (req) => {
     const mallId = mallIdOf(req.params);
     const { user } = requireOperator(req, mallId);

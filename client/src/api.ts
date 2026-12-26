@@ -52,7 +52,7 @@ import type {
   TradeResult,
   PublicMallState,
   RoleId,
-  SpeedId, MoleReport, SocialPostView, SmearTopic } from "@coidle/shared";
+  SpeedId, MoleReport, SocialPostView, SmearTopic, OwnBrand } from "@coidle/shared";
 
 export interface SiteStation {
   id: string;
@@ -263,6 +263,8 @@ export const api = {
   mediaAct: (id: number, mid: number, action: "accept" | "decline" | "list" | "delist") => request<MediaView>("POST", `/api/malls/${id}/media/${mid}/${action}`, {}),
   brandEntries: (id: number) => request<BrandEntryList>("GET", `/api/malls/${id}/brand-entries`),
   brandPropose: (id: number, target: number, vkey: string, brand: string, terms: EntryTerms) => request<BrandEntryList>("POST", `/api/malls/${id}/brand-entries`, { target, vkey, brand, ...terms }),
+  ownBrands: (id: number) => request<{ brands: OwnBrand[] }>("GET", `/api/malls/${id}/own-brands`),
+  openOwnBrand: (id: number, b: OwnBrand, slot: number) => request<{ brands: OwnBrand[] }>("POST", `/api/malls/${id}/own-brands`, { owner: b.owner, vkey: b.vkey, brand: b.brand, slot }),
   brandName: (id: number, vkey: string, cat: string, name: string) => request<BrandEntryList>("POST", `/api/malls/${id}/brand-names`, { vkey, cat, name }),
   brandAct: (id: number, eid: number, action: "counter" | "accept" | "leave" | "withdraw", terms?: EntryTerms) => request<BrandEntryList>("POST", `/api/malls/${id}/brand-entries/${eid}/${action}`, terms ?? {}),
   groupDeals: (id: number) => request<{ deals: GroupDealView[] }>("GET", `/api/malls/${id}/world/deals`),

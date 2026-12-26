@@ -1,4 +1,5 @@
 // 藝人事務所主畫面：整頁就是場景。點房間或藝人跳出和它有關的面板；上面是現金與收支、下面一條「下一步」和功能列。
+import { OwnStores } from "../../../components/OwnStores";
 import { dayOfTick, instanceName, roomsOf, studiosOf, talentOf, timeInfo, SPECS, SPECIALTY_NAME, type GState, type PublicMallState } from "@coidle/shared";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -115,6 +116,7 @@ export function TalentGame(props: { s: PublicMallState; v: GState; vkey: string;
           </small>
         </div>
       </header>
+      <OwnStores venture={vkey} />
 
       <div class="tg-stage">
         <div class="tg-canvas" ref={host} />
