@@ -19,8 +19,8 @@ export interface SceneInput {
   sign: number;
 }
 
-const WALL: Record<Theme, number> = { kitchen: 0x6a6f7a, lab: 0x2f4a5a, shelf: 0x54604a, diner: 0x6a4436, office: 0x3f4466, boss: 0x3d3a46, drugstore: 0x4a6a5a, clinic: 0x7a8a9a, depot: 0x55504a, market: 0x26304f, fulfil: 0x4a4f62, locker: 0x445066, pay: 0x5a4a62, server: 0x1f2a40 };
-const FLOOR: Record<Theme, number> = { kitchen: 0x9aa0aa, lab: 0x8a96a0, shelf: 0xb09a6a, diner: 0x8a5a38, office: 0x5a5a72, boss: 0x5b4636, drugstore: 0xc0c4b8, clinic: 0xbcc4cc, depot: 0x6a6258, market: 0x3a4054, fulfil: 0x6a6a70, locker: 0x70747e, pay: 0x8a7a6a, server: 0x2a3248 };
+const WALL: Record<Theme, number> = { kitchen: 0x6a6f7a, lab: 0x2f4a5a, shelf: 0x54604a, diner: 0x6a4436, office: 0x3f4466, boss: 0x3d3a46, drugstore: 0x4a6a5a, clinic: 0x7a8a9a, depot: 0x55504a, market: 0x26304f, fulfil: 0x4a4f62, locker: 0x445066, pay: 0x5a4a62, server: 0x1f2a40, track: 0x6f93c8, stand: 0x3a4266, stable: 0x6a4a34, pasture: 0x7fb0d8, foodcourt: 0x6a3a30, tickets: 0x2f4a44 };
+const FLOOR: Record<Theme, number> = { kitchen: 0x9aa0aa, lab: 0x8a96a0, shelf: 0xb09a6a, diner: 0x8a5a38, office: 0x5a5a72, boss: 0x5b4636, drugstore: 0xc0c4b8, clinic: 0xbcc4cc, depot: 0x6a6258, market: 0x3a4054, fulfil: 0x6a6a70, locker: 0x70747e, pay: 0x8a7a6a, server: 0x2a3248, track: 0xa97c50, stand: 0x8a8f9e, stable: 0xc9a86a, pasture: 0x5f9a48, foodcourt: 0x8a8f9e, tickets: 0x6a6f7a };
 const GOODS = [0xd9534f, 0x4f8fe3, 0x52b788, 0xf0c040, 0xe05fa2, 0x8a5ff0];
 
 const box = (x: Ctx, px: number, py: number, w: number, h: number, col: number) => {
@@ -32,6 +32,20 @@ const shelves = (x: Ctx, px: number, floorY: number, cols: number, rows: number,
   box(x, px, floorY - rows * 14 - 2, cols * 6 + 4, rows * 14 + 2, 0x8a6a4a);
   for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) r(x, GOODS[(i * 3 + j + seed) % GOODS.length]!, px + 2 + i * 6, floorY - (j + 1) * 14 + 4 + (i % 2), 4, 9 - (i % 2));
 };
+
+const COATS = [0x8a4a2a, 0x3a2a26, 0xa86a3a, 0x8f8f9a, 0x5a3020];
+type Put = (px: number, py: number, w: number, h: number, col: number) => void;
+/** 側面的小馬（頭朝右），foot 是蹄的高度；gait 是腿的擺動相位（0＝站著） */
+const horse = (put: Put, px: number, foot: number, coat: number, gait = 0) => {
+  [2, 5, 13, 16].forEach((dx, i) => put(px + dx + (gait ? Math.round(Math.sin(gait + i * 1.8) * 2) : 0), foot - 6, 2, 6, darken(coat, 0.25)));
+  put(px + 1, foot - 13, 18, 7, coat);
+  put(px - 2, foot - 12, 3, 8, darken(coat, 0.45));
+  put(px + 16, foot - 18, 5, 8, coat);
+  put(px + 19, foot - 19, 7, 5, coat);
+  put(px + 16, foot - 19, 2, 8, darken(coat, 0.45));
+  put(px + 23, foot - 18, 1, 1, 0x101018);
+};
+const onCanvas = (x: Ctx): Put => (px, py, w, h, col) => r(x, col, px, py, w, h);
 
 /** 每種房間的擺設；座標以地板（fy）與房間左緣（rx）為準 */
 const PROPS: Record<Theme, (x: Ctx, rx: number, fy: number, n: number) => void> = {
@@ -115,6 +129,75 @@ const PROPS: Record<Theme, (x: Ctx, rx: number, fy: number, n: number) => void> 
     for (let i = 0; i < boxes; i++) box(x, rx + 8 + (i % 4) * 17, fy - 14 - Math.floor(i / 4) * 14, 16, 13, 0xc8964f);
     box(x, rx + 84, fy - 50, 36, 50, 0x8a909c);
     for (let y = 4; y < 46; y += 6) r(x, 0x6a707c, rx + 86, fy - 50 + y, 32, 2);
+  },
+  track: (x, rx, fy) => {
+    for (let i = 0; i < 6; i++) r(x, 0x4a7a3a, rx + 4 + i * 20, fy - 36 - ((i * 7) % 9), 22, 36 + ((i * 7) % 9));
+    r(x, 0x5a9a44, rx, fy - 24, 128, 24);
+    for (let k = 4; k < 128; k += 12) r(x, 0xf2efe6, rx + k, fy - 22, 2, 8);
+    r(x, 0xf2efe6, rx, fy - 22, 128, 2);
+    for (const px of [14, 110]) {
+      r(x, 0x8a909c, rx + px, fy - 70, 2, 48);
+      box(x, rx + px - 5, fy - 74, 12, 5, 0xf2efe6);
+    }
+    r(x, 0xf2efe6, rx + 98, fy - 34, 2, 30);
+    box(x, rx + 94, fy - 44, 10, 10, 0xd9534f);
+  },
+  stand: (x, rx, fy, n) => {
+    box(x, rx + 6, fy - 66, 116, 6, 0x9a3a44);
+    for (let i = 0; i < 4; i++) r(x, 0x8a909c, rx + 10 + i * 36, fy - 60, 2, 58);
+    const fill = Math.min(14, 4 + n);
+    for (let row = 0; row < 3; row++) {
+      const y = fy - 42 + row * 16;
+      box(x, rx + 8, y, 112, 5, 0xaab0c0);
+      for (let i = 0; i < fill; i++) {
+        const px = rx + 12 + ((i * 29 + row * 13) % 102);
+        r(x, GOODS[(i + row) % GOODS.length]!, px, y - 6, 5, 6);
+        r(x, 0xf0c8a0, px + 1, y - 10, 3, 4);
+      }
+    }
+  },
+  stable: (x, rx, fy, n) => {
+    for (let k = 0; k < 3; k++) {
+      const px = rx + 6 + k * 40;
+      box(x, px, fy - 52, 36, 52, 0x9a7a54);
+      r(x, 0x2a1c14, px + 5, fy - 40, 26, 40);
+      if (k < n) {
+        const coat = COATS[(k * 2) % COATS.length]!;
+        r(x, coat, px + 12, fy - 32, 11, 18);
+        r(x, coat, px + 14, fy - 38, 12, 9);
+        r(x, darken(coat, 0.45), px + 12, fy - 36, 3, 18);
+        r(x, coat, px + 15, fy - 42, 2, 4);
+        r(x, 0x101018, px + 21, fy - 36, 2, 2);
+      }
+      box(x, px + 5, fy - 16, 26, 16, 0x7a5a38);
+    }
+    box(x, rx + 100, fy - 9, 16, 9, 0xe0c060);
+  },
+  pasture: (x, rx, fy) => {
+    r(x, 0x5f9a48, rx, fy - 20, 128, 20);
+    for (let k = 6; k < 128; k += 18) r(x, 0x9a6a3a, rx + k, fy - 30, 3, 14);
+    r(x, 0x9a6a3a, rx, fy - 28, 128, 2);
+    r(x, 0x9a6a3a, rx, fy - 21, 128, 2);
+    r(x, 0x6a4a2a, rx + 104, fy - 50, 5, 30);
+    box(x, rx + 94, fy - 66, 26, 20, 0x3f7a34);
+  },
+  foodcourt: (x, rx, fy, n) => {
+    for (let k = 0; k < Math.max(1, Math.min(3, n)); k++) {
+      const px = rx + 6 + k * 40;
+      for (let i = 0; i < 4; i++) box(x, px + i * 9, fy - 44, 9, 9, i % 2 ? 0xf2efe6 : [0xd9534f, 0x4f8fe3, 0xf0a040][k]!);
+      r(x, 0x6a4020, px + 2, fy - 35, 2, 22);
+      r(x, 0x6a4020, px + 32, fy - 35, 2, 22);
+      box(x, px, fy - 17, 36, 13, 0x9a5a34);
+    }
+  },
+  tickets: (x, rx, fy, n) => {
+    box(x, rx + 8, fy - 66, 74, 22, 0x0e1428);
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 8; j++) r(x, j % 3 ? 0x6fdc8c : 0xf0c040, rx + 13 + j * 8, fy - 62 + i * 6, 5, 2);
+    for (let k = 0; k < Math.max(2, Math.min(4, n)); k++) {
+      box(x, rx + 8 + k * 24, fy - 34, 20, 34, 0x2fa36b);
+      r(x, 0xbfe6f2, rx + 12 + k * 24, fy - 30, 12, 10);
+      r(x, 0x20202c, rx + 14 + k * 24, fy - 16, 8, 3);
+    }
   },
   market: (x, rx, fy) => {
     box(x, rx + 8, fy - 66, 110, 44, 0x0e1428);
@@ -274,7 +357,7 @@ export class CutawayScene {
           const sp = new Sprite();
           this.people.addChild(sp);
           // 店面類房間的第二個人起是客人
-          const shop = room.def.theme === "diner" || room.def.theme === "shelf" || room.def.theme === "drugstore" || room.def.theme === "pay" || room.def.theme === "locker";
+          const shop = room.def.theme === "diner" || room.def.theme === "shelf" || room.def.theme === "drugstore" || room.def.theme === "pay" || room.def.theme === "locker" || room.def.theme === "stand" || room.def.theme === "foodcourt" || room.def.theme === "tickets";
           this.walkers.push({ sp, room, seed: ri * 31 + i * 17 + 3, staff: !shop || i === 0 });
         }
       });
@@ -321,7 +404,35 @@ export class CutawayScene {
       if (room.n <= 0) continue;
       const rx = room.x;
       const fy = room.y + room.h - 22;
+      const put: Put = (px, py, w, h, col) => void fx.rect(px, py, w, h).fill(col);
       switch (room.def.theme) {
+        case "track":
+          // 三匹馬繞圈練跑；超出房間的部分不畫
+          for (let k = 0; k < 3; k++) {
+            const hx = ((t * (26 + k * 4) + k * 31) % 92) + 6;
+            const foot = fy + 6 + k * 5;
+            horse(put, rx + Math.round(hx), foot, COATS[k]!, t * 14 + k);
+            fx.rect(rx + Math.round(hx) + 8, foot - 19, 5, 6).fill(GOODS[k]!).rect(rx + Math.round(hx) + 10, foot - 22, 3, 3).fill(0xf0c8a0);
+          }
+          break;
+        case "stand":
+          for (let k = 0; k < 6; k++) if (Math.sin(t * 4 + k * 2) > 0.3) fx.rect(rx + 16 + k * 18, fy - 56 + (k % 3) * 16, 2, 4).fill(0xf0c8a0);
+          break;
+        case "stable":
+          for (let k = 0; k < 3; k++) fx.rect(rx + 84 + ((t * 5 + k * 9) % 16), fy - 4 - ((t * 3 + k * 5) % 6), 2, 1).fill(0xe0c060);
+          break;
+        case "pasture":
+          for (let k = 0; k < Math.min(3, room.n); k++) {
+            const hx = 6 + k * 34 + Math.sin(t * 0.4 + k * 2) * 6;
+            horse(put, rx + Math.round(hx), fy + 6 + (k % 2) * 9, COATS[(k + 1) % COATS.length]!, Math.cos(t * 0.4 + k * 2) > 0.6 ? t * 6 : 0);
+          }
+          break;
+        case "foodcourt":
+          for (let k = 0; k < 3; k++) fx.rect(rx + 20 + k * 40 + Math.sin(t * 3 + k) * 2, fy - 20 - ((t * 7 + k * 5) % 12), 3, 3).fill({ color: 0xffffff, alpha: 0.45 });
+          break;
+        case "tickets":
+          fx.rect(rx + 12 + ((t * 24) % 66), fy - 64, 2, 18).fill({ color: 0x4fe3ff, alpha: 0.6 });
+          break;
         case "kitchen":
           for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) {
             const up = (t * 9 + i * 7 + k * 11) % 20;

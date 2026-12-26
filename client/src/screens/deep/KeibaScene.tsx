@@ -15,7 +15,12 @@ interface PrefUse {
 
 export function KeibaScene({ s, v, vkey }: DeepSceneProps) {
   const site = keibaSiteOf(v);
-  if (!site) return <SiteForm vkey={vkey} />;
+  if (!site)
+    return (
+      <VTab id="map">
+        <SiteForm vkey={vkey} />
+      </VTab>
+    );
   const today = dayOfTick(s.tick);
   const clock = timeInfo(s.tick);
   const n = (id: string) => v.assets[id] ?? 0;

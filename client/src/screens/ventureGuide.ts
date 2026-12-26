@@ -1,5 +1,5 @@
 // 各事業主畫面的「下一步」：依序的起步步驟，第一個還沒做到的就是現在該做的事。純邏輯（可測）。
-import { clinicsOf, fcOf, hubsOf, lockersOf, lotsOf, outletsOf, plantsOf, shelvesOf, storesOf, towersOf, type GState } from "@coidle/shared";
+import { clinicsOf, fcOf, hubsOf, keibaSiteOf, lockersOf, lotsOf, outletsOf, plantsOf, shelvesOf, storesOf, towersOf, type GState } from "@coidle/shared";
 
 export interface Step {
   label: string;
@@ -35,7 +35,7 @@ export function stepsOf(kind: string, v: GState): Step[] {
         step("蓋基地台", "build", towersOf(v) > 0),
       ];
     case "keiba":
-      return [step("蓋好跑道與場地", "sum", asset(v, "course") > 0), step("蓋第一區看台", "sum", asset(v, "stand") > 0), step("蓋廄舍收寄養馬", "sum", asset(v, "stable") > 0)];
+      return [step("選定競馬場用地", "map", !!keibaSiteOf(v)), step("蓋好跑道與場地", "sum", asset(v, "course") > 0), step("蓋第一區看台", "sum", asset(v, "stand") > 0), step("蓋廄舍收寄養馬", "sum", asset(v, "stable") > 0)];
     case "estate":
       return [step("在地圖上買第一塊地", "geo", lotsOf(v).length > 0)];
     case "rail":

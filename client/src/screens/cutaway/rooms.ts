@@ -1,7 +1,7 @@
-// 房間剖面主畫面的純邏輯（食品、藥妝、科技）：有哪些房間、點了去哪一頁、各有幾座。不碰 Pixi／DOM。
+// 房間剖面主畫面的純邏輯（食品、藥妝、科技、競馬）：有哪些房間、點了去哪一頁、各有幾座。不碰 Pixi／DOM。
 import { clinicsOf, depotsOf, fcOf, hubsOf, labsOf, lockersOf, outletsOf, plantsOf, shelvesOf, storesOf, towersOf, type GState } from "@coidle/shared";
 
-export type Theme = "kitchen" | "lab" | "shelf" | "diner" | "office" | "boss" | "drugstore" | "clinic" | "depot" | "market" | "fulfil" | "locker" | "pay" | "server";
+export type Theme = "kitchen" | "lab" | "shelf" | "diner" | "office" | "boss" | "drugstore" | "clinic" | "depot" | "market" | "fulfil" | "locker" | "pay" | "server" | "track" | "stand" | "stable" | "pasture" | "foodcourt" | "tickets";
 
 export interface RoomDef {
   theme: Theme;
@@ -14,7 +14,20 @@ export interface RoomDef {
 
 const deep = <T,>(v: GState, kind: string): T | undefined => (v.deep as Record<string, unknown> | undefined)?.[kind] as T | undefined;
 
+const owned = (id: string) => (v: GState) => v.assets?.[id] ?? 0;
+
 export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
+  keiba: {
+    sign: 0xe0b84a,
+    rooms: [
+      { theme: "track", name: "跑道與場地", tab: "sum", count: owned("course") },
+      { theme: "stand", name: "看台", tab: "sum", count: owned("stand") },
+      { theme: "stable", name: "廄舍", tab: "sum", count: owned("stable") },
+      { theme: "pasture", name: "繁殖牧場", tab: "sum", count: owned("farm") },
+      { theme: "foodcourt", name: "餐飲停車", tab: "sum", count: owned("food") },
+      { theme: "tickets", name: "場外發售所", tab: "sum", count: owned("offtrack") },
+    ],
+  },
   food: {
     sign: 0xff8a3a,
     rooms: [
