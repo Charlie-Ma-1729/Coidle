@@ -5,8 +5,8 @@ import { REGIONAL_REGULAR_ZONES, localRegular, regionalRegularRows, regularOf } 
 
 const BASE_ZONE = "kt"; // 關東・甲信沿用原文
 describe("常客地區化", () => {
-  it("除關東外的七區都有改寫", () => {
-    expect(new Set(REGIONAL_REGULAR_ZONES)).toEqual(new Set(SITE_ZONE_IDS.filter((z) => z !== BASE_ZONE && !["ok", "kf", "tn", "ts", "ny"].includes(z))));
+  it("除關東外的每一區都有改寫", () => {
+    expect(new Set(REGIONAL_REGULAR_ZONES)).toEqual(new Set(SITE_ZONE_IDS.filter((z) => z !== BASE_ZONE)));
   });
 
   it("每區每位內建常客都有改寫，名字和原名、和同區其他人都不同", () => {

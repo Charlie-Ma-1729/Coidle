@@ -1,5 +1,5 @@
 // 常客地區化：同一位常客（id、客群、類型、愛店、親密度與故事進度全部不變）在不同氣候區有各自的名字、長相與故事。
-// 關東・甲信沿用原本的文字（也是沒有位置時的預設）；其他七區各有一份改寫。
+// 關東・甲信沿用原本的文字（也是沒有位置時的預設）；其他各區各有一份改寫。
 // 常客的特質（traits）、愛店、獎勵數值全區共用；沒登錄改寫的人（例如 AI 新常客）一律用原文。
 import type { RegularDef } from "../types";
 import { REGULAR_BY_ID } from "../regulars";
@@ -11,6 +11,11 @@ import { RR_KS } from "./regionalRegulars/ks";
 import { RR_KY } from "./regionalRegulars/ky";
 import { RR_TH } from "./regionalRegulars/th";
 import { RR_TK } from "./regionalRegulars/tk";
+import { RR_KF } from "./regionalRegulars/kf";
+import { RR_NY } from "./regionalRegulars/ny";
+import { RR_OK } from "./regionalRegulars/ok";
+import { RR_TN } from "./regionalRegulars/tn";
+import { RR_TS } from "./regionalRegulars/ts";
 import { STORY_PATCH } from "./regionalRegulars/storyPatch";
 
 /** [名字, 初見線索 hint, 簡介 bio, 第一段故事標題, 第一段內文, 第二段標題, 第二段內文] */
@@ -24,6 +29,11 @@ const DATA: Partial<Record<SiteZoneId, Record<string, LocalRegularRow>>> = {
   ks: RR_KS,
   cs: RR_CS,
   ky: RR_KY,
+  ok: RR_OK,
+  kf: RR_KF,
+  tn: RR_TN,
+  ts: RR_TS,
+  ny: RR_NY,
 };
 
 /** 這位常客在這個氣候區的樣子（沒有區域、或沒有改寫＝原文）。傳回新物件，不改動原定義 */
