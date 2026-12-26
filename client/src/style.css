@@ -477,9 +477,8 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .fg-pct small { flex-basis: 100%; }
 
 /* 特許大廳 */
-.gov-open { position: fixed; right: 8px; top: calc(50% + 120px); z-index: 40; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; font: inherit; font-size: 0.82rem; }
-body:has(.sheet-backdrop) .gov-open, body:has(.st-full) .gov-open { display: none; }
 .gov-page { position: fixed; inset: 0; z-index: 60; overflow: auto; padding: 14px; background: var(--bg); display: grid; gap: 14px; align-content: start; }
+.gov-page.gov-embed { position: static; z-index: auto; overflow: visible; padding: 0; background: transparent; grid-template-columns: minmax(0, 1fr); }
 .gov-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .gov-head h1 { margin: 0; font-size: 1.3rem; }
 .gov-head button { margin-left: auto; }
@@ -493,8 +492,6 @@ body:has(.sheet-backdrop) .gov-open, body:has(.st-full) .gov-open { display: non
 .gov-policy { border-top-color: #3b7dd8; }
 
 /* 競馬 */
-.keiba-open { top: calc(50% + 170px); }
-body:has(.gov-page) .gov-open { display: none; }
 .kb-page h2 { margin: 8px 0; }
 .kb-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 14px; align-items: start; }
 @media (max-width: 900px) { .kb-layout { grid-template-columns: minmax(0, 1fr); } }

@@ -9,8 +9,9 @@ import { Stakes } from "../components/finance/Stakes";
 import { moneyShort } from "../format";
 import { personalPage, refreshWealth, user, wealth } from "../store";
 import { Window } from "../ui/Window";
+import { KeibaPanel } from "./keiba/KeibaPage";
 
-type Tab = "overview" | "stakes" | "group" | "market" | "ledger";
+type Tab = "overview" | "stakes" | "group" | "market" | "keiba" | "ledger";
 
 /**
  * 個人財務：和某一座商場無關的、屬於「我這個玩家」的錢——個人錢包、各商場的持股與出價、股票、錢包明細。
@@ -48,6 +49,7 @@ export function PersonalWindow(props: { onClose: () => void }) {
         { id: "stakes", label: "商場股權", badge: pending },
         ...(GROUP_HOLDING.enabled ? [{ id: "group", label: "集團" }] : []),
         { id: "market", label: "股市" },
+        { id: "keiba", label: "競馬" },
         { id: "ledger", label: "明細" },
       ]}
       tab={tab}
@@ -58,6 +60,7 @@ export function PersonalWindow(props: { onClose: () => void }) {
       {tab === "stakes" && <Stakes wealth={w} equity={eq} meId={me.id} reload={reload} />}
       {tab === "group" && GROUP_HOLDING.enabled && <GroupHolding wealth={w} meId={me.id} reload={reload} />}
       {tab === "market" && <Market onChanged={reload} />}
+      {tab === "keiba" && <KeibaPanel />}
       {tab === "ledger" && <Ledger version={version} />}
     </Window>
   );

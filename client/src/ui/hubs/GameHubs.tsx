@@ -37,6 +37,7 @@ import { Tech } from "../../screens/Tech";
 import { Group } from "../../screens/Group";
 import { Workshop } from "../../screens/Workshop";
 import { World } from "../../screens/World";
+import { GovPanel } from "../../screens/GovAuction";
 import type { GlyphKey } from "../../stage/glyphs";
 import type { HubId } from "../../stage/model";
 import { state, supplyFocus, worldTabRequest } from "../../store";
@@ -196,6 +197,7 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
       { id: "season", label: "賽季", render: () => <World part="season" /> },
       { id: "coop", label: "合作", render: () => <World part="coop" /> },
       { id: "rivals", label: "周邊", render: () => <Rivals /> },
+      { id: "gov", label: "政府", render: () => <GovPanel /> },
     ],
   },
 };

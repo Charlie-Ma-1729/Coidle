@@ -1,4 +1,4 @@
-// 競馬事業的畫面：選定用地；之後是競馬場的像素場景，「轉播」分頁播自己場地的比賽（和電視轉播是同一場、同一個元件）。
+// 競馬事業的畫面：選定用地；之後是競馬場的像素場景，場內跑的是和轉播同一場比賽（看轉播、買馬券在「個人財務 → 競馬」）。
 import { useEffect, useState } from "preact/hooks";
 import { PREFS, dayOfTick, dayWeather, isHostDay, keibaSiteOf, timeInfo } from "@coidle/shared";
 import { Card, Chip, Btn } from "../../components/ui";
@@ -6,7 +6,7 @@ import { VTab } from "../../components/VTabs";
 import { KeibaStageView } from "./KeibaStageView";
 import { request } from "../../api";
 import { errMsg, run, toast } from "../../store";
-import { Broadcast, Chip as HorseChip } from "../keiba/Broadcast";
+import { Chip as HorseChip } from "../keiba/Broadcast";
 import { useVenueRace, type VenueRace } from "../keiba/venueRace";
 import { PHASE_LABEL } from "../keiba/director";
 import type { DeepSceneProps } from "./index";
@@ -45,9 +45,6 @@ export function KeibaScene({ s, v, vkey }: DeepSceneProps) {
             </p>
           </div>
         </Card>
-      </VTab>
-      <VTab id="tv">
-        <VenueLive race={race} built={n("course") > 0} />
       </VTab>
     </>
   );
@@ -131,16 +128,5 @@ function RaceLine({ race }: { race: VenueRace }) {
         </span>
       )}
     </div>
-  );
-}
-
-function VenueLive({ race, built }: { race: VenueRace; built: boolean }) {
-  const { view, offset, loaded } = race;
-  return (
-    <Card title="📺 本場轉播" right={<Chip tone="dim">和電視轉播是同一場</Chip>}>
-      {!built && <p class="small dim">蓋好「跑道與場地」之後，主辦方才會排開催。</p>}
-      {built && view && <Broadcast key={view.race.id} view={view} offset={offset.current} />}
-      {built && !view && <p class="small dim">{loaded ? "接下來七天沒有排到本場的開催日。" : "載入中…"}</p>}
-    </Card>
   );
 }

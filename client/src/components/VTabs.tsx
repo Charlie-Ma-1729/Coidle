@@ -4,7 +4,7 @@ import { useContext } from "preact/hooks";
 
 /** 事業頁分頁：實景在第一頁，報表、設定分到其他頁，不再一長條往下捲 */
 export const VENTURE_TABS: Record<string, [string, string][]> = {
-  keiba: [["map", "🏇 場內"], ["tv", "📺 轉播"], ["sum", "📊 總覽"]],
+  keiba: [["map", "🏇 場內"], ["sum", "📊 總覽"]],
   talent: [["map", "🎤 實景"], ["people", "🌟 藝人"], ["jobs", "📋 案子"], ["office", "🏢 經營"], ["sum", "📊 總覽"]],
   food: [["map", "🍱 街景"], ["ops", "📊 營運"], ["brand", "🔬 品牌研發"], ["sales", "🍜 展店通路"], ["sum", "🏭 設施總覽"]],
   pharma: [["map", "💊 街景"], ["market", "📦 備貨市場"], ["build", "🏪 設施"], ["rnd", "🧪 研發"], ["sum", "📊 總覽"]],

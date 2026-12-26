@@ -13,7 +13,7 @@ import { PersonalHost } from "./Personal";
 const ITEMS = [
   { id: "social", icon: "💬", label: "社群" },
   { id: "world", icon: "🌐", label: "世界" },
-  { id: "wealth", icon: "📈", label: "股市資產" },
+  { id: "wealth", icon: "📈", label: "個人財務" },
   { id: "todo", icon: "🔔", label: "待辦" },
   { id: "settings", icon: "⚙️", label: "設定" },
 ] as const;

@@ -183,7 +183,7 @@ describe("個人財務視窗", () => {
   it("shows the four tabs and the overview with totals, composition and pending items", async () => {
     await open();
     const tabs = Array.from(container.querySelectorAll('[role="tab"]')).map((t) => t.textContent);
-    expect(tabs.join("|")).toMatch(/總覽\|商場股權.*\|股市\|明細/);
+    expect(tabs.join("|")).toMatch(/總覽\|商場股權.*\|股市\|競馬\|明細/);
     const text = container.textContent ?? "";
     expect(text).toContain("總資產");
     expect(text).toContain("個人錢包");

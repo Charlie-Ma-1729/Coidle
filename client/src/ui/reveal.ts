@@ -110,6 +110,7 @@ export const FEATURES: FeatureDef[] = [
   { id: "world.season", hub: "world", tab: "season", label: "賽季", unlockHint: "", visible: always },
   { id: "world.coop", hub: "world", tab: "coop", label: "合作", unlockHint: "", visible: always },
   { id: "world.rivals", hub: "world", tab: "rivals", label: "周邊", unlockHint: "", visible: always },
+  { id: "world.gov", hub: "world", tab: "gov", label: "政府", unlockHint: "", visible: always },
 ];
 
 const BY_ID = new Map(FEATURES.map((f) => [f.id, f]));

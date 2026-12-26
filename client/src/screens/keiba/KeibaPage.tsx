@@ -1,25 +1,19 @@
-// 競馬頁（全畫面）：賽程表、轉播、出馬表與買馬券。
+// 競馬（「個人財務」視窗的分頁）：賽程表、轉播、出馬表與買馬券。
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BET_LIMIT, BET_TYPES, CUTOFF_SECONDS, STYLE_LABEL, expand, type BetType, type KeibaBoard, type RaceSummary, type RaceView } from "@coidle/shared";
 import { request } from "../../api";
-import { errMsg, toast, user } from "../../store";
+import { errMsg, toast } from "../../store";
 import { money } from "../../format";
 import { Broadcast, Chip } from "./Broadcast";
 import { reminders, takeDue, toggleReminder } from "./reminders";
 
-export function KeibaButton() {
-  const [open, setOpen] = useState(false);
+/** 放在畫面最上層：大賽提醒不管在哪一頁都要跳 */
+export function KeibaReminders() {
   useEffect(() => {
     const id = setInterval(() => takeDue(Date.now()).forEach((r) => toast(`🏇 ${r.label} 的パドック要開始了`, "info")), 10_000);
     return () => clearInterval(id);
   }, []);
-  if (!user.value) return null;
-  return (
-    <>
-      <button type="button" class="gov-open keiba-open" onClick={() => setOpen(true)}>🏇 競馬</button>
-      {open && <KeibaPage onClose={() => setOpen(false)} />}
-    </>
-  );
+  return null;
 }
 
 const countdown = (ms: number): string => {
@@ -33,7 +27,7 @@ const gameDate = (day: number): string => {
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}（${"日月火水木金土"[d.getUTCDay()]}）`;
 };
 
-function KeibaPage({ onClose }: { onClose: () => void }) {
+export function KeibaPanel() {
   const [board, setBoard] = useState<KeibaBoard | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<RaceView | null>(null);
@@ -74,12 +68,8 @@ function KeibaPage({ onClose }: { onClose: () => void }) {
   const big = board?.races.filter((r) => ["G1", "G2", "G3", "重賞"].includes(r.grade) && r.postMs > now).slice(0, 8) ?? [];
 
   return (
-    <div class="gov-page kb-page">
-      <header class="gov-head">
-        <h1>🏇 競馬</h1>
-        {view && <span>錢包 {money(view.wallet)}</span>}
-        <button type="button" onClick={onClose}>✕ 關閉</button>
-      </header>
+    <div class="gov-page gov-embed kb-page">
+      {view && <p class="gov-note">錢包 {money(view.wallet)}</p>}
 
       <div class="kb-layout">
         <div class="kb-main">

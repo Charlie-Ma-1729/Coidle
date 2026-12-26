@@ -7,17 +7,9 @@ import { errMsg, mallId, state, toast } from "../store";
 import { money } from "../format";
 import { HallScene, type Counter } from "./gov/HallScene";
 
-export function GovButton() {
-  const [open, setOpen] = useState(false);
-  if (mallId.value === null) return null;
-  return (
-    <>
-      <button type="button" class="gov-open" onClick={() => setOpen(true)}>
-        🏛️ 政府
-      </button>
-      {open && <GovAuction id={mallId.value} onClose={() => setOpen(false)} />}
-    </>
-  );
+/** 「世界」視窗的「政府」分頁 */
+export function GovPanel() {
+  return mallId.value === null ? null : <GovAuction id={mallId.value} />;
 }
 
 type Tab = Counter | "mine";
@@ -31,7 +23,7 @@ const TABS: { id: Tab; label: string }[] = [
 type Act = (path: string, body: unknown) => Promise<void>;
 type Amounts = [Record<string, string>, (next: Record<string, string>) => void];
 
-function GovAuction({ id, onClose }: { id: number; onClose: () => void }) {
+function GovAuction({ id }: { id: number }) {
   const [view, setView] = useState<GovView | null>(null);
   const [tab, setTab] = useState<Tab>("goods");
   const amounts = useState<Record<string, string>>({});
@@ -58,7 +50,7 @@ function GovAuction({ id, onClose }: { id: number; onClose: () => void }) {
     : { goods: 0, cases: 0, commissions: 0, finance: 0, mine: 0 };
 
   return (
-    <div class="gov-page gh-page">
+    <div class="gov-page gov-embed gh-page">
       <div class="gh-wrap">
         <header class="gov-head">
           <h1>🏛️ 特許大廳</h1>
@@ -66,7 +58,6 @@ function GovAuction({ id, onClose }: { id: number; onClose: () => void }) {
           {view && <Chip tone="amber">
               {state.value?.hq ? "集團庫" : "商場資金"} {money(view.funds)}
             </Chip>}
-          <Btn small onClick={onClose}>✕ 關閉</Btn>
         </header>
 
         {!view ? (
