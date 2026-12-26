@@ -80,7 +80,7 @@ export function racesOn(day: number, extra: Venue[] = []): RaceMeta[] {
       const main = i === count - 1;
       const surface: Surface = venue.kind === "local" ? "dirt" : rnd01(h, 2) < 0.6 ? "turf" : "dirt";
       const options = venue.kind === "local" ? [1200, 1400, 1600] : [1200, 1400, 1600, 1800, 2000];
-      const grade = !main ? (i === 0 ? "新馬" : i === 1 ? "未勝利" : "条件戦") : venue.kind === "local" ? "重賞" : month % 4 === 0 ? "G1" : month % 2 === 0 ? "G2" : "G3";
+      const grade = !main ? (i === 0 ? ((day + vi) % 4 === 0 ? "新馬" : "未勝利") : i === 1 ? "未勝利" : "条件戦") : venue.kind === "local" ? "重賞" : month % 4 === 0 ? "G1" : month % 2 === 0 ? "G2" : "G3";
       return {
         id, day, venue, no: i + 1, grade, surface, going,
         name: main ? STAKES[month - 1]! : grade === "新馬" ? "メイクデビュー" : grade === "未勝利" ? "未勝利戦" : `${["3歳以上", "1勝クラス", "2勝クラス", "3勝クラス"][h % 4]}`,

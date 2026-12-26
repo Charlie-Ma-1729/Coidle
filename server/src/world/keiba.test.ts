@@ -68,3 +68,32 @@ describe("下注與払戻", () => {
     expect(repo.walletOf(user)).toBeGreaterThan(1_000_000 - 100 * combos.length);
   });
 });
+
+describe("馬匹名冊", () => {
+  it("馬固定、跨場出賽、戰績隨比賽累積，且不洩漏還沒跑的結果", () => {
+    let now = Date.UTC(2026, 11, 26);
+    const repo = new Repo(openDb(":memory:"));
+    const service = new MallService(repo, () => now);
+    const user = repo.createUser("u", "u", "x", now);
+    const race = service.keiba.board(user).races.find((r) => r.postMs > now + 120_000)!;
+    const first = service.keiba.view(user, race.id);
+    expect(service.keiba.view(user, race.id).runners.map((r) => r.horse)).toEqual(first.runners.map((r) => r.horse));
+    expect(new Set(first.runners.map((r) => r.name)).size).toBe(first.runners.length);
+
+    const veteran = service.keiba.searchHorses("")[0]!;
+    const profile = service.keiba.horse(veteran.id);
+    expect(profile.record[0]).toBeGreaterThan(1);
+    expect(profile.runs.length).toBeGreaterThan(1);
+    expect(profile.sire.length).toBeGreaterThan(0);
+    for (let i = 1; i < profile.runs.length; i++) expect(profile.runs[i - 1]!.day - profile.runs[i]!.day).toBeGreaterThanOrEqual(6);
+
+    const id = first.runners[0]!.horse!;
+    const before = service.keiba.horse(id).runs.length;
+    expect(service.keiba.horse(id).runs.some((r) => r.raceId === race.id)).toBe(false);
+    now = race.postMs + 600_000;
+    service.keiba.tick();
+    const after = service.keiba.horse(id);
+    expect(after.runs.length).toBe(before + 1);
+    expect(after.runs[0]!.raceId).toBe(race.id);
+  });
+});

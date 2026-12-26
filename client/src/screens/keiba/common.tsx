@@ -17,28 +17,41 @@ export const onSale = (r: RaceSummary, now: number): boolean => now < r.postMs -
 export const RUN_MS = 200_000;
 export const raceState = (r: RaceSummary, now: number): string => (onSale(r, now) ? "発売中" : now < r.postMs + RUN_MS ? "締切" : "確定");
 
-/** 目前選的場次：同一場地當天的 1R…，像投票畫面上方那一排 */
+/** 目前選的場次：出馬表、投票、轉播上方固定的那一塊。先選競馬場，再選 R。 */
 export function RaceBar({ board, race, now, onPick }: { board: KeibaBoard; race: RaceSummary; now: number; onPick: (id: string) => void }) {
-  const card = board.races.filter((r) => r.day === race.day && r.venue.id === race.venue.id).sort((a, b) => a.no - b.no);
+  const today = board.races.filter((r) => r.day === race.day);
+  const venues = [...new Map(today.map((r) => [r.venue.id, r.venue.name])).entries()];
+  const card = today.filter((r) => r.venue.id === race.venue.id).sort((a, b) => a.no - b.no);
   return (
     <div class="kb-racebar">
-      <p>
-        <b>
-          {gameDate(race.day)} {race.venue.name} {race.no}R
-        </b>{" "}
-        {isStakes(race) && <i class="kb-grade">{race.grade}</i>} {race.name}
+      <div class="kb-controls">
+        {venues.map(([id, name]) => (
+          <button type="button" key={id} class={id === race.venue.id ? "on" : ""} aria-pressed={id === race.venue.id} onClick={() => onPick((today.find((r) => r.venue.id === id && onSale(r, now)) ?? today.find((r) => r.venue.id === id)!).id)}>
+            {name}
+          </button>
+        ))}
+      </div>
+      <div class="kb-races">
+        {card.map((r) => (
+          <button type="button" key={r.id} class={r.id === race.id ? "on" : ""} aria-pressed={r.id === race.id} onClick={() => onPick(r.id)}>
+            <b>{r.no}R</b>
+            <small>{onSale(r, now) ? gameTime(r) : raceState(r, now)}</small>
+          </button>
+        ))}
+      </div>
+      <div class="kb-now">
+        <small>現在選的場次・{gameDate(race.day)}</small>
+        <strong>
+          {race.venue.name} {race.no}R
+        </strong>
+        <span>
+          {isStakes(race) && <i class="kb-grade">{race.grade}</i>} {race.name}
+        </span>
         <small>
           {race.surface === "turf" ? "芝" : "ダート"}
           {race.distance}m・{race.runners}頭・{gameTime(race)} 発走・
           {onSale(race, now) ? `締切まで ${countdown(race.postMs - CUTOFF_SECONDS * 1000 - now)}` : raceState(race, now)}
         </small>
-      </p>
-      <div class="kb-controls">
-        {card.map((r) => (
-          <button type="button" key={r.id} class={r.id === race.id ? "on" : ""} onClick={() => onPick(r.id)}>
-            {r.no}R
-          </button>
-        ))}
       </div>
     </div>
   );

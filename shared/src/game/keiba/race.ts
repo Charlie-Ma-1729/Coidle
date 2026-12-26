@@ -27,6 +27,14 @@ export interface Runner {
   form: number[];
   /** 記者預想印 */
   mark: "◎" | "○" | "▲" | "△" | "";
+  /** 名冊裡的馬（伺服器編的出馬表才有） */
+  horse?: number;
+  trainer?: string;
+  sire?: string;
+  dam?: string;
+  damsire?: string;
+  /** [出走, 1 着, 2 着, 3 着]，只算到這場之前 */
+  record?: [number, number, number, number];
 }
 /** 能力只有伺服器和（締切後的）時間軸需要 */
 export interface RatedRunner extends Runner {
@@ -38,7 +46,7 @@ export const strHash = (s: string): number => [...s].reduce((a, c) => h32(a, c.c
 
 const HEAD = ["サクラ", "ミヤビ", "アオゾラ", "ハヤテ", "コガネ", "ツキノ", "シロガネ", "カゼノ", "ユキノ", "ホシゾラ", "ナニワ", "エドノ", "アカツキ", "ソヨカゼ", "イナズマ", "ウミノ"];
 const TAIL = ["ドリーム", "オー", "プリンス", "ランナー", "ヒビキ", "マーチ", "ジェット", "コマチ", "テイオー", "スター", "ロード", "メロディ", "ソルジャー", "フラッシュ", "ブルーム", "タイクーン"];
-const JOCKEYS = ["佐藤 蓮", "高橋 直樹", "伊藤 彩花", "渡辺 剛", "中村 拓真", "小林 美咲", "加藤 悠", "吉田 健太", "山口 翔", "松本 結衣", "井上 大地", "木村 隼人", "林 菜々子", "清水 陸", "森 一輝", "阿部 凛"];
+export const JOCKEYS = ["佐藤 蓮", "高橋 直樹", "伊藤 彩花", "渡辺 剛", "中村 拓真", "小林 美咲", "加藤 悠", "吉田 健太", "山口 翔", "松本 結衣", "井上 大地", "木村 隼人", "林 菜々子", "清水 陸", "森 一輝", "阿部 凛"];
 
 export function runners(raceId: string, count: number): RatedRunner[] {
   const seed = strHash(raceId);

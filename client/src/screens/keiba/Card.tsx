@@ -3,11 +3,11 @@ import { useState } from "preact/hooks";
 import { BET_TYPES, GOING_LABEL, STYLE_LABEL, type RaceView, type Runner } from "@coidle/shared";
 import { money } from "../../format";
 import { Chip } from "./Broadcast";
+import { COAT_NAMES, recordText } from "./Horses";
 
-const COAT_NAMES = ["鹿毛", "栗毛", "黒鹿毛", "青鹿毛", "芦毛", "栃栗毛"];
 const diff = (n: number): string => (n > 0 ? `+${n}` : String(n));
 
-export function RaceCard({ view }: { view: RaceView }) {
+export function RaceCard({ view, onHorse }: { view: RaceView; onHorse: (id: number) => void }) {
   const [open, setOpen] = useState(0);
   const popular = [...view.winOdds].sort((a, b) => a - b);
   const horse = view.runners.find((r) => r.no === open);
@@ -32,7 +32,7 @@ export function RaceCard({ view }: { view: RaceView }) {
                 <small>{popular.indexOf(view.winOdds[i]!) + 1}番人気</small>
               </em>
             </button>
-            {horse && open === r.no && <HorseDetail r={horse} win={view.winOdds[i]!} place={view.placeOdds[i]!} />}
+            {horse && open === r.no && <HorseDetail r={horse} win={view.winOdds[i]!} place={view.placeOdds[i]!} onHorse={onHorse} />}
           </div>
         ))}
       </div>
@@ -40,14 +40,18 @@ export function RaceCard({ view }: { view: RaceView }) {
   );
 }
 
-function HorseDetail({ r, win, place }: { r: Runner; win: number; place: number }) {
+function HorseDetail({ r, win, place, onHorse }: { r: Runner; win: number; place: number; onHorse: (id: number) => void }) {
   const rows: [string, string][] = [
     ["枠番・馬番", `${r.waku}枠 ${r.no}番`],
     ["性齢・毛色", `${r.sexAge}・${COAT_NAMES[r.coat] ?? "-"}`],
     ["騎手・斤量", `${r.jockey}・${r.load}kg`],
     ["馬体重（前走比）", `${r.weight}kg（${diff(r.weightDiff)}）`],
     ["脚質", STYLE_LABEL[r.style]],
-    ["近3走の着順（新→舊）", r.form.join("着・") + "着"],
+    ["調教師", r.trainer ?? "-"],
+    ["父／母", `${r.sire ?? "-"}／${r.dam ?? "-"}`],
+    ["母の父", r.damsire ?? "-"],
+    ["通算成績", r.record ? recordText(r.record) : "-"],
+    ["近3走の着順（新→舊）", r.form.length ? r.form.join("着・") + "着" : "初出走"],
     ["単勝／複勝", `${win.toFixed(1)}／${place.toFixed(1)}`],
   ];
   return (
@@ -58,6 +62,11 @@ function HorseDetail({ r, win, place }: { r: Runner; win: number; place: number 
           <dd>{v}</dd>
         </div>
       ))}
+      {r.horse !== undefined && (
+        <button type="button" class="kb-row" onClick={() => onHorse(r.horse!)}>
+          看完整戰績 ›
+        </button>
+      )}
     </dl>
   );
 }

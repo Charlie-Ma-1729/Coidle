@@ -6,7 +6,7 @@ import { gameDate, gameTime, isStakes, raceState } from "./common";
 
 const daysOf = (board: KeibaBoard): number[] => [...new Set(board.races.map((r) => r.day))].sort((a, b) => a - b);
 
-export function Calendar({ board, now, marked, onMark, onOpen }: { board: KeibaBoard; now: number; marked: Reminder[]; onMark: (next: Reminder[]) => void; onOpen: (id: string) => void }) {
+export function Calendar({ board, now, selected, marked, onMark, onOpen }: { board: KeibaBoard; now: number; selected: string | null; marked: Reminder[]; onMark: (next: Reminder[]) => void; onOpen: (id: string) => void }) {
   return (
     <div class="kb-calendar">
       {daysOf(board).map((day) => {
@@ -20,7 +20,7 @@ export function Calendar({ board, now, marked, onMark, onOpen }: { board: KeibaB
               const on = marked.some((x) => x.id === r.id);
               return (
                 <div class="kb-big" key={r.id}>
-                  <button type="button" class="kb-row" onClick={() => onOpen(r.id)}>
+                  <button type="button" class={`kb-row ${r.id === selected ? "on" : ""}`} onClick={() => onOpen(r.id)}>
                     <i class="kb-grade">{r.grade}</i>
                     <span>
                       {r.name}
@@ -71,7 +71,7 @@ export function RaceList({ board, now, race, onOpen }: { board: KeibaBoard; now:
           .filter((r) => r.day === day && r.venue.id === current?.id)
           .sort((a, b) => a.no - b.no)
           .map((r) => (
-            <button type="button" key={r.id} class="kb-row" onClick={() => onOpen(r.id)}>
+            <button type="button" key={r.id} class={`kb-row ${r.id === race?.id ? "on" : ""}`} aria-current={r.id === race?.id} onClick={() => onOpen(r.id)}>
               <b>{r.no}R</b>
               <span>
                 {isStakes(r) && <i class="kb-grade">{r.grade}</i>} {r.name}

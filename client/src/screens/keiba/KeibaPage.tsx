@@ -6,6 +6,7 @@ import { errMsg, toast } from "../../store";
 import { money } from "../../format";
 import { Broadcast } from "./Broadcast";
 import { RaceCard } from "./Card";
+import { Horses } from "./Horses";
 import { Calendar, RaceList } from "./Schedule";
 import { Vote, Win5, type SlipItem } from "./Vote";
 import { RUN_MS, RaceBar, gameDate, onSale } from "./common";
@@ -20,7 +21,7 @@ export function KeibaReminders() {
   return null;
 }
 
-const TABS = [["calendar", "行事曆"], ["races", "賽程"], ["card", "出馬表"], ["vote", "投票"], ["live", "轉播"], ["history", "紀錄"]] as const;
+const TABS = [["calendar", "行事曆"], ["races", "賽程"], ["card", "出馬表"], ["horses", "馬匹"], ["vote", "投票"], ["live", "轉播"], ["history", "紀錄"]] as const;
 type Tab = (typeof TABS)[number][0];
 
 export function KeibaPanel() {
@@ -31,6 +32,7 @@ export function KeibaPanel() {
   const [marked, setMarked] = useState(() => reminders());
   const [slip, setSlip] = useState<SlipItem[]>([]);
   const [win5, setWin5] = useState(false);
+  const [horse, setHorse] = useState<number | null>(null);
   const [, setTick] = useState(0);
   const offset = useRef(0);
 
@@ -91,8 +93,9 @@ export function KeibaPanel() {
         <p class="empty">載入中…</p>
       ) : (
         <>
-          {tab === "calendar" && <Calendar board={board} now={now} marked={marked} onMark={setMarked} onOpen={open} />}
+          {tab === "calendar" && <Calendar board={board} now={now} selected={selected} marked={marked} onMark={setMarked} onOpen={open} />}
           {tab === "races" && <RaceList board={board} now={now} race={race} onOpen={open} />}
+          {tab === "horses" && <Horses horse={horse} onPick={setHorse} onRace={(id) => board.races.some((r) => r.id === id) ? open(id) : toast("這場已經過了三天以上，看不到出馬表了", "info")} />}
           {(tab === "card" || tab === "live" || (tab === "vote" && !win5)) && race && <RaceBar board={board} race={race} now={now} onPick={setSelected} />}
           {tab === "vote" && board.win5 && board.win5.closesMs > now && (
             <div class="kb-controls">
@@ -100,7 +103,7 @@ export function KeibaPanel() {
               <button type="button" class={win5 ? "on" : ""} onClick={() => setWin5(true)}>WIN5</button>
             </div>
           )}
-          {tab === "card" && (current ? <RaceCard key={current.race.id} view={current} /> : <p class="empty">載入中…</p>)}
+          {tab === "card" && (current ? <RaceCard key={current.race.id} view={current} onHorse={(id) => (setHorse(id), setTab("horses"))} /> : <p class="empty">載入中…</p>)}
           {tab === "live" && (current ? <Broadcast key={current.race.id} view={current} offset={offset.current} /> : <p class="empty">載入中…</p>)}
           {tab === "vote" && (win5 && board.win5 && board.win5.closesMs > now ? <Win5 key={board.win5.day} open={board.win5} now={now} onDone={setBoard} /> : current ? <Vote view={current} now={now} slip={slip} setSlip={setSlip} onBought={setView} /> : <p class="empty">載入中…</p>)}
           {tab === "history" && <History board={board} onOpen={open} />}

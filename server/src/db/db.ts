@@ -1144,6 +1144,52 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX keiba_bets_race ON keiba_bets(race_id);
   CREATE INDEX keiba_bets_user ON keiba_bets(user_id);
   `,
+  // 競馬的馬匹名冊與出走紀錄
+  `
+  CREATE TABLE keiba_horses (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    born INTEGER NOT NULL,
+    sex TEXT NOT NULL,
+    coat INTEGER NOT NULL,
+    base TEXT NOT NULL,
+    sire TEXT NOT NULL,
+    dam TEXT NOT NULL,
+    damsire TEXT NOT NULL,
+    trainer TEXT NOT NULL,
+    style TEXT NOT NULL,
+    ability REAL NOT NULL,
+    weight INTEGER NOT NULL,
+    runs INTEGER NOT NULL DEFAULT 0,
+    wins INTEGER NOT NULL DEFAULT 0,
+    seconds INTEGER NOT NULL DEFAULT 0,
+    thirds INTEGER NOT NULL DEFAULT 0,
+    last_day INTEGER NOT NULL DEFAULT 0,
+    last_weight INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX keiba_horses_pool ON keiba_horses(base, last_day);
+  CREATE TABLE keiba_runs (
+    race_id TEXT NOT NULL,
+    no INTEGER NOT NULL,
+    horse_id INTEGER NOT NULL,
+    day INTEGER NOT NULL,
+    minute INTEGER NOT NULL,
+    venue TEXT NOT NULL,
+    race_no INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    grade TEXT NOT NULL,
+    distance INTEGER NOT NULL,
+    surface TEXT NOT NULL,
+    going INTEGER NOT NULL,
+    runners INTEGER NOT NULL,
+    entry TEXT NOT NULL,
+    finish INTEGER,
+    time REAL,
+    PRIMARY KEY (race_id, no)
+  );
+  CREATE INDEX keiba_runs_horse ON keiba_runs(horse_id, day);
+  CREATE INDEX keiba_runs_pending ON keiba_runs(day) WHERE finish IS NULL;
+  `,
 ];
 
 export function openDb(path: string): Db {

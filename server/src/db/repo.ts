@@ -235,6 +235,18 @@ export interface GovBidRow {
   paid: number;
 }
 
+export interface KeibaHorseRow {
+  id: number; name: string; born: number; sex: string; coat: number; base: string; sire: string; dam: string; damsire: string; trainer: string; style: string; ability: number; weight: number;
+  runs: number; wins: number; seconds: number; thirds: number; last_day: number; last_weight: number;
+}
+export interface KeibaRunRow {
+  race_id: string; no: number; horse_id: number; day: number; minute: number; venue: string; race_no: number; name: string; grade: string; distance: number; surface: string; going: number; runners: number;
+  /** JSON：這場的出馬資料（含能力），編好就不再變 */
+  entry: string;
+  finish: number | null;
+  time: number | null;
+}
+
 export class Repo {
   constructor(readonly db: Db) {}
 
@@ -1155,6 +1167,49 @@ export class Repo {
   }
   settleKeibaBet(id: number, status: string, payout: number): void {
     this.db.prepare("UPDATE keiba_bets SET status = ?, payout = ? WHERE id = ?").run(status, payout, id);
+  }
+
+  // ── 競馬名冊
+  keibaTx<T>(fn: () => T): T {
+    return this.tx(fn);
+  }
+  keibaEntries(raceId: string): KeibaRunRow[] {
+    return this.db.prepare("SELECT * FROM keiba_runs WHERE race_id = ? ORDER BY no").all(raceId) as unknown as KeibaRunRow[];
+  }
+  /** 沒出賽衝突（前後 rest 天內沒有場次）、年齡還能跑的馬 */
+  keibaPool(base: string, day: number, rest: number, minBorn: number, maxBorn: number): KeibaHorseRow[] {
+    return this.db.prepare("SELECT * FROM keiba_horses WHERE base = ? AND born BETWEEN ? AND ? AND (last_day = 0 OR ABS(last_day - ?) >= ?)").all(base, minBorn, maxBorn, day, rest) as unknown as KeibaHorseRow[];
+  }
+  keibaNextHorseId(): number {
+    return Number((this.db.prepare("SELECT COALESCE(MAX(id), 0) + 1 AS n FROM keiba_horses").get() as { n: number }).n);
+  }
+  keibaHasName(name: string): boolean {
+    return !!this.db.prepare("SELECT 1 FROM keiba_horses WHERE name = ?").get(name);
+  }
+  addKeibaHorse(h: { id: number; name: string; born: number; sex: string; coat: number; base: string; sire: string; dam: string; damsire: string; trainer: string; style: string; ability: number; weight: number }): void {
+    this.db.prepare("INSERT INTO keiba_horses (id, name, born, sex, coat, base, sire, dam, damsire, trainer, style, ability, weight) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(h.id, h.name, h.born, h.sex, h.coat, h.base, h.sire, h.dam, h.damsire, h.trainer, h.style, h.ability, h.weight);
+  }
+  addKeibaRun(r: Omit<KeibaRunRow, "finish" | "time">, weight: number): void {
+    this.db.prepare("INSERT INTO keiba_runs (race_id, no, horse_id, day, minute, venue, race_no, name, grade, distance, surface, going, runners, entry) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(r.race_id, r.no, r.horse_id, r.day, r.minute, r.venue, r.race_no, r.name, r.grade, r.distance, r.surface, r.going, r.runners, r.entry);
+    this.db.prepare("UPDATE keiba_horses SET last_day = MAX(last_day, ?), last_weight = ? WHERE id = ?").run(r.day, weight, r.horse_id);
+  }
+  /** 還沒寫結果的場次（到 day 為止），依時間順序 */
+  keibaPending(day: number): KeibaRunRow[] {
+    return this.db.prepare("SELECT * FROM keiba_runs WHERE finish IS NULL AND day <= ? ORDER BY day, minute, race_id, no").all(day) as unknown as KeibaRunRow[];
+  }
+  finishKeibaRun(raceId: string, no: number, horseId: number, finish: number, time: number): void {
+    this.db.prepare("UPDATE keiba_runs SET finish = ?, time = ? WHERE race_id = ? AND no = ?").run(finish, time, raceId, no);
+    this.db.prepare("UPDATE keiba_horses SET runs = runs + 1, wins = wins + ?, seconds = seconds + ?, thirds = thirds + ? WHERE id = ?").run(Number(finish === 1), Number(finish === 2), Number(finish === 3), horseId);
+  }
+  /** 這匹馬在某場之前跑完的紀錄，新的在前 */
+  keibaRunsOf(horseId: number, beforeDay: number, beforeMinute: number, limit: number): KeibaRunRow[] {
+    return this.db.prepare("SELECT * FROM keiba_runs WHERE horse_id = ? AND finish IS NOT NULL AND (day < ? OR (day = ? AND minute < ?)) ORDER BY day DESC, minute DESC LIMIT ?").all(horseId, beforeDay, beforeDay, beforeMinute, limit) as unknown as KeibaRunRow[];
+  }
+  keibaHorse(id: number): KeibaHorseRow | null {
+    return (this.db.prepare("SELECT * FROM keiba_horses WHERE id = ?").get(id) as unknown as KeibaHorseRow | undefined) ?? null;
+  }
+  keibaSearch(q: string, limit: number): KeibaHorseRow[] {
+    return this.db.prepare("SELECT * FROM keiba_horses WHERE instr(name, ?) > 0 OR instr(trainer, ?) > 0 OR instr(sire, ?) > 0 ORDER BY wins DESC, runs DESC, id LIMIT ?").all(q, q, q, limit) as unknown as KeibaHorseRow[];
   }
 
   // ── 國庫與特許競拍

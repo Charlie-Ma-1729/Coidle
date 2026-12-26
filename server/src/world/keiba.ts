@@ -16,7 +16,6 @@ import {
   publicRunner,
   raceById,
   racesOn,
-  runners,
   timeline,
   winProbs,
   type BetType,
@@ -37,7 +36,8 @@ import {
   isHostDay,
   prefVenueCap,
 } from "@coidle/shared";
-import type { KeibaBetRow, Repo } from "../db/repo";
+import type { KeibaBetRow, KeibaRunRow, Repo } from "../db/repo";
+import { KeibaHorses } from "./keibaHorses";
 
 export class KeibaError extends Error {}
 
@@ -60,10 +60,43 @@ export interface KeibaHost {
 const MS_PER_GAME_MINUTE = (60_000 * 10) / 60;
 
 export class KeibaService {
+  private readonly horses: KeibaHorses;
   constructor(
     private readonly repo: Repo,
     private readonly host: KeibaHost,
-  ) {}
+  ) {
+    this.horses = new KeibaHorses(repo, (race, list) => this.settleRun(race, list));
+  }
+
+  private today(): number {
+    return dayOfTick(this.host.serverTick());
+  }
+
+  /** 戰績要等比賽確定才寫，不能提早洩漏 */
+  private settleRun(race: KeibaRunRow, list: RatedRunner[]): { order: number[]; finish: number[] } | null {
+    const startTick = race.day * TICKS_PER_DAY - GAME_UTC_OFFSET_HOURS * TICKS_PER_HOUR;
+    const postMs = this.host.realMsAtTick(startTick) + race.minute * MS_PER_GAME_MINUTE;
+    if (this.host.now() < postMs) return null;
+    const tl = timeline(list, race.distance, race.surface as RaceMeta["surface"], race.going, this.resultSeed(race.race_id));
+    return this.host.now() < postMs + (tl.duration + CONFIRM_SECONDS) * 1000 ? null : tl;
+  }
+
+  /** 開始用名冊（補過去的比賽、編未來幾天的出馬表） */
+  private ready(): void {
+    this.horses.advance(this.today(), this.host.playerVenues());
+  }
+
+  searchHorses(q: string) {
+    this.ready();
+    return this.horses.search(q, this.today());
+  }
+
+  horse(id: number) {
+    this.ready();
+    const h = this.horses.profile(id, this.today());
+    if (!h) throw new KeibaError("沒有這匹馬");
+    return h;
+  }
 
   private salt(): string {
     let s = this.repo.getMeta("keiba_salt");
@@ -89,7 +122,7 @@ export class KeibaService {
   }
 
   private replayOf(race: RaceSummary): { rated: RatedRunner[]; seed: number } {
-    return { rated: runners(race.id, race.runners), seed: this.resultSeed(race.id) };
+    return { rated: this.horses.field(race), seed: this.resultSeed(race.id) };
   }
 
   private result(race: RaceSummary) {
@@ -98,7 +131,7 @@ export class KeibaService {
   }
 
   private odds(race: RaceSummary, type: BetType, combo: number[], extra = 0): number {
-    const list = runners(race.id, race.runners);
+    const list = this.horses.field(race);
     const probs = winProbs(list);
     const bets = this.repo.keibaBetsOfRace(race.id).filter((b) => b.type === type);
     const key = betKey(type, combo);
@@ -148,6 +181,7 @@ export class KeibaService {
   }
 
   board(userId: number): KeibaBoard {
+    this.ready();
     this.tick();
     const today = dayOfTick(this.host.serverTick());
     const now = this.host.now();
@@ -160,9 +194,10 @@ export class KeibaService {
   }
 
   view(userId: number, raceId: string): RaceView {
+    this.ready();
     this.tick();
     const race = this.race(raceId);
-    const list = runners(race.id, race.runners);
+    const list = this.horses.field(race);
     const now = this.host.now();
     const closed = now >= race.postMs - CUTOFF_SECONDS * 1000;
     let result: RaceView["result"] = null;
@@ -269,7 +304,7 @@ export class KeibaService {
     const last = legs[legs.length - 1]!;
     if (now < last.postMs || now < last.postMs + (this.result(last).tl.duration + CONFIRM_SECONDS) * 1000) return;
     const winners = legs.map((r) => this.result(r).tl.order[0]!);
-    const probs = legs.map((r) => winProbs(runners(r.id, r.runners)));
+    const probs = legs.map((r) => winProbs(this.horses.field(r)));
     const bets = this.repo.keibaBetsOfRace(id).filter((b) => b.status === "open");
     const pool = bets.reduce((a, b) => a + b.stake, 0);
     if (pool > 0) this.host.treasury(Math.round(pool * 0.1), day);
@@ -291,6 +326,7 @@ export class KeibaService {
   tick(): void {
     const now = this.host.now();
     const day = dayOfTick(this.host.serverTick());
+    if (this.horses.started) this.horses.advance(day, this.host.playerVenues());
     if (this.marked !== day) {
       this.marked = day;
       const open = this.host.playerVenues().filter((v) => isHostDay(v.hostDays ?? 0, day));

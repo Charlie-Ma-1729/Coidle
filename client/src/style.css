@@ -535,13 +535,21 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .kb-list { display: grid; gap: 4px; margin-top: 8px; }
 .kb-row { display: flex; gap: 10px; align-items: center; text-align: left; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; font: inherit; font-size: .86rem; cursor: pointer; }
 .kb-list .kb-row { width: 100%; }
-.kb-row.on { border-color: #e0a526; }
+.kb-row.on { border-color: #e0a526; box-shadow: inset 4px 0 0 #e0a526; background: rgba(224, 165, 38, .18); }
 .kb-row span { display: grid; flex: 1; min-width: 0; }
 .kb-row small, .kb-racebar small, .kb-slip-item small { display: block; opacity: .7; font-size: .78rem; }
 .kb-row em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
 .kb-horse strong { width: 1.2em; }
-.kb-racebar { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
-.kb-racebar p { margin: 0; }
+.kb-racebar { display: grid; gap: 8px; }
+.kb-racebar .kb-controls { margin: 0; }
+.kb-races { display: flex; gap: 4px; }
+.kb-races button { flex: 1; display: grid; padding: 6px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; opacity: .65; }
+.kb-races button.on { opacity: 1; background: #e0a526; border-color: #e0a526; color: #111; }
+.kb-now { display: grid; gap: 2px; padding: 10px 14px; border: 2px solid #e0a526; border-radius: 10px; background: rgba(224, 165, 38, .12); }
+.kb-now strong { font-size: 1.35rem; color: #f2c400; }
+.kb-search { width: 100%; box-sizing: border-box; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; font: inherit; }
+.kb-finish { min-width: 2.6em; }
+.kb-finish.f1 { color: #f2c400; }
 .kb-detail { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin: 4px 0 8px; padding: 10px; border: 1px solid #e0a526; border-radius: 8px; }
 .kb-detail dt { font-size: .75rem; opacity: .65; }
 .kb-detail dd { margin: 0; }

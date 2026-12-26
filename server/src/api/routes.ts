@@ -458,6 +458,12 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   const raceId = (params: unknown) => str((params as { race: string }).race, "場次", 1, 40);
   app.get("/api/keiba/prefs", async (req) => (requireUser(req, repo, now()), service.keiba.prefs()));
   app.get("/api/keiba", async (req) => service.keiba.board(requireUser(req, repo, now()).id));
+  app.get("/api/keiba/horses", async (req) => {
+    requireUser(req, repo, now());
+    const q = (req.query as { q?: unknown }).q;
+    return service.keiba.searchHorses(typeof q === "string" ? q.slice(0, 20) : "");
+  });
+  app.get("/api/keiba/horse/:id", async (req) => (requireUser(req, repo, now()), keibaRun(() => service.keiba.horse(Number((req.params as { id: string }).id)))));
   app.get("/api/keiba/race/:race", async (req) => keibaRun(() => service.keiba.view(requireUser(req, repo, now()).id, raceId(req.params))));
   app.post("/api/keiba/race/:race/quote", async (req) => {
     requireUser(req, repo, now());
