@@ -371,7 +371,8 @@ export class KeibaStage {
     const s = (n: number) => Math.max(1, Math.round(n * k));
     const down = Math.floor(this.t * 0.45 + seed * 0.7) % 3 !== 0;
     g.rect(x - s(8), y, s(18), 2).fill(0x000000, 0.2);
-    for (const dx of [-6, -3, 4, 6]) g.rect(x + s(dx), y - s(6), s(2), s(6)).fill(c);
+    for (const dx of [-7, -4, 3, 6]) g.rect(x + Math.round(dx * k), y - s(6), s(2), s(6)).rect(x + Math.round(dx * k), y - 1, s(2), 1).fill(c);
+    g.rect(x - s(7), y - s(6), s(15), 1).fill(tone(mix(coat, 0x000000, 0.45)));
     g.rect(x - s(8), y - s(11), s(16), s(6)).fill(c);
     if (down) g.rect(x + s(7), y - s(10), s(3), s(6)).rect(x + s(8), y - s(5), s(6), s(4)).fill(c);
     else g.rect(x + s(6), y - s(15), s(4), s(6)).rect(x + s(9), y - s(16), s(5), s(3)).rect(x + s(8), y - s(18), 1, s(2)).fill(c);
