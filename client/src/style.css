@@ -729,3 +729,14 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .avg-net th:first-child { text-align: left; white-space: normal; font-weight: 600; }
 .avg-net th small { display: block; font-weight: 400; }
 .avg-net td:last-child { font-weight: 700; }
+.area-map { width: 100%; max-height: min(52vh, 420px); background: #14304a; border-radius: 10px; }
+.area-land { fill: #3d6b4c; stroke: #8fc79a; stroke-width: 1; }
+.area-pin { cursor: pointer; }
+.area-pin circle { fill: #4ad0e0; stroke: #0b1020; stroke-width: 1.5; }
+.area-pin.tier-l circle { fill: #ffc24a; }
+.area-pin.tier-s circle { fill: #c3d0e4; }
+.area-pin.tier-xs circle { fill: #8a93a8; }
+.area-pin.unbuilt circle { fill: none; stroke: #ffd36b; stroke-dasharray: 2 2; }
+.area-pin.on circle { stroke: #fff; stroke-width: 3; }
+.area-pin text { fill: #f2f5ff; font-size: 11px; paint-order: stroke; stroke: #0b1020; stroke-width: 3px; }
+.rail-open { align-self: flex-start; margin: 4px 8px; padding: 6px 12px; border: 1px dashed #ffd36b; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }

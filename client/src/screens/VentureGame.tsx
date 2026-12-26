@@ -9,6 +9,8 @@ import { nextOf } from "./ventureGuide";
 import { VentureHelp } from "./VentureHelp";
 import { VentureIssueCard } from "./VentureIssueCard";
 import { OwnStores } from "../components/OwnStores";
+import { StationBuildPanel } from "../components/StationBuildPanel";
+import { Sheet } from "../components/ui";
 import { KeibaGame } from "./deep/keiba/KeibaGame";
 import { CutawayView } from "./cutaway/CutawayView";
 import { CUTAWAYS } from "./cutaway/rooms";
@@ -52,6 +54,7 @@ function SharedGame(props: GameProps) {
   const cutaway = fresh && !!CUTAWAYS[spec.kind];
   const tabs: [string, string][] = fresh && (TENDER_KINDS as string[]).includes(spec.kind) ? [...VENTURE_TABS[spec.kind]!, ["tender", "📑 標案"]] : VENTURE_TABS[spec.kind]!;
   const [pop, setPop] = useState<Pop>(null);
+  const [opening, setOpening] = useState(false);
   const issues = fresh ? (v.issues ?? []).map((q) => issueById(spec.kind, q.id)).filter((q) => !!q) : [];
   const { dock, books } = fresh ? dockOf(spec.kind, tabs) : { dock: tabs, books: [] };
   // 新版場景一直在原地，其他內容疊在上面；舊版（賽馬還沒蓋場地）照舊換頁
@@ -108,6 +111,16 @@ function SharedGame(props: GameProps) {
         </div>
       </header>
       <OwnStores venture={vkey} />
+      {spec.kind === "rail" && (
+        <button type="button" class="own-stores-open rail-open" onClick={() => setOpening(true)}>
+          🛤 開拓新路線
+        </button>
+      )}
+      {opening && (
+        <Sheet title="開拓新路線" onClose={() => setOpening(false)}>
+          <StationBuildPanel />
+        </Sheet>
+      )}
 
       <div class={`vg-body${cutaway || ["map", "geo"].includes(cur) && spec.kind !== "keiba" ? " vg-scene" : ""}`} key={cur}>
         {cutaway && <CutawayView s={s} kind={spec.kind} v={v} onOpen={(t, name) => setPop({ tab: t, name })} issues={issues} onIssue={(id) => setPop({ issue: id })} />}

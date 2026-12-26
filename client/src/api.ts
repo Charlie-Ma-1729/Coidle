@@ -71,6 +71,9 @@ export interface SiteStation {
   capacity: number;
   used: number;
   traffic: number;
+  /** 要自建軌道的站 */
+  build?: "rail" | "lrt";
+  built?: { mode: "rail" | "lrt"; ready: boolean; daysLeft: number; developed: boolean; builder: number } | null;
 }
 export interface SiteInfo {
   station: string;
@@ -234,6 +237,7 @@ export const api = {
   createMall: (name: string, station?: string) => request<{ id: number; inviteCode: string }>("POST", "/api/malls", { name, station }),
   siteInfo: (id: number) => request<{ site: SiteInfo | null }>("GET", `/api/malls/${id}/site`),
   sites: () => request<SiteList>("GET", "/api/sites"),
+  stationBuild: (id: number, input: { station: string; action: "build" | "develop"; mode: "rail" | "lrt" }) => request<SiteList>("POST", `/api/malls/${id}/stations`, input),
   chooseSite: (id: number, station: string) => request<SiteList>("POST", `/api/malls/${id}/site`, { station }),
   joinMall: (code: string, role?: RoleId) => request<{ id: number }>("POST", "/api/malls/join", { code, role }),
   world: () => request<WorldView>("GET", "/api/world"),

@@ -8,10 +8,11 @@ import { ask } from "./ConfirmHost";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
 import type { GeoPin } from "../ui/geomap/types";
 import { Btn, Chip, Empty } from "./ui";
+import { AreaMap, areaOfStation, type AreaKey } from "./AreaMap";
 
-const TIER_TONE = { xl: "pink", l: "amber", m: "cyan", s: "dim" } as const;
-const TIER_COLOR = { xl: 0xff6fa5, l: 0xffc24a, m: 0x4ad0e0, s: 0x8fa3c0 } as const;
-const TIER_SIZE = { xl: 1.5, l: 1.2, m: 1, s: 0.8 } as const;
+const TIER_TONE = { xl: "pink", l: "amber", m: "cyan", s: "dim", xs: "dim" } as const;
+const TIER_COLOR = { xl: 0xff6fa5, l: 0xffc24a, m: 0x4ad0e0, s: 0x8fa3c0, xs: 0x6b7388 } as const;
+const TIER_SIZE = { xl: 1.5, l: 1.2, m: 1, s: 0.8, xs: 0.6 } as const;
 
 /** 圖釘放在車站的真實座標（`STATION_COORD`）；沒登錄的站才退回縣廳附近 */
 function pinsOf(rows: SiteStation[], focus: string | undefined): GeoPin[] {
@@ -86,7 +87,8 @@ export function SitePicker(props: { onPick: (st: SiteStation) => void; pickLabel
   const choose = async (st: SiteStation) => {
     if (props.confirmFirst) {
       const p = siteProfile(st.id, day, st.used);
-      const msg = [`把商場開在 ${st.name} 站？`, p?.headline ?? "", ...SITE_PICK_NOTES].join("\n");
+      const warn = st.tier === "xs" ? "⚠ 超小站：幾乎沒有客人，開店很可能每天虧損。" : "";
+      const msg = [`把商場開在 ${st.name} 站？`, warn, p?.headline ?? "", ...SITE_PICK_NOTES].filter(Boolean).join("\n");
       if (!(await ask(msg, { ok: "就選這站" }))) return;
     }
     props.onPick(st);
@@ -98,6 +100,7 @@ export function SitePicker(props: { onPick: (st: SiteStation) => void; pickLabel
   const [type, setType] = useState("");
   const [view, setView] = useState<"map" | "list">("map");
   const [focus, setFocus] = useState<string | undefined>(undefined);
+  const [area, setArea] = useState<AreaKey | "japan">("japan");
   useEffect(() => {
     api.sites().then(
       (r) => setList(r.stations),
@@ -108,7 +111,9 @@ export function SitePicker(props: { onPick: (st: SiteStation) => void; pickLabel
   const types = useMemo(() => [...new Set((list ?? []).map((s) => s.typeName))], [list]);
   if (!list) return <Empty>讀取站表…</Empty>;
   const rows = list.filter((s) => (!q || s.name.includes(q) || s.prefName.includes(q)) && (!zone || s.zoneName === zone) && (!tier || s.tier === tier) && (!type || s.typeName === type));
-  const pins = pinsOf(rows, focus);
+  const pins = pinsOf(rows.filter((s) => !areaOfStation(s)), focus);
+  const unbuilt = (s: SiteStation) => !!s.build && !s.built?.ready;
+  const blocked = (s: SiteStation) => s.used >= s.capacity || unbuilt(s);
   const cur = rows.find((s) => s.id === focus);
   const focusAt = stationLonLat(focus);
   return (
@@ -127,6 +132,7 @@ export function SitePicker(props: { onPick: (st: SiteStation) => void; pickLabel
           <option value="l">大站</option>
           <option value="m">中站</option>
           <option value="s">小站</option>
+          <option value="xs">超小站</option>
         </select>
         <select value={type} onChange={(e) => setType((e.target as HTMLSelectElement).value)}>
           <option value="">全部站型</option>
@@ -148,7 +154,15 @@ export function SitePicker(props: { onPick: (st: SiteStation) => void; pickLabel
       </div>
       {view === "map" && (
         <div class="stack">
-          <div style="height:min(46vh,380px);min-height:260px;position:relative" data-testid="site-map">
+          <div class="row" style={{ gap: "4px", flexWrap: "wrap" }}>
+            {([["japan", "日本"], ["okinawa", "沖繩"], ["karafuto", "樺太"], ["taiwan", "台灣"], ["nanyo", "南洋"]] as const).map(([id, label]) => (
+              <Btn key={id} small kind={area === id ? "primary" : undefined} onClick={() => (setArea(id), setFocus(undefined))}>
+                {label}
+              </Btn>
+            ))}
+          </div>
+          {area !== "japan" && <AreaMap area={area} rows={rows.filter((s) => areaOfStation(s) === area)} focus={focus} onPick={setFocus} />}
+          {area === "japan" && <div style="height:min(46vh,380px);min-height:260px;position:relative" data-testid="site-map">
             <GeoMapView
               groupBy="prefecture"
               pins={pins}
@@ -158,7 +172,7 @@ export function SitePicker(props: { onPick: (st: SiteStation) => void; pickLabel
               onPick={(hit) => hit.kind === "pin" && setFocus(hit.id)}
               ariaLabel="選站地圖：圖釘是車站，顏色是規模，外圈是名額使用率"
             />
-          </div>
+          </div>}
           {cur ? (
             <div class="stack" data-testid="site-focus">
             <div class="row between" style={{ gap: "8px" }}>
@@ -170,8 +184,8 @@ export function SitePicker(props: { onPick: (st: SiteStation) => void; pickLabel
                   {cur.coastal ? "・臨海" : ""}・名額 {cur.used}/{cur.capacity}
                 </div>
               </div>
-              <Btn small kind="primary" disabled={cur.used >= cur.capacity || props.busy} onClick={() => void choose(cur)}>
-                {cur.used >= cur.capacity ? "已滿" : (props.pickLabel ?? "選這站")}
+              <Btn small kind="primary" disabled={blocked(cur) || props.busy} onClick={() => void choose(cur)}>
+                {unbuilt(cur) ? "尚未通車" : cur.used >= cur.capacity ? "已滿" : (props.pickLabel ?? "選這站")}
               </Btn>
             </div>
             <SiteEffects st={cur} day={day} />
@@ -200,8 +214,8 @@ export function SitePicker(props: { onPick: (st: SiteStation) => void; pickLabel
                   </a>
                 </div>
               </div>
-              <Btn small kind={props.selected === s.id ? "primary" : undefined} disabled={full || props.busy} onClick={() => void choose(s)}>
-                {full ? "已滿" : props.selected === s.id ? "已選" : (props.pickLabel ?? "選這站")}
+              <Btn small kind={props.selected === s.id ? "primary" : undefined} disabled={full || unbuilt(s) || props.busy} onClick={() => void choose(s)}>
+                {unbuilt(s) ? "尚未通車" : full ? "已滿" : props.selected === s.id ? "已選" : (props.pickLabel ?? "選這站")}
               </Btn>
             </div>
             {open === s.id && <SiteEffects st={s} day={day} />}
