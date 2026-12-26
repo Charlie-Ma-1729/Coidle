@@ -13,6 +13,7 @@ import { PharmaScene } from "./PharmaScene";
 import { TechScene } from "./TechScene";
 import { FoodScene } from "./FoodScene";
 import { FinanceScene } from "./FinanceScene";
+import { KeibaScene } from "./KeibaScene";
 
 export interface DeepSceneProps {
   s: PublicMallState;
@@ -34,4 +35,5 @@ export const DEEP_SCENES: Record<string, ComponentType<DeepSceneProps>> = {
   tech: TechScene,
   food: FoodScene,
   finance: FinanceScene,
+  keiba: KeibaScene,
 };

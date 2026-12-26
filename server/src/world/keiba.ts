@@ -26,6 +26,11 @@ import {
   type RaceSummary,
   type RaceView,
   type RatedRunner,
+  type Venue,
+  SYSTEM_VENUES,
+  PREFS,
+  prefQuota,
+  prefVenueCap,
 } from "@coidle/shared";
 import type { KeibaBetRow, Repo } from "../db/repo";
 
@@ -36,6 +41,8 @@ export interface KeibaHost {
   /** 遊戲日 day 的 00:00 對應的伺服器真實時間 */
   realMsAtTick(tick: number): number;
   serverTick(): number;
+  /** 玩家競馬事業的場（已蓋跑道的） */
+  playerVenues(): Venue[];
 }
 
 /** 1 遊戲分鐘＝10 真實秒 */
@@ -64,7 +71,7 @@ export class KeibaService {
   }
 
   private race(id: string): RaceSummary {
-    const r = raceById(id);
+    const r = raceById(id, this.host.playerVenues());
     const today = dayOfTick(this.host.serverTick());
     if (!r || r.day < today - 3 || r.day > today + 7) throw new KeibaError("沒有這場比賽");
     return this.summary(r);
@@ -90,8 +97,9 @@ export class KeibaService {
   }
 
   private betViews(rows: KeibaBetRow[]): KeibaBetView[] {
+    const extra = this.host.playerVenues();
     return rows.map((b) => {
-      const r = raceById(b.race_id);
+      const r = raceById(b.race_id, extra);
       return {
         id: b.id,
         raceId: b.race_id,
@@ -105,12 +113,35 @@ export class KeibaService {
     });
   }
 
+  /** 各府縣目前幾座場、用掉幾天（含系統的地方競馬場） */
+  prefs(): Record<string, { venues: number; cap: number; days: number; quota: number }> {
+    const out = Object.fromEntries(PREFS.map((p) => [p, { venues: 0, cap: prefVenueCap(p), days: 0, quota: prefQuota(p) }]));
+    for (const v of SYSTEM_VENUES) if (v.kind === "local") out[v.pref]!.venues++;
+    for (const v of this.host.playerVenues()) {
+      out[v.pref]!.venues++;
+      out[v.pref]!.days += v.hostDays ?? 0;
+    }
+    return out;
+  }
+
+  /** 申請用地前的全服檢查（座數、日數、場名） */
+  siteError(pref: string, name: string, days: number): string | null {
+    const use = this.prefs()[pref];
+    if (!use) return "請選都道府縣";
+    if (use.venues >= use.cap) return `${pref}的地方競馬場已經滿了`;
+    if (days > use.quota - use.days) return `${pref}今年只剩 ${use.quota - use.days} 天開催額度`;
+    const full = name.endsWith("競馬場") ? name : `${name}競馬場`;
+    if ([...SYSTEM_VENUES, ...this.host.playerVenues()].some((v) => v.name === full)) return "這個場名已經有人用了";
+    return null;
+  }
+
   board(userId: number): KeibaBoard {
     this.tick();
     const today = dayOfTick(this.host.serverTick());
     const now = this.host.now();
+    const extra = this.host.playerVenues();
     const races = [today, today + 1, today + 2, today + 3, today + 4, today + 5, today + 6]
-      .flatMap((d) => racesOn(d))
+      .flatMap((d) => racesOn(d, extra))
       .map((r) => this.summary(r))
       .sort((a, b) => a.postMs - b.postMs);
     return { nowMs: now, wallet: this.repo.walletOf(userId), races, bets: this.betViews(this.repo.keibaBetsOfUser(userId, 60)) };
@@ -190,7 +221,7 @@ export class KeibaService {
   tick(): void {
     const now = this.host.now();
     for (const raceId of this.repo.keibaOpenRaces()) {
-      const meta = raceById(raceId);
+      const meta = raceById(raceId, this.host.playerVenues());
       if (!meta) continue;
       const race = this.summary(meta);
       if (now < race.postMs) continue;

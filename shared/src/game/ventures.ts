@@ -19,7 +19,7 @@ export const GROUP_MIN_REVENUE = 4_500_000_000;
 export const GROUP_FEE = 600_000_000;
 export const GROUP_NAME_MAX = 16;
 
-export type VentureKind = "staffing" | "logistics" | "ads" | "hotel" | "energy" | "rail" | "estate" | "talent" | "pharma" | "tech" | "food" | "finance";
+export type VentureKind = "staffing" | "logistics" | "ads" | "hotel" | "energy" | "rail" | "estate" | "talent" | "pharma" | "tech" | "food" | "finance" | "keiba";
 
 export interface VentureDef {
   kind: VentureKind;
@@ -160,6 +160,7 @@ export interface VenturesState {
   tech?: GState;
   food?: GState;
   finance?: GState;
+  keiba?: GState;
 }
 
 /** 派遣需求的季節：四月新年度與年末最忙，盛夏較淡；假日少 */

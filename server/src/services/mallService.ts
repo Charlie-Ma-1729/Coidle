@@ -246,7 +246,7 @@ import { LendingService } from "../world/lending";
 import { drainRivalNotes } from "../sim/tender";
 import { GovService } from "../world/gov";
 import { KeibaService } from "../world/keiba";
-import { serverRealMsAt } from "@coidle/shared";
+import { keibaSiteOf, serverRealMsAt, type Venue } from "@coidle/shared";
 import { govQuarterOf } from "@coidle/shared";
 import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
@@ -916,7 +916,7 @@ export class MallService {
       controllingGroup: (id) => this.holding.controllingGroupOfMall(id),
       mallIds: () => repo.allMalls().filter((m) => !m.sandbox).map((m) => m.id),
     });
-    this.keiba = new KeibaService(repo, { now: () => this.now(), serverTick: () => this.serverTick(), realMsAtTick: (tick) => serverRealMsAt(tick, repo.serverClock()) });
+    this.keiba = new KeibaService(repo, { now: () => this.now(), serverTick: () => this.serverTick(), realMsAtTick: (tick) => serverRealMsAt(tick, repo.serverClock()), playerVenues: () => this.keibaVenues() });
     this.book = new BookService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
       sellBanned: (id, uid) => this.tobSellBanned(id, uid),
@@ -1014,6 +1014,20 @@ export class MallService {
   /** 目前的伺服器基準 tick */
   serverTick(): number {
     return this.repo.serverTick(this.now());
+  }
+
+  /** 玩家的競馬場（已選用地、蓋好跑道；測試商場不算）。快取 5 秒，避免每次查賽程都讀全部商場 */
+  private keibaCache: { at: number; venues: Venue[] } | null = null;
+  keibaVenues(): Venue[] {
+    if (this.keibaCache && Math.abs(this.now() - this.keibaCache.at) < 5000) return this.keibaCache.venues;
+    const venues = this.repo.allMalls().flatMap((m) => {
+      if (m.sandbox) return [];
+      const v = this.sync(m.id).ventures?.keiba;
+      const site = v && keibaSiteOf(v);
+      return site && (v.assets.course ?? 0) > 0 ? [{ id: `p${m.id}`, name: site.name, pref: site.pref, kind: "local" as const, lap: 1400, straight: 310, turn: site.turn, hostDays: site.days }] : [];
+    });
+    this.keibaCache = { at: this.now(), venues };
+    return venues;
   }
 
   /** 國家更新：特許競拍（docs/government-tenders.md） */
@@ -3613,7 +3627,12 @@ export class MallService {
     // 本部買賣某座商場的地：那座商場要追得上伺服器時間（地租從現在起算）
     const land = current.hq && cmd.type === "ventureAct" && (cmd.action === "buyMallLand" || cmd.action === "sellMallLand") ? Number(cmd.args?.mallId) : null;
     if (land !== null && current.hq!.wholly?.some((w) => w.id === land)) this.assertCanInteract(land);
+    if (cmd.type === "ventureAct" && String(cmd.kind).split("#")[0] === "keiba" && cmd.action === "site") {
+      const bad = this.keiba.siteError(String(cmd.args?.pref ?? ""), String(cmd.args?.name ?? "").trim(), Number(cmd.args?.days));
+      if (bad) return { ok: false, error: bad };
+    }
     const result = applyCommand(current, cmd, { id: String(user.id), name: user.displayName });
+    if (result.ok && cmd.type === "ventureAct") this.keibaCache = null;
     if (!result.ok) return result;
     const after = result.state;
     const rivalNotes = cmd.type === "tenderBid" || cmd.type === "tenderWithdraw" ? drainRivalNotes(after) : [];

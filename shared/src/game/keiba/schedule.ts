@@ -1,5 +1,6 @@
 // 主辦方賽程（docs/horse-racing.md 第三節）。時間用伺服器時間；一場一場的發走時刻用「遊戲日內第幾分鐘」表示。
 import { calendarDay } from "../calendar";
+import { isHostDay } from "./venue";
 import { rnd01, strHash, type Surface } from "./race";
 
 export interface Venue {
@@ -12,8 +13,8 @@ export interface Venue {
   straight: number;
   turn: "right" | "left";
   night?: boolean;
-  /** 玩家競馬事業經營的場 */
-  owner?: string;
+  /** 玩家競馬事業經營的場：年間開催天數 */
+  hostDays?: number;
 }
 
 export const SYSTEM_VENUES: Venue[] = [
@@ -60,11 +61,9 @@ export function venuesOn(day: number, extra: Venue[] = []): Venue[] {
     const week = Math.floor(day / 7);
     return [central[week % central.length]!, central[(week + 2) % central.length]!];
   }
-  const local = [...SYSTEM_VENUES.filter((v) => v.kind === "local"), ...extra];
-  const a = local[day % local.length]!;
-  const b = local[(day + 3) % local.length]!;
-  const own = extra.filter((v, i) => (day + i) % 3 === 0 && v !== a && v !== b);
-  return [a, b, ...own];
+  const local = SYSTEM_VENUES.filter((v) => v.kind === "local");
+  // 玩家的場照自己的開催日加開
+  return [local[day % local.length]!, local[(day + 3) % local.length]!, ...extra.filter((v) => isHostDay(v.hostDays ?? 0, day))];
 }
 
 export function racesOn(day: number, extra: Venue[] = []): RaceMeta[] {
