@@ -13,25 +13,25 @@ export function CovertTab() {
   const q = who.trim().toLowerCase();
   const shown = (rows ?? []).filter((r) => (!kind || r.kind === kind) && (!q || [r.attacker, r.target, r.user].some((n) => n.toLowerCase().includes(q))));
   const name = (n: string) => (
-    <button type="button" title="只看和它有關的" onClick={() => setWho(n)}>
+    <button type="button" class="ad-btn sm ghost" title="只看和它有關的" onClick={() => setWho(n)}>
       {n}
     </button>
   );
   return (
     <Card title="暗潮紀錄">
       <div class="row">
-        <button type="button" aria-pressed={!kind} onClick={() => setKind("")}>
+        <button type="button" class={`ad-btn sm${!kind ? " pri" : ""}`} aria-pressed={!kind} onClick={() => setKind("")}>
           全部
         </button>
         {kinds.map(([id, label]) => (
-          <button key={id} type="button" aria-pressed={kind === id} onClick={() => setKind(id)}>
+          <button key={id} type="button" class={`ad-btn sm${kind === id ? " pri" : ""}`} aria-pressed={kind === id} onClick={() => setKind(id)}>
             {label}
           </button>
         ))}
       </div>
       <div class="row">
         <input type="search" placeholder="找商場或帳號" aria-label="找商場或帳號" value={who} onInput={(e) => setWho((e.target as HTMLInputElement).value)} />
-        <button type="button" onClick={load}>
+        <button type="button" class="ad-btn sm" onClick={load}>
           重新整理
         </button>
       </div>

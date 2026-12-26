@@ -48,7 +48,7 @@ export function CutawayView({ s, kind, v, onOpen }: { s: PublicMallState; kind: 
     <div class="tg-stage">
       <div class="tg-canvas" ref={host} />
       {plan.rooms.map((r) => (
-        <button key={r.def.name} type="button" class="tg-room" style={`left:${view.x + r.x * view.scale}px;top:${view.y + r.y * view.scale}px;width:${r.w * view.scale}px;height:${r.h * view.scale}px`} onClick={() => onOpen(r.def.tab)}>
+        <button key={r.def.name} type="button" class="tg-room" style={`left:${view.x + r.x * view.scale}px;top:${view.y + r.y * view.scale}px;width:${r.w * view.scale}px;height:${r.h * view.scale}px`} onClick={() => onOpen(r.n > 0 ? r.def.tab : (r.def.buildTab ?? r.def.tab))}>
           <span>
             {r.def.name}
             {r.def.count ? (r.n > 0 ? ` ×${r.n}` : "　＋建置") : ""}

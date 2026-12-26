@@ -1,13 +1,15 @@
 // 房間剖面主畫面的純邏輯（食品、藥妝、科技）：有哪些房間、點了去哪一頁、各有幾座。不碰 Pixi／DOM。
-import { clinicsOf, depotsOf, fcOf, hubsOf, labsOf, lockersOf, outletsOf, plantsOf, shelvesOf, storesOf, towersOf, type GState } from "@coidle/shared";
+import { assetOf, clinicsOf, depotsOf, fcOf, hubsOf, labsOf, lockersOf, outletsOf, plantsOf, shelvesOf, storesOf, towersOf, type GState } from "@coidle/shared";
 
-export type Theme = "classroom" | "dispatch" | "kitchen" | "lab" | "shelf" | "diner" | "office" | "boss" | "drugstore" | "clinic" | "depot" | "market" | "fulfil" | "locker" | "pay" | "server";
+export type Theme = "teller" | "vault" | "cards" | "insurance" | "loan" | "broker" | "classroom" | "dispatch" | "kitchen" | "lab" | "shelf" | "diner" | "office" | "boss" | "drugstore" | "clinic" | "depot" | "market" | "fulfil" | "locker" | "pay" | "server";
 
 export interface RoomDef {
   theme: Theme;
   name: string;
   /** 點房間打開哪一頁 */
   tab: string;
+  /** 還沒蓋（0 座）時改開這一頁（建置在別頁的事業） */
+  buildTab?: string;
   /** 設施座數；省略＝不是設施（辦公室），永遠開著 */
   count?: (v: GState) => number;
 }
@@ -15,6 +17,17 @@ export interface RoomDef {
 const deep = <T,>(v: GState, kind: string): T | undefined => (v.deep as Record<string, unknown> | undefined)?.[kind] as T | undefined;
 
 export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
+  finance: {
+    sign: 0xe0c060,
+    rooms: [
+      { theme: "teller", name: "分行櫃台", tab: "ops", buildTab: "sum", count: (v) => assetOf(v, "branch") },
+      { theme: "vault", name: "金庫準備金", tab: "ops" },
+      { theme: "cards", name: "發卡中心", tab: "card", buildTab: "sum", count: (v) => assetOf(v, "center") },
+      { theme: "insurance", name: "保險公司", tab: "ins" },
+      { theme: "loan", name: "放款部", tab: "lend" },
+      { theme: "broker", name: "證券營業所", tab: "lend", buildTab: "sum", count: (v) => assetOf(v, "broker") },
+    ],
+  },
   staffing: {
     sign: 0xf0c040,
     rooms: [

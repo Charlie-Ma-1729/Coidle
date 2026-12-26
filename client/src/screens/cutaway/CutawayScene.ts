@@ -19,8 +19,8 @@ export interface SceneInput {
   sign: number;
 }
 
-const WALL: Record<Theme, number> = { classroom: 0x54684a, dispatch: 0x5a4f40, kitchen: 0x6a6f7a, lab: 0x2f4a5a, shelf: 0x54604a, diner: 0x6a4436, office: 0x3f4466, boss: 0x3d3a46, drugstore: 0x4a6a5a, clinic: 0x7a8a9a, depot: 0x55504a, market: 0x26304f, fulfil: 0x4a4f62, locker: 0x445066, pay: 0x5a4a62, server: 0x1f2a40 };
-const FLOOR: Record<Theme, number> = { classroom: 0xa9854f, dispatch: 0x7a7266, kitchen: 0x9aa0aa, lab: 0x8a96a0, shelf: 0xb09a6a, diner: 0x8a5a38, office: 0x5a5a72, boss: 0x5b4636, drugstore: 0xc0c4b8, clinic: 0xbcc4cc, depot: 0x6a6258, market: 0x3a4054, fulfil: 0x6a6a70, locker: 0x70747e, pay: 0x8a7a6a, server: 0x2a3248 };
+const WALL: Record<Theme, number> = { teller: 0x6a5f4a, vault: 0x3a3f4a, cards: 0x4a4670, insurance: 0x3f6070, loan: 0x5a4438, broker: 0x1f2c3c, classroom: 0x54684a, dispatch: 0x5a4f40, kitchen: 0x6a6f7a, lab: 0x2f4a5a, shelf: 0x54604a, diner: 0x6a4436, office: 0x3f4466, boss: 0x3d3a46, drugstore: 0x4a6a5a, clinic: 0x7a8a9a, depot: 0x55504a, market: 0x26304f, fulfil: 0x4a4f62, locker: 0x445066, pay: 0x5a4a62, server: 0x1f2a40 };
+const FLOOR: Record<Theme, number> = { teller: 0xc8b890, vault: 0x6a707c, cards: 0x80809a, insurance: 0x8a9aa0, loan: 0x8a5a38, broker: 0x404a5a, classroom: 0xa9854f, dispatch: 0x7a7266, kitchen: 0x9aa0aa, lab: 0x8a96a0, shelf: 0xb09a6a, diner: 0x8a5a38, office: 0x5a5a72, boss: 0x5b4636, drugstore: 0xc0c4b8, clinic: 0xbcc4cc, depot: 0x6a6258, market: 0x3a4054, fulfil: 0x6a6a70, locker: 0x70747e, pay: 0x8a7a6a, server: 0x2a3248 };
 const GOODS = [0xd9534f, 0x4f8fe3, 0x52b788, 0xf0c040, 0xe05fa2, 0x8a5ff0];
 
 const box = (x: Ctx, px: number, py: number, w: number, h: number, col: number) => {
@@ -35,6 +35,74 @@ const shelves = (x: Ctx, px: number, floorY: number, cols: number, rows: number,
 
 /** 每種房間的擺設；座標以地板（fy）與房間左緣（rx）為準 */
 const PROPS: Record<Theme, (x: Ctx, rx: number, fy: number, n: number) => void> = {
+  teller: (x, rx, fy, n) => {
+    box(x, rx + 40, fy - 70, 48, 11, 0x2a2347);
+    for (let i = 0; i < 5; i++) r(x, 0xe0c060, rx + 45 + i * 8, fy - 67, 5, 5);
+    box(x, rx + 8, fy - 22, 112, 22, 0x9a7a4a);
+    r(x, 0xf2efe6, rx + 6, fy - 24, 116, 3);
+    for (let i = 0; i < Math.min(4, n + 1); i++) {
+      r(x, 0xbfe6f2, rx + 14 + i * 28, fy - 46, 20, 22, 0.35);
+      r(x, 0xd8dce4, rx + 14 + i * 28, fy - 46, 20, 1);
+    }
+  },
+  vault: (x, rx, fy) => {
+    box(x, rx + 62, fy - 64, 58, 64, 0x8a909c);
+    for (let a = 0; a < 16; a++) {
+      const px = Math.round(rx + 91 + Math.cos((a / 16) * Math.PI * 2) * 20);
+      const py = Math.round(fy - 32 + Math.sin((a / 16) * Math.PI * 2) * 20);
+      box(x, px - 2, py - 2, 5, 5, 0x4a505c);
+    }
+    r(x, 0x4a505c, rx + 82, fy - 33, 19, 3);
+    r(x, 0x4a505c, rx + 90, fy - 41, 3, 19);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4 - j; i++) box(x, rx + 8 + i * 12 + j * 6, fy - 8 - j * 7, 11, 6, 0xf0c040);
+  },
+  cards: (x, rx, fy, n) => {
+    box(x, rx + 8, fy - 16, 80, 16, 0x6a6f7a);
+    r(x, 0x20202c, rx + 12, fy - 12, 72, 3);
+    for (let k = 0; k < Math.max(1, Math.min(3, n)); k++) {
+      box(x, rx + 14 + k * 26, fy - 48, 20, 24, 0xd8dce4);
+      r(x, 0x4fe3ff, rx + 17 + k * 26, fy - 44, 14, 8, 0.8);
+    }
+    box(x, rx + 94, fy - 60, 28, 18, 0xe0c060);
+    r(x, 0x2a2347, rx + 94, fy - 55, 28, 4);
+    r(x, 0xfffdf4, rx + 98, fy - 47, 12, 2);
+  },
+  insurance: (x, rx, fy) => {
+    // 保護傘招牌
+    for (let i = 0; i < 9; i++) r(x, i % 2 ? 0xd9534f : 0xf2efe6, rx + 24 - i * 2 + 8, fy - 64 + i * 2, 4 + i * 4, 2);
+    r(x, 0xd8dce4, rx + 33, fy - 46, 2, 18);
+    r(x, 0xd8dce4, rx + 29, fy - 28, 6, 2);
+    for (let k = 0; k < 2; k++) {
+      box(x, rx + 62 + k * 32, fy - 52, 26, 52, 0x7a808c);
+      for (let j = 0; j < 4; j++) r(x, 0x3a3f4a, rx + 70 + k * 32, fy - 44 + j * 12, 10, 2);
+    }
+    box(x, rx + 10, fy - 14, 42, 4, 0x8a5a32);
+    r(x, 0xfffdf4, rx + 18, fy - 17, 12, 3);
+  },
+  loan: (x, rx, fy) => {
+    box(x, rx + 8, fy - 66, 46, 32, 0xf2efe6);
+    for (let i = 0; i < 8; i++) r(x, 0x2fa36b, rx + 12 + i * 5, fy - 40 - i * 3, 4, 3);
+    box(x, rx + 30, fy - 18, 66, 18, 0x6a4020);
+    r(x, 0xa9774a, rx + 28, fy - 20, 70, 3);
+    r(x, 0xfffdf4, rx + 42, fy - 24, 14, 4);
+    box(x, rx + 68, fy - 28, 12, 8, 0x2fa36b);
+    box(x, rx + 100, fy - 40, 22, 40, 0x5a606c);
+    r(x, 0xf0c040, rx + 108, fy - 24, 6, 6);
+  },
+  broker: (x, rx, fy) => {
+    box(x, rx + 8, fy - 68, 112, 46, 0x0e1428);
+    for (let i = 0; i < 17; i++) {
+      const up = (i * 7) % 3 !== 0;
+      const y = fy - 34 - ((i * 13) % 24);
+      r(x, up ? 0x6fdc8c : 0xff6b6b, rx + 14 + i * 6, y, 3, 8);
+      r(x, up ? 0x6fdc8c : 0xff6b6b, rx + 15 + i * 6, y - 3, 1, 14);
+    }
+    box(x, rx + 14, fy - 14, 100, 4, 0x3a3f52);
+    for (let k = 0; k < 3; k++) {
+      r(x, 0x20202c, rx + 24 + k * 32, fy - 24, 14, 10);
+      r(x, 0x4fe3ff, rx + 26 + k * 32, fy - 22, 10, 6, 0.8);
+    }
+  },
   classroom: (x, rx, fy, n) => {
     box(x, rx + 24, fy - 68, 80, 30, 0x2f5a44);
     for (let i = 0; i < 4; i++) r(x, 0xfffdf4, rx + 30, fy - 62 + i * 6, 26 + ((i * 17) % 40), 1);
@@ -294,7 +362,7 @@ export class CutawayScene {
           const sp = new Sprite();
           this.people.addChild(sp);
           // 店面類房間的第二個人起是客人
-          const shop = room.def.theme === "diner" || room.def.theme === "shelf" || room.def.theme === "drugstore" || room.def.theme === "pay" || room.def.theme === "locker";
+          const shop = room.def.theme === "teller" || room.def.theme === "insurance" || room.def.theme === "loan" || room.def.theme === "broker" || room.def.theme === "diner" || room.def.theme === "shelf" || room.def.theme === "drugstore" || room.def.theme === "pay" || room.def.theme === "locker";
           this.walkers.push({ sp, room, seed: ri * 31 + i * 17 + 3, staff: !shop || i === 0 });
         }
       });
@@ -363,6 +431,25 @@ export class CutawayScene {
             const rad = ((t * 14 + k * 12) % 24) + 3;
             fx.circle(rx + 111, fy - 62, rad).stroke({ width: 1, color: 0x4fe3ff, alpha: 1 - rad / 27 });
           }
+          break;
+        case "broker":
+          for (let k = 0; k < 3; k++) fx.rect(rx + 14 + ((t * 24 + k * 36) % 100), fy - 26, 8, 2).fill(k % 2 ? 0xff6b6b : 0x6fdc8c);
+          break;
+        case "cards":
+          for (let k = 0; k < 4; k++) fx.rect(rx + 12 + ((t * 14 + k * 19) % 66), fy - 19, 10, 6).fill(0xe0c060).rect(rx + 12 + ((t * 14 + k * 19) % 66), fy - 17, 10, 1).fill(0x2a2347);
+          break;
+        case "vault":
+          for (let k = 0; k < 3; k++) if (Math.sin(t * 2.5 + k * 2.1) > 0.7) fx.rect(rx + 13 + k * 14, fy - 8 - k * 8, 3, 3).fill(0xffffff);
+          break;
+        case "teller":
+          fx.rect(rx + 98, fy - 70, 22, 10).fill(0x20283c);
+          for (let k = 0; k < 1 + (Math.floor(t / 3) % 3); k++) fx.rect(rx + 101 + k * 6, fy - 67, 4, 4).fill(0xff8a3a);
+          break;
+        case "insurance":
+          for (let k = 0; k < 4; k++) fx.rect(rx + 14 + k * 11, fy - 66 + ((t * 18 + k * 9) % 14), 1, 4).fill({ color: 0x9ad8ff, alpha: 0.8 });
+          break;
+        case "loan":
+          fx.circle(rx + 74, fy - 34 - ((t * 7) % 16), 3).fill(0xf0c040);
           break;
         case "market":
           fx.rect(rx + 14 + ((t * 20) % 100), fy - 62, 1, 36).fill({ color: 0x4fe3ff, alpha: 0.7 });

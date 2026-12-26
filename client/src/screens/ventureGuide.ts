@@ -18,6 +18,8 @@ export function stepsOf(kind: string, v: GState): Step[] {
       const s = v as unknown as { workers?: number; classes?: number };
       return [step("招募第一批派遣人員", "ops", (s.workers ?? 0) > 0), step("開第一個補習班級", "ops", (s.classes ?? 0) > 0)];
     }
+    case "finance":
+      return [step("開第一間分行", "sum", (v.assets.branch ?? 0) > 0), step("設發卡中心", "sum", (v.assets.center ?? 0) > 0)];
     case "food":
       return [
         step("蓋第一座中央廚房", "sum", plantsOf(v) > 0),

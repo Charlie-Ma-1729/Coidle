@@ -16,7 +16,7 @@ export interface LabResult {
 }
 
 const KINDS = ["logistics", "ads", "hotel", "energy", "talent", "staffing", "food", "pharma", "tech", "finance", "estate", "rail"] as const;
-const STARTER_ASSETS: Record<string, Record<string, number>> = { logistics: { trucks: 6 }, ads: { screens: 6 } };
+const STARTER_ASSETS: Record<string, Record<string, number>> = { logistics: { trucks: 6 }, ads: { screens: 6 }, finance: { branch: 3, center: 2, broker: 2 } };
 
 export function ventureLab(input: MallState, days: number): LabResult {
   const notes: string[] = [];
