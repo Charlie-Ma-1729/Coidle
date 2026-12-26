@@ -324,7 +324,7 @@ export class RaceRenderer {
       slot.box.zIndex = -tag[2];
       slot.g.clear();
       const color = WAKU_COLORS[p.r.waku - 1]!;
-      drawHorse(slot.g, pj, p.pos, p.dir, { coat: COATS[p.r.coat]!, silk: color, phase: p.phase, gallop: p.gallop, rider: p.rider });
+      drawHorse(slot.g, pj, p.pos, p.dir, { coat: COATS[p.r.coat]!, silk: color, phase: p.phase, gallop: p.gallop, rider: p.rider, no: p.r.no });
       // 馬番牌：跟著馬，遠了也看得出是哪匹
       const size = Math.max(11, Math.min(30, 0.62 * tag[3]));
       const ink = p.r.waku === 2 || p.r.waku === 3 || p.r.waku === 4 || p.r.waku === 6 ? 0xffffff : 0x111111;
