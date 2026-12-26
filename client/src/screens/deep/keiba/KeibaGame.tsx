@@ -134,7 +134,7 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
     return t ? <TrainerRow {...page} t={t} /> : <p class="small dim">這位練馬師已經離開。</p>;
   };
 
-  const full = !!sel && "area" in sel && FULL.some((x) => x.id === sel.area);
+  const full = !!sel && ("books" in sel || ("area" in sel && FULL.some((x) => x.id === sel.area)));
 
   return (
     <div class={`tg tg-full${full ? " kv-on-full" : ""}`} style={below ? `bottom:${below}px` : undefined}>

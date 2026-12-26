@@ -68,5 +68,5 @@ export const KEIBA_SPEC: VentureSpec = {
   activeLines: (v) => [(v.assets.course ?? 0) > 0 ? "facility" : "", (v.assets.stable ?? 0) + (v.assets.farm ?? 0) > 0 ? "breeding" : ""].filter(Boolean),
   day: (v, c) => keibaDay(v, c.day),
   season: (day) => ([4, 5, 10, 11].includes(new Date(day * 86_400_000).getUTCMonth() + 1) ? "大賽季節：觀眾熱度高" : "平常月份"),
-  tips: ["開賽日依府縣的全年額度排在平日；沒開賽的日子靠廄舍、牧場與美食攤位。", "自己場地的比賽和轉播是同一場，事業主對賽果沒有任何影響力。"],
+  tips: ["開賽日依府縣的全年額度排在平日；沒開賽的日子靠廄舍和牧場，攤位只在開賽日營業。", "自己場地的比賽和轉播是同一場，事業主對賽果沒有任何影響力。"],
 };
