@@ -10,6 +10,11 @@ import {
   CASE_LABEL,
   CASE_LIMIT,
   COMMISSIONS,
+  CERTS,
+  PREFS,
+  GEO_PREF_BY_ID,
+  stationById,
+  buildState,
   POLICIES,
   quarterCases,
   type CaseDef,
@@ -45,6 +50,7 @@ import { h32 } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { addLog } from "../sim/state";
 import { govMoney, govPay } from "../sim/gov";
+import { addBrand } from "../sim/groupReview";
 
 export interface GovHost {
   serverTick(): number;
@@ -64,6 +70,7 @@ const BOND_DAYS = AUCTION.quarterDays;
 const caseNote = (c: CaseDef): string => {
   const yen = (n: number) => `¥${n.toLocaleString("en-US")}`;
   const term = `${c.days} 天`;
+  if (c.fee) return `捐款 ${yen(c.fee)}・${term}內列入企業版故鄉納稅表彰`;
   if (c.bonus) return `${term}・你的事業每日利潤 +${Math.round(c.bonus * 100)}%`;
   if (c.invest) return `建設費 ${yen(c.invest)}・施工 ${c.buildDays} 天後每日收入 ${yen(c.revenue!)}`;
   if (c.revenue) return `${term}・每日營收 ${yen(c.revenue)}、成本 ${yen(c.cost ?? 0)}`;
@@ -72,7 +79,7 @@ const caseNote = (c: CaseDef): string => {
 
 /** 這座商場（或本部）的事業能不能做這案、有沒有需要的店 */
 const qualifies = (s: MallState, c: CaseDef): boolean =>
-  (!c.needs || Object.keys(s.ventures ?? {}).some((k) => c.needs!.some((n) => n === k.split("#")[0]))) && (!c.shop || s.shops.some((x) => x.category === c.shop));
+  (!c.needs || Object.keys(s.ventures ?? {}).some((k) => c.needs!.some((n) => n === k.split("#")[0]))) && (!c.shop || s.shops.some((x) => x.category === c.shop)) && (!c.hqOnly || !!s.hq);
 
 interface QuarterData {
   /** 本季抽出的其他案件 */
@@ -191,6 +198,11 @@ export class GovService {
       const active = (s.govCases ?? []).filter((h) => h.until >= day);
       if (active.some((h) => h.id === id)) throw new GovError("已經在做這項委託");
       if (active.filter((h) => CASE_BY_ID[h.id]?.cat === "commission").length >= CASE_LIMIT.commission) throw new GovError(`同時最多接 ${CASE_LIMIT.commission} 項`);
+      if (c.fee) {
+        if (govMoney(s) < c.fee) throw new GovError(s.hq ? "集團庫資金不足" : "商場資金不足");
+        govPay(s, -c.fee);
+        s.today.purchases += c.fee;
+      }
       s.govCases = [...active, { id, from: day + 1, until: day + c.days }];
       addLog(s, "info", `🏛️ 承接「${c.name}」，明天起生效。`);
     });
@@ -239,7 +251,9 @@ export class GovService {
       cases: this.caseViews(s, data, tier, bids, quarter),
       commissions: COMMISSIONS.filter((c) => qualifies(s, c)).map((c) => ({ id: c.id, name: c.name, note: caseNote(c), taken: (s.govCases ?? []).some((h) => h.id === c.id && h.until >= day) })),
       myCases: (s.govCases ?? []).filter((h) => h.until >= day && CASE_BY_ID[h.id]).map((h) => ({ id: h.id, name: CASE_BY_ID[h.id]!.name, note: caseNote(CASE_BY_ID[h.id]!), daysLeft: h.until - day + 1, earned: h.earned ?? 0 })),
-      policies: this.policies(quarter).map((id) => ({ id, name: POLICIES[id].name, reason: POLICIES[id].reason, mine: POLICIES[id].mine, amount: this.money(mallId, id, quarter) })),
+      certs: s.hq ? [] : CERTS.map((c) => ({ id: c.id, name: c.name, note: c.note, done: !!s.certs?.includes(c.id) })),
+      building: s.govBuilding ?? null,
+      policies: [...this.policies(quarter), ...this.localPolicies(mallId, quarter)].map((id) => ({ id, name: POLICIES[id].name, reason: POLICIES[id].reason, mine: POLICIES[id].mine, amount: this.money(mallId, id, quarter) })),
       bonds: {
         open: this.policies(quarter).includes("bond"),
         rate: POLICY_MONEY.bondRate,
@@ -340,6 +354,45 @@ export class GovService {
     return ids;
   }
 
+  private prefOf(s: MallState): string | null {
+    const station = s.site && stationById(s.site.station);
+    return station ? GEO_PREF_BY_ID[station.pref].ja : null;
+  }
+
+  private prefBands = new Map<string, FiscalBand>();
+  /** 府縣財政：該府縣商場繳的稅＋當地競馬收益 */
+  private prefBand(pref: string, quarter: number): FiscalBand {
+    const key = `${pref}:${quarter}`;
+    let band = this.prefBands.get(key);
+    if (band) return band;
+    const ids = this.host.mallIds().filter((id) => this.prefOf(this.host.peek(id)) === pref);
+    ids.push(-(PREFS.indexOf(pref) + 1));
+    const total = (q: number) => ids.reduce((a, id) => a + this.repo.govTaxSum(id, q, q), 0);
+    band = fiscalBand(fiscalIndex(total(quarter - 1), [2, 3, 4, 5].map((n) => total(quarter - n))));
+    this.prefBands.set(key, band);
+    return band;
+  }
+
+  /** 只跟這座商場有關的政策：府縣財政、已啟用的公共建設 */
+  private localPolicies(mallId: number, quarter: number): PolicyId[] {
+    const s = this.host.peek(mallId);
+    const pref = this.prefOf(s);
+    if (!pref) return [];
+    const band = this.prefBand(pref, quarter);
+    const out: PolicyId[] = band === "surplus" || band === "rich" ? ["pref_festival"] : band === "normal" ? [] : ["pref_cut"];
+    if (this.built(quarter).done.length) out.push("built");
+    return out;
+  }
+
+  private built(quarter: number) {
+    let rich = 0;
+    for (let q = quarter - 40; q <= quarter; q++) {
+      const band = this.repo.govPolicy(q)?.band;
+      if (band === "surplus" || band === "rich") rich++;
+    }
+    return buildState(rich);
+  }
+
   private averageTax(mallId: number, quarter: number): number {
     return this.repo.govTaxSum(mallId, quarter - 4, quarter - 1) / 4;
   }
@@ -360,14 +413,20 @@ export class GovService {
       this.told.malls.add(mallId);
       if (this.host.peek(mallId).govSeen === quarter) continue;
       first = true;
+      const local = this.localPolicies(mallId, quarter);
+      const built = this.built(quarter);
       this.host.mutate(mallId, (s) => {
         s.govSeen = quarter;
         if (ids.includes("audit")) s.govAuditUntil = from + AUCTION.quarterDays - 1;
-        s.govFx = ids.flatMap((id) => {
+        const all = [...ids, ...local];
+        s.govFx = all.flatMap((id) => {
           const p = POLICIES[id];
-          return p.traffic ? [{ id, from, until: from + p.days! - 1, traffic: p.traffic }] : [];
+          const traffic = id === "built" ? 1 + 0.01 * built.done.length : p.traffic;
+          return traffic ? [{ id, from, until: from + p.days! - 1, traffic }] : [];
         });
-        for (const id of ids) {
+        if (built.building && !s.hq) s.govBuilding = built.building;
+        else delete s.govBuilding;
+        for (const id of all) {
           if (id === "routine") continue;
           const amount = this.money(mallId, id, quarter);
           govPay(s, amount);
@@ -475,6 +534,7 @@ export class GovService {
           s.today.purchases += c.invest;
         }
         s.govCases = [...(s.govCases ?? []).filter((h) => h.until >= from - 4 * AUCTION.quarterDays), { id: c.id, from, until: from + c.days - 1 }];
+        if (c.brand) addBrand(s, c.brand);
         addLog(s, "info", `🏛️ 得標「${c.name}」，出價 ¥${b.amount.toLocaleString("en-US")}。`);
       });
     }

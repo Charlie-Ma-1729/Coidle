@@ -575,3 +575,7 @@ body:has(.gov-page) .gov-open { display: none; }
 .gh-field { display: grid; gap: 4px; font-size: 0.82rem; color: var(--dim); }
 .gh-note { margin: 0; color: var(--dim); font-size: 0.78rem; }
 .kb-big { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+
+.gov-signs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.gov-sign { padding: 4px 14px; border: 3px solid #6b4a2b; border-radius: 3px; background: linear-gradient(#f4e6c4, #dcc48f); color: #3b2a17; font-weight: 700; font-size: 13px; box-shadow: 0 2px 0 #2a1d10; }
+.gov-sign.works { border-color: #8a6d00; background: repeating-linear-gradient(45deg, #ffd43b 0 12px, #f5c518 12px 24px); }

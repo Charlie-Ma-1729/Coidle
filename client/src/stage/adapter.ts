@@ -71,7 +71,7 @@ function civicScene(s: PublicMallState): Pick<StageModel, "civic"> {
   const civic = {
     naming: cases.some((c) => c.cat === "naming"),
     desk: cases.some((c) => c.cat === "commission" || c.cat === "facility"),
-    works: cases.some((c) => c.cat === "redev") || (s.govFx ?? []).some((g) => g.id === "works" && day >= g.from && day <= g.until),
+    works: cases.some((c) => c.cat === "redev") || !!s.govBuilding || (s.govFx ?? []).some((g) => g.id === "works" && day >= g.from && day <= g.until),
     race: s.raceDay === day,
   };
   return civic.naming || civic.desk || civic.works || civic.race ? { civic } : {};

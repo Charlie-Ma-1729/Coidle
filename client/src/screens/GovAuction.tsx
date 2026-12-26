@@ -192,7 +192,7 @@ function Cases({ view, act, busy, amounts }: TabProps & { amounts: Amounts }) {
 function Commissions({ view, act, busy }: TabProps) {
   return (
     <>
-      <p class="gh-note">不用競標，直接承接；同時最多 4 項。</p>
+      <p class="gh-note">不用競標，直接承接；同時最多 5 項。</p>
       <div class="gh-grid">
         {view.commissions.map((c) => (
           <Card key={c.id} class="gh-card gh-blue" title={c.name} right={c.taken ? <Chip tone="green">承接中</Chip> : <Btn small disabled={busy} onClick={() => void act("take", { id: c.id })}>承接</Btn>}>
@@ -207,6 +207,11 @@ function Commissions({ view, act, busy }: TabProps) {
 function Finance({ view, act, busy, amounts: [amounts, setAmounts] }: TabProps & { amounts: Amounts }) {
   return (
     <div class="gh-grid">
+      {view.building && (
+        <Card class="gh-card gh-gold" title={`🏗️ ${view.building}施工中`}>
+          <p class="gh-sub">稅收寬裕的季度越多，蓋得越快；完工後來客長期增加。</p>
+        </Card>
+      )}
       {view.policies.map((p) => (
         <Card key={p.id} class="gh-card gh-gold" title={p.name} right={<Chip tone="amber">{p.reason}</Chip>}>
           <p class="gh-sub">
@@ -238,7 +243,7 @@ function Finance({ view, act, busy, amounts: [amounts, setAmounts] }: TabProps &
 }
 
 function Mine({ view, act, busy }: TabProps) {
-  if (view.held.length + view.myCases.length === 0) return <Empty>還沒有持有任何特許或案件。</Empty>;
+  if (view.held.length + view.myCases.length + view.certs.length === 0) return <Empty>還沒有持有任何特許或案件。</Empty>;
   return (
     <div class="gh-grid">
       {view.held.map((h) => (
@@ -260,6 +265,11 @@ function Mine({ view, act, busy }: TabProps) {
         <Card key={c.id} class="gh-card gh-blue" title={c.name} right={<Chip tone="cyan">剩 {c.daysLeft} 天</Chip>}>
           <p class="gh-sub">{c.note}</p>
           <Stats items={[["累計淨收入", money(c.earned)]]} />
+        </Card>
+      ))}
+      {view.certs.map((c) => (
+        <Card key={c.id} class="gh-card gh-gold" title={c.name} right={<Chip tone={c.done ? "green" : "cyan"}>{c.done ? "已認定" : "未達成"}</Chip>}>
+          <p class="gh-sub">{c.note}</p>
         </Card>
       ))}
     </div>

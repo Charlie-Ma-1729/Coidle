@@ -13,7 +13,7 @@ export function fiscalIndex(last: number, before: number[]): number {
 export const fiscalBand = (index: number): FiscalBand =>
   index >= 120 ? "surplus" : index >= 105 ? "rich" : index >= 90 ? "normal" : index >= 75 ? "tight" : "deficit";
 
-export type PolicyId = "handout" | "refund" | "festival" | "works" | "subsidy" | "points" | "routine" | "bond" | "audit" | "cancel";
+export type PolicyId = "handout" | "refund" | "festival" | "works" | "subsidy" | "points" | "routine" | "bond" | "audit" | "cancel" | "pref_festival" | "pref_cut" | "built";
 
 export interface PolicyDef {
   id: PolicyId;
@@ -37,7 +37,23 @@ export const POLICIES: Record<PolicyId, PolicyDef> = {
   bond: { id: "bond", name: "發行公債", reason: "財政吃緊", mine: "本季可以買公債" },
   audit: { id: "audit", name: "加強稅務稽查", reason: "財政吃緊", mine: "本季申報出錯更容易被查到" },
   cancel: { id: "cancel", name: "加辦活動停辦", reason: "財政赤字", mine: "本季沒有政府加辦的活動與補助，三週內來客 −5%", traffic: 0.95, days: 21 },
+  pref_festival: { id: "pref_festival", name: "府縣加辦活動", reason: "所在府縣稅收寬裕", mine: "兩週內商場來客 +4%", traffic: 1.04, days: 14 },
+  pref_cut: { id: "pref_cut", name: "府縣活動縮減", reason: "所在府縣財政吃緊", mine: "兩週內商場來客 −2%", traffic: 0.98, days: 14 },
+  built: { id: "built", name: "公共建設啟用", reason: "歷年稅收累積的建設", mine: "每一項完工讓商場來客長期 +1%", days: 91 },
 };
+
+/** 長期建設：稅收寬裕以上的季累積進度，蓋好後長期有效 */
+export const BUILD_PROJECTS = [
+  { at: 2, name: "站前廣場" },
+  { at: 5, name: "轉運站" },
+  { at: 9, name: "展覽館" },
+] as const;
+export function buildState(richQuarters: number): { done: string[]; building: string | null } {
+  return {
+    done: BUILD_PROJECTS.filter((p) => richQuarters >= p.at).map((p) => p.name),
+    building: richQuarters > 0 ? (BUILD_PROJECTS.find((p) => richQuarters < p.at)?.name ?? null) : null,
+  };
+}
 
 const POOL: Record<FiscalBand, PolicyId[]> = {
   surplus: ["handout", "refund", "festival", "works"],

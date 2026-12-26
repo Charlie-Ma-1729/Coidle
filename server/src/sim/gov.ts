@@ -1,5 +1,5 @@
 // 政府案件的每日結算：設施與委託的收支、再開發完工後的收益、事業特許的利潤加成；到期提醒與違約收回。
-import { AUCTION, CASE_BY_ID, CONSUMPTION_STANDARD, LICENSE_BY_ID, taxPortion, type CaseDef, type HeldCase, type MallState } from "@coidle/shared";
+import { AUCTION, CASE_BY_ID, CERTS, certsOf, CONSUMPTION_STANDARD, LICENSE_BY_ID, taxPortion, type CaseDef, type HeldCase, type MallState } from "@coidle/shared";
 import { addLog } from "./state";
 import { credit } from "./wallet";
 
@@ -46,8 +46,16 @@ function contracts(s: MallState, day: number): void {
   }
 }
 
+function certify(s: MallState, day: number): void {
+  const now = certsOf(s, day);
+  for (const id of now) if (!s.certs?.includes(id)) addLog(s, "info", `🏛️ 取得「${CERTS.find((c) => c.id === id)!.name}」認定。`);
+  if (now.length) s.certs = now;
+  else delete s.certs;
+}
+
 export function govDaily(s: MallState, day: number): void {
   contracts(s, day);
+  certify(s, day);
   for (const held of s.govCases ?? []) {
     const c = CASE_BY_ID[held.id];
     if (!c || day < held.from || day > held.until) continue;

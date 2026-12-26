@@ -63,7 +63,7 @@ import {
   type Shop,
   UPKEEP,
   upkeepCostPerDay,
-  upkeepTarget, hoursOn, hourShares, siteOf, AUCTION, govTraffic, caseTraffic,
+  upkeepTarget, hoursOn, hourShares, siteOf, AUCTION, govTraffic, caseTraffic, CERT_TRAFFIC,
   LICENSE_EFFECT,
   activeLicenses,
   dayOfTick,
@@ -502,7 +502,7 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
     const daily = p.dailyBase * (time.offDay ? p.weekendMult : 1);
     const lambda =
       TRAFFIC_COMPENSATION *
-      ((daily * share) / TICKS_PER_HOUR) * indexFactor(s, p) * divMult * trafficMult(s, p.id, s.tick) * personaNoise(s, p.id, s.tick) * promoTraffic(s, p.id) * govTraffic(s.govFx, dayOfTick(s.tick)) * caseTraffic(s.govCases, dayOfTick(s.tick)) * (s.raceDay === dayOfTick(s.tick) ? 1.04 : 1) * coopMult(s) * teamTrafficMult(s) * techTrafficMult(s.tech.done, p.id) * parkingTrafficMult(s, p.id) * pull;
+      ((daily * share) / TICKS_PER_HOUR) * indexFactor(s, p) * divMult * trafficMult(s, p.id, s.tick) * personaNoise(s, p.id, s.tick) * promoTraffic(s, p.id) * govTraffic(s.govFx, dayOfTick(s.tick)) * caseTraffic(s.govCases, dayOfTick(s.tick)) * CERT_TRAFFIC ** (s.certs?.length ?? 0) * (s.raceDay === dayOfTick(s.tick) ? 1.04 : 1) * coopMult(s) * teamTrafficMult(s) * techTrafficMult(s.tech.done, p.id) * parkingTrafficMult(s, p.id) * pull;
     const n = rng.poisson(lambda);
     for (let i = 0; i < n; i++) {
       units += serveGroup(s, rng, p, open);

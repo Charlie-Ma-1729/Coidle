@@ -18,6 +18,10 @@ export interface GovView {
   /** 可以直接承接的政府委託 */
   commissions: { id: string; name: string; note: string; taken: boolean }[];
   myCases: { id: string; name: string; note: string; daysLeft: number; earned: number }[];
+  /** 認定：全部列出，done＝已達成 */
+  certs: { id: string; name: string; note: string; done: boolean }[];
+  /** 施工中的公共建設 */
+  building: string | null;
   /** 本季跟我有關的政策 */
   policies: { id: string; name: string; reason: string; mine: string; amount: number }[];
   /** 公債：本季有發行才能買 */

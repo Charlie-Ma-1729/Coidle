@@ -199,7 +199,7 @@ function Win5({ open, now, onDone }: { open: NonNullable<KeibaBoard["win5"]>; no
           購入する
         </button>
       </div>
-      <p class="gov-note">五場的冠軍全中才算中。返還率 70%。</p>
+      <p class="gov-note">五場的冠軍全中才算中。返還率 70%。{open.carry > 0 && `累積獎金 ${money(open.carry)}。`}</p>
     </section>
   );
 }

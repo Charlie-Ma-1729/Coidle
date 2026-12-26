@@ -105,6 +105,11 @@ export class MarketService {
   /** 玩家集團（`m:<編號>`）的顯示名稱；大量持有報告用 */
   private groupName: (key: string) => string | null = () => null;
 
+  private taxSink: ((tax: number) => void) | null = null;
+  setTaxSink(fn: (tax: number) => void): void {
+    this.taxSink = fn;
+  }
+
   constructor(
     private readonly repo: Repo,
     private readonly now: () => number,
@@ -753,6 +758,7 @@ export class MarketService {
       // 損益通算：虧損先抵今年的獲利與配息，已扣的稅當下退回
       tax = this.repo.settleInvTax(userId, gameYearAt(at, this.clock()), q.gain);
       cash = q.net + q.tax - tax;
+      if (tax) this.taxSink?.(tax);
       this.repo.addCash(userId, cash, {
         kind: "stock_sell",
         note: `${name} ${shares.toLocaleString()} 股 @ ${price.toLocaleString()}（手續費 ${q.fee.toLocaleString()}，${q.gain >= 0 ? `獲利 ${q.gain.toLocaleString()}` : `虧損 ${(-q.gain).toLocaleString()}`}${tax > 0 ? `，稅 ${tax.toLocaleString()}` : tax < 0 ? `，退稅 ${(-tax).toLocaleString()}` : ""}）`,
@@ -894,6 +900,7 @@ export class MarketService {
             }
           }
           this.repo.recordDividend({ company: g.key, exDay: day, perShare: per, holders: holders.length + mallHolders.length, gross, tax, paidAt: at });
+          if (tax) this.taxSink?.(tax);
         });
       }
       d = day;

@@ -178,6 +178,7 @@ import { MALL_RENAME, mallRenameCost, timeInfo,
   npcOccupancy,
   stationById,
   GEO_PREF_BY_ID,
+  PREFS,
   stationCapacity,
   stationZone,
   SITE_ZONES,
@@ -917,7 +918,8 @@ export class MallService {
       controllingGroup: (id) => this.holding.controllingGroupOfMall(id),
       mallIds: () => repo.playerStateIds(),
     });
-    this.keiba = new KeibaService(repo, { now: () => this.now(), serverTick: () => this.serverTick(), realMsAtTick: (tick) => serverRealMsAt(tick, repo.serverClock()), playerVenues: () => this.keibaVenues(), raceDay: (venues, day) => this.markRaceDay(venues, day), treasury: (amount, day) => repo.addGovTax(0, govQuarterOf(day), amount) });
+    this.keiba = new KeibaService(repo, { now: () => this.now(), serverTick: () => this.serverTick(), realMsAtTick: (tick) => serverRealMsAt(tick, repo.serverClock()), playerVenues: () => this.keibaVenues(), raceDay: (venues, day) => this.markRaceDay(venues, day), treasury: (amount, day) => repo.addGovTax(0, govQuarterOf(day), amount), prefecture: (pref, amount, day) => repo.addGovTax(-(PREFS.indexOf(pref) + 1), govQuarterOf(day), amount) });
+    this.market.setTaxSink((tax) => this.toTreasury(tax));
     this.book = new BookService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
       sellBanned: (id, uid) => this.tobSellBanned(id, uid),
@@ -973,7 +975,7 @@ export class MallService {
         const basis = basisFor(this.repo.basisOf(id, seller), this.repo.sharesOf(id, seller), shares, this.repo.lastIpoPrice(id) ?? 0);
         this.repo.basisReduce(id, seller, shares);
         this.repo.basisAdd(id, buyer, shares, proceeds, this.now());
-        return this.repo.settleInvTax(seller, gameYearAt(this.now(), this.serverClock), bookSaleTax(proceeds, 0, basis).gain);
+        return this.invTax(seller, bookSaleTax(proceeds, 0, basis).gain);
       },
       marketShare: (id, bidder) => this.tobMarketShare(id, bidder),
       log: (id, text) => this.logActivity(id, "股權", text),
@@ -1018,6 +1020,17 @@ export class MallService {
   }
 
   /** 玩家競馬場開催：同府縣站前的商場當天來客增加 */
+  /** 個人的證券稅、配當稅入國庫（退稅是負數） */
+  private toTreasury(tax: number): void {
+    if (tax) this.repo.addGovTax(0, govQuarterOf(dayOfTick(this.serverTick())), tax);
+  }
+
+  private invTax(userId: number, gain: number): number {
+    const tax = this.repo.settleInvTax(userId, gameYearAt(this.now(), this.serverClock), gain);
+    this.toTreasury(tax);
+    return tax;
+  }
+
   private markRaceDay(venues: Venue[], day: number): void {
     const prefs = new Set(venues.map((v) => v.pref));
     for (const id of this.repo.playerStateIds()) {
@@ -2490,7 +2503,7 @@ export class MallService {
     let saleTax = 0;
     if (issuePx !== null) {
       const gain = bookSaleTax(o.price, 0, basisFor(this.repo.basisOf(mallId, o.from_id), this.repo.sharesOf(mallId, o.from_id), o.shares, issuePx)).gain;
-      saleTax = this.repo.settleInvTax(o.from_id, gameYearAt(this.now(), this.serverClock), gain);
+      saleTax = this.invTax(o.from_id, gain);
       this.repo.basisReduce(mallId, o.from_id, o.shares);
       this.repo.basisAdd(mallId, userId, o.shares, o.price, this.now());
     }
@@ -2687,7 +2700,7 @@ export class MallService {
     let saleTax = 0;
     if (issuePx !== null) {
       const gain = bookSaleTax(price, 0, basisFor(this.repo.basisOf(mallId, sellerId), this.repo.sharesOf(mallId, sellerId), shares, issuePx)).gain;
-      saleTax = this.repo.settleInvTax(sellerId, gameYearAt(this.now(), this.serverClock), gain);
+      saleTax = this.invTax(sellerId, gain);
       this.repo.basisReduce(mallId, sellerId, shares);
       this.repo.basisAdd(mallId, buyerId, shares, price, this.now());
     }

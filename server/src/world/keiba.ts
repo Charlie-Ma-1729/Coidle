@@ -31,6 +31,7 @@ import {
   PREFS,
   prefQuota,
   WIN5_LEGS,
+  WIN5_RATE,
   win5Odds,
   win5Races,
   isHostDay,
@@ -51,6 +52,8 @@ export interface KeibaHost {
   raceDay(venues: Venue[], day: number): void;
   /** 進國庫的款項 */
   treasury(amount: number, day: number): void;
+  /** 地方競馬的收益歸所在府縣 */
+  prefecture(pref: string, amount: number, day: number): void;
 }
 
 /** 1 遊戲分鐘＝10 真實秒 */
@@ -232,9 +235,13 @@ export class KeibaService {
       const legs = win5Races(day).map((r) => this.summary(r));
       if (!legs.length) continue;
       const closesMs = legs[0]!.postMs - CUTOFF_SECONDS * 1000;
-      if (this.host.now() < closesMs) return { day, closesMs, legs: legs.map((r) => ({ id: r.id, label: `${r.venue.name} ${r.no}R`, runners: r.runners })) };
+      if (this.host.now() < closesMs) return { day, closesMs, carry: this.win5Carry(), legs: legs.map((r) => ({ id: r.id, label: `${r.venue.name} ${r.no}R`, runners: r.runners })) };
     }
     return null;
+  }
+
+  private win5Carry(): number {
+    return Number(this.repo.getMeta("keiba_win5_carry") ?? 0);
   }
 
   /** picks＝五場各自選的馬番；組合是全部展開 */
@@ -269,8 +276,11 @@ export class KeibaService {
     const hit = winners.join("-");
     const on = bets.filter((b) => b.combo === hit).reduce((a, b) => a + b.stake, 0);
     const odds = win5Odds(winners.reduce((a, no, i) => a * probs[i]![no - 1]!, 1), pool, on);
+    const carry = this.win5Carry();
+    // 沒人中：這期該返還的部分累積到下一期
+    this.repo.setMeta("keiba_win5_carry", String(on > 0 ? 0 : carry + Math.round(pool * WIN5_RATE)));
     for (const b of bets) {
-      const payout = b.combo === hit ? Math.floor(b.stake * odds) : 0;
+      const payout = b.combo === hit ? Math.floor(b.stake * odds + (carry * b.stake) / on) : 0;
       this.repo.settleKeibaBet(b.id, payout ? "won" : "lost", payout);
       if (payout > 0) this.repo.addCash(b.user_id, payout, { kind: "keiba_payout", note: "WIN5", at: now });
     }
@@ -300,13 +310,18 @@ export class KeibaService {
       const bets = this.repo.keibaBetsOfRace(raceId).filter((b) => b.status === "open");
       // 中央競馬的國庫納付：銷售額（扣掉返還）的一成
       const sales = bets.reduce((a, b) => a + b.stake, 0);
-      if (sales > 0) this.host.treasury(Math.round(sales * 0.1), day);
       // 賠率要在改任何一張之前算好
       const paid = bets.map((b) => {
         const combo = b.combo.split("-").map(Number);
         const won = isWinner(b.type as BetType, combo, tl.order, (no) => rated[no - 1]!.waku);
         return { b, won, payout: won ? Math.floor(b.stake * this.odds(race, b.type as BetType, combo)) : 0 };
       });
+      const rest = sales - paid.reduce((a, p) => a + p.payout, 0);
+      if (sales > 0) {
+        // 中央：銷售額一成＋剩餘金一半進國庫；地方收益歸府縣
+        if (meta.venue.kind === "central") this.host.treasury(Math.round(sales * 0.1 + Math.max(0, rest - sales * 0.1) * 0.5), day);
+        else if (rest > 0) this.host.prefecture(meta.venue.pref, Math.round(rest), day);
+      }
       for (const { b, won, payout } of paid) {
         this.repo.settleKeibaBet(b.id, won ? "won" : "lost", payout);
         if (payout > 0) this.repo.addCash(b.user_id, payout, { kind: "keiba_payout", note: `${race.venue.name} ${race.no}R`, at: now });

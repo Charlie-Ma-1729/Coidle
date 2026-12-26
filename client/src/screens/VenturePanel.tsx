@@ -1,3 +1,4 @@
+import { CASE_BY_ID } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { dayOfTick, instanceName, type GMetric, type GState, type MallFx, type PublicMallState, type VentureSpec } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../components/ui";
@@ -55,6 +56,7 @@ export function VenturePanel({ s, spec, v, vkey }: { s: PublicMallState; spec: V
   const Scene = DEEP_SCENES[spec.kind];
   return (
     <>
+      <GovSigns s={s} kind={key.split("#")[0]!} day={day} />
       {Scene && <Scene s={s} spec={spec} v={v} vkey={key} />}
       {ev && (
         <Card title={`${ev.icon} ${ev.title}`} right={<Chip tone="amber">要處理</Chip>}>
@@ -160,5 +162,21 @@ export function VenturePanel({ s, spec, v, vkey }: { s: PublicMallState; spec: V
       </Card>
       <TenderPanel s={s} v={v} vkey={key} kind={spec.kind} />
     </>
+  );
+}
+
+/** 場景上方的政府看板：這個事業拿到的指定／特許、正在進行的公共建設 */
+function GovSigns({ s, kind, day }: { s: { govCases?: { id: string; from: number; until: number }[]; govBuilding?: string }; kind: string; day: number }) {
+  const mine = (s.govCases ?? []).filter((h) => day >= h.from && day <= h.until).map((h) => CASE_BY_ID[h.id]).filter((c) => !!c && !!c.needs?.some((k) => k === kind));
+  if (mine.length === 0 && !s.govBuilding) return null;
+  return (
+    <div class="gov-signs">
+      {mine.map((c) => (
+        <span class="gov-sign" key={c!.id}>
+          🏛️ {c!.name}指定事業者
+        </span>
+      ))}
+      {s.govBuilding && <span class="gov-sign works">🏗️ {s.govBuilding} 工事中</span>}
+    </div>
   );
 }

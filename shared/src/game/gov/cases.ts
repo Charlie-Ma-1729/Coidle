@@ -1,11 +1,12 @@
 // 命名權、設施營運、再開發、事業特許、活動贊助、公募、商場委託（docs/government-tenders.md B–I）。
 import { h32 } from "../tender";
 import { vScale } from "../economy";
+import type { MallState } from "../types";
 import type { VentureKind } from "../ventures";
 import type { BidTier } from "./licenses";
 
-export type CaseCat = "naming" | "facility" | "redev" | "venture" | "sponsor" | "public" | "commission";
-export const CASE_LABEL: Record<CaseCat, string> = { naming: "站前命名權", facility: "設施營運（指定管理）", redev: "再開發公募", venture: "事業特許", sponsor: "活動官方贊助", public: "集團公募", commission: "政府委託與協定" };
+export type CaseCat = "naming" | "facility" | "redev" | "venture" | "sponsor" | "public" | "commission" | "cert";
+export const CASE_LABEL: Record<CaseCat, string> = { naming: "站前命名權", facility: "設施營運（指定管理）", redev: "再開發公募", venture: "事業特許", sponsor: "活動官方贊助", public: "集團公募", commission: "政府委託與協定", cert: "認定" };
 
 export interface CaseDef {
   id: string;
@@ -28,6 +29,12 @@ export interface CaseDef {
   /** 事業特許：持有者該事業每日利潤加成 */
   bonus?: number;
   months?: number[];
+  /** 得標時集團品牌加分 */
+  brand?: number;
+  /** 只有集團本部能投 */
+  hqOnly?: boolean;
+  /** 承接時一次付的金額（捐款） */
+  fee?: number;
 }
 
 const Q = 91;
@@ -97,6 +104,7 @@ const VENTURE_ITEMS: [VentureKind, string][] = [
   ["tech", "自治體系統標準化|政府雲端移行受託|數位商品券平台|開放資料平台|公共 Wi-Fi 營運|市民通報 App"],
   ["food", "高速休息區餐飲營運|大型活動餐飲區營運|道之驛營運|市役所食堂公募|學校給食特約|農產直賣所出店"],
   ["finance", "府縣指定金融機關|公營企業債承銷|市債承銷團|制度融資指定機構|公款收納代理|稅款電子收納"],
+  ["keiba", "地方競馬場指定管理|場外發售所設置|競馬場場內出店統括|馬券發售業務受託|開催日警備受託|引退馬牧場指定"],
 ];
 const venture: CaseDef[] = VENTURE_ITEMS.flatMap(([kind, names]) =>
   names.split("|").map((name, i) => ({ id: `ve_${kind}_${i}`, cat: "venture" as const, name, tier: TIERS[Math.floor(i / 2)]!, days: 2 * Q, needs: [kind], bonus: 0.15 })),
@@ -109,8 +117,9 @@ const SEASONS: [number[], string, string, string][] = [
   [[1, 2, 3], "雪祭|冬季城市馬拉松", "梅花祭|物產展", "二十歲慶祝會|節分活動"],
 ];
 const sponsor: CaseDef[] = SEASONS.flatMap(([months, ...rows], s) =>
-  rows.flatMap((row, t) => row.split("|").map((name, i) => ({ id: `sp${s}_${t}_${i}`, cat: "sponsor" as const, name: `${name}官方贊助`, tier: TIERS[t]!, days: 21, months, traffic: [1.15, 1.2, 1.08][t]! }))),
+  rows.flatMap((row, t) => row.split("|").map((name, i) => ({ id: `sp${s}_${t}_${i}`, cat: "sponsor" as const, name: `${name}官方贊助`, tier: TIERS[t]!, days: 21, months, traffic: [1.15, 1.2, 1.08][t]!, ...(t < 2 ? { brand: t === 0 ? 3 : 2 } : {}) }))),
 );
+const titleSponsor: CaseDef[] = SEASONS.map(([months], s) => ({ id: `spg${s}`, cat: "sponsor" as const, name: ["春季", "夏季", "秋季", "冬季"][s] + "重賞冠名協贊（集團限定）", tier: "large" as const, days: 21, months, brand: 5, hqOnly: true }));
 
 const PUBLIC_ITEMS = [
   "國家戰略特區事業者|職業球隊主場命名|公共設施官民合作優先提案|大型博覽會官方夥伴|脱炭素先行地域共同提案",
@@ -141,15 +150,42 @@ export const COMMISSIONS: CaseDef[] = [
   com(16, "清涼避暑所", "new", 0),
   com(17, "高齡者守望協定", "new", 0),
   com(18, "AED 設置協力", "new", 0),
+  { ...com(19, "企業版故鄉納稅（捐款）", "new", 0), fee: vScale(100_000) },
 ];
 
-export const GOV_CASES: CaseDef[] = [...naming, ...facility, ...redev, ...venture, ...sponsor, ...publics];
+/** 認定：條件達成就有，不競爭 */
+export const CERTS = [
+  { id: "health", name: "健康經營優良法人", note: "清潔與設備都在 80 以上" },
+  { id: "eruboshi", name: "女性活躍推進（えるぼし）", note: "自營店 5 家以上且都在 3 級以上" },
+  { id: "kurumin", name: "育兒支援（くるみん）", note: "有托育中心或藥妝事業" },
+  { id: "fire", name: "消防團協力事業所", note: "清掃與保養都開到最高班表" },
+  { id: "furusato", name: "企業版故鄉納稅表彰", note: "本季有做企業版故鄉納稅" },
+  { id: "sdgs", name: "SDGs 合作夥伴", note: "有資源回收據點或能源事業" },
+] as const;
+export const CERT_TRAFFIC = 1.003;
+export function certsOf(s: MallState, day: number): string[] {
+  if (s.hq) return [];
+  const has = (k: string) => Object.keys(s.ventures ?? {}).some((x) => x.split("#")[0] === k);
+  const held = (id: string) => (s.govCases ?? []).some((h) => h.id === id && day >= h.from && day <= h.until);
+  const direct = s.shops.filter((x) => x.mode === "direct");
+  const ok: Record<string, boolean> = {
+    health: s.cleanliness >= 80 && s.equipment >= 80,
+    eruboshi: direct.length >= 5 && direct.every((x) => x.level >= 3),
+    kurumin: s.shops.some((x) => x.category === "daycare") || has("pharma"),
+    fire: s.cleaningLevel === 2 && s.maintenanceLevel === 2,
+    furusato: held("cm19"),
+    sdgs: held("cm13") || has("energy"),
+  };
+  return CERTS.filter((c) => ok[c.id]).map((c) => c.id);
+}
+
+export const GOV_CASES: CaseDef[] = [...naming, ...facility, ...redev, ...venture, ...sponsor, ...titleSponsor, ...publics];
 export const CASE_BY_ID: Record<string, CaseDef> = Object.fromEntries([...GOV_CASES, ...COMMISSIONS].map((c) => [c.id, c]));
 
 /** 每組每季抽幾案 */
 export const CASE_QUOTA: Partial<Record<CaseCat, number>> = { naming: 1, facility: 1, redev: 1, venture: 4, sponsor: 2, public: 1 };
 /** 同時可持有的上限 */
-export const CASE_LIMIT: Record<CaseCat, number> = { naming: 1, facility: 1, redev: 1, venture: 3, sponsor: 2, public: 1, commission: 4 };
+export const CASE_LIMIT: Record<CaseCat, number> = { naming: 1, facility: 1, redev: 1, venture: 3, sponsor: 2, public: 1, commission: 5, cert: 6 };
 
 /** 本季抽出的案件：需要事業的只從有玩家經營的裡面抽；活動只抽當季的 */
 export function quarterCases(quarter: number, month: number, running: ReadonlySet<string>): string[] {

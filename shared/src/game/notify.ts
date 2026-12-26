@@ -1,7 +1,7 @@
 // 通知設定（推播）：每位玩家自己決定哪些事要通知，預設全部關閉。
 // 偵測邏輯在 server/src/sim/alerts.ts（比對模擬前後的狀態，純函式）；這裡只放分類與設定的格式。
 
-export type NotifyCat = "hold" | "event" | "inspection" | "complaint" | "stockout" | "cash" | "research" | "rndevent" | "build" | "levelup" | "voice" | "report" | "approval" | "dormancy";
+export type NotifyCat = "hold" | "event" | "inspection" | "complaint" | "stockout" | "cash" | "research" | "rndevent" | "build" | "levelup" | "voice" | "report" | "approval" | "dormancy" | "gov";
 
 export type NotifyGroup = "urgent" | "ops" | "progress";
 
@@ -35,6 +35,7 @@ export const NOTIFY_CATS: NotifyCatDef[] = [
   { id: "research", icon: "🧪", label: "研發完成", hint: "有新的研發成品（試吃／試用／試演／體驗）等你處理", group: "progress" },
   { id: "build", icon: "🏗️", label: "施工完成", hint: "新店、擴建或搬遷完工", group: "progress" },
   { id: "levelup", icon: "⭐", label: "商場升級", hint: "商場升到新等級", group: "progress" },
+  { id: "gov", icon: "🏛️", label: "政府相關", hint: "得標、特許與案件快到期或被收回", group: "ops" },
   { id: "report", icon: "📰", label: "每日日報", hint: "每個遊戲日結算後送一則營收摘要（最吵，建議最後再開）", group: "progress" },
 ];
 

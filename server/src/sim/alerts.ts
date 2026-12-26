@@ -110,6 +110,13 @@ export function deriveAlerts(before: MallState, after: MallState): NotifyAlert[]
   // 升級
   if (after.level > before.level) add({ cat: "levelup", title: `⭐ 商場升到 Lv.${after.level}`, body: "恭喜！新的店面格與功能可能已經解鎖。" }, counts);
 
+  // 政府相關：新的紀錄裡跟政府有關的
+  const oldLog = new Set(before.log.map((l) => `${l.tick}|${l.text}`));
+  for (const l of after.log) {
+    if (oldLog.has(`${l.tick}|${l.text}`) || !/^(🏛️|📜)/u.test(l.text)) continue;
+    add({ cat: "gov", title: l.text.slice(0, 40), body: l.text.slice(0, 120) }, counts);
+  }
+
   // 每日日報
   if (after.reports.length > before.reports.length) {
     const r = after.reports[after.reports.length - 1]!;

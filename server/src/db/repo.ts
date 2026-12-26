@@ -1202,7 +1202,7 @@ export class Repo {
   }
 
   govTaxTotal(quarter: number): number {
-    return Number((this.db.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM gov_tax WHERE quarter = ?").get(quarter) as { n: number }).n);
+    return Number((this.db.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM gov_tax WHERE quarter = ? AND mall_id >= 0").get(quarter) as { n: number }).n);
   }
   govPolicy(quarter: number): { band: string; ids: string } | undefined {
     return this.db.prepare("SELECT band, ids FROM gov_policies WHERE quarter = ?").get(quarter) as { band: string; ids: string } | undefined;
