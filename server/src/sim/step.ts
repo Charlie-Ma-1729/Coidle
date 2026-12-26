@@ -67,6 +67,7 @@ import {
   LICENSE_EFFECT,
   activeLicenses,
   dayOfTick,
+  mallTime,
 } from "@coidle/shared";
 import { tickRowdy } from "./rowdy";
 import { govDaily } from "./gov";
@@ -141,7 +142,7 @@ export interface StepContext {
  */
 export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false }): boolean {
   const t = s.tick;
-  const time = timeInfo(t);
+  const time = mallTime(s.site, t);
   const rng = rngForTick(s.seed, t);
 
   if (s.hq) {

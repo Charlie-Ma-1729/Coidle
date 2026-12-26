@@ -65,6 +65,7 @@ import {
   taxPortion,
   techFx,
   timeInfo,
+  mallTime,
   venueDailyVisitors,
   type CategoryId,
   type Facility,
@@ -221,7 +222,7 @@ function payUpkeep(s: MallState, f: Facility, amount: number, open: boolean): vo
   if (!open) s.today.fixedClosed = (s.today.fixedClosed ?? 0) + amount;
 }
 
-const todayHours = (s: MallState) => hoursOn(s, timeInfo(s.tick).offDay);
+const todayHours = (s: MallState) => hoursOn(s, mallTime(s.site, s.tick).offDay);
 
 function openHourWeights(s: MallState, weights: (h: number) => number): number {
   let sum = 0;
@@ -495,7 +496,7 @@ function makeOffer(s: MallState, def: FacilityDef, f: Facility, rng: ReturnType<
 /** 日結算（要在各店當日統計重置之前呼叫）：設備損耗、營運商租金與滿意度、新營運商上門、保留檔期的口碑 */
 export function facilityDaily(s: MallState): void {
   if (!s.facilities) return;
-  const time = timeInfo(s.tick);
+  const time = mallTime(s.site, s.tick);
   let fameIdx = 0;
   for (const f of s.facilities) {
     const def = FACILITY_BY_KIND[f.kind];

@@ -1,4 +1,5 @@
-import { calendarTraffic, ymdOfDay } from "./calendar";
+import { calendarFor, ymdOfDay } from "./calendar";
+import { isTaiwanSite } from "./taiwan";
 import { conceptTraffic } from "./concept";
 import { PERSONAS } from "./data";
 import { PROMO_BY_ID } from "./promotions";
@@ -10,7 +11,7 @@ import { siteMix, siteOf, siteTraffic, stationZone } from "./site/site";
 import { regionTraffic } from "./site/regionCalendar";
 import { zoneTouristSeason } from "./site/zones";
 import { techFx, techTrafficMult } from "./tech";
-import { dayOfTick, timeInfo } from "./time";
+import { dayOfTick, timeInfo, mallTime } from "./time";
 import type { MallState, PersonaId, PublicMallState } from "./types";
 import { ventureFx } from "./ventureKit";
 import { weatherNow, weatherTraffic } from "./weather";
@@ -61,7 +62,7 @@ export function trafficFactors(s: PublicMallState, persona: PersonaId): TrafficF
     { label: "車站位置", mult: site },
     { label: "經營方向", mult: conceptTraffic(s.concept?.id, persona) },
     { label: "天氣", mult: weatherTraffic(weatherNow(s), persona) },
-    { label: "節假日", mult: calendarTraffic(day, persona) },
+    { label: "節假日", mult: calendarFor(day, isTaiwanSite(s.site)).traffic[persona] },
     { label: "事件", mult: events },
     { label: "行銷活動", mult: promoTraffic(s, persona) },
     { label: "聯名導客", mult: coopMult(s) },
@@ -79,7 +80,7 @@ export function trafficTotal(s: PublicMallState, persona: PersonaId): number {
 
 /** 依目前條件估計今天各客群占來客的比例（0–1，合計 1） */
 export function trafficShares(s: PublicMallState): Record<PersonaId, number> {
-  const offDay = timeInfo(s.tick).offDay;
+  const offDay = mallTime(s.site, s.tick).offDay;
   const raw = PERSONAS.map((p) => {
     const hours = offDay ? p.weekendHourShare : p.hourShare;
     const day = hours.reduce((a, b) => a + b, 0);

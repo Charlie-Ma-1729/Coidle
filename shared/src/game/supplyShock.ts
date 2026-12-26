@@ -3,7 +3,7 @@ import { dayWeather } from "./weather";
 import { SUPPLIERS } from "./supply";
 import { SITE_FEATURE } from "./site/assign";
 import { SUPPLIER_ZONE, ZONE_SHOCK } from "./site/supplyRegion";
-import { SITE_ZONE_IDS, type SiteZoneId } from "./site/zones";
+import { BASE_ZONE_IDS, SITE_ZONE_IDS, type SiteZoneId } from "./site/zones";
 import type { ShockKind, SupplierShock, SupplyFamily } from "./types";
 
 // 全服供應衝擊：罷工、颱風、食安回收、海關延誤……同一家供應商出事，所有用它的商場都會受影響。
@@ -254,7 +254,7 @@ export function zoneShocksStartingOnDay(day: number): WorldShock[] {
       return out;
     }
     const def = SHOCK_KINDS[kind];
-    const zone = SITE_ZONE_IDS[pickWeighted(r, SITE_ZONE_IDS.map((z) => 1))]!;
+    const zone = BASE_ZONE_IDS[pickWeighted(r, BASE_ZONE_IDS.map(() => 1))]!;
     const startTick = day * TICKS_PER_DAY + Math.floor(r() * TICKS_PER_DAY);
     const lead = Math.round(between(r, def.warn));
     const days = def.days[0] + Math.floor(r() * (def.days[1] - def.days[0] + 1));

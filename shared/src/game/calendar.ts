@@ -1,3 +1,4 @@
+import { taiwanHoliday, taiwanOffDay } from "./taiwan";
 import { CATEGORY_BY_ID, PERSONAS } from "./data";
 import type { PersonaId } from "./types";
 
@@ -377,6 +378,26 @@ function rawOff(day: number): boolean {
   rawOffCache.set(day, off);
   return off;
 }
+
+/** 商場當地的日曆：台灣商場用台灣假日（沒有日本的節日檔期；春節期間人潮多、其他假日略多） */
+export function calendarFor(day: number, taiwan: boolean): CalendarDay {
+  if (!taiwan) return calendarDay(day);
+  const hit = twCache.get(day);
+  if (hit) return hit;
+  const c = ymdOfDay(day);
+  const holiday = taiwanHoliday(day);
+  const spring = holiday !== null && /春節|除夕|小年夜/.test(holiday);
+  const traffic = Object.fromEntries(PERSONA_IDS.map((p) => [p, spring ? 1.25 : holiday ? 1.08 : 1])) as Record<PersonaId, number>;
+  const offDay = taiwanOffDay(day);
+  const tags: CalendarTag[] = [];
+  if (c.dow === 0 || c.dow === 6) tags.push("weekend");
+  if (holiday) tags.push("holiday");
+  const out: CalendarDay = { day, y: c.y, m: c.m, d: c.d, dow: c.dow, offDay, holiday, observances: [], streak: null, tags, traffic, demand: {} };
+  if (twCache.size > 5000) twCache.clear();
+  twCache.set(day, out);
+  return out;
+}
+const twCache = new Map<number, CalendarDay>();
 
 /** 這一天的日曆資訊（依遊戲日序快取） */
 export function calendarDay(day: number): CalendarDay {

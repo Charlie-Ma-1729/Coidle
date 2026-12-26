@@ -1,6 +1,7 @@
 import { hourShares } from "./siteTraffic";
 import type { Station } from "./site/stations";
 import { calendarDay } from "./calendar";
+import { isTaiwanSite, taiwanHoliday, taiwanOffDay } from "./taiwan";
 import { GAME_UTC_OFFSET_HOURS, PERSONAS, TICKS_PER_DAY, TICK_MINUTES, TIME_SCALE } from "./data";
 import type { MallClock, SpeedId } from "./types";
 
@@ -228,4 +229,11 @@ export function periodOf(hour: number, weekend: boolean, station?: Station): Per
   const max = Math.max(...t);
   const v = (t[hour] ?? 0) / max;
   return v >= 0.72 ? "peak" : v <= 0.3 ? "quiet" : "normal";
+}
+
+/** 商場當地的遊戲時間：台灣商場的假日、休息日照台灣行事曆 */
+export function mallTime(site: { station: string } | undefined, tick: number): TimeInfo {
+  const t = timeInfo(tick);
+  if (!isTaiwanSite(site)) return t;
+  return { ...t, holiday: taiwanHoliday(t.day), offDay: taiwanOffDay(t.day) };
 }

@@ -85,6 +85,7 @@ export * from "./game/railCard";
 export * from "./game/estate";
 export * from "./game/site/stations";
 export * from "./game/site/stationsExtra";
+export * from "./game/taiwan";
 export * from "./game/site/zones";
 export * from "./game/site/site";
 export * from "./game/site/assign";

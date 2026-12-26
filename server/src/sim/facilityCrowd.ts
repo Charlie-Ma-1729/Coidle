@@ -3,7 +3,8 @@ import {
   CATEGORY_BY_ID,
   FACILITY_BY_KIND,
   PERSONAS,
-  calendarTraffic,
+  calendarFor,
+  isTaiwanSite,
   conceptTraffic,
   dayOfTick,
   memberTrafficMult,
@@ -44,7 +45,7 @@ export function facilityCrowd(s: MallState, kind: string): { mult: number; share
   for (const p of PERSONAS) {
     const w = (demand[p.id] ?? 0) * p.dailyBase;
     if (w <= 0) continue;
-    const counted = weatherTraffic(weather, p.id) * calendarTraffic(day, p.id) * conceptTraffic(s.concept?.id, p.id);
+    const counted = weatherTraffic(weather, p.id) * calendarFor(day, isTaiwanSite(s.site)).traffic[p.id] * conceptTraffic(s.concept?.id, p.id);
     const m = (trafficMult(s, p.id, s.tick) / (counted || 1) / tierCut) * indexFactor(s, p) * promoTraffic(s, p.id) * parkingTrafficMult(s, p.id);
     base += w;
     sum += w * m;

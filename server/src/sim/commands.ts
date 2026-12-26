@@ -11,6 +11,7 @@ import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
   POLITICS_FALLBACK_DAYS,
   TIES_MIN_LEVEL,
   dayOfTick,
+  mallTime,
 } from "@coidle/shared";
 import { logFlow } from "./flow";
 import { specialAct } from "./special";
@@ -784,7 +785,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
     }
 
     case "walkFloor": {
-      const r = walkFloor(s, rngForTick(s.seed, s.tick ^ 0x3c6ef372), isOpen(s, timeInfo(s.tick)));
+      const r = walkFloor(s, rngForTick(s.seed, s.tick ^ 0x3c6ef372), isOpen(s, mallTime(s.site, s.tick)));
       if (!r.ok) return err(r.error);
       bump(s, "walks");
       break;
@@ -797,7 +798,7 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
     }
 
     case "patrolStart": {
-      const r = startPatrol(s, isOpen(s, timeInfo(s.tick)));
+      const r = startPatrol(s, isOpen(s, mallTime(s.site, s.tick)));
       if (!r.ok) return err(r.error);
       break;
     }

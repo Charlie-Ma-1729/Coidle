@@ -2,7 +2,7 @@
 // 每座商場各自模擬都算出同一份，不需要信件或資料庫。位置功能關閉時一律不排程。
 import { SITE_FEATURE } from "./assign";
 import { stationById, type Station } from "./stations";
-import { SITE_ZONES, SITE_ZONE_IDS, zoneOfStation, type SiteZoneId } from "./zones";
+import { BASE_ZONE_IDS, EXTRA_ZONE_IDS, SITE_ZONES, SITE_ZONE_IDS, zoneOfStation, type SiteZoneId } from "./zones";
 
 export type DisasterKind = "quake" | "tsunami" | "snow" | "typhoon";
 
@@ -67,21 +67,25 @@ const MINOR_SEED = 0x3f9a2b61;
 /** 第 day 天（伺服器日）發生的大型天災：全服同一天最多一件、只會落在一區（臨海才有海嘯）。 */
 export function majorOnDay(day: number): Disaster | null {
   if (!SITE_FEATURE.enabled || day < 0) return null;
-  if (unit(MAJOR_SEED, day) >= 1 / DISASTER.meanDays) return null;
-  const kind: DisasterKind = unit(MAJOR_SEED + 1, day) < 0.6 ? "quake" : "tsunami";
-  const w = SITE_ZONE_IDS.map((z) => (kind === "quake" ? SITE_ZONES[z].quake : SITE_ZONES[z].tsunami));
-  let x = unit(MAJOR_SEED + 2, day) * w.reduce((a, b) => a + b, 0);
-  let zone = SITE_ZONE_IDS[SITE_ZONE_IDS.length - 1]!;
+  return majorIn(day, BASE_ZONE_IDS, 0, 1 / DISASTER.meanDays) ?? majorIn(day, EXTRA_ZONE_IDS, 16, (1 / DISASTER.meanDays) * (EXTRA_ZONE_IDS.length / BASE_ZONE_IDS.length));
+}
+
+function majorIn(day: number, zones: SiteZoneId[], salt: number, chance: number): Disaster | null {
+  if (unit(MAJOR_SEED + salt, day) >= chance) return null;
+  const kind: DisasterKind = unit(MAJOR_SEED + salt + 1, day) < 0.6 ? "quake" : "tsunami";
+  const w = zones.map((z) => (kind === "quake" ? SITE_ZONES[z].quake : SITE_ZONES[z].tsunami));
+  let x = unit(MAJOR_SEED + salt + 2, day) * w.reduce((a, b) => a + b, 0);
+  let zone = zones[zones.length - 1]!;
   for (let i = 0; i < w.length; i++) {
     x -= w[i]!;
     if (x < 0) {
-      zone = SITE_ZONE_IDS[i]!;
+      zone = zones[i]!;
       break;
     }
   }
   const def = DISASTER_KINDS[kind];
-  const days = def.days[0] + Math.floor(unit(MAJOR_SEED + 3, day) * (def.days[1] - def.days[0] + 1));
-  return { id: `M${day}`, kind, zone, day, days, severity: 0.5 + 0.5 * unit(MAJOR_SEED + 4, day) };
+  const days = def.days[0] + Math.floor(unit(MAJOR_SEED + salt + 3, day) * (def.days[1] - def.days[0] + 1));
+  return { id: `M${day}`, kind, zone, day, days, severity: 0.5 + 0.5 * unit(MAJOR_SEED + salt + 4, day) };
 }
 
 /** 第 day 天發生的一般區域事件（可同時多區） */

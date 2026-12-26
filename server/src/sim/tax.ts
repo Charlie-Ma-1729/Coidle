@@ -21,6 +21,10 @@ import {
   siteMonthlyRent,
   siteOf,
   siteRentScale,
+  isTaiwanSite,
+  taiwanCorporateTax,
+  TW_TAX,
+  TW_VAT_SCALE,
   type DayStats,
   type MallState,
   type Obligation,
@@ -139,9 +143,17 @@ export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
   t.quarter.inputTax += closed.inTax + closed.fixedCredit;
   t.monthPayroll += wages;
 
+  const tw = isTaiwanSite(s.site) && !s.hq;
+  if (tw) {
+    // 帳上累積的是日本式消費稅額，換成台灣營業稅 5%
+    t.quarter.outputTax -= closed.outTax * (1 - TW_VAT_SCALE);
+    t.quarter.inputTax -= (closed.inTax + closed.fixedCredit) * (1 - TW_VAT_SCALE);
+  }
+
   const first = time.date.endsWith("-01");
   if (first) {
     const m = time.month;
+    const socialRate = tw ? TW_TAX.social : EMPLOYER_SOCIAL_RATE;
     // 商場地租（階段 7.5d）：開立上個月的地租；視為費用，可抵所得
     const rent = s.hq ? 0 : siteRentBill(s);
     if (rent > 0) {
@@ -153,7 +165,7 @@ export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
     }
     // 社會保險：上個月薪資的雇主負擔，月底前繳
     t.lastMonthPayroll = t.monthPayroll;
-    const social = addBill(s, "social", `${prevMonthLabel(m)}社會保險`, t.monthPayroll * EMPLOYER_SOCIAL_RATE, 25 * TICKS_PER_DAY);
+    const social = addBill(s, "social", `${prevMonthLabel(m)}社會保險`, t.monthPayroll * socialRate, 25 * TICKS_PER_DAY);
     t.monthPayroll = 0;
     if (social) deduct(s, social);
     if (social) note(s, `🧑‍💼 ${social.label}帳單 ${money(social.amount)} 已開立`);
@@ -162,23 +174,34 @@ export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
     if (royalty) deduct(s, royalty);
     t.monthRoyaltyBase = 0;
     // 固定資產稅（6、9、12、2 月，各四分之一）
-    if (!s.hq && (PROPERTY_MONTHS as readonly number[]).includes(m)) {
+    if (tw && (m === 5 || m === 11)) {
+      const rate = m === 5 ? TW_TAX.houseRate : TW_TAX.landRate;
+      const p = addBill(s, "property", m === 5 ? "房屋稅" : "地價稅", assessedValue(s) * TW_TAX.assessedRatio * rate, 30 * TICKS_PER_DAY);
+      if (p) deduct(s, p);
+      if (p) note(s, `🏢 ${p.label} ${money(p.amount)}`);
+    }
+    if (tw && m === 1) {
+      const b = addBill(s, "bonus", "年終獎金", t.lastMonthPayroll * TW_TAX.yearEndMonths * (1 + socialRate), 7 * TICKS_PER_DAY);
+      if (b) deduct(s, b);
+      if (b) note(s, `🎁 ${b.label} ${money(b.amount)} 將於本週發放`);
+    }
+    if (!tw && !s.hq && (PROPERTY_MONTHS as readonly number[]).includes(m)) {
       const p = addBill(s, "property", `${m} 月固定資產稅・都市計畫稅（第 ${PROPERTY_MONTHS.indexOf(m as never) + 1} 期）`, (assessedValue(s) * PROPERTY_TAX_RATE) / 4, 28 * TICKS_PER_DAY);
       if (p) deduct(s, p);
       if (p) note(s, `🏢 ${p.label} ${money(p.amount)}`);
     }
     // 夏冬獎金（以上個月薪資為基準，含社會保險負擔）
-    if ((BONUS_MONTHS as readonly number[]).includes(m)) {
+    if (!tw && (BONUS_MONTHS as readonly number[]).includes(m)) {
       const b = addBill(s, "bonus", `${m === 6 ? "夏季" : "冬季"}獎金`, t.lastMonthPayroll * BONUS_FACTOR * (1 + EMPLOYER_SOCIAL_RATE), 7 * TICKS_PER_DAY);
       if (b) deduct(s, b);
       if (b) note(s, `🎁 ${b.label} ${money(b.amount)} 將於本週發放`);
     }
     // 消費稅：每季（1、4、7、10 月）結算上一季，下個月底前繳；進項大於銷項就是還付
-    if ([1, 4, 7, 10].includes(m)) {
+    if ((tw ? [1, 3, 5, 7, 9, 11] : [1, 4, 7, 10]).includes(m)) {
       const due = t.quarter.outputTax - t.quarter.inputTax;
       t.quarter = { outputTax: 0, inputTax: 0 };
       if (due > 0) {
-        const c = addBill(s, "consumption", `${prevQuarterLabel(m)}消費稅`, due, 30 * TICKS_PER_DAY);
+        const c = addBill(s, "consumption", tw ? `${prevMonthLabel(m)}為止兩個月營業稅` : `${prevQuarterLabel(m)}消費稅`, due, 30 * TICKS_PER_DAY);
         if (c) note(s, `🧾 ${c.label} ${money(c.amount)}（銷項 − 進項）`);
       } else if (due < 0) {
         s.funds += -due;
@@ -187,7 +210,7 @@ export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
       }
     }
     // 法人稅等：4 月結算上一個會計年度（可用累積虧損抵），5 月底前繳
-    if (m === 4) {
+    if (m === (tw ? 5 : 4)) {
       const income = t.fy.profit;
       let taxable = Math.max(0, income);
       if (income <= 0) t.lossCarry += -income;
@@ -196,17 +219,17 @@ export function taxDaily(s: MallState, time: TimeInfo, closed: DayStats): void {
         taxable = income - use;
         t.lossCarry -= use;
       }
-      const ct = corporateTax(taxable);
-      t.lastYearCorporate = ct.total;
-      const c = addBill(s, "corporate", `${time.date.slice(0, 4)} 年度法人稅等（決算）`, ct.total - t.fy.interimPaid, 58 * TICKS_PER_DAY);
+      const total = tw ? taiwanCorporateTax(taxable) : corporateTax(taxable).total;
+      t.lastYearCorporate = total;
+      const c = addBill(s, "corporate", `${time.date.slice(0, 4)} ${tw ? "年營利事業所得稅（結算）" : "年度法人稅等（決算）"}`, total - t.fy.interimPaid, (tw ? 27 : 58) * TICKS_PER_DAY);
       t.fy = { profit: 0, interimPaid: 0 };
-      addLog(s, "info", `🏛 年度決算：所得 ${money(income)}，法人稅等 ${money(ct.total)}（實質稅率 ${(ct.effective * 100).toFixed(0)}%）。`);
+      addLog(s, "info", `🏛 年度決算：所得 ${money(income)}，${tw ? "營所稅" : "法人稅等"} ${money(total)}（實質稅率 ${income > 0 ? Math.round((total / income) * 100) : 0}%）。`);
       if (c) note(s, `🏛 ${c.label} ${money(c.amount)}，5 月底前繳納`);
     }
     // 中間申報（10 月）：預繳上一年稅額的一半
-    if (m === 10 && t.lastYearCorporate > 0) {
+    if (m === (tw ? 9 : 10) && t.lastYearCorporate > 0) {
       const half = t.lastYearCorporate / 2;
-      const c = addBill(s, "corporate_interim", "法人稅等（中間申報）", half, 28 * TICKS_PER_DAY);
+      const c = addBill(s, "corporate_interim", tw ? "營所稅（暫繳）" : "法人稅等（中間申報）", half, 28 * TICKS_PER_DAY);
       if (c) {
         t.fy.interimPaid += c.amount;
         note(s, `🏛 ${c.label} ${money(c.amount)}`);

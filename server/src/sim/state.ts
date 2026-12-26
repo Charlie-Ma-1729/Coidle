@@ -15,8 +15,8 @@ import {
   newClock,
   ZONE_BY_ID,
   emptyWeatherTicks,
-  calendarDemand,
-  calendarTraffic,
+  calendarFor,
+  isTaiwanSite,
   regionTraffic,
   conceptDemand,
   conceptTraffic,
@@ -236,7 +236,7 @@ export function demandMult(s: MallState, category: string, tick: number): number
   for (const mod of s.modifiers) {
     if (mod.kind === "demand" && mod.category === category && mod.endTick > tick) m *= mod.mult;
   }
-  return m * weatherDemand(weatherNow(s), category) * calendarDemand(dayOfTick(tick), category) * conceptDemand(s.concept?.id, category);
+  return m * weatherDemand(weatherNow(s), category) * (calendarFor(dayOfTick(tick), isTaiwanSite(s.site)).demand[category] ?? 1) * conceptDemand(s.concept?.id, category);
 }
 
 export function trafficMult(s: MallState, persona: PersonaId, tick: number): number {
@@ -252,7 +252,7 @@ export function trafficMult(s: MallState, persona: PersonaId, tick: number): num
   // 商場位置（階段 7.5）：沒有位置時三個係數都是 1（結果與舊版相同）
   const st = siteOf(s.site);
   const siteFx = st ? siteTraffic(st) * siteMix(st)[persona] * (persona === "tourist" ? zoneTouristSeason(stationZone(st), ymdOfDay(dayOfTick(tick)).m) : 1) * regionTraffic(dayOfTick(tick), stationZone(st), persona) : 1;
-  return m * fx * siteFx * weatherTraffic(weatherNow(s), persona) * calendarTraffic(dayOfTick(tick), persona) * conceptTraffic(s.concept?.id, persona) * memberTrafficMult(effMembers(s.members, s.tick));
+  return m * fx * siteFx * weatherTraffic(weatherNow(s), persona) * calendarFor(dayOfTick(tick), isTaiwanSite(s.site)).traffic[persona] * conceptTraffic(s.concept?.id, persona) * memberTrafficMult(effMembers(s.members, s.tick));
 }
 
 /** 有效品質：等級決定上限，新鮮感過低會打折（新鮮感 20 時打 6 折）；菜單上的招牌與新品再加分 */

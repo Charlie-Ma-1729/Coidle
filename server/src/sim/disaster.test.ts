@@ -1,4 +1,4 @@
-import { npcDisasterLoss, SITE_FEATURE, TICKS_PER_DAY, majorOnDay, minorOnDay, disasterHits, stationById, DISASTER, type MallState } from "@coidle/shared";
+import { BASE_ZONE_IDS, npcDisasterLoss, SITE_FEATURE, TICKS_PER_DAY, majorOnDay, minorOnDay, disasterHits, stationById, DISASTER, type MallState } from "@coidle/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { disasterDaily, disasterPrep } from "./disaster";
 import { createInitialState } from "./state";
@@ -15,7 +15,8 @@ describe("區域災害（7.5g）", () => {
     SITE_FEATURE.enabled = true;
     const days = 100_000;
     let n = 0;
-    for (let d = 0; d < days; d++) if (majorOnDay(d)) n++;
+    // 舊 8 區的頻率不變；擴張地區另外抽，不算在這裡
+    for (let d = 0; d < days; d++) if (BASE_ZONE_IDS.includes(majorOnDay(d)?.zone as never)) n++;
     const mean = days / n;
     expect(mean).toBeGreaterThan(DISASTER.meanDays * 0.85);
     expect(mean).toBeLessThan(DISASTER.meanDays * 1.15);

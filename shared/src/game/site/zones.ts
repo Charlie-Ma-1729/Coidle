@@ -5,6 +5,10 @@ import { stationById } from "./stations";
 export type SiteZoneId = "hk" | "th" | "kt" | "hs" | "tk" | "ks" | "cs" | "ky" | "ok" | "kf" | "tn" | "ts" | "ny";
 export const SITE_ZONE_IDS: SiteZoneId[] = ["hk", "th", "kt", "hs", "tk", "ks", "cs", "ky", "ok", "kf", "tn", "ts", "ny"];
 
+/** 原本的 8 區：全服抽籤（天災、供應衝擊）只在這些區裡抽，擴張地區另外抽，舊排程不受影響 */
+export const BASE_ZONE_IDS: SiteZoneId[] = SITE_ZONE_IDS.slice(0, 8);
+export const EXTRA_ZONE_IDS: SiteZoneId[] = SITE_ZONE_IDS.slice(8);
+
 export interface SiteZoneDef {
   id: SiteZoneId;
   name: string;
