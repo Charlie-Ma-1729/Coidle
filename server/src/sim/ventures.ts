@@ -34,6 +34,9 @@ import {
   type StaffingLine,
   type StaffingState,
   type TimeInfo,
+  rollIssue,
+  settleIssues,
+  type GState,
 } from "@coidle/shared";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
@@ -295,6 +298,8 @@ export function venturesDaily(s: MallState, time: TimeInfo): void {
   if (v.slump && v.slump.until <= day) delete v.slump;
   if (v.promo && v.promo.until <= day) delete v.promo;
   const r = staffingDay(v, day, s.shops.length, (v.slump?.mult ?? 1) * (v.promo?.mult ?? 1));
+  const g = v as unknown as GState;
+  r.revenue -= settleIssues("staffing", g, day, r.revenue);
   credit(s, v, r.revenue - r.cost); // 分配制：進事業自己的現金；舊事業進商場現金
   s.today.revenue += r.revenue;
   s.totalRevenue += r.revenue;
@@ -302,6 +307,7 @@ export function venturesDaily(s: MallState, time: TimeInfo): void {
   s.today.outTax += taxPortion(r.revenue, CONSUMPTION_STANDARD);
   v.profit += r.revenue - r.cost;
   v.last = r;
+  rollIssue("staffing", g, day, s.seed);
   v.hist.push(r);
   if (v.hist.length > HIST_DAYS) v.hist.splice(0, v.hist.length - HIST_DAYS);
   // 專精度：有開的線每天累積，專攻的線快一些

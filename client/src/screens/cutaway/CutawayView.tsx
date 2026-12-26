@@ -1,11 +1,11 @@
 // 房間剖面主畫面：Pixi 場景＋每個房間一個可點的熱區。點房間打開它的分頁。
-import { dayOfTick, isHostDay, keibaSiteOf, timeInfo, type GState, type PublicMallState } from "@coidle/shared";
+import { dayOfTick, isHostDay, keibaSiteOf, timeInfo, type GState, type PublicMallState, type VentureIssue } from "@coidle/shared";
 import { useVenueRace } from "../keiba/venueRace";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { CutawayScene, View } from "./CutawayScene";
 import { CUTAWAYS, planFor } from "./rooms";
 
-export function CutawayView({ s, kind, v, onOpen }: { s: PublicMallState; kind: string; v: GState; onOpen: (tab: string) => void }) {
+export function CutawayView({ s, kind, v, onOpen, issues = [], onIssue }: { s: PublicMallState; kind: string; v: GState; onOpen: (tab: string, name: string) => void; issues?: VentureIssue[]; onIssue?: (id: string) => void }) {
   const [portrait, setPortrait] = useState(true);
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
   const [ready, setReady] = useState(false);
@@ -52,13 +52,21 @@ export function CutawayView({ s, kind, v, onOpen }: { s: PublicMallState; kind: 
     <div class="tg-stage">
       <div class="tg-canvas" ref={host} />
       {plan.rooms.map((r) => (
-        <button key={r.def.name} type="button" class="tg-room" style={`left:${view.x + r.x * view.scale}px;top:${view.y + r.y * view.scale}px;width:${r.w * view.scale}px;height:${r.h * view.scale}px`} onClick={() => onOpen(r.n > 0 ? r.def.tab : (r.def.buildTab ?? r.def.tab))}>
+        <button key={r.def.name} type="button" class="tg-room" style={`left:${view.x + r.x * view.scale}px;top:${view.y + r.y * view.scale}px;width:${r.w * view.scale}px;height:${r.h * view.scale}px`} onClick={() => onOpen(r.n > 0 ? r.def.tab : (r.def.buildTab ?? r.def.tab), r.def.name)}>
           <span>
             {r.def.name}
             {r.def.count ? (r.n > 0 ? ` ×${r.n}` : "　＋建置") : ""}
           </span>
         </button>
       ))}
+      {issues.map((q) => {
+        const room = plan.rooms.find((x) => x.def.theme === q.room) ?? plan.rooms[0]!;
+        return (
+          <button key={q.id} type="button" class="vg-bang" style={`left:${view.x + (room.x + room.w / 2) * view.scale}px;top:${view.y + (room.y + room.h / 2) * view.scale}px`} aria-label={q.title} onClick={() => onIssue?.(q.id)}>
+            !
+          </button>
+        );
+      })}
     </div>
   );
 }

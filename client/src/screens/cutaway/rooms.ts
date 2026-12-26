@@ -54,7 +54,7 @@ export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
     sign: 0xff8a3a,
     rooms: [
       { theme: "kitchen", name: "中央廚房", tab: "sum", count: plantsOf },
-      { theme: "lab", name: "品牌研發", tab: "brand", count: (v) => deep<{ brands?: unknown[] }>(v, "food")?.brands?.length ?? 0 },
+      { theme: "lab", name: "品牌研發", tab: "brand", count: (v) => v.assets.lab ?? 0 },
       { theme: "shelf", name: "超市櫃位", tab: "sum", count: shelvesOf },
       { theme: "diner", name: "外食分店", tab: "sales", count: (v) => outletsOf(v).length },
       { theme: "office", name: "營運室", tab: "ops" },
@@ -86,8 +86,10 @@ export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
 };
 
 export const ROOM_W = 128;
-export const ROOF = 28;
-export const GROUND = 14;
+/** 店面之間的走道、上下邊界 */
+export const GAP_X = 10;
+export const GAP_Y = 14;
+export const EDGE = 12;
 
 export interface Room {
   x: number;
@@ -105,14 +107,14 @@ export interface Plan {
   rooms: Room[];
 }
 
-/** 直向 2 欄 3 層、橫向 3 欄 2 層 */
+/** 直向 2 欄、橫向 3 欄（四間的排 2×2）；每間是獨立的店面，不疊成一棟樓 */
 export function planFor(kind: string, v: GState, portrait: boolean): Plan {
   const cols = portrait || CUTAWAYS[kind]!.rooms.length === 4 ? 2 : 3;
-  const h = portrait ? 126 : 96;
+  const h = portrait ? 126 : 112;
   const defs = CUTAWAYS[kind]!.rooms;
   return {
-    W: cols * ROOM_W + 8,
-    H: ROOF + Math.ceil(defs.length / cols) * h + GROUND,
-    rooms: defs.map((def, i) => ({ x: 4 + (i % cols) * ROOM_W, y: ROOF + Math.floor(i / cols) * h, w: ROOM_W, h, def, n: def.count ? def.count(v) : 1 })),
+    W: cols * ROOM_W + (cols + 1) * GAP_X,
+    H: EDGE + Math.ceil(defs.length / cols) * (h + GAP_Y) + EDGE,
+    rooms: defs.map((def, i) => ({ x: GAP_X + (i % cols) * (ROOM_W + GAP_X), y: EDGE + Math.floor(i / cols) * (h + GAP_Y), w: ROOM_W, h, def, n: def.count ? def.count(v) : 1 })),
   };
 }

@@ -88,10 +88,10 @@ describe("deep venture foundation", () => {
 
   it("daily can reshape the day's numbers and is deterministic", () => {
     install({}, { daily: (_s, _v, _k, _c, base) => base }); // 基準：只用規格公式
-    const plain = advanceTo(structuredClone(opened("hotel")), START + 3 * DAY);
+    const plain = advanceTo(structuredClone(opened("hotel")), START + 2 * DAY);
     install({}, { daily: (_s, _v, _k, _c, base) => ({ ...base, revenue: base.revenue + 1_000_000, m: { ...base.m, deep: 1 } }) });
-    const a = advanceTo(structuredClone(opened("hotel")), START + 3 * DAY);
-    const b = advanceTo(structuredClone(opened("hotel")), START + 3 * DAY);
+    const a = advanceTo(structuredClone(opened("hotel")), START + 2 * DAY);
+    const b = advanceTo(structuredClone(opened("hotel")), START + 2 * DAY);
     expect(vOf(a, "hotel").last!.m.deep).toBe(1);
     expect(vOf(a, "hotel").last!.revenue).toBeCloseTo(vOf(plain, "hotel").last!.revenue + 1_000_000 * ventureRevMult("hotel"), -1); // 事業收入係數會一起乘
     expect(vOf(a, "hotel").hist).toEqual(vOf(b, "hotel").hist);

@@ -13,12 +13,19 @@ import {
   ventureRevMult,
   siteVentureMult,
   hotelNearMult,
-  estateHotelByPref, insView, railStationsByPref,
+  estateHotelByPref,
+  insView,
+  railStationsByPref,
   railSummary,
   type GState,
   type MallState,
   type TimeInfo,
   type VentureSpec,
+  ISSUE_CHOICES,
+  issueById,
+  issueCost,
+  rollIssue,
+  settleIssues,
 } from "@coidle/shared";
 import { SITES, type SiteId } from "../../../shared/src/game/deep/hotelData";
 import { createRng, hash32 } from "./rng";
@@ -133,6 +140,8 @@ export function resolveVentureEvent(s: MallState, kind: string, optionId: string
 
 /** 深度事業的專屬動作：action 要登記在 shared 的 DEEP 模組，實際處理交給 sim/deep/<kind>.ts */
 export function ventureAct(s: MallState, cmd: { kind: string; action: string; args?: Record<string, unknown> }, day: number): Err {
+  // 現場狀況：所有事業（含人力派遣）共用；賽馬有自己的開賽日版本
+  if (cmd.action === "issue" && baseKind(cmd.kind) !== "keiba") return resolveIssue(s, cmd.kind, cmd.args ?? {});
   const spec = specOfKey(cmd.kind);
   const v = spec && stateOf(s, cmd.kind);
   if (!spec || !v) return "還沒有開辦這個事業";
@@ -142,6 +151,26 @@ export function ventureAct(s: MallState, cmd: { kind: string; action: string; ar
   const handler = DEEP_SIM[baseKind(cmd.kind)]?.act;
   if (!handler) return "這個事業還不能做這個動作";
   return handler(s, v, cmd.kind, String(cmd.action), args, day);
+}
+
+function resolveIssue(s: MallState, key: string, args: Record<string, unknown>): Err {
+  const ventures = (s.ventures ?? {}) as Record<string, GState | undefined>;
+  const v = Object.hasOwn(ventures, key) ? ventures[key] : undefined;
+  if (!v) return "還沒有開辦這個事業";
+  const x = v.issues?.find((i) => i.id === args.id);
+  const def = x && issueById(baseKind(key), x.id);
+  if (!x || !def) return "這件事已經過去了";
+  const i = Number(args.option);
+  const choice = ISSUE_CHOICES[i];
+  if (!choice) return "沒有這個辦法";
+  const cost = issueCost(v, def, i);
+  if (walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
+  credit(s, v, -cost);
+  s.today.fixed += cost;
+  v.profit -= cost;
+  v.issues = v.issues!.filter((q) => q !== x);
+  v.handled = { day: x.day, rate: (v.handled?.day === x.day ? v.handled.rate : 0) + def.penalty * choice.keep };
+  return null;
 }
 
 /** 每日結算（日報之前）：營收與成本進同一套每日帳，事件出現與逾時處理，專精度累積 */
@@ -196,7 +225,10 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     const site = s.hq && OWN_LOCATION.has(spec.kind) ? undefined : s.site;
     if (v.promo && v.promo.until <= day) delete v.promo;
     const mult = (v.promo?.mult ?? 1) * (v.slump?.mult ?? 1) * ventureRevMult(spec.kind) * siteVentureMult(spec.kind, site, time.month) * (hotelDest ? hotelNearMult(site, hotelDest) : 1); // 所在站連動（7.5h；沒位置＝1）
-    const r0 = mult === 1 ? base : { ...base, revenue: Math.round(base.revenue * mult) };
+    const r1 = mult === 1 ? base : { ...base, revenue: Math.round(base.revenue * mult) };
+    // 沒處理的現場狀況扣營收（賽馬在 keibaSim 裡自己算）
+    const lost = spec.kind === "keiba" ? 0 : settleIssues(spec.kind, v, day, r1.revenue);
+    const r0 = lost ? { ...r1, revenue: r1.revenue - lost } : r1;
     const r = commissionProviderDaily(v, day, tendersDaily(s, key, v, day, r0)); // 政府標案：到期、開標、履約收支併進當天的帳；事業間委託：收款與履約成本
     const noncash = Math.max(0, Math.min(r.cost, r.noncash ?? 0)); // 折舊：算費用、不動現金
     credit(s, v, r.revenue - r.cost + noncash); // 分配制：進事業自己的現金；舊事業進商場現金
@@ -210,6 +242,7 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     v.last = r;
     v.hist.push(r);
     if (v.hist.length > GKIND_MAX_HIST) v.hist.splice(0, v.hist.length - GKIND_MAX_HIST);
+    if (spec.kind !== "keiba") rollIssue(key, v, day, s.seed);
     const active = spec.activeLines(v);
     for (const line of active) v.xp[line] = (v.xp[line] ?? 0) + (v.focus === line ? 1.5 : 1);
     if (!v.event && active.length > 0) {

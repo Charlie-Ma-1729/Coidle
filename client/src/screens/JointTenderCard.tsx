@@ -138,7 +138,7 @@ function JointRow({ s, t, vents, day }: { s: PublicMallState; t: JointTender; ve
             ))}
           </div>
           <div class="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <input type="range" min={lo} max={t.budget} step={1000} value={price} onInput={(e) => setPrice(Number((e.target as HTMLInputElement).value))} style={{ flex: 1, minWidth: 120 }} />
+            <input type="number" inputMode="numeric" min={lo} max={t.budget} step={1000} value={price} onChange={(e) => setPrice(Number((e.target as HTMLInputElement).value))} style={{ width: "9em" }} />
             <span class="small">
               全案報價 <b>{money(price)}</b>／日
             </span>

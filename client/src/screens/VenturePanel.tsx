@@ -155,7 +155,10 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
             <div class="row">
               {spec.prices.map((p) => (
                 <Field key={p.id} label={p.label} hint={p.hint}>
-                  <input type="number" min={0.7} max={1.5} step={0.05} value={v.prices[p.id] ?? 1} onChange={(e) => run({ type: "ventureOps", kind: key, prices: { [p.id]: Number((e.target as HTMLInputElement).value) } }, "已更新")} />
+                  <span class="kv-num">
+                    <input type="number" inputMode="numeric" min={70} max={150} step={1} value={Math.round((v.prices[p.id] ?? 1) * 100)} onChange={(e) => run({ type: "ventureOps", kind: key, prices: { [p.id]: Math.min(150, Math.max(70, Math.round(Number((e.target as HTMLInputElement).value) || 100))) / 100 } }, "已更新")} />
+                    ％
+                  </span>
                 </Field>
               ))}
             </div>

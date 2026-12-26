@@ -709,3 +709,9 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .kv-street .st-side { bottom: auto; max-height: calc(100% - 20px); }
 .kv-num { display: inline-flex; align-items: center; gap: 4px; }
 .kv-num input { width: 6em; }
+.vg-bang { position: absolute; z-index: 3; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid #fff; background: #e03a3a; color: #fff; font-size: 1.1rem; font-weight: 900; cursor: pointer; animation: kv-bob 1s ease-in-out infinite; }
+.vg-issues { display: flex; flex-wrap: wrap; gap: 6px; order: -2; }
+.vg-issues button { border: 1px solid #ff6b8a; border-radius: 999px; background: rgba(255, 107, 138, 0.18); color: inherit; font: inherit; font-size: 0.82rem; padding: 6px 12px; cursor: pointer; }
+.vg-books { display: flex; flex-wrap: wrap; gap: 6px; order: -3; }
+.vg-books button { flex: 1; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: inherit; font: inherit; font-size: 0.85rem; padding: 8px; cursor: pointer; }
+.vg-books button.on { background: var(--panel); border-color: #4fc3f7; }

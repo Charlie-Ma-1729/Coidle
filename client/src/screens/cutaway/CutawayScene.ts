@@ -6,7 +6,7 @@ import { retireApp, lifeBegin, lifeEnd } from "../../ui/pixiLife";
 import { darken, lighten } from "../../stage/color";
 import { getPersonTexture, makeCanvas, r, toTexture, type Ctx } from "../../stage/sprites";
 import { dayTint, lampLevel } from "../../stage/lighting";
-import { GROUND, ROOF, type Plan, type Room, type Theme } from "./rooms";
+import { GAP_Y, type Plan, type Room, type Theme } from "./rooms";
 import type { LiveFrame } from "../keiba/venueRace";
 
 export interface View {
@@ -343,50 +343,70 @@ function drawRoom(x: Ctx, room: Room) {
   const { x: rx, y: ry, w, h, def, n } = room;
   const wall = WALL[def.theme];
   const fy = ry + h - 22;
-  r(x, wall, rx, ry, w, h);
-  for (let k = 0; k < w; k += 12) r(x, darken(wall, 0.1), rx + k, ry + 2, 1, fy - ry - 2);
-  r(x, lighten(wall, 0.18), rx, ry, w, 2);
+  // 後牆只有一層樓高，上面是遮棚，再上面就是空地
+  if (n <= 0) {
+    // 還沒蓋：圍起來的空地、紙箱、三角錐
+    r(x, 0xa98a62, rx + 4, fy - 26, w - 8, 46);
+    for (let k = 0; k < 24; k++) r(x, 0x96784f, rx + 8 + ((k * 37) % (w - 16)), fy - 22 + ((k * 11) % 40), 3, 2);
+    for (let px = rx + 4; px <= rx + w - 6; px += 17) r(x, 0x7a5230, px, fy - 36, 3, 16);
+    r(x, 0x7a5230, rx + 4, fy - 32, w - 8, 2);
+    box(x, rx + 26, fy - 8, 18, 14, 0xc8964f);
+    box(x, rx + 44, fy - 4, 14, 10, 0xb0844a);
+    for (let k = 0; k < 2; k++) {
+      r(x, 0xff8a3a, rx + 82 + k * 16, fy + 4, 10, 4);
+      r(x, 0xff8a3a, rx + 85 + k * 16, fy - 4, 4, 8);
+      r(x, 0xf2efe6, rx + 85 + k * 16, fy - 1, 4, 2);
+    }
+    return;
+  }
+  const top = fy - 72;
+  r(x, 0x000000, rx + 4, fy + 20, w - 2, 6, 0.18);
+  r(x, wall, rx, top, w, fy - top);
+  for (let k = 0; k < w; k += 12) r(x, darken(wall, 0.1), rx + k, top, 1, fy - top);
   r(x, darken(wall, 0.3), rx, fy - 3, w, 3);
   r(x, FLOOR[def.theme], rx, fy, w, 22);
   r(x, lighten(FLOOR[def.theme], 0.15), rx, fy, w, 1);
   for (let k = 0; k < 4; k++) r(x, darken(FLOOR[def.theme], 0.16), rx, fy + 4 + k * 5, w, 1);
-  if (n > 0) PROPS[def.theme](x, rx, fy, n);
-  else {
-    // 還沒蓋：空地、紙箱、施工三角錐
-    box(x, rx + 22, fy - 14, 18, 14, 0xa9824f);
-    box(x, rx + 40, fy - 10, 14, 10, 0x9a7444);
-    for (let k = 0; k < 2; k++) {
-      r(x, 0xff8a3a, rx + 82 + k * 16, fy - 4, 10, 4);
-      r(x, 0xff8a3a, rx + 85 + k * 16, fy - 12, 4, 8);
-      r(x, 0xf2efe6, rx + 85 + k * 16, fy - 9, 4, 2);
-    }
+  PROPS[def.theme](x, rx, fy, n);
+  // 立柱與條紋遮棚
+  const awning = lighten(wall, 0.3);
+  r(x, 0x4a3222, rx, top, 3, fy - top + 20);
+  r(x, 0x4a3222, rx + w - 3, top, 3, fy - top + 20);
+  for (let k = 0; k * 12 < w + 4; k++) {
+    const px = rx - 2 + k * 12;
+    const wide = Math.min(12, rx + w + 2 - px);
+    r(x, k % 2 ? 0xf2efe6 : awning, px, top - 11, wide, 11);
+    r(x, k % 2 ? 0xf2efe6 : awning, px + 2, top, Math.max(0, wide - 4), 3);
   }
-  r(x, 0x171327, rx, ry + h - 2, w, 2);
-  r(x, 0x171327, rx, ry, 2, h);
-  r(x, 0x171327, rx + w - 2, ry, 2, h);
+  r(x, darken(awning, 0.35), rx - 2, top - 13, w + 4, 3);
+  void ry;
+  void h;
 }
 
+/** 地面：草地、每排店面前的石板走道、樹和路燈 */
 function paint(input: SceneInput): HTMLCanvasElement {
-  const { plan, sign } = input;
+  const { plan } = input;
   const { c, x } = makeCanvas(plan.W, plan.H);
-  r(x, 0x1a1a3d, 0, 0, plan.W, plan.H);
-  for (let k = 0; k < plan.W; k += 22) {
-    const hh = 10 + ((k * 7) % 17);
-    r(x, 0x26264f, k, ROOF - hh, 18, hh);
-    for (let j = 0; j < 3; j++) r(x, 0xffd98a, k + 3 + j * 5, ROOF - hh + 3, 2, 2, (k + j) % 3 ? 0.7 : 0.15);
+  r(x, GRASS, 0, 0, plan.W, plan.H);
+  for (let k = 0; k < 420; k++) r(x, k % 2 ? 0x6aa85a : 0x548a48, (k * 73) % plan.W, (k * 131) % plan.H, 2, 2);
+  for (const room of plan.rooms) {
+    const fy = room.y + room.h - 22;
+    r(x, 0xb9b0a0, 0, fy + 14, plan.W, 8 + GAP_Y);
+    for (let k = 0; k < plan.W; k += 16) r(x, 0xa49a88, k, fy + 14, 1, 8 + GAP_Y);
   }
-  r(x, 0x3a2f5c, 4, ROOF - 6, plan.W - 8, 6);
-  r(x, 0x2a2347, plan.W / 2 - 34, 4, 68, 17);
-  r(x, sign, plan.W / 2 - 34, 4, 68, 2);
-  r(x, sign, plan.W / 2 - 34, 19, 68, 2);
-  for (let k = 0; k < 6; k++) r(x, k % 2 ? lighten(sign, 0.3) : sign, plan.W / 2 - 27 + k * 10, 9, 6, 7);
+  for (const room of plan.rooms) {
+    for (const tx of [room.x - 5, room.x + room.w + 5]) {
+      const fy = room.y + room.h - 22;
+      r(x, 0x6a4a30, tx - 1, fy - 14, 2, 14);
+      r(x, 0x3f7a34, tx - 5, fy - 26, 10, 14);
+      r(x, 0x4f8f40, tx - 3, fy - 30, 6, 6);
+    }
+  }
   for (const room of plan.rooms) drawRoom(x, room);
-  const gy = plan.H - GROUND;
-  r(x, 0x6a6a7a, 0, gy, plan.W, 5);
-  r(x, 0x2c2c3a, 0, gy + 5, plan.W, 9);
-  for (let k = 0; k < plan.W; k += 18) r(x, 0xe0c060, k + 3, gy + 9, 8, 1);
   return c;
 }
+
+const GRASS = 0x5f9a4e;
 
 /** 房間裡有幾個人走動：設施越多越熱鬧 */
 export const staffOf = (room: Room): number => (room.n <= 0 ? 0 : !room.def.count ? 1 : Math.min(3, 1 + Math.floor(room.n / 2)));
@@ -413,7 +433,7 @@ export class CutawayScene {
     const app = new Application();
     lifeBegin();
     try {
-      await app.init({ background: 0x1a1a3d, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
+      await app.init({ background: GRASS, resizeTo: host, antialias: false, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true, roundPixels: true });
     } catch (e) {
       lifeEnd(null);
       throw e;
@@ -592,23 +612,24 @@ export class CutawayScene {
           break;
       }
     }
-    const gy = input.plan.H - GROUND;
-    for (let k = 0; k < 3; k++) {
-      const x = ((t * (12 + k * 5) + k * 97) % (input.plan.W + 40)) - 20;
-      const px = k % 2 ? input.plan.W - x : x;
-      fx.rect(px, gy + 4, 14, 6).fill([0x4f8fe3, 0xf2efe6, 0x52b788][k]!).rect(px + 3, gy + 1, 7, 3).fill(0xbfe6f2);
-    }
+    // 走道上的路人
+    const rows = [...new Set(input.plan.rooms.map((q) => q.y + q.h - 22))];
+    rows.forEach((fy, i) => {
+      const px = ((t * (9 + i * 3) + i * 97) % (input.plan.W + 30)) - 15;
+      const at = i % 2 ? input.plan.W - px : px;
+      const step = Math.floor(t * 4 + i) % 2;
+      fx.rect(at, fy + 16, 5, 5).fill(0xf0c8a0).rect(at - 1, fy + 21, 7, 7).fill(GOODS[i % GOODS.length]!).rect(at + step, fy + 28, 2, 4).fill(0x20202c).rect(at + 3 - step, fy + 28, 2, 4).fill(0x20202c);
+    });
     const tint = dayTint(input.minute);
     const lamp = lampLevel(input.minute);
     this.night.clear().rect(0, 0, input.plan.W, input.plan.H).fill({ color: tint.color, alpha: Math.min(0.35, tint.alpha) });
     this.lamps.clear();
     for (const room of input.plan.rooms) {
       if (room.n <= 0) {
-        this.lamps.rect(room.x + 2, room.y + 2, room.w - 4, room.h - 4).fill({ color: 0x0a0a18, alpha: 0.45 });
-        continue;
+                continue;
       }
-      this.lamps.rect(room.x + room.w / 2 - 8, room.y + 2, 16, 2).fill({ color: 0xfff2c0, alpha: 0.4 + lamp * 0.6 });
-      if (lamp > 0.05) this.lamps.ellipse(room.x + room.w / 2, room.y + 12, 34, 12).fill({ color: 0xffc870, alpha: 0.1 * lamp });
+      this.lamps.rect(room.x + room.w / 2 - 8, room.y + room.h - 92, 16, 2).fill({ color: 0xfff2c0, alpha: 0.4 + lamp * 0.6 });
+      if (lamp > 0.05) this.lamps.ellipse(room.x + room.w / 2, room.y + room.h - 82, 34, 12).fill({ color: 0xffc870, alpha: 0.1 * lamp });
     }
   }
 }

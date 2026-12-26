@@ -171,7 +171,7 @@ export function CrossGroupCard({ s }: { s: PublicMallState }) {
               </select>
             </div>
             <div class="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-              <input type="range" min={range.min} max={range.max} step={Math.max(1, Math.round((range.max - range.min) / 100))} value={rate} onInput={(e) => setCmRate(Number((e.target as HTMLInputElement).value))} style={{ flex: 1, minWidth: 120 }} />
+              <input type="number" inputMode="numeric" min={range.min} max={range.max} step={Math.max(1, Math.round((range.max - range.min) / 100))} value={rate} onChange={(e) => setCmRate(Number((e.target as HTMLInputElement).value))} style={{ width: "9em" }} />
               <span class="small">
                 每日 <b>{money(rate)}</b>（市價 {money(range.market)}）
               </span>
@@ -221,7 +221,7 @@ export function CrossGroupCard({ s }: { s: PublicMallState }) {
                   <span class="small dim">夥伴 {100 - jPct}%</span>
                 </div>
                 <div class="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                  <input type="range" min={lo} max={tender.budget} step={500} value={price} onInput={(e) => setJPrice(Number((e.target as HTMLInputElement).value))} style={{ flex: 1, minWidth: 120 }} />
+                  <input type="number" inputMode="numeric" min={lo} max={tender.budget} step={500} value={price} onChange={(e) => setJPrice(Number((e.target as HTMLInputElement).value))} style={{ width: "9em" }} />
                   <span class="small">
                     全案報價 <b>{money(price)}</b>／日（預算上限 {money(tender.budget)}）
                   </span>

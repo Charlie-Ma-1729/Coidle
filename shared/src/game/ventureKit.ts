@@ -106,6 +106,9 @@ export interface GDay {
 }
 
 export interface GState {
+  /** 現場狀況（見 ventureIssues.ts）：還沒處理的、已處理但結算時還要扣一部分的 */
+  issues?: { id: string; day: number }[];
+  handled?: { day: number; rate: number };
   /** 下單中的設施／人員（工期到了才到貨，見 orders.ts） */
   orders?: import("./orders").VentureOrder[];
   /** 實例名稱（沒寫就用規格名；第 2 間起加序號） */

@@ -185,7 +185,7 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
         </p>
       )}
       <div class="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <input type="range" min={lo} max={t.budget} step={500} value={price} onInput={(e) => setPrice(Number((e.target as HTMLInputElement).value))} style={{ flex: 1, minWidth: 120 }} />
+        <input type="number" inputMode="numeric" min={lo} max={t.budget} step={500} value={price} onChange={(e) => setPrice(Number((e.target as HTMLInputElement).value))} style={{ width: "9em" }} />
         <span class="small">
           報價 <b>{money(price)}</b>／日
         </span>
