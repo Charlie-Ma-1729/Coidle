@@ -30,6 +30,7 @@ import {
   SYSTEM_VENUES,
   PREFS,
   prefQuota,
+  isHostDay,
   prefVenueCap,
 } from "@coidle/shared";
 import type { KeibaBetRow, Repo } from "../db/repo";
@@ -43,6 +44,10 @@ export interface KeibaHost {
   serverTick(): number;
   /** 玩家競馬事業的場（已蓋跑道的） */
   playerVenues(): Venue[];
+  /** 今天有開催的玩家場（同府縣商場來客增加） */
+  raceDay(venues: Venue[], day: number): void;
+  /** 進國庫的款項 */
+  treasury(amount: number, day: number): void;
 }
 
 /** 1 遊戲分鐘＝10 真實秒 */
@@ -218,8 +223,15 @@ export class KeibaService {
   }
 
   /** 確定的場次結算払戻（賠率用締切時的彩池） */
+  private marked = -1;
   tick(): void {
     const now = this.host.now();
+    const day = dayOfTick(this.host.serverTick());
+    if (this.marked !== day) {
+      this.marked = day;
+      const open = this.host.playerVenues().filter((v) => isHostDay(v.hostDays ?? 0, day));
+      if (open.length) this.host.raceDay(open, day);
+    }
     for (const raceId of this.repo.keibaOpenRaces()) {
       const meta = raceById(raceId, this.host.playerVenues());
       if (!meta) continue;
@@ -228,6 +240,9 @@ export class KeibaService {
       const { rated, tl } = this.result(race);
       if (now < race.postMs + (tl.duration + CONFIRM_SECONDS) * 1000) continue;
       const bets = this.repo.keibaBetsOfRace(raceId).filter((b) => b.status === "open");
+      // 中央競馬的國庫納付：銷售額（扣掉返還）的一成
+      const sales = bets.reduce((a, b) => a + b.stake, 0);
+      if (sales > 0) this.host.treasury(Math.round(sales * 0.1), day);
       // 賠率要在改任何一張之前算好
       const paid = bets.map((b) => {
         const combo = b.combo.split("-").map(Number);

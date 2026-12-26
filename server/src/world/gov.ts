@@ -16,6 +16,7 @@ import {
   POLICY_MONEY,
   fiscalBand,
   mergeTaxRec,
+  lotteryCases,
   registerFiscalBands,
   type FiscalBand,
   type TaxRec,
@@ -167,13 +168,14 @@ export class GovService {
     return data.tiers[this.bidderOf(mallId)] ?? "new";
   }
 
-  private caseViews(s: MallState, data: QuarterData, tier: BidTier, bids: { good: string; amount: number; status: string; paid: number }[]) {
+  private caseViews(s: MallState, data: QuarterData, tier: BidTier, bids: { good: string; amount: number; status: string; paid: number }[], quarter: number) {
+    const lots = lotteryCases(quarter, data.cases ?? []);
     return (data.cases ?? [])
       .map((id) => CASE_BY_ID[id]!)
       .filter((c) => c && c.tier === tier && qualifies(s, c))
       .map((c) => {
         const bid = bids.find((b) => b.good === c.id);
-        return { id: c.id, cat: CASE_LABEL[c.cat], name: c.name, note: caseNote(c), reserve: data.reserves[c.id]![tier], estimate: this.estimate(s, c), bid: bid ? { amount: bid.amount, status: bid.status, paid: bid.paid } : null };
+        return { id: c.id, cat: CASE_LABEL[c.cat], name: c.name, note: caseNote(c), lottery: lots.has(c.id), reserve: data.reserves[c.id]![tier], estimate: this.estimate(s, c), bid: bid ? { amount: bid.amount, status: bid.status, paid: bid.paid } : null };
       });
   }
 
@@ -232,7 +234,7 @@ export class GovService {
       funds: s.funds,
       goods,
       held,
-      cases: this.caseViews(s, data, tier, bids),
+      cases: this.caseViews(s, data, tier, bids, quarter),
       commissions: COMMISSIONS.filter((c) => qualifies(s, c)).map((c) => ({ id: c.id, name: c.name, note: caseNote(c), taken: (s.govCases ?? []).some((h) => h.id === c.id && h.until >= day) })),
       myCases: (s.govCases ?? []).filter((h) => h.until >= day && CASE_BY_ID[h.id]).map((h) => ({ id: h.id, name: CASE_BY_ID[h.id]!.name, note: caseNote(CASE_BY_ID[h.id]!), daysLeft: h.until - day + 1, earned: h.earned ?? 0 })),
       policies: this.policies(quarter).map((id) => ({ id, name: POLICIES[id].name, reason: POLICIES[id].reason, mine: POLICIES[id].mine, amount: this.money(mallId, id, quarter) })),
@@ -269,10 +271,13 @@ export class GovService {
     const s = this.host.peek(mallId);
     if (kase && !qualifies(s, kase)) throw new GovError("你沒有經營這案需要的事業");
     if (!kase && this.shopsFor(s, good!).length === 0) throw new GovError(`要有自營的${CATEGORY_BY_ID[good!.category]!.name}才能投`);
+    const cat = kase?.cat ?? "license";
+    if ((s.govBan?.[cat] ?? 0) >= day) throw new GovError("違約停權中，暫時不能投這一類");
     const data = this.quarterData(quarter);
     const tier = this.tierOf(data, mallId);
     if ((data.slots[goodId]?.[tier] ?? 0) <= 0) throw new GovError("你這一組本季沒有這個商品的名額");
     if (amount < (data.reserves[goodId]?.[tier] ?? 0)) throw new GovError("低於底價");
+    if (kase && lotteryCases(quarter, data.cases ?? []).has(goodId) && amount !== (data.reserves[goodId]?.[tier] ?? 0)) throw new GovError("抽籤案只收固定的報名費");
     const bidder = this.bidderOf(mallId);
     const prev = this.repo.govBid(quarter, goodId, bidder);
     if (prev && prev.mall_id !== mallId) throw new GovError("同一個集團在同一案只能出一個價");
@@ -345,6 +350,7 @@ export class GovService {
       first = true;
       this.host.mutate(mallId, (s) => {
         s.govSeen = quarter;
+        if (ids.includes("audit")) s.govAuditUntil = from + AUCTION.quarterDays - 1;
         s.govFx = ids.flatMap((id) => {
           const p = POLICIES[id];
           return p.traffic ? [{ id, from, until: from + p.days! - 1, traffic: p.traffic }] : [];
@@ -437,8 +443,10 @@ export class GovService {
     if (bids.length === 0) return;
     const reserve = data.reserves[c.id]![c.tier];
     const seed = h32(quarter, [...c.id].reduce((a, ch) => h32(a, ch.charCodeAt(0)), 3));
-    const npcs = Array.from({ length: Math.max(0, AUCTION.npcFillBelow - bids.length) }, (_, i) => ({ bidder: `npc${i}`, amount: npcBid(reserve, h32(seed, i + 1)) }));
-    const { winners } = openBids([...bids.map((b) => ({ bidder: b.bidder, amount: b.amount })), ...npcs], 1, reserve, seed);
+    // 抽籤案不比價，NPC 也不搶
+    const lottery = lotteryCases(quarter, data.cases ?? []).has(c.id);
+    const npcs = lottery ? [] : Array.from({ length: Math.max(0, AUCTION.npcFillBelow - bids.length) }, (_, i) => ({ bidder: `npc${i}`, amount: npcBid(reserve, h32(seed, i + 1)) }));
+    const winners = lottery ? [bids[h32(seed, 99) % bids.length]!.bidder] : openBids([...bids.map((b) => ({ bidder: b.bidder, amount: b.amount })), ...npcs], 1, reserve, seed).winners;
     const from = govQuarterStart(quarter) + AUCTION.effectiveDay - 1;
     for (const b of bids) {
       const won = winners.includes(b.bidder);

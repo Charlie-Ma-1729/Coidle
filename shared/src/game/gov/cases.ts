@@ -57,6 +57,13 @@ const facility: CaseDef[] = [
   fac(11, "圖書館營運", "new", ["staffing", "tech"], 50_000, 0.7),
 ];
 
+/** 新銳組每季抽籤的案數：付底價當報名費，不比價錢 */
+export const LOTTERY_PER_QUARTER = 3;
+export function lotteryCases(quarter: number, ids: readonly string[]): Set<string> {
+  const rank = (id: string): number => [...id].reduce((a, ch) => Math.imul(a ^ ch.charCodeAt(0), 16777619) >>> 0, (quarter * 2654435761) >>> 0);
+  return new Set(ids.filter((id) => CASE_BY_ID[id]?.tier === "new").sort((a, b) => rank(a) - rank(b)).slice(0, LOTTERY_PER_QUARTER));
+}
+
 const INVEST: Record<BidTier, number> = { large: 2_000_000, medium: 1_000_000, new: 400_000 };
 const rd = (i: number, name: string, tier: BidTier, needs: VentureKind[], quarters: number): CaseDef => {
   const invest = vScale(INVEST[tier]);

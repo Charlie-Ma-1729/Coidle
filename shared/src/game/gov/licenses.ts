@@ -137,6 +137,8 @@ export interface HeldLicense {
   until: number;
   /** 這一期累計多賺的毛利 */
   earned?: number;
+  /** 沒有店在賣的天數 */
+  idle?: number;
 }
 
 /** 某家店今天有效的特許 */

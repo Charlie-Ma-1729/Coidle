@@ -1120,6 +1120,12 @@ export interface MallState {
   licenses?: import("./gov/licenses").HeldLicense[];
   /** 得標或承接的政府案件（docs/government-tenders.md） */
   govCases?: import("./gov/cases").HeldCase[];
+  /** 違約停權：類別 → 到哪一天 */
+  govBan?: Record<string, number>;
+  /** 加強稅務稽查到哪一天 */
+  govAuditUntil?: number;
+  /** 同府縣有玩家競馬場開催的那一天（來客增加） */
+  raceDay?: number;
   /** 政府政策效果（docs/government.md） */
   govFx?: import("./gov/policy").GovFx[];
   /** 已經收過政策的季 */

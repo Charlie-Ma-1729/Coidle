@@ -135,13 +135,15 @@ function GovAuction({ id, onClose }: { id: number; onClose: () => void }) {
                   <strong>{c.name}</strong>
                   <small>{c.cat}</small>
                   <span>{c.note}</span>
-                  <span>底價 {money(c.reserve)}・預估多賺 {money(c.estimate)}</span>
+                  <span>
+                    {c.lottery ? `抽籤案・報名費 ${money(c.reserve)}` : `底價 ${money(c.reserve)}`}・預估多賺 {money(c.estimate)}
+                  </span>
                   {c.bid && c.bid.status !== "open" ? (
                     <b>{c.bid.status === "won" ? `已得標（${money(c.bid.paid)}）` : "未得標，已退款"}</b>
                   ) : view.bidding ? (
                     <div class="gov-bid">
-                      <input type="number" inputMode="numeric" min={c.reserve} value={amounts[c.id] ?? String(c.bid?.amount ?? c.reserve)} onInput={(ev) => setAmounts({ ...amounts, [c.id]: (ev.target as HTMLInputElement).value })} />
-                      <button type="button" disabled={busy} onClick={() => void act("bid", { good: c.id, amount: Math.round(Number(amounts[c.id] ?? c.bid?.amount ?? c.reserve)) })}>{c.bid ? "改價" : "出價"}</button>
+                      <input type="number" inputMode="numeric" min={c.reserve} readOnly={c.lottery} value={c.lottery ? String(c.reserve) : (amounts[c.id] ?? String(c.bid?.amount ?? c.reserve))} onInput={(ev) => setAmounts({ ...amounts, [c.id]: (ev.target as HTMLInputElement).value })} />
+                      <button type="button" disabled={busy} onClick={() => void act("bid", { good: c.id, amount: c.lottery ? c.reserve : Math.round(Number(amounts[c.id] ?? c.bid?.amount ?? c.reserve)) })}>{c.lottery ? (c.bid ? "已報名" : "報名抽籤") : c.bid ? "改價" : "出價"}</button>
                       {c.bid && <button type="button" disabled={busy} onClick={() => void act("withdraw", { good: c.id })}>撤回</button>}
                     </div>
                   ) : (

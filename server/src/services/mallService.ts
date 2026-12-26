@@ -177,6 +177,7 @@ import { MALL_RENAME, mallRenameCost, timeInfo,
   autoPickStation,
   npcOccupancy,
   stationById,
+  GEO_PREF_BY_ID,
   stationCapacity,
   stationZone,
   SITE_ZONES,
@@ -916,7 +917,7 @@ export class MallService {
       controllingGroup: (id) => this.holding.controllingGroupOfMall(id),
       mallIds: () => repo.playerStateIds(),
     });
-    this.keiba = new KeibaService(repo, { now: () => this.now(), serverTick: () => this.serverTick(), realMsAtTick: (tick) => serverRealMsAt(tick, repo.serverClock()), playerVenues: () => this.keibaVenues() });
+    this.keiba = new KeibaService(repo, { now: () => this.now(), serverTick: () => this.serverTick(), realMsAtTick: (tick) => serverRealMsAt(tick, repo.serverClock()), playerVenues: () => this.keibaVenues(), raceDay: (venues, day) => this.markRaceDay(venues, day), treasury: (amount, day) => repo.addGovTax(0, govQuarterOf(day), amount) });
     this.book = new BookService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
       sellBanned: (id, uid) => this.tobSellBanned(id, uid),
@@ -1014,6 +1015,17 @@ export class MallService {
   /** 目前的伺服器基準 tick */
   serverTick(): number {
     return this.repo.serverTick(this.now());
+  }
+
+  /** 玩家競馬場開催：同府縣站前的商場當天來客增加 */
+  private markRaceDay(venues: Venue[], day: number): void {
+    const prefs = new Set(venues.map((v) => v.pref));
+    for (const id of this.repo.playerStateIds()) {
+      const s = this.sync(id);
+      const station = s.site && stationById(s.site.station);
+      if (!station || s.raceDay === day || !prefs.has(GEO_PREF_BY_ID[station.pref].ja)) continue;
+      this.mutate(id, (m) => void (m.raceDay = day));
+    }
   }
 
   /** 玩家的競馬場（已選用地、蓋好跑道；測試商場不算）。快取 5 秒，避免每次查賽程都讀全部商場 */
@@ -2322,7 +2334,10 @@ export class MallService {
     const gift = listed ? giftTax(stakeValue(shares, this.valueOf(mallId), total)) : 0;
     if (gift > 0 && this.repo.walletOf(toId) < gift) throw new ServiceError(402, `這筆轉讓要課贈與稅 ${gift.toLocaleString()}，由受贈人從錢包付，對方的錢包不夠`);
     this.moveShares(mallId, fromId, toId, shares, total);
-    if (gift > 0) this.repo.addCash(toId, -gift, this.ledger("gift_tax", `${this.mallNameOf(mallId)} 受贈 ${shares.toLocaleString()} 股的贈與稅`));
+    if (gift > 0) {
+      this.repo.addCash(toId, -gift, this.ledger("gift_tax", `${this.mallNameOf(mallId)} 受贈 ${shares.toLocaleString()} 股的贈與稅`));
+      this.repo.addGovTax(mallId, govQuarterOf(dayOfTick(this.serverTick())), gift);
+    }
     if (listed) {
       const fromAcq = this.repo.basisOf(mallId, fromId);
       const moved = this.repo.basisReduce(mallId, fromId, shares);

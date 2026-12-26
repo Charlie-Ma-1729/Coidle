@@ -55,7 +55,7 @@ export function shadyDaily(s: MallState, day: number, closed: DayStats): void {
   // 2. 查緝：做得越大越容易被盯上；會計部降低機率
   if ((sh.hidden ?? 0) > 0) {
     const rng = createRng(hash32(s.seed ^ 0x7a3d, day));
-    if (rng.chance(AUDIT_DAILY_P[sh.hiddenTier ?? 1]! * ACCT_DEPTS[sh.acct ?? 0]!.risk * (s.ties?.official ? OFFICIAL_AUDIT_MULT : 1))) auditMall(s);
+    if (rng.chance(AUDIT_DAILY_P[sh.hiddenTier ?? 1]! * ACCT_DEPTS[sh.acct ?? 0]!.risk * (s.ties?.official ? OFFICIAL_AUDIT_MULT : 1) * ((s.govAuditUntil ?? 0) >= day ? 1.3 : 1))) auditMall(s);
   }
   // 3. 追徵款分期扣
   if ((sh.debt ?? 0) > 0) {
