@@ -490,3 +490,4 @@ body:has(.sheet-backdrop) .gov-open, body:has(.st-full) .gov-open { display: non
 .gov-bid { display: flex; flex-wrap: wrap; gap: 6px; }
 .gov-bid input { flex: 1; min-width: 120px; }
 .gov-note { font-size: 0.8rem; opacity: 0.75; }
+.gov-policy { border-top-color: #3b7dd8; }

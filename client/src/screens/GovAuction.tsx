@@ -11,7 +11,7 @@ export function GovButton() {
   return (
     <>
       <button type="button" class="gov-open" onClick={() => setOpen(true)}>
-        📜 特許
+        🏛️ 政府
       </button>
       {open && <GovAuction id={mallId.value} onClose={() => setOpen(false)} />}
     </>
@@ -42,7 +42,7 @@ function GovAuction({ id, onClose }: { id: number; onClose: () => void }) {
   return (
     <div class="gov-page">
       <header class="gov-head">
-        <h1>📜 特許大廳</h1>
+        <h1>🏛️ 政府與特許</h1>
         {view && (
           <span>
             本季第 {view.day} 天・{view.bidding ? `出價到第 ${view.lastBidDay} 天，第 ${view.openDay} 天開標` : `下一季還有 ${view.nextQuarterIn} 天`}・你在「{view.tierLabel}」組
@@ -55,6 +55,40 @@ function GovAuction({ id, onClose }: { id: number; onClose: () => void }) {
         <p class="empty">載入中…</p>
       ) : (
         <>
+          <section>
+            <h2>本季跟我有關的政策</h2>
+            <div class="gov-grid">
+              {view.policies.map((p) => (
+                <article class="gov-card gov-policy" key={p.id}>
+                  <strong>{p.name}</strong>
+                  <small>{p.reason}</small>
+                  <span>
+                    {p.mine}
+                    {p.amount > 0 && `（${money(p.amount)}）`}
+                  </span>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          {(view.bonds.open || view.bonds.mine.length > 0) && (
+            <section>
+              <h2>公債</h2>
+              <article class="gov-card gov-policy">
+                <span>一季到期、利息 {(view.bonds.rate * 100).toFixed(1)}%・錢包現金 {money(view.bonds.wallet)}</span>
+                {view.bonds.mine.map((b, i) => (
+                  <span key={i}>持有 {money(b.amount)}，{b.daysLeft} 天後還本付息</span>
+                ))}
+                {view.bonds.open && (
+                  <div class="gov-bid">
+                    <input type="number" inputMode="numeric" min={view.bonds.min} value={amounts.bond ?? String(view.bonds.min)} onInput={(ev) => setAmounts({ ...amounts, bond: (ev.target as HTMLInputElement).value })} />
+                    <button type="button" disabled={busy} onClick={() => void act("bond", { amount: Math.round(Number(amounts.bond ?? view.bonds.min)) })}>購買公債</button>
+                  </div>
+                )}
+              </article>
+            </section>
+          )}
+
           {view.held.length > 0 && (
             <section>
               <h2>我持有的特許</h2>

@@ -1118,6 +1118,10 @@ export interface Facility {
 export interface MallState {
   /** 持有的特許商品（docs/government-tenders.md） */
   licenses?: import("./gov/licenses").HeldLicense[];
+  /** 政府政策效果（docs/government.md） */
+  govFx?: import("./gov/policy").GovFx[];
+  /** 已經收過政策的季 */
+  govSeen?: number;
   /** 還沒被伺服器收走的納稅額（國庫記帳） */
   govTax?: number;
   /** 町聲風向：吵架之後一陣子，街坊給評價時會偏高或偏低（星等增減） */

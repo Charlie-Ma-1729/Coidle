@@ -12,5 +12,9 @@ export interface GovView {
   tierLabel: string;
   funds: number;
   goods: { id: string; name: string; basis: string; kind: LicenseKind; category: string; slots: number; reserve: number; estimate: number; bid: { amount: number; status: string; paid: number } | null }[];
+  /** 本季跟我有關的政策 */
+  policies: { id: string; name: string; reason: string; mine: string; amount: number }[];
+  /** 公債：本季有發行才能買 */
+  bonds: { open: boolean; rate: number; min: number; wallet: number; mine: { amount: number; daysLeft: number }[] };
   held: { good: string; name: string; shopId: string | null; shops: { id: string; name: string }[]; startsIn: number; daysLeft: number; earned: number }[];
 }

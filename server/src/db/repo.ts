@@ -1168,6 +1168,32 @@ export class Repo {
     this.db.prepare("UPDATE gov_bids SET status = ?, paid = ? WHERE quarter = ? AND good = ? AND bidder = ?").run(status, paid, quarter, good, bidder);
   }
 
+  govTaxTotal(quarter: number): number {
+    return Number((this.db.prepare("SELECT COALESCE(SUM(amount), 0) AS n FROM gov_tax WHERE quarter = ?").get(quarter) as { n: number }).n);
+  }
+  govPolicy(quarter: number): { band: string; ids: string } | undefined {
+    return this.db.prepare("SELECT band, ids FROM gov_policies WHERE quarter = ?").get(quarter) as { band: string; ids: string } | undefined;
+  }
+  saveGovPolicy(quarter: number, band: string, ids: string): void {
+    this.db.prepare("INSERT OR IGNORE INTO gov_policies (quarter, band, ids) VALUES (?, ?, ?)").run(quarter, band, ids);
+  }
+  /** 近期有上線、而且是某座商場股東或成員的真人 */
+  activeHolders(since: number): number[] {
+    return (this.db.prepare("SELECT id FROM users WHERE role != 'virtual' AND last_seen_at >= ? AND id IN (SELECT user_id FROM memberships)").all(since) as { id: number }[]).map((r) => r.id);
+  }
+  buyGovBond(userId: number, quarter: number, amount: number, dueDay: number): void {
+    this.db.prepare("INSERT INTO gov_bonds (user_id, quarter, amount, due_day) VALUES (?, ?, ?, ?)").run(userId, quarter, amount, dueDay);
+  }
+  govBondsOf(userId: number): { id: number; user_id: number; amount: number; due_day: number }[] {
+    return this.db.prepare("SELECT id, user_id, amount, due_day FROM gov_bonds WHERE user_id = ? AND paid = 0").all(userId) as { id: number; user_id: number; amount: number; due_day: number }[];
+  }
+  govBondsDue(day: number): { id: number; user_id: number; amount: number; due_day: number }[] {
+    return this.db.prepare("SELECT id, user_id, amount, due_day FROM gov_bonds WHERE paid = 0 AND due_day <= ?").all(day) as { id: number; user_id: number; amount: number; due_day: number }[];
+  }
+  payGovBond(id: number): void {
+    this.db.prepare("UPDATE gov_bonds SET paid = 1 WHERE id = ?").run(id);
+  }
+
   // ── 個人錢包
   walletOf(userId: number): number {
     return (this.db.prepare("SELECT cash FROM wallets WHERE user_id = ?").get(userId) as { cash: number } | undefined)?.cash ?? 0;

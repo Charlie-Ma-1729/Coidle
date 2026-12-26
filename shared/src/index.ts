@@ -67,6 +67,7 @@ export * from "./game/corporateBook";
 export * from "./game/tob";
 export * from "./game/tender";
 export * from "./game/gov/licenses";
+export * from "./game/gov/policy";
 export * from "./game/gov/view";
 export * from "./game/tender/hooks";
 export * from "./game/tender/joint";

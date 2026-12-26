@@ -6,6 +6,12 @@ import {
   GOV_FEATURE,
   LICENSE_BY_ID,
   LICENSE_GOODS,
+  POLICIES,
+  POLICY_MONEY,
+  fiscalBand,
+  fiscalIndex,
+  quarterPolicies,
+  type PolicyId,
   BID_TIER_LABEL,
   bidTiers,
   dayOfTick,
@@ -30,6 +36,7 @@ import { addLog } from "../sim/state";
 
 export interface GovHost {
   serverTick(): number;
+  now(): number;
   peek(mallId: number): MallState;
   mutate(mallId: number, fn: (s: MallState) => void): void;
   controllingGroup(mallId: number): number | null;
@@ -38,6 +45,8 @@ export interface GovHost {
 }
 
 export class GovError extends Error {}
+
+const BOND_DAYS = AUCTION.quarterDays;
 
 interface QuarterData {
   tiers: Record<string, BidTier>;
@@ -48,6 +57,9 @@ interface QuarterData {
 }
 
 export class GovService {
+  /** 這一季已經確認收過政策的商場（避免每次排程都掃一遍） */
+  private told = { quarter: -1, malls: new Set<number>() };
+
   constructor(
     private readonly repo: Repo,
     private readonly host: GovHost,
@@ -105,7 +117,7 @@ export class GovService {
     return data.tiers[this.bidderOf(mallId)] ?? "new";
   }
 
-  view(mallId: number): GovView {
+  view(mallId: number, userId: number): GovView {
     const day = this.day();
     const quarter = govQuarterOf(day);
     const inQuarter = govDayInQuarter(day);
@@ -145,6 +157,14 @@ export class GovService {
       funds: s.funds,
       goods,
       held,
+      policies: this.policies(quarter).map((id) => ({ id, name: POLICIES[id].name, reason: POLICIES[id].reason, mine: POLICIES[id].mine, amount: this.money(mallId, id, quarter) })),
+      bonds: {
+        open: this.policies(quarter).includes("bond"),
+        rate: POLICY_MONEY.bondRate,
+        min: POLICY_MONEY.bondMin,
+        wallet: this.repo.walletOf(userId),
+        mine: this.repo.govBondsOf(userId).map((b) => ({ amount: b.amount, daysLeft: b.due_day - day })),
+      },
     };
   }
 
@@ -204,11 +224,86 @@ export class GovService {
     });
   }
 
-  /** 排程：開標日到了（或整季已經過了）就開標 */
+  /** 本季政策：由上一季的稅收決定，第一次用到時定下來 */
+  private policies(quarter: number): PolicyId[] {
+    const saved = this.repo.govPolicy(quarter);
+    if (saved) return JSON.parse(saved.ids) as PolicyId[];
+    const index = fiscalIndex(this.repo.govTaxTotal(quarter - 1), [2, 3, 4, 5].map((n) => this.repo.govTaxTotal(quarter - n)));
+    const band = fiscalBand(index);
+    const ids = quarterPolicies(band, quarter);
+    this.repo.saveGovPolicy(quarter, band, JSON.stringify(ids));
+    return ids;
+  }
+
+  private averageTax(mallId: number, quarter: number): number {
+    return this.repo.govTaxSum(mallId, quarter - 4, quarter - 1) / 4;
+  }
+
+  private money(mallId: number, id: PolicyId, quarter: number): number {
+    const rate = id === "refund" ? POLICY_MONEY.refundRate : id === "subsidy" ? POLICY_MONEY.subsidyRate : 0;
+    return Math.round(this.averageTax(mallId, quarter) * rate);
+  }
+
+  /** 把本季政策送到每座商場（每座一次），支援金同一時間發給活躍的個人 */
+  private announce(quarter: number): void {
+    const ids = this.policies(quarter);
+    const from = govQuarterStart(quarter);
+    let first = false;
+    if (this.told.quarter !== quarter) this.told = { quarter, malls: new Set() };
+    for (const mallId of this.host.mallIds()) {
+      if (this.told.malls.has(mallId)) continue;
+      this.told.malls.add(mallId);
+      if (this.host.peek(mallId).govSeen === quarter) continue;
+      first = true;
+      this.host.mutate(mallId, (s) => {
+        s.govSeen = quarter;
+        s.govFx = ids.flatMap((id) => {
+          const p = POLICIES[id];
+          return p.traffic ? [{ id, from, until: from + p.days! - 1, traffic: p.traffic }] : [];
+        });
+        for (const id of ids) {
+          if (id === "routine") continue;
+          const amount = this.money(mallId, id, quarter);
+          s.funds += amount;
+          addLog(s, "info", `🏛️ ${POLICIES[id].name}（${POLICIES[id].reason}）：${POLICIES[id].mine}${amount ? ` ¥${amount.toLocaleString("en-US")}` : ""}。`);
+        }
+      });
+    }
+    // 支援金：以「這一季第一次公告」為準，只發一次
+    if (first && ids.includes("handout") && !this.repo.getMeta(`gov_handout_${quarter}`)) {
+      this.repo.setMeta(`gov_handout_${quarter}`, "1");
+      const now = this.host.now();
+      for (const userId of this.repo.activeHolders(now - POLICY_MONEY.activeRealDays * 86_400_000)) {
+        this.repo.addCash(userId, POLICY_MONEY.handoutCash, { kind: "gov_handout", note: "普發生活支援金", at: now });
+      }
+    }
+  }
+
+  buyBond(userId: number, amount: number): void {
+    const quarter = govQuarterOf(this.day());
+    if (!this.policies(quarter).includes("bond")) throw new GovError("本季沒有發行公債");
+    if (!Number.isInteger(amount) || amount < POLICY_MONEY.bondMin) throw new GovError(`公債最少買 ¥${POLICY_MONEY.bondMin.toLocaleString("en-US")}`);
+    const held = this.repo.govBondsOf(userId).reduce((a, b) => a + b.amount, 0);
+    if (held + amount > POLICY_MONEY.bondMaxPerUser) throw new GovError("超過每人可持有的公債上限");
+    if (this.repo.walletOf(userId) < amount) throw new GovError("錢包現金不足");
+    this.repo.addCash(userId, -amount, { kind: "gov_bond", note: "公債", at: this.host.now() });
+    this.repo.buyGovBond(userId, quarter, amount, this.day() + BOND_DAYS);
+  }
+
+  private payBonds(): void {
+    for (const b of this.repo.govBondsDue(this.day())) {
+      this.repo.payGovBond(b.id);
+      this.repo.addCash(b.user_id, Math.round(b.amount * (1 + POLICY_MONEY.bondRate)), { kind: "gov_bond_pay", note: "公債到期", at: this.host.now() });
+    }
+  }
+
+  /** 排程：季初公告政策、公債到期、開標日開標 */
   tick(): void {
     if (!GOV_FEATURE.enabled) return;
     const day = this.day();
     const current = govQuarterOf(day);
+    this.announce(current);
+    this.payBonds();
     for (const quarter of this.repo.govOpenQuarters()) {
       if (quarter < current || (quarter === current && govDayInQuarter(day) >= AUCTION.openDay)) this.resolve(quarter);
     }

@@ -907,6 +907,7 @@ export class MallService {
       userName: (uid) => this.repo.userById(uid)?.display_name ?? "投資人",
     });
     this.gov = new GovService(repo, {
+      now: () => this.now(),
       serverTick: () => this.serverTick(),
       peek: (id) => this.sync(id),
       mutate: (id, fn) => this.mutate(id, fn),

@@ -1123,6 +1123,11 @@ export const MIGRATIONS: string[] = [
     PRIMARY KEY (quarter, good, bidder)
   );
   `,
+  // 國家更新：季政策與公債
+  `
+  CREATE TABLE gov_policies (quarter INTEGER PRIMARY KEY, band TEXT NOT NULL, ids TEXT NOT NULL);
+  CREATE TABLE gov_bonds (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, quarter INTEGER NOT NULL, amount INTEGER NOT NULL, due_day INTEGER NOT NULL, paid INTEGER NOT NULL DEFAULT 0);
+  `,
 ];
 
 export function openDb(path: string): Db {

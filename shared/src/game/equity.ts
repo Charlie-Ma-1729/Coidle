@@ -275,9 +275,12 @@ export interface StockSummaryView {
 }
 
 /** 錢包流水的種類 */
-export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend" | "ipo_buy" | "ipo_refund" | "book_buy" | "book_sell" | "book_refund" | "tob_escrow" | "tob_pay" | "tob_refund" | "reit_buy" | "reit_rent" | "reit_redeem" | "reit_sell" | "gift_tax" | "liquidation" | "group_fee" | "group_refund" | "group_capital" | "clawback" | "reopen_pledge" | "reopen_refund" | "bankrupt_payout" | "escrow_claim";
+export type LedgerKind = "dividend" | "buyback" | "share_sale" | "share_buy" | "capital" | "founding" | "stock_buy" | "stock_sell" | "stock_dividend" | "ipo_buy" | "ipo_refund" | "book_buy" | "book_sell" | "book_refund" | "tob_escrow" | "tob_pay" | "tob_refund" | "reit_buy" | "reit_rent" | "reit_redeem" | "reit_sell" | "gift_tax" | "liquidation" | "group_fee" | "group_refund" | "group_capital" | "clawback" | "reopen_pledge" | "reopen_refund" | "bankrupt_payout" | "escrow_claim" | "gov_handout" | "gov_bond" | "gov_bond_pay";
 
 export const LEDGER_LABEL: Record<LedgerKind, string> = {
+  gov_handout: "政府支援金",
+  gov_bond: "購買公債",
+  gov_bond_pay: "公債還本付息",
   dividend: "收到股利",
   buyback: "撤資（商場回購）",
   share_sale: "賣出商場股份",

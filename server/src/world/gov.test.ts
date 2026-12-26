@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUCTION, LICENSE_BY_ID, activeLicenses, bidTiers, openBids, tierSlots } from "@coidle/shared";
+import { AUCTION, LICENSE_BY_ID, activeLicenses, bidTiers, fiscalBand, fiscalIndex, govTraffic, openBids, quarterPolicies, tierSlots } from "@coidle/shared";
 import { openDb } from "../db/db";
 import { Repo } from "../db/repo";
 import { MallService } from "../services/mallService";
@@ -30,7 +30,7 @@ describe("特許競拍流程", () => {
     // 走到「這座商場的組別有名額」的某一季第 1 天
     let good;
     for (let i = 0; i < 400 && !good; i++) {
-      const v = service.gov.view(mallId);
+      const v = service.gov.view(mallId, user);
       good = v.bidding && v.day === 1 ? v.goods.find((g) => g.slots > 0) : undefined;
       if (!good) now += DAY_MS;
     }
@@ -51,4 +51,21 @@ describe("特許競拍流程", () => {
     }
     expect(service.sync(mallId).licenses!.find((h) => h.good === good.id)!.earned).toBeGreaterThan(0);
   }, 60_000);
+});
+
+describe("季政策", () => {
+  it("指數依過去四季平均，沒有歷史當持平", () => {
+    expect(fiscalIndex(50, [0, 0, 0, 0])).toBe(100);
+    expect(fiscalBand(fiscalIndex(130, [100, 100, 100, 100]))).toBe("surplus");
+    expect(fiscalBand(fiscalIndex(60, [100, 100]))).toBe("deficit");
+  });
+  it("抽 1–3 項、不重複；效果只在期間內", () => {
+    for (let q = 0; q < 40; q++) {
+      const ids = quarterPolicies("surplus", q);
+      expect(ids.length).toBeGreaterThanOrEqual(1);
+      expect(new Set(ids).size).toBe(ids.length);
+    }
+    const fx = [{ id: "handout" as const, from: 10, until: 39, traffic: 1.12 }];
+    expect([govTraffic(fx, 9), govTraffic(fx, 10), govTraffic(fx, 40)]).toEqual([1, 1.12, 1]);
+  });
 });

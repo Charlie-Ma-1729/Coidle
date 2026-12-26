@@ -456,28 +456,34 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   };
   app.get("/api/malls/:id/gov", async (req) => {
     const mallId = mallIdOf(req.params);
-    requireMember(req, mallId);
-    return service.gov.view(mallId);
+    const { user } = requireMember(req, mallId);
+    return service.gov.view(mallId, user.id);
   });
   app.post("/api/malls/:id/gov/bid", async (req) => {
     const mallId = mallIdOf(req.params);
     const { user } = requireOperator(req, mallId);
     const b = body(req);
     govRun(() => service.gov.bid(mallId, user.id, str(b.good, "商品", 1, 40), Number(b.amount)));
-    return service.gov.view(mallId);
+    return service.gov.view(mallId, user.id);
   });
   app.post("/api/malls/:id/gov/withdraw", async (req) => {
     const mallId = mallIdOf(req.params);
-    requireOperator(req, mallId);
+    const { user } = requireOperator(req, mallId);
     govRun(() => service.gov.withdraw(mallId, str(body(req).good, "商品", 1, 40)));
-    return service.gov.view(mallId);
+    return service.gov.view(mallId, user.id);
+  });
+  app.post("/api/malls/:id/gov/bond", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireMember(req, mallId);
+    govRun(() => service.gov.buyBond(user.id, Number(body(req).amount)));
+    return service.gov.view(mallId, user.id);
   });
   app.post("/api/malls/:id/gov/shop", async (req) => {
     const mallId = mallIdOf(req.params);
-    requireOperator(req, mallId);
+    const { user } = requireOperator(req, mallId);
     const b = body(req);
     govRun(() => service.gov.setShop(mallId, str(b.good, "商品", 1, 40), str(b.shopId, "店", 1, 40)));
-    return service.gov.view(mallId);
+    return service.gov.view(mallId, user.id);
   });
 
   app.post("/api/malls/:id/role", async (req) => {
