@@ -6,6 +6,7 @@ import { VTab } from "../../components/VTabs";
 import { request } from "../../api";
 import { errMsg, run, toast } from "../../store";
 import { VenuePage } from "./keiba/VenuePage";
+import { KeibaHelp } from "./keiba/Help";
 import { FarmPage, ParkPage, StablePage, StandPage } from "./keiba/Rooms";
 import type { DeepSceneProps } from "./index";
 
@@ -20,6 +21,9 @@ export function KeibaScene(p: DeepSceneProps) {
     return (
       <VTab id="map">
         <SiteForm vkey={vkey} />
+        <Card title="❓ 第一次經營賽馬場">
+          <KeibaHelp v={v} />
+        </Card>
       </VTab>
     );
   const course = p.spec.assets.find((a) => a.id === "course")!;
@@ -36,6 +40,11 @@ export function KeibaScene(p: DeepSceneProps) {
                 蓋跑道與場地
               </Btn>
             </div>
+          </Card>
+        )}
+        {!(v.assets.course ?? 0) && (
+          <Card title="❓ 第一次經營賽馬場">
+            <KeibaHelp v={v} />
           </Card>
         )}
       </VTab>

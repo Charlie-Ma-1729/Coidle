@@ -8,6 +8,7 @@ import { useVenueRace } from "../../keiba/venueRace";
 import { setVTab, VTabs } from "../../../components/VTabs";
 import type { GroundsScene, View } from "./GroundsScene";
 import { groundsPlan, spotsOf, type AreaId, type Spot } from "./grounds";
+import { KeibaHelp, keibaTutorial } from "./Help";
 import { IssueCard } from "./Issue";
 import { FarmPage, FoalRow, ParkPage, StablePage, StandPage, TrainerRow } from "./Rooms";
 import { StallStreet } from "./StallStreet";
@@ -19,7 +20,7 @@ const FULL: { id: AreaId; icon: string; label: string }[] = [
   { id: "stalls", icon: "🍱", label: "攤位街" },
 ];
 
-type Sel = { area: AreaId } | { spot: Spot } | { books: true };
+type Sel = { area: AreaId } | { spot: Spot } | { books: true } | { help: true };
 
 export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "kind" | "icon">; v: GState; vkey: string; onBack: () => void; children: ComponentChildren }) {
   const { s, v, vkey } = props;
@@ -111,12 +112,15 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
   const box = (x: number, y: number, w: number, h: number) => `left:${view.x + x * view.scale}px;top:${view.y + y * view.scale}px;width:${w * view.scale}px;height:${h * view.scale}px`;
   const ready_ = (d.foals ?? []).filter((f) => day >= f.ready).length;
   const trouble = spots.find((q) => q.issue);
-  const next = trouble ? { text: `${trouble.name}，去現場處理`, open: { spot: trouble } as Sel } : ready_ ? { text: `${ready_} 匹幼駒成長完成`, open: { area: "pasture" } as Sel } : !(v.assets.stand ?? 0) ? { text: "蓋第一區看台", open: { area: "stand" } as Sel } : !(v.assets.stable ?? 0) ? { text: "蓋廄舍收寄養馬", open: { area: "stable" } as Sel } : !(d.shops ?? []).length ? { text: "在攤位街開第一攤", open: { area: "stalls" } as Sel } : { text: host_ ? "今天開賽，看轉播" : "看賽程", open: { area: "track" } as Sel };
-  const title = !sel ? "" : "books" in sel ? "帳本" : "area" in sel ? plan.areas.find((a) => a.id === sel.area)!.name : sel.spot.kind === "issue" ? sel.spot.name : sel.spot.kind === "trainer" ? "練馬師" : sel.spot.kind === "recruit" ? "招募練馬師" : "幼駒";
+  const quest = keibaTutorial(v);
+  const todo = quest.find((q) => !q.done);
+  const next = trouble ? { text: `${trouble.name}，去現場處理`, open: { spot: trouble } as Sel } : ready_ ? { text: `${ready_} 匹幼駒成長完成`, open: { area: "pasture" } as Sel } : todo ? { text: todo.todo, open: { area: todo.area } as Sel } : { text: host_ ? "今天開賽，看轉播" : "看賽程", open: { area: "track" } as Sel };
+  const title = !sel ? "" : "help" in sel ? "說明" : "books" in sel ? "帳本" : "area" in sel ? plan.areas.find((a) => a.id === sel.area)!.name : sel.spot.kind === "issue" ? sel.spot.name : sel.spot.kind === "trainer" ? "練馬師" : sel.spot.kind === "recruit" ? "招募練馬師" : "幼駒";
   const page = { s, spec, v, vkey };
 
   const body = () => {
     if (!sel) return null;
+    if ("help" in sel) return <KeibaHelp v={v} />;
     if ("books" in sel) return <VTabs vkey={vkey} tabs={[["sum", "📊 總覽"]]} bar={false}>{props.children}</VTabs>;
     if ("area" in sel) {
       if (sel.area === "track") return <VenuePage name={site.name} />;
@@ -134,7 +138,7 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
     return t ? <TrainerRow {...page} t={t} /> : <p class="small dim">這位練馬師已經離開。</p>;
   };
 
-  const full = !!sel && ("books" in sel || ("area" in sel && FULL.some((x) => x.id === sel.area)));
+  const full = !!sel && ("books" in sel || "help" in sel || ("area" in sel && FULL.some((x) => x.id === sel.area)));
 
   return (
     <div class={`tg tg-full${full ? " kv-on-full" : ""}`} style={below ? `bottom:${below}px` : undefined}>
@@ -175,7 +179,7 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
 
       <div class="tg-bottom">
         <button type="button" class="tg-next" onClick={() => open(next.open)}>
-          <span class="tg-next-tag">下一步</span>
+          <span class="tg-next-tag">{!trouble && !ready_ && todo ? `新手 ${quest.indexOf(todo) + 1}/${quest.length}` : "下一步"}</span>
           <b>{next.text}</b>
           <span aria-hidden="true">›</span>
         </button>
@@ -188,6 +192,9 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
           ))}
           <button type="button" class={sel && "books" in sel ? "on" : ""} onClick={() => open({ books: true })}>
             <span aria-hidden="true">📒</span>帳本{v.event && <i>1</i>}
+          </button>
+          <button type="button" class={sel && "help" in sel ? "on" : ""} onClick={() => open({ help: true })}>
+            <span aria-hidden="true">❓</span>說明
           </button>
         </nav>
       </div>
