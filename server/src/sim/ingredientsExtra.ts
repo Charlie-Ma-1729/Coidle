@@ -332,6 +332,18 @@ const FLOORS_67: IngredientData[] = [
   // ── 手機通訊行
   forFam("retail", "mobile_shop")("base", "r_handset", "最新機種", "📱", 12_000, 2, { tech: 2, trendy: 1 }, S, "開賣當天就有人排隊。", "新機"),
   forFam("retail", "mobile_shop")("special", "r_simplan", "通訊方案", "📶", 4000, 1, { practical: 2, tech: 1 }, S, "資費講得清楚，才叫人安心簽約。", "方案"),
+  // ── 銀行分行、保險櫃台、充電站
+  forFam("service", "bank_branch")("base", "v_counter", "一般窗口", "🏦", 3000, 1, { quick: 1, effective: 1, calm: 1 }, S, "抽號碼牌，輪到就辦。", "窗口"),
+  forFam("service", "bank_branch")("special", "v_passbook", "存摺套", "📒", 2500, 1, { personal: 2, calm: 1 }, L(3), "老客人最愛的小贈品。", "存摺"),
+  forFam("service", "insurance_shop")("base", "v_consult", "保單健檢", "🛡️", 4000, 1, { calm: 2, effective: 1 }, S, "一張張攤開來看。", "健檢"),
+  forFam("service", "insurance_shop")("special", "v_lifeplan", "人生規畫表", "🗺️", 3500, 1, { personal: 1, luxury: 1, calm: 1 }, L(3), "把未來十年畫在一張紙上。", "規畫"),
+  forFam("service", "ev_charging")("base", "v_fastplug", "快速充電樁", "🔌", 5000, 1, { quick: 2, tech: 1 }, S, "喝杯咖啡的時間就夠。", "快充"),
+  forFam("service", "ev_charging")("special", "v_solarroof", "太陽能遮棚", "☀️", 4500, 1, { natural: 2, tech: 1 }, L(3), "停在底下不曬，電也更乾淨。", "遮棚"),
+  forFam("service", "bank_branch")("base", "v_atm", "自動櫃員機", "🏧", 4000, 1, { quick: 2, effective: 1 }, S, "半夜也能提款轉帳。", "櫃員機"),
+  forFam("service", "bank_branch")("base", "v_loandesk", "貸款諮詢桌", "📋", 4500, 1, { personal: 1, effective: 1, calm: 1 }, S, "利率和還款一次算給你看。", "貸款"),
+  forFam("service", "insurance_shop")("base", "v_claim", "理賠代辦", "📨", 4000, 1, { quick: 1, effective: 2 }, S, "文件交給我們跑。", "理賠"),
+  forFam("service", "insurance_shop")("base", "v_kidscorner", "親子洽談座", "🧸", 3500, 1, { calm: 2, social: 1 }, S, "小孩有地方玩，大人好好聽。", "親子"),
+  forFam("service", "ev_charging")("base", "v_slowplug", "普通充電座", "🔋", 3000, 1, { calm: 1, effective: 1 }, S, "慢慢充，逛完剛好。", "普充"),
   // ── 訂製西裝
   forFam("retail", "suit_tailor")("base", "r_woolcloth", "英式羊毛布", "🧥", 9000, 2, { premium: 2, classic: 1 }, S, "紋路細緻，一摸就知道不一樣。", "羊毛"),
   forFam("retail", "suit_tailor")("method", "r_measure", "量身打版", "📏", 4500, 1, { premium: 1, practical: 1, classic: 1 }, S, "三次試穿，改到肩線剛剛好。", "量身"),

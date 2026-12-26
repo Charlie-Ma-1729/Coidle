@@ -72,7 +72,7 @@ export const SYNERGY_NONE: readonly string[] = [
   "fashion", "select_shop", "cosmetics", "shoes", "accessory", "electronics", "camera", "gamestore", "vinyl",
   "karaoke", "escape_room", "craft_studio", "coworking",
   "parking", "cinema", "bowling", "hotel", "capsule_hotel", "conference", "event_space",
-  "tax_office", "suit_tailor",
+  "tax_office", "suit_tailor", "bank_branch", "insurance_shop", "ev_charging",
 ];
 
 export interface FacilitySynergy {

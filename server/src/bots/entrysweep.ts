@@ -9,7 +9,8 @@ const days = Number(process.argv[2] ?? 45);
 const level = Number(process.argv[3] ?? 8);
 const seeds = [101, 202];
 const TIERS: [number, number][] = [[20, 55], [60, 75], [90, 90]];
-const SHOPS = ["ramen", "takoyaki", "kissaten", "sushi", "yakiniku", "drugstore", "cosmetics", "clinic", "print_shop", "cram_school"];
+const SHOPS = ["ramen", "takoyaki", "kissaten", "sushi", "yakiniku", "drugstore", "cosmetics", "clinic", "print_shop", "cram_school", "mobile_shop", "electronics", "luggage", "travel_agency", "convenience", "bank_branch", "insurance_shop", "ev_charging"];
+const ONLY = process.argv[4]?.split(",");
 const FACILITIES: [string, number[]][] = [["hotel", [1, 3]], ["capsule_hotel", [1, 3]], ["conference", [1, 3]], ["event_space", [1, 3]]];
 const features = { expand: false, lease: false, tech: false, promo: false, research: false, regulars: false, refresh: true, upkeep: true };
 const k = (x: number) => `${Math.round(x / 1000)}k`;
@@ -84,5 +85,5 @@ const line = (label: string, cat: string, units: number) => {
     `${label}｜開辦 ${k(rs[0]!.fitout)}｜事業日淨利 ${rs.map((r) => k(r.net)).join("／")}｜回收天 ${payback.join("／")}｜營業額 ${rs.map((r) => k(r.revenue)).join("／")}｜商場收 ${rs.map((r) => k(r.take)).join("／")}｜有結算天比例 ${rs.map((r) => r.alive.toFixed(2)).join("／")}${units ? `｜商場自營淨利 ${k(self(cat, units))}` : ""}`,
   );
 };
-for (const c of SHOPS) line(c, c, 0);
-for (const [c, us] of FACILITIES) for (const u of us) line(`${c} ×${u}`, c, u);
+for (const c of ONLY ?? SHOPS) line(c, c, 0);
+if (!ONLY) for (const [c, us] of FACILITIES) for (const u of us) line(`${c} ×${u}`, c, u);

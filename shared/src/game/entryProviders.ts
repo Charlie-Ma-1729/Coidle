@@ -16,7 +16,11 @@ export interface VentureEntry {
 /** 外食以外的事業可以開的業態 */
 export const ENTRY_TARGETS: Record<string, readonly string[]> = {
   pharma: ["drugstore", "cosmetics", "clinic"],
-  tech: ["print_shop", "mobile_shop"],
+  tech: ["mobile_shop", "electronics"],
+  logistics: ["print_shop", "luggage"],
+  rail: ["travel_agency", "convenience"],
+  finance: ["bank_branch", "insurance_shop"],
+  energy: ["ev_charging"],
   staffing: ["cram_school", "conference", "language_school"],
   hotel: ["hotel", "capsule_hotel", "quick_massage"],
   talent: ["event_space", "planetarium"],
@@ -61,7 +65,15 @@ export function entryCapacity(kind: string, v: EntryVenture, cat: string): numbe
     case "pharma":
       return cat === "clinic" ? a.clinic ?? 0 : a.store ?? 0;
     case "tech":
-      return cat === "mobile_shop" ? Math.ceil((a.locker ?? 0) / 2) : a.locker ?? 0;
+      return Math.ceil((a.locker ?? 0) / (cat === "electronics" ? 3 : 2));
+    case "logistics":
+      return Math.ceil((a.trucks ?? 0) / 3);
+    case "rail":
+      return Math.ceil((a.stations ?? 0) / (cat === "convenience" ? 2 : 3));
+    case "finance":
+      return a.branch ?? 0;
+    case "energy":
+      return Math.ceil((a.solar ?? 0) / 2);
     case "staffing":
       return cat === "conference" ? Math.floor(classes / 3) : cat === "language_school" ? Math.ceil(classes / 3) : Math.ceil(classes / 2);
     case "hotel":
@@ -106,6 +118,15 @@ function standing(kind: string, v: EntryVenture, cat: string): { fame: number; q
       const list = artistsOf(v as { deep?: Record<string, unknown> });
       const avg = (f: (x: (typeof list)[number]) => number) => (list.length ? list.reduce((s, x) => s + f(x), 0) / list.length : 0);
       return { fame: clamp100(avg((x) => x.pop) + list.length * 2), q: clamp100(avg((x) => x.skill)) };
+    }
+    case "logistics":
+    case "rail":
+    case "finance":
+    case "energy": {
+      // 沒有自己的知名度：口碑加上規模
+      const rep = (v.deep?.[kind] as { rep?: number } | undefined)?.rep ?? 50;
+      const n = (kind === "logistics" ? a.trucks : kind === "rail" ? a.stations : kind === "finance" ? a.branch : a.solar) ?? 0;
+      return { fame: clamp100(rep * 0.5 + n * 4), q: clamp100(rep) };
     }
     default:
       return { fame: 0, q: 0 };

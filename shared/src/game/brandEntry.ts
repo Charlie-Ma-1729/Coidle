@@ -9,7 +9,7 @@ import { LEASE_TERMS, TENANT_BOOST, entryMarketRent } from "./lease";
 export const BRAND_ENTRY = {
   enabled: true,
   /** 各事業分開開放（畫面與數字看過一個開一個） */
-  kinds: { food: true, pharma: true, tech: true, staffing: true, hotel: true, talent: true } as Record<string, boolean>,
+  kinds: { food: true, pharma: true, tech: true, staffing: true, hotel: true, talent: true, logistics: true, rail: true, finance: true, energy: true } as Record<string, boolean>,
 };
 
 export const ENTRY = {

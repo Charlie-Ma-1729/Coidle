@@ -225,12 +225,12 @@ describe("自有品牌進駐：其他事業", () => {
     svc.nameBrand(w.mall, w.u.id, "pharma", "clinic", "甲診所");
     expect(() => svc.propose(w.mall, w.u.id, "pharma", "clinic", w.mall, t("clinic"))).toThrow(/規模/);
   });
-  it("科技取貨門市：對應影印・郵務，上限＝取貨櫃站數", async () => {
+  it("科技門市：手機通訊行，上限＝取貨櫃站數的一半", async () => {
     const a = world();
     const w = await setup(a);
     const svc = a.service.brandEntries;
-    svc.nameBrand(w.mall, w.u.id, "tech", "print_shop", "甲取貨");
-    expect(svc.list(w.mall).options.find((o) => o.vkey === "tech")).toMatchObject({ cat: "print_shop", name: "甲取貨", max: 1 });
+    svc.nameBrand(w.mall, w.u.id, "tech", "mobile_shop", "甲通訊");
+    expect(svc.list(w.mall).options.find((o) => o.vkey === "tech")).toMatchObject({ cat: "mobile_shop", name: "甲通訊", max: 1 });
   });
 });
 

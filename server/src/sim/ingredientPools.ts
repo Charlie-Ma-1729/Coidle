@@ -36,9 +36,9 @@ export const FAMILIES: Record<string, string[]> = {
   body: ["gym", "yoga", "spa", "quick_massage"],
   care: ["clinic", "dental", "daycare", "cram_school", "language_school"],
   glam: ["salon", "nail", "photo_studio", "spa"],
-  fix: ["laundry", "repair", "print_shop", "luggage", "parking"],
+  fix: ["laundry", "repair", "print_shop", "luggage", "parking", "ev_charging"],
   stay: ["hotel", "capsule_hotel", "travel_agency"],
-  work: ["coworking", "conference", "event_space", "tax_office"],
+  work: ["coworking", "conference", "event_space", "tax_office", "bank_branch", "insurance_shop"],
 };
 
 /** 把家族／業態 id 清單展開成業態 id 清單（排序、去重）。打錯字或跨群組直接丟錯，避免悄悄少一塊。 */

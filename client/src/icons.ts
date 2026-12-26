@@ -93,6 +93,9 @@ const ICONS: Record<string, string> = {
   tax_office: "🧾",
   mobile_shop: "📱",
   suit_tailor: "🤵",
+  bank_branch: "🏦",
+  insurance_shop: "🛡️",
+  ev_charging: "🔌",
 };
 
 export const categoryIcon = (id: string): string => ICONS[id] ?? "🏬";

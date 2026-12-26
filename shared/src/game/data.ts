@@ -335,6 +335,9 @@ export const CATEGORIES: CategoryDef[] = [
   cat("quick_massage", "快速按摩", "service", "biz", 2500, 0.18, 3, { commuter: 1, tourist: 0.6, local: 0.5 }),
   cat("tax_office", "稅務・登記諮詢", "service", "biz", 6000, 0.12, 2, { commuter: 0.7, local: 0.5 }),
   cat("mobile_shop", "手機通訊行", "retail", "biz", 15_000, 0.72, 2, { commuter: 0.7, student: 0.7, tourist: 0.6, local: 0.5 }),
+  cat("bank_branch", "銀行分行", "service", "biz", 3000, 0.08, 2, { commuter: 0.8, local: 0.8, family: 0.5 }),
+  cat("insurance_shop", "保險服務櫃台", "service", "biz", 6000, 0.12, 1, { family: 0.7, local: 0.6, commuter: 0.5 }),
+  cat("ev_charging", "EV 充電站", "service", "biz", 1200, 0.45, 4, { family: 0.6, local: 0.6, commuter: 0.5, tourist: 0.3 }, { wage: 15_000 }),
   cat("suit_tailor", "訂製西裝", "retail", "biz", 30_000, 0.6, 1, { commuter: 0.9, local: 0.4, tourist: 0.4 }),
 ];
 /** 升級店面的每級基本價：依該業態的蓋店費（賺得多的業態升級也貴） */

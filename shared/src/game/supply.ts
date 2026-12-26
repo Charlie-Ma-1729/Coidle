@@ -130,7 +130,7 @@ export const FAMILY_OF: Record<string, SupplyFamily> = {
   conference: "hospitality",
   coworking: "hospitality",
   print_shop: "hospitality",
-  travel_agency: "hospitality",
+  travel_agency: "hospitality", bank_branch: "hospitality", insurance_shop: "hospitality", ev_charging: "hospitality",
   laundry: "hospitality",
   // ── 6F 活動廣場、7F 商務服務的新業態
   yatai: "meat",

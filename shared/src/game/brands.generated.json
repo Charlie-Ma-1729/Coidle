@@ -4327,5 +4327,113 @@
   "fame": 50,
   "quality": 0.74,
   "blurb": "婚宴與面試的禮服一次到位，連領帶都幫你搭好。"
+ },
+ {
+  "id": "bank_branch_g1",
+  "name": "樫本信用金庫",
+  "category": "bank_branch",
+  "tier": "budget",
+  "fame": 34,
+  "quality": 0.6,
+  "blurb": "街坊的存摺幾乎都是這一家。"
+ },
+ {
+  "id": "bank_branch_g2",
+  "name": "みなと銀行",
+  "category": "bank_branch",
+  "tier": "standard",
+  "fame": 52,
+  "quality": 0.72,
+  "blurb": "窗口快、說明清楚，上班族中午就能辦完。"
+ },
+ {
+  "id": "bank_branch_g3",
+  "name": "蒼天銀行",
+  "category": "bank_branch",
+  "tier": "standard",
+  "fame": 63,
+  "quality": 0.78,
+  "blurb": "房貸和理財都有專人坐櫃。"
+ },
+ {
+  "id": "bank_branch_g4",
+  "name": "白鷺信託",
+  "category": "bank_branch",
+  "tier": "premium",
+  "fame": 76,
+  "quality": 0.86,
+  "blurb": "預約制的理財包廂，老主顧很多。"
+ },
+ {
+  "id": "insurance_shop_g1",
+  "name": "ほけんの止まり木",
+  "category": "insurance_shop",
+  "tier": "budget",
+  "fame": 32,
+  "quality": 0.6,
+  "blurb": "帶著舊保單來，幫你一張張看懂。"
+ },
+ {
+  "id": "insurance_shop_g2",
+  "name": "安心窓口",
+  "category": "insurance_shop",
+  "tier": "standard",
+  "fame": 50,
+  "quality": 0.72,
+  "blurb": "多家比較，不硬推。"
+ },
+ {
+  "id": "insurance_shop_g3",
+  "name": "つむぎ保険サロン",
+  "category": "insurance_shop",
+  "tier": "standard",
+  "fame": 61,
+  "quality": 0.77,
+  "blurb": "有兒童座位，一家人慢慢聊。"
+ },
+ {
+  "id": "insurance_shop_g4",
+  "name": "暁ライフ相談室",
+  "category": "insurance_shop",
+  "tier": "premium",
+  "fame": 74,
+  "quality": 0.85,
+  "blurb": "資深顧問一對一做人生規畫。"
+ },
+ {
+  "id": "ev_charging_g1",
+  "name": "でんきの井戸",
+  "category": "ev_charging",
+  "tier": "budget",
+  "fame": 30,
+  "quality": 0.6,
+  "blurb": "便宜的普通充電，逛完剛好充飽。"
+ },
+ {
+  "id": "ev_charging_g2",
+  "name": "雷鳥チャージ",
+  "category": "ev_charging",
+  "tier": "standard",
+  "fame": 48,
+  "quality": 0.72,
+  "blurb": "快充樁，半小時就能上路。"
+ },
+ {
+  "id": "ev_charging_g3",
+  "name": "青葉パワースポット",
+  "category": "ev_charging",
+  "tier": "standard",
+  "fame": 58,
+  "quality": 0.77,
+  "blurb": "用再生能源的電，車主愛來。"
+ },
+ {
+  "id": "ev_charging_g4",
+  "name": "蓄光ステーション",
+  "category": "ev_charging",
+  "tier": "premium",
+  "fame": 70,
+  "quality": 0.84,
+  "blurb": "超快充加休息室，長途客指定。"
  }
 ]
