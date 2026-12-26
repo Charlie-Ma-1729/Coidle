@@ -21,11 +21,15 @@ export function VentureGame(props: GameProps) {
 }
 
 /** 已經換成新版主畫面的事業（分批開） */
-export const REVAMPED = new Set<string>(["food"]);
+export const REVAMPED = new Set<string>(["food", "pharma", "tech", "finance", "staffing"]);
 
 /** 下面功能列最多五個：場景、兩個最常用的分頁、「帳本」（其餘分頁收在裡面）、說明 */
 export const DOCK_MAIN: Record<string, string[]> = {
   food: ["sales", "brand"],
+  pharma: ["market", "rnd"],
+  tech: ["ops", "data"],
+  finance: ["card", "ins"],
+  staffing: ["ops"],
 };
 
 export function dockOf(kind: string, tabs: [string, string][]): { dock: [string, string][]; books: [string, string][] } {

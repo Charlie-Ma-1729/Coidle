@@ -457,7 +457,7 @@ export class CutawayScene {
   setInput(input: SceneInput): void {
     if (this.destroyed || !this.app) return;
     this.input = input;
-    const key = `${input.plan.W}:${input.plan.rooms.map((r0) => r0.n).join(",")}`;
+    const key = `${input.plan.W}x${input.plan.H}:${input.plan.rooms.map((r0) => r0.n).join(",")}`;
     if (key !== this.painted) {
       this.painted = key;
       const old = this.bg.texture;
