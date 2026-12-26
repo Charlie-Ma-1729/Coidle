@@ -1,7 +1,7 @@
 // 商場的歇業與出場：休館、營業權讓渡（含 NPC 出價）、撤店退租。商場是租的，賣的是生意不是房子。
 import { TICKS_PER_DAY, CATEGORY_BY_ID } from "../data";
 import { dailyOverhead, dailyWages } from "../ledger";
-import { PROFIT_PREMIUM_CAP, PROFIT_PREMIUM_SHARE, PROFIT_MULTIPLE_DAYS, fixedAssetValue, inventoryValue } from "../valuation";
+import { PROFIT_MULTIPLE_DAYS, fixedAssetValue, inventoryValue } from "../valuation";
 import { SITE } from "./site";
 import { stationById, type StationTier } from "./stations";
 import type { MallState } from "../types";
@@ -25,6 +25,8 @@ export const EXIT = {
   listDays: 30,
   /** 看幾天的淨利決定賺不賺錢 */
   profitDays: 90,
+  /** 營業權的獲利部分＝平均日利 × 這個天數 */
+  premiumDays: 60,
   /** 買方另外要備的周轉金（幾天固定開銷） */
   workingDays: 30,
   /** 撤店：設備按原價幾成回收、存貨幾成出清、原狀回復費占原價幾成 */
@@ -44,11 +46,10 @@ export const profitAverage = (s: Pick<MallState, "profitHist">): number => {
   return r.length ? r.reduce((a, x) => a + x, 0) / r.length : 0;
 };
 
-/** 營業權價值：設備＋存貨＋獲利帶來的溢價（不含現金與土地） */
+/** 營業權價值：設備＋存貨＋獲利（不含現金與土地） */
 export function goodwillValue(s: MallState): number {
   const goods = Math.max(0, fixedAssetValue(s) + inventoryValue(s));
-  const premium = Math.min(goods * PROFIT_PREMIUM_CAP, Math.max(0, profitAverage(s) * PROFIT_MULTIPLE_DAYS - goods) * PROFIT_PREMIUM_SHARE);
-  return Math.round(goods + premium);
+  return Math.round(goods + Math.max(0, profitAverage(s)) * EXIT.premiumDays);
 }
 
 export const saleBand = (value: number): [number, number] => [Math.ceil(value * EXIT.bandLo), Math.floor(value * EXIT.bandHi)];
