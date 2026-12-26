@@ -22,6 +22,6 @@ describe("競馬事業", () => {
   });
   it("沒選用地就沒有開催收入", () => {
     const v = { assets: { course: 1, stand: 2 }, prices: {} } as never;
-    expect(KEIBA_SPEC.day(v, { day: 7000, shops: 0, level: 7 }).revenue).toBe(0);
+    expect(KEIBA_SPEC.day(v, { day: 7000, shops: 0, level: 7, groups: 0 }).revenue).toBe(0);
   });
 });

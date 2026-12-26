@@ -59,7 +59,8 @@ export function venuesOn(day: number, extra: Venue[] = []): Venue[] {
   const central = SYSTEM_VENUES.filter((v) => v.kind === "central");
   if (dow === 0 || dow === 6 || calendarDay(day).holiday) {
     const week = Math.floor(day / 7);
-    return [central[week % central.length]!, central[(week + 2) % central.length]!];
+    // 平日假日中央照辦，輪到開催的玩家場也照辦
+    return [central[week % central.length]!, central[(week + 2) % central.length]!, ...extra.filter((v) => isHostDay(v.hostDays ?? 0, day))];
   }
   const local = SYSTEM_VENUES.filter((v) => v.kind === "local");
   // 玩家的場照自己的開催日加開
