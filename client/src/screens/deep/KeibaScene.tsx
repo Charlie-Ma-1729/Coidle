@@ -1,12 +1,14 @@
 // 競馬事業的畫面：選定用地；之後是競馬場的像素場景，「轉播」分頁播自己場地的比賽（和電視轉播是同一場、同一個元件）。
-import { useEffect, useRef, useState } from "preact/hooks";
-import { PREFS, dayOfTick, dayWeather, isHostDay, keibaSiteOf, timeInfo, type KeibaBoard, type RaceView } from "@coidle/shared";
+import { useEffect, useState } from "preact/hooks";
+import { PREFS, dayOfTick, dayWeather, isHostDay, keibaSiteOf, timeInfo } from "@coidle/shared";
 import { Card, Chip, Btn } from "../../components/ui";
 import { VTab } from "../../components/VTabs";
 import { KeibaStageView } from "./KeibaStageView";
 import { request } from "../../api";
 import { errMsg, run, toast } from "../../store";
-import { Broadcast } from "../keiba/Broadcast";
+import { Broadcast, Chip as HorseChip } from "../keiba/Broadcast";
+import { useVenueRace, type VenueRace } from "../keiba/venueRace";
+import { PHASE_LABEL } from "../keiba/director";
 import type { DeepSceneProps } from "./index";
 
 interface PrefUse {
@@ -15,6 +17,7 @@ interface PrefUse {
 
 export function KeibaScene({ s, v, vkey }: DeepSceneProps) {
   const site = keibaSiteOf(v);
+  const race = useVenueRace(site && (v.assets.course ?? 0) > 0 ? site.name : null);
   if (!site)
     return (
       <VTab id="map">
@@ -32,8 +35,10 @@ export function KeibaScene({ s, v, vkey }: DeepSceneProps) {
         <Card title={`🏇 ${site.name}`} right={<Chip tone={raceDay ? "green" : "dim"}>{raceDay ? "本日開催" : "非開催日"}</Chip>}>
           <div class="stack">
             <KeibaStageView
+              live={race.frame}
               input={{ course: n("course"), stand: n("stand"), night: n("night"), food: n("food"), offtrack: n("offtrack"), stable: n("stable"), farm: n("farm"), raceDay, crowd: Math.round(m.crowd ?? 0), day: today, minute: clock.hour * 60 + clock.minute, weather: dayWeather(today).kind, event: !!v.event }}
             />
+            <RaceLine race={race} />
             <p class="small dim">
               {site.pref}・年間開催 {site.days} 天・{site.turn === "left" ? "左" : "右"}回り。
               {n("course") === 0 ? "蓋好「跑道與場地」之後，主辦方才會排開催。" : raceDay ? `昨天入場 ${Math.round(m.crowd ?? 0).toLocaleString()} 人・寄養 ${n("stable") * 10} 匹。` : `平日晨操；寄養 ${n("stable") * 10} 匹、場外發售 ${n("offtrack")} 處。`}
@@ -42,7 +47,7 @@ export function KeibaScene({ s, v, vkey }: DeepSceneProps) {
         </Card>
       </VTab>
       <VTab id="tv">
-        <VenueLive name={site.name} built={n("course") > 0} />
+        <VenueLive race={race} built={n("course") > 0} />
       </VTab>
     </>
   );
@@ -97,35 +102,45 @@ function SiteForm({ vkey }: { vkey: string }) {
   );
 }
 
-function VenueLive({ name, built }: { name: string; built: boolean }) {
-  const [view, setView] = useState<RaceView | null>(null);
-  const [next, setNext] = useState<string | null>(null);
-  const offset = useRef(0);
+/** 場景下方一行：現在是哪一場、到哪個階段、目前名次（和轉播的名次列同一個算法） */
+function RaceLine({ race }: { race: VenueRace }) {
+  const [, tick] = useState(0);
   useEffect(() => {
-    let id: string | null = null;
-    const load = async () => {
-      try {
-        const board = await request<KeibaBoard>("GET", "/api/keiba");
-        const race = board.races.find((r) => r.venue.name === name && r.postMs + 200_000 > board.nowMs);
-        id = race?.id ?? null;
-        setNext(id);
-        if (!id) return setView(null);
-        const v = await request<RaceView>("GET", `/api/keiba/race/${id}`);
-        offset.current = v.nowMs - Date.now();
-        setView(v);
-      } catch {
-        /* 下一輪再試 */
-      }
-    };
-    void load();
-    const timer = setInterval(() => void load(), 4000);
-    return () => clearInterval(timer);
-  }, [name]);
+    const id = setInterval(() => tick((n) => n + 1), 200);
+    return () => clearInterval(id);
+  }, []);
+  const f = race.frame();
+  if (!race.view || !f) return null;
+  const wait = f.t < 0 ? `・発走まで ${Math.floor(-f.t / 60)}:${String(Math.floor(-f.t % 60)).padStart(2, "0")}` : "";
+  // 名次只在比賽中和確定後列出（和轉播一樣；重播、判定中不列）
+  const order = f.mode === "race" ? f.horses : f.label === PHASE_LABEL.official ? f.screen : null;
+  return (
+    <div class="row wrap">
+      <b>
+        {race.view.race.no}R {race.view.race.name}
+      </b>
+      <span class="small dim">
+        {f.label}
+        {wait}
+      </span>
+      {order && (
+        <span class="kb-order-line">
+          {order.map((h) => (
+            <HorseChip key={h.no} r={race.view!.runners[h.no - 1]!} small />
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function VenueLive({ race, built }: { race: VenueRace; built: boolean }) {
+  const { view, offset, loaded } = race;
   return (
     <Card title="📺 本場轉播" right={<Chip tone="dim">和電視轉播是同一場</Chip>}>
       {!built && <p class="small dim">蓋好「跑道與場地」之後，主辦方才會排開催。</p>}
       {built && view && <Broadcast key={view.race.id} view={view} offset={offset.current} />}
-      {built && !view && <p class="small dim">{next ? "載入中…" : "接下來七天沒有排到本場的開催日。"}</p>}
+      {built && !view && <p class="small dim">{loaded ? "接下來七天沒有排到本場的開催日。" : "載入中…"}</p>}
     </Card>
   );
 }

@@ -8,6 +8,7 @@ import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { placeWorld, type Cam } from "../../ui/camera";
 import { daylight } from "./PharmaStage.sim";
 import { H, W, layoutOf, type KeibaStageInput } from "./KeibaStage.sim";
+import type { LiveFrame } from "../keiba/venueRace";
 
 const mix = (a: number, b: number, t: number): number => {
   const ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255;
@@ -15,7 +16,10 @@ const mix = (a: number, b: number, t: number): number => {
   return (Math.round(ar + (br - ar) * t) << 16) | (Math.round(ag + (bg - ag) * t) << 8) | Math.round(ab + (bb - ab) * t);
 };
 const SHIRT = [0x6a7fb5, 0xe0b36a, 0xd9778a, 0x78b887, 0xb99be0, 0x8aa0a8];
-/** 枠番色 */
+/** 跑道上每公尺幾個像素、領先馬固定畫在哪個 x（鏡頭跟著領先馬，和轉播的側面跟拍一樣） */
+const PPM = 5;
+const LEAD_X = 270;
+/** 晨操的騎手服色 */
 const SILKS = [0xf2f2f2, 0x2b2b30, 0xd9534f, 0x3f7fd9, 0xf2c94c, 0x4caf6a, 0xf29a3c, 0xf08cb4];
 const COATS = [0x8a4b2a, 0x6b3a22, 0x3a2a24, 0xa8673a, 0x9b9aa0, 0x5a2f1c];
 
@@ -25,6 +29,8 @@ export class KeibaStage {
   private g = new Graphics();
   private cam: Cam | null = null;
   private input: KeibaStageInput | null = null;
+  private live: () => LiveFrame | null = () => null;
+  private frame: LiveFrame | null = null;
   private minute = 9 * 60;
   private t = 0;
   private destroyed = false;
@@ -78,6 +84,11 @@ export class KeibaStage {
     if (resync) this.minute = inp.minute;
   }
 
+  /** 自家場地現在這一場；跑道和大螢幕照它畫 */
+  setLive(live: () => LiveFrame | null): void {
+    this.live = live;
+  }
+
   setCamera(c: Cam | null): void {
     this.cam = c;
     this.fit();
@@ -106,6 +117,7 @@ export class KeibaStage {
     const t = this.t;
     g.clear();
     const l = layoutOf(inp);
+    this.frame = inp.course > 0 ? this.live() : null;
     const light = daylight(this.minute);
     const stormy = inp.weather === "storm";
     const rainy = inp.weather === "rain" || stormy;
@@ -131,7 +143,7 @@ export class KeibaStage {
     for (const s of this.speckle) if (s.y > 64) g.rect(s.x, s.y, 1, 1).fill(tone([0x6fae5c, 0x4c8441, 0x87bd6a][s.c]!), 0.7);
 
     this.drawStand(inp, l.stands, l.people, tone, night);
-    this.drawScreen(inp, l.runners, night);
+    this.drawScreen(inp, night);
     this.drawBarns(l.barns, tone, night);
     this.drawTrack(inp, l.runners, tone);
     this.drawFront(inp, l, tone, night);
@@ -193,22 +205,23 @@ export class KeibaStage {
     }
   }
 
-  private drawScreen(inp: KeibaStageInput, runners: number, night: boolean): void {
+  private drawScreen(inp: KeibaStageInput, night: boolean): void {
     const g = this.g;
     if (inp.course <= 0) return;
+    const list = this.frame?.screen;
     g.rect(172, 58, 3, 24).rect(214, 58, 3, 24).fill(0x49506a);
     g.rect(164, 30, 62, 30).fill(0x171326);
-    g.rect(166, 32, 58, 26).fill(inp.raceDay ? 0x1f5a36 : 0x16213f);
-    if (inp.raceDay) {
-      for (let i = 0; i < Math.min(6, runners); i++) {
-        const x = 168 + ((this.t * (16 + i) + i * 9) % 50);
-        const y = 36 + i * 3.5;
-        g.rect(x, y, 5, 2).rect(x + 4, y - 1, 2, 2).fill(0xc9a07a);
-        g.rect(x + 1, y - 1, 2, 1).fill(SILKS[i % 8]!);
+    g.rect(166, 32, 58, 26).fill(list ? 0x1f5a36 : 0x16213f);
+    if (list) {
+      // 由上到下就是名次，越落後越靠左
+      for (const h of list.slice(0, 6)) {
+        const x = Math.max(168, 215 - h.gap * 2);
+        const y = 34 + h.rank * 4;
+        g.rect(x, y, 5, 2).rect(x + 4, y - 1, 2, 2).fill(h.coat);
+        g.rect(x + 1, y - 1, 2, 2).fill(h.silk);
       }
-      g.rect(166, 54, 58, 4).fill(0x0d2a18);
     } else {
-      // 平日播宣傳影像：一圈跑馬燈
+      // 沒在播比賽：一圈跑馬燈
       for (let i = 0; i < 9; i++) g.rect(170 + i * 6, 44, 3, 3).fill(Math.floor(this.t * 3 + i) % 3 === 0 ? 0xffd43b : 0x3d4a7a);
     }
     if (night) g.rect(162, 28, 66, 34).fill({ color: 0x8fd0ff, alpha: 0.08 });
@@ -248,24 +261,45 @@ export class KeibaStage {
       g.rect(160, 106, 3, 10).rect(198, 106, 3, 10).fill(tone(0x6b4a2b));
       return;
     }
+    const f = this.frame;
+    const racing = f?.mode === "race";
+    // 比賽中鏡頭跟著領先馬，地面與欄柱往左捲
+    const scroll = racing ? f.lead * PPM : 0;
+    const wrap = (x: number, span: number) => (((x - scroll) % span) + span) % span;
     g.rect(0, 86, W, 34).fill(tone(0xb98a5a));
     g.rect(0, 86, W, 9).fill(tone(0x6fae4c));
-    for (const s of this.speckle) g.rect(s.x, 96 + (s.y % 23), 1, 1).fill(tone(s.c ? 0xa77a4c : 0xcfa06c));
+    for (const s of this.speckle) g.rect(wrap(s.x, W), 96 + (s.y % 23), 1, 1).fill(tone(s.c ? 0xa77a4c : 0xcfa06c));
     for (const y of [82, 121]) {
       g.rect(0, y, W, 2).fill(tone(0xf2f2f2));
-      for (let x = 4; x < W; x += 12) g.rect(x, y + 2, 2, 3).fill(tone(0xc8c8d0));
+      for (let i = 0; i < 30; i++) g.rect(wrap(4 + i * 12, 360), y + 2, 2, 3).fill(tone(0xc8c8d0));
     }
-    // 終點柱
-    g.rect(300, 66, 2, 20).fill(tone(0xf2f2f2));
-    g.rect(296, 62, 10, 8).fill(0xd9534f);
-    g.rect(299, 64, 4, 4).fill(0xffffff);
-    const speed = inp.raceDay ? 70 : 28;
-    for (let i = runners - 1; i >= 0; i--) {
-      const lane = i % 4;
-      const spread = inp.raceDay ? i * 21 + Math.sin(this.t * 0.7 + i * 1.7) * 9 : i * 110;
-      const x = ((this.t * speed + spread) % (W + 60)) - 30;
-      this.horse(x, 100 + lane * 6, COATS[i % COATS.length]!, SILKS[i % 8]!, this.t * (inp.raceDay ? 11 : 6) + i * 1.3, tone);
-      if (inp.raceDay) g.rect(x - 14 - (Math.floor(this.t * 9 + i) % 3) * 2, 103 + lane * 6, 2, 2).fill(tone(0xd8b48a), 0.7);
+    // 終點柱：比賽中依剩下的距離靠近
+    const post = racing ? LEAD_X + f.rest * PPM : 300;
+    if (post > -10 && post < W) {
+      g.rect(post, 66, 2, 20).fill(tone(0xf2f2f2));
+      g.rect(post - 4, 62, 10, 8).fill(0xd9534f);
+      g.rect(post - 1, 64, 4, 4).fill(0xffffff);
+    }
+    if (f?.mode === "race") {
+      // 外側先畫，內側蓋在上面
+      for (const h of [...f.horses].sort((a, b) => a.lane - b.lane)) {
+        const x = LEAD_X - h.gap * PPM;
+        const y = 118 - Math.min(5, h.lane) * 4;
+        this.horse(x, y, h.coat, h.silk, this.t * 11 + h.no * 1.3, tone);
+        g.rect(x - 14 - (Math.floor(this.t * 9 + h.no) % 3) * 2, y + 3, 2, 2).fill(tone(0xd8b48a), 0.7);
+      }
+    } else if (f?.mode === "gate") {
+      f.horses.forEach((h, i) => this.horse(LEAD_X - 14, 98 + (i * 21) / f.horses.length, h.coat, h.silk, Math.floor(this.t * 2 + i), tone));
+      g.rect(LEAD_X + 2, 80, 3, 42).rect(LEAD_X - 26, 80, 31, 3).fill(tone(0x2f7a4f));
+      for (let y = 84; y < 120; y += 6) g.rect(LEAD_X - 1, y, 3, 2).fill(tone(0xf2f2f2));
+    } else if (f?.mode === "parade") {
+      f.horses.forEach((h, i) => this.horse((f.t + 180) * 4 - i * 26 - 12, 108 + (i % 2) * 6, h.coat, h.silk, this.t * 4 + i, tone));
+    } else if (!inp.raceDay) {
+      // 平日晨操
+      for (let i = runners - 1; i >= 0; i--) {
+        const x = ((this.t * 28 + i * 110) % (W + 60)) - 30;
+        this.horse(x, 100 + (i % 4) * 6, COATS[i % COATS.length]!, SILKS[i % 8]!, this.t * 6 + i * 1.3, tone);
+      }
     }
   }
 

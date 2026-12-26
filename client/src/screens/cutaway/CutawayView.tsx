@@ -1,5 +1,6 @@
 // 房間剖面主畫面：Pixi 場景＋每個房間一個可點的熱區。點房間打開它的分頁。
-import { timeInfo, type GState, type PublicMallState } from "@coidle/shared";
+import { dayOfTick, isHostDay, keibaSiteOf, timeInfo, type GState, type PublicMallState } from "@coidle/shared";
+import { useVenueRace } from "../keiba/venueRace";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { CutawayScene, View } from "./CutawayScene";
 import { CUTAWAYS, planFor } from "./rooms";
@@ -12,6 +13,9 @@ export function CutawayView({ s, kind, v, onOpen }: { s: PublicMallState; kind: 
   const scene = useRef<CutawayScene | null>(null);
   const plan = planFor(kind, v, portrait);
   const clock = timeInfo(s.tick);
+  const site = kind === "keiba" ? keibaSiteOf(v) : undefined;
+  const venue = useVenueRace(site && (v.assets.course ?? 0) > 0 ? site.name : null);
+  const race = site ? { frame: venue.frame, workout: !isHostDay(site.days, dayOfTick(s.tick)) } : undefined;
 
   useEffect(() => {
     let dead = false;
@@ -41,7 +45,7 @@ export function CutawayView({ s, kind, v, onOpen }: { s: PublicMallState; kind: 
   }, []);
 
   useEffect(() => {
-    if (ready) scene.current?.setInput({ plan, minute: clock.hour * 60 + clock.minute, sign: CUTAWAYS[kind]!.sign });
+    if (ready) scene.current?.setInput({ plan, minute: clock.hour * 60 + clock.minute, sign: CUTAWAYS[kind]!.sign, race });
   });
 
   return (

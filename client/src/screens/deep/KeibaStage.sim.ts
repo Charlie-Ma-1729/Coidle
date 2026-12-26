@@ -29,7 +29,7 @@ export interface Layout {
   booths: number;
   mares: number;
   foals: number;
-  /** 跑道上的馬：開催日是一整群，平日是晨操的幾匹 */
+  /** 晨操的馬（開催日跑道只畫實際的比賽，見 keiba/venueRace.ts） */
   runners: number;
   /** 看台上的人 */
   people: number;
@@ -45,7 +45,7 @@ export function layoutOf(i: KeibaStageInput): Layout {
     booths: Math.min(3, Math.ceil(i.offtrack / 8)),
     mares,
     foals: Math.floor(mares / 2),
-    runners: i.course <= 0 ? 0 : i.raceDay ? Math.max(6, Math.min(10, 6 + Math.floor(i.stable / 6))) : Math.min(3, 1 + Math.floor(i.stable / 6)),
+    runners: i.course <= 0 || i.raceDay ? 0 : Math.min(3, 1 + Math.floor(i.stable / 6)),
     people: i.raceDay ? Math.min(90, Math.max(stands * 6, Math.round(i.crowd / 500))) : Math.min(4, stands),
   };
 }

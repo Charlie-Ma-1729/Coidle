@@ -7,6 +7,7 @@ import { darken, lighten } from "../../stage/color";
 import { getPersonTexture, makeCanvas, r, toTexture, type Ctx } from "../../stage/sprites";
 import { dayTint, lampLevel } from "../../stage/lighting";
 import { GROUND, ROOF, type Plan, type Room, type Theme } from "./rooms";
+import type { LiveFrame } from "../keiba/venueRace";
 
 export interface View {
   scale: number;
@@ -17,6 +18,8 @@ export interface SceneInput {
   plan: Plan;
   minute: number;
   sign: number;
+  /** 競馬：跑道間畫的是自家場地現在這一場 */
+  race?: { frame: () => LiveFrame | null; workout: boolean };
 }
 
 const WALL: Record<Theme, number> = { kitchen: 0x6a6f7a, lab: 0x2f4a5a, shelf: 0x54604a, diner: 0x6a4436, office: 0x3f4466, boss: 0x3d3a46, drugstore: 0x4a6a5a, clinic: 0x7a8a9a, depot: 0x55504a, market: 0x26304f, fulfil: 0x4a4f62, locker: 0x445066, pay: 0x5a4a62, server: 0x1f2a40, track: 0x6f93c8, stand: 0x3a4266, stable: 0x6a4a34, pasture: 0x7fb0d8, foodcourt: 0x6a3a30, tickets: 0x2f4a44 };
@@ -406,15 +409,23 @@ export class CutawayScene {
       const fy = room.y + room.h - 22;
       const put: Put = (px, py, w, h, col) => void fx.rect(px, py, w, h).fill(col);
       switch (room.def.theme) {
-        case "track":
-          // 三匹馬繞圈練跑；超出房間的部分不畫
-          for (let k = 0; k < 3; k++) {
-            const hx = ((t * (26 + k * 4) + k * 31) % 92) + 6;
-            const foot = fy + 6 + k * 5;
-            horse(put, rx + Math.round(hx), foot, COATS[k]!, t * 14 + k);
-            fx.rect(rx + Math.round(hx) + 8, foot - 19, 5, 6).fill(GOODS[k]!).rect(rx + Math.round(hx) + 10, foot - 22, 3, 3).fill(0xf0c8a0);
+        case "track": {
+          const f = input.race?.frame();
+          const one = (hx: number, foot: number, coat: number, silk: number, gait: number) => {
+            horse(put, rx + Math.round(hx), foot, coat, gait);
+            fx.rect(rx + Math.round(hx) + 8, foot - 19, 5, 6).fill(silk).rect(rx + Math.round(hx) + 10, foot - 22, 3, 3).fill(0xf0c8a0);
+          };
+          if (f && f.mode !== "empty") {
+            // 和轉播同一場：領先馬固定在右側，超出房間的不畫
+            f.horses.forEach((h, i) => {
+              const hx = f.mode === "race" ? 92 - h.gap * 3 : f.mode === "gate" ? 80 : (f.t + 180) * 2 - i * 26;
+              if (hx >= 4 && hx <= 100) one(hx, f.mode === "race" ? fy + 18 - Math.min(5, h.lane) * 3 : fy + 4 + (i % 5) * 3, h.coat, h.silk, f.mode === "gate" ? 0 : t * (f.mode === "race" ? 14 : 5) + h.no);
+            });
+          } else if (input.race?.workout) {
+            for (let k = 0; k < 2; k++) one(((t * 14 + k * 46) % 92) + 6, fy + 6 + k * 8, COATS[k]!, GOODS[k]!, t * 8 + k);
           }
           break;
+        }
         case "stand":
           for (let k = 0; k < 6; k++) if (Math.sin(t * 4 + k * 2) > 0.3) fx.rect(rx + 16 + k * 18, fy - 56 + (k % 3) * 16, 2, 4).fill(0xf0c8a0);
           break;

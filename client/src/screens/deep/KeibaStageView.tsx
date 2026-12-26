@@ -3,8 +3,9 @@ import { useEffect, useRef } from "preact/hooks";
 import type { KeibaStage } from "./KeibaStage";
 import { keibaCams, type KeibaStageInput } from "./KeibaStage.sim";
 import { CameraBar } from "../../ui/camera";
+import type { LiveFrame } from "../keiba/venueRace";
 
-export function KeibaStageView({ input }: { input: KeibaStageInput }) {
+export function KeibaStageView({ input, live }: { input: KeibaStageInput; live: () => LiveFrame | null }) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<KeibaStage | null>(null);
   const latest = useRef(input);
@@ -17,6 +18,7 @@ export function KeibaStageView({ input }: { input: KeibaStageInput }) {
       const st = await KeibaStage.create(host.current);
       if (dead) return st.destroy();
       stage.current = st;
+      st.setLive(live);
       st.setInput(latest.current);
     });
     return () => {
