@@ -1192,6 +1192,12 @@ describe("舊總覽／樓層的行為，在新位置的等價驗證", () => {
     const item = buildAttention(store.state.value!, 1).find((i) => i.id === "inspection:ins3")!;
     expect(item.title).toContain("衛生單位預告");
     expect(item.target).toEqual({ kind: "inspection", uid: "ins3" });
+    // 決定好應對方式後，集團待辦的紅點要消掉
+    const { groupTodos } = await import("./screens/GroupTodos");
+    const s = store.state.value!;
+    expect(groupTodos(s).map((t) => t.key)).toContain("ins3");
+    const prepared = { ...s, inspections: { ...s.inspections, pending: s.inspections.pending.map((n) => ({ ...n, prep: "none" as const })) } };
+    expect(groupTodos(prepared).map((t) => t.key)).not.toContain("ins3");
     const { PendingWindow } = await import("./ui/hubs/GameHubs");
     await mount(<PendingWindow kind="inspection" uid="ins3" onClose={() => {}} />);
     expect(container.textContent).toContain("衛生單位預告");
