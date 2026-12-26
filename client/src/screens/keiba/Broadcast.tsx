@@ -86,12 +86,20 @@ export function Broadcast({ view, offset }: { view: RaceView; offset: number }) 
   const audio = useRef<AudioContext | null>(null);
   const director = useRef<DirectorState>({ shot: "paddock", since: 0 });
   const lastPhase = useRef("");
+  /** 重看パドック：按下的時間 */
+  const rewind = useRef(0);
 
   const track = useMemo(() => trackOf(view.race.venue), [view.race.venue.id]);
   const tl = useMemo(() => (view.replay ? timeline(view.replay.rated, view.race.distance, view.race.surface, view.race.going, view.replay.seed) : null), [view.replay?.seed, view.race.id]);
 
   const now = () => {
     const t = (Date.now() + offset - view.race.postMs) / 1000;
+    if (rewind.current) {
+      const again = -660 + (Date.now() - rewind.current) / 1000;
+      // パドック播完、或快開跑了就回到直播
+      if (again < -480 && t >= -480 && t < -60) return { t: again, p: { phase: "paddock" as const, raceT: 0 }, shot: "paddock" as Shot };
+      rewind.current = 0;
+    }
     const p = programAt(t, tl);
     const want = manual ?? wantedShot(p, tl, track);
     const changed = lastPhase.current !== p.phase;
@@ -279,6 +287,9 @@ export function Broadcast({ view, offset }: { view: RaceView; offset: number }) 
       )}
 
       <div class="kb-controls">
+        {((Date.now() + offset - view.race.postMs) / 1000 >= -480 && (Date.now() + offset - view.race.postMs) / 1000 < -60) && (
+          <button type="button" onClick={() => (rewind.current = rewind.current ? 0 : Date.now())}>⏪ 重看パドック</button>
+        )}
         <button type="button" class={manual === null ? "on" : ""} onClick={() => setManual(null)}>自動導播</button>
         {MANUAL_SHOTS.map((s) => (
           <button type="button" key={s.id} class={manual === s.id ? "on" : ""} onClick={() => setManual(s.id)}>

@@ -5,9 +5,14 @@ import { request } from "../../api";
 import { errMsg, toast, user } from "../../store";
 import { money } from "../../format";
 import { Broadcast, Chip } from "./Broadcast";
+import { reminders, takeDue, toggleReminder } from "./reminders";
 
 export function KeibaButton() {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const id = setInterval(() => takeDue(Date.now()).forEach((r) => toast(`🏇 ${r.label} 的パドック要開始了`, "info")), 10_000);
+    return () => clearInterval(id);
+  }, []);
   if (!user.value) return null;
   return (
     <>
@@ -33,6 +38,7 @@ function KeibaPage({ onClose }: { onClose: () => void }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<RaceView | null>(null);
   const [venue, setVenue] = useState("");
+  const [marked, setMarked] = useState(() => reminders());
   const [, setTick] = useState(0);
   const offset = useRef(0);
 
@@ -64,6 +70,8 @@ function KeibaPage({ onClose }: { onClose: () => void }) {
   const now = Date.now() + offset.current;
   const venues = board ? [...new Map(board.races.map((r) => [r.venue.id, r.venue.name])).entries()] : [];
   const list = board?.races.filter((r) => (venue ? r.venue.id === venue : true) && r.postMs + 200_000 > now).slice(0, 24) ?? [];
+  // 大賽行事曆：未來一週的重賞
+  const big = board?.races.filter((r) => ["G1", "G2", "G3", "重賞"].includes(r.grade) && r.postMs > now).slice(0, 8) ?? [];
 
   return (
     <div class="gov-page kb-page">
@@ -80,6 +88,30 @@ function KeibaPage({ onClose }: { onClose: () => void }) {
         </div>
 
         <aside class="kb-schedule">
+          {big.length > 0 && (
+            <>
+              <h2>大賽行事曆</h2>
+              {big.map((r) => {
+                const on = marked.some((x) => x.id === r.id);
+                return (
+                  <div class="kb-big" key={r.id}>
+                    <button type="button" class={selected === r.id ? "on" : ""} onClick={() => setSelected(r.id)}>
+                      <b>{gameDate(r.day)}</b>
+                      <span>
+                        <i class="kb-grade">{r.grade}</i> {r.name}
+                        <small>
+                          {r.venue.name} {r.no}R {gameTime(r)}
+                        </small>
+                      </span>
+                    </button>
+                    <button type="button" class={on ? "on" : ""} aria-pressed={on} title="パドック開始時提醒" onClick={() => setMarked(toggleReminder({ id: r.id, label: `${r.venue.name} ${r.name}`, postMs: r.postMs }))}>
+                      {on ? "🔔" : "🔕"}
+                    </button>
+                  </div>
+                );
+              })}
+            </>
+          )}
           <h2>賽程表（遊戲時間）</h2>
           <select value={venue} onChange={(e) => setVenue((e.target as HTMLSelectElement).value)}>
             <option value="">全部場地</option>
