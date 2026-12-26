@@ -14,6 +14,18 @@ const step = (label: string, tab: string, done: boolean): Step => ({ label, tab,
 
 export function stepsOf(kind: string, v: GState): Step[] {
   switch (kind) {
+    case "logistics":
+      return [
+        { label: "買第一輛貨車", tab: "fleet", done: (v.assets.trucks ?? 0) > 0 },
+        { label: "到貨單板接單、跑出第一筆營收", tab: "board", done: (v.last?.revenue ?? 0) > 0 },
+        { label: "蓋冷藏倉接低溫貨", tab: "wh", done: (v.assets.cold ?? 0) > 0 },
+      ];
+    case "hotel":
+      return [
+        { label: "在地圖上選第一個館址", tab: "geo", done: !!(v.deep?.hotel as { site?: string } | undefined)?.site },
+        { label: "備好客房、開始接客", tab: "revenue", done: (v.assets.rooms ?? 0) > 0 && (v.last?.revenue ?? 0) > 0 },
+        { label: "加開溫泉", tab: "ops", done: (v.assets.onsen ?? 0) > 0 },
+      ];
     case "staffing": {
       const s = v as unknown as { workers?: number; classes?: number };
       return [step("招募第一批派遣人員", "ops", (s.workers ?? 0) > 0), step("開第一個補習班級", "ops", (s.classes ?? 0) > 0)];
