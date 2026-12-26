@@ -1253,6 +1253,10 @@ export interface MallState {
   reit?: ReitState;
   /** 商場位置（階段 7.5）；沒有＝位置係數全為中性 */
   site?: MallSite;
+  /** 休館中（沒有營收、客人與事件） */
+  recess?: { since: number; keepStaff: boolean; reopenAt?: number };
+  /** 每日淨利（近 90 天；出售時判斷賺不賺錢） */
+  profitHist?: number[];
   /** 股權估值的錨點：前一個遊戲日收盤時的估值（見 valuation.ts）；舊存檔沒有 */
   valuationAnchor?: number;
   /** 法人持股的市價淨值（扣一次賣出手續費；由伺服器在同步與交易時寫入，併入股權估值。沒有持股＝沒有這個欄位） */

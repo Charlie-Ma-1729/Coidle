@@ -786,6 +786,39 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return service.siteList();
   });
 
+  // 休館、出讓、撤店
+  app.get("/api/malls/:id/exit", async (req) => {
+    const mallId = mallIdOf(req.params);
+    requireMember(req, mallId);
+    return service.exit.view(mallId);
+  });
+  app.post("/api/malls/:id/exit", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireMember(req, mallId);
+    const b = body(req);
+    if (b.action === "recess") service.exit.startRecess(mallId, user.id, b.keepStaff === true);
+    else if (b.action === "reopen") service.exit.reopen(mallId, user.id);
+    else if (b.action === "list") service.exit.list(mallId, user.id, Number(b.price), b.keepLand === true);
+    else if (b.action === "unlist") service.exit.unlist(mallId, user.id);
+    else if (b.action === "accept") service.exit.accept(mallId, user.id, Number(b.offerId));
+    else if (b.action === "close") {
+      service.exit.close(mallId, user.id);
+      return { closed: true };
+    } else throw new ServiceError(400, "不認得的動作");
+    return { closed: false };
+  });
+  app.get("/api/listings", async (req) => {
+    const user = requireUser(req, repo, now());
+    return { listings: service.exit.market(), groups: service.exit.buyers(user.id) };
+  });
+  app.post("/api/listings/:id/offer", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const user = requireUser(req, repo, now());
+    const b = body(req);
+    service.exit.offer(user.id, mallId, Number(b.price), typeof b.groupId === "number" ? b.groupId : null);
+    return { ok: true };
+  });
+
   // 自建軌道：id 是集團本部
   app.post("/api/malls/:id/stations", async (req) => {
     const mallId = mallIdOf(req.params);
@@ -1514,7 +1547,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.post("/api/malls/:id/resolutions", async (req) => {
     const user = requireUser(req, repo, now());
     const b = body(req);
-    return service.resolutions.propose(user.id, mallIdOf(req.params), String(b.kind) as never, { name: typeof b.name === "string" ? b.name : undefined, amount: typeof b.amount === "number" ? b.amount : undefined, userId: typeof b.userId === "number" ? b.userId : undefined });
+    return service.resolutions.propose(user.id, mallIdOf(req.params), String(b.kind) as never, { name: typeof b.name === "string" ? b.name : undefined, amount: typeof b.amount === "number" ? b.amount : undefined, userId: typeof b.userId === "number" ? b.userId : undefined, op: typeof b.op === "string" ? b.op : undefined, price: typeof b.price === "number" ? b.price : undefined, keepLand: b.keepLand === true });
   });
   app.post("/api/resolutions/:rid/vote", async (req) => {
     const user = requireUser(req, repo, now());

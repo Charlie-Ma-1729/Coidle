@@ -79,7 +79,7 @@ export function ShareholderMeeting(props: { mallId: number; /** 外面的卡片�
     if (appointOnly) setKind("appoint");
   }, [appointOnly]);
   if (!v || (props.mallOnly && !appointOnly)) return null;
-  const kinds = (Object.keys(RESOLUTION_KIND) as ResolutionKind[]).filter((k) => (appointOnly ? k === "appoint" : k !== "appoint" || (props.members?.length ?? 0) > 0));
+  const kinds = (Object.keys(RESOLUTION_KIND) as ResolutionKind[]).filter((k) => k !== "exit" && (appointOnly ? k === "appoint" : k !== "appoint" || (props.members?.length ?? 0) > 0));
   const payload = kind === "rename" ? { name: text.trim() } : kind === "dividend" ? { amount: Math.floor(Number(amount)) } : kind === "appoint" ? { userId: Number(uid) } : {};
   const ready = kind === "rename" ? text.trim().length > 0 : kind === "dividend" ? Number(amount) >= 1 : kind === "appoint" ? Number(uid) > 0 : true;
   const submit = async () => {

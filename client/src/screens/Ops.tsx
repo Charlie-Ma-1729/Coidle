@@ -46,6 +46,7 @@ import { forecastAdvice, forecastText } from "../ui/weatherUi";
 import { DeviceCard } from "../components/DeviceCard";
 import { NotifyCard } from "../components/NotifyCard";
 import { InspectionCard } from "../components/InspectionCard";
+import { ExitCard } from "../components/ExitCard";
 import { SiteCard } from "../components/SiteCard";
 import { Btn, Card, Chip, Field, Meter } from "../components/ui";
 import { lagText, money } from "../format";
@@ -180,6 +181,7 @@ export function HoursCards() {
       )}
 
       <SiteCard />
+      <ExitCard />
       <ConceptCard />
 
       <Card title="📅 日本日曆" right={<span class="small dim">連假與節日的人潮</span>}>

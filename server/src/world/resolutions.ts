@@ -23,6 +23,7 @@ export interface ResolutionHost {
   dividend(mallId: number, amount: number, proposer: number): void;
   appoint(mallId: number, userId: number): void;
   dissolve(mallId: number, proposer: number): void;
+  exit(mallId: number, proposer: number, payload: { op?: string; price?: number; keepLand?: boolean }): void;
   log(mallId: number, text: string): void;
 }
 
@@ -64,8 +65,9 @@ export class ResolutionService {
     return !this.host.hasGroup(mallId) && !this.host.groupRun(mallId) && this.host.controllerOf(mallId) === null;
   }
 
-  private blockerFor(mallId: number, userId: number): string | null {
-    if (!this.host.hasGroup(mallId) && !this.appointOnly(mallId)) return "已經有人持股過半，由他管事，不需要開股東會";
+  private blockerFor(mallId: number, userId: number, kind?: ResolutionKind): string | null {
+    // 出讓／撤店一律要表決（即使有人持股過半）
+    if (kind !== "exit" && !this.host.hasGroup(mallId) && !this.appointOnly(mallId)) return "已經有人持股過半，由他管事，不需要開股東會";
     const mine = this.host.votingShares(mallId, userId);
     if (mine <= 0) return "你不是這座商場的股東";
     if (!canPropose(mine, this.eligible(mallId))) return `提案要持股至少 ${RESOLUTION.proposePct}%`;
@@ -74,6 +76,8 @@ export class ResolutionService {
   }
 
   view(mallId: number, userId: number): ResolutionsView {
+    // 撤店表決通過後商場就不存在了
+    if (!this.repo.mallById(mallId)) return { mallId, canPropose: false, proposeBlocked: "這座商場已經撤店", eligible: 0, list: [], appointOnly: false };
     const blocked = this.blockerFor(mallId, userId);
     const list = this.repo.resolutionsOfMall(mallId).map((r): ResolutionView => {
       const c = this.counts(r);
@@ -107,14 +111,14 @@ export class ResolutionService {
     return { mallId, canPropose: blocked === null, proposeBlocked: blocked, eligible: this.eligible(mallId), list, appointOnly };
   }
 
-  propose(userId: number, mallId: number, kind: ResolutionKind, payload: { name?: string; amount?: number; userId?: number }): ResolutionsView {
+  propose(userId: number, mallId: number, kind: ResolutionKind, payload: { name?: string; amount?: number; userId?: number; op?: string; price?: number; keepLand?: boolean }): ResolutionsView {
     this.host.assertEquityMall(mallId);
     if (!(kind in RESOLUTION_KIND)) throw new ServiceError(400, "不認得這種議案");
     const why = this.host.equityBlocker(userId);
     if (why) throw new ServiceError(403, why);
-    const blocked = this.blockerFor(mallId, userId);
+    const blocked = this.blockerFor(mallId, userId, kind);
     if (blocked) throw new ServiceError(blocked.startsWith("已經有一件") ? 429 : 403, blocked);
-    if (kind !== "appoint" && !this.host.hasGroup(mallId)) throw new ServiceError(403, "沒有設立集團的商場，股東會只能選任管事者");
+    if (kind !== "appoint" && kind !== "exit" && !this.host.hasGroup(mallId)) throw new ServiceError(403, "沒有設立集團的商場，股東會只能選任管事者");
     const bad = resolutionPayloadError(kind, payload);
     if (bad) throw new ServiceError(400, bad);
     if (kind === "appoint") {
@@ -123,7 +127,7 @@ export class ResolutionService {
     }
     const failed = this.repo.lastFailedResolutionAt(mallId, kind);
     if (failed !== null && this.now() - failed < RESOLUTION.cooldownMs) throw new ServiceError(429, `這類議案剛被否決，約 ${Math.ceil((RESOLUTION.cooldownMs - (this.now() - failed)) / 3_600_000)} 小時後才能再提`);
-    const clean = kind === "rename" ? { name: payload.name!.trim() } : kind === "dividend" ? { amount: payload.amount } : kind === "appoint" ? { userId: payload.userId } : {};
+    const clean = kind === "rename" ? { name: payload.name!.trim() } : kind === "dividend" ? { amount: payload.amount } : kind === "appoint" ? { userId: payload.userId } : kind === "exit" ? { op: payload.op, price: payload.price, keepLand: payload.keepLand } : {};
     const id = this.repo.addResolution({ mallId, kind, payload: JSON.stringify(clean), proposer: userId, at: this.now(), closesAt: this.now() + RESOLUTION.voteMs });
     this.host.log(mallId, `${this.host.userName(userId)} 提出股東會議案「${RESOLUTION_KIND[kind].name}」，投票期 1 真實日`);
     // 提案人預設投贊成
@@ -172,6 +176,7 @@ export class ResolutionService {
       if (kind === "rename") this.host.rename(r.mall_id, String(p.name));
       else if (kind === "dividend") this.host.dividend(r.mall_id, Number(p.amount), r.proposer);
       else if (kind === "appoint") this.host.appoint(r.mall_id, Number(p.userId));
+      else if (kind === "exit") this.host.exit(r.mall_id, r.proposer, p as { op?: string; price?: number; keepLand?: boolean });
       else this.host.dissolve(r.mall_id, r.proposer);
       this.repo.closeResolution(r.id, "passed", this.now(), t.why);
       this.host.log(r.mall_id, `股東會議案「${def.name}」通過並已執行（贊成 ${c.yes.toLocaleString()}／反對 ${c.no.toLocaleString()}）`);

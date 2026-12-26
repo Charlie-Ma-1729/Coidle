@@ -71,7 +71,7 @@ import {
 } from "@coidle/shared";
 import { tickRowdy } from "./rowdy";
 import { govDaily } from "./gov";
-import { closeShop } from "@coidle/shared";
+import { closeShop, EXIT, recessDailyCost } from "@coidle/shared";
 import { nameDraw, shopNameScore, teamTrafficMult, TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, hqRent, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
 import { expireModifiers, maybeSpawnEvent, resolveDeadlines, spawnWorldEvents } from "./events";
@@ -153,6 +153,21 @@ export function stepTick(s: MallState, ctx: StepContext = { nobodyPresent: false
     return false;
   }
   if (s.today.day !== time.day) rollover(s, time);
+
+  if (s.recess) {
+    if (s.recess.reopenAt !== undefined && t >= s.recess.reopenAt) {
+      delete s.recess;
+      addLog(s, "info", "🔔 休館結束，商場重新開門。");
+    } else {
+      completeBuilds(s);
+      tracked(s, "信件逾時處理", () => resolveInboxDeadlines(s));
+      tracked(s, "法務逾時處理", () => resolveLegalDeadlines(s));
+      expireModifiers(s);
+      noteWeather(s);
+      s.tick = t + 1;
+      return false;
+    }
+  }
 
   completeBuilds(s);
   tracked(s, "設施營運", () => stepFacilities(s));
@@ -893,7 +908,31 @@ function hqRollover(s: MallState, time: TimeInfo): void {
   sweepHqFunds(s);
 }
 
+/** 休館中的日結：只剩維持費（地租照開帳單），口碑慢慢掉 */
+function recessRollover(s: MallState, time: TimeInfo): void {
+  const cost = recessDailyCost(s);
+  s.funds -= cost;
+  s.today.fixed += cost;
+  for (const which of ["localRep", "touristHeat"] as const) if (s[which] > EXIT.repFloor) s[which] = Math.max(EXIT.repFloor, s[which] - EXIT.repDecay);
+  tracked(s, "金融（保費、還款、利息）", () => financeDaily(s));
+  tracked(s, "事業結算", () => venturesDaily(s, time));
+  pushReport(s);
+  s.valuationAnchor = mallBookValue(s);
+  const closedDay = s.today;
+  s.today = newDayStats(time.day, { localRep: s.localRep, touristHeat: s.touristHeat });
+  tracked(s, "稅務", () => taxDaily(s, time, closedDay));
+  tracked(s, "破產程序", () => bankruptcyDaily(s));
+}
+
+function pushReport(s: MallState): void {
+  const r = buildReport(s);
+  s.reports.push(r);
+  if (s.reports.length > MAX_REPORTS) s.reports.splice(0, s.reports.length - MAX_REPORTS);
+  s.profitHist = [...(s.profitHist ?? []), Math.round(r.profit)].slice(-EXIT.profitDays);
+}
+
 function rollover(s: MallState, time: TimeInfo): void {
+  if (s.recess) return recessRollover(s, time);
   // 出租店的租金每日結算
   for (const shop of s.shops) {
     if (shop.mode === "lease") {
@@ -924,8 +963,7 @@ function rollover(s: MallState, time: TimeInfo): void {
   tracked(s, "政府案件", () => govDaily(s, time.day)); // 要在事業結算之後
   tracked(s, "熟客", () => regularsDaily(s)); // 熟客：久沒上門的漸漸疏遠、老主顧帶來口碑、意見與人生大事
   generateDailyReviews(s); // 今天客人的感受 → 幾則線上評價（先於日報，才算得進去）
-  s.reports.push(buildReport(s));
-  if (s.reports.length > MAX_REPORTS) s.reports.splice(0, s.reports.length - MAX_REPORTS);
+  pushReport(s);
 
   tracked(s, "目標與任務獎勵", () => metaDaily(s, time)); // 目標驗收、團隊事件、成就與線索（也在各店當日統計重置之前）
   tracked(s, "招商結算", () => leasingDaily(s)); // 招商：新品牌來洽談、租戶滿意度、續約（要在各店當日統計重置之前）

@@ -18,6 +18,10 @@ export interface MallSite {
   tier?: StationTier;
   /** 自有地：地租免收（不動產事業買下，見 siteLandPrice） */
   owned?: boolean;
+  /** 轉讓時賣方留下土地：地租改付給這個集團（本部商場 id） */
+  landlord?: number;
+  /** 地租收入上次入帳的遊戲月 */
+  rentMonth?: number;
   /** 買地價款（賣回時退 SITE.landSellPct） */
   landPrice?: number;
   /** 上線後的免費重選是否已用 */

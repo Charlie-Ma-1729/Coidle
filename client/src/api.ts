@@ -1,3 +1,4 @@
+import type { ExitView, ListingView } from "@coidle/shared";
 import type {
   EscrowEntry,
   MediaView,
@@ -238,6 +239,10 @@ export const api = {
   siteInfo: (id: number) => request<{ site: SiteInfo | null }>("GET", `/api/malls/${id}/site`),
   sites: () => request<SiteList>("GET", "/api/sites"),
   stationBuild: (id: number, input: { station: string; action: "build" | "develop"; mode: "rail" | "lrt" }) => request<SiteList>("POST", `/api/malls/${id}/stations`, input),
+  exitInfo: (id: number) => request<ExitView>("GET", `/api/malls/${id}/exit`),
+  exitAct: (id: number, body: { action: string; keepStaff?: boolean; price?: number; keepLand?: boolean; offerId?: number }) => request<{ closed: boolean }>("POST", `/api/malls/${id}/exit`, body),
+  listings: () => request<{ listings: ListingView[]; groups: { id: number; name: string; treasury: number }[] }>("GET", "/api/listings"),
+  offerListing: (mallId: number, price: number, groupId?: number) => request<{ ok: boolean }>("POST", `/api/listings/${mallId}/offer`, { price, groupId }),
   chooseSite: (id: number, station: string) => request<SiteList>("POST", `/api/malls/${id}/site`, { station }),
   joinMall: (code: string, role?: RoleId) => request<{ id: number }>("POST", "/api/malls/join", { code, role }),
   world: () => request<WorldView>("GET", "/api/world"),
@@ -289,7 +294,7 @@ export const api = {
   bookHistory: (mallId: number, range: MarketRange = "1d") => request<MarketHistory>("GET", `/api/book/${mallId}/history?range=${range}`),
   bookCancel:(oid: number) => request<{ books: BookView[] }>("POST", `/api/book/orders/${oid}/cancel`, {}),
   resolutions: (mallId: number) => request<ResolutionsView>("GET", `/api/malls/${mallId}/resolutions`),
-  resolutionPropose: (mallId: number, kind: ResolutionKind, payload: { name?: string; amount?: number; userId?: number } = {}) => request<ResolutionsView>("POST", `/api/malls/${mallId}/resolutions`, { kind, ...payload }),
+  resolutionPropose: (mallId: number, kind: ResolutionKind, payload: { name?: string; amount?: number; userId?: number; op?: string; price?: number; keepLand?: boolean } = {}) => request<ResolutionsView>("POST", `/api/malls/${mallId}/resolutions`, { kind, ...payload }),
   resolutionVote: (rid: number, yes: boolean) => request<ResolutionsView>("POST", `/api/resolutions/${rid}/vote`, { yes }),
   resolutionWithdraw: (rid: number) => request<ResolutionsView>("POST", `/api/resolutions/${rid}/withdraw`, {}),
   reitList: () => request<{ offers: ReitView[]; mine: ReitView[] }>("GET", "/api/reit"),

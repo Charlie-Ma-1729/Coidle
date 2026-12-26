@@ -86,6 +86,7 @@ export * from "./game/estate";
 export * from "./game/site/stations";
 export * from "./game/site/stationsExtra";
 export * from "./game/site/build";
+export * from "./game/site/exit";
 export * from "./game/taiwan";
 export * from "./game/site/zones";
 export * from "./game/site/site";

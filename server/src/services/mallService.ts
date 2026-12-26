@@ -219,6 +219,7 @@ import { applyMail } from "../sim/mail";
 import { tracked } from "../sim/flow";
 import { deriveAlerts } from "../sim/alerts";
 import { WorldService } from "../world/world";
+import { MallExit } from "./mallExit";
 import { claimEscrow, escrowViews, offlineOf, payDividendLines, sweepEscrow } from "../world/escrow";
 import { AllianceService } from "../world/alliances";
 import { TradeService } from "../world/trade";
@@ -970,6 +971,10 @@ export class MallService {
       },
       appoint: (id, uid) => this.appointExec(id, uid),
       dissolve: (id, proposer) => this.dissolveGroup(id, proposer),
+      exit: (id, proposer, p) => {
+        if (p.op === "close") this.exit.close(id, proposer, true);
+        else this.exit.list(id, proposer, Number(p.price), !!p.keepLand, true);
+      },
       log: (id, text) => this.logActivity(id, "股東會", text),
     });
     this.tob = new TobService(repo, now, {
@@ -1948,6 +1953,88 @@ export class MallService {
   }
   /** 自建軌道（施工、通車、使用費） */
   private stationBuild?: StationBuild;
+  private exitSvc?: MallExit;
+  get exit(): MallExit {
+    return (this.exitSvc ??= new MallExit({
+      repo: this.repo,
+      sync: (id) => this.sync(id),
+      mutate: (id, fn) => this.mutate(id, fn),
+      assertAuthority: (id, userId, what) => this.assertAuthority(id, userId, what),
+      assertCanInteract: (id) => this.assertCanInteract(id),
+      serverTick: () => this.serverTick(),
+      log: (id, text) => this.logActivity(id, "出讓", text),
+      userBlocker: (uid) => this.equityBlockerOf(uid),
+      controlledGroups: (uid) =>
+        this.holding.db.groups().flatMap((g) => {
+          const hq = this.holding.controllerOf(g.id) === uid ? this.repo.hqOfGroup(g.id) : null;
+          return hq === null ? [] : [{ id: g.id, name: this.mallNameOf(hq), treasury: Math.floor(this.sync(hq).group?.treasury ?? 0) }];
+        }),
+      mail: (id, amount, label) => {
+        this.mutate(id, (s) => {
+          s.funds += amount;
+          s.today.rentIncome += amount;
+          addLog(s, "info", `${label} ¥${amount.toLocaleString("en-US")}`);
+        });
+      },
+      groupsOfMall: (id) => this.holding.db.groupsOfMall(id).map((g) => g.group_id),
+      controllerOf: (gid) => this.holding.controllerOf(gid),
+      hqOfGroup: (gid) => this.repo.hqOfGroup(gid),
+      groupTreasury: (gid) => {
+        const hq = this.repo.hqOfGroup(gid);
+        return hq === null ? 0 : Math.floor(this.sync(hq).group?.treasury ?? 0);
+      },
+      addGroupTreasury: (gid, delta) => this.addGroupTreasury(gid, delta),
+      addGroupMall: (gid, mallId) => {
+        this.holding.db.addMallShares(gid, mallId, INITIAL_SHARES);
+        this.holding.db.bumpMallsFounded(gid);
+        this.repo.setTotalShares(mallId, INITIAL_SHARES);
+        this.holding.syncMembers(gid);
+        const hq = this.repo.hqOfGroup(gid)!;
+        this.mutate(hq, (s) => void Object.assign(s, this.refreshHq(s)));
+      },
+      distribute: (id, amount, what) => this.distributeProceeds(id, amount, what),
+      clearOwners: (id) => {
+        const groups = this.holding.db.groupsOfMall(id);
+        for (const g of groups) this.repo.db.prepare("DELETE FROM hgroup_malls WHERE group_id = ? AND mall_id = ?").run(g.group_id, id);
+        for (const c of this.repo.mallHoldersOf(`m:${id}`)) this.repo.setMallPosition(c.mallId, `m:${id}`, 0, 0);
+        for (const t of ["memberships", "holdings", "share_offers", "capital_requests"]) this.repo.db.prepare(`DELETE FROM ${t} WHERE mall_id = ?`).run(id);
+        this.repo.db.prepare("UPDATE malls SET treasury_shares = 0, total_shares = ? WHERE id = ?").run(INITIAL_SHARES, id);
+        for (const g of groups) {
+          this.holding.syncMembers(g.group_id);
+          const hq = this.repo.hqOfGroup(g.group_id);
+          if (hq !== null) this.mutate(hq, (s) => void Object.assign(s, this.refreshHq(s)));
+        }
+      },
+      removeMall: (id) => {
+        this.alliances.dropMall(id);
+        this.repo.deleteMall(id);
+        this.forget(id);
+      },
+    }));
+  }
+
+  /** 出讓或撤店的款項：按持股分給股東（個人扣所得稅、集團與公司股東全額入帳） */
+  private distributeProceeds(mallId: number, amount: number, what: string): void {
+    if (amount <= 0) return;
+    const total = this.outstanding(mallId);
+    const name = this.mallNameOf(mallId);
+    const split = splitDividend(amount, total, this.repo.holdingsOfMall(mallId));
+    for (const c of this.repo.mallHoldersOf(`m:${mallId}`)) {
+      const gross = corpDividendGross(amount, c.shares, total);
+      if (gross <= 0) continue;
+      this.mutate(c.mallId, (s) => {
+        s.funds += gross;
+        s.today.invest = (s.today.invest ?? 0) + gross;
+      });
+      this.logActivity(c.mallId, "投資", `收到 ${name} 的${what} ¥${gross.toLocaleString()}`);
+    }
+    for (const g of this.holding.db.groupsOfMall(mallId)) {
+      const gross = corpDividendGross(amount, g.shares, total);
+      if (gross > 0) this.addGroupTreasury(g.group_id, gross);
+    }
+    payDividendLines(this.repo, `m:${mallId}`, name, split.lines, this.now(), (l) => `${name} ${what}（稅前 ${l.gross.toLocaleString()}，扣稅 ${l.tax.toLocaleString()}）`, (l) => this.repo.recordPayout(mallId, l.userId, "dividend", l.net, this.now()));
+  }
+
   get stations(): StationBuild {
     return (this.stationBuild ??= new StationBuild({
     repo: this.repo,
@@ -4063,6 +4150,7 @@ export class MallService {
   }
 
   private logActivity(mallId: number, actor: string, text: string): void {
+    if (!this.repo.mallById(mallId)) return; // 撤店後就沒有地方記了
     const entry = this.repo.addActivity(mallId, this.now(), actor, text);
     this.emit(mallId, { type: "activity", mallId, entry });
   }
@@ -4148,6 +4236,7 @@ export class MallService {
       this.remindDormant();
       this.reit.tick();
       this.bankruptcy.tick();
+      this.exit.chargeRent();
       this.tob.tick();
       this.npcActor.tick();
       this.compete.tickIncidents();

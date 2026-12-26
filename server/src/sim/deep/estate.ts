@@ -129,6 +129,7 @@ export function buyMallLand(s: MallState, v: GState, day: number, mallId?: unkno
     const station = siteOf(t.site);
     if (!station || !t.site) return "這座商場還沒有所在車站";
     if (t.site.owned) return "這塊地已經是自己的了";
+    if (t.site.landlord !== undefined) return "這塊地是別的集團的，不能買";
     const cost = Math.round(siteLandPrice(station, day, t.site.crowd ?? 0));
     if (walletOf(s, v) < cost) return `資金不足（地價 ${money(cost)}）`;
     spendOut(s, v, cost);

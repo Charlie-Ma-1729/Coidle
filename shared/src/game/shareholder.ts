@@ -68,13 +68,14 @@ export function giftTax(value: number): number {
 }
 
 // ───────── 6.2 股東會議案 ─────────
-export type ResolutionKind = "rename" | "dividend" | "appoint" | "dissolve";
+export type ResolutionKind = "rename" | "dividend" | "appoint" | "dissolve" | "exit";
 export type ResolutionStatus = "open" | "passed" | "rejected" | "expired" | "withdrawn" | "failed";
 
 export const RESOLUTION_KIND: Record<ResolutionKind, { name: string; icon: string; special: boolean; blurb: string }> = {
   rename: { name: "集團改名", icon: "🏷️", special: false, blurb: "換一個集團名（套用命名限制）" },
   dividend: { name: "發放股利", icon: "💴", special: false, blurb: "從可分配現金（商場現金＋集團庫）發股利，受 30% 上限與冷卻限制" },
   appoint: { name: "選任管事者", icon: "🧑‍💼", special: false, blurb: "沒有人持股過半時，由股東指定現任成員管事（取代創辦人）；有人持股過半就是他管事、這項決議無效" },
+  exit: { name: "出讓或撤店", icon: "🚪", special: true, blurb: "特別決議：把商場的營業權掛牌出讓，或撤店退租" },
   dissolve: { name: "解散集團", icon: "🏚️", special: true, blurb: "特別決議：撤退全部事業、集團庫按持股分給股東、下市；商場照舊營運" },
 };
 
@@ -137,7 +138,8 @@ export function tally(t: TallyInput): Tally {
 }
 
 /** 議案內容的簡單驗證（伺服器再做商場層的檢查）；回傳錯誤訊息或 null */
-export function resolutionPayloadError(kind: ResolutionKind, p: { name?: unknown; amount?: unknown; userId?: unknown }): string | null {
+export function resolutionPayloadError(kind: ResolutionKind, p: { name?: unknown; amount?: unknown; userId?: unknown; op?: unknown; price?: unknown }): string | null {
+  if (kind === "exit") return p.op === "close" || (p.op === "list" && Number.isInteger(p.price) && (p.price as number) > 0) ? null : "要選出讓（附開價）或撤店";
   if (kind === "rename") {
     const n = typeof p.name === "string" ? p.name.trim() : "";
     if (n.length < 1 || [...n].length > RESOLUTION.nameMax) return `集團名要 1–${RESOLUTION.nameMax} 個字`;
@@ -156,7 +158,7 @@ export interface ResolutionView {
   kindName: string;
   icon: string;
   special: boolean;
-  payload: { name?: string; amount?: number; userId?: number; userName?: string };
+  payload: { name?: string; amount?: number; userId?: number; userName?: string; op?: string; price?: number };
   proposer: number;
   proposerName: string;
   createdAt: number;

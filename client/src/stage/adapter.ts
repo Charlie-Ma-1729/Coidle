@@ -216,7 +216,7 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
     equipment: s.equipment,
     minuteOfDay: t.hour * 60 + t.minute,
     dateLabel: dateText(s.tick),
-    dateBadge: calendarLabel(calendarDay(t.day)),
+    dateBadge: s.recess ? "🚪 休館中" : calendarLabel(calendarDay(t.day)),
     weekend: t.offDay,
     cleaningLevel: s.cleaningLevel,
     ...(UNDERCURRENT.enabled ? { security: { guard: guardOf(s), floors: ZONES.filter((z) => isZoneUnlocked(s as never, z.id)).map((z) => z.id), ground: GROUND_ZONE, ...rowdyScene(s), ...(s.smear && s.tick < s.smear.until ? { press: { weekly: s.smear.weekly } } : {}), ...(s.trolls && s.tick < s.trolls.until ? { reviews: { good: s.trolls.good } } : {}), ...((s.shady?.smuggle ?? 0) >= 2 ? { blackTruck: true } : {}), ...(s.shady?.auditUntil && s.tick < s.shady.auditUntil ? { raid: true } : {}), ...(s.ties?.guild ? { guild: true } : {}), ...(s.ties?.gang !== undefined ? { gang: true } : {}), ...(s.ties?.official ? { official: true } : {}) } } : {}),
@@ -224,8 +224,8 @@ export function toStageModel(s: PublicMallState, userId?: string | number | null
     weather: weatherNow(s),
     // 「客流預測」科技才看得到明日預報；事件強制的天氣預報不到
     tomorrow: techFx(s.tech.done).forecast ? dayWeather(t.day + 1, zoneOfSite(s.site)) : null,
-    openHour: hoursOn(s, timeInfo(s.tick).offDay).open,
-    closeHour: hoursOn(s, timeInfo(s.tick).offDay).close,
+    openHour: s.recess ? 0 : hoursOn(s, timeInfo(s.tick).offDay).open,
+    closeHour: s.recess ? 0 : hoursOn(s, timeInfo(s.tick).offDay).close,
     attention,
   };
 }

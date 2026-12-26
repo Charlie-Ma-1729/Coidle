@@ -1195,6 +1195,24 @@ export const MIGRATIONS: string[] = [
   CREATE TABLE built_stations (station TEXT PRIMARY KEY, mode TEXT NOT NULL, hq_mall_id INTEGER NOT NULL, ready_tick INTEGER NOT NULL, developed INTEGER NOT NULL DEFAULT 0);
   CREATE TABLE station_fees (mall_id INTEGER PRIMARY KEY, month INTEGER NOT NULL);
   `,
+  // 商場出場：掛牌讓渡與出價（NPC 出價在掛牌時決定，到那個 tick 才看得到）
+  `
+  CREATE TABLE mall_listings (
+    mall_id INTEGER PRIMARY KEY REFERENCES malls(id) ON DELETE CASCADE,
+    price INTEGER NOT NULL,
+    keep_land INTEGER NOT NULL DEFAULT 0,
+    created_tick INTEGER NOT NULL,
+    expires_tick INTEGER NOT NULL
+  );
+  CREATE TABLE mall_offers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mall_id INTEGER NOT NULL REFERENCES mall_listings(mall_id) ON DELETE CASCADE,
+    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+    group_id INTEGER,
+    price INTEGER NOT NULL,
+    visible_tick INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {
