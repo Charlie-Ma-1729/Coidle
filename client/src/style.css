@@ -540,3 +540,37 @@ body:has(.gov-page) .gov-open { display: none; }
 .kb-table th, .kb-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: center; }
 .kb-table td:nth-child(3) { text-align: left; }
 .kb-table td small { display: block; opacity: .7; }
+
+/* 特許大廳：沿用遊戲的卡片、籤片與按鈕 */
+.gh-page { padding-bottom: 90px; }
+.gh-wrap { width: 100%; max-width: 960px; margin: 0 auto; display: grid; gap: 12px; align-content: start; }
+.gh-scene { position: relative; width: 100%; aspect-ratio: 360 / 132; max-height: 340px; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.gh-canvas { position: absolute; inset: 0; }
+.gh-hits { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); }
+.gh-hits button { background: none; border: 0; cursor: pointer; }
+.gh-hits button:focus-visible { outline: 2px solid var(--cyan); outline-offset: -4px; }
+.gh-timeline small { display: flex; justify-content: space-between; color: var(--dim); font-size: 0.74rem; margin-top: 4px; }
+.gh-timeline small b { font-weight: 400; }
+.gh-track { position: relative; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); }
+.gh-bid { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, #ff5fa2, #c43bd6); }
+.gh-now { position: absolute; top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.gh-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.gh-tabs button { padding: 9px 4px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--dim); cursor: pointer; font: inherit; font-size: 0.85rem; }
+.gh-tabs button.on { color: var(--text); border-color: var(--pink); box-shadow: 0 0 12px rgba(255, 95, 162, 0.3); }
+.gh-tabs i { display: inline-block; margin-left: 5px; padding: 0 6px; border-radius: 999px; background: rgba(255, 95, 162, 0.25); font-style: normal; font-size: 0.72rem; }
+.gh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 10px; align-items: start; }
+.gh-card { display: grid; gap: 8px; align-content: start; border-left: 4px solid var(--line); }
+.gh-card .card-head { margin-bottom: 0; }
+.gh-red { border-left-color: #d9566a; }
+.gh-green { border-left-color: var(--green); }
+.gh-blue { border-left-color: var(--cyan); }
+.gh-gold { border-left-color: var(--amber); }
+.gh-sub { margin: 0; color: var(--dim); font-size: 0.82rem; line-height: 1.5; }
+.gh-stats { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; }
+.gh-stats div { padding: 6px 8px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); }
+.gh-stats dt { color: var(--dim); font-size: 0.7rem; }
+.gh-stats dd { margin: 0; font-weight: 700; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.gh-bidrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.gh-bidrow input { flex: 1; min-width: 110px; }
+.gh-field { display: grid; gap: 4px; font-size: 0.82rem; color: var(--dim); }
+.gh-note { margin: 0; color: var(--dim); font-size: 0.78rem; }

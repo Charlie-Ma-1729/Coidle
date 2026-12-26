@@ -1,9 +1,11 @@
-// 特許大廳（全畫面）：本季案件、出價、我持有的特許。規則見 docs/government-tenders.md。
+// 特許大廳（全畫面）：市役所場景＋各窗口的內容。規則見 docs/government-tenders.md。
 import { useEffect, useState } from "preact/hooks";
 import { LICENSE_EFFECT, type GovView } from "@coidle/shared";
 import { request } from "../api";
+import { Btn, Card, Chip, Empty } from "../components/ui";
 import { errMsg, mallId, state, toast } from "../store";
 import { money } from "../format";
+import { HallScene, type Counter } from "./gov/HallScene";
 
 export function GovButton() {
   const [open, setOpen] = useState(false);
@@ -18,9 +20,21 @@ export function GovButton() {
   );
 }
 
+type Tab = Counter | "mine";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "goods", label: "特許商品" },
+  { id: "cases", label: "公募標案" },
+  { id: "commissions", label: "政府委託" },
+  { id: "finance", label: "政策公債" },
+  { id: "mine", label: "我的持有" },
+];
+type Act = (path: string, body: unknown) => Promise<void>;
+type Amounts = [Record<string, string>, (next: Record<string, string>) => void];
+
 function GovAuction({ id, onClose }: { id: number; onClose: () => void }) {
   const [view, setView] = useState<GovView | null>(null);
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [tab, setTab] = useState<Tab>("goods");
+  const amounts = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   // 遊戲時間往前走（含快轉）就重抓
   const day = Math.floor((state.value?.tick ?? 0) / 72);
@@ -29,7 +43,7 @@ function GovAuction({ id, onClose }: { id: number; onClose: () => void }) {
     request<GovView>("GET", `/api/malls/${id}/gov`).then(setView, (e) => toast(errMsg(e), "error"));
   }, [id, day]);
 
-  const act = async (path: string, body: unknown) => {
+  const act: Act = async (path, body) => {
     setBusy(true);
     try {
       setView(await request<GovView>("POST", `/api/malls/${id}/gov/${path}`, body));
@@ -39,174 +53,215 @@ function GovAuction({ id, onClose }: { id: number; onClose: () => void }) {
     setBusy(false);
   };
 
+  const count: Record<Tab, number> = view
+    ? { goods: view.goods.filter((g) => g.slots > 0).length, cases: view.cases.length, commissions: view.commissions.filter((c) => !c.taken).length, finance: view.bonds.open ? 1 : 0, mine: view.held.length + view.myCases.length }
+    : { goods: 0, cases: 0, commissions: 0, finance: 0, mine: 0 };
+
   return (
-    <div class="gov-page">
-      <header class="gov-head">
-        <h1>🏛️ 政府與特許</h1>
-        {view && (
-          <span>
-            本季第 {view.day} 天・{view.bidding ? `出價到第 ${view.lastBidDay} 天，第 ${view.openDay} 天開標` : `下一季還有 ${view.nextQuarterIn} 天`}・你在「{view.tierLabel}」組
-          </span>
+    <div class="gov-page gh-page">
+      <div class="gh-wrap">
+        <header class="gov-head">
+          <h1>🏛️ 特許大廳</h1>
+          {view && <Chip tone="cyan">你在「{view.tierLabel}」組</Chip>}
+          {view && <Chip tone="amber">
+              {state.value?.hq ? "集團庫" : "商場資金"} {money(view.funds)}
+            </Chip>}
+          <Btn small onClick={onClose}>✕ 關閉</Btn>
+        </header>
+
+        {!view ? (
+          <Empty>受付準備中…</Empty>
+        ) : (
+          <>
+            <HallScene
+              hall={{ selected: tab, board: view.bidding ? `本季第 ${view.day} 天　受付中（第 ${view.lastBidDay} 天截止）` : `本季第 ${view.day} 天　距下一季受付 ${view.nextQuarterIn} 天`, queue: { goods: count.goods, cases: count.cases, commissions: count.commissions, finance: view.policies.some((p) => p.id !== "routine") ? 2 : count.finance }, bondsOpen: view.bonds.open }}
+              onPick={setTab}
+            />
+            <Timeline view={view} />
+            <nav class="gh-tabs">
+              {TABS.map((t) => (
+                <button type="button" key={t.id} class={tab === t.id ? "on" : ""} onClick={() => setTab(t.id)}>
+                  {t.label}
+                  {count[t.id] > 0 && <i>{count[t.id]}</i>}
+                </button>
+              ))}
+            </nav>
+            {tab === "goods" && <Goods view={view} act={act} busy={busy} amounts={amounts} />}
+            {tab === "cases" && <Cases view={view} act={act} busy={busy} amounts={amounts} />}
+            {tab === "commissions" && <Commissions view={view} act={act} busy={busy} />}
+            {tab === "finance" && <Finance view={view} act={act} busy={busy} amounts={amounts} />}
+            {tab === "mine" && <Mine view={view} act={act} busy={busy} />}
+          </>
         )}
-        <button type="button" onClick={onClose}>✕ 關閉</button>
-      </header>
+      </div>
+    </div>
+  );
+}
 
-      {!view ? (
-        <p class="empty">載入中…</p>
-      ) : (
-        <>
-          <section>
-            <h2>本季跟我有關的政策</h2>
-            <div class="gov-grid">
-              {view.policies.map((p) => (
-                <article class="gov-card gov-policy" key={p.id}>
-                  <strong>{p.name}</strong>
-                  <small>{p.reason}</small>
-                  <span>
-                    {p.mine}
-                    {p.amount > 0 && `（${money(p.amount)}）`}
-                  </span>
-                </article>
-              ))}
-            </div>
-          </section>
+/** 一季 91 天的進度：受付 → 開標 → 生效 */
+function Timeline({ view }: { view: GovView }) {
+  const at = (d: number) => `${Math.min(100, (d / 91) * 100)}%`;
+  return (
+    <div class="gh-timeline" aria-label={`本季第 ${view.day} 天`}>
+      <div class="gh-track">
+        <span class="gh-bid" style={{ width: at(view.lastBidDay) }} />
+        <span class="gh-now" style={{ left: at(view.day) }} />
+      </div>
+      <small>
+        <b>受付 1–{view.lastBidDay} 天</b>
+        <b>開標 第 {view.openDay} 天</b>
+        <b>本季共 91 天</b>
+      </small>
+    </div>
+  );
+}
 
-          {(view.bonds.open || view.bonds.mine.length > 0) && (
-            <section>
-              <h2>公債</h2>
-              <article class="gov-card gov-policy">
-                <span>一季到期、利息 {(view.bonds.rate * 100).toFixed(1)}%・錢包現金 {money(view.bonds.wallet)}</span>
-                {view.bonds.mine.map((b, i) => (
-                  <span key={i}>持有 {money(b.amount)}，{b.daysLeft} 天後還本付息</span>
-                ))}
-                {view.bonds.open && (
-                  <div class="gov-bid">
-                    <input type="number" inputMode="numeric" min={view.bonds.min} value={amounts.bond ?? String(view.bonds.min)} onInput={(ev) => setAmounts({ ...amounts, bond: (ev.target as HTMLInputElement).value })} />
-                    <button type="button" disabled={busy} onClick={() => void act("bond", { amount: Math.round(Number(amounts.bond ?? view.bonds.min)) })}>購買公債</button>
-                  </div>
-                )}
-              </article>
-            </section>
-          )}
+function Stats({ items }: { items: [string, string][] }) {
+  return (
+    <dl class="gh-stats">
+      {items.map(([k, v]) => (
+        <div key={k}>
+          <dt>{k}</dt>
+          <dd>{v}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 
-          {view.held.length > 0 && (
-            <section>
-              <h2>我持有的特許</h2>
-              <div class="gov-grid">
-                {view.held.map((h) => (
-                  <article class="gov-card gov-held" key={h.good}>
-                    <strong>🏮 {h.name}</strong>
-                    <span>{h.startsIn > 0 ? `${h.startsIn} 天後生效` : `剩 ${h.daysLeft} 天`}・累計多賺 {money(h.earned)}</span>
-                    <label>
-                      由哪家店賣
-                      <select value={h.shopId ?? ""} disabled={busy} onChange={(e) => void act("shop", { good: h.good, shopId: (e.target as HTMLSelectElement).value })}>
-                        {h.shops.map((s) => (
-                          <option value={s.id} key={s.id}>{s.name}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {view.myCases.length > 0 && (
-            <section>
-              <h2>我得標與承接的案件</h2>
-              <div class="gov-grid">
-                {view.myCases.map((c) => (
-                  <article class="gov-card gov-held" key={c.id}>
-                    <strong>{c.name}</strong>
-                    <span>{c.note}</span>
-                    <span>剩 {c.daysLeft} 天・累計淨收入 {money(c.earned)}</span>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-
-          <section>
-            <h2>本季公募與標案（{view.tierLabel}組）</h2>
-            {view.cases.length === 0 && <p class="empty">本季沒有你做得了的案件。</p>}
-            <div class="gov-grid">
-              {view.cases.map((c) => (
-                <article class="gov-card" key={c.id}>
-                  <strong>{c.name}</strong>
-                  <small>{c.cat}</small>
-                  <span>{c.note}</span>
-                  <span>
-                    {c.lottery ? `抽籤案・報名費 ${money(c.reserve)}` : `底價 ${money(c.reserve)}`}・預估多賺 {money(c.estimate)}
-                  </span>
-                  {c.bid && c.bid.status !== "open" ? (
-                    <b>{c.bid.status === "won" ? `已得標（${money(c.bid.paid)}）` : "未得標，已退款"}</b>
-                  ) : view.bidding ? (
-                    <div class="gov-bid">
-                      <input type="number" inputMode="numeric" min={c.reserve} readOnly={c.lottery} value={c.lottery ? String(c.reserve) : (amounts[c.id] ?? String(c.bid?.amount ?? c.reserve))} onInput={(ev) => setAmounts({ ...amounts, [c.id]: (ev.target as HTMLInputElement).value })} />
-                      <button type="button" disabled={busy} onClick={() => void act("bid", { good: c.id, amount: c.lottery ? c.reserve : Math.round(Number(amounts[c.id] ?? c.bid?.amount ?? c.reserve)) })}>{c.lottery ? (c.bid ? "已報名" : "報名抽籤") : c.bid ? "改價" : "出價"}</button>
-                      {c.bid && <button type="button" disabled={busy} onClick={() => void act("withdraw", { good: c.id })}>撤回</button>}
-                    </div>
-                  ) : (
-                    <span>{c.bid ? `已出價 ${money(c.bid.amount)}，等開標` : "本季出價期已結束"}</span>
-                  )}
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section>
-            <h2>政府委託與協定（直接承接，最多 4 項）</h2>
-            <div class="gov-grid">
-              {view.commissions.map((c) => (
-                <article class="gov-card gov-policy" key={c.id}>
-                  <strong>{c.name}</strong>
-                  <span>{c.note}</span>
-                  {c.taken ? <b>承接中</b> : <button type="button" disabled={busy} onClick={() => void act("take", { id: c.id })}>承接</button>}
-                </article>
-              ))}
-            </div>
-          </section>
-
-          <section>
-            <h2>特許商品</h2>
-            {view.goods.length === 0 && <p class="empty">這一季沒有你的自營店開得了的商品。</p>}
-            <div class="gov-grid">
-              {view.goods.map((g) => {
-                const amount = amounts[g.id] ?? String(g.bid?.amount ?? g.reserve);
-                const e = LICENSE_EFFECT[g.kind];
-                return (
-                  <article class="gov-card" key={g.id}>
-                    <strong>{g.name}</strong>
-                    <small>{g.category}・{g.basis}</small>
-                    <span>
-                      {e.label}型：約 {Math.round(e.attach * 100)}% 客人加購，招客 +{Math.round(e.draw * 100)}%
-                    </span>
-                    <span>本組名額 {g.slots}・底價 {money(g.reserve)}・預估多賺 {money(g.estimate)}／季</span>
-                    {g.bid && g.bid.status !== "open" ? (
-                      <b>{g.bid.status === "won" ? `已得標（${money(g.bid.paid)}）` : "未得標，已退款"}</b>
-                    ) : g.slots === 0 ? (
-                      <span>本季名額輪到別組</span>
-                    ) : view.bidding ? (
-                      <div class="gov-bid">
-                        <input type="number" inputMode="numeric" min={g.reserve} value={amount} onInput={(ev) => setAmounts({ ...amounts, [g.id]: (ev.target as HTMLInputElement).value })} />
-                        <button type="button" disabled={busy} onClick={() => void act("bid", { good: g.id, amount: Math.round(Number(amount)) })}>
-                          {g.bid ? "改價" : "出價"}
-                        </button>
-                        {g.bid && (
-                          <button type="button" disabled={busy} onClick={() => void act("withdraw", { good: g.id })}>撤回</button>
-                        )}
-                      </div>
-                    ) : (
-                      <span>{g.bid ? `已出價 ${money(g.bid.amount)}，等開標` : "本季出價期已結束"}</span>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-            <p class="gov-note">密封出價，出價時從商場資金全額圈存；得標者都只付最低得標價，多的和沒得標的全額退回。</p>
-          </section>
-        </>
+type Bid = { amount: number; status: string; paid: number } | null;
+function BidRow({ id, bid, reserve, view, act, busy, amounts: [amounts, setAmounts], lottery }: { id: string; bid: Bid; reserve: number; view: GovView; act: Act; busy: boolean; amounts: Amounts; lottery?: boolean }) {
+  if (bid && bid.status !== "open") return <Chip tone={bid.status === "won" ? "green" : "dim"}>{bid.status === "won" ? `已得標（${money(bid.paid)}）` : "未得標，已退款"}</Chip>;
+  if (!view.bidding) return <Chip tone="dim">{bid ? `已出價 ${money(bid.amount)}，等開標` : "本季受付已結束"}</Chip>;
+  const value = lottery ? String(reserve) : (amounts[id] ?? String(bid?.amount ?? reserve));
+  return (
+    <div class="gh-bidrow">
+      <input type="number" inputMode="numeric" min={reserve} readOnly={lottery} value={value} onInput={(e) => setAmounts({ ...amounts, [id]: (e.target as HTMLInputElement).value })} />
+      <Btn small kind="primary" disabled={busy || (lottery && !!bid)} onClick={() => void act("bid", { good: id, amount: Math.round(Number(value)) })}>
+        {lottery ? (bid ? "已報名" : "報名抽籤") : bid ? "改價" : "出價"}
+      </Btn>
+      {bid && (
+        <Btn small disabled={busy} onClick={() => void act("withdraw", { good: id })}>
+          撤回
+        </Btn>
       )}
+    </div>
+  );
+}
+
+type TabProps = { view: GovView; act: Act; busy: boolean };
+
+function Goods({ view, act, busy, amounts }: TabProps & { amounts: Amounts }) {
+  if (view.goods.length === 0) return <Empty>這一季沒有你的自營店開得了的商品。</Empty>;
+  return (
+    <>
+      <div class="gh-grid">
+        {view.goods.map((g) => {
+          const e = LICENSE_EFFECT[g.kind];
+          return (
+            <Card key={g.id} class="gh-card gh-red" title={g.name} right={<Chip tone="pink">{e.label}型</Chip>}>
+              <p class="gh-sub">
+                {g.category}・{g.basis}
+              </p>
+              <Stats items={[["客人加購", `${Math.round(e.attach * 100)}%`], ["招客", `+${Math.round(e.draw * 100)}%`], ["本組名額", g.slots ? String(g.slots) : "輪到別組"], ["預估多賺／季", money(g.estimate)], ["底價", money(g.reserve)]]} />
+              {g.slots > 0 || g.bid ? <BidRow id={g.id} bid={g.bid} reserve={g.reserve} view={view} act={act} busy={busy} amounts={amounts} /> : <Chip tone="dim">本季名額輪到別組</Chip>}
+            </Card>
+          );
+        })}
+      </div>
+      <p class="gh-note">密封出價，出價時從{state.value?.hq ? "集團庫" : "商場資金"}全額圈存；得標者都只付最低得標價，多的和沒得標的全額退回。</p>
+    </>
+  );
+}
+
+function Cases({ view, act, busy, amounts }: TabProps & { amounts: Amounts }) {
+  if (view.cases.length === 0) return <Empty>本季沒有你做得了的案件。開辦事業或增加業態，能投的案件會變多。</Empty>;
+  return (
+    <div class="gh-grid">
+      {view.cases.map((c) => (
+        <Card key={c.id} class="gh-card gh-green" title={c.name} right={<Chip tone="green">{c.cat}</Chip>}>
+          <p class="gh-sub">{c.note}</p>
+          <Stats items={[[c.lottery ? "報名費（抽籤）" : "底價", money(c.reserve)], ["預估多賺", money(c.estimate)]]} />
+          <BidRow id={c.id} bid={c.bid} reserve={c.reserve} view={view} act={act} busy={busy} amounts={amounts} lottery={c.lottery} />
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+function Commissions({ view, act, busy }: TabProps) {
+  return (
+    <>
+      <p class="gh-note">不用競標，直接承接；同時最多 4 項。</p>
+      <div class="gh-grid">
+        {view.commissions.map((c) => (
+          <Card key={c.id} class="gh-card gh-blue" title={c.name} right={c.taken ? <Chip tone="green">承接中</Chip> : <Btn small disabled={busy} onClick={() => void act("take", { id: c.id })}>承接</Btn>}>
+            <p class="gh-sub">{c.note}</p>
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}
+
+function Finance({ view, act, busy, amounts: [amounts, setAmounts] }: TabProps & { amounts: Amounts }) {
+  return (
+    <div class="gh-grid">
+      {view.policies.map((p) => (
+        <Card key={p.id} class="gh-card gh-gold" title={p.name} right={<Chip tone="amber">{p.reason}</Chip>}>
+          <p class="gh-sub">
+            {p.mine}
+            {p.amount > 0 && `（${money(p.amount)}）`}
+          </p>
+        </Card>
+      ))}
+      {(view.bonds.open || view.bonds.mine.length > 0) && (
+        <Card class="gh-card gh-gold" title="公債" right={<Chip tone="amber">一季 {(view.bonds.rate * 100).toFixed(1)}%</Chip>}>
+          <p class="gh-sub">用個人錢包購買，一季到期還本付息。錢包現金 {money(view.bonds.wallet)}</p>
+          {view.bonds.mine.map((b, i) => (
+            <p class="gh-sub" key={i}>
+              持有 {money(b.amount)}・{b.daysLeft} 天後到期
+            </p>
+          ))}
+          {view.bonds.open && (
+            <div class="gh-bidrow">
+              <input type="number" inputMode="numeric" min={view.bonds.min} value={amounts.bond ?? String(view.bonds.min)} onInput={(e) => setAmounts({ ...amounts, bond: (e.target as HTMLInputElement).value })} />
+              <Btn small kind="primary" disabled={busy} onClick={() => void act("bond", { amount: Math.round(Number(amounts.bond ?? view.bonds.min)) })}>
+                購買公債
+              </Btn>
+            </div>
+          )}
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function Mine({ view, act, busy }: TabProps) {
+  if (view.held.length + view.myCases.length === 0) return <Empty>還沒有持有任何特許或案件。</Empty>;
+  return (
+    <div class="gh-grid">
+      {view.held.map((h) => (
+        <Card key={h.good} class="gh-card gh-red" title={`🏮 ${h.name}`} right={<Chip tone={h.startsIn > 0 ? "cyan" : "green"}>{h.startsIn > 0 ? `${h.startsIn} 天後生效` : `剩 ${h.daysLeft} 天`}</Chip>}>
+          <Stats items={[["累計多賺", money(h.earned)]]} />
+          <label class="gh-field">
+            由哪家店賣
+            <select value={h.shopId ?? ""} disabled={busy} onChange={(e) => void act("shop", { good: h.good, shopId: (e.target as HTMLSelectElement).value })}>
+              {h.shops.map((s) => (
+                <option value={s.id} key={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        </Card>
+      ))}
+      {view.myCases.map((c) => (
+        <Card key={c.id} class="gh-card gh-blue" title={c.name} right={<Chip tone="cyan">剩 {c.daysLeft} 天</Chip>}>
+          <p class="gh-sub">{c.note}</p>
+          <Stats items={[["累計淨收入", money(c.earned)]]} />
+        </Card>
+      ))}
     </div>
   );
 }

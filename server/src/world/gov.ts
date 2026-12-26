@@ -44,6 +44,7 @@ import {
 import { h32 } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { addLog } from "../sim/state";
+import { govMoney, govPay } from "../sim/gov";
 
 export interface GovHost {
   serverTick(): number;
@@ -111,7 +112,8 @@ export class GovService {
   }
 
   private shopsFor(s: MallState, good: LicenseGood) {
-    return s.shops.filter((x) => x.category === good.category && x.mode === "direct");
+    // 特許商品要有實際的店面，集團本部不賣東西
+    return s.hq ? [] : s.shops.filter((x) => x.category === good.category && x.mode === "direct");
   }
 
   /** 第一次用到某一季時算好分組、名額與底價，之後不再變 */
@@ -231,7 +233,7 @@ export class GovService {
       nextQuarterIn: AUCTION.quarterDays - inQuarter + 1,
       tier,
       tierLabel: BID_TIER_LABEL[tier],
-      funds: s.funds,
+      funds: govMoney(s),
       goods,
       held,
       cases: this.caseViews(s, data, tier, bids, quarter),
@@ -251,8 +253,8 @@ export class GovService {
   /** 從商場資金圈存（正數）或退還（負數）；視同費用入帳 */
   private move(mallId: number, amount: number, note?: string): void {
     this.host.mutate(mallId, (s) => {
-      if (amount > 0 && s.funds < amount) throw new GovError("商場資金不足");
-      s.funds -= amount;
+      if (amount > 0 && govMoney(s) < amount) throw new GovError(s.hq ? "集團庫資金不足" : "商場資金不足");
+      govPay(s, -amount);
       s.today.purchases += amount;
       if (note) addLog(s, "info", note);
     });
@@ -358,7 +360,7 @@ export class GovService {
         for (const id of ids) {
           if (id === "routine") continue;
           const amount = this.money(mallId, id, quarter);
-          s.funds += amount;
+          govPay(s, amount);
           addLog(s, "info", `🏛️ ${POLICIES[id].name}（${POLICIES[id].reason}）：${POLICIES[id].mine}${amount ? ` ¥${amount.toLocaleString("en-US")}` : ""}。`);
         }
       });
@@ -453,13 +455,13 @@ export class GovService {
       this.repo.settleGovBid(quarter, c.id, b.bidder, won ? "won" : "lost", won ? b.amount : 0);
       this.host.mutate(b.mall_id, (s) => {
         if (!won) {
-          s.funds += b.amount;
+          govPay(s, b.amount);
           s.today.purchases -= b.amount;
           return addLog(s, "info", `🏛️ 「${c.name}」沒有得標，出價金已退回。`);
         }
         // 再開發的建設費決標後一次付清
         if (c.invest) {
-          s.funds -= c.invest;
+          govPay(s, -c.invest);
           s.today.purchases += c.invest;
         }
         s.govCases = [...(s.govCases ?? []).filter((h) => h.until >= from - 4 * AUCTION.quarterDays), { id: c.id, from, until: from + c.days - 1 }];
@@ -486,7 +488,7 @@ export class GovService {
           this.repo.settleGovBid(quarter, good.id, b.bidder, won ? "won" : "lost", won ? price : 0);
           this.host.mutate(b.mall_id, (s) => {
             const back = won ? b.amount - price : b.amount;
-            s.funds += back;
+            govPay(s, back);
             s.today.purchases -= back;
             if (!won) return addLog(s, "info", `📜 「${good.name}」特許沒有得標，出價金已退回。`);
             const rest = (s.licenses ?? []).filter((h) => h.until >= from - AUCTION.quarterDays && !(h.good === good.id && h.from === from));

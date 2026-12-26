@@ -8,6 +8,13 @@ const REMIND_DAYS = 14;
 /** 特許商品一期內最多幾天沒有店在賣（指定店至少七成的天數要營業） */
 const IDLE_DAYS = Math.floor(AUCTION.quarterDays * 0.3);
 
+/** 政府往來的錢：集團本部走集團庫（本部沒有商場現金），一般商場走商場現金 */
+export const govMoney = (s: MallState): number => (s.hq ? (s.group?.treasury ?? 0) : s.funds);
+export function govPay(s: MallState, delta: number): void {
+  if (s.hq && s.group) s.group.treasury = (s.group.treasury ?? 0) + delta;
+  else s.funds += delta;
+}
+
 /** 違約原因；沒有違約就是 null */
 function breach(s: MallState, c: CaseDef, held: HeldCase): string | null {
   if ((c.cat === "naming" || c.cat === "public") && s.taxRec?.late !== undefined && s.taxRec.late >= held.from) return "期間內有滯納";
@@ -46,7 +53,7 @@ export function govDaily(s: MallState, day: number): void {
     if (!c || day < held.from || day > held.until) continue;
     if (c.revenue && !(c.buildDays && day < held.from + c.buildDays)) {
       const cost = c.cost ?? 0;
-      s.funds += c.revenue - cost;
+      govPay(s, c.revenue - cost);
       s.today.revenue += c.revenue;
       s.totalRevenue += c.revenue;
       s.today.fixed += cost;
