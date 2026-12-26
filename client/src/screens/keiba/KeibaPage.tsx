@@ -9,7 +9,7 @@ import { RaceCard } from "./Card";
 import { Horses } from "./Horses";
 import { Calendar, RaceList } from "./Schedule";
 import { Vote, Win5, type SlipItem } from "./Vote";
-import { RUN_MS, RaceBar, gameDate, onSale } from "./common";
+import { NowRace, RUN_MS, RaceBar, gameDate, onSale } from "./common";
 import { reminders, takeDue } from "./reminders";
 
 /** 放在畫面最上層：大賽提醒不管在哪一頁都要跳 */
@@ -80,14 +80,17 @@ export function KeibaPanel() {
 
   return (
     <div class="gov-page gov-embed kb-page">
-      <nav class="zones" role="tablist" aria-label="競馬">
-        {TABS.map(([id, label]) => (
-          <button type="button" role="tab" key={id} aria-selected={tab === id} class={`zone-tab ${tab === id ? "active" : ""}`} onClick={() => show(id)}>
-            {label}
-            {id === "vote" && slip.length > 0 ? ` (${slip.length})` : ""}
-          </button>
-        ))}
-      </nav>
+      <div class="kb-head">
+        {race && <NowRace race={race} now={now} onOpen={() => show("card")} />}
+        <nav class="zones" role="tablist" aria-label="競馬">
+          {TABS.map(([id, label]) => (
+            <button type="button" role="tab" key={id} aria-selected={tab === id} class={`zone-tab ${tab === id ? "active" : ""}`} onClick={() => show(id)}>
+              {label}
+              {id === "vote" && slip.length > 0 ? ` (${slip.length})` : ""}
+            </button>
+          ))}
+        </nav>
+      </div>
 
       {!board ? (
         <p class="empty">載入中…</p>

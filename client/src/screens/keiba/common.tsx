@@ -17,7 +17,7 @@ export const onSale = (r: RaceSummary, now: number): boolean => now < r.postMs -
 export const RUN_MS = 200_000;
 export const raceState = (r: RaceSummary, now: number): string => (onSale(r, now) ? "発売中" : now < r.postMs + RUN_MS ? "締切" : "確定");
 
-/** 目前選的場次：出馬表、投票、轉播上方固定的那一塊。先選競馬場，再選 R。 */
+/** 出馬表、投票、轉播上方的換場列：先選競馬場，再選 R。 */
 export function RaceBar({ board, race, now, onPick }: { board: KeibaBoard; race: RaceSummary; now: number; onPick: (id: string) => void }) {
   const today = board.races.filter((r) => r.day === race.day);
   const venues = [...new Map(today.map((r) => [r.venue.id, r.venue.name])).entries()];
@@ -39,20 +39,27 @@ export function RaceBar({ board, race, now, onPick }: { board: KeibaBoard; race:
           </button>
         ))}
       </div>
-      <div class="kb-now">
-        <small>現在選的場次・{gameDate(race.day)}</small>
+    </div>
+  );
+}
+
+/** 目前選的場次：每個分頁最上方都看得到，點了回出馬表 */
+export function NowRace({ race, now, onOpen }: { race: RaceSummary; now: number; onOpen: () => void }) {
+  return (
+    <button type="button" class="kb-now" onClick={onOpen}>
+      <small>
+        現在選的場次・{gameDate(race.day)} {gameTime(race)} 発走・{onSale(race, now) ? `締切まで ${countdown(race.postMs - CUTOFF_SECONDS * 1000 - now)}` : raceState(race, now)}
+      </small>
+      <span>
         <strong>
           {race.venue.name} {race.no}R
-        </strong>
-        <span>
-          {isStakes(race) && <i class="kb-grade">{race.grade}</i>} {race.name}
-        </span>
-        <small>
-          {race.surface === "turf" ? "芝" : "ダート"}
-          {race.distance}m・{race.runners}頭・{gameTime(race)} 発走・
-          {onSale(race, now) ? `締切まで ${countdown(race.postMs - CUTOFF_SECONDS * 1000 - now)}` : raceState(race, now)}
-        </small>
-      </div>
-    </div>
+        </strong>{" "}
+        {isStakes(race) && <i class="kb-grade">{race.grade}</i>} {race.name}
+      </span>
+      <small>
+        {race.surface === "turf" ? "芝" : "ダート"}
+        {race.distance}m・{race.runners}頭
+      </small>
+    </button>
   );
 }
