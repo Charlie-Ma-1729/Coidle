@@ -20,19 +20,23 @@ export const VENTURE_TABS: Record<string, [string, string][]> = {
 const active = signal<Record<string, string>>({});
 const Current = createContext("");
 
-export function VTabs(props: { vkey: string; tabs?: [string, string][]; children: ComponentChildren }) {
+/** 目前選的分頁（沒選過＝第一頁） */
+export const vtabOf = (vkey: string, tabs: [string, string][]): string => tabs.find((t) => t[0] === active.value[vkey])?.[0] ?? tabs[0]![0];
+export const setVTab = (vkey: string, id: string): void => void (active.value = { ...active.value, [vkey]: id });
+
+export function VTabs(props: { vkey: string; tabs?: [string, string][]; bar?: boolean; children: ComponentChildren }) {
   const tabs = props.tabs;
   if (!tabs) return <>{props.children}</>;
-  const cur = tabs.find((t) => t[0] === active.value[props.vkey])?.[0] ?? tabs[0]![0];
+  const cur = vtabOf(props.vkey, tabs);
   return (
     <Current.Provider value={cur}>
-      <div class="vtabs" role="tablist">
+      {props.bar !== false && <div class="vtabs" role="tablist">
         {tabs.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={cur === id} class={`btn btn-sm ${cur === id ? "btn-primary" : "btn-ghost"}`} onClick={() => (active.value = { ...active.value, [props.vkey]: id })}>
+          <button key={id} type="button" role="tab" aria-selected={cur === id} class={`btn btn-sm ${cur === id ? "btn-primary" : "btn-ghost"}`} onClick={() => setVTab(props.vkey, id)}>
             {label}
           </button>
         ))}
-      </div>
+      </div>}
       {props.children}
     </Current.Provider>
   );

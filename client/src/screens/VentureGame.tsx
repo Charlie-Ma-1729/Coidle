@@ -1,0 +1,79 @@
+// 事業的整頁畫面：場景是主畫面，功能分在底部列；上面是現金與收支，下面一條「下一步」。
+// 藝人事務所有自己的版本（deep/talent/TalentGame）；其他事業共用這一個。
+import type { ComponentChildren } from "preact";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { instanceName, type GState, type PublicMallState, type VentureSpec } from "@coidle/shared";
+import { money } from "../format";
+import { VENTURE_TABS, VTabs, setVTab, vtabOf } from "../components/VTabs";
+import { nextOf } from "./ventureGuide";
+
+export function VentureGame(props: { s: PublicMallState; spec: VentureSpec; v: GState; vkey: string; onBack: () => void; children: ComponentChildren }) {
+  const { s, spec, v, vkey } = props;
+  const tabs = VENTURE_TABS[spec.kind]!;
+  const cur = vtabOf(vkey, tabs);
+  const scene = tabs[0]![0];
+  const next = nextOf(spec.kind, v, scene);
+  const net = v.last ? v.last.revenue - v.last.cost : 0;
+  const [below, setBelow] = useState(0);
+  // 進事業一律先看場景
+  useLayoutEffect(() => setVTab(vkey, scene), [vkey]);
+  useEffect(() => {
+    document.body.classList.add("no-scroll");
+    const bar = document.querySelector<HTMLElement>(".gdock");
+    const measure = () => setBelow(bar?.offsetHeight ?? 0);
+    measure();
+    const ro = bar && typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (bar) ro?.observe(bar);
+    return () => {
+      ro?.disconnect();
+      document.body.classList.remove("no-scroll");
+    };
+  }, []);
+
+  return (
+    <div class="tg tg-full" style={below ? `bottom:${below}px` : undefined}>
+      <header class="tg-top">
+        <button type="button" class="btn btn-sm btn-ghost" onClick={props.onBack} aria-label="回集團首頁">
+          ←
+        </button>
+        <div class="tg-name">
+          <b>
+            {spec.icon} {instanceName(spec, vkey, v)}
+          </b>
+        </div>
+        <div class="tg-money">
+          <b>{money(v.cash ?? s.funds)}</b>
+          <small class={net >= 0 ? "tg-up" : "tg-down"}>
+            昨天 {net >= 0 ? "+" : ""}
+            {money(net)}
+          </small>
+        </div>
+      </header>
+
+      <div class={`vg-body${cur === "map" || cur === "room" ? " vg-scene" : ""}`} key={cur}>
+        <VTabs vkey={vkey} tabs={tabs} bar={false}>
+          {props.children}
+        </VTabs>
+      </div>
+
+      <div class="tg-bottom">
+        <button type="button" class={`tg-next${next.urgent ? " urgent" : ""}`} onClick={() => setVTab(vkey, next.tab)}>
+          <span class="tg-next-tag">{next.tag}</span>
+          <b>{next.text}</b>
+          <span aria-hidden="true">›</span>
+        </button>
+        <nav class="tg-dock vg-dock">
+          {tabs.map(([id, label]) => {
+            const [icon, ...name] = label.split(" ");
+            return (
+              <button key={id} type="button" class={cur === id ? "on" : ""} aria-pressed={cur === id} onClick={() => setVTab(vkey, id)}>
+                <span aria-hidden="true">{icon}</span>
+                {name.join(" ")}
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+    </div>
+  );
+}

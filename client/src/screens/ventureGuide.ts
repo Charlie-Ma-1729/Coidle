@@ -1,0 +1,58 @@
+// 各事業主畫面的「下一步」：依序的起步步驟，第一個還沒做到的就是現在該做的事。純邏輯（可測）。
+import { clinicsOf, fcOf, hubsOf, lockersOf, lotsOf, outletsOf, plantsOf, shelvesOf, storesOf, towersOf, type GState } from "@coidle/shared";
+
+export interface Step {
+  label: string;
+  /** 做這一步要到哪個分頁 */
+  tab: string;
+  done: boolean;
+}
+
+const asset = (v: GState, id: string): number => v.assets?.[id] ?? 0;
+const deep = <T,>(v: GState, kind: string): T | undefined => (v.deep as Record<string, unknown> | undefined)?.[kind] as T | undefined;
+const step = (label: string, tab: string, done: boolean): Step => ({ label, tab, done });
+
+export function stepsOf(kind: string, v: GState): Step[] {
+  switch (kind) {
+    case "food":
+      return [
+        step("蓋第一座中央廚房", "sum", plantsOf(v) > 0),
+        step("拿到超市櫃位", "sum", shelvesOf(v) > 0),
+        step("研發第一個自有品牌", "brand", (deep<{ brands?: unknown[] }>(v, "food")?.brands?.length ?? 0) > 0),
+        step("開第一間外食分店", "sales", outletsOf(v).length > 0),
+      ];
+    case "pharma":
+      return [
+        step("開第一家藥妝店", "build", storesOf(v) > 0),
+        step("取得診所許可、開診所", "build", clinicsOf(v) > 0),
+        step("投入第一個製藥研發", "rnd", (deep<{ rnd?: { projects?: unknown[] } }>(v, "pharma")?.rnd?.projects?.length ?? 0) > 0),
+      ];
+    case "tech":
+      return [
+        step("蓋第一座物流中心", "build", fcOf(v) > 0),
+        step("裝取貨置物櫃", "build", lockersOf(v) > 0),
+        step("建支付據點", "build", hubsOf(v) > 0),
+        step("蓋基地台", "build", towersOf(v) > 0),
+      ];
+    case "estate":
+      return [step("在地圖上買第一塊地", "geo", lotsOf(v).length > 0)];
+    case "rail":
+      return [step("鋪第一段軌道", "ops", asset(v, "tracks") > 0), step("蓋兩座車站", "ops", asset(v, "stations") >= 2), step("買第一列車", "ops", asset(v, "trains") > 0)];
+    case "ads":
+      return [step("簽下第一個廣告主", "report", (deep<{ contracts?: unknown[] }>(v, "ads")?.contracts?.length ?? 0) > 0)];
+    case "energy":
+      return [step("申請第一個發電場址", "report", (deep<{ sites?: unknown[] }>(v, "energy")?.sites?.length ?? 0) > 0)];
+    default:
+      return [];
+  }
+}
+
+export function nextOf(kind: string, v: GState, scene: string): { text: string; tab: string; tag: string; urgent?: boolean } {
+  if (v.event) return { text: "有突發事件等你決定", tab: "sum", tag: "下一步", urgent: true };
+  const steps = stepsOf(kind, v);
+  const i = steps.findIndex((s) => !s.done);
+  if (i >= 0) return { text: steps[i]!.label, tab: steps[i]!.tab, tag: `新手 ${i + 1}/${steps.length}` };
+  const net = v.last ? v.last.revenue - v.last.cost : 0;
+  if (net < 0) return { text: "昨天虧錢了，看看總覽哪裡花太多", tab: "sum", tag: "下一步" };
+  return { text: "一切順利，回場景看看現場", tab: scene, tag: "下一步" };
+}

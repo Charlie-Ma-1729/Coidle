@@ -26,7 +26,7 @@ export interface DeepSceneProps {
 }
 
 /** 主畫面就是場景、自己管版面的事業 */
-export const GAME_KINDS = new Set(["talent"]);
+export const GAME_KINDS = new Set(["talent", "food", "pharma", "tech", "finance", "estate", "rail", "ads", "energy", "hotel", "logistics"]);
 
 export const DEEP_SCENES: Record<string, ComponentType<DeepSceneProps>> = {
   logistics: LogisticsScene,

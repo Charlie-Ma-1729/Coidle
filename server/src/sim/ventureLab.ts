@@ -15,7 +15,7 @@ export interface LabResult {
   notes: string[];
 }
 
-const KINDS = ["logistics", "ads", "hotel", "energy", "talent"] as const;
+const KINDS = ["logistics", "ads", "hotel", "energy", "talent", "food", "pharma", "tech", "finance", "estate", "rail"] as const;
 const STARTER_ASSETS: Record<string, Record<string, number>> = { logistics: { trucks: 6 }, ads: { screens: 6 } };
 
 export function ventureLab(input: MallState, days: number): LabResult {
@@ -42,11 +42,11 @@ export function ventureLab(input: MallState, days: number): LabResult {
 
   if (!s.group) step({ type: "foundGroup", name: "實驗集團" });
   if (!s.group) return { state: input, notes: [...notes, "沒辦法設立集團，維持原狀"] };
-  if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "mall", to: "treasury", amount: 24_000_000_000 });
+  if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "mall", to: "treasury", amount: 44_000_000_000 });
   for (const kind of KINDS) {
     if (!(s.ventures as Record<string, GState> | undefined)?.[kind]) step({ type: "foundVenture", kind });
     if (!(s.ventures as Record<string, GState> | undefined)?.[kind]) continue;
-    if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "treasury", to: kind, amount: 5_000_000_000 });
+    if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "treasury", to: kind, amount: 4_000_000_000 });
     const assets = STARTER_ASSETS[kind];
     if (assets) step({ type: "ventureOps", kind, assets });
   }
