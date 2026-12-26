@@ -10,10 +10,9 @@ export const KEIBA_DEEP: DeepModule = {
     breed: { label: "配種", scope: "fin" },
     foal: { label: "幼駒拍賣或寄養", scope: "fin" },
     auto: { label: "自動配種設定", scope: "fin" },
+    brand: { label: "自有品牌進駐攤位" },
     shop: { label: "攤位開店、升級、撤店", scope: "fin" },
     issue: { label: "處理開賽日狀況" },
-    price: { label: "攤位定價" },
-    restock: { label: "攤位進貨" },
     promo: { label: "舉辦活動", scope: "fin" },
   },
 };

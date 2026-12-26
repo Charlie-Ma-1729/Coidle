@@ -60,22 +60,33 @@ function Asset({ s, spec, v, vkey, id }: RoomProps & { id: string }) {
   );
 }
 
-/** 定價拉桿（不預告客人反應：定得好不好看實際結果） */
-function Slider(p: { label: string; value: number; min: number; max: number; step: number; show: (n: number) => string; onSet: (n: number) => void }) {
-  const [val, setVal] = useState(p.value);
-  return (
-    <label class="kv-price">
-      <span>
-        {p.label} <b>{p.show(val)}</b>
-      </span>
-      <input type="range" min={p.min} max={p.max} step={p.step} value={val} onInput={(e) => setVal(Number((e.target as HTMLInputElement).value))} onChange={(e) => p.onSet(Number((e.target as HTMLInputElement).value))} />
-    </label>
-  );
-}
-
+/** 價格倍率：直接打數字（％），Enter 或離開欄位就套用 */
 function Price({ spec, v, vkey, id }: RoomProps & { id: string }) {
   const p = spec.prices.find((x) => x.id === id)!;
-  return <Slider label={p.label} value={v.prices[id] ?? 1} min={0.7} max={1.5} step={0.05} show={(n) => `${Math.round(n * 100)}%`} onSet={(n) => run({ type: "ventureOps", kind: vkey, prices: { [id]: n } }, "已更新")} />;
+  const now = Math.round((v.prices[id] ?? 1) * 100);
+  return (
+    <label class="kv-price">
+      <span>{p.label}</span>
+      <span class="kv-num">
+        <input
+          key={now}
+          type="number"
+          inputMode="numeric"
+          min={70}
+          max={150}
+          step={1}
+          defaultValue={String(now)}
+          onChange={(e) => {
+            const el = e.target as HTMLInputElement;
+            const n = Math.min(150, Math.max(70, Math.round(Number(el.value) || now)));
+            el.value = String(n);
+            if (n !== now) run({ type: "ventureOps", kind: vkey, prices: { [id]: n / 100 } }, "已更新");
+          }}
+        />
+        ％
+      </span>
+    </label>
+  );
 }
 
 /** 大按鈕卡片：圖示、名稱、一行重點 */

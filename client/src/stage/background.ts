@@ -280,50 +280,6 @@ const STATION_LOOK: Record<string, { sign: number; car: number; extra?: "plane" 
 };
 const cache = new Map<string, Texture>();
 
-/** 賽馬場的攤位街：上面是看台的鋼構屋簷，中間石板步道，兩端是入場閘口，下面白欄杆、草皮和泥地跑道 */
-function racecourse(x: Ctx, plan: FloorPlan, W: number, H: number): void {
-  const cor = plan.corridors[0]!;
-  const roomsTop = Math.min(...plan.rooms.map((q) => q.y)) * TILE;
-  const roomsBottom = Math.max(...plan.rooms.map((q) => q.y + q.h)) * TILE;
-  r(x, 0x8fb8d8, 0, 0, W, H);
-  // 屋簷與鋼柱、觀眾
-  r(x, 0x9a2f3c, 0, 0, W, 14);
-  r(x, 0xd9d9e0, 0, 14, W, 3);
-  for (let i = 0; i < W; i += 24) {
-    for (let k = 0; k < 20; k++) r(x, 0xb8bcc8, i + k, 17 + k, 2, 2);
-    r(x, 0x6a7090, i + 20, 17, 2, roomsTop - 17);
-  }
-  for (let row = 0; row < 3; row++) {
-    const y = roomsTop - 40 + row * 12;
-    r(x, 0xaab0c0, 0, y + 7, W, 3);
-    for (let i = 4; i < W; i += 9) r(x, [0xd9534f, 0x4f8fe3, 0x52b788, 0xf0c040, 0xf2efe6][(i + row * 3) % 5]!, i + ((row * 5) % 7), y, 5, 7);
-  }
-  // 攤位底下的水泥地、中央石板步道
-  r(x, 0x9a948a, 0, roomsTop, W, roomsBottom - roomsTop);
-  for (let y = cor.y * TILE; y < (cor.y + cor.h) * TILE; y += 8)
-    for (let i = ((y / 8) % 2) * -8; i < W; i += 16) {
-      r(x, (i + y) % 3 ? 0xc4bcae : 0xb6ae9e, i, y, 15, 7);
-    }
-  // 兩端的入場閘口
-  for (const px of [0, W - SIDE * TILE]) {
-    r(x, 0x2f5a46, px, cor.y * TILE - 14, SIDE * TILE, 8);
-    r(x, 0xf2efe6, px + 6, cor.y * TILE - 12, SIDE * TILE - 12, 3);
-    for (let k = 6; k < SIDE * TILE - 6; k += 12) r(x, 0x6a707c, px + k, (cor.y + 1) * TILE, 3, (cor.h - 2) * TILE);
-  }
-  // 草皮、白欄杆、泥地跑道
-  r(x, 0x5f9a48, 0, roomsBottom, W, H - roomsBottom);
-  for (let i = 0; i < W; i += 32) r(x, 0x6aa852, i, roomsBottom, 16, H - roomsBottom);
-  const rail = roomsBottom + 18;
-  r(x, 0xfffdf4, 0, rail, W, 3);
-  r(x, 0xfffdf4, 0, rail + 10, W, 2);
-  for (let i = 4; i < W; i += 20) r(x, 0xfffdf4, i, rail, 3, 18);
-  r(x, 0xa97c50, 0, rail + 26, W, H - rail - 26);
-  for (let i = 0; i < 260; i++) r(x, i % 2 ? 0x96693f : 0xbb8f62, (i * 83) % W, rail + 28 + ((i * 29) % Math.max(1, H - rail - 30)), 3, 2);
-  // 終點柱
-  r(x, 0xfffdf4, W / 2, rail - 14, 4, 40);
-  r(x, 0xd9534f, W / 2 - 4, rail - 22, 12, 10);
-}
-
 export function getFloorBackground(plan: FloorPlan, key: string): Texture {
   const full = `${key}|${plan.sig}|${getStationLook() ?? ""}`;
   const hit = cache.get(full);
@@ -333,12 +289,6 @@ export function getFloorBackground(plan: FloorPlan, key: string): Texture {
   const W = plan.width * TILE;
   const H = plan.height * TILE;
   const { c, x } = makeCanvas(W, H);
-  if (plan.stalls) {
-    racecourse(x, plan, W, H);
-    const made = toTexture(c);
-    cache.set(full, made);
-    return made;
-  }
 
   // 外圍
   r(x, t.outside, 0, 0, W, H);
@@ -369,37 +319,34 @@ export function getFloorBackground(plan: FloorPlan, key: string): Texture {
   }
 
   // 中庭兩側的地面金線
-  if (!plan.stalls) r(x, 0xb89a4a, x0 * TILE, TILE, 1, (bottomEdge - 1) * TILE, 0.7);
-  if (!plan.stalls) r(x, 0xb89a4a, x1 * TILE - 1, TILE, 1, (bottomEdge - 1) * TILE, 0.7);
+  r(x, 0xb89a4a, x0 * TILE, TILE, 1, (bottomEdge - 1) * TILE, 0.7);
+  r(x, 0xb89a4a, x1 * TILE - 1, TILE, 1, (bottomEdge - 1) * TILE, 0.7);
 
   // 服務區塊（沒店面的欄位）
   plan.serviceBlocks.forEach((b, i) => drawServiceBlock(x, t, b, i));
 
-  // 攤位街沒有中庭與服務設施
-  if (!plan.stalls) {
-    // 側廊盡頭的區塊：左上廁所、右上電梯、左下樓梯、右下提款機
-    const topH = 6;
-    const bottomY = plan.height - 1 - topH;
-    block(x, t, 0, TILE, SIDE * TILE, topH * TILE, "wc", "top");
-    block(x, t, (plan.width - SIDE) * TILE, TILE, SIDE * TILE, topH * TILE, "elevator", "top");
-    block(x, t, 0, bottomY * TILE, SIDE * TILE, topH * TILE, "stairs", "bottom");
-    block(x, t, (plan.width - SIDE) * TILE, bottomY * TILE, SIDE * TILE, topH * TILE, "atm", "bottom");
-    // island 版型：兩條走道之間的側廊是行人通道（保持地板），只放盆栽
-    if (plan.layout === "island") {
-      const sideMidTop = (plan.corridors[0]!.y + plan.corridors[0]!.h) * TILE;
-      const sideMidBottom = plan.corridors[1]!.y * TILE;
-      for (const px of [0.9, plan.width - 0.9]) {
-        palm(x, px * TILE, sideMidTop + 3 * TILE);
-        palm(x, px * TILE, sideMidBottom - 2 * TILE);
-      }
+  // 側廊盡頭的區塊：左上廁所、右上電梯、左下樓梯、右下提款機
+  const topH = 6;
+  const bottomY = plan.height - 1 - topH;
+  block(x, t, 0, TILE, SIDE * TILE, topH * TILE, "wc", "top");
+  block(x, t, (plan.width - SIDE) * TILE, TILE, SIDE * TILE, topH * TILE, "elevator", "top");
+  block(x, t, 0, bottomY * TILE, SIDE * TILE, topH * TILE, "stairs", "bottom");
+  block(x, t, (plan.width - SIDE) * TILE, bottomY * TILE, SIDE * TILE, topH * TILE, "atm", "bottom");
+  // island 版型：兩條走道之間的側廊是行人通道（保持地板），只放盆栽
+  if (plan.layout === "island") {
+    const sideMidTop = (plan.corridors[0]!.y + plan.corridors[0]!.h) * TILE;
+    const sideMidBottom = plan.corridors[1]!.y * TILE;
+    for (const px of [0.9, plan.width - 0.9]) {
+      palm(x, px * TILE, sideMidTop + 3 * TILE);
+      palm(x, px * TILE, sideMidBottom - 2 * TILE);
     }
-
-    // 中庭擺設
-    const f = plan.fountain;
-    fountain(x, f.x * TILE, f.y * TILE);
-    const e = plan.escalator;
-    escalator(x, e.x * TILE, e.y * TILE, e.w * TILE, e.h * TILE);
   }
+
+  // 中庭擺設
+  const f = plan.fountain;
+  fountain(x, f.x * TILE, f.y * TILE);
+  const e = plan.escalator;
+  escalator(x, e.x * TILE, e.y * TILE, e.w * TILE, e.h * TILE);
   if (plan.layout === "island") {
     // 上方中庭：棕櫚與長椅
     const ty = 4 * TILE;

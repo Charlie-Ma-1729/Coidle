@@ -97,7 +97,7 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
       horses: Math.round(v.last?.m.horses ?? 0),
       stables: v.assets.stable ?? 0,
       mares: v.assets.farm ?? 0,
-      stalls: (d.shops ?? []).map((x) => ({ slot: x.slot, color: colorOfCategory(x.category), level: x.level, out: x.mode === "direct" && !(x.restock ?? true) && !(x.stock ?? 0) })),
+      stalls: (d.shops ?? []).map((x) => ({ slot: x.slot, color: colorOfCategory(x.category), level: x.level })),
       parking: v.assets.parking ?? 0,
       shuttle: v.assets.shuttle ?? 0,
       issues: spots.filter((q) => q.issue).map((q) => ({ kind: q.issue!.kind, x: q.x, y: q.y })),

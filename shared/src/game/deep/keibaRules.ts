@@ -1,4 +1,5 @@
 // 賽馬事業的經營內容：看台、廄舍與招主、繁殖牧場、美食層（沿用商場的餐飲業態）、停車接駁、活動。全是純資料與純函式。
+import { foodOf } from "./foodRules";
 import { CATEGORIES, CATEGORY_BY_ID, PRICE_REJECT_RATE, PRICE_TOLERANCE, SHOP_LEVEL_DRAW } from "../data";
 import { vScale } from "../economy";
 import { isHostDay, type KeibaSite } from "../keiba/venue";
@@ -9,7 +10,10 @@ export interface KeibaShop {
   slot: number;
   category: string;
   level: 1 | 2 | 3;
-  mode: "direct" | "lease";
+  /** 一律招商（舊存檔的自營攤位讀取時改過來） */
+  mode: "lease";
+  /** 進駐的自有品牌（沒有＝一般租戶） */
+  brand?: { key: string; id: string; name: string; q: number };
   /** 售價（日圓） */
   price: number;
   /** 庫存份數 */
@@ -72,11 +76,13 @@ export interface KeibaState {
 /** 改版前開的攤位沒有庫存欄位、定價是倍率：就地補上預設值（讀取和寫入端都要經過這裡） */
 export function fixStalls(d: KeibaState): KeibaState {
   for (const x of d.shops ?? []) {
-    if (x.restock === undefined) {
-      x.restock = true;
-      if (x.price < 2) x.price = CATEGORY_BY_ID[x.category]?.refPrice ?? 500;
-    }
-    if (!Number.isFinite(x.stock)) x.stock = 0;
+    // 售價由租戶決定＝參考價
+    // 自營時期的營業紀錄（招商的收入不會是負的）不拿來顯示
+    if (x.mode !== "lease" || (x.last?.profit ?? 0) < 0) delete x.last;
+    x.mode = "lease";
+    x.price = CATEGORY_BY_ID[x.category]?.refPrice ?? x.price;
+    x.stock = 0;
+    x.restock = true;
   }
   return d;
 }
@@ -220,20 +226,26 @@ export function stallDemand(shop: KeibaShop, all: KeibaShop[], crowd: number, bo
   const cheap = Math.min(1.25, Math.max(0.8, 1 + (cat.refPrice - shop.price) / cat.refPrice / 2));
   return Math.round((crowd * 0.011 * pull * SHOP_LEVEL_DRAW[shop.level]! * stallAcceptance(shop) * cheap * variety * boost) / Math.sqrt(same));
 }
+/** 招商抽成：另加固定租金（＝該業態一天的人事） */
+export const STALL_CUT = 0.3;
+/** 自有品牌進駐：租金之外再賺品牌自己的那一份 */
+export const BRAND_BONUS = 1.25;
 /** 一個開賽日的結果（不改狀態） */
 export function stallDay(shop: KeibaShop, all: KeibaShop[], crowd: number, boost = 1): StallDay {
-  const want = stallDemand(shop, all, crowd, boost);
-  const unit = stallUnitCost(shop.category);
-  const can = Math.min(want, CATEGORY_BY_ID[shop.category]!.baseCapacity * 72 * shop.level);
-  const stock = shop.stock ?? 0;
-  const sold = (shop.restock ?? true) || shop.mode === "lease" ? can : Math.min(can, stock);
+  // 自有品牌的品質帶客人：品質 50 為基準，100 時多 25%
+  const draw = shop.brand ? 1 + (shop.brand.q - 50) / 200 : 1;
+  const want = stallDemand(shop, all, crowd, boost * draw);
+  const sold = Math.min(want, CATEGORY_BY_ID[shop.category]!.baseCapacity * 72 * shop.level);
   const sales = sold * shop.price;
-  // 招商：收租金抽成，成本和人事由租戶出
-  if (shop.mode === "lease") {
-    const take = Math.round(sales * 0.12 + stallWage(shop));
-    return { sold, revenue: take, profit: take, missed: 0 };
-  }
-  return { sold, revenue: sales, profit: sales - sold * unit - stallWage(shop), missed: can - sold };
+  const take = Math.round((sales * STALL_CUT + stallWage(shop)) * (shop.brand ? BRAND_BONUS : 1));
+  return { sold, revenue: take, profit: take, missed: 0 };
+}
+
+/** 這個業態能進駐攤位的自有品牌（外食事業研發的） */
+export function ownBrands(s: { ventures?: unknown }, category: string): NonNullable<KeibaShop["brand"]>[] {
+  return Object.entries((s.ventures ?? {}) as Record<string, GState>)
+    .filter(([key]) => key.split("#")[0] === "food")
+    .flatMap(([key, v]) => (foodOf(v).brands ?? []).filter((b) => b.cat === category).map((b) => ({ key, id: b.dish, name: b.name, q: b.q })));
 }
 
 // ── 活動 ──

@@ -23,8 +23,6 @@ export const ROOM_H = WALL_H + FLOOR_H;
 export const CORRIDOR_H = 4;
 export const SIDE = 3;
 export const ATRIUM_W = 4;
-const STALL_TOP = 5;
-const STALL_BOTTOM = 7;
 export const TOP_Y = 1;
 export const MAX_LOTS = 16;
 export const COMPACT_MAX = 8;
@@ -54,8 +52,6 @@ export interface FloorPlanOptions {
   ground?: boolean;
   /** 非地面層連通的外部出入口（依序放左端、右端） */
   links?: FloorLinkKind[];
-  /** 賽馬場的攤位街：兩排攤位面對一條走道，沒有中庭、電扶梯與電梯，只從兩端進出 */
-  stalls?: boolean;
 }
 
 export interface Entrance {
@@ -113,8 +109,6 @@ export interface ServiceBlock {
 
 export interface FloorPlan {
   layout: Layout;
-  /** 攤位街版型 */
-  stalls?: boolean;
   /** 版型簽名：背景貼圖快取用 */
   sig: string;
   width: number;
@@ -149,19 +143,19 @@ interface RowSpec {
   y: number;
 }
 
-function rowSpecs(layout: Layout, top = TOP_Y): RowSpec[] {
+function rowSpecs(layout: Layout): RowSpec[] {
   if (layout === "compact") {
     return [
-      { kind: "T", row: "top", corridor: 0, y: top },
-      { kind: "B", row: "bottom", corridor: 0, y: top + ROOM_H + CORRIDOR_H },
+      { kind: "T", row: "top", corridor: 0, y: TOP_Y },
+      { kind: "B", row: "bottom", corridor: 0, y: TOP_Y + ROOM_H + CORRIDOR_H },
     ];
   }
-  const c0 = top + ROOM_H;
+  const c0 = TOP_Y + ROOM_H;
   const i1 = c0 + CORRIDOR_H;
   const i2 = i1 + ROOM_H;
   const c1 = i2 + ROOM_H;
   return [
-    { kind: "T", row: "top", corridor: 0, y: top },
+    { kind: "T", row: "top", corridor: 0, y: TOP_Y },
     { kind: "I1", row: "bottom", corridor: 0, y: i1 },
     { kind: "I2", row: "top", corridor: 1, y: i2 },
     { kind: "B", row: "bottom", corridor: 1, y: c1 + CORRIDOR_H },
@@ -262,10 +256,8 @@ export function layoutFloor(slots: number[], opts: FloorPlanOptions = {}): Floor
   const n = Math.min(slots.length, MAX_LOTS);
   const shown = new Set(slots.slice(0, n));
   const merges = Object.keys(opts.into ?? {}).filter((k) => shown.has(Number(k))).length;
-  const { layout, counts } = opts.stalls ? { layout: "compact" as const, counts: [Math.ceil(n / 2), Math.floor(n / 2)] } : rowCounts(n, merges);
-  // 攤位街：上面留給看台屋簷，下面留給欄杆、草皮和跑道
-  const top = opts.stalls ? STALL_TOP : TOP_Y;
-  const specs = rowSpecs(layout, top);
+  const { layout, counts } = rowCounts(n, merges);
+  const specs = rowSpecs(layout);
 
   // 每排左右各幾間（左多一間）
   const split = counts.map((k) => ({ left: Math.ceil(k / 2), right: Math.floor(k / 2) }));
@@ -273,18 +265,18 @@ export function layoutFloor(slots: number[], opts: FloorPlanOptions = {}): Floor
   const cR = Math.max(1, ...split.map((s) => s.right));
 
   const x0 = SIDE + cL * ROOM_W; // 中庭左緣
-  const x1 = x0 + (opts.stalls ? 0 : ATRIUM_W);
+  const x1 = x0 + ATRIUM_W;
   const width = x1 + cR * ROOM_W + SIDE;
 
   const corridors: Corridor[] = [];
-  const c0y = top + ROOM_H;
+  const c0y = TOP_Y + ROOM_H;
   corridors.push({ index: 0, y: c0y, h: CORRIDOR_H, laneY: c0y + 2 });
   if (layout === "island") {
     const c1y = c0y + CORRIDOR_H + ROOM_H * 2;
     corridors.push({ index: 1, y: c1y, h: CORRIDOR_H, laneY: c1y + 2 });
   }
   const mainCorridor = corridors.length - 1;
-  const height = specs[specs.length - 1]!.y + ROOM_H + (opts.stalls ? STALL_BOTTOM : 1);
+  const height = specs[specs.length - 1]!.y + ROOM_H + 1;
 
   const rooms: RoomRect[] = [];
   const serviceBlocks: ServiceBlock[] = [];
@@ -341,15 +333,12 @@ export function layoutFloor(slots: number[], opts: FloorPlanOptions = {}): Floor
   // 中庭擺設
   const fountain: Pt = layout === "compact" ? { x: x0 + 1.5, y: TOP_Y + 3.4 } : { x: x0 + 1.5, y: corridors[0]!.y + CORRIDOR_H + ROOM_H };
   const escY = layout === "compact" ? corridors[0]!.y + CORRIDOR_H + 1 : corridors[1]!.y + CORRIDOR_H + 1;
-  const escalator = opts.stalls ? { x: x0, y: escY, w: 0, h: 0 } : { x: x0 + 0.3, y: escY, w: 2.6, h: 4 };
-  const built = buildEntrances(width, escalator, corridors, mainLane, opts.stalls ? { ...opts, ground: true } : opts);
-  const ends = built.ends;
-  const entrances = opts.stalls ? built.entrances.filter((e) => e.kind === "street") : built.entrances;
+  const escalator = { x: x0 + 0.3, y: escY, w: 2.6, h: 4 };
+  const { entrances, ends } = buildEntrances(width, escalator, corridors, mainLane, opts);
 
   const plan: FloorPlan = {
     layout,
-    ...(opts.stalls ? { stalls: true } : {}),
-    sig: `${opts.stalls ? "stalls-" : ""}${layout}-${cL}-${cR}-${counts.join(".")}-${ends.left[0]}${ends.right[0]}${mergedSig.length ? `-m${mergedSig.join(",")}` : ""}`,
+    sig: `${layout}-${cL}-${cR}-${counts.join(".")}-${ends.left[0]}${ends.right[0]}${mergedSig.length ? `-m${mergedSig.join(",")}` : ""}`,
     width,
     height,
     rooms,

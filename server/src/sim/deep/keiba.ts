@@ -10,22 +10,20 @@ import {
   RECRUIT_COST,
   VENUE_FOODS,
   CATEGORY_BY_ID,
-  SUPPLY_LOT,
   auctionPrice,
   damName,
   foalQuality,
   foalSeed,
   ISSUES,
   fixStalls,
+  ownBrands,
   isHostDay,
   rollIssues,
   keibaOf,
   prefQuota,
   shopBuildCost,
   shopUpgradeCost,
-  stallCap,
   stallDay,
-  stallUnitCost,
   strHash,
   trainerCands,
   stallionFee,
@@ -95,7 +93,6 @@ export const keibaSim: DeepSim = {
       const results = shops.map((x) => stallDay(x, shops, base.m.crowd ?? 0, st.promo === "gourmet" ? 1.3 : 1));
       shops.forEach((x, i) => {
         x.last = results[i]!;
-        if (!x.restock && x.mode === "direct") x.stock = Math.max(0, x.stock - results[i]!.sold);
       });
       // 活動只辦一次開賽日
       st.promo = null;
@@ -171,30 +168,20 @@ export const keibaSim: DeepSim = {
       release(s, v, f, args.to === "keep" ? "keep" : "auction");
       return null;
     }
-    if (action === "shop" || action === "price" || action === "restock") {
+    if (action === "shop" || action === "brand") {
       const slot = Number(args.slot);
       if (!Number.isInteger(slot) || slot < 0 || slot >= FOOD_SLOTS) return "沒有這個櫃位";
       const shops = d.shops ?? [];
       const cur = shops.find((x) => x.slot === slot);
-      if (action === "price") {
-        const price = Number(args.price);
+      if (action === "brand") {
         if (!cur) return "這個櫃位是空的";
-        if (!Number.isInteger(price) || price < 1 || price > 1_000_000) return "售價要是 1 以上的整數";
-        cur.price = price;
-        return null;
-      }
-      if (action === "restock") {
-        if (!cur) return "這個櫃位是空的";
-        if (typeof args.auto === "boolean") {
-          cur.restock = args.auto;
+        if (!args.brand) {
+          delete cur.brand;
           return null;
         }
-        const qty = Number(args.qty);
-        if (!Number.isInteger(qty) || qty <= 0 || qty % SUPPLY_LOT !== 0) return `進貨量須為 ${SUPPLY_LOT} 的倍數`;
-        if (cur.stock + qty > stallCap(cur.level)) return `庫存最多 ${stallCap(cur.level)} 份`;
-        const bad = spend(s, v, qty * stallUnitCost(cur.category));
-        if (bad) return bad;
-        cur.stock += qty;
+        const own = ownBrands(s, cur.category).find((b) => b.id === args.brand && b.key === args.key);
+        if (!own) return "沒有這個業態的自有品牌";
+        cur.brand = own;
         return null;
       }
       const op = String(args.op ?? "");
@@ -204,7 +191,7 @@ export const keibaSim: DeepSim = {
         if (!VENUE_FOODS.some((c) => c.id === category)) return "攤位只能開餐飲店";
         const bad = spend(s, v, shopBuildCost());
         if (bad) return bad;
-        const shop: KeibaShop = { slot, category, level: 1, mode: args.mode === "lease" ? "lease" : "direct", price: CATEGORY_BY_ID[category]!.refPrice, stock: 0, restock: true };
+        const shop: KeibaShop = { slot, category, level: 1, mode: "lease", price: CATEGORY_BY_ID[category]!.refPrice, stock: 0, restock: true };
         d.shops = [...shops, shop];
         return null;
       }

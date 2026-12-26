@@ -79,32 +79,6 @@ interface FloorCrowd {
   shops?: Map<number, StageShop | null>;
 }
 
-/** 攤位街的條紋遮棚、燈籠和橫跨步道的彩旗 */
-function stallRoofs(plan: FloorPlan): Graphics {
-  const g = new Graphics();
-  const colors = [0xd9534f, 0x2f6fb0, 0x2fa36b, 0xe0902a];
-  plan.rooms.forEach((room, i) => {
-    const x = room.x * TILE;
-    const y = room.y * TILE;
-    const w = room.w * TILE;
-    const c = colors[i % colors.length]!;
-    g.rect(x + 2, y - 8, w - 4, 4).fill(0x6a4a30);
-    for (let k = 0, px = x + 2; px < x + w - 4; k++, px += 10) {
-      const stripe = k % 2 ? 0xf2efe6 : c;
-      const wide = Math.min(10, x + w - 2 - px);
-      g.rect(px, y - 4, wide, 12).fill(stripe).circle(px + wide / 2, y + 8, wide / 2).fill(stripe);
-    }
-    for (const px of [x + 6, x + w - 8]) g.ellipse(px, y + 20, 4, 6).fill(0xd9534f).rect(px - 3, y + 14, 6, 2).fill(0x20202c);
-  });
-  const cor = plan.corridors[0]!;
-  const y = cor.y * TILE + 6;
-  for (let px = 0; px < plan.width * TILE; px += 14) {
-    const sag = Math.round(Math.sin(((px % 112) / 112) * Math.PI) * 5);
-    g.rect(px, y + sag, 14, 1).fill(0x4a4a55).poly([px + 2, y + sag + 1, px + 12, y + sag + 1, px + 7, y + sag + 10]).fill(colors[(px / 14) % colors.length]!);
-  }
-  return g;
-}
-
 export class StageScene {
   private app!: Application;
   private world = new Container();
@@ -312,7 +286,7 @@ export class StageScene {
       // 第一次看這層，或店面格增減（擴建）：重排平面圖、重新生成人潮並熱身到穩態
       this.plan = layoutFloor(
         floor.lots.map((l) => l.slot),
-        { ground: floor.ground, links: floor.links, stalls: floor.stalls, into: Object.fromEntries(floor.lots.filter((l) => l.into !== undefined).map((l) => [l.slot, l.into!])) },
+        { ground: floor.ground, links: floor.links, into: Object.fromEntries(floor.lots.filter((l) => l.into !== undefined).map((l) => [l.slot, l.into!])) },
       );
       this.crowd = new CrowdSim({ plan: this.plan, rng: makeRng(this.seed + floor.id.length * 7919), maxAgents: CROWD_CAP[this.perf.level] });
       this.crowds.set(floor.id, { crowd: this.crowd, plan: this.plan, key, leftAt: this.time });
@@ -606,7 +580,6 @@ export class StageScene {
     this.staffSprites = [];
     this.baseLayer.removeChildren().forEach((c) => c.destroy());
     this.frontLayer.removeChildren().forEach((c) => c.destroy());
-    if (this.plan?.stalls) this.frontLayer.addChild(stallRoofs(this.plan));
     this.overlayLayer.removeChildren().forEach((c) => c.destroy());
     this.peopleLayer.removeChildren().forEach((c) => c.destroy());
     this.clearChats();
@@ -913,11 +886,9 @@ export class StageScene {
         if (lx > x0 * TILE - 8 && lx < x1 * TILE + 8) continue;
         glow(lx, cor.laneY * TILE, 84, 0xfff1b8, 0.4);
       }
-    if (!plan.stalls) {
-      glow(plan.fountain.x * TILE, plan.fountain.y * TILE, 110, 0x9fe0ff, 0.5);
-      const e = plan.escalator;
-      glow((e.x + e.w / 2) * TILE, (e.y + e.h / 2) * TILE, 90, 0xffe29a, 0.4);
-    }
+    glow(plan.fountain.x * TILE, plan.fountain.y * TILE, 110, 0x9fe0ff, 0.5);
+    const e = plan.escalator;
+    glow((e.x + e.w / 2) * TILE, (e.y + e.h / 2) * TILE, 90, 0xffe29a, 0.4);
   }
 
   private updateSelect(): void {

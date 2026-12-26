@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUCTION_AFTER, FOAL_DAYS, auctionPrice, keibaDay, keibaOf, shopBuildCost, stallionFee, type GState, type MallState, ISSUES, rollIssues, vScale } from "@coidle/shared";
+import { AUCTION_AFTER, FOAL_DAYS, auctionPrice, keibaDay, keibaOf, shopBuildCost, stallionFee, type GState, type MallState, ISSUES, rollIssues, vScale, VENUE_FOODS, stallDay } from "@coidle/shared";
 import { keibaSim } from "./keiba";
 
 const make = () => {
@@ -11,27 +11,27 @@ const make = () => {
 const act = (x: ReturnType<typeof make>, action: string, args: Record<string, unknown>, day = 20000) => keibaSim.act!(x.s, x.v, "keiba", action, args, day);
 
 describe("賽馬事業的經營動作", () => {
-  it("攤位：開店、升級、定價、撤店；非餐飲不能開", () => {
+  it("攤位一律招商；集團有同業態的自有品牌可以進駐，收入變多", () => {
     const x = make();
-    expect(act(x, "shop", { slot: 0, op: "open", category: "electronics" })).toBeTruthy();
-    expect(act(x, "shop", { slot: 0, op: "open", category: "grocery" })).toBeNull();
-    expect(x.s.funds).toBe(100_000_000_000 - shopBuildCost());
-    expect(act(x, "shop", { slot: 0, op: "upgrade" })).toBeNull();
-    expect(act(x, "price", { slot: 0, price: 0 })).toBeTruthy();
-    expect(act(x, "restock", { slot: 0, qty: 7 })).toBeTruthy();
-    expect(act(x, "restock", { slot: 0, qty: 100 })).toBeNull();
-    expect(keibaOf(x.v).shops![0]!.stock).toBe(100);
-    const withShop = keibaDay(x.v, 20000).revenue;
-    expect(act(x, "shop", { slot: 0, op: "close" })).toBeNull();
-    expect(keibaDay(x.v, 20000).revenue).toBeLessThan(withShop);
+    const cat = VENUE_FOODS[0]!.id;
+    expect(act(x, "shop", { slot: 0, op: "open", category: cat, mode: "direct" })).toBeNull();
+    expect(keibaOf(x.v).shops![0]!.mode).toBe("lease");
+    expect(act(x, "brand", { slot: 0, key: "food", brand: "d1" })).toBeTruthy();
+    const all = keibaOf(x.v).shops!;
+    const rent = stallDay(all[0]!, all, 20_000).revenue;
+    ((x.s as unknown as { ventures?: Record<string, unknown> }).ventures ??= {}).food = { assets: {}, deep: { food: { brands: [{ dish: "d1", cat, name: "自家味", icon: "x", q: 60, sig: false, ver: 1, rarity: 50, made: 0 }] } } };
+    expect(act(x, "brand", { slot: 0, key: "food", brand: "d1" })).toBeNull();
+    const own = keibaOf(x.v).shops!;
+    expect(own[0]!.brand?.name).toBe("自家味");
+    expect(stallDay(own[0]!, own, 20_000).revenue).toBeGreaterThan(rent);
   });
 
-  it("改版前開的攤位（沒有庫存欄位）也能定價和進貨", () => {
+  it("改版前開的自營攤位讀取時改成招商", () => {
     const x = make();
-    (x.v.deep as { keiba: { shops: unknown[] } }).keiba.shops = [{ slot: 0, category: "ramen", level: 1, mode: "direct", price: 1 }];
-    expect(act(x, "price", { slot: 0, price: 1000 })).toBeNull();
-    expect(act(x, "restock", { slot: 0, qty: 100 })).toBeNull();
-    expect(keibaOf(x.v).shops![0]).toMatchObject({ price: 1000, stock: 100 });
+    (x.v.deep as { keiba: { shops: unknown } }).keiba.shops = [{ slot: 0, category: VENUE_FOODS[0]!.id, level: 1, mode: "direct", price: 1 }];
+    const shop = keibaOf(x.v).shops![0]!;
+    expect(shop.mode).toBe("lease");
+    expect(shop.price).toBe(VENUE_FOODS[0]!.refPrice);
   });
 
   it("開賽日狀況：付錢處理後消失；沒處理的到結算扣收入", () => {

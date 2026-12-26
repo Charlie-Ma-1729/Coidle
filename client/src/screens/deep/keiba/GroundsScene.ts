@@ -27,7 +27,7 @@ export interface GroundsInput {
   horses: number;
   stables: number;
   mares: number;
-  stalls: { slot: number; color: number; level: number; out: boolean }[];
+  stalls: { slot: number; color: number; level: number }[];
   parking: number;
   shuttle: number;
   /** 正在發生的狀況 */
@@ -256,7 +256,6 @@ export class GroundsScene {
         g.rect(px + 3, y + 20, step - 7, 10).fill(0x9a5a34);
         this.person(px + step / 2 - 3, y + 19, 0xffffff);
         for (let k = 0; k < s.level; k++) g.rect(px + 4 + k * 5, y + 17 - ((t * 7 + k * 4 + i) % 8), 2, 2).fill({ color: 0xffffff, alpha: 0.6 });
-        if (s.out) g.rect(px + step / 2 - 2, y - 1, 4, 8).fill(0xff6b6b);
       }
     } else {
       g.rect(x, y, w, h).fill(0x4a4f5a);
