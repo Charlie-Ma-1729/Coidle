@@ -786,6 +786,17 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return service.siteList();
   });
 
+  // 自建軌道：id 是集團本部
+  app.post("/api/malls/:id/stations", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireMember(req, mallId);
+    const b = body(req);
+    const station = str(b.station, "車站", 1, 60);
+    if (b.action === "develop") service.stations.develop(mallId, user.id, station);
+    else service.stations.build(mallId, user.id, station, str(b.mode, "種類", 1, 10) as "rail" | "lrt");
+    return service.siteList();
+  });
+
   app.post("/api/malls/:id/rename", async (req) => {
     const mallId = mallIdOf(req.params);
     const { user } = requireMember(req, mallId);

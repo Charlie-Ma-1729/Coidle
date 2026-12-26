@@ -2,7 +2,7 @@
 // 強連動的地圖類事業：飯店（觀光站型＋當地觀光季）、私鐵（站的分級＝導流規模）、能源（日照／風力看氣候區）、廣告（看板曝光看站的分級）。
 // 其他事業（物流見 7.5f；藝人、標案、不動產…）暫時 1。全部以「容量加權平均＝1」正規化；沒有位置＝1。
 // 事業內部的細部係數仍由各事業 session 之後再深化（讀 siteOf／這裡的函式即可）。
-import { STATIONS, type Station, stationById } from "./stations";
+import { BASE_STATIONS, type Station, stationById } from "./stations";
 import { stationCapacity } from "./site";
 import { GEO_PREFECTURES } from "../geo/prefectures";
 import { ZONE_OF_PREF, zoneOfStation, zoneTouristSeason, type SiteZoneId } from "./zones";
@@ -44,7 +44,7 @@ const MEAN: Record<string, number> = {};
 for (const [kind, f] of Object.entries(RAW)) {
   let sum = 0;
   let w = 0;
-  for (const st of STATIONS) {
+  for (const st of BASE_STATIONS) {
     const cap = stationCapacity(st);
     for (let m = 1; m <= 12; m++) {
       sum += f(st, m) * cap;
@@ -62,7 +62,7 @@ let TOWER_MEAN = 0;
 {
   let sum = 0;
   let w = 0;
-  for (const st of STATIONS) {
+  for (const st of BASE_STATIONS) {
     const cap = stationCapacity(st);
     sum += TOWER_TIER[st.tier] * TOWER_TYPE[st.type] * cap;
     w += cap;

@@ -260,6 +260,7 @@ import { keibaSiteOf, serverRealMsAt, type KeibaBirth, type Venue } from "@coidl
 import { govQuarterOf } from "@coidle/shared";
 import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
+import { StationBuild } from "./stationBuild";
 import { ServiceError } from "./errors";
 import { balanceRow } from "./balance";
 import type { Repo } from "../db/repo";
@@ -1945,6 +1946,21 @@ export class MallService {
     this.persist(mallId, s);
     this.refreshDirectory(mallId, s, this.now(), true);
   }
+  /** 自建軌道（施工、通車、使用費） */
+  private stationBuild?: StationBuild;
+  get stations(): StationBuild {
+    return (this.stationBuild ??= new StationBuild({
+    repo: this.repo,
+    sync: (id) => this.sync(id),
+    mutate: (id, fn) => this.mutate(id, fn),
+    assertAuthority: (id, userId, what) => this.assertAuthority(id, userId, what),
+    serverTick: () => this.repo.serverTick(this.now()),
+    mail: (id, amount, label, venture) => {
+      const t = this.now();
+      this.repo.addMail(id, "station_fee", { amount, label, ...(venture ? { venture } : {}) }, t, t, this.repo.serverTick(t));
+    },
+  }));
+  }
   /** 各站使用數（真人商場＋NPC） */
   private siteUsed(): Record<string, number> {
     const used = { ...this.repo.siteCounts() };
@@ -1955,6 +1971,7 @@ export class MallService {
   siteList(): { launchMs: number; deadlineMs: number; required: boolean; stations: Record<string, unknown>[] } {
     const used = this.siteUsed();
     const launchMs = this.siteLaunchMs();
+    const built = this.stations.view();
     return {
       launchMs,
       deadlineMs: launchMs + SITE_ANNOUNCE_MS,
@@ -1978,6 +1995,7 @@ export class MallService {
           capacity: stationCapacity(st),
           used: used[st.id] ?? 0,
           traffic: SITE_TIER[st.tier].traffic,
+          ...(st.build ? { build: st.build, built: built[st.id] ?? null } : {}),
         };
       }),
     };
@@ -2015,6 +2033,7 @@ export class MallService {
     if (this.repo.isSandbox(mallId)) throw new ServiceError(403, "測試商場使用固定的試用站");
     const st = stationById(stationId);
     if (!st) throw new ServiceError(400, "沒有這個車站");
+    this.stations.assertOpen(st.id);
     const cur = this.repo.siteOf(mallId);
     if (cur) return this.moveSite(mallId, st);
     this.assignSite(mallId, st.id);
@@ -2038,7 +2057,8 @@ export class MallService {
     this.mutate(mallId, (s) => {
       const fromName = stationById(s.site!.station)?.name ?? "";
       s.funds -= cost;
-      s.site = { station: to.id, since: s.tick, moves: (s.site!.moves ?? 0) + (free ? 0 : 1), freeMoveUsed: free ? true : s.site!.freeMoveUsed };
+      const tier = this.stations.assertOpen(to.id);
+      s.site = { station: to.id, since: s.tick, ...(tier ? { tier } : {}), moves: (s.site!.moves ?? 0) + (free ? 0 : 1), freeMoveUsed: free ? true : s.site!.freeMoveUsed };
       if (!free) {
         s.localRep *= SITE.move.goodwillKeep;
         s.touristHeat = START_HEAT_BY_TYPE[to.type] ?? INDEX_START;
@@ -2057,6 +2077,7 @@ export class MallService {
     }
     const st = stationById(stationId);
     if (!st) throw new ServiceError(400, "沒有這個車站");
+    this.stations.assertOpen(st.id);
     if ((this.siteUsed()[st.id] ?? 0) >= stationCapacity(st)) throw new ServiceError(409, `${st.name}站的名額已滿`);
   }
   private assignSite(mallId: number, stationId: string): void {
@@ -2065,7 +2086,8 @@ export class MallService {
     const since = this.sync(mallId).tick;
     if (!this.repo.claimSite(mallId, st.id, since, stationCapacity(st), npcAt)) throw new ServiceError(409, `${st.name}站的名額已滿`);
     this.mutate(mallId, (s) => {
-      s.site = { station: st.id, since };
+      const tier = this.stations.assertOpen(st.id);
+      s.site = { station: st.id, since, ...(tier ? { tier } : {}) };
       // 觀光熱度起點依站型（觀光站高、住宅站低），只在還沒累積過（仍是起始值）時套用，不動既有玩家的熱度
       if (s.touristHeat === INDEX_START) s.touristHeat = START_HEAT_BY_TYPE[st.type] ?? s.touristHeat;
     });
@@ -2089,6 +2111,7 @@ export class MallService {
       }
       return;
     }
+    this.stations.chargeFees();
     for (const id of this.repo.sandboxIds()) {
       if (!this.load(id).site) this.mutate(id, (s) => void (s.site = { station: SITE_TRIAL_STATION, since: s.tick }));
     }

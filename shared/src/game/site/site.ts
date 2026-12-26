@@ -14,6 +14,8 @@ export interface MallSite {
   moves?: number;
   /** 同站其他商場數（含 NPC；伺服器排程更新，用於地租的擁擠係數） */
   crowd?: number;
+  /** 自建軌道通車後的站分級（沒有＝車站原本的分級） */
+  tier?: StationTier;
   /** 自有地：地租免收（不動產事業買下，見 siteLandPrice） */
   owned?: boolean;
   /** 買地價款（賣回時退 SITE.landSellPct） */
@@ -76,7 +78,10 @@ export const SITE = {
 export const siteRentScale = (level: number): number => Math.round(SITE.rentBase * Math.max(1, level) ** SITE.rentExp);
 
 export const stationZone = (st?: Station): SiteZoneId | undefined => (st ? zoneOfStation(st) : undefined);
-export const siteOf = (site?: Pick<MallSite, "station">): Station | undefined => stationById(site?.station);
+export const siteOf = (site?: Pick<MallSite, "station" | "tier">): Station | undefined => {
+  const st = stationById(site?.station);
+  return st && site?.tier ? { ...st, tier: site.tier } : st;
+};
 export const stationCapacity = (st: Station): number => SITE_TIER[st.tier].capacity;
 export const STATION_CAPACITY_TOTAL = STATIONS.reduce((a, s) => a + stationCapacity(s), 0);
 const BASE_CAPACITY_TOTAL = BASE_STATIONS.reduce((a, s) => a + stationCapacity(s), 0);

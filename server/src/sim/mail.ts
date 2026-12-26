@@ -319,6 +319,17 @@ export function applyMail(s: MallState, mail: Mail): void {
       applyCmPay(s, Math.round(num(p.dealId, 0, 1e9)), Math.round(num(p.amount, 0, 1e12)), p.ended === true);
       break;
     // 集團共用會員：友店把「在這裡兌換的點數」清算過來（不算營收、不計稅，記在其他收入）
+    // 自建軌道的使用費：付款商場扣錢（負數），建設者的私鐵事業收錢
+    case "station_fee": {
+      const amount = Math.round(num(p.amount, -1e11, 1e11));
+      const v = typeof p.venture === "string" ? (s.ventures as Record<string, { cash?: number }> | undefined)?.[p.venture] : undefined;
+      if (v && v.cash !== undefined) v.cash += amount;
+      else s.funds += amount;
+      if (amount < 0) s.today.purchases -= amount;
+      else s.today.rentIncome += amount;
+      notice(s, `📍 ${str(p.label, 40)} ¥${Math.abs(amount).toLocaleString("en-US")}`);
+      break;
+    }
     case "gcard_clear": {
       const amount = Math.round(num(p.amount, 0, 1e11));
       if (amount <= 0) break;

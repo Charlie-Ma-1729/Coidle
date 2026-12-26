@@ -1,5 +1,5 @@
 // 商場位置的指派規則（階段 7.5c）：NPC 固定站、自動分配、公告期。純函式。
-import { STATIONS, stationById, type Station } from "./stations";
+import { BASE_STATIONS, stationById, type Station } from "./stations";
 import { stationCapacity } from "./site";
 
 /** 公告期：上線後 7 真實日內，舊玩家商場免費選一次；期限到沒選的自動分配 */
@@ -49,7 +49,7 @@ const AUTO_TIER_ORDER = ["m", "s", "l", "xl"] as const;
  */
 export function autoPickStation(mallId: number, used: Record<string, number>): string | undefined {
   for (const tier of AUTO_TIER_ORDER) {
-    const open = STATIONS.filter((s) => s.tier === tier && stationHasRoom(s, used));
+    const open = BASE_STATIONS.filter((s) => s.tier === tier && stationHasRoom(s, used));
     if (open.length > 0) return open[Math.abs(Math.imul(mallId | 0, 0x9e3779b1)) % open.length]!.id;
   }
   return undefined;

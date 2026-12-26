@@ -1190,6 +1190,11 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX keiba_runs_horse ON keiba_runs(horse_id, day);
   CREATE INDEX keiba_runs_pending ON keiba_runs(day) WHERE finish IS NULL;
   `,
+  // 地圖擴張：自建軌道與使用費
+  `
+  CREATE TABLE built_stations (station TEXT PRIMARY KEY, mode TEXT NOT NULL, hq_mall_id INTEGER NOT NULL, ready_tick INTEGER NOT NULL, developed INTEGER NOT NULL DEFAULT 0);
+  CREATE TABLE station_fees (mall_id INTEGER PRIMARY KEY, month INTEGER NOT NULL);
+  `,
 ];
 
 export function openDb(path: string): Db {

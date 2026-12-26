@@ -1,5 +1,5 @@
 import { stationLand } from "./site/site";
-import { STATIONS } from "./site/stations";
+import { BASE_STATIONS } from "./site/stations";
 // 集團控股公司（docs/group-holding.md）第 2 期的純規則：總開關、股份分配、設立費分攤、掌權者、持股上限。
 // 沒有 I/O；伺服器在 server/src/world/holding.ts。
 
@@ -149,6 +149,6 @@ export interface HoldingOverview {
 /** 總部地租（每月）＝基數 × 該縣最貴車站的地價係數 */
 export const HQ_RENT_BASE = 8_000_000;
 export function hqRent(pref: string | undefined): number {
-  const lands = STATIONS.filter((s) => s.pref === pref).map(stationLand);
+  const lands = BASE_STATIONS.filter((s) => s.pref === pref).map(stationLand);
   return lands.length ? Math.round(HQ_RENT_BASE * Math.max(...lands)) : 0;
 }

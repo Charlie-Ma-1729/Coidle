@@ -247,6 +247,14 @@ export interface KeibaRunRow {
   time: number | null;
 }
 
+export interface BuiltStationRow {
+  station: string;
+  mode: "rail" | "lrt";
+  hq_mall_id: number;
+  ready_tick: number;
+  developed: number;
+}
+
 export class Repo {
   constructor(readonly db: Db) {}
 
@@ -407,6 +415,27 @@ export class Repo {
   }
   hqOfGroup(groupId: number): number | null {
     return (this.db.prepare("SELECT id FROM malls WHERE hq_group = ?").get(groupId) as { id: number } | undefined)?.id ?? null;
+  }
+  builtStations(): BuiltStationRow[] {
+    return this.db.prepare("SELECT * FROM built_stations").all() as unknown as BuiltStationRow[];
+  }
+  builtStation(station: string): BuiltStationRow | undefined {
+    return this.db.prepare("SELECT * FROM built_stations WHERE station = ?").get(station) as BuiltStationRow | undefined;
+  }
+  addBuiltStation(station: string, mode: "rail" | "lrt", hqMallId: number, readyTick: number): void {
+    this.db.prepare("INSERT INTO built_stations (station, mode, hq_mall_id, ready_tick) VALUES (?, ?, ?, ?)").run(station, mode, hqMallId, readyTick);
+  }
+  developStation(station: string): void {
+    this.db.prepare("UPDATE built_stations SET developed = 1 WHERE station = ?").run(station);
+  }
+  stationFeeMonth(mallId: number): number | undefined {
+    return (this.db.prepare("SELECT month FROM station_fees WHERE mall_id = ?").get(mallId) as { month: number } | undefined)?.month;
+  }
+  setStationFeeMonth(mallId: number, month: number): void {
+    this.db.prepare("INSERT INTO station_fees (mall_id, month) VALUES (?, ?) ON CONFLICT(mall_id) DO UPDATE SET month = excluded.month").run(mallId, month);
+  }
+  mallInGroup(groupId: number, mallId: number): boolean {
+    return !!this.db.prepare("SELECT 1 FROM hgroup_malls WHERE group_id = ? AND mall_id = ? AND shares > 0").get(groupId, mallId);
   }
   groupOfHq(mallId: number): number | null {
     return (this.db.prepare("SELECT hq_group AS g FROM malls WHERE id = ?").get(mallId) as { g: number | null } | undefined)?.g ?? null;

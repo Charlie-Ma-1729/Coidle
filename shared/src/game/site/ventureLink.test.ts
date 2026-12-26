@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STATIONS } from "./stations";
+import { BASE_STATIONS as STATIONS } from "./stations";
 import { stationCapacity } from "./site";
 import { hotelNearMult, siteVentureMult, tenderLocalBonus } from "./ventureLink";
 
