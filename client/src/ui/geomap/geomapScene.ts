@@ -814,10 +814,15 @@ export class GeoMapScene {
       if (pin.label) {
         const id = `pin:${pin.id}`;
         const ly = f.y + (r + 2) * cell + 8;
-        boxes.push({ id, x: f.x, y: ly, w: pin.label.length * 11 + 10, h: pin.sub ? 26 : 15, priority: (pin.priority ?? 0) + (s ? 1000 : 0) + (h ? 500 : 0), force: s || h || !!pin.labelAlways });
+        const w = Math.max(pin.label.length * 12, (pin.sub?.length ?? 0) * 10) + 8;
+        const bh = pin.sub ? 27 : 15;
+        const off = (r + 2) * cell + 4;
+        // 下方放不下就改放上方、右側、左側
+        const box: LabelBox = { id, x: f.x, y: ly, w, h: bh, priority: (pin.priority ?? 0) + (s ? 1000 : 0) + (h ? 500 : 0), force: s || h || !!pin.labelAlways, alts: [{ x: f.x, y: f.y - off - (pin.sub ? 17 : 4) }, { x: f.x + off + w / 2, y: f.y - (pin.sub ? 6 : 0) }, { x: f.x - off - w / 2, y: f.y - (pin.sub ? 6 : 0) }] };
+        boxes.push(box);
         draws.push(() => {
-          this.label(id, pin.label!, 11.5, dim ? 0x8a95ad : 0xeaf1ff, f.x, ly, true);
-          if (pin.sub) this.label(`${id}:sub`, pin.sub, 10, dim ? 0x6e7a94 : lighten(col, 0.25), f.x, ly + 13, true);
+          this.label(id, pin.label!, 11.5, dim ? 0x8a95ad : 0xeaf1ff, box.x, box.y, true);
+          if (pin.sub) this.label(`${id}:sub`, pin.sub, 10, dim ? 0x6e7a94 : lighten(col, 0.25), box.x, box.y + 13, true);
         });
       }
     }

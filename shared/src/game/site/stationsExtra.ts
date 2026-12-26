@@ -57,8 +57,6 @@ haiduan|海端|taiwan|res|xs|ts|23.103|121.177|0|
 puli|埔里|taiwan|tour|s|tn|23.966|120.969|0|rail
 hengchun|恆春|taiwan|tour|s|ts|22.004|120.744|1|rail
 nantou|南投|taiwan|res|s|tn|23.916|120.685|0|rail
-magong|馬公|taiwan|tour|xs|ts|23.566|119.579|1|lrt
-kinmen|金城|taiwan|tour|xs|tn|24.434|118.317|1|lrt
 garapan|彩帆|nanyo|tour|s|ny|15.207|145.720|1|lrt
 tinian|天仁央|nanyo|tour|xs|ny|14.968|145.622|1|lrt
 rota|ロタ|nanyo|res|xs|ny|14.140|145.146|1|lrt
@@ -72,6 +70,12 @@ nishinoomote|西之表|kagoshima|res|xs|ky|30.732|130.997|1|lrt
 saigo|西郷|shimane|res|xs|cs|36.203|133.335|1|lrt
 sumoto|洲本|hyogo|tour|xs|ks|34.343|134.895|1|lrt
 hachijo|八丈島|tokyo|tour|xs|kt|33.113|139.790|1|lrt
+oshima|伊豆大島|tokyo|tour|xs|kt|34.750|139.357|1|lrt
+yakushima|屋久島|kagoshima|tour|xs|ky|30.427|130.573|1|lrt
+tokunoshima|徳之島|kagoshima|res|xs|ok|27.728|128.998|1|lrt
+kumejima|久米島|okinawa|tour|xs|ok|26.340|126.805|1|lrt
+yonaguni|与那国|okinawa|tour|xs|ok|24.468|122.999|1|lrt
+rishiri|利尻|hokkaido|tour|xs|hk|45.244|141.230|1|lrt
 chichijima|父島|tokyo|tour|xs|ny|27.094|142.192|1|lrt
 hahajima|母島|tokyo|res|xs|ny|26.640|142.160|1|lrt
 iwoto|硫黄島|tokyo|res|xs|ny|24.784|141.323|1|lrt

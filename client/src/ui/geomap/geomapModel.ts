@@ -213,6 +213,8 @@ export interface LabelBox {
   h: number;
   priority: number;
   force?: boolean;
+  /** 原位置被佔時依序改試的位置；選中的會寫回 x、y */
+  alts?: { x: number; y: number }[];
 }
 
 /** 貪婪避讓：優先序高的先放；強制顯示的一定留；互相重疊的後者隱藏。回傳要顯示的 id */
@@ -222,8 +224,13 @@ export function layoutLabels(items: LabelBox[], maxCount: number = GEOMAP_CAPS.l
   const shown = new Set<string>();
   for (const it of sorted) {
     if (shown.size >= maxCount && !it.force) break;
-    const hit = placed.some((p) => Math.abs(p.x - it.x) * 2 < p.w + it.w && Math.abs(p.y - it.y) * 2 < p.h + it.h);
-    if (hit && !it.force) continue;
+    const free = (x: number, y: number) => !placed.some((p) => Math.abs(p.x - x) * 2 < p.w + it.w && Math.abs(p.y - y) * 2 < p.h + it.h);
+    const at = [{ x: it.x, y: it.y }, ...(it.alts ?? [])].find((q) => free(q.x, q.y));
+    if (!at && !it.force) continue;
+    if (at) {
+      it.x = at.x;
+      it.y = at.y;
+    }
     placed.push(it);
     shown.add(it.id);
   }

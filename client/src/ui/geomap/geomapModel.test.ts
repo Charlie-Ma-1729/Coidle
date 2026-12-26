@@ -118,3 +118,22 @@ describe("投影輔助、標籤、日夜", () => {
     expect(weatherCount("rain", 8000, 6000, 1)).toBeLessThanOrEqual(320);
   });
 });
+
+describe("站名看得清楚", () => {
+  it("放到最大時，任兩站至少相距 30px", () => {
+    const scale = fitScale(japanBounds(), 630, 400, 0.04) * MAX_ZOOM;
+    const pts = STATIONS.flatMap((s) => {
+      const at = stationLonLat(s.id);
+      return at ? [{ name: s.name, x: at.lon * scale, y: mercY(at.lat) * scale }] : [];
+    });
+    const near: string[] = [];
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) if (Math.hypot(pts[i]!.x - pts[j]!.x, pts[i]!.y - pts[j]!.y) < 30) near.push(`${pts[i]!.name}/${pts[j]!.name}`);
+    expect(near).toEqual([]);
+  });
+  it("原位置被佔就改放別處", () => {
+    const boxes = [{ id: "a", x: 0, y: 0, w: 40, h: 15, priority: 1 }, { id: "b", x: 0, y: 0, w: 40, h: 15, priority: 0, alts: [{ x: 0, y: -20 }] }];
+    expect(layoutLabels(boxes).has("b")).toBe(true);
+    expect(boxes[1]!.y).toBe(-20);
+  });
+});
+import { MAX_ZOOM, STATIONS, fitScale, japanBounds, mercY, stationLonLat } from "@coidle/shared";

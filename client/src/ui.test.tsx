@@ -175,7 +175,15 @@ describe("screens render with real simulated state", () => {
     const { Reports } = await import("./screens/Reports");
     await mount(<Reports />);
     expect(container.textContent).toContain("每日利潤");
+    const tab = async (label: string) => {
+      const { act } = await import("preact/test-utils");
+      await act(async () => void [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(label))!.click());
+    };
+    await tab("客人");
     expect(container.textContent).toContain("各類客人滿意度");
+    await tab("排行");
+    expect(container.textContent).toContain("店鋪");
+    await tab("今日");
     expect(container.querySelectorAll(".bars .bar").length).toBeGreaterThanOrEqual(3);
   });
 

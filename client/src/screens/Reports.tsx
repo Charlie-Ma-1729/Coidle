@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import { CATEGORY_BY_ID, FACILITY_BY_KIND, PERSONAS, WEEKDAY_NAMES, dayLedger, dayOfTick, timeInfo, type DailyReport, type ReportLine } from "@coidle/shared";
 import { AvgNetTable, type AvgRow } from "../components/AvgNetTable";
 import { Card, Chip, Empty, Meter } from "../components/ui";
+import { VTab, VTabs } from "../components/VTabs";
 import { money, moneyShort, num, signed } from "../format";
 import { categoryIcon, PERSONA_ICONS } from "../icons";
 import { state } from "../store";
@@ -99,6 +100,8 @@ function PlCard({ r }: { r: DailyReport }) {
   );
 }
 
+const REPORT_TABS: [string, string][] = [["day", "📰 今日"], ["pl", "💴 損益"], ["guests", "👥 客人"], ["rank", "🏆 排行"]];
+
 export function Reports() {
   const s = state.value;
   const [sel, setSel] = useState<number | null>(null);
@@ -155,7 +158,6 @@ export function Reports() {
 
   return (
     <>
-      <AvgNetTable title="日均淨利排行" rows={[...byId.values()]} note="店鋪淨利＝營收扣賣出成本與薪資（招商店是租金＋抽成）；設施＝收入扣成本。不含整座商場的固定開銷。" />
       <Card title="每日利潤" right={<span class="small dim">近 {list.length} 天・點選查看</span>}>
         <div class="bars">
           {list.map((x, i) => (
@@ -170,6 +172,8 @@ export function Reports() {
         </div>
       </Card>
 
+      <VTabs vkey="mallReport" tabs={REPORT_TABS}>
+      <VTab id="day">
       <Card
         title={`${r.date}（${WEEKDAY_NAMES[dow] ?? weekday}）`}
         right={
@@ -241,8 +245,11 @@ export function Reports() {
         </Card>
       )}
 
-      <PlCard r={r} />
-
+      </VTab>
+      <VTab id="pl">
+        <PlCard r={r} />
+      </VTab>
+      <VTab id="guests">
       {r.groupsByPersona && allGroups > 0 && (
         <Card title="當日客群比例" right={<span class="small dim">{r.facilities?.length ? "依接待組數・含設施" : "依接待組數"}</span>}>
           <div class="stack">
@@ -255,7 +262,6 @@ export function Reports() {
         </Card>
       )}
 
-      <div class="grid two">
         <Card title="各類客人滿意度">
           <div class="stack">
             {PERSONAS.map((p) => {
@@ -270,7 +276,8 @@ export function Reports() {
             })}
           </div>
         </Card>
-
+      </VTab>
+      <VTab id="rank">
         <Card title={r.facilities?.length ? "店鋪與設施排行" : "店鋪排行"} right={shops.some((x) => x.leaseIncome !== undefined) ? <span class="small dim">出租店依你的收入</span> : undefined}>
           <div class="stack">
             {ranking.map((x) => (
@@ -289,8 +296,9 @@ export function Reports() {
             ))}
           </div>
         </Card>
-      </div>
-
+        <AvgNetTable title="日均淨利排行" rows={[...byId.values()]} note="店鋪淨利＝營收扣賣出成本與薪資（招商店是租金＋抽成）；設施＝收入扣成本。不含整座商場的固定開銷。" />
+      </VTab>
+      <VTab id="day">
       {r.events.length > 0 && (
         <Card title="當日事件">
           <div class="row">
@@ -302,6 +310,8 @@ export function Reports() {
           </div>
         </Card>
       )}
+      </VTab>
+      </VTabs>
       <p class="small dim" style={{ textAlign: "center" }}>
         資金目前 {money(s.funds)}
       </p>

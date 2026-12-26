@@ -11,8 +11,8 @@ export type AreaKey = "okinawa" | "karafuto" | "taiwan" | "nanyo";
 /** 顯示範圍：西、南、東、北 */
 const BOX: Record<AreaKey, [number, number, number, number]> = {
   karafuto: [141.2, 45.6, 145.2, 54.6],
-  taiwan: [117.8, 21.6, 122.6, 25.6],
-  okinawa: [123.6, 23.9, 129.0, 27.2],
+  taiwan: [119.6, 21.6, 122.4, 25.5],
+  okinawa: [122.7, 23.9, 129.0, 27.2],
   nanyo: [139, 11.6, 148, 28],
 };
 
