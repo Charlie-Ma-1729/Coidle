@@ -22,8 +22,8 @@ export interface SceneInput {
   race?: { frame: () => LiveFrame | null; workout: boolean };
 }
 
-const WALL: Record<Theme, number> = { kitchen: 0x6a6f7a, lab: 0x2f4a5a, shelf: 0x54604a, diner: 0x6a4436, office: 0x3f4466, boss: 0x3d3a46, drugstore: 0x4a6a5a, clinic: 0x7a8a9a, depot: 0x55504a, market: 0x26304f, fulfil: 0x4a4f62, locker: 0x445066, pay: 0x5a4a62, server: 0x1f2a40, track: 0x6f93c8, stand: 0x3a4266, stable: 0x6a4a34, pasture: 0x7fb0d8, foodcourt: 0x6a3a30, tickets: 0x2f4a44 };
-const FLOOR: Record<Theme, number> = { kitchen: 0x9aa0aa, lab: 0x8a96a0, shelf: 0xb09a6a, diner: 0x8a5a38, office: 0x5a5a72, boss: 0x5b4636, drugstore: 0xc0c4b8, clinic: 0xbcc4cc, depot: 0x6a6258, market: 0x3a4054, fulfil: 0x6a6a70, locker: 0x70747e, pay: 0x8a7a6a, server: 0x2a3248, track: 0xa97c50, stand: 0x8a8f9e, stable: 0xc9a86a, pasture: 0x5f9a48, foodcourt: 0x8a8f9e, tickets: 0x6a6f7a };
+const WALL: Record<Theme, number> = { kitchen: 0x6a6f7a, lab: 0x2f4a5a, shelf: 0x54604a, diner: 0x6a4436, office: 0x3f4466, boss: 0x3d3a46, drugstore: 0x4a6a5a, clinic: 0x7a8a9a, depot: 0x55504a, market: 0x26304f, fulfil: 0x4a4f62, locker: 0x445066, pay: 0x5a4a62, server: 0x1f2a40, track: 0x6f93c8, stand: 0x3a4266, stable: 0x6a4a34, pasture: 0x7fb0d8, foodcourt: 0x6a3a30, parking: 0x2f4a5a };
+const FLOOR: Record<Theme, number> = { kitchen: 0x9aa0aa, lab: 0x8a96a0, shelf: 0xb09a6a, diner: 0x8a5a38, office: 0x5a5a72, boss: 0x5b4636, drugstore: 0xc0c4b8, clinic: 0xbcc4cc, depot: 0x6a6258, market: 0x3a4054, fulfil: 0x6a6a70, locker: 0x70747e, pay: 0x8a7a6a, server: 0x2a3248, track: 0xa97c50, stand: 0x8a8f9e, stable: 0xc9a86a, pasture: 0x5f9a48, foodcourt: 0x8a8f9e, parking: 0x4a4f5a };
 const GOODS = [0xd9534f, 0x4f8fe3, 0x52b788, 0xf0c040, 0xe05fa2, 0x8a5ff0];
 
 const box = (x: Ctx, px: number, py: number, w: number, h: number, col: number) => {
@@ -193,14 +193,16 @@ const PROPS: Record<Theme, (x: Ctx, rx: number, fy: number, n: number) => void> 
       box(x, px, fy - 17, 36, 13, 0x9a5a34);
     }
   },
-  tickets: (x, rx, fy, n) => {
-    box(x, rx + 8, fy - 66, 74, 22, 0x0e1428);
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 8; j++) r(x, j % 3 ? 0x6fdc8c : 0xf0c040, rx + 13 + j * 8, fy - 62 + i * 6, 5, 2);
-    for (let k = 0; k < Math.max(2, Math.min(4, n)); k++) {
-      box(x, rx + 8 + k * 24, fy - 34, 20, 34, 0x2fa36b);
-      r(x, 0xbfe6f2, rx + 12 + k * 24, fy - 30, 12, 10);
-      r(x, 0x20202c, rx + 14 + k * 24, fy - 16, 8, 3);
+  parking: (x, rx, fy, n) => {
+    for (let i = 0; i < 6; i++) r(x, 0xf2efe6, rx + 6 + i * 20, fy - 26, 1, 24);
+    for (let k = 0; k < Math.max(1, Math.min(5, n)); k++) {
+      const px = rx + 9 + k * 20;
+      box(x, px, fy - 16, 15, 9, [0xd9534f, 0x4f8fe3, 0xf0c040, 0x2fa36b, 0xf2efe6][k]!);
+      box(x, px + 3, fy - 21, 9, 5, 0xbfe6f2);
     }
+    box(x, rx + 8, fy - 56, 48, 20, 0xf0a040);
+    for (let i = 0; i < 4; i++) r(x, 0xbfe6f2, rx + 13 + i * 11, fy - 52, 7, 7);
+    for (const wx of [15, 43]) r(x, 0x20202c, rx + wx, fy - 37, 6, 5);
   },
   market: (x, rx, fy) => {
     box(x, rx + 8, fy - 66, 110, 44, 0x0e1428);
@@ -360,7 +362,7 @@ export class CutawayScene {
           const sp = new Sprite();
           this.people.addChild(sp);
           // 店面類房間的第二個人起是客人
-          const shop = room.def.theme === "diner" || room.def.theme === "shelf" || room.def.theme === "drugstore" || room.def.theme === "pay" || room.def.theme === "locker" || room.def.theme === "stand" || room.def.theme === "foodcourt" || room.def.theme === "tickets";
+          const shop = room.def.theme === "diner" || room.def.theme === "shelf" || room.def.theme === "drugstore" || room.def.theme === "pay" || room.def.theme === "locker" || room.def.theme === "stand" || room.def.theme === "foodcourt";
           this.walkers.push({ sp, room, seed: ri * 31 + i * 17 + 3, staff: !shop || i === 0 });
         }
       });
@@ -441,8 +443,8 @@ export class CutawayScene {
         case "foodcourt":
           for (let k = 0; k < 3; k++) fx.rect(rx + 20 + k * 40 + Math.sin(t * 3 + k) * 2, fy - 20 - ((t * 7 + k * 5) % 12), 3, 3).fill({ color: 0xffffff, alpha: 0.45 });
           break;
-        case "tickets":
-          fx.rect(rx + 12 + ((t * 24) % 66), fy - 64, 2, 18).fill({ color: 0x4fe3ff, alpha: 0.6 });
+        case "parking":
+          fx.rect(rx + 62 + ((t * 18) % 52), fy - 48, 14, 8).fill(0x6fdc8c).rect(rx + 65 + ((t * 18) % 52), fy - 40, 3, 3).fill(0x20202c);
           break;
         case "kitchen":
           for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) {

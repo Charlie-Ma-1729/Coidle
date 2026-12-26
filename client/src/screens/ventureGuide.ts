@@ -35,7 +35,7 @@ export function stepsOf(kind: string, v: GState): Step[] {
         step("蓋基地台", "build", towersOf(v) > 0),
       ];
     case "keiba":
-      return [step("選定賽馬場用地", "map", !!keibaSiteOf(v)), step("蓋好跑道與場地", "sum", asset(v, "course") > 0), step("蓋第一區看台", "sum", asset(v, "stand") > 0), step("蓋廄舍收寄養馬", "sum", asset(v, "stable") > 0)];
+      return [step("選定賽馬場用地", "map", !!keibaSiteOf(v)), step("蓋好跑道與場地", "map", asset(v, "course") > 0), step("蓋第一區看台", "stand", asset(v, "stand") > 0), step("蓋廄舍收寄養馬", "stable", asset(v, "stable") > 0)];
     case "estate":
       return [step("在地圖上買第一塊地", "geo", lotsOf(v).length > 0)];
     case "rail":

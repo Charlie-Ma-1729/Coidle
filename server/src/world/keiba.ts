@@ -4,6 +4,7 @@ import {
   BET_LIMIT,
   BET_TYPES,
   CONFIRM_SECONDS,
+  type KeibaBirth,
   CUTOFF_SECONDS,
   GAME_UTC_OFFSET_HOURS,
   TICKS_PER_DAY,
@@ -79,6 +80,12 @@ export class KeibaService {
     if (this.host.now() < postMs) return null;
     const tl = timeline(list, race.distance, race.surface as RaceMeta["surface"], race.going, this.resultSeed(race.race_id));
     return this.host.now() < postMs + (tl.duration + CONFIRM_SECONDS) * 1000 ? null : tl;
+  }
+
+  /** 玩家牧場生的馬登記進名冊，之後和其他馬一樣編班出賽 */
+  addBred(births: KeibaBirth[]): void {
+    this.ready();
+    for (const b of births) this.horses.addBred(b.stallion, b.dam, b.quality, this.today());
   }
 
   /** 開始用名冊（補過去的比賽、編未來幾天的出馬表） */
@@ -225,7 +232,15 @@ export class KeibaService {
       replay,
       result,
       bets: this.betViews(this.repo.keibaBetsOfUser(userId, 200).filter((b) => b.race_id === raceId)),
+      sales: this.sales(raceId),
     };
+  }
+
+  private sales(raceId: string): RaceView["sales"] {
+    const by = new Map<BetType, number>();
+    for (const b of this.repo.keibaBetsOfRace(raceId)) by.set(b.type as BetType, (by.get(b.type as BetType) ?? 0) + b.stake);
+    const byType = [...by].map(([type, stake]) => ({ type, stake })).sort((a, b) => b.stake - a.stake);
+    return { total: byType.reduce((a, b) => a + b.stake, 0), byType };
   }
 
   quote(raceId: string, type: BetType, combos: number[][]): number[] {

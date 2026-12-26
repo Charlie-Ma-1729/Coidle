@@ -119,7 +119,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
           <p class="small dim">對商場的影響：{fx.length > 0 ? fx.join("、") : "目前沒有（還沒投資對應的資產）"}。</p>
         </div>
       </Card>
-      <Card title="調整規模">
+      {spec.kind !== "keiba" && <Card title="調整規模">
         <div class="stack">
           <div class="row">
             {spec.assets.map((a) => {
@@ -146,10 +146,10 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
             套用（淨 {money(cost - refund)}）
           </Btn>
         </div>
-      </Card>
+      </Card>}
       <Card title="報價與專攻">
         <div class="stack">
-          {spec.prices.length > 0 && (
+          {spec.prices.length > 0 && spec.kind !== "keiba" && (
             <div class="row">
               {spec.prices.map((p) => (
                 <Field key={p.id} label={p.label} hint={p.hint}>

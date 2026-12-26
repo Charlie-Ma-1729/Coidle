@@ -36,6 +36,8 @@ export interface RaceView {
   /** 確定之後才有 */
   result: { order: number[]; times: number[]; payouts: { type: BetType; combo: number[]; odds: number }[] } | null;
   bets: KeibaBetView[];
+  /** 本場全服銷售彙總（不含個別玩家） */
+  sales: { total: number; byType: { type: BetType; stake: number }[] };
 }
 
 /** 投注在發走前幾秒截止 */

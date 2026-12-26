@@ -54,7 +54,7 @@ export function VentureGame(props: { s: PublicMallState; spec: VentureSpec; v: G
         </div>
       </header>
 
-      <div class={`vg-body${["home", "map", "room", "geo"].includes(cur) ? " vg-scene" : ""}`} key={cur}>
+      <div class={`vg-body${["home", "map", "room", "geo"].includes(cur) && !(cur === "map" && spec.kind === "keiba") ? " vg-scene" : ""}`} key={cur}>
         {cur === "home" && <CutawayView s={s} kind={spec.kind} v={v} onOpen={(t) => setVTab(vkey, t)} />}
         <VTabs vkey={vkey} tabs={tabs} bar={false}>
           {props.children}

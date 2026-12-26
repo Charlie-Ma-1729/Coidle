@@ -673,3 +673,16 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .vg-scene div:has(> .gm-root), .vg-scene .en-gridmap { height: clamp(320px, calc(100dvh - 340px), 620px) !important; }
 .vg-body > .tg-stage { flex: 1 0 320px; }
 .kb-site label { display: grid; gap: 4px; font-size: 0.82rem; color: var(--dim); }
+
+/* 賽馬事業各頁 */
+.kv .kb-races small { display: block; }
+.kv-row { display: flex; align-items: center; gap: 8px; }
+.kv-row > div { flex: 1; min-width: 0; display: grid; }
+.kv-row .btn { min-width: 40px; }
+.kv-odds { display: flex; align-items: center; gap: 8px; }
+.kv-odds em { flex: 1; font-style: normal; }
+.kv-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+.kv-slots button { display: grid; padding: 4px 2px; border-radius: 8px; border: 1px solid var(--line, #2c3350); background: transparent; color: inherit; }
+.kv-slots button.on { border-color: var(--amber, #e0a526); }
+.kv-floor { width: 100%; aspect-ratio: 320 / 150; max-height: 340px; }
+.kv-floor canvas { display: block; }

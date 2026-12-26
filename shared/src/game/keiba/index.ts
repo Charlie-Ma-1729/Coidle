@@ -6,3 +6,4 @@ export * from "./view";
 export * from "./win5";
 export * from "./venue";
 export { KEIBA_SPEC, keibaSiteOf } from "../deep/keibaSpec";
+export * from "../deep/keibaRules";

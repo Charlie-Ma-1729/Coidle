@@ -1,7 +1,7 @@
 // 房間剖面主畫面的純邏輯（食品、藥妝、科技、賽馬）：有哪些房間、點了去哪一頁、各有幾座。不碰 Pixi／DOM。
 import { clinicsOf, depotsOf, fcOf, hubsOf, labsOf, lockersOf, outletsOf, plantsOf, shelvesOf, storesOf, towersOf, type GState } from "@coidle/shared";
 
-export type Theme = "kitchen" | "lab" | "shelf" | "diner" | "office" | "boss" | "drugstore" | "clinic" | "depot" | "market" | "fulfil" | "locker" | "pay" | "server" | "track" | "stand" | "stable" | "pasture" | "foodcourt" | "tickets";
+export type Theme = "kitchen" | "lab" | "shelf" | "diner" | "office" | "boss" | "drugstore" | "clinic" | "depot" | "market" | "fulfil" | "locker" | "pay" | "server" | "track" | "stand" | "stable" | "pasture" | "foodcourt" | "parking";
 
 export interface RoomDef {
   theme: Theme;
@@ -20,12 +20,12 @@ export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
   keiba: {
     sign: 0xe0b84a,
     rooms: [
-      { theme: "track", name: "跑道與場地", tab: "sum", count: owned("course") },
-      { theme: "stand", name: "看台", tab: "sum", count: owned("stand") },
-      { theme: "stable", name: "廄舍", tab: "sum", count: owned("stable") },
-      { theme: "pasture", name: "繁殖牧場", tab: "sum", count: owned("farm") },
-      { theme: "foodcourt", name: "餐飲停車", tab: "sum", count: owned("food") },
-      { theme: "tickets", name: "場外發售所", tab: "sum", count: owned("offtrack") },
+      { theme: "track", name: "跑道（進場內）", tab: "map", count: owned("course") },
+      { theme: "stand", name: "看台", tab: "stand", count: owned("stand") },
+      { theme: "stable", name: "廄舍", tab: "stable", count: owned("stable") },
+      { theme: "pasture", name: "繁殖牧場", tab: "farm", count: owned("farm") },
+      { theme: "foodcourt", name: "美食層", tab: "food", count: (v) => deep<{ shops?: unknown[] }>(v, "keiba")?.shops?.length ?? 0 },
+      { theme: "parking", name: "停車接駁", tab: "park", count: (v) => (v.assets?.parking ?? 0) + (v.assets?.shuttle ?? 0) },
     ],
   },
   food: {

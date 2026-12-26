@@ -2,6 +2,7 @@
 import {
   JOCKEYS,
   MAX_AGE,
+  STALLIONS,
   REST_DAYS,
   eligible,
   horseName,
@@ -81,6 +82,15 @@ export class KeibaHorses {
       const place = (n: number) => past.filter((p) => p.finish === n).length;
       return { ...entry, form: past.slice(0, 3).map((p) => p.finish!), record: [past.length, place(1), place(2), place(3)], trainer: h.trainer, sire: h.sire, dam: h.dam, damsire: h.damsire };
     });
+  }
+
+  /** 自產馬：2 歲、未出走，父母照牧場的紀錄，能力＝出生時的素質 */
+  addBred(stallion: string, dam: string, quality: number, today: number): void {
+    const id = this.repo.keibaNextHorseId();
+    let name = horseName(id, 0);
+    for (let n = 1; this.repo.keibaHasName(name); n++) name = n < 40 ? horseName(id, n) : `${horseName(id, n % 40)}${n}`;
+    const horse = makeHorse(id, "local", yearOf(today), name, true);
+    this.repo.addKeibaHorse({ ...horse, sire: STALLIONS.find((s) => s.id === stallion)?.name ?? horse.sire, dam, ability: quality });
   }
 
   private draw(race: RaceMeta): void {

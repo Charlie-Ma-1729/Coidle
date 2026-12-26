@@ -1,50 +1,58 @@
-// 賽馬事業的畫面：選定用地；之後是賽馬場的像素場景，場內跑的是和轉播同一場比賽（看轉播、買馬票在「個人財務 → 賽馬」）。
+// 賽馬事業的分頁：場內（轉播）、看台、廄舍、牧場、美食層、停車接駁。「館內」剖面在 screens/cutaway。
 import { useEffect, useState } from "preact/hooks";
-import { PREFS, dayOfTick, dayWeather, isHostDay, keibaSiteOf, timeInfo } from "@coidle/shared";
-import { Card, Chip, Btn } from "../../components/ui";
+import { PREFS, keibaSiteOf } from "@coidle/shared";
+import { Card, Btn } from "../../components/ui";
 import { VTab } from "../../components/VTabs";
-import { KeibaStageView } from "./KeibaStageView";
 import { request } from "../../api";
 import { errMsg, run, toast } from "../../store";
-import { Chip as HorseChip } from "../keiba/Broadcast";
-import { useVenueRace, type VenueRace } from "../keiba/venueRace";
-import { PHASE_LABEL } from "../keiba/director";
+import { VenuePage } from "./keiba/VenuePage";
+import { FarmPage, FoodPage, ParkPage, StablePage, StandPage } from "./keiba/Rooms";
 import type { DeepSceneProps } from "./index";
 
 interface PrefUse {
   [pref: string]: { venues: number; cap: number; days: number; quota: number };
 }
 
-export function KeibaScene({ s, v, vkey }: DeepSceneProps) {
+export function KeibaScene(p: DeepSceneProps) {
+  const { s, v, vkey } = p;
   const site = keibaSiteOf(v);
-  const race = useVenueRace(site && (v.assets.course ?? 0) > 0 ? site.name : null);
   if (!site)
     return (
       <VTab id="map">
         <SiteForm vkey={vkey} />
       </VTab>
     );
-  const today = dayOfTick(s.tick);
-  const clock = timeInfo(s.tick);
-  const n = (id: string) => v.assets[id] ?? 0;
-  const raceDay = n("course") > 0 && isHostDay(site.days, today);
-  const m = v.last?.m ?? {};
+  const course = p.spec.assets.find((a) => a.id === "course")!;
   return (
     <>
       <VTab id="map">
-        <Card title={`🏇 ${site.name}`} right={<Chip tone={raceDay ? "green" : "dim"}>{raceDay ? "今日開賽" : "今日休賽"}</Chip>}>
-          <div class="stack">
-            <KeibaStageView
-              live={race.frame}
-              input={{ course: n("course"), stand: n("stand"), night: n("night"), food: n("food"), offtrack: n("offtrack"), stable: n("stable"), farm: n("farm"), raceDay, crowd: Math.round(m.crowd ?? 0), day: today, minute: clock.hour * 60 + clock.minute, weather: dayWeather(today).kind, event: !!v.event }}
-            />
-            <RaceLine race={race} />
-            <p class="small dim">
-              {site.pref}・全年開賽 {site.days} 天・{site.turn === "left" ? "左" : "右"}向跑道。
-              {n("course") === 0 ? "蓋好「跑道與場地」之後，主辦方才會排開賽。" : raceDay ? `昨天入場 ${Math.round(m.crowd ?? 0).toLocaleString()} 人・寄養 ${n("stable") * 10} 匹。` : `平日晨操；寄養 ${n("stable") * 10} 匹、場外發售 ${n("offtrack")} 處。`}
-            </p>
-          </div>
-        </Card>
+        {(v.assets.course ?? 0) > 0 ? (
+          <VenuePage name={site.name} />
+        ) : (
+          <Card title={`🏟️ ${site.name}`}>
+            <div class="stack">
+              <p class="small dim">蓋好跑道與場地之後，主辦方才會排開賽。</p>
+              <Btn kind="primary" disabled={(v.cash ?? s.funds) < course.cost} onClick={() => run({ type: "ventureOps", kind: vkey, assets: { course: 1 } }, "跑道蓋好了")}>
+                蓋跑道與場地
+              </Btn>
+            </div>
+          </Card>
+        )}
+      </VTab>
+      <VTab id="stand">
+        <StandPage {...p} />
+      </VTab>
+      <VTab id="stable">
+        <StablePage {...p} />
+      </VTab>
+      <VTab id="farm">
+        <FarmPage {...p} />
+      </VTab>
+      <VTab id="food">
+        <FoodPage {...p} />
+      </VTab>
+      <VTab id="park">
+        <ParkPage {...p} />
       </VTab>
     </>
   );
@@ -96,37 +104,5 @@ function SiteForm({ vkey }: { vkey: string }) {
       </Btn>
       </div>
     </Card>
-  );
-}
-
-/** 場景下方一行：現在是哪一場、到哪個階段、目前名次（和轉播的名次列同一個算法） */
-function RaceLine({ race }: { race: VenueRace }) {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => tick((n) => n + 1), 200);
-    return () => clearInterval(id);
-  }, []);
-  const f = race.frame();
-  if (!race.view || !f) return null;
-  const wait = f.t < 0 ? `・距起跑 ${Math.floor(-f.t / 60)}:${String(Math.floor(-f.t % 60)).padStart(2, "0")}` : "";
-  // 名次只在比賽中和確定後列出（和轉播一樣；重播、判定中不列）
-  const order = f.mode === "race" ? f.horses : f.label === PHASE_LABEL.official ? f.screen : null;
-  return (
-    <div class="row wrap">
-      <b>
-        {race.view.race.no}R {race.view.race.name}
-      </b>
-      <span class="small dim">
-        {f.label}
-        {wait}
-      </span>
-      {order && (
-        <span class="kb-order-line">
-          {order.map((h) => (
-            <HorseChip key={h.no} r={race.view!.runners[h.no - 1]!} small />
-          ))}
-        </span>
-      )}
-    </div>
   );
 }

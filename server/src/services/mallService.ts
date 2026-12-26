@@ -253,7 +253,7 @@ import { LendingService } from "../world/lending";
 import { drainRivalNotes } from "../sim/tender";
 import { GovService } from "../world/gov";
 import { KeibaService } from "../world/keiba";
-import { keibaSiteOf, serverRealMsAt, type Venue } from "@coidle/shared";
+import { keibaSiteOf, serverRealMsAt, type KeibaBirth, type Venue } from "@coidle/shared";
 import { govQuarterOf } from "@coidle/shared";
 import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
@@ -1048,6 +1048,17 @@ export class MallService {
   }
 
   /** 玩家的競馬場（已選用地、蓋好跑道；測試商場不算）。快取 5 秒，避免每次查賽程都讀全部商場 */
+  /** 賽馬事業牧場出的馬：取走清單、登記進全服名冊 */
+  private drainKeibaBirths(): void {
+    for (const id of this.repo.playerStateIds()) {
+      const s = this.sync(id);
+      const d = s.ventures?.keiba?.deep?.keiba as { outbox?: KeibaBirth[] } | undefined;
+      if (!d?.outbox?.length) continue;
+      this.keiba.addBred(d.outbox.splice(0));
+      this.persist(id, s);
+    }
+  }
+
   private keibaCache: { at: number; venues: Venue[] } | null = null;
   keibaVenues(): Venue[] {
     if (this.keibaCache && Math.abs(this.now() - this.keibaCache.at) < 5000) return this.keibaCache.venues;
@@ -4107,6 +4118,7 @@ export class MallService {
       this.community.tick();
       this.virtual.tick();
       this.gov.tick();
+      this.drainKeibaBirths();
       this.keiba.tick();
     } catch (e) {
       console.error("world tick failed", e);

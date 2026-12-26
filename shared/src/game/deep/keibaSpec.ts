@@ -1,39 +1,45 @@
 // 賽馬事業（通用事業框架的規格）。事業只經營設施、受託營運、生產育成與廄舍；不當馬主、不辦賽、不賣馬票。
-import { vScale } from "../economy";
-import { isHostDay, type KeibaSite } from "../keiba/venue";
-import type { GState, GDay, VentureSpec } from "../ventureKit";
+import type { KeibaSite } from "../keiba/venue";
+import type { VentureSpec } from "../ventureKit";
+import { keibaDay } from "./keibaRules";
 
 export const keibaSiteOf = (v: { deep?: Record<string, unknown> }): KeibaSite | undefined => (v.deep?.keiba as { site?: KeibaSite } | undefined)?.site;
 
-/** 只能蓋一套（上限會乘 VENTURE.capMult，先除回去） */
-const ONE = 1 / 3;
-// 開辦費與資產價格寫原始值，registerSpec 會放大；每日收支在 day 裡自己用 vScale
-const have = (v: GState, id: string): number => v.assets[id] ?? 0;
-const asset = (id: string, name: string, icon: string, unit: string, cost: number, max: number, hint: string) => ({ id, name, icon, unit, cost, refund: 0.3, max: () => max, hint });
-
-/** 開賽日多的府縣，每場分到的觀眾比較少：超過 78 日的部分遞減，免得全年額度高的府縣回收快太多 */
-const crowding = (days: number): number => Math.min(1, (78 / days) ** 0.75);
-
-const IDLE_COST = 0.4;
-const RACE_DAY_COST = 2.6;
+/** 上限會乘 VENTURE.capMult，先除回去：n＝實際最多幾個 */
+const upTo = (n: number) => n / 3;
+// 開辦費與資產價格寫原始值，registerSpec 會放大；每日收支在 keibaDay 裡自己用 vScale
+const asset = (id: string, name: string, icon: string, unit: string, cost: number, max: number, hint: string) => ({ id, name, icon, unit, cost, refund: 0.3, max: () => upTo(max), hint });
 
 export const KEIBA_SPEC: VentureSpec = {
   kind: "keiba",
   name: "賽馬事業",
   icon: "🏇",
-  blurb: "經營賽馬場設施、受託營運、生產育成與廄舍。主辦和馬票是政府的事。",
+  blurb: "經營看台、美食層、停車接駁、廄舍與繁殖牧場。主辦和馬票是政府的事。",
   cost: 1_500_000,
   minLevel: 6,
   assets: [
-    asset("course", "跑道與場地", "🏟️", "座", 2_500_000, ONE, "有跑道才能出租給主辦方開賽；要先選定用地"),
-    asset("stand", "看台與大螢幕", "🪑", "區", 600_000, 5, "開賽日的入場費與租金"),
-    asset("night", "夜間照明", "💡", "套", 500_000, ONE, "開賽日收入 +15%"),
-    asset("food", "場內餐飲與停車場", "🍱", "處", 250_000, 6, "開賽日的附帶收入"),
-    asset("offtrack", "場外發售所", "🎫", "處", 350_000, 8, "每天受託發售他場馬票的委託費"),
-    asset("stable", "廄舍", "🐴", "棟", 150_000, 12, "NPC 馬主寄養的預託費；馬多比賽熱鬧"),
-    asset("farm", "繁殖母馬", "🌾", "匹", 120_000, 20, "幼駒拍賣與育成費"),
+    asset("course", "跑道與場地", "🏟️", "座", 2_500_000, 1, "有跑道才能出租給主辦方開賽；要先選定用地"),
+    asset("stand", "一般看台", "🪑", "區", 600_000, 15, "開賽日的入場費與租金"),
+    asset("reserved", "指定席", "💺", "區", 900_000, 6, "票價較高、人數較少"),
+    asset("vip", "貴賓室", "🥂", "間", 1_600_000, 3, "單價最高"),
+    asset("screen", "大螢幕", "📺", "面", 500_000, 3, "每面入場 +4%"),
+    asset("ads", "廣告看板", "📣", "面", 60_000, 12, "開賽日的廣告收入"),
+    asset("night", "夜間照明", "💡", "套", 500_000, 1, "開賽日收入 +15%"),
+    asset("parking", "停車場", "🅿️", "區", 200_000, 12, "收停車費；不夠的話想來的人進不來"),
+    asset("shuttle", "接駁車", "🚌", "輛", 60_000, 15, "從車站接人；不收費"),
+    asset("stable", "廄舍", "🐴", "棟", 150_000, 36, "每棟最多寄養 10 匹"),
+    asset("hands", "廄務員", "🧑‍🌾", "名", 20_000, 30, "照顧得好，馬主比較願意寄養"),
+    asset("slope", "坡道訓練場", "⛰️", "座", 500_000, 1, "寄養意願與自產馬素質提高"),
+    asset("pool", "馬用泳池", "🏊", "座", 400_000, 1, "寄養意願與自產馬素質提高"),
+    asset("farm", "繁殖母馬", "🐎", "匹", 250_000, 12, "可配種生幼駒；平常替外面的馬主育成"),
   ],
-  prices: [{ id: "admission", label: "入場費與場地租金", hint: "調高收入變多，但超過 1.2 倍觀眾明顯減少" }],
+  prices: [
+    { id: "admission", label: "一般票價與場地租金", hint: "超過 1.2 倍觀眾明顯減少" },
+    { id: "reserved", label: "指定席票價", hint: "超過 1.2 倍觀眾明顯減少" },
+    { id: "vip", label: "貴賓室價格", hint: "超過 1.2 倍觀眾明顯減少" },
+    { id: "parking", label: "停車費", hint: "超過 1.2 倍停的人減少" },
+    { id: "boarding", label: "寄養預託費", hint: "超過 1.2 倍馬主轉到別家" },
+  ],
   lines: [
     { id: "facility", name: "賽馬場設施" },
     { id: "breeding", name: "生產育成與廄舍" },
@@ -59,21 +65,8 @@ export const KEIBA_SPEC: VentureSpec = {
       ],
     },
   ],
-  activeLines: (v) => [have(v, "course") + have(v, "offtrack") > 0 ? "facility" : "", have(v, "stable") + have(v, "farm") > 0 ? "breeding" : ""].filter(Boolean),
-  day: (v, c): GDay => {
-    const site = keibaSiteOf(v);
-    const host = !!site && have(v, "course") > 0 && isHostDay(site.days, c.day);
-    const price = Math.min(1.5, Math.max(0.7, v.prices.admission ?? 1));
-    const demand = price > 1.2 ? Math.max(0.3, 1 - (price - 1.2) * 3) : 1.1 - (price - 1) * 0.5;
-    const draw = (1 + Math.min(0.5, have(v, "stable") * 0.04)) * (have(v, "night") ? 1.15 : 1);
-    const raceDay = host ? (vScale(20_000) * have(v, "stand") + vScale(6_000) * have(v, "food") + vScale(180_000)) * draw * price * demand * crowding(site!.days) : 0;
-    const daily = vScale(3_500) * have(v, "offtrack") + vScale(1_600) * have(v, "stable") + vScale(1_200) * have(v, "farm");
-    // 場地相關：平常只付基本維護，開賽日另付人事、警備、清潔與電費；開賽日越多成本越高
-    const venue = vScale(2_500) * have(v, "course") + vScale(1_200) * have(v, "stand") + vScale(800) * have(v, "food") + vScale(500) * have(v, "night");
-    const cost = venue * (host ? IDLE_COST + RACE_DAY_COST : IDLE_COST) + vScale(800) * have(v, "stable") + vScale(700) * have(v, "offtrack") + vScale(500) * have(v, "farm");
-    const crowd = host ? Math.round((1500 + 2500 * have(v, "stand")) * draw * demand) : 0;
-    return { day: c.day, revenue: Math.round(raceDay + daily), cost: Math.round(cost), m: { raceDay: host ? 1 : 0, crowd, horses: have(v, "stable") * 10 } };
-  },
+  activeLines: (v) => [(v.assets.course ?? 0) > 0 ? "facility" : "", (v.assets.stable ?? 0) + (v.assets.farm ?? 0) > 0 ? "breeding" : ""].filter(Boolean),
+  day: (v, c) => keibaDay(v, c.day),
   season: (day) => ([4, 5, 10, 11].includes(new Date(day * 86_400_000).getUTCMonth() + 1) ? "大賽季節：觀眾熱度高" : "平常月份"),
-  tips: ["開賽日依府縣的全年額度排在平日；沒開賽的日子靠場外發售、廄舍與牧場。", "自己場地的比賽和轉播是同一場，事業主對賽果沒有任何影響力。"],
+  tips: ["開賽日依府縣的全年額度排在平日；沒開賽的日子靠廄舍、牧場與美食層。", "自己場地的比賽和轉播是同一場，事業主對賽果沒有任何影響力。"],
 };
