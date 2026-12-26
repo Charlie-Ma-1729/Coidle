@@ -245,6 +245,8 @@ import { InsuranceService } from "../world/insurance";
 import { LendingService } from "../world/lending";
 import { drainRivalNotes } from "../sim/tender";
 import { GovService } from "../world/gov";
+import { KeibaService } from "../world/keiba";
+import { serverRealMsAt } from "@coidle/shared";
 import { govQuarterOf } from "@coidle/shared";
 import { RailLineService } from "../world/railLines";
 import { MarketService } from "../world/market";
@@ -914,6 +916,7 @@ export class MallService {
       controllingGroup: (id) => this.holding.controllingGroupOfMall(id),
       mallIds: () => repo.allMalls().filter((m) => !m.sandbox).map((m) => m.id),
     });
+    this.keiba = new KeibaService(repo, { now: () => this.now(), serverTick: () => this.serverTick(), realMsAtTick: (tick) => serverRealMsAt(tick, repo.serverClock()) });
     this.book = new BookService(repo, now, {
       assertEquityMall: (id) => this.assertEquityMall(id),
       sellBanned: (id, uid) => this.tobSellBanned(id, uid),
@@ -1015,6 +1018,7 @@ export class MallService {
 
   /** 國家更新：特許競拍（docs/government-tenders.md） */
   readonly gov: GovService;
+  readonly keiba: KeibaService;
 
   /** 給玩家的狀態：附上「這一刻」的伺服器 tick，畫面才能算出商場與伺服器差多少（測試商場不受夾限，不附） */
   private pub(mallId: number, s: MallState): PublicMallState {
@@ -4033,6 +4037,7 @@ export class MallService {
       this.community.tick();
       this.virtual.tick();
       this.gov.tick();
+      this.keiba.tick();
     } catch (e) {
       console.error("world tick failed", e);
     }

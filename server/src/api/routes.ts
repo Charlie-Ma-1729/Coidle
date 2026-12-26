@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { GovError } from "../world/gov";
+import { KeibaError } from "../world/keiba";
 import type { FastifyInstance } from "fastify";
 import { npcIdFromNumeric, NPC_CONVERTED, NPC_STATION, SITE_FEATURE, SITE_ZONES, zoneOfSite, EVENTS, MARKET_DAILY_BUY_LIMIT, MARKET_HOLD_CAP, NPC_BY_ID, NPC_MALLS, RELATION_JV_MIN, ROLE_IDS, SHOCK_KINDS, SUPPLIER_BY_ID, isPaused, SUPPLY_FAMILIES, TICKS_PER_DAY, WEATHER_NAMES, groupScale, normalizeNotifyPrefs, publicKey, relationLabel, scaleRelation, shocksStartingOnDay, speedPreset, unsafeInput,type MeResponse, type RoleId, type ShockKind } from "@coidle/shared";
 import { covertLog } from "../world/covert";
@@ -443,6 +444,30 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const mallId = mallIdOf(req.params);
     const { user } = requireMember(req, mallId);
     return service.financeView(mallId, user.id);
+  });
+
+  // ── 競馬（個人錢包，和商場無關）
+  const keibaRun = <T>(fn: () => T): T => {
+    try {
+      return fn();
+    } catch (e) {
+      if (e instanceof KeibaError) throw new ServiceError(400, e.message);
+      throw e;
+    }
+  };
+  const raceId = (params: unknown) => str((params as { race: string }).race, "場次", 1, 40);
+  app.get("/api/keiba", async (req) => service.keiba.board(requireUser(req, repo, now()).id));
+  app.get("/api/keiba/race/:race", async (req) => keibaRun(() => service.keiba.view(requireUser(req, repo, now()).id, raceId(req.params))));
+  app.post("/api/keiba/race/:race/quote", async (req) => {
+    requireUser(req, repo, now());
+    const b = body(req);
+    return { odds: keibaRun(() => service.keiba.quote(raceId(req.params), b.type as never, b.combos as number[][])) };
+  });
+  app.post("/api/keiba/race/:race/bet", async (req) => {
+    const user = requireUser(req, repo, now());
+    const b = body(req);
+    keibaRun(() => service.keiba.bet(user.id, raceId(req.params), b.type as never, b.combos as number[][], Number(b.stake)));
+    return service.keiba.view(user.id, raceId(req.params));
   });
 
   // ── 特許競拍

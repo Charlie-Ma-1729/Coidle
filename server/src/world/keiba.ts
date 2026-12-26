@@ -1,0 +1,212 @@
+// 競馬的伺服器服務：賽程時間換算、出馬表、下注、締切後公開賽果種子、払戻。玩家錢包進出。
+import { createHash, randomBytes } from "node:crypto";
+import {
+  BET_LIMIT,
+  BET_TYPES,
+  CONFIRM_SECONDS,
+  CUTOFF_SECONDS,
+  GAME_UTC_OFFSET_HOURS,
+  TICKS_PER_DAY,
+  TICKS_PER_HOUR,
+  betKey,
+  comboProb,
+  dayOfTick,
+  isWinner,
+  oddsOf,
+  publicRunner,
+  raceById,
+  racesOn,
+  runners,
+  timeline,
+  winProbs,
+  type BetType,
+  type KeibaBetView,
+  type KeibaBoard,
+  type RaceMeta,
+  type RaceSummary,
+  type RaceView,
+  type RatedRunner,
+} from "@coidle/shared";
+import type { KeibaBetRow, Repo } from "../db/repo";
+
+export class KeibaError extends Error {}
+
+export interface KeibaHost {
+  now(): number;
+  /** 遊戲日 day 的 00:00 對應的伺服器真實時間 */
+  realMsAtTick(tick: number): number;
+  serverTick(): number;
+}
+
+/** 1 遊戲分鐘＝10 真實秒 */
+const MS_PER_GAME_MINUTE = (60_000 * 10) / 60;
+
+export class KeibaService {
+  constructor(
+    private readonly repo: Repo,
+    private readonly host: KeibaHost,
+  ) {}
+
+  private salt(): string {
+    let s = this.repo.getMeta("keiba_salt");
+    if (!s) this.repo.setMeta("keiba_salt", (s = randomBytes(24).toString("hex")));
+    return s;
+  }
+
+  /** 賽果種子：沒有伺服器的鹽就算不出來，締切前不會離開伺服器 */
+  private resultSeed(raceId: string): number {
+    return createHash("sha256").update(`${this.salt()}:${raceId}`).digest().readUInt32BE(0);
+  }
+
+  private summary(r: RaceMeta): RaceSummary {
+    const startTick = r.day * TICKS_PER_DAY - GAME_UTC_OFFSET_HOURS * TICKS_PER_HOUR;
+    return { ...r, postMs: Math.round(this.host.realMsAtTick(startTick) + r.minute * MS_PER_GAME_MINUTE) };
+  }
+
+  private race(id: string): RaceSummary {
+    const r = raceById(id);
+    const today = dayOfTick(this.host.serverTick());
+    if (!r || r.day < today - 3 || r.day > today + 7) throw new KeibaError("沒有這場比賽");
+    return this.summary(r);
+  }
+
+  private replayOf(race: RaceSummary): { rated: RatedRunner[]; seed: number } {
+    return { rated: runners(race.id, race.runners), seed: this.resultSeed(race.id) };
+  }
+
+  private result(race: RaceSummary) {
+    const { rated, seed } = this.replayOf(race);
+    return { rated, tl: timeline(rated, race.distance, race.surface, race.going, seed) };
+  }
+
+  private odds(race: RaceSummary, type: BetType, combo: number[], extra = 0): number {
+    const list = runners(race.id, race.runners);
+    const probs = winProbs(list);
+    const bets = this.repo.keibaBetsOfRace(race.id).filter((b) => b.type === type);
+    const key = betKey(type, combo);
+    const pool = bets.reduce((a, b) => a + b.stake, 0) + extra;
+    const on = bets.filter((b) => b.combo === key).reduce((a, b) => a + b.stake, 0) + extra;
+    return oddsOf(type, comboProb(type, combo, probs, (no) => list[no - 1]!.waku), pool, on, race.runners);
+  }
+
+  private betViews(rows: KeibaBetRow[]): KeibaBetView[] {
+    return rows.map((b) => {
+      const r = raceById(b.race_id);
+      return {
+        id: b.id,
+        raceId: b.race_id,
+        label: r ? `${r.venue.name} ${r.no}R ${r.name}` : b.race_id,
+        type: b.type as BetType,
+        combo: b.combo.split("-").map(Number),
+        stake: b.stake,
+        status: b.status as KeibaBetView["status"],
+        payout: b.payout,
+      };
+    });
+  }
+
+  board(userId: number): KeibaBoard {
+    this.tick();
+    const today = dayOfTick(this.host.serverTick());
+    const now = this.host.now();
+    const races = [today, today + 1, today + 2, today + 3, today + 4, today + 5, today + 6]
+      .flatMap((d) => racesOn(d))
+      .map((r) => this.summary(r))
+      .sort((a, b) => a.postMs - b.postMs);
+    return { nowMs: now, wallet: this.repo.walletOf(userId), races, bets: this.betViews(this.repo.keibaBetsOfUser(userId, 60)) };
+  }
+
+  view(userId: number, raceId: string): RaceView {
+    this.tick();
+    const race = this.race(raceId);
+    const list = runners(race.id, race.runners);
+    const now = this.host.now();
+    const closed = now >= race.postMs - CUTOFF_SECONDS * 1000;
+    let result: RaceView["result"] = null;
+    let replay: RaceView["replay"] = null;
+    if (closed) {
+      replay = this.replayOf(race);
+      const { rated, tl } = this.result(race);
+      if (now >= race.postMs + (tl.duration + CONFIRM_SECONDS) * 1000) {
+        const [a, b, c] = tl.order as [number, number, number];
+        const waku = (no: number) => rated[no - 1]!.waku;
+        const wins: [BetType, number[]][] = [
+          ["win", [a]], ["place", [a]], ["place", [b]], ["place", [c]], ["bracket", [waku(a), waku(b)]], ["quinella", [a, b]],
+          ["wide", [a, b]], ["wide", [a, c]], ["wide", [b, c]], ["exacta", [a, b]], ["trio", [a, b, c]], ["trifecta", [a, b, c]],
+        ];
+        result = { order: tl.order, times: tl.order.map((no) => tl.finish[no - 1]!), payouts: wins.map(([type, combo]) => ({ type, combo, odds: this.odds(race, type, combo) })) };
+      }
+    }
+    return {
+      nowMs: now,
+      wallet: this.repo.walletOf(userId),
+      race,
+      runners: list.map(publicRunner),
+      winOdds: list.map((r) => this.odds(race, "win", [r.no])),
+      placeOdds: list.map((r) => this.odds(race, "place", [r.no])),
+      replay,
+      result,
+      bets: this.betViews(this.repo.keibaBetsOfUser(userId, 200).filter((b) => b.race_id === raceId)),
+    };
+  }
+
+  quote(raceId: string, type: BetType, combos: number[][]): number[] {
+    const race = this.race(raceId);
+    this.check(race, type, combos);
+    return combos.map((c) => this.odds(race, type, c));
+  }
+
+  private check(race: RaceSummary, type: BetType, combos: number[][]): void {
+    const def = BET_TYPES[type];
+    if (!def) throw new KeibaError("沒有這種券");
+    if (!Array.isArray(combos) || combos.length === 0 || combos.length > BET_LIMIT.maxCombos) throw new KeibaError("組合數不正確");
+    const max = type === "bracket" ? 8 : race.runners;
+    const seen = new Set<string>();
+    for (const c of combos) {
+      if (!Array.isArray(c) || c.length !== def.picks || c.some((n) => !Number.isInteger(n) || n < 1 || n > max)) throw new KeibaError("號碼不正確");
+      if (type !== "bracket" && new Set(c).size !== c.length) throw new KeibaError("號碼重複");
+      const key = betKey(type, c);
+      if (seen.has(key)) throw new KeibaError("組合重複");
+      seen.add(key);
+    }
+  }
+
+  bet(userId: number, raceId: string, type: BetType, combos: number[][], stake: number): void {
+    const race = this.race(raceId);
+    this.check(race, type, combos);
+    const now = this.host.now();
+    if (now >= race.postMs - CUTOFF_SECONDS * 1000) throw new KeibaError("這場已經締切");
+    if (!Number.isInteger(stake) || stake < BET_LIMIT.unit || stake % BET_LIMIT.unit !== 0) throw new KeibaError(`每組以 ${BET_LIMIT.unit} 為單位`);
+    const total = stake * combos.length;
+    const mine = this.repo.keibaBetsOfUser(userId, 5000);
+    if (mine.filter((b) => b.race_id === raceId).reduce((a, b) => a + b.stake, 0) + total > BET_LIMIT.perRace) throw new KeibaError("超過單場投注上限");
+    if (mine.filter((b) => b.placed_at > now - 4 * 3_600_000).reduce((a, b) => a + b.stake, 0) + total > BET_LIMIT.perDay) throw new KeibaError("超過每日投注上限");
+    if (this.repo.walletOf(userId) < total) throw new KeibaError("錢包現金不足");
+    this.repo.addCash(userId, -total, { kind: "keiba_bet", note: `${race.venue.name} ${race.no}R ${BET_TYPES[type].label}`, at: now });
+    for (const c of combos) this.repo.addKeibaBet(userId, raceId, type, betKey(type, c), stake, now);
+  }
+
+  /** 確定的場次結算払戻（賠率用締切時的彩池） */
+  tick(): void {
+    const now = this.host.now();
+    for (const raceId of this.repo.keibaOpenRaces()) {
+      const meta = raceById(raceId);
+      if (!meta) continue;
+      const race = this.summary(meta);
+      if (now < race.postMs) continue;
+      const { rated, tl } = this.result(race);
+      if (now < race.postMs + (tl.duration + CONFIRM_SECONDS) * 1000) continue;
+      const bets = this.repo.keibaBetsOfRace(raceId).filter((b) => b.status === "open");
+      // 賠率要在改任何一張之前算好
+      const paid = bets.map((b) => {
+        const combo = b.combo.split("-").map(Number);
+        const won = isWinner(b.type as BetType, combo, tl.order, (no) => rated[no - 1]!.waku);
+        return { b, won, payout: won ? Math.floor(b.stake * this.odds(race, b.type as BetType, combo)) : 0 };
+      });
+      for (const { b, won, payout } of paid) {
+        this.repo.settleKeibaBet(b.id, won ? "won" : "lost", payout);
+        if (payout > 0) this.repo.addCash(b.user_id, payout, { kind: "keiba_payout", note: `${race.venue.name} ${race.no}R`, at: now });
+      }
+    }
+  }
+}

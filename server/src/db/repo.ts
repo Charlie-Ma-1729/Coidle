@@ -211,6 +211,18 @@ export interface BalanceRow {
   extra_json?: string;
 }
 
+export interface KeibaBetRow {
+  id: number;
+  user_id: number;
+  race_id: string;
+  type: string;
+  combo: string;
+  stake: number;
+  status: string;
+  payout: number;
+  placed_at: number;
+}
+
 export interface GovBidRow {
   quarter: number;
   good: string;
@@ -1122,6 +1134,23 @@ export class Repo {
   }
   bookFeesTotal(): number {
     return (this.db.prepare("SELECT COALESCE(SUM(fees), 0) AS n FROM book_trades").get() as { n: number }).n;
+  }
+
+  // ── 競馬
+  addKeibaBet(userId: number, raceId: string, type: string, combo: string, stake: number, at: number): void {
+    this.db.prepare("INSERT INTO keiba_bets (user_id, race_id, type, combo, stake, placed_at) VALUES (?, ?, ?, ?, ?, ?)").run(userId, raceId, type, combo, stake, at);
+  }
+  keibaBetsOfRace(raceId: string): KeibaBetRow[] {
+    return this.db.prepare("SELECT * FROM keiba_bets WHERE race_id = ?").all(raceId) as unknown as KeibaBetRow[];
+  }
+  keibaBetsOfUser(userId: number, limit: number): KeibaBetRow[] {
+    return this.db.prepare("SELECT * FROM keiba_bets WHERE user_id = ? ORDER BY id DESC LIMIT ?").all(userId, limit) as unknown as KeibaBetRow[];
+  }
+  keibaOpenRaces(): string[] {
+    return (this.db.prepare("SELECT DISTINCT race_id FROM keiba_bets WHERE status = 'open'").all() as { race_id: string }[]).map((r) => r.race_id);
+  }
+  settleKeibaBet(id: number, status: string, payout: number): void {
+    this.db.prepare("UPDATE keiba_bets SET status = ?, payout = ? WHERE id = ?").run(status, payout, id);
   }
 
   // ── 國庫與特許競拍

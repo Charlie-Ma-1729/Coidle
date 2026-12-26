@@ -1128,6 +1128,22 @@ export const MIGRATIONS: string[] = [
   CREATE TABLE gov_policies (quarter INTEGER PRIMARY KEY, band TEXT NOT NULL, ids TEXT NOT NULL);
   CREATE TABLE gov_bonds (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, quarter INTEGER NOT NULL, amount INTEGER NOT NULL, due_day INTEGER NOT NULL, paid INTEGER NOT NULL DEFAULT 0);
   `,
+  // 競馬：馬券
+  `
+  CREATE TABLE keiba_bets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    race_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    combo TEXT NOT NULL,
+    stake INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    payout INTEGER NOT NULL DEFAULT 0,
+    placed_at INTEGER NOT NULL
+  );
+  CREATE INDEX keiba_bets_race ON keiba_bets(race_id);
+  CREATE INDEX keiba_bets_user ON keiba_bets(user_id);
+  `,
 ];
 
 export function openDb(path: string): Db {
