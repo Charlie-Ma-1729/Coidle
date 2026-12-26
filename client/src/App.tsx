@@ -4,6 +4,7 @@ import { useEffect, useState } from "preact/hooks";
 import type { ComponentType } from "preact";
 import { ConfirmHost } from "./components/ConfirmHost";
 import { Toasts } from "./components/ui";
+import { GovButton } from "./screens/GovAuction";
 import { TestBar } from "./components/TestBar";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { Auth } from "./screens/Auth";
@@ -99,6 +100,7 @@ function MainApp() {
       <ConfirmHost />
       <UpdateBanner />
       <TestBar loggedIn={!!user.value} />
+      {user.value && <GovButton />}
     </>
   );
 }

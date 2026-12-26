@@ -475,3 +475,18 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .fg-pct { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fg-pct input { width: 6.5em; }
 .fg-pct small { flex-basis: 100%; }
+
+/* 特許大廳 */
+.gov-open { position: fixed; right: 8px; top: calc(50% + 120px); z-index: 40; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; font: inherit; font-size: 0.82rem; }
+body:has(.sheet-backdrop) .gov-open, body:has(.st-full) .gov-open { display: none; }
+.gov-page { position: fixed; inset: 0; z-index: 60; overflow: auto; padding: 14px; background: var(--bg); display: grid; gap: 14px; align-content: start; }
+.gov-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.gov-head h1 { margin: 0; font-size: 1.3rem; }
+.gov-head button { margin-left: auto; }
+.gov-page h2 { margin: 0 0 8px; font-size: 1rem; }
+.gov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.gov-card { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--line); border-top: 4px solid #b23a48; border-radius: 12px; background: var(--panel); }
+.gov-held { border-top-color: #e0a526; }
+.gov-bid { display: flex; flex-wrap: wrap; gap: 6px; }
+.gov-bid input { flex: 1; min-width: 120px; }
+.gov-note { font-size: 0.8rem; opacity: 0.75; }
