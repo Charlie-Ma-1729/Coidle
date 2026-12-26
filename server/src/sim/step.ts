@@ -63,12 +63,13 @@ import {
   type Shop,
   UPKEEP,
   upkeepCostPerDay,
-  upkeepTarget, hoursOn, hourShares, siteOf, AUCTION, govTraffic,
+  upkeepTarget, hoursOn, hourShares, siteOf, AUCTION, govTraffic, caseTraffic,
   LICENSE_EFFECT,
   activeLicenses,
   dayOfTick,
 } from "@coidle/shared";
 import { tickRowdy } from "./rowdy";
+import { govDaily } from "./gov";
 import { closeShop } from "@coidle/shared";
 import { nameDraw, shopNameScore, teamTrafficMult, TENANT_BOOST, tenantTrafficMult, logisticsCover, mallBookValue, parkingTrafficMult, shopDemand, slotSpan, spanBasket, spanDraw, healthSupplyMult, ventureFx, hqRent, foodSupplyMult, groupOfCategory, type FoodDeep } from "@coidle/shared";
 import { facilityDaily, runCinema, runParking, runVenues, stepFacilities } from "./facilities";
@@ -501,7 +502,7 @@ function runCustomers(s: MallState, time: TimeInfo, rng: Rng): number {
     const daily = p.dailyBase * (time.offDay ? p.weekendMult : 1);
     const lambda =
       TRAFFIC_COMPENSATION *
-      ((daily * share) / TICKS_PER_HOUR) * indexFactor(s, p) * divMult * trafficMult(s, p.id, s.tick) * personaNoise(s, p.id, s.tick) * promoTraffic(s, p.id) * govTraffic(s.govFx, dayOfTick(s.tick)) * coopMult(s) * teamTrafficMult(s) * techTrafficMult(s.tech.done, p.id) * parkingTrafficMult(s, p.id) * pull;
+      ((daily * share) / TICKS_PER_HOUR) * indexFactor(s, p) * divMult * trafficMult(s, p.id, s.tick) * personaNoise(s, p.id, s.tick) * promoTraffic(s, p.id) * govTraffic(s.govFx, dayOfTick(s.tick)) * caseTraffic(s.govCases, dayOfTick(s.tick)) * coopMult(s) * teamTrafficMult(s) * techTrafficMult(s.tech.done, p.id) * parkingTrafficMult(s, p.id) * pull;
     const n = rng.poisson(lambda);
     for (let i = 0; i < n; i++) {
       units += serveGroup(s, rng, p, open);
@@ -919,6 +920,7 @@ function rollover(s: MallState, time: TimeInfo): void {
   tracked(s, "REIT 租金", () => reitDaily(s)); // REIT：售後租回的租金（算進今天的日報）
   tracked(s, "金融（保費、還款、利息）", () => financeDaily(s)); // 金融：營業中斷險保費與理賠、貸款還款與逾期、重整（利息與理賠要算進今天的日報）
   tracked(s, "事業結算", () => venturesDaily(s, time)); // 事業：營收與成本進今天的日報（要在日報之前）
+  tracked(s, "政府案件", () => govDaily(s, time.day)); // 要在事業結算之後
   tracked(s, "熟客", () => regularsDaily(s)); // 熟客：久沒上門的漸漸疏遠、老主顧帶來口碑、意見與人生大事
   generateDailyReviews(s); // 今天客人的感受 → 幾則線上評價（先於日報，才算得進去）
   s.reports.push(buildReport(s));

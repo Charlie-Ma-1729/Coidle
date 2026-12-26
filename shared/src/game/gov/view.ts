@@ -12,6 +12,11 @@ export interface GovView {
   tierLabel: string;
   funds: number;
   goods: { id: string; name: string; basis: string; kind: LicenseKind; category: string; slots: number; reserve: number; estimate: number; bid: { amount: number; status: string; paid: number } | null }[];
+  /** 本季我這一組的案件（沒有需要的事業就不列） */
+  cases: { id: string; cat: string; name: string; note: string; reserve: number; estimate: number; bid: { amount: number; status: string; paid: number } | null }[];
+  /** 可以直接承接的政府委託 */
+  commissions: { id: string; name: string; note: string; taken: boolean }[];
+  myCases: { id: string; name: string; note: string; daysLeft: number; earned: number }[];
   /** 本季跟我有關的政策 */
   policies: { id: string; name: string; reason: string; mine: string; amount: number }[];
   /** 公債：本季有發行才能買 */

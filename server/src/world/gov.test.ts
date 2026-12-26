@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUCTION, LICENSE_BY_ID, activeLicenses, bidTiers, fiscalBand, fiscalIndex, govTraffic, openBids, quarterPolicies, tierSlots } from "@coidle/shared";
+import { AUCTION, CASE_BY_ID, COMMISSIONS, GOV_CASES, LICENSE_BY_ID, quarterCases, activeLicenses, bidTiers, fiscalBand, fiscalIndex, govTraffic, openBids, quarterPolicies, tierSlots } from "@coidle/shared";
 import { openDb } from "../db/db";
 import { Repo } from "../db/repo";
 import { MallService } from "../services/mallService";
@@ -68,4 +68,31 @@ describe("季政策", () => {
     const fx = [{ id: "handout" as const, from: 10, until: 39, traffic: 1.12 }];
     expect([govTraffic(fx, 9), govTraffic(fx, 10), govTraffic(fx, 40)]).toEqual([1, 1.12, 1]);
   });
+});
+
+describe("政府案件", () => {
+  it("案件代碼不重複；需要事業的案子沒人經營就不抽；活動只抽當季", () => {
+    expect(new Set([...GOV_CASES, ...COMMISSIONS].map((c) => c.id)).size).toBe(GOV_CASES.length + COMMISSIONS.length);
+    for (let q = 0; q < 12; q++) {
+      for (const id of quarterCases(q, 8, new Set())) {
+        expect(CASE_BY_ID[id]!.needs).toBeUndefined();
+        const months = CASE_BY_ID[id]!.months;
+        if (months) expect(months).toContain(8);
+      }
+    }
+  });
+  it("承接委託後按日入帳", () => {
+    let now = Date.UTC(2026, 11, 26);
+    const repo = new Repo(openDb(":memory:"));
+    const service = new MallService(repo, () => now);
+    const user = repo.createUser("u2", "u2", "x", now);
+    const { mallId } = service.adminCreateTestMall(user, "測試");
+    service.gov.take(mallId, "cm0");
+    expect(() => service.gov.take(mallId, "cm0")).toThrow();
+    for (let i = 0; i < 4; i++) {
+      now += 4 * 3_600_000;
+      service.tickAll();
+    }
+    expect(service.sync(mallId).govCases![0]!.earned).toBeGreaterThan(0);
+  }, 60_000);
 });

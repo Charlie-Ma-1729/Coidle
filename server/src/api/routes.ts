@@ -472,6 +472,12 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     govRun(() => service.gov.withdraw(mallId, str(body(req).good, "商品", 1, 40)));
     return service.gov.view(mallId, user.id);
   });
+  app.post("/api/malls/:id/gov/take", async (req) => {
+    const mallId = mallIdOf(req.params);
+    const { user } = requireOperator(req, mallId);
+    govRun(() => service.gov.take(mallId, str(body(req).id, "委託", 1, 20)));
+    return service.gov.view(mallId, user.id);
+  });
   app.post("/api/malls/:id/gov/bond", async (req) => {
     const mallId = mallIdOf(req.params);
     const { user } = requireMember(req, mallId);

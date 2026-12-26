@@ -7,7 +7,7 @@ import { money } from "../format";
 
 export function GovButton() {
   const [open, setOpen] = useState(false);
-  if (mallId.value === null || state.value?.hq) return null;
+  if (mallId.value === null) return null;
   return (
     <>
       <button type="button" class="gov-open" onClick={() => setOpen(true)}>
@@ -111,8 +111,62 @@ function GovAuction({ id, onClose }: { id: number; onClose: () => void }) {
             </section>
           )}
 
+          {view.myCases.length > 0 && (
+            <section>
+              <h2>我得標與承接的案件</h2>
+              <div class="gov-grid">
+                {view.myCases.map((c) => (
+                  <article class="gov-card gov-held" key={c.id}>
+                    <strong>{c.name}</strong>
+                    <span>{c.note}</span>
+                    <span>剩 {c.daysLeft} 天・累計淨收入 {money(c.earned)}</span>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section>
-            <h2>本季案件</h2>
+            <h2>本季公募與標案（{view.tierLabel}組）</h2>
+            {view.cases.length === 0 && <p class="empty">本季沒有你做得了的案件。</p>}
+            <div class="gov-grid">
+              {view.cases.map((c) => (
+                <article class="gov-card" key={c.id}>
+                  <strong>{c.name}</strong>
+                  <small>{c.cat}</small>
+                  <span>{c.note}</span>
+                  <span>底價 {money(c.reserve)}・預估多賺 {money(c.estimate)}</span>
+                  {c.bid && c.bid.status !== "open" ? (
+                    <b>{c.bid.status === "won" ? `已得標（${money(c.bid.paid)}）` : "未得標，已退款"}</b>
+                  ) : view.bidding ? (
+                    <div class="gov-bid">
+                      <input type="number" inputMode="numeric" min={c.reserve} value={amounts[c.id] ?? String(c.bid?.amount ?? c.reserve)} onInput={(ev) => setAmounts({ ...amounts, [c.id]: (ev.target as HTMLInputElement).value })} />
+                      <button type="button" disabled={busy} onClick={() => void act("bid", { good: c.id, amount: Math.round(Number(amounts[c.id] ?? c.bid?.amount ?? c.reserve)) })}>{c.bid ? "改價" : "出價"}</button>
+                      {c.bid && <button type="button" disabled={busy} onClick={() => void act("withdraw", { good: c.id })}>撤回</button>}
+                    </div>
+                  ) : (
+                    <span>{c.bid ? `已出價 ${money(c.bid.amount)}，等開標` : "本季出價期已結束"}</span>
+                  )}
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h2>政府委託與協定（直接承接，最多 4 項）</h2>
+            <div class="gov-grid">
+              {view.commissions.map((c) => (
+                <article class="gov-card gov-policy" key={c.id}>
+                  <strong>{c.name}</strong>
+                  <span>{c.note}</span>
+                  {c.taken ? <b>承接中</b> : <button type="button" disabled={busy} onClick={() => void act("take", { id: c.id })}>承接</button>}
+                </article>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h2>特許商品</h2>
             {view.goods.length === 0 && <p class="empty">這一季沒有你的自營店開得了的商品。</p>}
             <div class="gov-grid">
               {view.goods.map((g) => {

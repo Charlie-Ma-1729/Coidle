@@ -1118,6 +1118,8 @@ export interface Facility {
 export interface MallState {
   /** 持有的特許商品（docs/government-tenders.md） */
   licenses?: import("./gov/licenses").HeldLicense[];
+  /** 得標或承接的政府案件（docs/government-tenders.md） */
+  govCases?: import("./gov/cases").HeldCase[];
   /** 政府政策效果（docs/government.md） */
   govFx?: import("./gov/policy").GovFx[];
   /** 已經收過政策的季 */
