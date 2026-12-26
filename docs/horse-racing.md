@@ -178,3 +178,11 @@
 - [返還率（JRA-VAN）](https://jra-van.jp/fun/baken/index14)
 - [日本中央競馬会法第 27 條](https://hourei.net/law/329AC0000000205)：第 1 國庫納付 10%、第 2 為剩餘金二分之一（搜尋摘要）
 - [國庫納付（JRA）](https://www.jra.go.jp/company/social/treasury/index.html)：2025 年度第 1 約 3,518 億圓、第 2 約 321 億圓
+
+## 實作紀錄（2026-12-26，分支 `nation-and-racing`）
+
+**已做**：賽程、決定性賽事時間軸、八種馬券與 WIN5、電視轉播畫面（自動導播、多鏡位、追蹤、重看パドック）、大賽行事曆與提醒、競馬事業（府縣座數與年間賽日、命名、設施／廄舍／牧場、自家場地播同一場轉播）、開催日同府縣商場來客 +4%、中央競馬的國庫納付（銷售額一成）。
+
+**程式位置**：`shared/src/game/keiba/`、`shared/src/game/deep/keibaSpec.ts`、`server/src/world/keiba.ts`、`client/src/screens/keiba/`。
+
+**還沒做**：WIN5 累積獎金、國庫的剩餘金一半、地方收益進府縣財政、集團冠名與贊助、特許大廳裡的競馬案件（場指定管理、場外發售所、場內出店）。
