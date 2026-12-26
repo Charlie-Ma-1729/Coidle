@@ -1,11 +1,11 @@
-// 賽事提醒（存在這台裝置）：パドック開始前提醒一次。
+// 賽事提醒（存在這台裝置）：亮相圈開始前提醒一次。
 export interface Reminder {
   id: string;
   label: string;
   postMs: number;
 }
 const KEY = "keiba-reminders";
-/** 発走前幾秒提醒（剛好是パドック開始） */
+/** 起跑前幾秒提醒（剛好是亮相圈開始） */
 export const REMIND_SECONDS = 660;
 
 export function reminders(): Reminder[] {

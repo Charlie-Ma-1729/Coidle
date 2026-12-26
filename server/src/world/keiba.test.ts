@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { betKey, comboProb, dayOfTick, expand, isWinner, metersAt, racesOn, runners, standingsAt, timeline, winProbs } from "@coidle/shared";
+import { betKey, comboProb, dayOfTick, expand, isWinner, lanesAt, metersAt, racesOn, runners, standingsAt, timeline, winProbs } from "@coidle/shared";
 import { openDb } from "../db/db";
 import { Repo } from "../db/repo";
 import { MallService } from "../services/mallService";
 
-describe("賽事時間軸", () => {
+describe("賽事時間膽", () => {
   const list = runners("20000-tamano-1", 12);
   const tl = timeline(list, 1600, "turf", 0, 12345);
   it("同樣的輸入一定是同一場；衝線順序和位置一致", () => {
@@ -22,11 +22,11 @@ describe("賽事時間軸", () => {
       }
     }
   });
-  it("枠番不超過 8、馬名不重複", () => {
+  it("框號不超過 8、馬名不重複", () => {
     expect(Math.max(...list.map((r) => r.waku))).toBe(8);
     expect(new Set(list.map((r) => r.name)).size).toBe(12);
   });
-  it("券種機率加總合理；フォーメーション展開不重複", () => {
+  it("券種機率加總合理；陣式展開不重複", () => {
     const p = winProbs(list);
     const waku = (no: number) => list[no - 1]!.waku;
     expect(expand("quinella", [[1], [2, 3]]).length).toBe(2);
@@ -43,8 +43,8 @@ describe("賽事時間軸", () => {
   });
 });
 
-describe("下注與払戻", () => {
-  it("締切前拿不到賽果；全部買單勝一定有一張中", () => {
+describe("下注與派彩", () => {
+  it("截止前拿不到賽果；全部買單勝一定有一張中", () => {
     let now = Date.UTC(2026, 11, 26);
     const repo = new Repo(openDb(":memory:"));
     const service = new MallService(repo, () => now);
@@ -95,5 +95,20 @@ describe("馬匹名冊", () => {
     const after = service.keiba.horse(id);
     expect(after.runs.length).toBe(before + 1);
     expect(after.runs[0]!.raceId).toBe(race.id);
+  });
+});
+
+describe("畫面上的馬不重疊", () => {
+  it("起跑一段之後，前後貼近的兩匹橫向一定分開", () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const list = runners(`30000-tamano-${seed}`, 12);
+      const tl = timeline(list, 1600, "turf", 0, seed);
+      for (let t = 6; t < tl.duration; t += 1) {
+        const lanes = lanesAt(tl, t);
+        for (let a = 0; a < 12; a++)
+          for (let b = a + 1; b < 12; b++)
+            if (Math.abs(metersAt(tl, a + 1, t) - metersAt(tl, b + 1, t)) < 2.8) expect(Math.abs(lanes[a]! - lanes[b]!)).toBeGreaterThanOrEqual(0.94);
+      }
+    }
   });
 });

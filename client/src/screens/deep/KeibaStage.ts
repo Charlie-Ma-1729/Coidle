@@ -1,4 +1,4 @@
-// 競馬事業的動態場景（Pixi，像素風）：看台與人群、大螢幕、跑道上的馬、廄舍、牧場、攤位、場外發售所、停車場、夜間照明。
+// 賽馬事業的動態場景（Pixi，像素風）：看台與人群、大螢幕、跑道上的馬、廄舍、牧場、攤位、場外發售所、停車場、夜間照明。
 // 沿用其他事業場景的做法（整數倍放大、ResizeObserver、lifeBegin/lifeEnd/retireApp）。
 import "pixi.js/unsafe-eval";
 import { Application, Container, Graphics } from "pixi.js";
@@ -372,7 +372,7 @@ export class KeibaStage {
       g.rect(x + 3, 138, 14, 7).fill(night ? 0xffe39a : 0x5a6a88);
       g.rect(x + 6, 146, 8, 6).fill(tone(0x6b4a2b));
     }
-    // 停車場：有餐飲或看台就有車，開催日停滿
+    // 停車場：有餐飲或看台就有車，開賽日停滿
     const cars = l.stalls + l.stands === 0 ? 0 : inp.raceDay ? 9 : 2;
     for (let i = 0; i < cars; i++) {
       const x = 8 + i * 24;

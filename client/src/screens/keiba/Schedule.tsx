@@ -1,4 +1,4 @@
-// 行事曆（七天的開催與大賽）與賽程（某一天某個場的每一場）。
+// 行事曆（七天的開賽與大賽）與賽程（某一天某個場的每一場）。
 import { useState } from "preact/hooks";
 import type { KeibaBoard, RaceSummary } from "@coidle/shared";
 import { toggleReminder, type Reminder } from "./reminders";
@@ -15,7 +15,7 @@ export function Calendar({ board, now, selected, marked, onMark, onOpen }: { boa
         return (
           <section key={day}>
             <h3>{gameDate(day)}</h3>
-            <p class="gov-note">{venues.map((v) => `${v.name}（${v.kind === "central" ? "中央" : "地方"}${v.night ? "・ナイター" : ""}）`).join("・")}</p>
+            <p class="gov-note">{venues.map((v) => `${v.name}（${v.kind === "central" ? "中央" : "地方"}${v.night ? "・夜間" : ""}）`).join("・")}</p>
             {races.filter(isStakes).map((r) => {
               const on = marked.some((x) => x.id === r.id);
               return (
@@ -30,7 +30,7 @@ export function Calendar({ board, now, selected, marked, onMark, onOpen }: { boa
                     </span>
                   </button>
                   {r.postMs > now && (
-                    <button type="button" class="kb-row" aria-pressed={on} title="パドック開始時提醒" onClick={() => onMark(toggleReminder({ id: r.id, label: `${r.venue.name} ${r.name}`, postMs: r.postMs }))}>
+                    <button type="button" class="kb-row" aria-pressed={on} title="亮相圈開始時提醒" onClick={() => onMark(toggleReminder({ id: r.id, label: `${r.venue.name} ${r.name}`, postMs: r.postMs }))}>
                       {on ? "🔔" : "🔕"}
                     </button>
                   )}
@@ -76,7 +76,7 @@ export function RaceList({ board, now, race, onOpen }: { board: KeibaBoard; now:
               <span>
                 {isStakes(r) && <i class="kb-grade">{r.grade}</i>} {r.name}
                 <small>
-                  {gameTime(r)} 発走・{r.surface === "turf" ? "芝" : "ダート"}
+                  {gameTime(r)} 起跑・{r.surface === "turf" ? "草地" : "泥地"}
                   {r.distance}m・{r.runners}頭
                 </small>
               </span>

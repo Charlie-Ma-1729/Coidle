@@ -1,4 +1,4 @@
-// 出馬表：每匹馬一列，點開看那匹馬的資料；確定後附著順與払戻。
+// 出馬表：每匹馬一列，點開看那匹馬的資料；確定後附著順與派彩。
 import { useState } from "preact/hooks";
 import { BET_TYPES, GOING_LABEL, STYLE_LABEL, type RaceView, type Runner } from "@coidle/shared";
 import { money } from "../../format";
@@ -29,7 +29,7 @@ export function RaceCard({ view, onHorse }: { view: RaceView; onHorse: (id: numb
               </span>
               <em>
                 {view.winOdds[i]!.toFixed(1)}
-                <small>{popular.indexOf(view.winOdds[i]!) + 1}番人気</small>
+                <small>{popular.indexOf(view.winOdds[i]!) + 1}熱門</small>
               </em>
             </button>
             {horse && open === r.no && <HorseDetail r={horse} win={view.winOdds[i]!} place={view.placeOdds[i]!} onHorse={onHorse} />}
@@ -42,17 +42,17 @@ export function RaceCard({ view, onHorse }: { view: RaceView; onHorse: (id: numb
 
 function HorseDetail({ r, win, place, onHorse }: { r: Runner; win: number; place: number; onHorse: (id: number) => void }) {
   const rows: [string, string][] = [
-    ["枠番・馬番", `${r.waku}枠 ${r.no}番`],
-    ["性齢・毛色", `${r.sexAge}・${COAT_NAMES[r.coat] ?? "-"}`],
-    ["騎手・斤量", `${r.jockey}・${r.load}kg`],
-    ["馬体重（前走比）", `${r.weight}kg（${diff(r.weightDiff)}）`],
-    ["脚質", STYLE_LABEL[r.style]],
+    ["框號・馬號", `${r.waku}框 ${r.no}番`],
+    ["性別年齡・毛色", `${r.sexAge}・${COAT_NAMES[r.coat] ?? "-"}`],
+    ["騎手・負重", `${r.jockey}・${r.load}kg`],
+    ["馬體重（較上場）", `${r.weight}kg（${diff(r.weightDiff)}）`],
+    ["跑法", STYLE_LABEL[r.style]],
     ["調教師", r.trainer ?? "-"],
     ["父／母", `${r.sire ?? "-"}／${r.dam ?? "-"}`],
-    ["母の父", r.damsire ?? "-"],
-    ["通算成績", r.record ? recordText(r.record) : "-"],
-    ["近3走の着順（新→舊）", r.form.length ? r.form.join("着・") + "着" : "初出走"],
-    ["単勝／複勝", `${win.toFixed(1)}／${place.toFixed(1)}`],
+    ["外祖父", r.damsire ?? "-"],
+    ["生涯成績", r.record ? recordText(r.record) : "-"],
+    ["近3走の名次（新→舊）", r.form.length ? r.form.join("名・") + "名" : "首次出賽"],
+    ["單勝／複勝", `${win.toFixed(1)}／${place.toFixed(1)}`],
   ];
   return (
     <dl class="kb-detail">
@@ -76,11 +76,11 @@ function Result({ view }: { view: RaceView }) {
   const name = (no: number) => view.runners[no - 1]!;
   return (
     <section class="kb-result-sheet">
-      <h3>着順・払戻（確定）</h3>
+      <h3>名次・派彩（確定）</h3>
       <p>
         {result.order.slice(0, 5).map((no, i) => (
           <span key={no}>
-            {i + 1}着 <Chip r={name(no)} small /> {name(no).name}
+            {i + 1}名 <Chip r={name(no)} small /> {name(no).name}
           </span>
         ))}
       </p>

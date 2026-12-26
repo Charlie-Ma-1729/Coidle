@@ -11,11 +11,11 @@ export const MANUAL_SHOTS: { id: Shot; label: string }[] = [
   { id: "gate", label: "閘門" },
   { id: "finish", label: "終點" },
   { id: "sky", label: "俯瞰" },
-  { id: "paddock", label: "パドック" },
+  { id: "paddock", label: "亮相圈" },
 ];
 
 export type Phase = "soon" | "paddock" | "betting" | "parade" | "load" | "race" | "after" | "replay" | "replaysky" | "photo" | "official";
-export const PHASE_LABEL: Record<Phase, string> = { soon: "開播前", paddock: "パドック", betting: "投票受付中", parade: "返し馬", load: "締め切り", race: "レース", after: "ゴール", replay: "REPLAY", replaysky: "REPLAY・俯瞰", photo: "寫真判定", official: "確定" };
+export const PHASE_LABEL: Record<Phase, string> = { soon: "開播前", paddock: "亮相圈", betting: "投票受付中", parade: "熱身", load: "投注截止", race: "レース", after: "衝線", replay: "REPLAY", replaysky: "REPLAY・俯瞰", photo: "寫真判定", official: "確定" };
 
 export interface Program {
   phase: Phase;

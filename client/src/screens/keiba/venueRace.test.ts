@@ -20,7 +20,7 @@ describe("自家場地的比賽畫面", () => {
     }
   });
 
-  it("發走前跑道上沒有比賽：パドック時空著、返し馬、閘門；締切前不帶名次", () => {
+  it("發走前跑道上沒有比賽：亮相圈時空著、熱身、閘門；截止前不帶名次", () => {
     expect(at(-600).mode).toBe("empty");
     expect(at(-600).screen).toBeNull();
     expect(at(-120).mode).toBe("parade");

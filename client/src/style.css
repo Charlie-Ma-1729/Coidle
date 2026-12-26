@@ -545,7 +545,9 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .kb-races { display: flex; gap: 4px; }
 .kb-races button { flex: 1; display: grid; padding: 6px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; opacity: .65; }
 .kb-races button.on { opacity: 1; background: #e0a526; border-color: #e0a526; color: #111; }
-.kb-head { position: sticky; top: 0; z-index: 3; display: grid; gap: 6px; padding-bottom: 6px; background: var(--bg); }
+.kb-head { position: sticky; top: -14px; z-index: 3; display: grid; gap: 6px; margin-top: -14px; padding: 14px 0 6px; background: var(--st-panel2, var(--bg)); }
+.kb-clock { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.kb-clock b { color: #6fd3ff; font-variant-numeric: tabular-nums; }
 .kb-head .zones { margin: 0; }
 .kb-now { display: grid; gap: 1px; width: 100%; text-align: left; padding: 7px 12px; border: 2px solid #e0a526; border-radius: 10px; background: rgba(224, 165, 38, .12); color: inherit; font: inherit; font-size: .9rem; cursor: pointer; }
 .kb-now small { opacity: .75; font-size: .76rem; }

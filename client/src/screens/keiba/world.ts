@@ -1,4 +1,4 @@
-// 賽道的世界座標與攝影機投影（公尺；x 東、y 北、z 上）。轉播與競馬場事業場景共用。
+// 賽道的世界座標與攝影機投影（公尺；x 東、y 北、z 上）。轉播與賽馬場事業場景共用。
 import type { Venue } from "@coidle/shared";
 
 export interface V3 {
@@ -16,9 +16,9 @@ export interface Track {
   lap: number;
   straight: number;
   radius: number;
-  /** 終點線的 x（左回り時） */
+  /** 終點線的 x（左向跑道時） */
   finishX: number;
-  /** 右回り＝左右鏡射 */
+  /** 右向跑道＝左右鏡射 */
   mirror: 1 | -1;
 }
 
@@ -73,7 +73,7 @@ export function poseAt(tr: Track, u: number, off: number): Pose {
     x = -S / 2 + d;
     y = -off;
   }
-  // 前進方向右手邊是場外（左回り）
+  // 前進方向右手邊是場外（左向跑道）
   const out = v3(dy, -dx);
   return { pos: v3(x * mirror, y), dir: v3(dx * mirror, dy), out: v3(out.x * mirror, out.y), turning };
 }

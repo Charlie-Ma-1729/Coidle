@@ -1,4 +1,4 @@
-// 競馬的伺服器服務：賽程時間換算、出馬表、下注、締切後公開賽果種子、払戻。玩家錢包進出。
+// 賽馬的伺服器服務：賽程時間換算、出馬表、下注、截止後公開賽果種子、派彩。玩家錢包進出。
 import { createHash, randomBytes } from "node:crypto";
 import {
   BET_LIMIT,
@@ -46,13 +46,13 @@ export interface KeibaHost {
   /** 遊戲日 day 的 00:00 對應的伺服器真實時間 */
   realMsAtTick(tick: number): number;
   serverTick(): number;
-  /** 玩家競馬事業的場（已蓋跑道的） */
+  /** 玩家賽馬事業的場（已蓋跑道的） */
   playerVenues(): Venue[];
-  /** 今天有開催的玩家場（同府縣商場來客增加） */
+  /** 今天有開賽的玩家場（同府縣商場來客增加） */
   raceDay(venues: Venue[], day: number): void;
   /** 進國庫的款項 */
   treasury(amount: number, day: number): void;
-  /** 地方競馬的收益歸所在府縣 */
+  /** 地方賽馬的收益歸所在府縣 */
   prefecture(pref: string, amount: number, day: number): void;
 }
 
@@ -104,7 +104,7 @@ export class KeibaService {
     return s;
   }
 
-  /** 賽果種子：沒有伺服器的鹽就算不出來，締切前不會離開伺服器 */
+  /** 賽果種子：沒有伺服器的鹽就算不出來，截止前不會離開伺服器 */
   private resultSeed(raceId: string): number {
     return createHash("sha256").update(`${this.salt()}:${raceId}`).digest().readUInt32BE(0);
   }
@@ -158,7 +158,7 @@ export class KeibaService {
     });
   }
 
-  /** 各府縣目前幾座場、用掉幾天（含系統的地方競馬場） */
+  /** 各府縣目前幾座場、用掉幾天（含系統的地方賽馬場） */
   prefs(): Record<string, { venues: number; cap: number; days: number; quota: number }> {
     const out = Object.fromEntries(PREFS.map((p) => [p, { venues: 0, cap: prefVenueCap(p), days: 0, quota: prefQuota(p) }]));
     for (const v of SYSTEM_VENUES) if (v.kind === "local") out[v.pref]!.venues++;
@@ -173,9 +173,9 @@ export class KeibaService {
   siteError(pref: string, name: string, days: number): string | null {
     const use = this.prefs()[pref];
     if (!use) return "請選都道府縣";
-    if (use.venues >= use.cap) return `${pref}的地方競馬場已經滿了`;
-    if (days > use.quota - use.days) return `${pref}今年只剩 ${use.quota - use.days} 天開催額度`;
-    const full = name.endsWith("競馬場") ? name : `${name}競馬場`;
+    if (use.venues >= use.cap) return `${pref}的地方賽馬場已經滿了`;
+    if (days > use.quota - use.days) return `${pref}今年只剩 ${use.quota - use.days} 天開賽額度`;
+    const full = `${name.replace(/(競|賽)馬場$/, "")}賽馬場`;
     if ([...SYSTEM_VENUES, ...this.host.playerVenues()].some((v) => v.name === full)) return "這個場名已經有人用了";
     return null;
   }
@@ -253,7 +253,7 @@ export class KeibaService {
     const race = this.race(raceId);
     this.check(race, type, combos);
     const now = this.host.now();
-    if (now >= race.postMs - CUTOFF_SECONDS * 1000) throw new KeibaError("這場已經締切");
+    if (now >= race.postMs - CUTOFF_SECONDS * 1000) throw new KeibaError("這場已經截止");
     if (!Number.isInteger(stake) || stake < BET_LIMIT.unit || stake % BET_LIMIT.unit !== 0) throw new KeibaError(`每組以 ${BET_LIMIT.unit} 為單位`);
     const total = stake * combos.length;
     const mine = this.repo.keibaBetsOfUser(userId, 5000);
@@ -279,10 +279,10 @@ export class KeibaService {
     return Number(this.repo.getMeta("keiba_win5_carry") ?? 0);
   }
 
-  /** picks＝五場各自選的馬番；組合是全部展開 */
+  /** picks＝五場各自選的馬號；組合是全部展開 */
   betWin5(userId: number, day: number, picks: number[][], stake: number): void {
     const open = this.nextWin5();
-    if (!open || open.day !== day) throw new KeibaError("這一期已經締切");
+    if (!open || open.day !== day) throw new KeibaError("這一期已經截止");
     if (!Array.isArray(picks) || picks.length !== WIN5_LEGS || picks.some((p, i) => !Array.isArray(p) || p.length === 0 || new Set(p).size !== p.length || p.some((n) => !Number.isInteger(n) || n < 1 || n > open.legs[i]!.runners))) throw new KeibaError("五場都要選馬");
     if (picks.reduce((a, p) => a * p.length, 1) > BET_LIMIT.maxCombos) throw new KeibaError("組合數太多");
     if (!Number.isInteger(stake) || stake < BET_LIMIT.unit || stake % BET_LIMIT.unit !== 0) throw new KeibaError(`每組以 ${BET_LIMIT.unit} 為單位`);
@@ -321,7 +321,7 @@ export class KeibaService {
     }
   }
 
-  /** 確定的場次結算払戻（賠率用締切時的彩池） */
+  /** 確定的場次結算派彩（賠率用截止時的彩池） */
   private marked = -1;
   tick(): void {
     const now = this.host.now();
@@ -344,7 +344,7 @@ export class KeibaService {
       const { rated, tl } = this.result(race);
       if (now < race.postMs + (tl.duration + CONFIRM_SECONDS) * 1000) continue;
       const bets = this.repo.keibaBetsOfRace(raceId).filter((b) => b.status === "open");
-      // 中央競馬的國庫納付：銷售額（扣掉返還）的一成
+      // 中央賽馬的國庫納付：銷售額（扣掉返還）的一成
       const sales = bets.reduce((a, b) => a + b.stake, 0);
       // 賠率要在改任何一張之前算好
       const paid = bets.map((b) => {

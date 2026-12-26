@@ -1,4 +1,4 @@
-// 競馬事業的動作：選定用地與命名（全服的座數與日數上限在 mallService 先檢查）。
+// 賽馬事業的動作：選定用地與命名（全服的座數與日數上限在 mallService 先檢查）。
 import { PREFS, prefQuota, venueNameError } from "@coidle/shared";
 import type { DeepSim } from "./index";
 
@@ -13,8 +13,8 @@ export const keibaSim: DeepSim = {
     if (!PREFS.includes(pref)) return "請選都道府縣";
     const bad = venueNameError(name);
     if (bad) return bad;
-    if (!Number.isInteger(days) || days < 12 || days > prefQuota(pref)) return "年間開催日數不正確";
-    d.keiba = { site: { pref, name: name.endsWith("競馬場") ? name : `${name}競馬場`, turn: args.turn === "right" ? "right" : "left", days } };
+    if (!Number.isInteger(days) || days < 12 || days > prefQuota(pref)) return "全年開賽日數不正確";
+    d.keiba = { site: { pref, name: `${name.replace(/(競|賽)馬場$/, "")}賽馬場`, turn: args.turn === "right" ? "right" : "left", days } };
     return null;
   },
 };

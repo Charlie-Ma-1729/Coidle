@@ -4,7 +4,7 @@ import { methodsFor, sellable } from "./ticket";
 
 const count = (t: BetType, id: string, sel: number[][]) => methodsFor(t).find((m) => m.id === id)!.build(sel).length;
 
-describe("馬券的買法", () => {
+describe("馬票的買法", () => {
   it("點數和現實一致", () => {
     expect(count("win", "normal", [[1, 2, 3]])).toBe(3);
     expect(count("quinella", "axis1-0", [[1], [2, 3, 4]])).toBe(3);
@@ -19,13 +19,13 @@ describe("馬券的買法", () => {
     expect(count("trifecta", "formation", [[1, 2], [1, 2, 3], [1, 2, 3, 4]])).toBe(8);
   });
 
-  it("軸重複或還沒選齊就沒有組合", () => {
+  it("膽重複或還沒選齊就沒有組合", () => {
     expect(count("trio", "axis2", [[1], [1], [3]])).toBe(0);
     expect(count("trifecta", "multi1", [[], [2, 3]])).toBe(0);
     expect(count("exacta", "normal", [[1], []])).toBe(0);
   });
 
-  it("枠連的同枠只有兩匹以上的枠才能買", () => {
+  it("框連的同框只有兩匹以上的框才能買", () => {
     expect(sellable("bracket", [[1, 1], [8, 8], [1, 8]], (w) => (w === 8 ? 2 : 1))).toEqual([[8, 8], [1, 8]]);
   });
 });

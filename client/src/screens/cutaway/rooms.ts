@@ -1,4 +1,4 @@
-// 房間剖面主畫面的純邏輯（食品、藥妝、科技、競馬）：有哪些房間、點了去哪一頁、各有幾座。不碰 Pixi／DOM。
+// 房間剖面主畫面的純邏輯（食品、藥妝、科技、賽馬）：有哪些房間、點了去哪一頁、各有幾座。不碰 Pixi／DOM。
 import { clinicsOf, depotsOf, fcOf, hubsOf, labsOf, lockersOf, outletsOf, plantsOf, shelvesOf, storesOf, towersOf, type GState } from "@coidle/shared";
 
 export type Theme = "kitchen" | "lab" | "shelf" | "diner" | "office" | "boss" | "drugstore" | "clinic" | "depot" | "market" | "fulfil" | "locker" | "pay" | "server" | "track" | "stand" | "stable" | "pasture" | "foodcourt" | "tickets";

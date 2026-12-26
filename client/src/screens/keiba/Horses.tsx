@@ -5,8 +5,8 @@ import { request } from "../../api";
 import { errMsg, toast } from "../../store";
 import { gameDate } from "./common";
 
-export const COAT_NAMES = ["鹿毛", "栗毛", "黒鹿毛", "青鹿毛", "芦毛", "栃栗毛"];
-export const recordText = ([runs, w, s, t]: HorseRecord): string => (runs ? `${runs}戦${w}勝（${w}-${s}-${t}-${runs - w - s - t}）` : "未出走");
+export const COAT_NAMES = ["鹿毛", "栗毛", "黑鹿毛", "青鹿毛", "灰毛", "深栗毛"];
+export const recordText = ([runs, w, s, t]: HorseRecord): string => (runs ? `${runs}戰${w}勝（${w}-${s}-${t}-${runs - w - s - t}）` : "未出賽");
 const baseName = (b: string): string => (b === "central" ? "中央" : "地方");
 const time = (s: number): string => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
@@ -35,7 +35,7 @@ function Search({ onPick }: { onPick: (id: number) => void }) {
               <span>
                 {h.name}
                 <small>
-                  {h.sexAge}・{baseName(h.base)}・{h.trainer} 厩舎
+                  {h.sexAge}・{baseName(h.base)}・{h.trainer} 廄舍
                 </small>
               </span>
               <em>{recordText(h.record)}</em>
@@ -63,13 +63,13 @@ function Profile({ id, onBack, onRace }: { id: number; onBack: () => void; onRac
           <dl class="kb-detail">
             {(
               [
-                ["性齢・毛色", `${h.sexAge}・${COAT_NAMES[h.coat] ?? "-"}`],
+                ["性別年齡・毛色", `${h.sexAge}・${COAT_NAMES[h.coat] ?? "-"}`],
                 ["所屬", baseName(h.base)],
                 ["調教師", h.trainer],
                 ["父", h.sire],
                 ["母", h.dam],
-                ["母の父", h.damsire],
-                ["通算成績", recordText(h.record)],
+                ["外祖父", h.damsire],
+                ["生涯成績", recordText(h.record)],
               ] as const
             ).map(([k, v]) => (
               <div key={k}>
@@ -79,15 +79,15 @@ function Profile({ id, onBack, onRace }: { id: number; onBack: () => void; onRac
             ))}
           </dl>
           <h3>戰績</h3>
-          {h.runs.length === 0 && <p class="gov-note">還沒出走過。</p>}
+          {h.runs.length === 0 && <p class="gov-note">還沒出賽過。</p>}
           <div class="kb-list">
             {h.runs.map((r) => (
               <button type="button" class="kb-row" key={r.raceId} onClick={() => onRace(r.raceId)}>
-                <b class={`kb-finish f${r.finish}`}>{r.finish}着</b>
+                <b class={`kb-finish f${r.finish}`}>{r.finish}名</b>
                 <span>
                   {r.name}
                   <small>
-                    {gameDate(r.day)} {r.venue} {r.no}R・{r.surface === "turf" ? "芝" : "ダ"}
+                    {gameDate(r.day)} {r.venue} {r.no}R・{r.surface === "turf" ? "草地" : "ダ"}
                     {r.distance}m・{r.runners}頭
                   </small>
                   <small>

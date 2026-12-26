@@ -3,8 +3,8 @@ import { keibaCams, layoutOf, type KeibaStageInput } from "./KeibaStage.sim";
 
 const base: KeibaStageInput = { course: 0, stand: 0, night: 0, food: 0, offtrack: 0, stable: 0, farm: 0, raceDay: false, crowd: 0, day: 1, minute: 600, weather: "sunny", event: false };
 
-describe("競馬事業場景", () => {
-  it("沒蓋跑道就沒有馬；開催日跑道只畫實際比賽，不畫晨操馬", () => {
+describe("賽馬事業場景", () => {
+  it("沒蓋跑道就沒有馬；開賽日跑道只畫實際比賽，不畫晨操馬", () => {
     expect(layoutOf(base).runners).toBe(0);
     const built = { ...base, course: 1, stand: 3, stable: 12 };
     expect(layoutOf(built).runners).toBeLessThanOrEqual(3);

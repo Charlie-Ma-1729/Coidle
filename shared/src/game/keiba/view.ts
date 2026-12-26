@@ -31,7 +31,7 @@ export interface RaceView {
   runners: Runner[];
   winOdds: number[];
   placeOdds: number[];
-  /** 締切之後才有：轉播與事業場景用它算出整場比賽 */
+  /** 截止之後才有：轉播與事業場景用它算出整場比賽 */
   replay: { rated: RatedRunner[]; seed: number } | null;
   /** 確定之後才有 */
   result: { order: number[]; times: number[]; payouts: { type: BetType; combo: number[]; odds: number }[] } | null;
@@ -40,5 +40,5 @@ export interface RaceView {
 
 /** 投注在發走前幾秒截止 */
 export const CUTOFF_SECONDS = 60;
-/** 衝線後幾秒確定、払戻 */
+/** 衝線後幾秒確定、派彩 */
 export const CONFIRM_SECONDS = 75;

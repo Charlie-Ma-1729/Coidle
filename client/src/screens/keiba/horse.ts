@@ -11,7 +11,7 @@ export interface HorseLook {
   /** 奔跑程度：0 走步、1 襲步 */
   gallop: number;
   rider: boolean;
-  /** 馬番：決定白章、白襪與勝負服花紋 */
+  /** 馬號：決定白章、白襪與勝負服花紋 */
   no?: number;
 }
 
@@ -93,7 +93,7 @@ export function drawHorse(g: Graphics, pj: Projector, at: V3, dir: V3, look: Hor
     dot(P(poll.x + 0.14, 0.13 * s, poll.z - 0.08), 0.028, 0x120c08, 0.09);
     dot(P(muzzle.x + 0.01, 0.065 * s, muzzle.z), 0.018, 0x0a0605, 0.09);
   }
-  // 白章：依馬番有的有、有的沒有
+  // 白章：依馬號有的有、有的沒有
   if (no % 3 === 0) add(P(poll.x + 0.13, 0, poll.z + 0.02), P(muzzle.x - 0.06, 0, muzzle.z + 0.08), 0.04, 0.028, white, undefined, 0.13);
   else if (no % 3 === 1) add(P(poll.x + 0.14, 0, poll.z), P(poll.x + 0.18, 0, poll.z - 0.04), 0.04, 0.02, white, undefined, 0.13);
 
@@ -198,7 +198,7 @@ export function drawHorse(g: Graphics, pj: Projector, at: V3, dir: V3, look: Hor
     add(P(hip.x, 0, hip.z), P(hip.x + 0.02, 0, hip.z + 0.03), 0.17, 0.16, breeches, undefined, 0.04);
     add(spine(0.08, 0, 0.06), P(chest.x, 0, chest.z), 0.15, 0.2, silk, shade(look.silk, 1.25), 0.07);
     if (detail) {
-      // 胸前花紋：依馬番分環帶、縱條、星點
+      // 胸前花紋：依馬號分環帶、縱條、星點
       for (const s of [1, -1]) {
         if (no % 3 === 0) add(spine(0.35, 0.18 * s, 0), spine(0.65, 0.19 * s, 0), 0.04, 0.04, trim, undefined, 0.14);
         else if (no % 3 === 1) add(spine(0.1, 0.13 * s, 0.1), spine(1, 0.17 * s, 0.02), 0.028, 0.028, trim, undefined, 0.14);

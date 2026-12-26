@@ -1,4 +1,4 @@
-// 競馬（「個人財務」視窗的分頁）：行事曆、賽程、出馬表、投票、轉播、紀錄各一頁。
+// 賽馬（「個人財務」視窗的分頁）：行事曆、賽程、出馬表、投票、轉播、紀錄各一頁。
 import { useEffect, useRef, useState } from "preact/hooks";
 import { BET_TYPES, type KeibaBoard, type RaceView } from "@coidle/shared";
 import { request } from "../../api";
@@ -15,7 +15,7 @@ import { reminders, takeDue } from "./reminders";
 /** 放在畫面最上層：大賽提醒不管在哪一頁都要跳 */
 export function KeibaReminders() {
   useEffect(() => {
-    const id = setInterval(() => takeDue(Date.now()).forEach((r) => toast(`🏇 ${r.label} 的パドック要開始了`, "info")), 10_000);
+    const id = setInterval(() => takeDue(Date.now()).forEach((r) => toast(`🏇 ${r.label} 的亮相圈要開始了`, "info")), 10_000);
     return () => clearInterval(id);
   }, []);
   return null;
@@ -45,7 +45,8 @@ export function KeibaPanel() {
     }, (e) => toast(errMsg(e), "error"));
   const loadRace = (id: string) =>
     request<RaceView>("GET", `/api/keiba/race/${id}`).then((v) => {
-      offset.current = v.nowMs - Date.now();
+      // 網路延遲的小誤差不跟著改，不然畫面每次更新都會跳一下
+      if (Math.abs(v.nowMs - Date.now() - offset.current) > 500) offset.current = v.nowMs - Date.now();
       setView(v);
     }, (e) => toast(errMsg(e), "error"));
 
@@ -65,7 +66,7 @@ export function KeibaPanel() {
   const now = Date.now() + offset.current;
   const race = board?.races.find((r) => r.id === selected);
   const current = view && view.race.id === selected ? view : null;
-  // 進投票頁時，目前的場次已經締切就跳到下一場發售中的（同場地優先）
+  // 進投票頁時，目前的場次已經截止就跳到下一場發售中的（同場地優先）
   const show = (id: Tab) => {
     if (id === "vote" && board && race && !onSale(race, now)) {
       const next = board.races.find((r) => r.venue.id === race.venue.id && onSale(r, now)) ?? board.races.find((r) => onSale(r, now));
@@ -82,7 +83,7 @@ export function KeibaPanel() {
     <div class="gov-page gov-embed kb-page">
       <div class="kb-head">
         {race && <NowRace race={race} now={now} onOpen={() => show("card")} />}
-        <nav class="zones" role="tablist" aria-label="競馬">
+        <nav class="zones" role="tablist" aria-label="賽馬">
           {TABS.map(([id, label]) => (
             <button type="button" role="tab" key={id} aria-selected={tab === id} class={`zone-tab ${tab === id ? "active" : ""}`} onClick={() => show(id)}>
               {label}
@@ -102,7 +103,7 @@ export function KeibaPanel() {
           {(tab === "card" || tab === "live" || (tab === "vote" && !win5)) && race && <RaceBar board={board} race={race} now={now} onPick={setSelected} />}
           {tab === "vote" && board.win5 && board.win5.closesMs > now && (
             <div class="kb-controls">
-              <button type="button" class={win5 ? "" : "on"} onClick={() => setWin5(false)}>通常投票</button>
+              <button type="button" class={win5 ? "" : "on"} onClick={() => setWin5(false)}>一般投注</button>
               <button type="button" class={win5 ? "on" : ""} onClick={() => setWin5(true)}>WIN5</button>
             </div>
           )}
@@ -125,9 +126,9 @@ function History({ board, onOpen }: { board: KeibaBoard; onOpen: (id: string) =>
       <p>
         錢包 {money(board.wallet)}
         <br />
-        購入 {money(paid)}・払戻 {money(back)}・回收率 {done > 0 ? `${Math.round((back / done) * 100)}%` : "-"}
+        購入 {money(paid)}・派彩 {money(back)}・回收率 {done > 0 ? `${Math.round((back / done) * 100)}%` : "-"}
       </p>
-      {board.bets.length === 0 && <p class="empty">還沒有買過馬券。</p>}
+      {board.bets.length === 0 && <p class="empty">還沒有買過馬票。</p>}
       <div class="kb-list">
         {board.bets.map((b) => (
           <button type="button" class="kb-row" key={b.id} onClick={() => b.type !== "win5" && onOpen(b.raceId)}>

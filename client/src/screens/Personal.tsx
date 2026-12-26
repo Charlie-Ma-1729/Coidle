@@ -49,7 +49,7 @@ export function PersonalWindow(props: { onClose: () => void }) {
         { id: "stakes", label: "商場股權", badge: pending },
         ...(GROUP_HOLDING.enabled ? [{ id: "group", label: "集團" }] : []),
         { id: "market", label: "股市" },
-        { id: "keiba", label: "競馬" },
+        { id: "keiba", label: "賽馬" },
         { id: "ledger", label: "明細" },
       ]}
       tab={tab}

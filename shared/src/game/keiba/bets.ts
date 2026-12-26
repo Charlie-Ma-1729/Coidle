@@ -1,15 +1,15 @@
-// 馬券：券種、返還率、買法展開、中獎判定、彩池賠率（系統投注用 Harville 機率）。
+// 馬票：券種、返還率、買法展開、中獎判定、彩池賠率（系統投注用 Harville 機率）。
 export type BetType = "win" | "place" | "bracket" | "quinella" | "wide" | "exacta" | "trio" | "trifecta";
 
 export const BET_TYPES: Record<BetType, { label: string; rate: number; picks: number; ordered: boolean }> = {
-  win: { label: "単勝", rate: 0.8, picks: 1, ordered: false },
+  win: { label: "單勝", rate: 0.8, picks: 1, ordered: false },
   place: { label: "複勝", rate: 0.8, picks: 1, ordered: false },
-  bracket: { label: "枠連", rate: 0.775, picks: 2, ordered: false },
+  bracket: { label: "框連", rate: 0.775, picks: 2, ordered: false },
   quinella: { label: "馬連", rate: 0.775, picks: 2, ordered: false },
-  wide: { label: "ワイド", rate: 0.775, picks: 2, ordered: false },
-  exacta: { label: "馬単", rate: 0.75, picks: 2, ordered: true },
-  trio: { label: "3連複", rate: 0.75, picks: 3, ordered: false },
-  trifecta: { label: "3連単", rate: 0.725, picks: 3, ordered: true },
+  wide: { label: "寬連", rate: 0.775, picks: 2, ordered: false },
+  exacta: { label: "馬單", rate: 0.75, picks: 2, ordered: true },
+  trio: { label: "三連複", rate: 0.75, picks: 3, ordered: false },
+  trifecta: { label: "三連單", rate: 0.725, picks: 3, ordered: true },
 };
 
 export const BET_LIMIT = { unit: 100, perRace: 10_000_000, perDay: 50_000_000, maxCombos: 500, systemPool: 20_000_000 } as const;
@@ -17,7 +17,7 @@ export const BET_LIMIT = { unit: 100, perRace: 10_000_000, perDay: 50_000_000, m
 const ordered = (t: BetType) => BET_TYPES[t].ordered;
 export const betKey = (t: BetType, c: number[]): string => (ordered(t) ? c : [...c].sort((a, b) => a - b)).join("-");
 
-/** 每一欄選了哪些號碼 → 所有組合（フォーメーション；ボックス＝每欄都一樣；流し＝第一欄是軸） */
+/** 每一欄選了哪些號碼 → 所有組合（陣式；複式＝每欄都一樣；拖腳＝第一欄是膽） */
 export function expand(t: BetType, columns: number[][]): number[][] {
   const n = BET_TYPES[t].picks;
   const out = new Map<string, number[]>();
@@ -27,7 +27,7 @@ export function expand(t: BetType, columns: number[][]): number[][] {
       return;
     }
     for (const x of columns[i] ?? []) {
-      // 枠連可以同枠
+      // 框連可以同框
       if (t !== "bracket" && acc.includes(x)) continue;
       walk(i + 1, [...acc, x]);
     }
@@ -36,7 +36,7 @@ export function expand(t: BetType, columns: number[][]): number[][] {
   return [...out.values()];
 }
 
-/** 複勝、ワイド看前幾名：8 匹以上前三名，少於 8 匹前兩名 */
+/** 複勝、寬連看前幾名：8 匹以上前三名，少於 8 匹前兩名 */
 export const placeCount = (runners: number): number => (runners >= 8 ? 3 : 2);
 
 export function isWinner(t: BetType, c: number[], order: number[], wakuOf: (no: number) => number): boolean {
@@ -86,7 +86,7 @@ export function comboProb(t: BetType, c: number[], p: number[], wakuOf: (no: num
 }
 
 /**
- * 彩池制賠率：(總額 × 返還率) ÷ 押中的金額；複勝與ワイド的彩池分給各中獎組合。
+ * 彩池制賠率：(總額 × 返還率) ÷ 押中的金額；複勝與寬連的彩池分給各中獎組合。
  * pool＝這個券種的玩家總額，on＝玩家押在這個組合的金額。
  */
 export function oddsOf(t: BetType, prob: number, pool: number, on: number, runners: number): number {

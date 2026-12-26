@@ -1,4 +1,4 @@
-// 競馬事業場景的 Preact 外殼：進到事業頁才載入 Pixi；輸入變動時更新場景。
+// 賽馬事業場景的 Preact 外殼：進到事業頁才載入 Pixi；輸入變動時更新場景。
 import { useEffect, useRef } from "preact/hooks";
 import type { KeibaStage } from "./KeibaStage";
 import { keibaCams, type KeibaStageInput } from "./KeibaStage.sim";
@@ -35,7 +35,7 @@ export function KeibaStageView({ input, live }: { input: KeibaStageInput; live: 
   return (
     <>
       <CameraBar stage={stage} cams={keibaCams(input)} />
-      <div class="st-facmap" ref={host} style="aspect-ratio:360/170;max-height:420px;min-height:200px;width:100%" aria-label="競馬場的看台、跑道、廄舍與牧場" />
+      <div class="st-facmap" ref={host} style="aspect-ratio:360/170;max-height:420px;min-height:200px;width:100%" aria-label="賽馬場的看台、跑道、廄舍與牧場" />
     </>
   );
 }

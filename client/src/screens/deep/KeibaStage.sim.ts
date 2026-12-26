@@ -1,4 +1,4 @@
-// 競馬事業場景的純模型：資產數量 → 畫面上擺什麼、鏡頭框哪裡。不依賴 Pixi／DOM。
+// 賽馬事業場景的純模型：資產數量 → 畫面上擺什麼、鏡頭框哪裡。不依賴 Pixi／DOM。
 import { cam, type Cam } from "../../ui/camera";
 
 export const W = 360;
@@ -29,7 +29,7 @@ export interface Layout {
   booths: number;
   mares: number;
   foals: number;
-  /** 晨操的馬（開催日跑道只畫實際的比賽，見 keiba/venueRace.ts） */
+  /** 晨操的馬（開賽日跑道只畫實際的比賽，見 keiba/venueRace.ts） */
   runners: number;
   /** 看台上的人 */
   people: number;

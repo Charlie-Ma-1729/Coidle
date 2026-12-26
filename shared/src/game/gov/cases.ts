@@ -104,7 +104,7 @@ const VENTURE_ITEMS: [VentureKind, string][] = [
   ["tech", "自治體系統標準化|政府雲端移行受託|數位商品券平台|開放資料平台|公共 Wi-Fi 營運|市民通報 App"],
   ["food", "高速休息區餐飲營運|大型活動餐飲區營運|道之驛營運|市役所食堂公募|學校給食特約|農產直賣所出店"],
   ["finance", "府縣指定金融機關|公營企業債承銷|市債承銷團|制度融資指定機構|公款收納代理|稅款電子收納"],
-  ["keiba", "地方競馬場指定管理|場外發售所設置|競馬場場內出店統括|馬券發售業務受託|開催日警備受託|引退馬牧場指定"],
+  ["keiba", "地方賽馬場指定管理|場外發售所設置|賽馬場場內出店統括|馬票發售業務受託|開賽日警備受託|引退馬牧場指定"],
 ];
 const venture: CaseDef[] = VENTURE_ITEMS.flatMap(([kind, names]) =>
   names.split("|").map((name, i) => ({ id: `ve_${kind}_${i}`, cat: "venture" as const, name, tier: TIERS[Math.floor(i / 2)]!, days: 2 * Q, needs: [kind], bonus: 0.15 })),

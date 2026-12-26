@@ -1,4 +1,4 @@
-// 競馬事業的畫面：選定用地；之後是競馬場的像素場景，場內跑的是和轉播同一場比賽（看轉播、買馬券在「個人財務 → 競馬」）。
+// 賽馬事業的畫面：選定用地；之後是賽馬場的像素場景，場內跑的是和轉播同一場比賽（看轉播、買馬票在「個人財務 → 賽馬」）。
 import { useEffect, useState } from "preact/hooks";
 import { PREFS, dayOfTick, dayWeather, isHostDay, keibaSiteOf, timeInfo } from "@coidle/shared";
 import { Card, Chip, Btn } from "../../components/ui";
@@ -32,7 +32,7 @@ export function KeibaScene({ s, v, vkey }: DeepSceneProps) {
   return (
     <>
       <VTab id="map">
-        <Card title={`🏇 ${site.name}`} right={<Chip tone={raceDay ? "green" : "dim"}>{raceDay ? "本日開催" : "非開催日"}</Chip>}>
+        <Card title={`🏇 ${site.name}`} right={<Chip tone={raceDay ? "green" : "dim"}>{raceDay ? "今日開賽" : "今日休賽"}</Chip>}>
           <div class="stack">
             <KeibaStageView
               live={race.frame}
@@ -40,8 +40,8 @@ export function KeibaScene({ s, v, vkey }: DeepSceneProps) {
             />
             <RaceLine race={race} />
             <p class="small dim">
-              {site.pref}・年間開催 {site.days} 天・{site.turn === "left" ? "左" : "右"}回り。
-              {n("course") === 0 ? "蓋好「跑道與場地」之後，主辦方才會排開催。" : raceDay ? `昨天入場 ${Math.round(m.crowd ?? 0).toLocaleString()} 人・寄養 ${n("stable") * 10} 匹。` : `平日晨操；寄養 ${n("stable") * 10} 匹、場外發售 ${n("offtrack")} 處。`}
+              {site.pref}・全年開賽 {site.days} 天・{site.turn === "left" ? "左" : "右"}向跑道。
+              {n("course") === 0 ? "蓋好「跑道與場地」之後，主辦方才會排開賽。" : raceDay ? `昨天入場 ${Math.round(m.crowd ?? 0).toLocaleString()} 人・寄養 ${n("stable") * 10} 匹。` : `平日晨操；寄養 ${n("stable") * 10} 匹、場外發售 ${n("offtrack")} 處。`}
             </p>
           </div>
         </Card>
@@ -61,7 +61,7 @@ function SiteForm({ vkey }: { vkey: string }) {
   const left = use ? use.quota - use.days : 0;
   const value = days || String(use ? (use.venues === 0 ? Math.ceil(use.quota / 2) : left) : 0);
   return (
-    <Card title="🏇 選定競馬場用地" class="kb-site">
+    <Card title="🏇 選定賽馬場用地" class="kb-site">
       <div class="stack">
       <label>
         都道府縣
@@ -73,7 +73,7 @@ function SiteForm({ vkey }: { vkey: string }) {
       </label>
       {use && (
         <small>
-          已有 {use.venues}／{use.cap} 座・年間開催 {use.quota} 天，剩 {left} 天
+          已有 {use.venues}／{use.cap} 座・全年開賽 {use.quota} 天，剩 {left} 天
         </small>
       )}
       <label>
@@ -83,12 +83,12 @@ function SiteForm({ vkey }: { vkey: string }) {
       <label>
         跑道方向
         <select value={turn} onChange={(e) => setTurn((e.target as HTMLSelectElement).value)}>
-          <option value="left">左回り</option>
-          <option value="right">右回り</option>
+          <option value="left">左向跑道</option>
+          <option value="right">右向跑道</option>
         </select>
       </label>
       <label>
-        一年開催天數
+        一年開賽天數
         <input type="number" min={12} max={left} value={value} onInput={(e) => setDays((e.target as HTMLInputElement).value)} />
       </label>
       <Btn kind="primary" disabled={!name.trim() || !use || use.venues >= use.cap || left < 12} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "site", args: { pref, name: name.trim(), turn, days: Number(value) } } as never)}>
@@ -108,7 +108,7 @@ function RaceLine({ race }: { race: VenueRace }) {
   }, []);
   const f = race.frame();
   if (!race.view || !f) return null;
-  const wait = f.t < 0 ? `・発走まで ${Math.floor(-f.t / 60)}:${String(Math.floor(-f.t % 60)).padStart(2, "0")}` : "";
+  const wait = f.t < 0 ? `・距起跑 ${Math.floor(-f.t / 60)}:${String(Math.floor(-f.t % 60)).padStart(2, "0")}` : "";
   // 名次只在比賽中和確定後列出（和轉播一樣；重播、判定中不列）
   const order = f.mode === "race" ? f.horses : f.label === PHASE_LABEL.official ? f.screen : null;
   return (

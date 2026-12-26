@@ -1,4 +1,4 @@
-// 競馬各分頁共用：時間格式、場次列。
+// 賽馬各分頁共用：時間格式、場次列。
 import { CUTOFF_SECONDS, type KeibaBoard, type RaceSummary } from "@coidle/shared";
 
 export const countdown = (ms: number): string => {
@@ -15,9 +15,9 @@ export const isStakes = (r: RaceSummary): boolean => ["G1", "G2", "G3", "重賞"
 export const onSale = (r: RaceSummary, now: number): boolean => now < r.postMs - CUTOFF_SECONDS * 1000;
 /** 發走後約幾毫秒這場就算跑完 */
 export const RUN_MS = 200_000;
-export const raceState = (r: RaceSummary, now: number): string => (onSale(r, now) ? "発売中" : now < r.postMs + RUN_MS ? "締切" : "確定");
+export const raceState = (r: RaceSummary, now: number): string => (onSale(r, now) ? "發售中" : now < r.postMs + RUN_MS ? "截止" : "確定");
 
-/** 出馬表、投票、轉播上方的換場列：先選競馬場，再選 R。 */
+/** 出馬表、投票、轉播上方的換場列：先選賽馬場，再選 R。 */
 export function RaceBar({ board, race, now, onPick }: { board: KeibaBoard; race: RaceSummary; now: number; onPick: (id: string) => void }) {
   const today = board.races.filter((r) => r.day === race.day);
   const venues = [...new Map(today.map((r) => [r.venue.id, r.venue.name])).entries()];
@@ -43,12 +43,25 @@ export function RaceBar({ board, race, now, onPick }: { board: KeibaBoard; race:
   );
 }
 
+/** 現在的遊戲時間（1 遊戲分鐘＝10 真實秒），用任一場的發走時間回推 */
+export const gameNow = (ref: RaceSummary, now: number): string => {
+  const total = ref.day * 1440 + ref.minute + Math.floor((now - ref.postMs) / 10_000);
+  const day = Math.floor(total / 1440);
+  const m = total - day * 1440;
+  return `${gameDate(day)} ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+};
+
 /** 目前選的場次：每個分頁最上方都看得到，點了回出馬表 */
 export function NowRace({ race, now, onOpen }: { race: RaceSummary; now: number; onOpen: () => void }) {
   return (
     <button type="button" class="kb-now" onClick={onOpen}>
+      <small class="kb-clock">
+        <span>
+          現在時間 <b>{gameNow(race, now)}</b>
+        </span>
+      </small>
       <small>
-        現在選的場次・{gameDate(race.day)} {gameTime(race)} 発走・{onSale(race, now) ? `締切まで ${countdown(race.postMs - CUTOFF_SECONDS * 1000 - now)}` : raceState(race, now)}
+        現在選的場次・{gameDate(race.day)} {gameTime(race)} 起跑・{onSale(race, now) ? `截止倒數 ${countdown(race.postMs - CUTOFF_SECONDS * 1000 - now)}` : raceState(race, now)}
       </small>
       <span>
         <strong>
@@ -57,7 +70,7 @@ export function NowRace({ race, now, onOpen }: { race: RaceSummary; now: number;
         {isStakes(race) && <i class="kb-grade">{race.grade}</i>} {race.name}
       </span>
       <small>
-        {race.surface === "turf" ? "芝" : "ダート"}
+        {race.surface === "turf" ? "草地" : "泥地"}
         {race.distance}m・{race.runners}頭
       </small>
     </button>

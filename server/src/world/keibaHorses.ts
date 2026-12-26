@@ -31,11 +31,11 @@ const record = (h: KeibaHorseRow): [number, number, number, number] => [h.runs, 
 export class KeibaHorses {
   constructor(
     private readonly repo: Repo,
-    /** 這場是否已經確定；確定了回傳名次表（依馬番索引的名次與秒數），還沒回傳 null */
+    /** 這場是否已經確定；確定了回傳名次表（依馬號索引的名次與秒數），還沒回傳 null */
     private readonly settle: (race: KeibaRunRow, list: RatedRunner[]) => { order: number[]; finish: number[] } | null,
   ) {}
 
-  /** 名冊啟用過了嗎（沒有人看過競馬就不用建） */
+  /** 名冊啟用過了嗎（沒有人看過賽馬就不用建） */
   get started(): boolean {
     return this.repo.getMeta(DRAWN) !== null;
   }

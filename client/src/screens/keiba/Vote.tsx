@@ -1,5 +1,5 @@
-// 投票：照 JRA 即PAT 的順序——式別 → 方式 → 馬番（マークカード式） → 金額（100 円單位） → セット
-// → 購入予定リスト → 入力終了 → 確認畫面輸入合計金額 → 購入。
+// 投票：照 JRA 即PAT 的順序——式別 → 方式 → 馬號（マークカード式） → 金額（100 圓單位） → 加入
+// → 待購清單 → 入力終了 → 確認畫面輸入合計金額 → 購入。
 import { useEffect, useState } from "preact/hooks";
 import { BET_LIMIT, BET_TYPES, type BetType, type KeibaBoard, type RaceView } from "@coidle/shared";
 import { request } from "../../api";
@@ -33,7 +33,7 @@ export function Vote({ view, now, slip, setSlip, onBought }: { view: RaceView; n
       <Slip slip={slip} setSlip={setSlip} now={now} />
       {slip.length > 0 && (
         <button type="button" class="kb-primary" onClick={() => setConfirming(true)}>
-          入力終了（購入確認へ）
+          選好了（前往確認）
         </button>
       )}
     </div>
@@ -94,12 +94,12 @@ function Mark({ view, now, onSet }: { view: RaceView; now: number; onSet: (i: Om
           </div>
         </>
       )}
-      <h3>{methods.length > 1 ? 3 : 2}　{type === "bracket" ? "枠番" : "馬番"}</h3>
+      <h3>{methods.length > 1 ? 3 : 2}　{type === "bracket" ? "框號" : "馬號"}</h3>
       <div class="kb-mark">
         <table>
           <thead>
             <tr>
-              <th>{type === "bracket" ? "枠" : "馬番・馬名"}</th>
+              <th>{type === "bracket" ? "框" : "馬號・馬名"}</th>
               {method.columns.map((c) => (
                 <th key={c.label}>{c.label}</th>
               ))}
@@ -132,19 +132,19 @@ function Mark({ view, now, onSet }: { view: RaceView; now: number; onSet: (i: Om
         <label>
           1 點
           <input type="number" inputMode="numeric" min={1} value={units} onInput={(e) => setUnits((e.target as HTMLInputElement).value)} />
-          <b>00 円</b>
+          <b>00 圓</b>
         </label>
         <span>
           {combos.length} 點・合計 <b>{money(combos.length * stake)}</b>
         </span>
         <button type="button" class="kb-primary" disabled={!open || combos.length === 0 || combos.length > BET_LIMIT.maxCombos || !Number.isInteger(stake / BET_LIMIT.unit) || stake <= 0} onClick={set}>
-          セット
+          加入
         </button>
       </div>
-      {!open && <p class="gov-note">這場已經締切。</p>}
+      {!open && <p class="gov-note">這場已經截止。</p>}
       {combos.length > BET_LIMIT.maxCombos && <p class="gov-note">一次最多 {BET_LIMIT.maxCombos} 點。</p>}
       {odds.length > 0 && <p class="gov-note">目前賠率：{combos.map((c, i) => `${c.join("-")} ${odds[i]?.toFixed(1) ?? "-"}`).join("・")}</p>}
-      <p class="gov-note">賠率隨投注金額變動，以発走時為準。返還率 {Math.round(BET_TYPES[type].rate * 1000) / 10}%。</p>
+      <p class="gov-note">賠率隨投注金額變動，以起跑時為準。返還率 {Math.round(BET_TYPES[type].rate * 1000) / 10}%。</p>
     </section>
   );
 }
@@ -152,15 +152,15 @@ function Mark({ view, now, onSet }: { view: RaceView; now: number; onSet: (i: Om
 function Slip({ slip, setSlip, now }: { slip: SlipItem[]; setSlip: (s: SlipItem[]) => void; now: number }) {
   return (
     <section class="kb-slip">
-      <h3>購入予定リスト</h3>
-      {slip.length === 0 && <p class="gov-note">還沒有項目。選好號碼和金額後按「セット」。</p>}
+      <h3>待購清單</h3>
+      {slip.length === 0 && <p class="gov-note">還沒有項目。選好號碼和金額後按「加入」。</p>}
       {slip.map((i) => (
         <div key={i.key} class="kb-slip-item">
           <span>
             {i.where}　{BET_TYPES[i.type].label}（{i.method}）
             <small>{shown(i.combos)}</small>
             <small>
-              {i.combos.length} 點 × {money(i.stake)}・{now < i.postMs - 60_000 ? `締切まで ${countdown(i.postMs - 60_000 - now)}` : "已締切"}
+              {i.combos.length} 點 × {money(i.stake)}・{now < i.postMs - 60_000 ? `截止倒數 ${countdown(i.postMs - 60_000 - now)}` : "已截止"}
             </small>
           </span>
           <em>{money(totalOf(i))}</em>
@@ -188,7 +188,7 @@ function Confirm({ slip, setSlip, now, wallet, raceId, onBought, onBack }: { sli
         setSlip(left);
         if (i.raceId === raceId) onBought(v);
       }
-      toast(`投票を受け付けました（${slip.length} 件・${money(total)}）`, "info");
+      toast(`投注完成（${slip.length} 件・${money(total)}）`, "info");
       onBack();
     } catch (e) {
       toast(`${errMsg(e)}（沒買到的還留在清單裡）`, "error");
@@ -197,25 +197,25 @@ function Confirm({ slip, setSlip, now, wallet, raceId, onBought, onBack }: { sli
   };
   return (
     <div>
-      <h3>投票内容確認</h3>
+      <h3>確認投注內容</h3>
       <Slip slip={slip} setSlip={setSlip} now={now} />
       <p>
-        合計 <b>{money(total)}</b>・錢包 {money(wallet)}・購入後 {money(wallet - total)}
+        合計 <b>{money(total)}</b>・錢包 {money(wallet)}・購買後 {money(wallet - total)}
       </p>
       <div class="kb-amount">
         <label>
           請輸入合計金額
           <input type="number" inputMode="numeric" value={typed} onInput={(e) => setTyped((e.target as HTMLInputElement).value)} />
-          <b>円</b>
+          <b>圓</b>
         </label>
         <button type="button" class="kb-primary" disabled={busy || expired || Number(typed) !== total || total > wallet} onClick={() => void buy()}>
-          購入する
+          確認購買
         </button>
         <button type="button" class="kb-row" onClick={onBack}>
           返回修改
         </button>
       </div>
-      {expired && <p class="gov-note">清單裡有已經締切的場次，請先刪除。</p>}
+      {expired && <p class="gov-note">清單裡有已經截止的場次，請先刪除。</p>}
       {total > wallet && <p class="gov-note">錢包現金不足。</p>}
     </div>
   );
@@ -230,7 +230,7 @@ export function Win5({ open, now, onDone }: { open: NonNullable<KeibaBoard["win5
     setBusy(true);
     try {
       onDone(await request<KeibaBoard>("POST", "/api/keiba/win5", { day: open.day, picks, stake: 100 }));
-      toast("WIN5 を購入しました", "info");
+      toast("已購買 WIN5", "info");
       setPicks(open.legs.map(() => []));
     } catch (e) {
       toast(errMsg(e), "error");
@@ -240,7 +240,7 @@ export function Win5({ open, now, onDone }: { open: NonNullable<KeibaBoard["win5
   return (
     <section>
       <h3>
-        WIN5 {gameDate(open.day)}（締切まで {countdown(open.closesMs - now)}）
+        WIN5 {gameDate(open.day)}（截止倒數 {countdown(open.closesMs - now)}）
       </h3>
       {open.legs.map((leg, i) => (
         <div class="kb-controls" key={leg.id}>
@@ -257,7 +257,7 @@ export function Win5({ open, now, onDone }: { open: NonNullable<KeibaBoard["win5
           {combos} 點 × ¥100 ＝ {money(combos * 100)}
         </span>
         <button type="button" class="kb-primary" disabled={busy || combos === 0 || combos > BET_LIMIT.maxCombos} onClick={() => void buy()}>
-          購入する
+          確認購買
         </button>
       </div>
       <p class="gov-note">五場的冠軍全中才算中。返還率 70%。{open.carry > 0 && `累積獎金 ${money(open.carry)}。`}</p>
