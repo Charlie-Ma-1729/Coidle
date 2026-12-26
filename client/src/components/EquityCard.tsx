@@ -172,7 +172,7 @@ export function EquityCard() {
                 </div>
                 <div class="row" style={{ gap: "6px" }}>
                   {isAuthority && (
-                    <Btn small disabled={busy} onClick={() => run(() => api.respondCapital(r.id, true), "已核准")}>
+                    <Btn small disabled={busy} onClick={() => confirmThen("核准這筆增資？\n股份會發出去，其他股東的比例被稀釋，不能收回。", () => run(() => api.respondCapital(r.id, true), "已核准"))}>
                       核准
                     </Btn>
                   )}

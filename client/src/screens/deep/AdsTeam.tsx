@@ -3,6 +3,7 @@ import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import type { AdsDeep } from "../../../../shared/src/game/deep/adsData";
 import { AD_REGIONS, AD_ROLES, AD_SALARY, PSA_MAX, REGION_MAX_BOARDS, REGION_STAGE, regionEntry, regionRemote, regionRent, staffMax } from "../../../../shared/src/game/deep/adsExtra";
+import { confirmThen } from "../../components/ConfirmHost";
 
 type Act = (action: string, args: Record<string, unknown>, ok: string) => void;
 
@@ -17,7 +18,7 @@ export function AdsTeam({ a, act }: { a: AdsDeep; act: Act }) {
             return (
               <div key={r.id} class="row">
                 <span class="small" style="flex:1">{r.icon} <b>{r.name}</b> ×{n} <span class="dim">{r.desc}（最多 {max} 人）</span></span>
-                <Btn small kind="ghost" disabled={n <= 0} onClick={() => act("hire", { role: r.id, n: n - 1 }, "已解僱")}>－</Btn>
+                <Btn small kind="ghost" disabled={n <= 0} onClick={() => confirmThen("解僱一位員工？", () => act("hire", { role: r.id, n: n - 1 }, "已解僱"), { danger: true })}>－</Btn>
                 <Btn small kind="ghost" disabled={n >= max} onClick={() => act("hire", { role: r.id, n: n + 1 }, "已僱用")}>＋</Btn>
               </div>
             );

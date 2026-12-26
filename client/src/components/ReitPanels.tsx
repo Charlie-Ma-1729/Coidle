@@ -5,6 +5,7 @@ import { api } from "../api";
 import { Btn } from "./ui";
 import { moneyShort } from "../format";
 import { useAction } from "./finance/useAction";
+import { confirmThen } from "./ConfirmHost";
 
 const whole = (v: string) => Math.floor(Number(v));
 const pct = (y: number) => `${(y * 100).toFixed(2)}%`;
@@ -54,7 +55,7 @@ export function ReitMarketSection(props: { reload?: () => Promise<unknown> }) {
                   掛賣
                 </Btn>
                 {v.inDefault && (
-                  <Btn small kind="ghost" disabled={busy} onClick={() => run(() => api.reitForce(v.mallId), "已強制贖回")}>
+                  <Btn small kind="ghost" disabled={busy} onClick={() => confirmThen("強制贖回？\n會立刻照原價結清，不能取消。", () => run(() => api.reitForce(v.mallId), "已強制贖回"), { danger: true })}>
                     請求強制贖回
                   </Btn>
                 )}
@@ -87,7 +88,7 @@ export function ReitMarketSection(props: { reload?: () => Promise<unknown> }) {
                 <div class="row" style={{ gap: "6px", flexWrap: "wrap", marginTop: "4px" }}>
                   <input type="number" min={1} max={v.offered} step={1} placeholder="認購口數" style={{ width: "120px" }} value={qty[`o${v.mallId}`] ?? ""} onInput={(e) => setQty({ ...qty, [`o${v.mallId}`]: (e.target as HTMLInputElement).value })} />
                   <span class="small dim">{need > 0 ? `付款 ${moneyShort(need)}（含手續費）` : ""}</span>
-                  <Btn small disabled={busy || n < 1} onClick={() => run(() => api.reitBuy(v.mallId, n), "已認購")}>
+                  <Btn small disabled={busy || n < 1} onClick={() => confirmThen("認購這些口數？\n款項立刻支付。", () => run(() => api.reitBuy(v.mallId, n), "已認購"))}>
                     認購
                   </Btn>
                 </div>
@@ -107,7 +108,7 @@ export function ReitMarketSection(props: { reload?: () => Promise<unknown> }) {
                   </small>
                 </span>
                 <input type="number" min={1} max={a.units} step={1} placeholder="買幾口" style={{ width: "90px" }} value={qty[`k${a.id}`] ?? ""} onInput={(e) => setQty({ ...qty, [`k${a.id}`]: (e.target as HTMLInputElement).value })} />
-                <Btn small disabled={busy || whole(qty[`k${a.id}`] ?? "") < 1} onClick={() => run(() => api.reitAskBuy(a.id, whole(qty[`k${a.id}`] ?? "")), "已買進")}>
+                <Btn small disabled={busy || whole(qty[`k${a.id}`] ?? "") < 1} onClick={() => confirmThen("買進這些口數？\n款項立刻支付。", () => run(() => api.reitAskBuy(a.id, whole(qty[`k${a.id}`] ?? "")), "已買進"))}>
                   買進
                 </Btn>
               </div>
@@ -162,7 +163,7 @@ export function ReitIssuerBlock(props: { mallId: number }) {
           </Btn>
         )}
         {v.units > 0 && (
-          <Btn small kind="ghost" disabled={busy} onClick={() => run(() => api.reitRedeem(props.mallId), "已全部贖回")}>
+          <Btn small kind="ghost" disabled={busy} onClick={() => confirmThen("全部贖回？\n現金立刻付給持有人，不能取消。", () => run(() => api.reitRedeem(props.mallId), "已全部贖回"), { danger: true })}>
             全部贖回
           </Btn>
         )}

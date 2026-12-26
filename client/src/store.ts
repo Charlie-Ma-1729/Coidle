@@ -1,3 +1,5 @@
+import { ask } from "./components/ConfirmHost";
+import { confirmFor } from "./irreversible";
 import { computed, signal } from "@preact/signals";
 import { registerEvents, registerRegulars, type ActivityEntry, type Command, type HoldingOverview, type HoldingView, type MallSummary, type MeResponse, type PublicMallState, type WealthView } from "@coidle/shared";
 import { api, ApiError, request, setReadOnly, type ClockPatch, type MallInfo } from "./api";
@@ -131,6 +133,12 @@ function homeGroup(saved: number): HoldingView | null {
 /** 在集團頁上直接開的視窗（不必跳去商場畫面） */
 export type GroupWindow = { kind: "social" | "world" | "todo" | "settings" } | { kind: "event" | "inspection"; uid: string };
 export const groupWindow = signal<GroupWindow | null>(null);
+/** 打開町聲並直接看某個 hashtag（事業畫面用） */
+export const socialTag = signal<string | null>(null);
+export function openSocialTag(tag: string): void {
+  socialTag.value = tag;
+  groupWindow.value = { kind: "social" };
+}
 
 export async function bootstrap(): Promise<void> {
   // 手機從背景回來（或冷啟動）時網路常常還沒恢復：網路錯誤（不是伺服器回的 HTTP 錯誤）先重試幾次，才當作未登入
@@ -271,6 +279,8 @@ export async function setClock(patch: ClockPatch, okText?: string): Promise<bool
 export async function run(cmd: Command, okText?: string): Promise<boolean> {
   const id = mallId.value;
   if (id === null) return false;
+  const c = confirmFor(cmd, state.value);
+  if (c && !(await ask(c.message, { ok: c.ok, danger: c.danger }))) return false;
   busy.value = true;
   try {
     state.value = await api.command(id, cmd);

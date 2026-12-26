@@ -8,6 +8,7 @@ import type { DeepSceneProps } from "./index";
 import { EstateMap } from "./EstateMap";
 import { EstateStageView } from "./EstateStageView";
 import { snapshotOf } from "./EstateStage.sim";
+import { VTab } from "../../components/VTabs";
 
 const DISTRICTS = Object.keys(ESTATE.districts) as EstateDistrict[];
 const KINDS = Object.keys(ESTATE.buildings) as EstateBuilding[];
@@ -42,6 +43,7 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
   };
   return (
     <>
+      <VTab id="map">
       <Card title="🏙️ 街區實景" right={<Chip tone={lots.length ? (idx >= 1 ? "green" : "dim") : "dim"}>{lots.length ? `持有地平均地價指數 ${idx.toFixed(2)}` : "尚未買地"}</Chip>}>
         <div class="stack">
           <EstateStageView input={input} />
@@ -51,9 +53,13 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="geo">
       <Card title="🗾 地圖" right={<Chip tone="dim">{prefName(pref)}</Chip>}>
         <EstateMap day={today} minute={clock.hour * 60 + clock.minute} weather={wx.kind} lots={lots} ventures={ventures} rail={rail} pref={pref} onPref={setPref} />
       </Card>
+      </VTab>
+      <VTab id="lots">
       <Card title="💰 持有地市值" right={<Chip tone={hv.gain >= 0 ? "green" : "dim"}>{lots.length ? `以賣地價計 ${hv.gain >= 0 ? "+" : "−"}${money(Math.abs(hv.gain))}` : "尚無持有地"}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -80,6 +86,8 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="lots">
       <Card title="📐 地塊與工程" right={<Chip tone="dim">{`${lots.length}／${max} 塊・施工 ${queue}／${ESTATE.maxQueue}`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -211,6 +219,7 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
     </>
   );
 }

@@ -39,6 +39,7 @@ const nameOf = (entity: string): string => worldEntity(entity)?.name ?? entity;
 const LINE = "display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px";
 import { AUDIENCES, BUNDLES, bundleFits } from "../../../../shared/src/game/deep/adsExtra";
 import { AdsTeam } from "./AdsTeam";
+import { useVTab } from "../../components/VTabs";
 type Act = (action: string, args: Record<string, unknown>, ok: string) => void;
 
 /** 預設簽法：照廣告主想要的版位，用現在還有空的面數湊（和機器人一樣） */
@@ -157,7 +158,7 @@ function LeadCard({ a, v, l, day, act }: { a: AdsDeep; v: GState; l: AdLead; day
 
 export function AdsScene({ s, v, vkey }: DeepSceneProps) {
   const a = v.deep?.ads as AdsDeep | undefined;
-  const [tab, setTab] = useState<"map" | "sched" | "grow" | "report">("map");
+  const tab = useVTab() || "map";
   const [sel, setSel] = useState<SlotView | null>(null);
   const day = dayOfTick(s.tick);
   const act: Act = (action, args, ok) => run({ type: "ventureAct", kind: vkey, action, args }, ok);
@@ -201,16 +202,6 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
         </Card>
       )}
 
-      <div style={LINE}>
-        <Btn small kind={tab === "map" ? "primary" : "ghost"} onClick={() => setTab("map")}>街景</Btn>
-        <Btn small kind={tab === "sched" ? "primary" : "ghost"} onClick={() => setTab("sched")}>檔期表</Btn>
-        <Btn small kind={tab === "grow" ? "primary" : "ghost"} onClick={() => setTab("grow")}>
-          成長與目標{a.research ? "（研發中）" : ""}
-        </Btn>
-        <Btn small kind={tab === "report" ? "primary" : "ghost"} onClick={() => setTab("report")}>
-          報表與設定{a.leads.length > 0 ? `（候選案 ${a.leads.length}）` : ""}
-        </Btn>
-      </div>
 
       {tab === "map" && (
         <Card title="近畿商圈・看板網">

@@ -3,6 +3,7 @@ import { render } from "preact";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { GState, PublicMallState, VentureSpec } from "@coidle/shared";
 import { newLogistics } from "../../../../server/src/sim/deep/logistics";
+import { VENTURE_TABS, VTabs } from "../../components/VTabs";
 
 let container: HTMLElement;
 let Scene: typeof import("./LogisticsScene").LogisticsScene;
@@ -24,7 +25,7 @@ const base = (): GState => ({ since: 0, assets: {}, prices: {}, xp: {}, hist: []
 
 describe("LogisticsScene", () => {
   it("offers the upgrade for an old venture", () => {
-    render(<Scene {...props(base())} />, container);
+    render(<VTabs vkey="logistics" tabs={VENTURE_TABS.logistics}><Scene {...props(base())} /></VTabs>, container);
     expect(container.textContent).toContain("升級調度系統");
   });
   it("shows tabs for routes, fleet, warehouses and policy for an upgraded venture, and a pending event", async () => {
@@ -32,7 +33,7 @@ describe("LogisticsScene", () => {
     const st = newLogistics();
     st.ev = { id: "cargo_claim", deadline: 99999 };
     v.deep = { logistics: st };
-    render(<Scene {...props(v)} />, container);
+    render(<VTabs vkey="logistics" tabs={VENTURE_TABS.logistics}><Scene {...props(v)} /></VTabs>, container);
     const text = () => container.textContent ?? "";
     const go = async (label: string) => {
       const b = [...container.querySelectorAll("button")].find((x) => x.textContent === label) as HTMLButtonElement;
@@ -41,15 +42,15 @@ describe("LogisticsScene", () => {
     };
     expect(text()).toContain("調度室");
     expect(text()).toContain("貨主提出貨損索賠");
-    await go("路線");
+    await go("🗺️ 路線");
     expect(text()).toContain("大阪市內共同配送");
-    await go("車隊");
+    await go("🚚 車隊");
     expect(text()).toContain("冷凍冷藏車");
-    await go("倉庫");
+    await go("📦 倉庫");
     expect(text()).toContain("常溫倉庫");
-    await go("排班與保險");
+    await go("👷 排班保險");
     expect(text()).toContain("預防保養");
-    await go("成長");
+    await go("🌱 成長");
     expect(text()).toContain("運輸許可階梯");
     expect(text()).toContain("行車記錄器");
     expect(text()).toContain("長約");

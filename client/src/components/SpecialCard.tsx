@@ -4,6 +4,7 @@ import { api } from "../api";
 import { mallId, run, toast } from "../store";
 import { Btn, Card } from "./ui";
 import type { SpecialScene, SceneInput } from "./SpecialScene";
+import { ask } from "./ConfirmHost";
 
 /** 事業獨有的玩法（暗潮湧動）：動態場景＋現況＋能做的事 */
 export function SpecialCard({ s, vkey }: { s: PublicMallState; vkey: string }) {
@@ -48,6 +49,7 @@ function TargetRow({ vkey, action, label, disabled }: { vkey: string; action: st
   const me = `m:${mallId.value}`;
   const load = () => void api.world().then((w) => setEntries(w.entries.filter((e) => e.key !== me))).catch(() => setEntries([]));
   const go = async () => {
+    if (!(await ask(`對這個對手「${label}」？\n執行後不能取消。`, { danger: true }))) return;
     setBusy(true);
     try {
       const r = await api.special(mallId.value!, vkey, action, target);

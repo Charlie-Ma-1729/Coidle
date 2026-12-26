@@ -86,6 +86,7 @@ export function Team({ part = "all" }: { part?: "all" | "team" | "controls" }) {
     }
   };
   const regen = async () => {
+    if (!(await ask("換一組新的邀請碼？\n舊的邀請碼立刻失效。"))) return;
     try {
       const r = await api.regenInvite(id);
       mallInfo.value = { ...info, inviteCode: r.inviteCode };

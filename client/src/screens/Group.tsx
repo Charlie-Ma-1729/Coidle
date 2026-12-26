@@ -32,6 +32,7 @@ import {
 } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
+import { VentureIntroSheet, type Intro } from "../components/VentureIntro";
 import { openGroupHome } from "../groupNav";
 import { myGroup, openPersonal, run, state } from "../store";
 import { VenturePanel } from "./VenturePanel";
@@ -92,6 +93,7 @@ function Found({ s }: { s: PublicMallState }) {
 function Founded({ s }: { s: PublicMallState }) {
   const g = s.group!;
   const [name, setName] = useState(g.name);
+  const [intro, setIntro] = useState<Intro | null>(null);
   return (
     <div class="stack">
       <Card title={`🏢 ${g.name}`} right={<Chip tone="cyan">母公司：本商場</Chip>}>
@@ -109,8 +111,7 @@ function Founded({ s }: { s: PublicMallState }) {
         if (keys.length > 0 && spec)
           return keys.map((k) => (
             <div key={k} class="stack">
-              <VenturePanel vkey={k} s={s} spec={spec} v={(s.ventures as Record<string, GState>)[k]!} />
-              <SpecialCard s={s} vkey={k} />
+              <VenturePanel vkey={k} s={s} spec={spec} v={(s.ventures as Record<string, GState>)[k]!} extra={<SpecialCard s={s} vkey={k} />} />
             </div>
           ));
         const v = s.ventures?.[def.kind];
@@ -121,19 +122,20 @@ function Founded({ s }: { s: PublicMallState }) {
               <SpecialCard s={s} vkey={def.kind} />
             </div>
           );
-        const ok = s.level >= def.minLevel && s.funds >= def.cost;
+        const why = s.level < def.minLevel ? `商場要達到 Lv.${def.minLevel}` : s.funds < def.cost ? "資金不足" : null;
         return (
           <Card key={def.kind} title={`${def.icon} ${def.name}`}>
             <div class="stack">
               <p class="small">{def.blurb}</p>
-              <Btn kind="primary" disabled={!ok} onClick={() => run({ type: "foundVenture", kind: def.kind }, `開辦了「${def.name}」`)}>
-                開辦（{money(def.cost)}）
+              <Btn kind={why ? "ghost" : "primary"} onClick={() => setIntro({ def, cost: def.cost, why, onFound: () => run({ type: "foundVenture", kind: def.kind }, `開辦了「${def.name}」`) })}>
+                看簡介・開辦（{money(def.cost)}）
               </Btn>
-              {!ok && <p class="small dim">{s.level < def.minLevel ? `商場要達到 Lv.${def.minLevel}` : "資金不足"}。只有掌權者可以開辦。</p>}
+              {why && <p class="small dim">{why}。只有掌權者可以開辦。</p>}
             </div>
           </Card>
         );
       })}
+      {intro && <VentureIntroSheet {...intro} onClose={() => setIntro(null)} />}
     </div>
   );
 }

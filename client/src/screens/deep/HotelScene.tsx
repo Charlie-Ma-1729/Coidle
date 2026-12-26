@@ -34,6 +34,7 @@ import { buildInput } from "./HotelStage.sim";
 import { ratePrice } from "../../../../shared/src/game/deep/hotelRules";
 import { HOTEL_EVENTS } from "../../../../shared/src/game/deep/hotelSpa";
 import type { DeepSceneProps } from "./index";
+import { VTab, useVTab } from "../../components/VTabs";
 
 const pctText = (n: number): string => `${Math.round(n * 100)}%`;
 /** 改一個通路占比，差額由其他通路中最大的補（加總維持 100） */
@@ -54,7 +55,7 @@ function rebalance(cur: Record<ChannelId, number>, c: ChannelId, to: number): Re
 const TONE = { cheap: "background:#d9f0d0;color:#14301a", ok: "background:transparent", pricey: "background:#f6d3d3;color:#4a1414" } as const;
 
 export function HotelScene({ s, v, vkey }: DeepSceneProps) {
-  const [tab, setTab] = useState<"map" | "revenue" | "ops" | "geo" | "growth">("map");
+  const tab = useVTab() || "map";
   const h = v.deep?.hotel as HotelDeep | undefined;
   const act = (action: string, args: Record<string, unknown>, ok = "已更新") => run({ type: "ventureAct", kind: vkey, action, args }, ok);
   if (!h) {
@@ -90,15 +91,27 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const estateHere = pkgPref ? estateHotelByPref(s.ventures as Record<string, GState | undefined>)[pkgPref] : undefined;
   const input = { ...buildInput(h, today, clock.hour * 60 + clock.minute, { kind: wx.kind, temp: wx.temp }, calendarDay(today).m, (r) => ratePrice(h, r, today)), pkgStations: h.pkg ? pkgStationsHere : 0, estateTowers: estateHere?.buildings ?? 0, tech: h.tech, links: Object.values(h.syn ?? {}).filter(Boolean).length, bad: Math.floor(h.bad ?? 0), deals: v.cmIn?.deals.length ?? 0, entry: (v.entry?.stores ?? []).map((x) => (x.net ?? 0) >= 0) };
   const evDef = h.ev ? HOTEL_EVENTS.find((e) => e.id === h.ev!.id) : undefined;
-  const tabs = (
-    <div class="row">
-      {([["map", "🏨 館內"], ["revenue", "📈 收益與預約"], ["ops", "♨️ 溫泉・餐飲・員工"], ["growth", "🏯 旅館格・目標"], ["geo", "🗾 選址與源泉"]] as const).map(([k, label]) => (
-        <Btn key={k} small kind={tab === k ? "primary" : "ghost"} onClick={() => setTab(k)}>{label}</Btn>
-      ))}
-    </div>
-  );
   return (
     <>
+
+      {tab === "map" && (
+        <>
+          {evDef && (
+            <Card title={`${evDef.icon} ${evDef.title}`} right={<Chip tone="amber">要處理</Chip>}>
+              <div class="stack">
+                <p class="small dim">{evDef.text}　沒處理的話，期限到了會自動採預設選項。</p>
+                {evDef.options.map((o) => (
+                  <Btn key={o.id} small kind={o.id === evDef.defaultOption ? "ghost" : "primary"} onClick={() => act("resolveEvent", { option: o.id }, "已處理")}>
+                    {o.label}　<span class="small dim">{o.hint}{o.id === evDef.defaultOption ? "（預設）" : ""}</span>
+                  </Btn>
+                ))}
+              </div>
+            </Card>
+          )}
+          <Card title="🏨 館內剖面圖">
+            <HotelStageView input={input} />
+          </Card>
+      <VTab id="map">
       <Card title={`♨️ ${site.name}（${site.pref}）・${rooms} 間客房`} right={<Chip tone={buffer < 10 ? "red" : buffer < 30 ? "amber" : "green"}>緩衝 {buffer} 天</Chip>}>
         <div class="stack">
           <p class="small dim">{site.blurb}</p>
@@ -126,25 +139,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
           )}
         </div>
       </Card>
-
-      {tabs}
-      {tab === "map" && (
-        <>
-          {evDef && (
-            <Card title={`${evDef.icon} ${evDef.title}`} right={<Chip tone="amber">要處理</Chip>}>
-              <div class="stack">
-                <p class="small dim">{evDef.text}　沒處理的話，期限到了會自動採預設選項。</p>
-                {evDef.options.map((o) => (
-                  <Btn key={o.id} small kind={o.id === evDef.defaultOption ? "ghost" : "primary"} onClick={() => act("resolveEvent", { option: o.id }, "已處理")}>
-                    {o.label}　<span class="small dim">{o.hint}{o.id === evDef.defaultOption ? "（預設）" : ""}</span>
-                  </Btn>
-                ))}
-              </div>
-            </Card>
-          )}
-          <Card title="🏨 館內剖面圖">
-            <HotelStageView input={input} />
-          </Card>
+      </VTab>
           <BrandEntryCard venture={vkey} />
         </>
       )}

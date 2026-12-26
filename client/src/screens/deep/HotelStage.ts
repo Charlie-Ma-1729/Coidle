@@ -30,6 +30,7 @@ import {
 } from "./HotelStage.sim";
 import type { RoomId } from "../../../../shared/src/game/deep/hotelData";
 import { drawEntryMall } from "./entryMall";
+import { placeWorld, type Cam } from "../../ui/camera";
 
 const ROOM_ACCENT: Record<RoomId, number> = { single: 0x9aa3b8, twin: 0x6fa8dc, tatami: 0xb5a36a, wayo: 0xe07fa0, bathview: 0x52b788, open_air: 0x2ec4b6, hanare: 0xf0a030, suite: 0xd4af37 };
 const mix = (a: number, b: number, t: number): number => {
@@ -43,6 +44,12 @@ const TECH_COLOR: Record<string, number> = { pms: 0x8fb8ff, rms: 0x7fe0a0, selfi
 export class HotelStage {
   private app!: Application;
   private world = new Container();
+  private cam: Cam | null = null;
+
+  setCamera(c: Cam | null): void {
+    this.cam = c;
+    this.fit();
+  }
   private g = new Graphics();
   private crowd = new HotelCrowd();
   private input: StageInput | null = null;
@@ -140,10 +147,7 @@ export class HotelStage {
     if (!this.app) return;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
-    const raw = Math.min(sw / W, sh / H);
-    const scale = raw >= 1 ? Math.floor(raw * 4) / 4 : raw;
-    this.world.scale.set(scale);
-    this.world.position.set(Math.round((sw - W * scale) / 2), Math.round((sh - H * scale) / 2));
+    placeWorld(this.world, sw, sh, W, H, this.cam);
   }
 
   private tick(dt: number): void {

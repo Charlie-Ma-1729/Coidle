@@ -5,6 +5,7 @@ import { api } from "../api";
 import { Btn, Card, Chip } from "../components/ui";
 import { money } from "../format";
 import { errMsg, mallId, toast } from "../store";
+import { confirmThen } from "../components/ConfirmHost";
 
 type Partner = { key: string; name: string; value: number };
 const kindOf = (key: string): string => key.split("#")[0]!;
@@ -114,7 +115,7 @@ export function CrossGroupCard({ s }: { s: PublicMallState }) {
                         </option>
                       ))}
                   </select>
-                  <Btn small kind="primary" disabled={busy || !pick[d.id]} onClick={() => act(() => api.dealRespond(id, d.id, true, pick[d.id]), "已接受")}>
+                  <Btn small kind="primary" disabled={busy || !pick[d.id]} onClick={() => confirmThen("接受這份合作？\n接受後照約履行。", () => act(() => api.dealRespond(id, d.id, true, pick[d.id]), "已接受"))}>
                     接受
                   </Btn>
                   <Btn small kind="ghost" disabled={busy} onClick={() => act(() => api.dealRespond(id, d.id, false), "已婉拒")}>

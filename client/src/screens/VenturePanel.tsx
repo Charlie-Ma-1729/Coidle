@@ -1,11 +1,14 @@
 import { CASE_BY_ID } from "@coidle/shared";
+import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 import { dayOfTick, instanceName, type GMetric, type GState, type MallFx, type PublicMallState, type VentureSpec } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { run } from "../store";
-import { DEEP_SCENES } from "./deep";
+import { DEEP_SCENES, GAME_KINDS } from "./deep";
 import { TenderPanel } from "./TenderCard";
+import { VentureGame } from "./VentureGame";
+import { VENTURE_TABS, VTab, VTabs } from "../components/VTabs";
 
 const fmtMetric = (m: GMetric, v: number | undefined): string => {
   if (v === undefined) return "—";
@@ -35,7 +38,7 @@ function fxLines(fx: MallFx): string[] {
 }
 
 /** 通用事業面板：資產、報價、專攻、事件、成果。階段 4 的四個事業共用，內容全來自規格 */
-export function VenturePanel({ s, spec, v, vkey }: { s: PublicMallState; spec: VentureSpec; v: GState; vkey?: string }) {
+export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMallState; spec: VentureSpec; v: GState; vkey?: string; extra?: ComponentChildren; onBack?: () => void }) {
   const key = vkey ?? spec.kind;
   const [target, setTarget] = useState<Record<string, number>>({ ...v.assets });
   const day = dayOfTick(s.tick);
@@ -54,10 +57,11 @@ export function VenturePanel({ s, spec, v, vkey }: { s: PublicMallState; spec: V
   const fx = fxLines(spec.fx ? spec.fx(v, s.level) : {});
   const slump = v.slump && v.slump.until > day ? v.slump : null;
   const Scene = DEEP_SCENES[spec.kind];
-  return (
+  // 整頁畫面的事業：下面這些共用卡片交給場景收進自己的面板
+  const game = GAME_KINDS.has(spec.kind) && !!(v.deep as Record<string, unknown> | undefined)?.[spec.kind];
+  const eventCard = (
     <>
       <GovSigns s={s} kind={key.split("#")[0]!} day={day} />
-      {Scene && <Scene s={s} spec={spec} v={v} vkey={key} />}
       {ev && (
         <Card title={`${ev.icon} ${ev.title}`} right={<Chip tone="amber">要處理</Chip>}>
           <div class="stack">
@@ -70,6 +74,13 @@ export function VenturePanel({ s, spec, v, vkey }: { s: PublicMallState; spec: V
           </div>
         </Card>
       )}
+    </>
+  );
+  const common = (
+    <>
+      {/* 整頁畫面的事件卡收在總覽，由「下一步」帶過去 */}
+      {game && spec.kind !== "talent" && onBack ? <VTab id="sum">{eventCard}</VTab> : eventCard}
+      <VTab id="sum">
       <Card title={`${spec.icon} ${instanceName(spec, key, v)}`} right={<span class="row" style={{ gap: 4 }}>{v.jv && <Chip tone="cyan" title={`夥伴出資 ${Math.round(v.jv.share * 100)}%：利潤分給夥伴，現金不能轉出`}>🤝 與「{v.jv.partnerName}」合資</Chip>}<Chip tone={month30 >= 0 ? "green" : "red"}>近 {v.hist.length} 天 {money(month30)}</Chip></span>}>
         <div class="stack">
           <div class="kv-grid">
@@ -161,7 +172,23 @@ export function VenturePanel({ s, spec, v, vkey }: { s: PublicMallState; spec: V
         </div>
       </Card>
       <TenderPanel s={s} v={v} vkey={key} kind={spec.kind} />
+      {extra}
+      </VTab>
     </>
+  );
+  if (game && Scene && spec.kind === "talent") return <Scene s={s} spec={spec} v={v} vkey={key} common={common} onBack={onBack} />;
+  if (game && Scene && onBack)
+    return (
+      <VentureGame s={s} spec={spec} v={v} vkey={key} onBack={onBack}>
+        <Scene s={s} spec={spec} v={v} vkey={key} />
+        {common}
+      </VentureGame>
+    );
+  return (
+    <VTabs vkey={key} tabs={(v.deep as Record<string, unknown> | undefined)?.[spec.kind] ? VENTURE_TABS[spec.kind] : undefined}>
+      {Scene && <Scene s={s} spec={spec} v={v} vkey={key} />}
+      {common}
+    </VTabs>
   );
 }
 

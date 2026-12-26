@@ -15,7 +15,7 @@ export interface LabResult {
   notes: string[];
 }
 
-const KINDS = ["logistics", "ads", "hotel", "energy"] as const;
+const KINDS = ["logistics", "ads", "hotel", "energy", "talent", "food", "pharma", "tech", "finance", "estate", "rail"] as const;
 const STARTER_ASSETS: Record<string, Record<string, number>> = { logistics: { trucks: 6 }, ads: { screens: 6 } };
 
 export function ventureLab(input: MallState, days: number): LabResult {
@@ -42,11 +42,11 @@ export function ventureLab(input: MallState, days: number): LabResult {
 
   if (!s.group) step({ type: "foundGroup", name: "實驗集團" });
   if (!s.group) return { state: input, notes: [...notes, "沒辦法設立集團，維持原狀"] };
-  if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "mall", to: "treasury", amount: 24_000_000_000 });
+  if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "mall", to: "treasury", amount: 44_000_000_000 });
   for (const kind of KINDS) {
     if (!(s.ventures as Record<string, GState> | undefined)?.[kind]) step({ type: "foundVenture", kind });
     if (!(s.ventures as Record<string, GState> | undefined)?.[kind]) continue;
-    if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "treasury", to: kind, amount: 5_000_000_000 });
+    if (s.group.treasury !== undefined) step({ type: "groupTransfer", from: "treasury", to: kind, amount: 4_000_000_000 });
     const assets = STARTER_ASSETS[kind];
     if (assets) step({ type: "ventureOps", kind, assets });
   }
@@ -71,6 +71,10 @@ export function ventureLab(input: MallState, days: number): LabResult {
     act("unitBuild", { site: "s_koga", type: "battery", n: 2 });
     act("setRoute", { site: "s_koga", route: "fit" });
   }
+
+  // 食品、藥妝、科技：先蓋幾座設施，房間裡才有東西
+  const builds: [string, string, number][] = [["food", "plant", 2], ["food", "shelf", 3], ["pharma", "store", 3], ["pharma", "clinic", 1], ["pharma", "depot", 1], ["pharma", "lab", 2], ["tech", "fc", 2], ["tech", "locker", 6], ["tech", "hub", 2], ["tech", "tower", 3]];
+  for (const [kind, asset, num] of builds) if ((s.ventures as Record<string, GState> | undefined)?.[kind]) step({ type: "ventureAct", kind, action: "build", args: { asset, n: num } });
 
   for (let d = 0; d < n; d++) {
     // 廣告：每天把名單上的第一位廣告主簽下來（簽不起就略過）

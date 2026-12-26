@@ -8,6 +8,7 @@ import type { DeepSceneProps } from "./index";
 import { BrandEntryCard } from "../../components/BrandEntryCard";
 import { TechStageView } from "./TechStageView";
 import { snapshotOf } from "./TechStage.sim";
+import { VTab } from "../../components/VTabs";
 
 const ASSET_IDS: TechAssetId[] = ["fc", "locker", "hub", "tower", "wifi", "buy"];
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -43,6 +44,7 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
   );
   return (
     <>
+      <VTab id="map">
       <Card title="📱 電商與支付街景" right={<Chip tone={rep >= 60 ? "green" : rep >= 40 ? "amber" : "red"}>{`口碑 ${rep}`}</Chip>}>
         <div class="stack">
           <TechStageView input={input} />
@@ -52,7 +54,8 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
-      <BrandEntryCard venture={vkey} />
+      </VTab>
+      <VTab id="ops">
       <Card title="📊 營運報表" right={<Chip tone="dim">{`今天旺季係數 ×${season.toFixed(2)}`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -100,6 +103,8 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="build">
       <Card title="🏭 設施" right={<Chip tone="dim">{`${fc} 中心・${lockers} 櫃・${hubs} 支付・${towers} 基地台・${wifi} 網路・${buys} 採購`}</Chip>}>
         <div class="stack">
           {ASSET_IDS.map((id) => {
@@ -129,6 +134,8 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           })}
         </div>
       </Card>
+      </VTab>
+      <VTab id="ops">
       <Card title="🎛️ 方案" right={<Chip tone="dim">每天都能調</Chip>}>
         <div class="stack">
           <div class="stack">
@@ -162,6 +169,8 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      </VTab>
+      <VTab id="data">
       <Card title="📡 通信與大數據" right={<Chip tone="dim">{`訂閱戶 ${Math.round(d.subs ?? 0).toLocaleString()}／${(towers * TECH.subPerTower).toLocaleString()}`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -187,6 +196,8 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      </VTab>
+      <VTab id="build">
       <Card title="🧩 採購折扣（半導體・機器人）" right={<Chip tone="dim">{`${buys} 座採購中心`}</Chip>}>
         <div class="stack">
           {(() => {
@@ -204,6 +215,8 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           })()}
         </div>
       </Card>
+      </VTab>
+      <VTab id="data">
       <Card title="🏬 與商場的連動" right={<Chip tone="dim">{`商場 ${link} 間店・取貨櫃站 ${lockers} 座`}</Chip>}>
         <div class="stack">
           <p class="small dim">
@@ -215,6 +228,10 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">⑤ 館內網路：站前客流 +{(wifiTrafficOf(wifi, wifi > 0 ? (d.ana ?? 0) : 0) * 100).toFixed(1)}%（每個 +{(TECH.wifiTraffic * 100).toFixed(1)}%、最多 +{(TECH.wifiTrafficCap * 100).toFixed(1)}%，進階分析更好；和取貨櫃站合併後仍夾在 +4%）。⑥ 採購中心：商場工坊的研發費折扣（見上）。點數互通已開放：和私鐵的交通卡互通，開關在「方案」卡。</p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="data">
+      <BrandEntryCard venture={vkey} />
+      </VTab>
     </>
   );
 }

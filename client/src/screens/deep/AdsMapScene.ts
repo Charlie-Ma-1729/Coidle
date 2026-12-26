@@ -12,6 +12,7 @@ import { PERSON_H, UMBRELLA_H, getBubbleTexture, getGlowTexture, getPersonTextur
 import { MAP_H, MAP_W, SPLIT_Y, railcarLook, heatAt, hitSlot, slotBitOfMinute, slotNameOfBit, slotViews, type SlotView } from "./AdsMap";
 import { World, lookAtScreens, type Actor } from "./AdsMapSim";
 import { birdTexture, buildWorld, busTexture, carTexture, cloudTexture, confettiTexture, creativeTexture, lanternTexture, pigeonTexture, puffTexture, signalTexture, standbyTexture, trainTexture } from "./AdsArt";
+import { placeWorld, type Cam } from "../../ui/camera";
 
 export interface AdsMapData {
   a: AdsDeep;
@@ -59,6 +60,12 @@ const tintOf = (t: { color: number; alpha: number }, k = 1.25): number => mix(0x
 export class AdsMapScene {
   private app!: Application;
   private world = new Container();
+  private cam: Cam | null = null;
+
+  setCamera(c: Cam | null): void {
+    this.cam = c;
+    this.fit();
+  }
   private ext!: Sprite;
   private int!: Sprite;
   private lights!: Sprite;
@@ -197,10 +204,7 @@ export class AdsMapScene {
     if (!this.app) return;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
-    const raw = Math.min(sw / MAP_W, sh / MAP_H);
-    const scale = raw >= 1 ? Math.floor(raw * 4) / 4 : raw;
-    this.world.scale.set(scale);
-    this.world.position.set(Math.round((sw - MAP_W * scale) / 2), Math.round((sh - MAP_H * scale) / 2));
+    placeWorld(this.world, sw, sh, MAP_W, MAP_H, this.cam);
   }
 
   private currentMinute(): number {

@@ -5,6 +5,7 @@ import { api, type BrandEntryList } from "../api";
 import { errMsg, mallId, spectating, toast } from "../store";
 import { money } from "../format";
 import { Btn, Card, Chip } from "./ui";
+import { confirmThen } from "./ConfirmHost";
 
 const STATUS: Record<string, string> = { open: "議價中", agreed: "已進駐", left: "沒談成", expired: "逾期作廢", ended: "已結束" };
 const timeLeft = (at: number) => {
@@ -103,7 +104,7 @@ export function BrandEntryCard({ venture }: { venture?: string }) {
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {mine ? (
               <>
-                <Btn small kind="primary" onClick={() => go(api.brandAct(id, e.id, "accept"), venture ? "已進駐" : "已接受")}>
+                <Btn small kind="primary" onClick={() => confirmThen("接受這份進駐條件？\n談定後照約收租與抽成。", () => go(api.brandAct(id, e.id, "accept"), venture ? "已進駐" : "已接受"))}>
                   {venture ? "進駐" : "接受"}
                 </Btn>
                 <Btn small onClick={() => setCountering(countering === e.id ? null : e.id)}>
@@ -111,14 +112,14 @@ export function BrandEntryCard({ venture }: { venture?: string }) {
                 </Btn>
               </>
             ) : null}
-            <Btn small kind="ghost" onClick={() => go(api.brandAct(id, e.id, "leave"), venture ? "已取消進駐" : "已回覆不接受")}>
+            <Btn small kind="ghost" onClick={() => confirmThen("取消這筆進駐？\n取消後這份條件就作廢。", () => go(api.brandAct(id, e.id, "leave"), venture ? "已取消進駐" : "已回覆不接受"), { danger: true })}>
               {venture ? "取消進駐" : "不接受"}
             </Btn>
           </div>
         ) : null}
         {e.status === "agreed" && venture && !spectating.value ? (
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            <Btn small kind="ghost" onClick={() => go(api.brandAct(id, e.id, "withdraw"), isFacilityEntry(e.cat) ? "已撤出" : "已撤櫃")}>
+            <Btn small kind="ghost" onClick={() => confirmThen("撤出這個據點？\n裝潢費拿不回來。", () => go(api.brandAct(id, e.id, "withdraw"), isFacilityEntry(e.cat) ? "已撤出" : "已撤櫃"), { danger: true })}>
               {isFacilityEntry(e.cat) ? "撤出" : "撤櫃"}
             </Btn>
             {e.renewable ? <small class="dim">租約快到期：用上面的表單重新提出申請即可續約。</small> : null}

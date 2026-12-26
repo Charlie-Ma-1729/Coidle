@@ -39,7 +39,6 @@ export const KEIBA_SPEC: VentureSpec = {
     { id: "breeding", name: "生產育成與廄舍" },
   ],
   metrics: [
-    { id: "raceDay", label: "今天開催", fmt: "int" },
     { id: "crowd", label: "入場人數", fmt: "int" },
     { id: "horses", label: "寄養馬匹", fmt: "int" },
   ],

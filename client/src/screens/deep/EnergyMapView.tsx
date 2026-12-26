@@ -1,5 +1,8 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { EnergyMapScene, MapInput } from "./EnergyMapScene";
+import { CameraBar } from "../../ui/camera";
+import { thirds } from "./cameras";
+import { MAP_H, MAP_W } from "./EnergyMapModel";
 
 /** 電力事業的動態場景：進到事業頁才載入 Pixi。動畫只是示意，帳目以伺服器日報為準。 */
 export function EnergyMapView(props: MapInput) {
@@ -32,5 +35,10 @@ export function EnergyMapView(props: MapInput) {
     scene.current?.setInput(props);
   });
 
-  return <div class="en-map" ref={host} aria-label="發電場動態示意圖" style="position:relative;width:100%;aspect-ratio:16/9;background:#070b1f;border-radius:6px;overflow:hidden" />;
+  return (
+    <>
+      <CameraBar stage={scene} cams={thirds(MAP_W, MAP_H, ["發電場", "中段", "送電端"])} />
+      <div class="en-map" ref={host} aria-label="發電場動態示意圖" style="position:relative;width:100%;aspect-ratio:16/9;background:#070b1f;border-radius:6px;overflow:hidden" />
+    </>
+  );
 }

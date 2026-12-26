@@ -13,7 +13,7 @@ describe("事業實驗室（Overseer 測試商場用）", () => {
     expect(a.state.tick).toBe(s0.tick);
     expect(a.state.group).toBeTruthy();
     const vs = a.state.ventures as Record<string, GState>;
-    expect(Object.keys(vs).sort()).toEqual(["ads", "energy", "hotel", "logistics"]);
+    expect(Object.keys(vs).sort()).toEqual(["ads", "energy", "estate", "finance", "food", "hotel", "logistics", "pharma", "rail", "talent", "tech"]);
     for (const k of Object.keys(vs)) {
       expect(vs[k]!.hist.length).toBeGreaterThanOrEqual(5);
       expect(vs[k]!.cash).toBeDefined();

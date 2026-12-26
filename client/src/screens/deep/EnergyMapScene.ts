@@ -40,6 +40,7 @@ import {
   wheelTexture,
 } from "./EnergyPixel";
 import { HORIZON, MAP_H, MAP_W, ROAD_Y, SUBST, YARD, batteryDay, hitObject, layoutSite, priceTone, type SceneObject, seasonOf, siteDayFracs, viewOf, wirePoints, type BatteryHour, type MapView, type SiteLayout } from "./EnergyMapModel";
+import { placeWorld, type Cam } from "../../ui/camera";
 
 export interface MapInput {
   sites: EnergySite[];
@@ -85,6 +86,12 @@ interface Walker {
 export class EnergyMapScene {
   private app!: Application;
   private world = new Container();
+  private cam: Cam | null = null;
+
+  setCamera(c: Cam | null): void {
+    this.cam = c;
+    this.fit();
+  }
   private sky = new Graphics();
   private celestial = new Graphics();
   private cloudsL = new Container();
@@ -204,10 +211,7 @@ export class EnergyMapScene {
     if (!this.app) return;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
-    const raw = Math.min(sw / MAP_W, sh / MAP_H);
-    const scale = raw >= 1 ? Math.floor(raw * 4) / 4 : raw; // 四分之一級距（最近鄰取樣，仍然銳利）
-    this.world.scale.set(scale);
-    this.world.position.set(Math.round((sw - MAP_W * scale) / 2), Math.round((sh - MAP_H * scale) / 2));
+    placeWorld(this.world, sw, sh, MAP_W, MAP_H, this.cam);
   }
 
   // ───────── 建立場景物件 ─────────

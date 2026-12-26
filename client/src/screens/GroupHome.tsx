@@ -38,6 +38,7 @@ import { api, request } from "../api";
 import { IpoIssuerBlock } from "../components/IpoPanels";
 import { ShareholderMeeting } from "../components/ShareholderMeeting";
 import { money } from "../format";
+import { VentureIntroSheet, type Intro } from "../components/VentureIntro";
 import { SitePicker } from "../components/SitePicker";
 import { errMsg, groupPage, groupTab, leaveMall, mallId, mallInfo, myMalls, refreshHoldings, refreshMe, run, state, toast, user } from "../store";
 import { confirmThen } from "../components/ConfirmHost";
@@ -46,6 +47,7 @@ import { GroupTodoList, groupTodos } from "./GroupTodos";
 import { Staffing } from "./Group";
 import { GroupTownView } from "./GroupTownView";
 import { VenturePanel } from "./VenturePanel";
+import { GAME_KINDS } from "./deep";
 import { SpecialCard } from "../components/SpecialCard";
 import { GroupShadowCard } from "../components/GroupShadowCard";
 import { TenderSummary } from "./TenderCard";
@@ -515,8 +517,10 @@ export function FundsCard({ s, to, from }: { s: PublicMallState; to?: string; fr
 /** 開辦新事業（含同類多開，門檻極高） */
 function OpenNew({ s }: { s: PublicMallState }) {
   const [names, setNames] = useState<Record<string, string>>({});
+  const [intro, setIntro] = useState<Intro | null>(null);
   const mode = groupMode(s);
   return (
+    <>
     <Card title="➕ 開辦事業">
       <div class="company-grid">
         {ALL_VENTURE_DEFS.map((def) => {
@@ -555,11 +559,21 @@ function OpenNew({ s }: { s: PublicMallState }) {
               />
               <Btn
                 small
-                kind="primary"
-                disabled={!!why || (!!names[def.kind]?.trim() && !cleanGroupName(names[def.kind]))}
-                onClick={() => run({ type: "foundVenture", kind: def.kind, ...(names[def.kind]?.trim() ? { name: names[def.kind]!.trim() } : {}) }, `開辦了「${names[def.kind]?.trim() || def.name}」`)}
+                kind={why ? "ghost" : "primary"}
+                disabled={!!names[def.kind]?.trim() && !cleanGroupName(names[def.kind])}
+                onClick={() => {
+                  const title = names[def.kind]?.trim() || def.name;
+                  setIntro({
+                    def,
+                    cost,
+                    why,
+                    name: title,
+                    payNote: [mode ? (s.hq || (s.group?.treasury ?? 0) >= cost ? "集團庫出資" : "商場出資") : "", def.kind === "finance" ? `另鎖定準備金 ${money(FIN.reserveBase)}` : ""].filter(Boolean).join("，") || undefined,
+                    onFound: () => run({ type: "foundVenture", kind: def.kind, ...(names[def.kind]?.trim() ? { name: names[def.kind]!.trim() } : {}) }, `開辦了「${title}」`),
+                  });
+                }}
               >
-                開辦{mode ? `（${s.hq || (s.group?.treasury ?? 0) >= cost ? "集團庫出資" : "商場出資"}）` : ""}
+                看簡介・開辦
               </Btn>
               {why && <small class="dim">{why}。只有掌權者可以開辦。</small>}
             </div>
@@ -567,6 +581,8 @@ function OpenNew({ s }: { s: PublicMallState }) {
         })}
       </div>
     </Card>
+      {intro && <VentureIntroSheet {...intro} onClose={() => setIntro(null)} />}
+    </>
   );
 }
 
@@ -596,12 +612,32 @@ export function VenturePage({ vkey }: { vkey: string }) {
       </div>
     );
   }
+  if (spec && GAME_KINDS.has(spec.kind) && (v as { deep?: Record<string, unknown> }).deep?.[spec.kind]) {
+    return (
+      <div class="venture-page">
+        <VenturePanel
+          s={s}
+          spec={spec}
+          v={v as GState}
+          vkey={vkey}
+          onBack={() => (groupPage.value = "home")}
+          extra={
+            <>
+              <SpecialCard s={s} vkey={vkey} />
+              <RenameRow vkey={vkey} name={(v as { name?: string }).name} fallback={instanceName(spec, vkey, v as GState)} cash={(v as { cash?: number }).cash} />
+              {(v as { cash?: number }).cash !== undefined && <FundsCard s={s} to={vkey} from="treasury" />}
+            </>
+          }
+        />
+      </div>
+    );
+  }
   return (
     <div class="venture-page">
       {back}
       <RenameRow vkey={vkey} name={(v as { name?: string }).name} fallback={spec ? instanceName(spec, vkey, v as GState) : "人力派遣・教育"} cash={(v as { cash?: number }).cash} />
-      {spec ? <VenturePanel s={s} spec={spec} v={v as GState} vkey={vkey} /> : <Staffing s={s} v={v as StaffingState} />}
-      <SpecialCard s={s} vkey={vkey} />
+      {spec ? <VenturePanel s={s} spec={spec} v={v as GState} vkey={vkey} extra={<SpecialCard s={s} vkey={vkey} />} /> : <Staffing s={s} v={v as StaffingState} />}
+      {!spec && <SpecialCard s={s} vkey={vkey} />}
       {(v as { cash?: number }).cash !== undefined && <FundsCard s={s} to={vkey} from="treasury" />}
     </div>
   );

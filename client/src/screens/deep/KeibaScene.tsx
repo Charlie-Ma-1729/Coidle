@@ -1,6 +1,9 @@
-// 競馬事業的場景：選定用地；之後播自己場地的比賽——和電視轉播是同一場、同一個元件。
+// 競馬事業的畫面：選定用地；之後是競馬場的像素場景，「轉播」分頁播自己場地的比賽（和電視轉播是同一場、同一個元件）。
 import { useEffect, useRef, useState } from "preact/hooks";
-import { PREFS, keibaSiteOf, type KeibaBoard, type RaceView } from "@coidle/shared";
+import { PREFS, dayOfTick, dayWeather, isHostDay, keibaSiteOf, timeInfo, type KeibaBoard, type RaceView } from "@coidle/shared";
+import { Card, Chip, Btn } from "../../components/ui";
+import { VTab } from "../../components/VTabs";
+import { KeibaStageView } from "./KeibaStageView";
 import { request } from "../../api";
 import { errMsg, run, toast } from "../../store";
 import { Broadcast } from "../keiba/Broadcast";
@@ -10,9 +13,34 @@ interface PrefUse {
   [pref: string]: { venues: number; cap: number; days: number; quota: number };
 }
 
-export function KeibaScene({ v, vkey }: DeepSceneProps) {
+export function KeibaScene({ s, v, vkey }: DeepSceneProps) {
   const site = keibaSiteOf(v);
-  return site ? <VenueLive name={site.name} pref={site.pref} days={site.days} built={(v.assets.course ?? 0) > 0} /> : <SiteForm vkey={vkey} />;
+  if (!site) return <SiteForm vkey={vkey} />;
+  const today = dayOfTick(s.tick);
+  const clock = timeInfo(s.tick);
+  const n = (id: string) => v.assets[id] ?? 0;
+  const raceDay = n("course") > 0 && isHostDay(site.days, today);
+  const m = v.last?.m ?? {};
+  return (
+    <>
+      <VTab id="map">
+        <Card title={`🏇 ${site.name}`} right={<Chip tone={raceDay ? "green" : "dim"}>{raceDay ? "本日開催" : "非開催日"}</Chip>}>
+          <div class="stack">
+            <KeibaStageView
+              input={{ course: n("course"), stand: n("stand"), night: n("night"), food: n("food"), offtrack: n("offtrack"), stable: n("stable"), farm: n("farm"), raceDay, crowd: Math.round(m.crowd ?? 0), day: today, minute: clock.hour * 60 + clock.minute, weather: dayWeather(today).kind, event: !!v.event }}
+            />
+            <p class="small dim">
+              {site.pref}・年間開催 {site.days} 天・{site.turn === "left" ? "左" : "右"}回り。
+              {n("course") === 0 ? "蓋好「跑道與場地」之後，主辦方才會排開催。" : raceDay ? `昨天入場 ${Math.round(m.crowd ?? 0).toLocaleString()} 人・寄養 ${n("stable") * 10} 匹。` : `平日晨操；寄養 ${n("stable") * 10} 匹、場外發售 ${n("offtrack")} 處。`}
+            </p>
+          </div>
+        </Card>
+      </VTab>
+      <VTab id="tv">
+        <VenueLive name={site.name} built={n("course") > 0} />
+      </VTab>
+    </>
+  );
 }
 
 function SiteForm({ vkey }: { vkey: string }) {
@@ -26,8 +54,8 @@ function SiteForm({ vkey }: { vkey: string }) {
   const left = use ? use.quota - use.days : 0;
   const value = days || String(use ? (use.venues === 0 ? Math.ceil(use.quota / 2) : left) : 0);
   return (
-    <section class="gov-card">
-      <strong>選定競馬場用地</strong>
+    <Card title="🏇 選定競馬場用地" class="kb-site">
+      <div class="stack">
       <label>
         都道府縣
         <select value={pref} onChange={(e) => (setPref((e.target as HTMLSelectElement).value), setDays(""))}>
@@ -56,14 +84,15 @@ function SiteForm({ vkey }: { vkey: string }) {
         一年開催天數
         <input type="number" min={12} max={left} value={value} onInput={(e) => setDays((e.target as HTMLInputElement).value)} />
       </label>
-      <button type="button" disabled={!name.trim() || !use || use.venues >= use.cap || left < 12} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "site", args: { pref, name: name.trim(), turn, days: Number(value) } } as never)}>
+      <Btn kind="primary" disabled={!name.trim() || !use || use.venues >= use.cap || left < 12} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "site", args: { pref, name: name.trim(), turn, days: Number(value) } } as never)}>
         申請許可
-      </button>
-    </section>
+      </Btn>
+      </div>
+    </Card>
   );
 }
 
-function VenueLive({ name, pref, days, built }: { name: string; pref: string; days: number; built: boolean }) {
+function VenueLive({ name, built }: { name: string; built: boolean }) {
   const [view, setView] = useState<RaceView | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const offset = useRef(0);
@@ -88,13 +117,10 @@ function VenueLive({ name, pref, days, built }: { name: string; pref: string; da
     return () => clearInterval(timer);
   }, [name]);
   return (
-    <section>
-      <p>
-        <strong>🏇 {name}</strong>（{pref}・年間 {days} 天）
-      </p>
-      {!built && <p class="empty">蓋好「跑道與場地」之後，主辦方才會排開催。</p>}
+    <Card title="📺 本場轉播" right={<Chip tone="dim">和電視轉播是同一場</Chip>}>
+      {!built && <p class="small dim">蓋好「跑道與場地」之後，主辦方才會排開催。</p>}
       {built && view && <Broadcast key={view.race.id} view={view} offset={offset.current} />}
-      {built && !view && <p class="empty">{next ? "載入中…" : "接下來七天沒有排到本場的開催日。"}</p>}
-    </section>
+      {built && !view && <p class="small dim">{next ? "載入中…" : "接下來七天沒有排到本場的開催日。"}</p>}
+    </Card>
   );
 }

@@ -8,7 +8,7 @@ import type { GeoPin } from "../ui/geomap/types";
 import { gameDeadlineAtMs, moneyShort } from "../format";
 import { hubRequest, mallId, shadowTarget, state, toast, worldFocus } from "../store";
 import { serverTickNow } from "../serverTime";
-import { confirmThen } from "../components/ConfirmHost";
+import { confirmThen, ask } from "../components/ConfirmHost";
 
 const DAY = 86_400_000;
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
@@ -51,7 +51,7 @@ function TradePanel({ entry, onDone }: { entry: DirectoryEntry; onDone: () => vo
       </p>
       <div class="row">
         <input type="number" min={TRADE_MIN_FUNDS} step={10_000} value={amount} onInput={(e) => setAmount((e.target as HTMLInputElement).value)} style={{ width: "110px" }} />
-        <Btn small disabled={busy} onClick={() => void go((id) => api.tradeFunds(id, entry.key, Number(amount)), "資金已送出")}>
+        <Btn small disabled={busy} onClick={() => confirmThen(`送 ${moneyShort(Number(amount))} 給「${entry.name}」？\n送出就拿不回來。`, () => go((id) => api.tradeFunds(id, entry.key, Number(amount)), "資金已送出"))}>
           💴 送資金
         </Btn>
       </div>
@@ -65,7 +65,7 @@ function TradePanel({ entry, onDone }: { entry: DirectoryEntry; onDone: () => vo
             ))}
           </select>
           <input type="number" min={TRADE_MIN_GOODS} max={TRADE_MAX_GOODS} value={qty} onInput={(e) => setQty((e.target as HTMLInputElement).value)} style={{ width: "70px" }} />
-          <Btn small disabled={busy || !shopId} onClick={() => void go((id) => api.tradeGoods(id, entry.key, shopId, Number(qty)), "貨已送出")}>
+          <Btn small disabled={busy || !shopId} onClick={() => confirmThen(`調貨給「${entry.name}」？\n送出就拿不回來。`, () => go((id) => api.tradeGoods(id, entry.key, shopId, Number(qty)), "貨已送出"))}>
             📦 調貨
           </Btn>
         </div>
@@ -91,6 +91,7 @@ function AffiliatePanel({ entry, onDone }: { entry: DirectoryEntry; onDone: () =
   const send = async () => {
     const id = mallId.value;
     if (id === null || busy) return;
+    if (!(await ask(`調貨 ${qty} 個給「${entry.name}」？\n送出就拿不回來。`))) return;
     setBusy(true);
     try {
       const r = await api.tradeGoods(id, entry.key, shop.id, Number(qty));
@@ -136,6 +137,7 @@ function CompetePanel({ entry, shieldedUntil, scoutedUntil, onDone, defaultPerso
   const scout = async () => {
     const id = mallId.value;
     if (id === null || busy) return;
+    if (!(await ask(`刺探「${entry.name}」？\n費用立刻支付，不能取消。`))) return;
     setBusy(true);
     try {
       const r = await api.scout(id, entry.key);
@@ -150,6 +152,7 @@ function CompetePanel({ entry, shieldedUntil, scoutedUntil, onDone, defaultPerso
   const go = async () => {
     const id = mallId.value;
     if (id === null || busy) return;
+    if (!(await ask(`對「${entry.name}」辦搶客促銷？\n費用立刻支付，不能取消。`, { danger: true }))) return;
     setBusy(true);
     try {
       const r = await api.compete(id, entry.key, persona);
@@ -206,6 +209,7 @@ export function RowdyButton({ entry, shielded, onDone }: { entry: DirectoryEntry
   const go = async () => {
     const id = mallId.value;
     if (id === null || busy) return;
+    if (!(await ask(`派人去「${entry.name}」鬧事？\n費用 ${moneyShort(cost)}，派出去就叫不回來。`, { danger: true }))) return;
     setBusy(true);
     try {
       const r = await api.rowdy(id, entry.key, scale);
@@ -252,6 +256,7 @@ export function SmearButton({ entry, shielded, onDone }: { entry: DirectoryEntry
   const go = async () => {
     const id = mallId.value;
     if (id === null || busy) return;
+    if (!(await ask(`放出「${entry.name}」的料？\n費用立刻支付，不能撤回。`, { danger: true }))) return;
     setBusy(true);
     try {
       const r = await api.smear(id, entry.key, topic);
@@ -312,10 +317,10 @@ export function TrollMoleRow({ entry, shielded, onDone }: { entry: DirectoryEntr
     <div class="stack">
       <TrollScalePick value={scale} onChange={setScale} />
       <div class="row">
-        <Btn small kind="danger" disabled={busy || shielded} onClick={() => void run(async (id) => toast(`「${(await api.troll(id, entry.key, scale)).target}」的負評開始湧出`, "ok"))}>
+        <Btn small kind="danger" disabled={busy || shielded} onClick={() => confirmThen(`對「${entry.name}」洗負評？\n費用立刻支付，不能取消；被查到口碑會重挫。`, () => run(async (id) => toast(`「${(await api.troll(id, entry.key, scale)).target}」的負評開始湧出`, "ok")), { danger: true })}>
           📱 洗負評 {moneyShort(Math.round(trollCost(s.level) * TROLL_SCALES[scale].cost))}
         </Btn>
-        <Btn small kind="danger" disabled={busy || shielded || settling > 0} onClick={() => void run(async (id) => { setSettling((await api.mole(id, entry.key)).until); toast("人派過去了，混熟了再回報", "ok"); })}>
+        <Btn small kind="danger" disabled={busy || shielded || settling > 0} onClick={() => confirmThen(`派人收買「${entry.name}」的內線？\n費用立刻支付，不能取消。`, () => run(async (id) => { setSettling((await api.mole(id, entry.key)).until); toast("人派過去了，混熟了再回報", "ok"); }), { danger: true })}>
           🕵️ 收買內線 {moneyShort(moleCost(s.level))}
         </Btn>
       </div>
@@ -370,23 +375,23 @@ export function ProbeRow({ entry, onDone }: { entry: DirectoryEntry; onDone: () 
   };
   return (
     <div class="row">
-      <Btn small disabled={busy || probing} onClick={() => void call(async (id) => { setProbe({ until: (await api.probe(id, entry.key)).until, tier: null }); toast("委託徵信社了", "ok"); })}>
+      <Btn small disabled={busy || probing} onClick={() => confirmThen(`委託徵信社查「${entry.name}」的帳？\n費用不退。`, () => call(async (id) => { setProbe({ until: (await api.probe(id, entry.key)).until, tier: null }); toast("委託徵信社了", "ok"); }))}>
         🧾 查帳 {moneyShort(probeCost(s.level))}
       </Btn>
       {probing && <span class="small">徵信社查帳中，{waitText(probe!.until)}回報</span>}
       {tier !== null && <span class="small">{tier > 0 ? `帳很可疑，像是「${EVASION[tier]!.name}」` : "沒查到東西"}</span>}
       {(s.group || s.inGroup) && (
-        <Btn small kind="danger" disabled={busy || exposing > 0} onClick={() => void call(async (id) => { setExposing((await api.expose(id, entry.key)).until); toast("料交給媒體了，查證要時間", "ok"); })}>
+        <Btn small kind="danger" disabled={busy || exposing > 0} onClick={() => confirmThen(`把「${entry.name}」的料交給媒體？\n費用立刻支付，不能撤回。`, () => call(async (id) => { setExposing((await api.expose(id, entry.key)).until); toast("料交給媒體了，查證要時間", "ok"); }), { danger: true })}>
           📰 爆集團黑料 {moneyShort(EXPOSE_GROUP_COST)}
         </Btn>
       )}
       {s.ties?.official && (
-        <Btn small kind="danger" disabled={busy} onClick={() => void call(async (id) => { await api.sic(id, entry.key); toast("招呼打過了，等公部門動作", "ok"); })}>
+        <Btn small kind="danger" disabled={busy} onClick={() => confirmThen(`請官員關照「${entry.name}」？\n費用立刻支付，不能撤回。`, () => call(async (id) => { await api.sic(id, entry.key); toast("招呼打過了，等公部門動作", "ok"); }), { danger: true })}>
           🤝 請官員關照 {moneyShort(SIC_COST)}
         </Btn>
       )}
       {!!tier && (
-        <Btn small kind="danger" disabled={busy} onClick={() => void call(async (id) => { await api.tip(id, entry.key); setProbe(null); toast("檢舉信寄出了，國稅局受理要些時間", "ok"); })}>
+        <Btn small kind="danger" disabled={busy} onClick={() => confirmThen(`向國稅局檢舉「${entry.name}」？\n送出後不能撤回。`, () => call(async (id) => { await api.tip(id, entry.key); setProbe(null); toast("檢舉信寄出了，國稅局受理要些時間", "ok"); }), { danger: true })}>
           📮 向國稅局檢舉
         </Btn>
       )}
@@ -560,7 +565,7 @@ export function World({ part }: { part?: WorldPart } = {}) {
                     )}
                     {a.status === "active" && (
                       <>
-                        <Btn small kind="primary" disabled={busy || cd > 0} onClick={() => void act((id) => api.jointPromo(id, a.id), "聯名活動開跑")}>
+                        <Btn small kind="primary" disabled={busy || cd > 0} onClick={() => confirmThen("開跑聯名活動？\n費用立刻支付，不能取消。", () => act((id) => api.jointPromo(id, a.id), "聯名活動開跑"))}>
                           {cd > 0 ? `聯名活動（${gameDeadlineAtMs(a.jointReadyAt, nowMs, nowTick)} 後可再辦）` : `辦聯名活動 ${moneyShort(jointPromoCost(s.level))}`}
                         </Btn>
                         <Btn small disabled={busy} onClick={() => confirmThen(`結束和「${a.partnerName}」的聯名協議？`, () => void act((id) => api.endAlliance(id, a.id), "已結束聯名"))}>

@@ -2,6 +2,8 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { TalentStage } from "./TalentStage";
 import { W, sceneHeight, type StageInput } from "./TalentStage.sim";
+import { CameraBar } from "../../ui/camera";
+import { talentCams } from "./cameras";
 
 export function TalentStageView({ input }: { input: StageInput }) {
   const host = useRef<HTMLDivElement>(null);
@@ -29,5 +31,10 @@ export function TalentStageView({ input }: { input: StageInput }) {
     stage.current?.setInput(input);
   }, [input]);
 
-  return <div class="st-facmap" ref={host} style={`aspect-ratio:${W}/${sceneHeight(input.entry, input.posters?.length)};max-height:${420 + (input.entry?.length ? 100 : 0) + (input.posters?.length ? 140 : 0)}px;min-height:200px;width:100%`} aria-label="藝人經紀事務所場景" />;
+  return (
+    <>
+      <CameraBar stage={stage} cams={talentCams()} />
+      <div class="st-facmap" ref={host} style={`aspect-ratio:${W}/${sceneHeight(input.entry, input.posters?.length)};max-height:${420 + (input.entry?.length ? 100 : 0) + (input.posters?.length ? 140 : 0)}px;min-height:200px;width:100%`} aria-label="藝人經紀事務所場景" />
+    </>
+  );
 }

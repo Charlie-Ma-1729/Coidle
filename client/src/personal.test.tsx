@@ -159,10 +159,23 @@ afterEach(() => {
 const buttons = () => Array.from(container.querySelectorAll("button")) as HTMLButtonElement[];
 const byText = (t: string | RegExp) => buttons().find((b) => (typeof t === "string" ? b.textContent?.trim() === t : t.test(b.textContent ?? "")))!;
 
+/** 在確認視窗按下確定 */
+async function confirmOk() {
+  await settle();
+  (container.querySelector(".dlg .btn-primary") as HTMLButtonElement).click();
+}
+
 async function open(tab?: "overview" | "stakes" | "market" | "ledger") {
   if (tab) store.personalPage.value = { tab };
   const { PersonalWindow } = await import("./screens/Personal");
-  render(<PersonalWindow onClose={() => {}} />, container);
+  const { ConfirmHost } = await import("./components/ConfirmHost");
+  render(
+    <>
+      <PersonalWindow onClose={() => {}} />
+      <ConfirmHost />
+    </>,
+    container,
+  );
   await settle();
 }
 
@@ -193,6 +206,7 @@ describe("個人財務視窗", () => {
     expect(container.textContent).toContain("撤資");
     expect(byText(/出價賣給他/)).toBeTruthy();
     byText("同意").click();
+    await confirmOk();
     await settle();
     const call = calls.find((c) => c.url === "/api/shares/offers/11/respond")!;
     expect(call.method).toBe("POST");
@@ -218,6 +232,7 @@ describe("個人財務視窗", () => {
     const buy = byText("買進");
     expect(buy.disabled).toBe(false);
     buy.click();
+    await confirmOk();
     await settle();
     const call = calls.find((c) => c.method === "POST" && c.url.endsWith("/buy"))!;
     expect(call.url).toContain(encodeURIComponent(STOCK_GROUPS[0]!.key));
@@ -251,6 +266,7 @@ describe("個人財務視窗", () => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
     await settle();
     byText("公司買進").click();
+    await confirmOk();
     await settle();
     const call = calls.find((c) => c.method === "POST" && c.url.startsWith("/api/malls/7/portfolio/"))!;
     expect(call.url.endsWith("/buy")).toBe(true);

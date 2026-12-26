@@ -9,6 +9,7 @@ import { run } from "../../store";
 import type { DeepSceneProps } from "./index";
 import { FoodStageView } from "./FoodStageView";
 import { snapshotOf } from "./FoodStage.sim";
+import { VTab } from "../../components/VTabs";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const TIER_NAME: Record<string, string> = { xl: "特大站", l: "大站", m: "中站", s: "小站" };
@@ -53,6 +54,7 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
   const risk = recallScore(v);
   return (
     <>
+      <VTab id="map">
       <Card title="🍱 外食與食品街景" right={<Chip tone={rep >= 60 ? "green" : rep >= 40 ? "amber" : "red"}>{`口碑 ${rep}`}</Chip>}>
         <div class="stack">
           <FoodStageView input={input} />
@@ -62,6 +64,8 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="ops">
       <Card title="📊 營運報表" right={<Chip tone="dim">{`本月食材係數 ×${(foodSeason(today) * ingIndex(today) * (d.ingSite ?? 1)).toFixed(2)}`}</Chip>}>
         <div class="stack">
           <div class="kv-grid">
@@ -105,6 +109,8 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="sum">
       <Card title="🏭 設施" right={<Chip tone="dim">{`${plants} 工廠・${shelves} 櫃位・${outlets.length} 分店`}</Chip>}>
         <div class="stack">
           {spec.assets
@@ -133,6 +139,8 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
             })}
         </div>
       </Card>
+      </VTab>
+      <VTab id="brand">
       <Card title="🔬 研發室與自有品牌" right={<Chip tone="dim">{`品牌 ${inUse}／${cap}`}</Chip>}>
         <div class="stack">
           <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -211,7 +219,8 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">量產越多，稀有度掉得越快；品牌價值隨稀有度與品質浮動。研發室改良可以把稀有度補回來，越改越貴。品牌分散到多個，掉得比較慢。</p>
         </div>
       </Card>
-      <BrandEntryCard venture={vkey} />
+      </VTab>
+      <VTab id="sales">
       <Card title="🍜 外食分店" right={<Chip tone="dim">{`${outlets.length}／${FOOD.outletCap}（每站最多 1 間）`}</Chip>}>
         <div class="stack">
           {outlets.map((o) => {
@@ -248,6 +257,8 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="sales">
       <Card title="🚚 外部通路合約" right={<Chip tone="dim">{`${(d.contracts ?? []).filter((x) => x.end > today).length}／${FOOD.maxContracts} 份`}</Chip>}>
         <div class="stack">
           {Object.entries(FOOD.channels).map(([id, ch]) => {
@@ -280,6 +291,8 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           </p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="ops">
       <Card title="🎛️ 方案" right={<Chip tone="dim">每天都能調</Chip>}>
         <div class="stack">
           <div class="stack">
@@ -296,6 +309,8 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           </div>
         </div>
       </Card>
+      </VTab>
+      <VTab id="ops">
       <Card title="🏬 與商場和其他事業的連動" right={<Chip tone="dim">{`商場食品店 ${link} 間`}</Chip>}>
         <div class="stack">
           <p class="small dim">
@@ -305,6 +320,10 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">原料行情在 ±{Math.round(FOOD.ingWave * 100)}% 內波動，所在區域的產地遠近另乘一個倍率（目前 ×{(d.ingSite ?? 1).toFixed(2)}）。</p>
         </div>
       </Card>
+      </VTab>
+      <VTab id="sales">
+      <BrandEntryCard venture={vkey} />
+      </VTab>
     </>
   );
 }

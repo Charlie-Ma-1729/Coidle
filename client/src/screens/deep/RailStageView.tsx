@@ -2,6 +2,8 @@
 import { useEffect, useRef } from "preact/hooks";
 import type { RailStage } from "./RailStage";
 import type { StageInput } from "./RailStage.sim";
+import { CameraBar } from "../../ui/camera";
+import { railCams } from "./cameras";
 
 export function RailStageView({ input }: { input: StageInput }) {
   const host = useRef<HTMLDivElement>(null);
@@ -29,5 +31,10 @@ export function RailStageView({ input }: { input: StageInput }) {
     stage.current?.setInput(input);
   }, [input]);
 
-  return <div class="st-facmap" ref={host} style="aspect-ratio:360/170;max-height:420px;min-height:200px;width:100%" aria-label="私鐵沿線場景" />;
+  return (
+    <>
+      <CameraBar stage={stage} cams={railCams()} />
+      <div class="st-facmap" ref={host} style="aspect-ratio:360/170;max-height:420px;min-height:200px;width:100%" aria-label="私鐵沿線場景" />
+    </>
+  );
 }
