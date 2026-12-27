@@ -95,6 +95,7 @@ export class AdsMapScene {
   private bubbles: Sprite[] = [];
   private lanterns: Sprite[] = [];
   private signal!: Sprite;
+  private sides: { m: Sprite; from: Sprite }[] = [];
   private rainDrops = Array.from({ length: 220 }, (_, i) => ({ x: (i * 73) % MAP_W, y: (i * 41) % 112, s: 0.8 + ((i * 17) % 10) / 12 }));
 
   private constructor(private host: HTMLElement) {}
@@ -142,6 +143,15 @@ export class AdsMapScene {
     this.ext = new Sprite(new Texture({ source: src, frame: new Rectangle(0, 0, MAP_W, SPLIT_Y) }));
     this.int = new Sprite(new Texture({ source: src, frame: new Rectangle(0, SPLIT_Y, MAP_W, MAP_H - SPLIT_Y) }));
     this.int.y = SPLIT_Y;
+    // 畫面比街區寬時，兩側接鏡射的街景，不留黑邊
+    this.sides = [0, MAP_W * 2].flatMap((x) =>
+      [this.ext, this.int].map((from) => {
+        const m = new Sprite(from.texture);
+        m.position.set(x, from.y);
+        m.scale.x = -1;
+        return { m, from };
+      }),
+    );
     this.lights = new Sprite(lights);
     this.lights.blendMode = "add";
     this.actorLayer.sortableChildren = true;
@@ -172,7 +182,7 @@ export class AdsMapScene {
     }
     this.signal = sprite(signalTexture(0), 0.5, 1);
     this.signal.position.set(206, 96);
-    this.world.addChild(this.ext, this.int, this.lights, this.slotLayer, this.actorLayer, ...this.lanterns, this.signal, ...this.glows, this.fxLayer, this.rainG, this.flash);
+    this.world.addChild(...this.sides.map((q) => q.m), this.ext, this.int, this.lights, this.slotLayer, this.actorLayer, ...this.lanterns, this.signal, ...this.glows, this.fxLayer, this.rainG, this.flash);
     this.flash.blendMode = "add";
   }
 
@@ -263,6 +273,7 @@ export class AdsMapScene {
     this.ext.tint = tintOf(tint);
     this.int.tint = tintOf({ color: tint.color, alpha: tint.alpha * 0.35 });
     const lamp = lampWithWeather(minute, d.weather);
+    for (const q of this.sides) q.m.tint = q.from.tint;
     this.lights.alpha = 0.15 + 0.85 * lamp;
     this.glows.forEach((g, i) => {
       g.alpha = lamp * (i === 5 ? 0.6 + 0.3 * Math.sin(this.t * 7 + i) : i === 4 || i === 6 ? 0.3 : 0.5);

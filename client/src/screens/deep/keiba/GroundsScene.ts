@@ -6,6 +6,7 @@ import { retireApp, lifeBegin, lifeEnd } from "../../../ui/pixiLife";
 import { darken } from "../../../stage/color";
 import { dayTint } from "../../../stage/lighting";
 import type { LiveFrame, LiveHorse } from "../../keiba/venueRace";
+import { drawParking, drawStalls, drawStand, drawSurround } from "./groundsArt";
 import type { AreaId, GroundsPlan, Spot } from "./grounds";
 
 export interface View {
@@ -122,12 +123,11 @@ export class GroundsScene {
     if (this.destroyed || !input) return;
     this.t += dt;
     const g = this.g.clear();
-    g.rect(0, 0, input.plan.W, input.plan.H).fill(0x2f5a34);
-    for (let k = 0; k < 90; k++) g.rect((k * 61) % input.plan.W, (k * 37) % input.plan.H, 2, 2).fill(0x3a6b3f);
+    drawSurround(g, input.plan.W, input.plan.H);
     for (const a of input.plan.areas) this.draw(a.id, a.x, a.y, a.w, a.h, input);
     for (const q of input.issues) this.trouble(q.kind, q.x, q.y);
     const tint = dayTint(input.minute);
-    g.rect(0, 0, input.plan.W, input.plan.H).fill({ color: tint.color, alpha: Math.min(0.3, tint.alpha) });
+    g.rect(-360, -360, input.plan.W + 720, input.plan.H + 720).fill({ color: tint.color, alpha: Math.min(0.3, tint.alpha) });
   }
 
   /** 狀況的現場：排隊人龍、塞住的車、雪花螢幕、雨、躺下的馬、垃圾；上面一顆跳動的驚嘆號 */
@@ -187,25 +187,7 @@ export class GroundsScene {
         for (let k = 0; k < Math.min(3, Math.ceil(input.horses / 40)); k++) run({ no: k, rank: k, silk: SHIRTS[k]!, coat: COATS[k]!, gap: 0, lane: k }, t * 0.05 + k / 3, true);
       }
     } else if (id === "stand") {
-      g.rect(x, y, w, h).fill(0x3a3f5c);
-      g.rect(x, y, w, 8).fill(0x9a3a44);
-      const blocks = Math.min(15, input.stands);
-      for (let b = 0; b < 5; b++) {
-        const bx = x + 4 + b * ((w - 8) / 5);
-        const bw = (w - 8) / 5 - 3;
-        const built = blocks > b;
-        for (let row = 0; row < 4; row++) {
-          const ry = y + 14 + row * 10;
-          g.rect(bx, ry, bw, 3).fill(built ? 0xaab0c0 : 0x2c3048);
-          if (!built) continue;
-          const n = Math.floor(bw / 6);
-          for (let i = 0; i < n; i++) {
-            if (((i * 17 + row * 31 + b * 7) % 100) / 100 >= input.fill) continue;
-            const hop = input.frame()?.mode === "race" ? Math.abs(Math.round(Math.sin(t * 8 + i + row))) : 0;
-            g.rect(bx + 1 + i * 6, ry - 5 - hop, 4, 5).fill(SHIRTS[(i + row + b) % SHIRTS.length]!).rect(bx + 2 + i * 6, ry - 8 - hop, 2, 3).fill(0xf0c8a0);
-          }
-        }
-      }
+      drawStand(g, x, y, w, h, t, { stands: input.stands, fill: input.fill, racing: input.frame()?.mode === "race" });
       if (input.screen > 0) {
         const sx = x + w - 62;
         g.rect(sx, y + 1, 58, 26).fill(0x10131f).stroke({ width: 1, color: 0x6a7090 });
@@ -245,30 +227,9 @@ export class GroundsScene {
       for (const s of input.spots) if (s.kind === "foal") this.horse(s.x, s.y + 2, 0xc08a5a, Math.sin(t * 0.8 + s.x) > 0 ? 1 : -1, t * 3 + s.x, undefined, 0.65);
       for (const s of input.spots) if (s.alert && s.kind === "foal") g.rect(s.x - 1, s.y - 22 + Math.round(Math.sin(t * 5)), 3, 7).fill(0xffd23f).rect(s.x - 1, s.y - 13 + Math.round(Math.sin(t * 5)), 3, 3).fill(0xffd23f);
     } else if (id === "stalls") {
-      g.rect(x, y, w, h).fill(0x8a8f9e);
-      const step = (w - 4) / 10;
-      for (let i = 0; i < 10; i++) {
-        const px = x + 2 + i * step;
-        const s = input.stalls.find((q) => q.slot === i);
-        g.rect(px + 1, y + 4, step - 3, 26).fill(s ? 0x4a3428 : 0x6a6f7a);
-        if (!s) continue;
-        for (let k = 0; k < 4; k++) g.rect(px + 1 + k * ((step - 3) / 4), y + 4, (step - 3) / 4, 7).fill(k % 2 ? 0xf2efe6 : s.color);
-        g.rect(px + 3, y + 20, step - 7, 10).fill(0x9a5a34);
-        this.person(px + step / 2 - 3, y + 19, 0xffffff);
-        for (let k = 0; k < s.level; k++) g.rect(px + 4 + k * 5, y + 17 - ((t * 7 + k * 4 + i) % 8), 2, 2).fill({ color: 0xffffff, alpha: 0.6 });
-      }
+      drawStalls(g, x, y, w, h, t, { stalls: input.stalls, open: !input.workout });
     } else {
-      g.rect(x, y, w, h).fill(0x4a4f5a);
-      g.rect(x, y + h - 16, w, 16).fill(0x2c2c3a);
-      for (let px = x + 4; px < x + w; px += 18) g.rect(px, y + h - 9, 8, 1).fill(0xe0c060);
-      const slots = Math.floor((w - 8) / 16);
-      for (let i = 0; i <= slots; i++) g.rect(x + 4 + i * 16, y + 4, 1, 16).fill(0xf2efe6);
-      for (let i = 0; i < Math.min(slots, input.parking * 2); i++) g.rect(x + 6 + i * 16, y + 7, 12, 11).fill(SHIRTS[(i * 5) % SHIRTS.length]!).rect(x + 8 + i * 16, y + 9, 8, 4).fill(0x20283c);
-      for (let k = 0; k < Math.min(4, Math.ceil(input.shuttle / 4)); k++) {
-        const px = x + (((t * 26 + k * 70) % (w + 40)) - 30);
-        if (px < x || px > x + w - 26) continue;
-        g.rect(px, y + h - 15, 26, 11).fill(0x2fa36b).rect(px + 3, y + h - 13, 20, 4).fill(0xbfe6f2).rect(px + 4, y + h - 5, 4, 3).fill(0x101018).rect(px + 18, y + h - 5, 4, 3).fill(0x101018);
-      }
+      drawParking(g, x, y, w, h, t, { parking: input.parking, shuttle: input.shuttle, open: !input.workout });
     }
     for (const s of input.spots) {
       if (id !== "stable" || (s.kind !== "trainer" && s.kind !== "recruit")) continue;

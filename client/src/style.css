@@ -775,3 +775,11 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 /* 剖面場景鋪滿整頁（街景自己會往外延伸） */
 .vg-body.vg-scene:has(> .tg-stage) { max-width: none; padding: 0; }
 .vg-body:has(> .tg-stage) > .vg-orders { margin: 6px 8px 0; }
+
+/* ── 地圖類畫面鋪滿整頁：場景佔滿可視高度與整個寬度，說明與其他卡片往下捲 ── */
+.vg-body.vg-scene:not(:has(> .tg-stage)) { max-width: none; padding: 0; gap: 6px; container-type: size; }
+.vg-body.vg-scene .card:has(.st-facmap, .ads-map, .en-map, .en-gridmap, .gm-root) { max-width: none; width: 100%; margin: 0; border: 0; border-radius: 0; padding: 6px; }
+.vg-body.vg-scene:not(:has(> .tg-stage)) .card:not(:has(.st-facmap, .ads-map, .en-map, .en-gridmap, .gm-root)) { max-width: 900px; width: calc(100% - 16px); margin-inline: auto; }
+.vg-body.vg-scene .st-facmap, .vg-body.vg-scene .ads-map, .vg-body.vg-scene .en-map { height: max(220px, calc(100cqh - 112px)) !important; width: 100% !important; max-width: none !important; border-radius: 0; }
+.vg-body.vg-scene div:has(> .gm-root), .vg-body.vg-scene .en-gridmap { height: max(180px, calc(100cqh - 60px)) !important; max-width: none !important; }
+.vg-body.vg-scene .vg-issues, .vg-body.vg-scene .vg-orders, .vg-body.vg-scene .vg-books { padding-inline: 8px; }
