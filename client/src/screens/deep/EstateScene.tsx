@@ -1,5 +1,5 @@
 // 不動產開發（estate）的專屬畫面：街區動態場景＋地塊與工程面板。規則見 shared/src/game/estate.ts；設計見 docs/venture-estate.md。
-import { ESTATE, SITE, siteLandPrice, siteOf, buildCostOf, calendarDay, dayOfTick, dayWeather, estateRailBuildingsOf, estateRailLiftOf, holdingsValue, landIndex, lotCostOf, lotsMax, lotsOf, prefName, railStationsByPref, tieUpOf, timeInfo, type EstateBuilding, type EstateDistrict, type EstateLot, type GState, type PrefId } from "@coidle/shared";
+import { ESTATE, PRESALE, RENEWAL, renewalPayout, renewalScale, estateOf, SITE, siteLandPrice, siteOf, buildCostOf, calendarDay, dayOfTick, dayWeather, estateRailBuildingsOf, estateRailLiftOf, holdingsValue, landIndex, lotCostOf, lotsMax, lotsOf, prefName, railStationsByPref, tieUpOf, timeInfo, type EstateBuilding, type EstateDistrict, type EstateLot, type GState, type PrefId, type PriceTier, type Approach } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
@@ -39,6 +39,7 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
       const view = input.lots.find((x) => x.id === l.id);
       return `${ESTATE.buildings[l.building].name}　入居 ${Math.round((view?.occ ?? 0) * 100)}%${view?.leasing ? "（招租期）" : ""}`;
     }
+    if (l.stock) return "住宅大樓（成屋待售）";
     return "空地";
   };
   return (
@@ -135,6 +136,7 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
                 <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
                   {!l.building &&
                     !l.build &&
+                    !l.stock &&
                     KINDS.map((k) => {
                       const b = ESTATE.buildings[k];
                       const why = queue >= ESTATE.maxQueue ? `同時施工最多 ${ESTATE.maxQueue} 件` : null;
@@ -144,6 +146,23 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
                         </Btn>
                       );
                     })}
+                  {l.build?.kind === "housing" &&
+                    !l.build.sale &&
+                    (Object.keys(PRESALE.tiers) as PriceTier[]).map((k) => (
+                      <Btn key={k} small kind="ghost" title={PRESALE.tiers[k].hint} onClick={() => act("presale", { lot: l.id, tier: k }, "開始預售")}>
+                        預售・{PRESALE.tiers[k].name}（全案 {money(Math.round((lotCostOf(l.district, l.pref) + buildCostOf("housing", l.pref)) * PRESALE.tiers[k].mult))}）
+                      </Btn>
+                    ))}
+                  {(l.build?.sale ?? l.stock) && (
+                    <span class="small">
+                      🏷️ {l.stock ? "成屋銷售中" : "預售中"}：已售 {(l.build?.sale ?? l.stock)!.sold}／{ESTATE.buildings.housing.units} 戶
+                    </span>
+                  )}
+                  {l.stock && (
+                    <Btn small kind="ghost" onClick={() => act("rentOut", { lot: l.id }, "剩下的戶數改為出租")}>
+                      剩餘戶轉出租
+                    </Btn>
+                  )}
                   {l.build && (
                     <Btn small kind="ghost" onClick={() => act("cancelBuild", { lot: l.id }, "已中止，退 50% 工程款")}>
                       中止（退 50%）
@@ -154,7 +173,7 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
                       拆除（退 20%）
                     </Btn>
                   )}
-                  {!l.building && !l.build && (
+                  {!l.building && !l.build && !l.stock && (
                     <Btn small kind="ghost" onClick={() => act("sellLot", { lot: l.id }, "已賣地")}>
                       賣地 {money(Math.round(lotCostOf(l.district, l.pref) * ESTATE.landSale * landIndex(today, l.pref)))}
                     </Btn>
@@ -220,6 +239,77 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
+      <VTab id="renew">
+      <RenewalCard v={v} pref={pref} today={today} act={act} />
+      </VTab>
     </>
+  );
+}
+
+/** 都更：籌備（收同意書）→ 施工 → 出售保留床或自己出租 */
+function RenewalCard({ v, pref, today, act }: { v: GState; pref: PrefId; today: number; act: (action: string, args: Record<string, unknown>, msg: string) => void }) {
+  const r = estateOf(v).renewal;
+  const [exit, setExit] = useState<"sale" | "hold">("sale");
+  const a = r && RENEWAL.approaches[r.approach];
+  return (
+    <Card title="🏗️ 都更（市街地再開發）" right={<Chip tone={r ? "amber" : "dim"}>{r ? (r.stage === "build" ? "施工中" : "收同意書") : "沒有案子"}</Chip>}>
+      <div class="stack">
+        {!r && (
+          <>
+            <p class="small">
+              把老舊街區整合蓋成大樓：先收地權者同意書過三分之二，再付事業費開工（{RENEWAL.buildDays} 天）。準備費 {money(RENEWAL.prepFee)}、事業費 {money(RENEWAL.buildCost)}。
+            </p>
+            <div class="row wrap">
+              <Btn small kind={exit === "sale" ? "primary" : "ghost"} onClick={() => setExit("sale")}>
+                完工後出售保留床
+              </Btn>
+              <Btn small kind={exit === "hold" ? "primary" : "ghost"} onClick={() => setExit("hold")}>
+                完工後自己出租
+              </Btn>
+            </div>
+            <div class="stack" style={{ gap: 6 }}>
+              {(Object.keys(RENEWAL.approaches) as Approach[]).map((k) => {
+                const x = RENEWAL.approaches[k];
+                return (
+                  <Btn key={k} kind="ghost" onClick={() => act("startRenewal", { pref, approach: k, exit }, "都更籌備會成立")}>
+                    在{prefName(pref)}啟動・{x.name}：{x.hint}（{exit === "sale" ? `完工約賣 ${money(renewalPayout({ approach: k }, 1))}` : `相當 ${renewalScale({ approach: k })} 棟駅前住宅`}）
+                  </Btn>
+                );
+              })}
+            </div>
+          </>
+        )}
+        {r && a && (
+          <>
+            <div class="small">
+              <b>{prefName(r.pref as PrefId)}</b>・{a.name}・{r.exit === "sale" ? "出售保留床" : "自己出租"}
+            </div>
+            {r.stage === "consent" ? (
+              <>
+                <div class="small">同意比例 {Math.floor(r.consent)}%（要 67%）</div>
+                <div style={{ height: 10, borderRadius: 5, background: "#333948", overflow: "hidden", position: "relative" }}>
+                  <div style={{ width: `${r.consent}%`, height: "100%", background: r.consent >= RENEWAL.need ? "#4fd18b" : "#f2c230" }} />
+                  <div style={{ position: "absolute", left: `${RENEWAL.need}%`, top: 0, bottom: 0, width: 2, background: "#fff" }} />
+                </div>
+                {r.note && <p class="small">{r.note}</p>}
+                <div class="row wrap">
+                  <Btn small kind="ghost" onClick={() => act("visitOwners", {}, "拜訪了幾戶地主")}>
+                    拜訪地主（{money(RENEWAL.visitCost)}，同意 +{RENEWAL.visitGain}%）
+                  </Btn>
+                  <Btn small kind="primary" disabled={r.consent < RENEWAL.need} onClick={() => act("applyRenewal", {}, "認可通過，開工")}>
+                    申請認可開工（{money(RENEWAL.buildCost)}）
+                  </Btn>
+                  <Btn small kind="danger" onClick={() => act("dropRenewal", {}, "已放棄都更案")}>
+                    放棄
+                  </Btn>
+                </div>
+              </>
+            ) : (
+              <p class="small">施工中，剩 {Math.max(0, (r.due ?? 0) - today)} 天。</p>
+            )}
+          </>
+        )}
+      </div>
+    </Card>
   );
 }

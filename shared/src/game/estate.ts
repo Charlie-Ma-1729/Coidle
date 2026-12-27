@@ -3,6 +3,7 @@
 // 設計見 docs/venture-estate.md。
 import { calendarDay } from "./calendar";
 import { vScale } from "./economy";
+import type { Renewal, UnitSale } from "./estateDeal";
 import { GEO_PREFECTURES, PREF_IDS, type PrefId } from "./geo/prefectures";
 import { RAIL_NODE_BY_ID, railNetOf } from "./railLines";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState, type VentureSpec } from "./ventureKit";
@@ -63,12 +64,17 @@ export interface EstateLot {
   /** 完工日（遊戲日序）：招租期從這天算 */
   since?: number;
   /** 施工中 */
-  build?: { kind: EstateBuilding; start: number; due: number };
+  build?: { kind: EstateBuilding; start: number; due: number; sale?: UnitSale };
+  /** 完工後還沒賣完的成屋 */
+  stock?: UnitSale;
+  /** 規模（都更大樓、預售剩餘戶轉出租）；沒有＝1 棟 */
+  scale?: number;
 }
 export interface EstateDeep {
   lots?: EstateLot[];
   /** 商場連動契約 0 無／1 標準／2 加強 */
   tieUp?: 0 | 1 | 2;
+  renewal?: Renewal;
   /** 下一個地號 */
   seq?: number;
 }
@@ -194,8 +200,14 @@ export function lotMarketValue(lot: EstateLot, day: number): { land: number; bui
   const land = Math.round(lotCostOf(lot.district, lot.pref) * ESTATE.landSale * landIndex(day, lot.pref));
   let building = 0;
   let basis = lotCostOf(lot.district, lot.pref);
+  if (lot.stock) {
+    // 土地已隨賣掉的戶數移轉：只剩未售戶（打七折估）
+    const left = ESTATE.buildings.housing.units - lot.stock.sold;
+    const v = Math.round(left * lot.stock.unit * 0.7);
+    return { land: 0, building: v, basis: v };
+  }
   if (lot.building) {
-    const bc = buildCostOf(lot.building, lot.pref);
+    const bc = buildCostOf(lot.building, lot.pref) * (lot.scale ?? 1);
     building = Math.round(bc * Math.max(0.5, 1 - ESTATE.depreciation * Math.max(0, day - (lot.since ?? day))));
     basis += bc;
   } else if (lot.build) {
@@ -252,13 +264,13 @@ export function potentialRent(lot: EstateLot, rent: number, rail?: RailStationsB
   if (!lot.building) return 0;
   const d = ESTATE.districts[lot.district];
   const b = ESTATE.buildings[lot.building];
-  return b.units * b.unitRent * (lot.building === "housing" ? d.rentHousing : d.rentOffice) * prefRent(lot.pref) * (1 + railBonus(lot, rail)) * Math.min(rent, ESTATE.rentCap);
+  return b.units * b.unitRent * (lot.building === "housing" ? d.rentHousing : d.rentOffice) * prefRent(lot.pref) * (1 + railBonus(lot, rail)) * Math.min(rent, ESTATE.rentCap) * (lot.scale ?? 1);
 }
 
 /** 一塊地每日的固定資產稅：取得成本（地價＋建物造價，施工中也算）× 年率 ÷ 360 */
 export function lotTax(lot: EstateLot): number {
-  const kind = lot.building ?? lot.build?.kind;
-  const basis = lotCostOf(lot.district, lot.pref) + (kind ? buildCostOf(kind, lot.pref) : 0);
+  const kind = lot.building ?? lot.build?.kind ?? (lot.stock ? "housing" : undefined);
+  const basis = lotCostOf(lot.district, lot.pref) + (kind ? buildCostOf(kind, lot.pref) * (lot.scale ?? 1) : 0);
   return (basis * ESTATE.taxYear) / 360;
 }
 
@@ -288,8 +300,8 @@ export function estateDay(v: GState, c: GCtx): GDay {
     potential += pot;
     railExtra += pot - potentialRent(lot, rent);
     const bc = buildCostOf(lot.building, lot.pref);
-    maint += bc * ESTATE.maintDay;
-    value += bc;
+    maint += bc * (lot.scale ?? 1) * ESTATE.maintDay;
+    value += bc * (lot.scale ?? 1);
     if (lot.building === "housing") {
       housing += pot * occ;
       occHouse += occ;

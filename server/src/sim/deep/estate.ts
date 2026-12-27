@@ -3,9 +3,17 @@
 import {
   ALL_VENTURE_BY_KIND,
   ESTATE,
+  PRESALE,
+  RENEWAL,
+  renewalPayout,
+  renewalScale,
+  sellUnits,
+  type PriceTier,
+  type Approach,
   SITE,
   SITE_FEATURE,
   siteLandPrice,
+  housingSeason,
   siteOf,
   buildCostOf,
   isPref,
@@ -73,7 +81,7 @@ export function buildOn(s: MallState, v: GState, lotId: unknown, kind: unknown, 
   const lot = findLot(v, lotId);
   if (!lot) return "沒有這塊地";
   if (!KINDS.includes(kind as EstateBuilding)) return "沒有這種建物";
-  if (lot.building) return "這塊地已經有建物了";
+  if (lot.building || lot.stock) return "這塊地已經有建物了";
   if (lot.build) return "這塊地正在施工";
   if (queueLen(v) >= ESTATE.maxQueue) return `同時施工最多 ${ESTATE.maxQueue} 件`;
   const b = ESTATE.buildings[kind as EstateBuilding];
@@ -87,7 +95,9 @@ export function buildOn(s: MallState, v: GState, lotId: unknown, kind: unknown, 
 export function cancelBuild(s: MallState, v: GState, lotId: unknown): Err {
   const lot = findLot(v, lotId);
   if (!lot?.build) return "這塊地沒有施工中的案子";
-  takeBack(s, v, Math.round(buildCostOf(lot.build.kind, lot.pref) * ESTATE.cancelRefund));
+  const back = Math.round(buildCostOf(lot.build.kind, lot.pref) * ESTATE.cancelRefund) - (lot.build.sale?.paid ?? 0) * PRESALE.refundMult;
+  if (back < 0 && walletOf(s, v) < -back) return `資金不足（要加倍返還手付金 ${money(-back)}）`;
+  takeBack(s, v, back);
   delete lot.build;
   return null;
 }
@@ -106,7 +116,7 @@ export function demolish(s: MallState, v: GState, lotId: unknown): Err {
 export function sellLot(s: MallState, v: GState, lotId: unknown, day: number): Err {
   const lot = findLot(v, lotId);
   if (!lot) return "沒有這塊地";
-  if (lot.building || lot.build) return "只能賣空地：先拆除建物或中止施工";
+  if (lot.building || lot.build || lot.stock) return "只能賣空地：先拆除建物或中止施工";
   const price = Math.round(lotCostOf(lot.district, lot.pref) * ESTATE.landSale * landIndex(day, lot.pref));
   takeBack(s, v, price);
   deepOf(v).lots = lotsOf(v).filter((l) => l !== lot);
@@ -169,9 +179,139 @@ export function sellMallLand(s: MallState, v: GState, mallId?: unknown): Err {
   return null;
 }
 
+const nameOfV = (v: GState): string => v.name ?? ALL_VENTURE_BY_KIND.estate!.name;
+/** 地塊整個賣完（交屋完畢）：從清單拿掉 */
+function handOver(s: MallState, v: GState, lot: EstateLot): void {
+  deepOf(v).lots = lotsOf(v).filter((l) => l !== lot);
+  setAsset(v, "lots", -1);
+  addLog(s, "info", `🔑 「${nameOfV(v)}」${prefName(lot.pref)}的住宅大樓全部交屋完畢。`);
+}
+
+/** 房市冷熱：地價指數放大，加上搬家旺季 */
+const market = (day: number, pref?: PrefId): number => Math.max(0.3, 1 + (landIndex(day, pref) - 1) * 4) * housingSeason(day);
+
+function presale(s: MallState, v: GState, lotId: unknown, tier: unknown): Err {
+  const lot = findLot(v, lotId);
+  if (!lot?.build || lot.build.kind !== "housing") return "只有施工中的住宅大樓能預售";
+  if (lot.build.sale) return "已經開始預售了";
+  const t = PRESALE.tiers[tier as PriceTier];
+  if (!t) return "沒有這個價位";
+  const total = (lotCostOf(lot.district, lot.pref) + buildCostOf("housing", lot.pref)) * t.mult;
+  lot.build.sale = { tier: tier as PriceTier, unit: Math.round(total / ESTATE.buildings.housing.units), sold: 0, paid: 0, acc: 0 };
+  addLog(s, "info", `🏷️ 「${nameOfV(v)}」${prefName(lot.pref)}的住宅大樓開始預售（${t.name}）。`);
+  return null;
+}
+
+function rentOut(s: MallState, v: GState, lotId: unknown, day: number): Err {
+  const lot = findLot(v, lotId);
+  if (!lot?.stock) return "沒有未售的成屋";
+  const units = ESTATE.buildings.housing.units;
+  lot.scale = (units - lot.stock.sold) / units;
+  lot.building = "housing";
+  lot.since = day;
+  delete lot.stock;
+  setAsset(v, "housing", 1);
+  return null;
+}
+
+function renewalAct(s: MallState, v: GState, action: string, args: Record<string, unknown>, day: number): Err {
+  const d = deepOf(v);
+  const r = d.renewal;
+  if (action === "startRenewal") {
+    if (r) return "一次只能推一個都更案";
+    const approach = String(args.approach) as Approach;
+    if (!RENEWAL.approaches[approach]) return "沒有這個方式";
+    if (!isPref(args.pref)) return "要選一個都道府縣";
+    if (walletOf(s, v) < RENEWAL.prepFee) return `資金不足（準備費 ${money(RENEWAL.prepFee)}）`;
+    spendOut(s, v, RENEWAL.prepFee);
+    d.renewal = { pref: String(args.pref), approach, exit: args.exit === "hold" ? "hold" : "sale", consent: RENEWAL.startConsent, stage: "consent" };
+    addLog(s, "info", `🏗️ 「${nameOfV(v)}」在${prefName(args.pref as PrefId)}成立都更籌備會。`);
+    return null;
+  }
+  if (!r) return "目前沒有都更案";
+  if (action === "dropRenewal") {
+    if (r.stage === "build") return "已經開工，不能放棄";
+    delete d.renewal;
+    return null;
+  }
+  if (r.stage !== "consent") return "已經在施工了";
+  if (action === "visitOwners") {
+    if (r.visitAt !== undefined && day - r.visitAt < RENEWAL.visitCooldown) return `剛拜訪過，${RENEWAL.visitCooldown - (day - r.visitAt)} 天後再去`;
+    if (walletOf(s, v) < RENEWAL.visitCost) return "資金不足";
+    spendOut(s, v, RENEWAL.visitCost);
+    r.consent = Math.min(100, r.consent + RENEWAL.visitGain);
+    r.visitAt = day;
+    return null;
+  }
+  if (r.consent < RENEWAL.need) return "同意比例還不到三分之二";
+  if (walletOf(s, v) < RENEWAL.buildCost) return `資金不足（事業費 ${money(RENEWAL.buildCost)}）`;
+  spendOut(s, v, RENEWAL.buildCost);
+  r.stage = "build";
+  r.due = day + RENEWAL.buildDays;
+  delete r.note;
+  return null;
+}
+
+/** 每天：預售／成屋銷售、都更進度 */
+function dealsDaily(s: MallState, v: GState, day: number): void {
+  const units = ESTATE.buildings.housing.units;
+  for (const lot of [...lotsOf(v)]) {
+    const pref = lot.pref;
+    const sale = lot.build?.sale;
+    if (sale) {
+      const deposit = sellUnits(sale, units, market(day, pref), false) * Math.round(sale.unit * PRESALE.deposit);
+      if (deposit) {
+        sale.paid += deposit;
+        takeBack(s, v, deposit);
+      }
+    } else if (lot.stock) {
+      const n = sellUnits(lot.stock, units, market(day, pref), true);
+      if (n) takeBack(s, v, n * lot.stock.unit);
+      if (lot.stock.sold >= units) handOver(s, v, lot);
+    }
+  }
+  const d = deepOf(v);
+  const r = d.renewal;
+  if (!r) return;
+  const a = RENEWAL.approaches[r.approach];
+  if (r.stage === "consent") {
+    if (r.consent >= 100) return;
+    // 決定性的偶發反悔
+    const roll = ((Math.imul(day + 7, 2654435761) >>> 0) % 10_000) / 10_000;
+    if (roll < a.setback) {
+      r.consent = Math.max(0, r.consent - 6);
+      r.note = "有地主撤回同意，里長說要再解釋清楚。";
+      addLog(s, "info", `🏗️ 「${nameOfV(v)}」的都更案有地主撤回同意。`);
+    } else r.consent = Math.min(100, Math.round((r.consent + a.perDay) * 100) / 100);
+    return;
+  }
+  if (day < (r.due ?? 0)) return;
+  delete d.renewal;
+  if (r.exit === "sale") {
+    const pay = renewalPayout(r, landIndex(day, r.pref));
+    takeBack(s, v, pay);
+    addLog(s, "build", `🏙️ 「${nameOfV(v)}」的都更大樓完工，保留床賣得 ${money(pay)}。`);
+    return;
+  }
+  d.seq = (d.seq ?? 0) + 1;
+  lotsOf(v).push({ id: `L${d.seq}`, district: "front", pref: r.pref as PrefId, building: "housing", since: day, scale: renewalScale(r) });
+  setAsset(v, "lots", 1);
+  setAsset(v, "housing", 1);
+  addLog(s, "build", `🏙️ 「${nameOfV(v)}」的都更大樓完工，留下自己出租。`);
+}
+
 function complete(s: MallState, v: GState, lot: EstateLot, day: number): void {
   const kind = lot.build!.kind;
+  const sale = lot.build!.sale;
   delete lot.build;
+  if (sale) {
+    const units = ESTATE.buildings.housing.units;
+    takeBack(s, v, sale.sold * sale.unit - sale.paid); // 交屋收尾款
+    addLog(s, "build", `🏙️ 「${nameOfV(v)}」${prefName(lot.pref)}的預售案完工，交屋 ${sale.sold}／${units} 戶。`);
+    if (sale.sold >= units) handOver(s, v, lot);
+    else lot.stock = { ...sale, paid: 0 };
+    return;
+  }
   lot.building = kind;
   lot.since = day;
   setAsset(v, ASSET_OF[kind], 1);
@@ -190,6 +330,7 @@ export const estateSim: DeepSim = {
       if (storm) lot.build.due += 1; // 颱風日停工
       if (c.day >= lot.build.due) complete(s, v, lot, c.day);
     }
+    dealsDaily(s, v, c.day);
     return base;
   },
   act(s, v, _key, action, args, day) {
@@ -208,6 +349,15 @@ export const estateSim: DeepSim = {
         return buyMallLand(s, v, day, args.mallId);
       case "sellMallLand":
         return sellMallLand(s, v, args.mallId);
+      case "presale":
+        return presale(s, v, args.lot, args.tier);
+      case "rentOut":
+        return rentOut(s, v, args.lot, day);
+      case "startRenewal":
+      case "visitOwners":
+      case "applyRenewal":
+      case "dropRenewal":
+        return renewalAct(s, v, action, args, day);
       case "setTieUp": {
         const n = Number(args.tier);
         if (n !== 0 && n !== 1 && n !== 2) return "契約等級要是 0、1、2";
