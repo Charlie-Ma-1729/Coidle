@@ -5,6 +5,7 @@ import { dayOfTick, instanceName, orderedOf, type GMetric, type GState, type Mal
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { DistressNotice } from "../components/DistressNotice";
+import { OpsBoard } from "./ops/OpsBoard";
 import { run } from "../store";
 import { DEEP_SCENES, GAME_KINDS } from "./deep";
 import { TenderPanel } from "./TenderCard";
@@ -209,7 +210,12 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
       )}
     </>
   );
-  const notice = <DistressNotice v={v} day={day} />;
+  const notice = (
+    <>
+      <DistressNotice v={v} day={day} />
+      <OpsBoard s={s} v={v} vkey={key} title={instanceName(spec, key, v)} />
+    </>
+  );
   if (game && Scene && spec.kind === "talent")
     return (
       <>

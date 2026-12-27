@@ -46,6 +46,7 @@ import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
 import { genericVenturesDaily, initGeneric } from "./ventureKit";
 import { distressDaily } from "./distress";
+import { opsVenturesDaily } from "./ops";
 import { groupFinanceDaily } from "./groupFinance";
 import { deliverOrders } from "./orders";
 import { addTo, balanceOf, credit, pay, walletOf } from "./wallet";
@@ -297,6 +298,11 @@ export function venturesDaily(s: MallState, time: TimeInfo): void {
   genericVenturesDaily(s, time); // 階段 4 的事業（通用框架）
   distressDaily(s, time.day); // 事業沒錢的後果（四階段）
   groupFinanceDaily(s, time.day); // 集團借款攤還
+  staffingOwnDaily(s, time);
+  opsVenturesDaily(s, time); // 各事業的營運看板：事件與狀態影響
+}
+
+function staffingOwnDaily(s: MallState, time: TimeInfo): void {
   const v = s.ventures?.staffing;
   if (!v) return;
   const day = time.day;

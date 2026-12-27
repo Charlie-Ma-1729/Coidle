@@ -128,6 +128,8 @@ export interface StaffingDay {
 }
 
 export interface StaffingState {
+  /** 營運看板：據點狀態與待裁決的事（見 ops.ts） */
+  ops?: import("./ops").OpsState;
   /** 客戶契約與邀約（見 staffingClients.ts）；沒有＝還沒換到新制 */
   contracts?: import("./staffingClients").StaffContract[];
   offers?: import("./staffingClients").StaffContract[];

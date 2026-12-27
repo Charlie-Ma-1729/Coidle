@@ -14,7 +14,7 @@ export const COMMAND_NAMES: Record<string, string> = {
   chooseSupplier: "換主力供應商", signContract: "簽進貨長約", cancelContract: "解除進貨長約", legalAction: "處理法律糾紛", setInsurance: "調整保險", setSupplyPrefs: "改備援供應商設定",
   regularAction: "和常客互動", regularVoice: "回應常客的話", setMembership: "改會員回饋率", startRnd: "開始研發菜色", refineDish: "改良菜色", cancelRnd: "取消研發", resolveRndEvent: "處理研發事件",
   tastingAction: "決定試吃結果", listDish: "菜色上架", unlistDish: "菜色下架", discardDish: "丟掉菜色",
-  foundGroup: "成立集團", renameGroup: "集團改名", foundVenture: "開辦事業", renameVenture: "事業改名", groupTransfer: "集團內撥款", groupBorrow: "集團借款", groupRepay: "集團還款", upgradeGroupFunds: "改用集團分帳",
+  foundGroup: "成立集團", renameGroup: "集團改名", foundVenture: "開辦事業", renameVenture: "事業改名", groupTransfer: "集團內撥款", groupBorrow: "集團借款", groupRepay: "集團還款", opsChoice: "裁決事業狀況", upgradeGroupFunds: "改用集團分帳",
   staffingOps: "調整人力派遣", resolveStaffingEvent: "處理派遣事件", ventureOps: "調整事業經營", resolveVentureEvent: "處理事業事件", ventureAct: "事業操作",
   tenderBid: "投標政府標案", tenderWithdraw: "撤回投標", reviewChoice: "回應事業考核", withdrawVenture: "撤出事業",
   setGuestPrefs: "改客訴處理偏好", startTech: "開始研發科技", techExperiment: "科技實驗抉擇", cancelTech: "取消科技研發",
