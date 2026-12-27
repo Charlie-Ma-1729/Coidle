@@ -66,10 +66,10 @@ interface Inside {
 }
 
 /** 有 inside＝據點內部；否則是一排建物的全景 */
-export function OpsScene({ items, inside, busy, onPick, fill }: { items?: Item[]; inside?: Inside; busy: number; onPick?: (id: string) => void; fill?: boolean }) {
+export function OpsScene({ draw, items, inside, busy, onPick, fill }: { draw?: (g: Graphics, t: number) => void; items?: Item[]; inside?: Inside; busy: number; onPick?: (id: string) => void; fill?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
-  const live = useRef({ items, inside, busy });
-  live.current = { items, inside, busy };
+  const live = useRef({ draw, items, inside, busy });
+  live.current = { draw, items, inside, busy };
 
   useEffect(() => {
     let gone = false;
@@ -112,10 +112,11 @@ export function OpsScene({ items, inside, busy, onPick, fill }: { items?: Item[]
         let t = 0;
         a.ticker.add((tk) => {
           t += tk.deltaMS / 1000;
-          const { items, inside, busy } = live.current;
+          const { draw, items, inside, busy } = live.current;
           g.clear();
           labels.forEach((x) => (x.visible = false));
           const night = new Date().getHours() >= 18 || new Date().getHours() < 6;
+          if (draw) return draw(g, t);
           if (inside) {
             drawPlace(g, inside.theme, t, busy * (0.4 + inside.health / 130), night, inside);
             if (inside.manager) label(0, `店長 ${inside.manager}`, 30, 2, 8, 0x1b2238);

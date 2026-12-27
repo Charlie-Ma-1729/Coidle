@@ -9,6 +9,8 @@ import { EstateMap } from "./EstateMap";
 import { EstateStageView } from "./EstateStageView";
 import { snapshotOf } from "./EstateStage.sim";
 import { VTab } from "../../components/VTabs";
+import { OpsScene } from "../ops/OpsBoard";
+import { drawRenewal } from "../ops/opsDraw";
 
 const DISTRICTS = Object.keys(ESTATE.districts) as EstateDistrict[];
 const KINDS = Object.keys(ESTATE.buildings) as EstateBuilding[];
@@ -254,6 +256,7 @@ function RenewalCard({ v, pref, today, act }: { v: GState; pref: PrefId; today: 
   return (
     <Card title="🏗️ 都更（市街地再開發）" right={<Chip tone={r ? "amber" : "dim"}>{r ? (r.stage === "build" ? "施工中" : "收同意書") : "沒有案子"}</Chip>}>
       <div class="stack">
+        <OpsScene busy={1} draw={(g, t) => drawRenewal(g, t, r ? r.consent : 0, r?.stage === "build" ? 1 - Math.max(0, (r.due ?? today) - today) / RENEWAL.buildDays : null)} />
         {!r && (
           <>
             <p class="small">

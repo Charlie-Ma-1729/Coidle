@@ -590,3 +590,46 @@ export function drawTown(g: Graphics, t: number, count: number, busy: number, ni
     }
   }
 }
+
+/** 都更基地：老屋一戶戶插上同意旗；開工後拆掉、吊車把大樓蓋上去 */
+export function drawRenewal(g: Graphics, t: number, consent: number, build: number | null): void {
+  box(g, 0, 0, W, H, 0x9fcdf0);
+  for (let i = 0; i < 9; i++) box(g, i * 42, 70 - ((i * 5) % 4) * 9, 34, 80 + ((i * 5) % 4) * 9, 0x8bb4d8);
+  box(g, 0, 150, W, H - 150, 0xbfb29a);
+  box(g, 0, 176, W, 16, 0x55596a);
+  if (build === null) {
+    const agreed = Math.round((consent / 100) * 12);
+    for (let i = 0; i < 12; i++) {
+      const x = 26 + (i % 6) * 54;
+      const y = i < 6 ? 120 : 164;
+      box(g, x, y - 24, 40, 24, i % 3 ? 0xc9a57a : 0xb59a86);
+      g.poly([x - 3, y - 24, x + 20, y - 40, x + 43, y - 24]).fill(i % 2 ? 0x6b4f46 : 0x555a66);
+      box(g, x + 6, y - 17, 10, 8, 0xffe9a0);
+      box(g, x + 24, y - 14, 9, 14, 0x5a4030);
+      // 同意的插綠旗，還沒的掛問號牌
+      const ok = i < agreed;
+      box(g, x + 37, y - 44, 2, 22, 0x444a5a);
+      g.poly([x + 39, y - 44, x + 52, y - 40 + Math.sin(t * 3 + i) * 2, x + 39, y - 35]).fill(ok ? 0x3fbf6a : 0xf2c230);
+    }
+    for (let i = 0; i < 3; i++) person(g, walk(t, 30, 320, 14 + i * 4, i * 2), 190, i);
+    return;
+  }
+  const floors = Math.max(1, Math.round(build * 11));
+  for (let f = 0; f < floors; f++) {
+    const y = 160 - (f + 1) * 11;
+    box(g, 110, y, 120, 11, 0xd8d2c4);
+    for (let i = 0; i < 6; i++) box(g, 116 + i * 19, y + 2, 12, 7, f < floors - 2 ? 0xbfe6f5 : 0x6b7390);
+  }
+  const top = 160 - floors * 11;
+  // 鷹架與吊車
+  for (let y = top; y < 160; y += 11) box(g, 106, y, 128, 1, 0x8d909c);
+  box(g, 262, 24, 6, 140, 0xf2b233);
+  box(g, 150, 24, 160, 5, 0xf2b233);
+  box(g, 296, 29, 14, 12, 0x555a66);
+  const hx = 160 + ((Math.sin(t * 0.6) + 1) / 2) * 80;
+  const hy = 44 + Math.max(0, top - 60) * ((Math.sin(t * 1.1) + 1) / 2);
+  box(g, hx, 29, 1, hy - 29, 0x333948);
+  box(g, hx - 9, hy, 19, 7, 0xa33b2b);
+  for (let x = 8; x < W; x += 22) box(g, x, 158, 16, 14, x % 44 === 8 ? 0x3f8fd8 : 0xffffff);
+  for (let i = 0; i < 4; i++) person(g, walk(t, 20, 90, 12 + i * 3, i), 156, 2);
+}

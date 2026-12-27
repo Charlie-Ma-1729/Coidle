@@ -33,7 +33,7 @@ export const DOCK_MAIN: Record<string, string[]> = {
   ads: ["sched", "report"],
   energy: ["ops", "report"],
   rail: ["ops", "map"],
-  estate: ["lots", "map"],
+  estate: ["lots", "renew", "map"],
   hotel: ["revenue", "ops"],
 };
 
