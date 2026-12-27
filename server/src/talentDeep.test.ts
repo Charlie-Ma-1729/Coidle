@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, JOB_BY_ID, SPECS, STARTER_QUESTS, TALENT, artistsOf, dayOfTick, talentOf, ventureRevMult, type GState, type MallState, type TalentArtist, type TalentDeep } from "@coidle/shared";
+import { GROUP_MIN_REVENUE, JOB_BY_ID, SPECS, STARTER_QUESTS, TALENT, artistsOf, runsOf, dayOfTick, talentOf, ventureRevMult, type GState, type MallState, type TalentArtist, type TalentDeep } from "@coidle/shared";
 import { askOf } from "../../shared/src/game/talent/pool";
 import { applyCommand, createInitialState, type Command } from "./sim";
 import { talentSim } from "./sim/deep/talent";
@@ -34,6 +34,7 @@ const hired = (): MallState => {
   let s = act(base(), "setSpecialty", { area: "singer" });
   s = act(s, "audition", { tier: 2 });
   for (const c of (v(s).deep!.talent as TalentDeep).cands!.slice(0, 2)) s = act(s, "sign", { id: c.id, offer: 1.4 });
+  for (const x of artistsOf(v(s))) x.stage = "associate"; // 這裡驗接案，不驗養成（見 talentCareer.test.ts）
   return s;
 };
 const zero = { day: 0, revenue: 0, cost: 0, m: {} };
@@ -82,14 +83,15 @@ describe("藝人經紀：排案、課程、設施", () => {
     const a = artistsOf(v(s))[0]!;
     a.pop = 60;
     a.skill = 70;
-    expect(fails(s, actCmd("book", { id: a.id, job: "album" }))).toMatch(/錄音室/);
+    expect(fails(s, actCmd("book", { id: a.id, job: "album" }))).toMatch(/試鏡/);
+    expect(fails(s, actCmd("apply", { id: a.id, job: "album" }))).toMatch(/錄音室/);
     const cash = v(s).cash!;
     s = act(s, "buildFacility", { id: "studio" });
     expect(v(s).assets.studio).toBe(1);
     expect(v(s).cash!).toBeLessThan(cash);
-    s = act(s, "book", { id: a.id, job: "album" });
-    expect(artistsOf(v(s))[0]!.job).toMatchObject({ id: "album" });
-    expect(fails(s, actCmd("book", { id: a.id, job: "live" }))).toMatch(/已經有案子/);
+    artistsOf(v(s))[0]!.jobs = [{ id: "album", start: today(s), due: today(s) + 9, q: 1 }];
+    expect(runsOf(artistsOf(v(s))[0]!)).toMatchObject([{ id: "album" }]);
+    expect(fails(s, actCmd("apply", { id: a.id, job: "album" }))).toMatch(/正在做/);
     for (let i = 0; i < 12; i++) if (!fails(s, actCmd("buildFacility", { id: "studio" }))) s = act(s, "buildFacility", { id: "studio" });
     expect(fails(s, actCmd("buildFacility", { id: "studio" }))).toMatch(/最多/);
   });
@@ -97,12 +99,13 @@ describe("藝人經紀：排案、課程、設施", () => {
     const s = hired();
     const a = artistsOf(v(s))[0]!;
     a.pop = 10;
-    expect(fails(s, actCmd("book", { id: a.id, job: "festival" }))).toMatch(/人氣不到/);
+    expect(fails(s, actCmd("book", { id: a.id, job: "festival" }))).toMatch(/試鏡/);
+    expect(fails(s, actCmd("apply", { id: a.id, job: "festival" }))).toMatch(/人氣不到/);
     a.pop = 60;
     a.skill = 60;
-    expect(fails(s, actCmd("book", { id: a.id, job: "festival" }))).toMatch(/月才開案/);
+    expect(fails(s, actCmd("apply", { id: a.id, job: "festival" }))).toMatch(/月才開案/);
   });
-  it("課程：付學費、佔練習室名額、4 天後實力增加但不超過素質", () => {
+  it("課程：付學費、佔練習室名額、30 天後實力增加、沒有固定上限", () => {
     let s = hired();
     const [a, b] = artistsOf(v(s)) as [TalentArtist, TalentArtist];
     a.skill = 20;
@@ -121,7 +124,7 @@ describe("藝人經紀：排案、課程、設施", () => {
     const x = artistsOf(v(s))[0]!;
     expect(x.lesson).toBeUndefined();
     expect(x.skill).toBeGreaterThan(20);
-    expect(x.skill).toBeLessThanOrEqual(x.pot);
+    expect(x.skill).toBeLessThan(100);
   });
 });
 
@@ -134,8 +137,10 @@ describe("藝人經紀：賣設施", () => {
     const a = artistsOf(v(s))[0]!;
     a.pop = 60;
     a.skill = 70;
-    const busy = act(s, "book", { id: a.id, job: "album" });
+    a.jobs = [{ id: "album", start: today(s), due: today(s) + 9, q: 1 }];
+    const busy = s;
     expect(fails(busy, actCmd("sellFacility", { id: "studio" }))).toMatch(/還有案子/);
+    delete a.jobs;
     const cash = v(s).cash!;
     const funds = s.funds;
     s = act(s, "sellFacility", { id: "studio" });
@@ -177,10 +182,11 @@ describe("藝人經紀：每日結算、守恆、決定性", () => {
     expect(run()).toBe(run());
     const s = hired();
     const a = artistsOf(v(s))[0]!;
-    a.stamina = 12;
+    a.stamina = 4;
+    a.plan = "push";
     a.job = { id: "live", start: today(s), due: today(s) + 2, q: 1 };
     talentSim.daily!(s, v(s), "talent", { day: today(s), shops: 1, level: 9, groups: 100 }, zero);
-    expect(a.job).toBeUndefined();
+    expect(runsOf(a)).toHaveLength(0);
     expect(a.hurt).toBeGreaterThan(today(s));
   });
   it("合約到期離開；續約只在剩 60 天內；解約付違約金", () => {

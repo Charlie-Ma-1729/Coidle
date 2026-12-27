@@ -34,10 +34,22 @@ import {
   TALENT,
   artistsOf,
   canLesson,
+  applyRole,
+  runsOf,
+  usedSlots,
+  loadOf,
+  stageOf,
+  normalizeArtist,
+  dayOfTick,
+  CAREER,
+  fansOf,
   rosterMax,
   startJob,
   startOfferJob,
   talentDay,
+  tStrHash,
+  jobQuality,
+  studiosOf,
   type GCtx,
   type GDay,
   type GState,
@@ -49,6 +61,7 @@ import {
   type TalentPlan,
 } from "@coidle/shared";
 import { askOf, balanceOf, drawCands, groupById, nextGroupId, talentById } from "../../../../shared/src/game/talent/pool";
+import { cHash, hitRoll, starOf, HIT_NAME, HIT_POP } from "../../../../shared/src/game/deep/talentCareer";
 import { addLog } from "../state";
 import { credit, pay, walletOf } from "../wallet";
 import type { DeepSim } from "./index";
@@ -102,7 +115,7 @@ export function audition(s: MallState, v: GState, tier: unknown, day: number, ar
 const offerOf = (x: unknown): number => Math.min(TALENT.offerMax, Math.max(TALENT.offerMin, Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : 1));
 
 /** 簽約洽談：出價倍率（0.8–1.4）要達到對方的門檻；被拒不扣錢、3 天內不再談（結果寫進日誌）。出價高的藝人起始忠誠也高 */
-export function sign(s: MallState, v: GState, id: unknown, day: number, offerRaw?: unknown): Err {
+export function sign(s: MallState, v: GState, id: unknown, day: number, offerRaw?: unknown, splitRaw?: unknown): Err {
   const t = deepOf(v);
   const cand = t.cands?.find((c) => c.id === String(id));
   if (!cand) return "這位不在候選名單裡";
@@ -112,13 +125,16 @@ export function sign(s: MallState, v: GState, id: unknown, day: number, offerRaw
   const offer = offerOf(offerRaw);
   const price = Math.round(cand.ask * offer);
   if (walletOf(s, v) < price) return `資金不足（簽約金 ${money(price)}）`;
-  if (offer < signThreshold(cand.id, day, s.seed)) {
+  const split = Math.min(CAREER.maxSplit, Math.max(CAREER.minSplit, Number.isFinite(Number(splitRaw)) && Number(splitRaw) > 0 ? Number(splitRaw) : CAREER.defaultSplit));
+  // 分成給得多，門檻就低
+  if (offer < signThreshold(cand.id, day, s.seed) - (split - CAREER.defaultSplit)) {
     (t.locks ??= {})[cand.id] = day + TALENT.lockDays;
     addLog(s, "info", `🤝 ${nameOf(cand.id)} 拒絕了出價 ×${offer.toFixed(2)} 的條件，${TALENT.lockDays} 天內不再談。`);
     return null;
   }
   spendOut(s, v, price);
-  (t.artists ??= []).push({ id: cand.id, area: cand.area, pop: cand.pop, skill: cand.skill, pot: cand.pot, stamina: 85, morale: 65, loyalty: Math.round(Math.min(90, Math.max(30, 55 + (offer - 1) * 60))), since: day, end: day + TALENT.contractDays, plan: "normal" });
+  const stage = cand.tier === 1 ? "trainee" : cand.tier === 2 ? "junior" : "regular";
+  (t.artists ??= []).push({ id: cand.id, area: cand.area, pop: cand.pop, skill: cand.skill, pot: cand.pot, stamina: 85, morale: 65, loyalty: Math.round(Math.min(90, Math.max(30, 55 + (offer - 1) * 60))), since: day, end: day + TALENT.contractDays, plan: "normal", stage, stageSince: day, split, ...(stage === "regular" ? { debut: day - CAREER.newRankDays, done: 12 } : {}) });
   t.cands = t.cands!.filter((c) => c.id !== cand.id);
   addLog(s, "info", `🎤 ${nameOf(cand.id)} 簽約加入事務所（${SPECIALTY_NAME[cand.area]}，簽約金 ${money(price)}）。`);
   return null;
@@ -207,7 +223,8 @@ export function formGroup(s: MallState, v: GState, ids: unknown, day: number): E
   const area = ms[0]!.area;
   if (!isGroupArea(area) || ms.some((a) => a!.area !== area)) return "團體的成員要是同一個領域的偶像或樂手";
   if (list.some((id) => troupeOfArtist(v, id))) return "有成員已經在別的團體裡了";
-  if (ms.some((a) => a!.job || a!.lesson)) return "成員有案子或課程在進行，等結束再成立";
+  if (ms.some((a) => runsOf(a!).length || a!.lesson)) return "成員有案子或課程在進行，等結束再成立";
+  if (ms.some((a) => stageOf(a!) === "trainee")) return "研修生還不能組團";
   if (walletOf(s, v) < TALENT.groupFee) return `資金不足（成立費 ${money(TALENT.groupFee)}）`;
   const gid = nextGroupId(area as "idol" | "band", new Set(troupesOf(v).map((g) => g.id)), s.seed, (t.seq ?? 0) + troupesOf(v).length);
   if (!gid) return "團名用完了";
@@ -222,7 +239,7 @@ export function formGroup(s: MallState, v: GState, ids: unknown, day: number): E
 export function disbandGroup(s: MallState, v: GState, gid: unknown): Err {
   const g = troupesOf(v).find((x) => x.id === String(gid));
   if (!g) return "沒有這個團體";
-  const busy = artistsOf(v).some((a) => g.members.includes(a.id) && a.job && JOB_BY_ID[a.job.id]?.group);
+  const busy = artistsOf(v).some((a) => g.members.includes(a.id) && runsOf(a).some((r) => JOB_BY_ID[r.id]?.group));
   if (busy) return "團體案子進行中，結束後才能解散";
   deepOf(v).troupes = troupesOf(v).filter((x) => x !== g);
   addLog(s, "info", `🎼 團體「${groupName(g.id)}」解散了，成員回到個人活動。`);
@@ -388,6 +405,51 @@ export function sellFacility(s: MallState, v: GState, id: unknown): Err {
   return null;
 }
 
+/** 開付費後援會：之後每天收會費（會員數跟著粉絲與活動量走） */
+export function openFanclub(s: MallState, v: GState, id: unknown, day: number): Err {
+  const a = find(v, id);
+  if (!a) return "沒有這位藝人";
+  if (a.fan) return "已經有後援會了";
+  if (a.pop < TALENT.fanMinPop) return `人氣要 ${TALENT.fanMinPop} 以上才有人願意付費`;
+  a.fan = { since: day, members: Math.round(fansOf(a) * TALENT.fanRate * 0.4) };
+  addLog(s, "info", `💗 ${nameOf(a.id)} 的付費後援會開張了。`);
+  return null;
+}
+
+/** 發單曲：先付製作費，銷售看人氣與運氣，分 60 天入帳 */
+export function releaseSong(s: MallState, v: GState, id: unknown, day: number): Err {
+  const a = find(v, id);
+  if (!a) return "沒有這位藝人";
+  if (a.song && a.song.until > day) return "上一張還在銷售期";
+  if (stageOf(a) === "trainee" || stageOf(a) === "junior") return "出道後才能發單曲";
+  if (a.pop < TALENT.songMinPop) return `人氣要 ${TALENT.songMinPop} 以上`;
+  if ((v.assets.studio ?? 0) <= 0) return "需要自家錄音室";
+  if (walletOf(s, v) < TALENT.songFee) return `資金不足（製作費 ${money(TALENT.songFee)}）`;
+  spendOut(s, v, TALENT.songFee);
+  const hit = hitRoll(cHash(s.seed ^ tStrHash(a.id), day * 67), 0.7 + a.skill / 160, starOf(s.seed, tStrHash(a.id)));
+  const total = fansOf(a) * TALENT.songPerFan[hit]!;
+  a.song = { until: day + TALENT.songDays, daily: Math.round(total / TALENT.songDays) };
+  a.pop = Math.min(100, a.pop + HIT_POP[hit] * 0.8 * Math.max(0, 1 - a.pop / 105));
+  addLog(s, "info", `💿 ${nameOf(a.id)} 發行單曲：${HIT_NAME[hit]}（預估銷售 ${money(total)}）。`);
+  return null;
+}
+
+/** 自辦個人活動：先付場地與製作費，14 天後收票房（可能賠） */
+export function soloEvent(s: MallState, v: GState, id: unknown, day: number): Err {
+  const a = find(v, id);
+  if (!a) return "沒有這位藝人";
+  if (a.pop < TALENT.soloMinPop) return `人氣要 ${TALENT.soloMinPop} 以上`;
+  const job = JOB_BY_ID.ownevent!;
+  if (runsOf(a).some((r) => r.id === "ownevent")) return "已經在籌備活動了";
+  const why = jobBlocker(v, a, job, day);
+  if (why) return why;
+  if (walletOf(s, v) < TALENT.soloFee) return `資金不足（場地與製作費 ${money(TALENT.soloFee)}）`;
+  spendOut(s, v, TALENT.soloFee);
+  a.jobs = [...runsOf(a), { id: "ownevent", start: day, due: day + job.days, q: jobQuality(a, job, studiosOf(v), s.seed, day) }];
+  delete a.job;
+  return null;
+}
+
 export const talentSim: DeepSim = {
   init(_s, v) {
     v.deep ??= {};
@@ -407,13 +469,40 @@ export const talentSim: DeepSim = {
     return out;
   },
   act(s, v, _key, action, args, day) {
+    for (const a of artistsOf(v)) normalizeArtist(a, day);
     switch (action) {
+      case "apply": {
+        const a = find(v, args.id);
+        const job = JOB_BY_ID[String(args.job)];
+        if (!a) return "沒有這位藝人";
+        if (!job) return "沒有這個案子";
+        return applyRole(v, a, job, day);
+      }
+      case "setSplit": {
+        const a = find(v, args.id);
+        const x = Number(args.split);
+        if (!a) return "沒有這位藝人";
+        if (!(x >= CAREER.minSplit && x <= CAREER.maxSplit)) return "分成比例超出範圍";
+        const old = a.split ?? CAREER.defaultSplit;
+        if (x < old) {
+          a.loyalty = Math.max(0, a.loyalty - (old - x) * 80);
+          a.morale = Math.max(0, a.morale - (old - x) * 50);
+        }
+        a.split = x;
+        return null;
+      }
+      case "openFanclub":
+        return openFanclub(s, v, args.id, day);
+      case "releaseSong":
+        return releaseSong(s, v, args.id, day);
+      case "soloEvent":
+        return soloEvent(s, v, args.id, day);
       case "setSpecialty":
         return setSpecialty(v, args.area);
       case "audition":
         return audition(s, v, args.tier, day, args.area);
       case "sign":
-        return sign(s, v, args.id, day, args.offer);
+        return sign(s, v, args.id, day, args.offer, args.split);
       case "release":
         return release(s, v, args.id);
       case "renew":
@@ -449,8 +538,10 @@ export const talentSim: DeepSim = {
       }
       case "cancelJob": {
         const a = find(v, args.id);
-        if (!a?.job) return "這位藝人沒有進行中的案子";
-        delete a.job;
+        const runs = a ? runsOf(a) : [];
+        const at = args.job === undefined ? 0 : runs.findIndex((r) => r.id === String(args.job));
+        if (!a || !runs[at]) return "這位藝人沒有進行中的案子";
+        a.jobs = runs.filter((_, i) => i !== at);
         a.morale = Math.max(0, a.morale - 3);
         return null;
       }
@@ -460,7 +551,7 @@ export const talentSim: DeepSim = {
         const a = find(v, args.id);
         if (!a) return "沒有這位藝人";
         if (!["rest", "normal", "push"].includes(String(args.plan))) return "計畫要是 rest／normal／push";
-        if (a.job || a.lesson) return "正在跑案子或上課，結束後才能調整";
+
         a.plan = args.plan as TalentPlan;
         return null;
       }

@@ -1,6 +1,6 @@
 // 藝人經紀第 6 步：商場場地演出（FacilityBooking.kind="artist" 掛點）與影城自製電影（`h:` 片 id 掛點）
 import { describe, expect, it } from "vitest";
-import { AVERAGE_FILM, BOOKING_FEE, GROUP_MIN_REVENUE, HOUSE, HOUSE_FILM_PREFIX, JOB_BY_ID, STARTER_QUESTS, artistsOf, dayOfTick, facilityOf, houseFilmOf, jobBlocker, screeningFilms, talentOf, type GState, type MallState, type TalentArtist, type TalentDeep } from "@coidle/shared";
+import { AVERAGE_FILM, BOOKING_FEE, GROUP_MIN_REVENUE, HOUSE, HOUSE_FILM_PREFIX, JOB_BY_ID, STARTER_QUESTS, artistsOf, runsOf, dayOfTick, facilityOf, houseFilmOf, jobBlocker, screeningFilms, talentOf, type GState, type MallState, type TalentArtist, type TalentDeep } from "@coidle/shared";
 import { applyCommand, createInitialState, type Command } from "./sim";
 import { talentSim } from "./sim/deep/talent";
 
@@ -33,6 +33,7 @@ function base(): MallState {
   s = act(s, "audition", { tier: 2 });
   for (const c of (v(s).deep!.talent as TalentDeep).cands!.slice(0, 2)) s = act(s, "sign", { id: c.id, offer: 1.4 });
   for (const a of artistsOf(v(s))) {
+    a.stage = "associate";
     a.pop = 50;
     a.skill = 50;
   }
@@ -57,7 +58,7 @@ describe("商場場地演出", () => {
     const fee = list[0]!.fee;
     expect(fee).toBeGreaterThan(BOOKING_FEE.event_space!);
     expect(fee).toBeLessThanOrEqual(BOOKING_FEE.event_space! * (1 + HOUSE.venueCap) + 100);
-    expect(artistsOf(v(s))[0]!.job).toMatchObject({ id: "xvenue" });
+    expect(runsOf(artistsOf(v(s))[0]!)).toMatchObject([{ id: "xvenue" }]);
     expect(talentOf(v(s)).venues).toBe(1);
     expect(v(s).cash).toBe(cash); // 事務所沒付場租
   });
@@ -75,7 +76,7 @@ describe("商場場地演出", () => {
     expect(fails(s, actCmd("bookVenue", { artist: a.id, kind: "event_space" }))).toMatch(/訂滿/);
     f.ops!.bookings = [];
     s = act(s, "bookVenue", { artist: a.id, kind: "event_space" });
-    expect(fails(s, actCmd("bookVenue", { artist: a.id, kind: "event_space" }))).toMatch(/已經有案子/);
+    expect(fails(s, actCmd("bookVenue", { artist: a.id, kind: "event_space" }))).toMatch(/正在做/);
   });
   it("同一場地同一天的另一位藝人排到另一個檔期", () => {
     let s = base();
@@ -96,7 +97,7 @@ describe("影城自製電影", () => {
     const cash = v(s).cash!;
     s = act(s, "makeFilm", { ids });
     expect(v(s).cash).toBe(cash - HOUSE.filmFee);
-    expect(artistsOf(v(s)).every((a) => a.job?.id === "xfilm" && a.job.due === d + HOUSE.filmDays)).toBe(true);
+    expect(artistsOf(v(s)).every((a) => runsOf(a).some((r) => r.id === "xfilm" && r.due === d + HOUSE.filmDays))).toBe(true);
     const film = talentOf(v(s)).film!;
     expect(film.ready).toBe(d + HOUSE.filmDays);
     expect(film.heat).toBeGreaterThan(HOUSE.heatMin);

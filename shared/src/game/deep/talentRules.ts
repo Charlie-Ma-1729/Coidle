@@ -2,6 +2,7 @@
 // 專攻槽 1：歌手或聲優擇一（約定 13，不全包）；第 2 專攻槽、多角化成本、簽約洽談等在後續步驟（見 docs/venture-talent.md）。
 // 金額一律 vScale；收入係數在 economy.ts 的 VENTURE_REV.talent。名冊（名字、人設）在 talent/pool.ts，這裡完全不碰。
 import { TALENT_MEDIA, mediaKindsOfJob, type TalentWork } from "./talentMedia";
+import { CAREER, HIT_NAME, HIT_POP, SEQUEL_P, STAGE_NAME, cHash, hitRoll, inferStage, rankMult, skillGain, starOf, titleOf, type CareerStage, type HitLevel, type TalentShow } from "./talentCareer";
 import { calendarDay } from "../calendar";
 import { vScale } from "../economy";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
@@ -34,7 +35,7 @@ export interface TalentArtist {
   pop: number;
   /** 實力 0–100（上限是素質 pot） */
   skill: number;
-  /** 素質（成長上限）；簽約前徵選看得到 */
+  /** 素質：只影響學得快慢，不是上限；畫面不顯示數字 */
   pot: number;
   stamina: number;
   morale: number;
@@ -43,8 +44,23 @@ export interface TalentArtist {
   since: number;
   end: number;
   plan?: TalentPlan;
-  /** 目前的案子：q 是開案時定下的品質係數 */
-  job?: { id: string; start: number; due: number; q: number; /** 外部邀約的報酬倍率（沒有＝1） */ x?: number };
+  /** 舊存檔的單一案子；讀到會併進 jobs */
+  job?: TalentRun;
+  /** 同時進行中的案子（每個占一些檔期格） */
+  jobs?: TalentRun[];
+  /** 身分階段；舊存檔沒有＝依能力推定 */
+  stage?: CareerStage;
+  stageSince?: number;
+  /** 出道日（ランク的起算） */
+  debut?: number;
+  /** 出演料分給藝人的比例 */
+  split?: number;
+  /** 各類案子做過幾次（熟練度） */
+  exp?: Record<string, number>;
+  /** 付費後援會 */
+  fan?: { since: number; members: number };
+  /** 單曲發行中的每日收入 */
+  song?: { until: number; daily: number };
   lesson?: { kind: LessonKind; until: number };
   /** 倒下後強制休養到這天 */
   hurt?: number;
@@ -57,6 +73,23 @@ export interface TalentArtist {
   poach?: { by: number; until: number; raise: number };
   /** 續約談判失敗後的冷卻（遊戲日） */
   renewLock?: number;
+}
+export interface TalentRun {
+  id: string;
+  start: number;
+  due: number;
+  /** 開案時定下的品質係數 */
+  q: number;
+  /** 外部邀約的報酬倍率（沒有＝1） */
+  x?: number;
+  /** 續作／追加收錄：對應的作品 */
+  show?: number;
+}
+export interface TalentTryout {
+  artist: string;
+  job: string;
+  /** 公布結果的日子 */
+  due: number;
 }
 export interface TalentCand {
   id: string;
@@ -135,6 +168,11 @@ export interface TalentDeep {
   auto?: boolean;
   seq?: number;
   gigs?: number;
+  /** 還在營運／可能出續作的作品 */
+  shows?: TalentShow[];
+  sseq?: number;
+  /** 等結果的試鏡 */
+  tryouts?: TalentTryout[];
   /** 還沒首發的作品（talentMedia.ts） */
   works?: TalentWork[];
   wseq?: number;
@@ -151,8 +189,6 @@ export const TALENT = {
   fixedDay: vScale(22_000),
   roomDay: vScale(9_000),
   studioDay: vScale(15_000),
-  /** 簽約藝人的底薪（每日）：vScale(14_000) × (1 + 人氣/60) */
-  salaryDay: vScale(11_000),
   /** 閒置接小通告的基準收入（每日） */
   baseline: vScale(4_000),
   rosterMaxHard: 16,
@@ -160,9 +196,28 @@ export const TALENT = {
   audition: { 1: vScale(30_000), 2: vScale(120_000), 3: vScale(450_000) } as Record<1 | 2 | 3, number>,
   candCount: 3,
   /** 徵選要幾個遊戲日（依等級） */
-  auditionDays: { 1: 1, 2: 2, 3: 3 } as Record<1 | 2 | 3, number>,
-  lessonDays: 4,
-  lessonFee: { vocal: vScale(50_000), acting: vScale(45_000), media: vScale(70_000) } as Record<LessonKind, number>,
+  auditionDays: { 1: 30, 2: 21, 3: 45 } as Record<1 | 2 | 3, number>,
+  lessonDays: 30,
+  lessonFee: { vocal: vScale(160_000), acting: vScale(150_000), media: vScale(200_000) } as Record<LessonKind, number>,
+  /** 挖角名單的移籍金倍率 */
+  poachAsk: 4,
+  /** 試鏡幾天後公布、每人同時最多投幾件 */
+  tryoutDays: 7,
+  tryoutMax: 3,
+  /** 後援會：每位會員每日貢獻、營運費、粉絲入會比例 */
+  fanFee: vScale(20),
+  fanUpkeep: vScale(3_000),
+  fanRate: 0.08,
+  fanMinPop: 20,
+  /** 單曲製作費、銷售天數、各反響下每位粉絲帶來的銷售（含版稅與物販） */
+  songFee: vScale(800_000),
+  songDays: 60,
+  songPerFan: [400, 1_100, 3_000, 9_000],
+  songMinPop: 12,
+  /** 個人活動：場地與製作費、票房（每位到場粉絲） */
+  soloFee: vScale(600_000),
+  soloTicket: vScale(800),
+  soloMinPop: 20,
   /** 解約違約金（占簽約金估價的比例） */
   releaseFee: 0.3,
   /** 報酬倍率上限；超過客戶砍案子 */
@@ -251,7 +306,7 @@ export function renewThreshold(a: Pick<TalentArtist, "id" | "loyalty" | "morale"
 }
 
 export const LESSONS: Record<LessonKind, { name: string; icon: string; hint: string }> = {
-  vocal: { name: "歌唱課", icon: "🎤", hint: "實力＋（歌手加成、聲優打折）" },
+  vocal: { name: "歌唱・發聲課", icon: "🎤", hint: "實力＋（歌手加成、聲優打折）" },
   acting: { name: "演技・台詞課", icon: "🎭", hint: "實力＋（聲優加成、歌手打折）" },
   media: { name: "媒體應對課", icon: "📺", hint: "人氣＋、士氣＋，不長實力" },
 };
@@ -282,6 +337,16 @@ export interface TalentJob {
   hint: string;
   /** 團體案子：只能由團體接（全員同時開案、報酬吃默契與編成） */
   group?: boolean;
+  /** 占幾格檔期（沒寫依天數推定） */
+  load?: number;
+  /** 要先試鏡 */
+  audition?: boolean;
+  /** 做完之後可能回頭找：season＝出下一季／續篇、game＝營運中追加收錄、series＝長期連載 */
+  show?: "season" | "game" | "series";
+  /** 最低身分（預設準所屬） */
+  min?: CareerStage;
+  /** 不在目錄、由系統排（追加收錄） */
+  auto?: boolean;
 }
 const J =(j: TalentJob): TalentJob => ({ ...j, perDay: vScale(j.perDay) });
 export const JOBS: TalentJob[] = [
@@ -290,11 +355,22 @@ export const JOBS: TalentJob[] = [
   J({ id: "album", area: "singer", name: "專輯製作・發行", icon: "💿", days: 10, perDay: 70_000, minPop: 22, minSkill: 38, drain: 6, studio: true, pop: 3, hint: "要錄音室；十天的長案，品質吃實力" }),
   J({ id: "festival", area: "singer", name: "音樂祭", icon: "🎪", days: 3, perDay: 110_000, minPop: 40, minSkill: 45, drain: 16, months: [7, 8, 12], pop: 2.5, hint: "7–8 月夏祭與 12 月年末限定，高報酬、很累" }),
   J({ id: "theme", area: "singer", name: "動畫主題曲", icon: "🎬", days: 6, perDay: 85_000, minPop: 50, minSkill: 55, drain: 7, studio: true, pop: 3.5, hint: "要錄音室；知名度與實力都要夠" }),
-  J({ id: "drama", area: "voice", name: "廣播劇錄音", icon: "🎧", days: 3, perDay: 55_000, minPop: 0, minSkill: 0, drain: 8, studio: true, pop: 0.5, hint: "要錄音室；入門案子" }),
-  J({ id: "event", area: "voice", name: "聲優活動・見面會", icon: "🎟️", days: 1, perDay: 70_000, minPop: 25, minSkill: 0, drain: 6, pop: 0.8, hint: "粉絲見面，輕鬆" }),
-  J({ id: "game", area: "voice", name: "遊戲角色收錄", icon: "🎮", days: 5, perDay: 70_000, minPop: 14, minSkill: 30, drain: 8, studio: true, pop: 1.2, hint: "要錄音室" }),
-  J({ id: "dubbing", area: "voice", name: "外國影集配音", icon: "🌍", days: 6, perDay: 75_000, minPop: 24, minSkill: 45, drain: 8, studio: true, pop: 1.5, hint: "要錄音室；實力要求高" }),
-  J({ id: "anime", area: "voice", name: "電視動畫（固定角色）", icon: "📺", days: 20, perDay: 60_000, minPop: 34, minSkill: 55, drain: 3, studio: true, months: [1, 4, 7, 10], pop: 4, hint: "要錄音室；新番季（1／4／7／10 月）才開案，二十天長案" }),
+  // 聲優：以動畫、遊戲、吹替、廣播劇為主；收錄在外面的錄音室，不占自家錄音室
+  J({ id: "mob", area: "voice", name: "路人・群眾角色", icon: "🗣️", days: 1, perDay: 14_000, minPop: 0, minSkill: 0, drain: 2, pop: 0.3, load: 1, min: "junior", hint: "跑龍套：一句兩句的台詞，新人的起點" }),
+  J({ id: "gamesmall", area: "voice", name: "手遊語音收錄", icon: "📱", days: 3, perDay: 26_000, minPop: 0, minSkill: 25, drain: 4, pop: 0.6, load: 2, min: "junior", hint: "小角色的戰鬥語音與系統台詞" }),
+  J({ id: "narration", area: "voice", name: "旁白・館內導覽", icon: "📢", days: 2, perDay: 30_000, minPop: 0, minSkill: 35, drain: 3, pop: 0.4, load: 2, min: "junior", hint: "企業影片、導覽與節目旁白" }),
+  J({ id: "drama", area: "voice", name: "廣播劇・Drama CD", icon: "🎧", days: 4, perDay: 45_000, minPop: 4, minSkill: 30, drain: 5, pop: 1, load: 3, audition: true, show: "series", hint: "受歡迎會長期連載" }),
+  J({ id: "game", area: "voice", name: "遊戲主要角色", icon: "🎮", days: 7, perDay: 55_000, minPop: 8, minSkill: 38, drain: 6, pop: 1.8, load: 3, audition: true, show: "game", hint: "遊戲營運中會一直找你回來追加收錄" }),
+  J({ id: "gameup", area: "voice", name: "遊戲追加收錄", icon: "🆕", days: 2, perDay: 42_000, minPop: 0, minSkill: 0, drain: 4, pop: 0.6, load: 2, auto: true, min: "junior", hint: "活動劇情、新卡與周年的追加台詞" }),
+  J({ id: "anime", area: "voice", name: "電視動畫・配角", icon: "📺", days: 90, perDay: 32_000, minPop: 6, minSkill: 42, drain: 2, pop: 2, load: 2, audition: true, show: "season", months: [1, 4, 7, 10], hint: "一季 13 話、每週收錄；作品紅了會出下一季" }),
+  J({ id: "animelead", area: "voice", name: "電視動畫・主役", icon: "⭐", days: 90, perDay: 70_000, minPop: 20, minSkill: 56, drain: 3, pop: 5, load: 4, audition: true, show: "season", months: [1, 4, 7, 10], hint: "主角很難拿，拿到就有機會一口氣紅起來" }),
+  J({ id: "movie", area: "voice", name: "劇場版動畫", icon: "🎞️", days: 30, perDay: 75_000, minPop: 28, minSkill: 60, drain: 3, pop: 4, load: 4, audition: true, show: "season", hint: "收錄加上映前的舞台挨拶與宣傳" }),
+  J({ id: "dubbing", area: "voice", name: "吹替・電影", icon: "🎬", days: 4, perDay: 55_000, minPop: 6, minSkill: 46, drain: 5, pop: 1.2, load: 3, audition: true, hint: "外國電影的日語版配音" }),
+  J({ id: "dubseries", area: "voice", name: "吹替・海外影集", icon: "🌍", days: 60, perDay: 34_000, minPop: 12, minSkill: 50, drain: 2, pop: 2, load: 2, audition: true, show: "season", hint: "按季每週收錄，同一角色固定由你配" }),
+  J({ id: "webradio", area: "voice", name: "網路廣播節目", icon: "📻", days: 90, perDay: 15_000, minPop: 18, minSkill: 25, drain: 1, pop: 1.5, load: 1, audition: true, show: "series", hint: "每週一次的冠名節目，收聽好就一直續" }),
+  J({ id: "reading", area: "voice", name: "朗讀劇・舞台", icon: "🎭", days: 30, perDay: 40_000, minPop: 14, minSkill: 45, drain: 3, pop: 2, load: 3, audition: true, hint: "排練一個月後公演" }),
+  J({ id: "event", area: "voice", name: "作品活動・見面會", icon: "🎟️", days: 7, perDay: 42_000, minPop: 22, minSkill: 0, drain: 3, pop: 1.5, load: 3, hint: "排練一週、活動當天上場" }),
+  J({ id: "songlive", area: "voice", name: "角色歌・演唱會", icon: "🎤", days: 30, perDay: 60_000, minPop: 30, minSkill: 45, drain: 4, pop: 3, load: 4, audition: true, hint: "聲優也要會唱：收歌、練舞、登台" }),
   // 偶像：個人通告＋團體案子
   J({ id: "handshake", area: "idol", name: "握手會", icon: "🤝", days: 1, perDay: 45_000, minPop: 6, minSkill: 0, drain: 5, pop: 0.5, hint: "粉絲見面，個人也能接，輕鬆" }),
   J({ id: "variety", area: "idol", name: "綜藝通告", icon: "📺", days: 1, perDay: 55_000, minPop: 18, minSkill: 0, drain: 5, pop: 0.8, hint: "上電視節目，人氣漲得快" }),
@@ -339,10 +415,35 @@ export const JOBS: TalentJob[] = [
   // 特別安排：場地演出（商場活動場地／會議中心的藝人檔期）、自製電影（影城放映）
   J({ id: "xvenue", area: "any", special: "venue", name: "商場場地演出", icon: "🎪", days: 1, perDay: 70_000, minPop: 12, minSkill: 0, drain: 6, pop: 1.5, hint: "在自家商場的活動場地演出；場租進商場、演出費進事務所" }),
   J({ id: "xfilm", area: "any", special: "film", name: "自製電影拍攝", icon: "🎥", days: 10, perDay: 70_000, minPop: 20, minSkill: 0, drain: 4, pop: 3, hint: "事務所自製的電影，拍完上映在自家影城" }),
+  J({ id: "ownevent", area: "any", auto: true, name: "個人活動", icon: "🎉", days: 14, perDay: 0, minPop: 20, minSkill: 0, drain: 3, pop: 2, load: 3, hint: "事務所自辦：先付場地費，收票房，可能賠" }),
   J({ id: "hssports", area: "host", name: "賽事轉播", icon: "🏟️", days: 3, perDay: 101_000, minPop: 30, minSkill: 40, drain: 7, months: [2, 7, 8, 11], pop: 2, hint: "冬季賽事、夏季賽事與秋季賽事的轉播" }),
 ];
 export const JOB_BY_ID: Record<string, TalentJob> = Object.fromEntries(JOBS.map((j) => [j.id, j]));
-export const jobsOf = (area: Specialty): TalentJob[] => JOBS.filter((j) => j.area === area);
+export const jobsOf = (area: Specialty): TalentJob[] => JOBS.filter((j) => j.area === area && !j.auto);
+export const loadOf = (j: TalentJob): number => j.load ?? (j.days <= 1 ? 2 : j.days <= 4 ? 4 : 5);
+export const needsAudition = (j: TalentJob): boolean => j.audition ?? (!j.ext && !j.special && !j.group && !j.auto && j.minPop >= 20);
+export const minStageOf = (j: TalentJob): CareerStage => j.min ?? (j.minPop === 0 && j.minSkill === 0 ? "junior" : "associate");
+const STAGE_RANK: Record<CareerStage, number> = { trainee: 0, junior: 1, associate: 2, regular: 3 };
+export const stageOf = (a: TalentArtist): CareerStage => a.stage ?? inferStage(a);
+/** 進行中的案子（含舊存檔的單一案子） */
+export const runsOf = (a: TalentArtist): TalentRun[] => a.jobs ?? (a.job ? [a.job] : []);
+export const usedSlots = (a: TalentArtist): number => runsOf(a).reduce((n, r) => n + (JOB_BY_ID[r.id] ? loadOf(JOB_BY_ID[r.id]!) : 0), 0) + (a.lesson ? CAREER.lessonLoad : 0);
+/** 舊存檔藝人直接併入新制（原地修改） */
+export function normalizeArtist(a: TalentArtist, day: number): void {
+  if (a.job) {
+    a.jobs = [...(a.jobs ?? []), a.job];
+    delete a.job;
+  }
+  if (!a.stage) {
+    a.stage = inferStage(a);
+    a.stageSince = day;
+    if (a.stage === "associate" || a.stage === "regular") a.debut ??= a.since;
+  }
+}
+const pushRun = (a: TalentArtist, run: TalentRun): void => {
+  a.jobs = [...runsOf(a), run];
+  delete a.job;
+};
 export const EXT_JOBS: TalentJob[] = JOBS.filter((j) => j.ext);
 /** 這位藝人的領域能不能接這個案子（外部邀約看 ext.areas） */
 const areaOk = (job: TalentJob, area: Specialty): boolean => (job.special ? true : job.ext ? !job.ext.areas || job.ext.areas.includes(area) : job.area === area);
@@ -400,7 +501,7 @@ const unit = (a: number, b: number): number => tHash(a, b) / 4294967296;
 
 /** 人氣對報酬的倍率：人氣 0 → 0.7，40 → 1.5，80 → 2.3 */
 export const popMult = (pop: number): number => 0.7 + pop / 50;
-export const salaryOf = (a: TalentArtist): number => TALENT.salaryDay * (1 + a.pop / 60);
+export const salaryOf = (a: TalentArtist): number => CAREER.stipendDay[stageOf(a)];
 /** 報酬倍率：略高於 1 持平，過 1 後客戶砍案子，1.2 以上沒有增益 */
 export function feeEffect(fee: number): number {
   const f = Math.min(fee, TALENT.feeCap);
@@ -429,7 +530,7 @@ export function jobQuality(a: TalentArtist, job: TalentJob, studios: number, see
   return Math.round(clamp(q, 0.5, 1.4) * 1000) / 1000;
 }
 
-const studioBusy = (artists: TalentArtist[], exceptId?: string): number => artists.filter((x) => x.id !== exceptId && x.job && JOB_BY_ID[x.job.id]?.studio).length;
+const studioBusy = (artists: TalentArtist[], exceptId?: string): number => artists.filter((x) => x.id !== exceptId).reduce((n, x) => n + runsOf(x).filter((r) => JOB_BY_ID[r.id]?.studio).length, 0);
 const lessonBusy = (artists: TalentArtist[]): number => artists.filter((x) => x.lesson).length;
 export const STUDIO_SLOTS = 3;
 export const ROOM_SLOTS = 2;
@@ -442,12 +543,15 @@ export function jobBlocker(v: GState, a: TalentArtist, job: TalentJob, day: numb
   if (job.ext && via !== "offer") return "外部邀約要從邀約箱接";
   if (job.special && via !== "special") return "這是特別安排，要從場地演出／自製電影的專屬按鈕排";
   if (job.group && !viaGroup) return "團體案子要由團體接";
-  if (a.job) return "已經有案子在跑";
-  if (a.lesson) return "正在上課";
+  const stage = stageOf(a);
+  if (STAGE_RANK[stage] < STAGE_RANK[minStageOf(job)]) return `${STAGE_NAME[stage]}還不能接（要${STAGE_NAME[minStageOf(job)]}）`;
+  if (runsOf(a).some((r) => r.id === job.id) && !job.show) return "同樣的案子正在做";
+  if (usedSlots(a) + loadOf(job) > CAREER.slots) return "檔期排不下了";
   if ((a.hurt ?? 0) > day) return "體力透支、正在強制休養";
   if (a.pop < job.minPop) return `人氣不到 ${job.minPop}`;
   if (a.skill < job.minSkill) return `實力不到 ${job.minSkill}`;
   if (a.stamina < Math.min(60, job.drain * 3)) return "體力不夠，先休息";
+  if (job.group && runsOf(a).some((r) => JOB_BY_ID[r.id]?.group)) return "團體案子一次只跑一件";
   if (job.months && !job.months.includes(calendarDay(day).m)) return `${job.months.join("、")} 月才開案`;
   if (job.studio && studiosOf(v) <= 0) return "需要錄音室";
   if (job.studio && !viaGroup && studioBusy(artists, a.id) >= studiosOf(v) * STUDIO_SLOTS) return "錄音室檔期滿了";
@@ -458,7 +562,7 @@ export function jobBlocker(v: GState, a: TalentArtist, job: TalentJob, day: numb
 export function startSpecialJob(v: GState, a: TalentArtist, job: TalentJob, day: number, seed: number, days = job.days): string | null {
   const why = jobBlocker(v, a, job, day, "special");
   if (why) return why;
-  a.job = { id: job.id, start: day, due: day + days, q: jobQuality(a, job, studiosOf(v), seed, day) };
+  pushRun(a, { id: job.id, start: day, due: day + days, q: jobQuality(a, job, studiosOf(v), seed, day) });
   a.plan = "normal";
   return null;
 }
@@ -469,7 +573,7 @@ export function startOfferJob(v: GState, a: TalentArtist, offer: TalentOffer, da
   if (offer.until < day) return "邀約已經過期";
   const why = jobBlocker(v, a, job, day, "offer");
   if (why) return why;
-  a.job = { id: job.id, start: day, due: day + job.days, q: jobQuality(a, job, studiosOf(v), seed, day), x: offer.x };
+  pushRun(a, { id: job.id, start: day, due: day + job.days, q: jobQuality(a, job, studiosOf(v), seed, day), x: offer.x });
   a.plan = "normal";
   const t = talentOf(v);
   t.offers = (t.offers ?? []).filter((o) => o.id !== offer.id);
@@ -492,35 +596,58 @@ export function startGroupJob(v: GState, g: TalentTroupe, job: TalentJob, day: n
   const why = groupBlocker(v, g, job, day);
   if (why) return why;
   for (const a of artistsOf(v).filter((x) => g.members.includes(x.id))) {
-    a.job = { id: job.id, start: day, due: day + job.days, q: jobQuality(a, job, studiosOf(v), seed, day) };
+    pushRun(a, { id: job.id, start: day, due: day + job.days, q: jobQuality(a, job, studiosOf(v), seed, day) });
     a.plan = "normal";
   }
   return null;
 }
 /** 開案：定下品質、檔期（做完才會有人氣與下一個案子） */
 export function startJob(v: GState, a: TalentArtist, job: TalentJob, day: number, seed: number): string | null {
+  if (job.auto) return "這個案子是系統安排的";
+  if (needsAudition(job)) return "這個角色要先投試鏡";
   const why = jobBlocker(v, a, job, day);
   if (why) return why;
-  a.job = { id: job.id, start: day, due: day + job.days, q: jobQuality(a, job, studiosOf(v), seed, day) };
+  pushRun(a, { id: job.id, start: day, due: day + job.days, q: jobQuality(a, job, studiosOf(v), seed, day) });
   a.plan = "normal";
   return null;
 }
 export const canLesson = (v: GState, a: TalentArtist, day: number): string | null => {
-  if (a.job) return "正在跑案子";
   if (a.lesson) return "已經在上課";
+  if (usedSlots(a) + CAREER.lessonLoad > CAREER.slots) return "檔期排不下（先把案子做完）";
   if ((a.hurt ?? 0) > day) return "強制休養中";
   if (lessonBusy(artistsOf(v)) >= roomsOf(v) * ROOM_SLOTS) return "練習室滿了";
   return null;
 };
 
 /** 期望每日報酬（自動排檔挑案子用） */
-export const jobValue = (a: TalentArtist, job: TalentJob): number => (job.perDay * popMult(a.pop) * (0.65 + a.skill / 160)) - job.drain * 400;
+export const jobValue = (a: TalentArtist, job: TalentJob): number => (job.perDay * popMult(a.pop) * (0.65 + a.skill / 160)) / loadOf(job) + job.pop * vScale(1_500);
 
 function lessonGain(a: TalentArtist, kind: LessonKind): number {
   if (kind === "media") return 0;
-  const fit = LESSON_FIT[a.area][kind];
-  const room = Math.max(0, a.pot - a.skill);
-  return Math.min(room, (3 + 5 * (1 - a.skill / 100)) * fit * Math.min(1, room / 10 + 0.2));
+  return skillGain(8 * LESSON_FIT[a.area][kind], a.skill, a.pot);
+}
+
+/** 試鏡能不能投（回傳原因） */
+export function tryoutBlocker(v: GState, a: TalentArtist, job: TalentJob, day: number): string | null {
+  if (!needsAudition(job)) return "這個案子不用試鏡";
+  const t = talentOf(v);
+  const mine = (t.tryouts ?? []).filter((x) => x.artist === a.id);
+  if (mine.some((x) => x.job === job.id)) return "已經投了，等結果";
+  if (mine.length >= TALENT.tryoutMax) return `同時最多投 ${TALENT.tryoutMax} 件`;
+  // 開播月份限制看的是公布結果那天
+  return jobBlocker(v, a, job, job.months ? day + TALENT.tryoutDays : day);
+}
+export function applyRole(v: GState, a: TalentArtist, job: TalentJob, day: number): string | null {
+  const why = tryoutBlocker(v, a, job, day);
+  if (why) return why;
+  const t = talentOf(v);
+  t.tryouts = [...(t.tryouts ?? []), { artist: a.id, job: job.id, due: day + TALENT.tryoutDays }];
+  return null;
+}
+/** 試鏡合格率：實力超過門檻越多、越有名、做過同類越多越高 */
+export function tryoutOdds(a: TalentArtist, job: TalentJob): number {
+  const exp = Math.min(0.15, (a.exp?.[job.id] ?? 0) * 0.03);
+  return clamp(0.3 + (a.skill - job.minSkill) / 80 + (a.pop - job.minPop) / 250 + exp, 0.05, 0.85);
 }
 
 export interface TalentDayOut extends GDay {
@@ -529,7 +656,7 @@ export interface TalentDayOut extends GDay {
 }
 
 /**
- * 每日模擬：逐一推進藝人（工作、上課、休養、閒置）、收案子報酬、扣薪水與固定費。直接改 v.deep.talent。
+ * 每日模擬：試鏡公布、續作回頭找人、逐一推進藝人（案子、上課、體力士氣、身分考核）、收出演料、分成與固定費。直接改 v.deep.talent。
  * 回傳的 revenue 還沒乘事業收入係數（economy.ts VENTURE_REV.talent，由 genericVenturesDaily 乘）。
  */
 export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
@@ -537,6 +664,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
   const artists = (t.artists ??= []);
   const logs: string[] = [];
   const day = c.day;
+  for (const a of artists) normalizeArtist(a, day);
   const active = areasOf(t).filter((x) => artists.some((a) => a.area === x));
   const feeM = feeEffect(priceOf(v, "fee"));
   const mult = (a: TalentArtist): number => feeM * lineMult(v, a.area, active);
@@ -544,7 +672,8 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
   const worked = new Set<string>(); // 這次已經出過作品的團體
   if (t.works) t.works = t.works.filter((w) => day - w.made < TALENT_MEDIA.keepDays);
   let revenue = 0;
-  let salary = 0;
+  let pay = 0;
+  let upkeep = 0;
   let working = 0;
   const gone: TalentArtist[] = [];
   const troupes = (t.troupes ??= []);
@@ -552,7 +681,8 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
   for (const g of troupes) for (const m of g.members) gOf.set(m, g);
   const gWork = new Map<string, number>();
   const gDone = new Set<string>();
-  // 外部邀約：過期的收掉；每日依種子與日期決定性地出新邀約（只出領域對得上、人氣不太離譜的）；自動排檔開著就直接派人
+  const byId = new Map(artists.map((a) => [a.id, a]));
+  // 外部邀約：過期的收掉；每日依種子與日期決定性地出新邀約
   const offers = (t.offers ??= []).filter((o) => {
     if (o.until >= day) return true;
     logs.push(`📪 ${o.client} 的邀約「${JOB_BY_ID[o.job]?.name ?? o.job}」期限過了，沒有回覆。`);
@@ -577,65 +707,148 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
       if (pick && startOfferJob(v, pick, o, day, seed) === null) logs.push(`📨 自動排檔：${pick.id} 接下 ${o.client} 的「${job!.name}」。`);
     }
   }
+  // 試鏡公布
+  const waiting = (t.tryouts ?? []).filter((x) => x.due > day && byId.has(x.artist));
+  for (const x of (t.tryouts ?? []).filter((y) => y.due <= day)) {
+    const a = byId.get(x.artist);
+    const job = JOB_BY_ID[x.job];
+    if (!a || !job) continue;
+    const u = cHash(seed ^ tStrHash(a.id), day * 41 + tStrHash(job.id));
+    const passed = u < tryoutOdds(a, job) * (0.75 + 0.25 * Math.min(1.2, starOf(seed, tStrHash(a.id))));
+    if (!passed) {
+      a.morale = clamp(a.morale - 1, 0, 100);
+      logs.push(`📝 ${a.id} 的「${job.name}」試鏡落選。`);
+    } else if (jobBlocker(v, a, job, day) !== null) {
+      logs.push(`📝 ${a.id} 的「${job.name}」試鏡合格，但檔期排不下，只好讓出。`);
+    } else {
+      pushRun(a, { id: job.id, start: day, due: day + job.days, q: jobQuality(a, job, studios, seed, day) });
+      logs.push(`🎉 ${a.id} 拿到「${job.name}」！`);
+    }
+  }
+  t.tryouts = waiting;
+  // 續作與追加收錄：舊作品回頭指名，檔期排不下就換人配
+  t.shows = (t.shows ?? []).filter((sh) => byId.has(sh.artist) && (sh.next !== undefined || runsOf(byId.get(sh.artist)!).some((r) => r.show === sh.id)));
+  for (const sh of t.shows) {
+    if (sh.next === undefined || day < sh.next) continue;
+    const a = byId.get(sh.artist)!;
+    const src = JOB_BY_ID[sh.job]!;
+    const job = src.show === "game" ? JOB_BY_ID.gameup! : src;
+    if (sh.until !== undefined && day >= sh.until) {
+      delete sh.next;
+      logs.push(`🕯️「${sh.title}」停止營運了。`);
+      continue;
+    }
+    delete sh.next;
+    if (usedSlots(a) + loadOf(job) > CAREER.slots || (a.hurt ?? 0) > day) {
+      logs.push(`📅 「${sh.title}」要再找 ${a.id}，但檔期排不下。`);
+      if (src.show === "game") sh.next = day + 45;
+      continue;
+    }
+    if (src.show !== "game") sh.season += 1;
+    pushRun(a, { id: job.id, start: day, due: day + job.days, q: jobQuality(a, job, studios, seed, day), show: sh.id });
+    if (src.show === "game") sh.next = day + 30 + Math.floor(cHash(seed, day + sh.id) * 30);
+    logs.push(src.show === "game" ? `🆕 「${sh.title}」追加收錄，指名 ${a.id}。` : `🔁 「${sh.title}」第 ${sh.season} 季確定，原班人馬回歸：${a.id}。`);
+  }
+
   for (const a of artists) {
     const roll = unit(seed ^ tStrHash(a.id), day * 7 + 3);
-    salary += salaryOf(a);
-    // 合約到期：不續就離開（簽約洽談與續約的完整流程在第 2 步）
+    const star = starOf(seed, tStrHash(a.id));
+    const stage = stageOf(a);
+    pay += CAREER.stipendDay[stage];
+    if (stage === "trainee") revenue += CAREER.tuitionDay;
+    // 合約到期：不續就離開
     if (day >= a.end) {
       gone.push(a);
       logs.push(`📄 藝人合約到期離開事務所（${a.id}）。`);
       continue;
     }
-    let earnedToday = 0;
-    if ((a.hurt ?? 0) > day) {
+    let earned = 0;
+    const hurt = (a.hurt ?? 0) > day;
+    if (hurt) {
       a.stamina = Math.min(100, a.stamina + 10);
       a.morale = clamp(a.morale - 0.5, 0, 100);
-    } else if (a.job) {
-      const job = JOB_BY_ID[a.job.id]!;
-      working++;
-      const grp = job.group ? gOf.get(a.id) : undefined;
-      earnedToday = job.perDay * popMult(a.pop) * a.job.q * mult(a) * (grp ? groupMult(grp) : 1) * (a.job.x ?? 1);
-      if (grp) gWork.set(grp.id, (gWork.get(grp.id) ?? 0) + 1);
-      a.stamina -= job.drain;
-      a.lastWork = day;
-      if (a.stamina <= 8) {
-        a.stamina = Math.max(a.stamina, 0);
-        a.hurt = day + 4;
-        a.morale = clamp(a.morale - 10, 0, 100);
-        delete a.job;
-        logs.push(`🏥 ${a.id} 體力透支倒下，案子中斷、強制休養 3 天。`);
-      } else if (day + 1 >= a.job.due) {
-        const gain = job.pop * 0.7 * clamp((a.job.q - 0.7) / 0.5, -0.5, 1.2) * (1 - a.pop / 105) * (job.group ? 1.15 : 1);
+    } else {
+      if (a.lesson && day + 1 >= a.lesson.until) {
+        if (a.lesson.kind === "media") {
+          a.pop = clamp(a.pop + 1.2, 0, 100);
+          a.morale = clamp(a.morale + 3, 0, 100);
+        } else a.skill = clamp(a.skill + lessonGain(a, a.lesson.kind), 0, 100);
+        delete a.lesson;
+      }
+      if (stage === "trainee" || stage === "junior") a.skill = clamp(a.skill + skillGain(stage === "trainee" ? CAREER.trainGrow : CAREER.juniorGrow, a.skill, a.pot), 0, 100);
+      const runs = runsOf(a);
+      let drain = a.lesson ? 2 : 0;
+      const done: TalentRun[] = [];
+      for (const r of runs) {
+        const job = JOB_BY_ID[r.id];
+        if (!job) {
+          done.push(r);
+          continue;
+        }
+        const grp = job.group ? gOf.get(a.id) : undefined;
+        const fee = job.perDay * popMult(a.pop) * r.q * rankMult(a, day) * mult(a) * (grp ? groupMult(grp) : 1) * (r.x ?? 1);
+        earned += fee;
+        drain += job.drain * 0.5;
+        if (grp) gWork.set(grp.id, (gWork.get(grp.id) ?? 0) + 1);
+        if (day + 1 < r.due) continue;
+        done.push(r);
+        // 完工：反響看運氣
+        const big = job.pop >= 1;
+        const hit: HitLevel = big ? hitRoll(cHash(seed ^ tStrHash(a.id), day * 53 + tStrHash(job.id)), r.q, star) : 1;
+        const weight = Math.min(1.5, job.pop / 3);
+        const gain = (job.pop * 0.15 * (hit === 0 ? 0 : 1) + (big ? HIT_POP[hit] * weight : 0)) * Math.max(0, 1 - a.pop / 105) * (job.group ? 1.15 : 1);
+        a.pop = clamp(a.pop + gain, 0, 100);
+        a.skill = clamp(a.skill + skillGain(Math.min(2, 0.3 + job.days / 40), a.skill, a.pot), 0, 100);
+        a.morale = clamp(a.morale + (hit >= 2 ? 8 : hit === 1 ? 2 : -3), 0, 100);
+        a.lastQ = r.q;
+        a.done = (a.done ?? 0) + 1;
+        (a.exp ??= {})[job.id] = (a.exp[job.id] ?? 0) + 1;
+        if (hit >= 2) logs.push(`🔥 ${a.id} 的「${job.name}」成了${HIT_NAME[hit]}！`);
+        if (job.ext) t.extDone = (t.extDone ?? 0) + 1;
+        t.gigs = (t.gigs ?? 0) + 1;
+        if (job.id === "ownevent") {
+          const crowd = fansOf(a) * (0.04 + 0.2 * cHash(seed ^ tStrHash(a.id), day * 59)) * (hit >= 2 ? 1.4 : hit === 0 ? 0.6 : 1);
+          const gate = crowd * TALENT.soloTicket;
+          earned += gate;
+          logs.push(`🎉 ${a.id} 的個人活動來了 ${Math.round(crowd).toLocaleString("en-US")} 人。`);
+        }
+        // 作品：可能續作、追加收錄、續約連載
+        if (job.show && r.show === undefined) {
+          const id = (t.sseq = (t.sseq ?? 0) + 1);
+          const title = titleOf(tHash(seed ^ tStrHash(a.id), id));
+          const u = cHash(seed ^ tStrHash(a.id), day * 61 + id);
+          const sh: TalentShow = { id, artist: a.id, job: job.id, title, hit, season: 1 };
+          if (job.show === "game") {
+            sh.until = day + 120 + hit * 240;
+            sh.next = day + 30 + Math.floor(u * 30);
+          } else if (u < SEQUEL_P[hit]) sh.next = day + (job.show === "series" ? 14 : 90 + Math.floor(cHash(seed, id) * 180));
+          if (sh.next !== undefined) t.shows!.push(sh);
+        } else if (r.show !== undefined && job.show && job.show !== "game") {
+          const sh = t.shows!.find((x) => x.id === r.show);
+          if (sh) {
+            sh.hit = Math.max(sh.hit, hit) as HitLevel;
+            if (cHash(seed ^ tStrHash(a.id), day * 61 + sh.id) < SEQUEL_P[hit]) sh.next = day + (job.show === "series" ? 14 : 90 + Math.floor(cHash(seed, day) * 180));
+          }
+        }
         if (job.group && grp && !gDone.has(grp.id)) {
           gDone.add(grp.id);
           grp.last = day;
           grp.done = (grp.done ?? 0) + 1;
         }
-        a.pop = clamp(a.pop + gain, 0, 100);
-        a.morale = clamp(a.morale + (a.job.q >= 1 ? 4 : -3), 0, 100);
-        a.lastQ = a.job.q;
-        a.done = (a.done ?? 0) + 1;
-        if (job.ext) t.extDone = (t.extDone ?? 0) + 1;
-        t.gigs = (t.gigs ?? 0) + 1;
         // 團體案子一次只出一件作品
         if (TALENT_MEDIA.enabled && mediaKindsOfJob(job.id).length && !(job.group && grp && worked.has(grp.id))) {
           if (job.group && grp) worked.add(grp.id);
           t.wseq = (t.wseq ?? 0) + 1;
-          t.works = [...(t.works ?? []), { id: t.wseq, job: job.id, artist: a.id, pay: Math.round(earnedToday * job.days), pop: Math.round(a.pop), made: day }].slice(-TALENT_MEDIA.maxWorks);
+          t.works = [...(t.works ?? []), { id: t.wseq, job: job.id, artist: a.id, pay: Math.round(fee * job.days), pop: Math.round(a.pop), made: day }].slice(-TALENT_MEDIA.maxWorks);
           logs.push(`💽 ${a.id} 的新作品完成了，可以找商場首發。`);
         }
-        delete a.job;
       }
-    } else if (a.lesson) {
-      a.stamina = Math.max(0, a.stamina - 5);
-      if (day + 1 >= a.lesson.until) {
-        if (a.lesson.kind === "media") {
-          a.pop = clamp(a.pop + 1.2, 0, 100);
-          a.morale = clamp(a.morale + 3, 0, 100);
-        } else a.skill = clamp(a.skill + lessonGain(a, a.lesson.kind), 0, a.pot);
-        delete a.lesson;
+      if (done.length) a.jobs = runs.filter((r) => !done.includes(r));
+      const used = usedSlots(a);
+      if (runs.length) {
+        working++;
+        a.lastWork = day;
       }
-    } else {
       const plan = a.plan ?? "normal";
       if (t.auto) {
         if (a.stamina < 40 && plan !== "rest") a.plan = "rest";
@@ -643,34 +856,79 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
       }
       const p = a.plan ?? "normal";
       if (p === "rest") {
-        a.stamina = Math.min(100, a.stamina + 16);
+        a.stamina += 16 - drain;
         a.morale = clamp(a.morale + 1, 0, 100);
       } else {
-        earnedToday = TALENT.baseline * (1 + a.pop / 30) * (p === "push" ? 1.5 : 1) * mult(a);
-        a.stamina = clamp(a.stamina + (p === "push" ? -3 : 7), 0, 100);
-        if (p === "push") a.morale = clamp(a.morale - 0.6, 0, 100);
-        if (t.auto && p === "normal") {
-          const grp = gOf.get(a.id);
-          const gm = grp ? artists.filter((x) => grp.members.includes(x.id)) : [];
-          const allFree = gm.every((x) => !x.job && !x.lesson && (x.hurt ?? 0) <= day && (x.plan ?? "normal") === "normal");
-          const gPick = grp && allFree ? jobsOf(a.area).filter((j) => j.group && groupBlocker(v, grp, j, day) === null).sort((x, y) => jobValue(a, y) - jobValue(a, x))[0] : undefined;
-          if (grp && gPick) startGroupJob(v, grp, gPick, day, seed);
-          else if (!grp || allFree) {
-            const pick = jobsOf(a.area)
-              .filter((j) => !j.group && jobBlocker(v, a, j, day) === null)
-              .sort((x, y) => jobValue(a, y) - jobValue(a, x))[0];
-            if (pick) startJob(v, a, pick, day, seed);
-          }
+        a.stamina += 6 + (CAREER.slots - used) * 0.8 - drain - (p === "push" ? 6 : 0);
+        if (p === "push") {
+          earned += TALENT.baseline * (1 + a.pop / 30) * mult(a) * (CAREER.slots - used) / CAREER.slots;
+          a.morale = clamp(a.morale - 0.6, 0, 100);
         }
       }
-      if (a.lastWork !== undefined && day - a.lastWork > 10 && a.pop > 8) a.pop = Math.max(8, a.pop - 0.15);
+      a.stamina = clamp(a.stamina, 0, 100);
+      if (a.stamina <= 8 && runsOf(a).length) {
+        a.hurt = day + 7;
+        a.morale = clamp(a.morale - 10, 0, 100);
+        // 倒下：短期案子丟掉，長期節目請假後繼續
+        a.jobs = runsOf(a).filter((r) => (JOB_BY_ID[r.id]?.days ?? 0) >= 30);
+        logs.push(`🏥 ${a.id} 體力透支倒下，短期案子中斷、強制休養。`);
+      }
+      // 自動排檔：研修生只上課（基礎課自動成長），其他人先投試鏡、再接不用試鏡的案子，留一點檔期
+      if (t.auto && (a.plan ?? "normal") !== "rest" && (a.hurt ?? 0) <= day && stageOf(a) !== "trainee") {
+        const grp = gOf.get(a.id);
+        const gm = grp ? artists.filter((x) => grp.members.includes(x.id)) : [];
+        const free = gm.every((x) => !runsOf(x).some((r) => JOB_BY_ID[r.id]?.group) && !x.lesson && (x.hurt ?? 0) <= day);
+        const gPick = grp && free ? JOBS.filter((j) => j.area === a.area && j.group && groupBlocker(v, grp, j, day) === null).sort((x, y) => jobValue(a, y) - jobValue(a, x))[0] : undefined;
+        if (grp && gPick) startGroupJob(v, grp, gPick, day, seed);
+        const list = jobsOf(a.area)
+          .filter((j) => !j.group)
+          .sort((x, y) => jobValue(a, y) - jobValue(a, x));
+        for (const j of list) if (needsAudition(j) && tryoutOdds(a, j) >= 0.25) applyRole(v, a, j, day);
+        const pick = list.find((j) => !needsAudition(j) && usedSlots(a) + loadOf(j) <= CAREER.slots - 2 && jobBlocker(v, a, j, day) === null);
+        if (pick) startJob(v, a, pick, day, seed);
+      }
+      if (a.lastWork !== undefined && day - a.lastWork > 20 && a.pop > 4) a.pop = Math.max(4, a.pop - 0.15);
     }
-    revenue += earnedToday;
-    a.earned = (a.earned ?? 0) + earnedToday;
+    // 後援會與單曲
+    if (a.fan) {
+      const active2 = a.lastWork !== undefined && day - a.lastWork <= 30;
+      const target = fansOf(a) * (active2 ? TALENT.fanRate : TALENT.fanRate * 0.25);
+      a.fan.members += (target - a.fan.members) * 0.04;
+      earned += a.fan.members * TALENT.fanFee;
+      upkeep += TALENT.fanUpkeep;
+    }
+    if (a.song) {
+      if (day < a.song.until) earned += a.song.daily;
+      else delete a.song;
+    }
+    const split = a.split ?? CAREER.defaultSplit;
+    revenue += earned;
+    pay += earned * split;
+    a.earned = (a.earned ?? 0) + earned;
+    // 身分考核
+    const since = a.stageSince ?? a.since;
+    const now = stageOf(a);
+    if ((now === "trainee" || now === "junior") && day - since >= CAREER.stageDays[now]) {
+      if (a.skill >= CAREER.stageSkill[now]) {
+        a.stage = now === "trainee" ? "junior" : "associate";
+        a.stageSince = day;
+        if (a.stage === "associate") a.debut = day;
+        a.morale = clamp(a.morale + 10, 0, 100);
+        logs.push(`🎓 ${a.id} 通過考核，升為${STAGE_NAME[a.stage]}！`);
+      } else {
+        a.stageSince = since + CAREER.retryDays;
+        a.morale = clamp(a.morale - 6, 0, 100);
+        logs.push(`📋 ${a.id} 考核沒過（實力 ${Math.round(a.skill)}／${CAREER.stageSkill[now]}），${CAREER.retryDays} 天後再考。`);
+      }
+    } else if (now === "associate" && (day - since >= CAREER.regularDays || (a.done ?? 0) >= CAREER.regularDone)) {
+      a.stage = "regular";
+      a.stageSince = day;
+      logs.push(`🌟 ${a.id} 升為正所屬。`);
+    }
     // 士氣漂移與忠誠
-    const target = 52 + (a.job ? 6 : 0) + (a.stamina < 30 ? -22 : a.stamina > 70 ? 4 : 0) + ((a.lastQ ?? 1) >= 1.1 ? 8 : 0);
+    const target = 52 + (runsOf(a).length ? 6 : now === "trainee" ? 2 : -6) + (a.stamina < 30 ? -22 : a.stamina > 70 ? 4 : 0);
     a.morale = clamp(a.morale + (target - a.morale) * 0.06, 0, 100);
-    a.loyalty = clamp(a.loyalty + (a.morale >= 60 ? 0.05 : a.morale < 35 ? -0.2 : 0), 0, 100);
+    a.loyalty = clamp(a.loyalty + (a.morale >= 60 ? 0.05 : a.morale < 35 ? -0.2 : 0) + (split - CAREER.defaultSplit) * 0.3, 0, 100);
     // 他社挖角：邀約到期，忠誠夠高就留下，否則走人
     if (a.poach && day >= a.poach.until) {
       if (a.loyalty >= TALENT.poachStay) {
@@ -690,14 +948,11 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
         logs.push(`📨 ${a.id} 收到 ${NPC_AGENCIES[a.poach.by]} 的挖角邀約，${TALENT.poachDays} 天內處理（慰留或放手）。`);
       }
     }
-    // 小事件：感冒、爆紅、被挖角
-    if (roll < 0.006 && !a.job) {
+    // 小事件：感冒、被挖角
+    if (roll < 0.004 && !runsOf(a).length) {
       a.stamina = Math.max(5, a.stamina - 30);
       a.hurt = day + 2;
       logs.push(`🤧 ${a.id} 感冒發燒，休養 2 天。`);
-    } else if (roll > 0.9975 && (a.lastQ ?? 1) >= 1) {
-      a.pop = clamp(a.pop + 6, 0, 100);
-      logs.push(`🔥 ${a.id} 的作品在網路上爆紅，人氣大漲！`);
     } else if (a.loyalty < 30 && roll > 0.985) {
       gone.push(a);
       logs.push(`💼 ${a.id} 忠誠度太低，被別家事務所挖走了。`);
@@ -714,9 +969,9 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
     if (g.members.length < before) logs.push(`💔 ${GROUP_LABEL(g)} 有成員離開了，團體剩 ${g.members.length} 人。`);
     const ms = roster.filter((a) => g.members.includes(a.id));
     const sour = ms.filter((a) => a.morale < 35).length;
-    const working = gWork.get(g.id) ?? 0;
+    const busy = gWork.get(g.id) ?? 0;
     const stale = g.last === undefined ? day - g.since : day - g.last;
-    g.chem = clamp(g.chem + (working >= g.members.length ? TALENT.chemWork : working > 0 ? TALENT.chemWork * 0.4 : TALENT.chemIdle) - (stale > 10 ? TALENT.chemDecay : 0) - sour * TALENT.chemSour, 0, 100);
+    g.chem = clamp(g.chem + (busy >= g.members.length ? TALENT.chemWork : busy > 0 ? TALENT.chemWork * 0.4 : TALENT.chemIdle) - (stale > 30 ? TALENT.chemDecay : 0) - sour * TALENT.chemSour, 0, 100);
     const m = merchRoyalty(g, roster, c.merchShops ?? 0, day);
     if (m > 0) {
       royalty += m;
@@ -731,7 +986,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
   if (disbanded.length) t.troupes = troupes.filter((g) => !disbanded.includes(g));
   revenue += royalty;
   const fixed = (artists.length || t.area ? TALENT.fixedDay : 0) + roomsOf(v) * TALENT.roomDay + studios * TALENT.studioDay;
-  const cost = fixed + salary + multiLineFee(active, revenue);
+  const cost = fixed + pay + upkeep + multiLineFee(active, revenue);
   const n = roster.length;
   const avg = (f: (a: TalentArtist) => number): number => (n ? roster.reduce((s, a) => s + f(a), 0) / n : 0);
   return {
@@ -745,7 +1000,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
       stamina: avg((a) => a.stamina),
       morale: avg((a) => a.morale),
       busy: n ? working / n : 0,
-      payroll: r(salary),
+      payroll: r(pay),
       fans: roster.reduce((s, a) => s + fansOf(a), 0),
       gigs: t.gigs ?? 0,
       royalty: r(royalty),

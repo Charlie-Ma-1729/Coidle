@@ -2,7 +2,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { FastifyInstance } from "fastify";
 import { TIME_SCALE } from "@coidle/shared";
-import { userFromRequest } from "../api/auth";
+import { SESSION_TTL_MS, setSessionCookie, userFromRequest } from "../api/auth";
+import { hashToken, newSessionToken } from "../auth/password";
 import type { Repo } from "../db/repo";
 import { ServiceError, type MallService } from "../services/mallService";
 
@@ -37,6 +38,16 @@ export function registerTestRoutes(app: FastifyInstance, deps: { repo: Repo; ser
   const requireUser = (req: Parameters<typeof userFromRequest>[0]): void => {
     if (!userFromRequest(req, repo, clock.now())) throw new ServiceError(401, "請先登入");
   };
+
+  // 免帳號密碼：直接用測試帳號登入（只有本機測試服會掛上這條路由）
+  app.post("/api/test/login", async (_req, reply) => {
+    const user = repo.userByName("tester");
+    if (!user) throw new ServiceError(404, "沒有測試帳號");
+    const token = newSessionToken();
+    repo.createSession(hashToken(token), user.id, clock.now() + SESSION_TTL_MS);
+    setSessionCookie(reply, token, false);
+    return { ok: true };
+  });
 
   app.get("/api/test/status", async (req) => {
     requireUser(req);

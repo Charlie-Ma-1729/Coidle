@@ -354,6 +354,11 @@ export class TalentStage {
       this.mail(g, x, sy - 22, a, t);
       return;
     }
+    // 研修生／預かり：初心者マーク（黃綠雙色）
+    if (a.rookie) {
+      g.poly([x + 4, y - 4, x + 7, y - 6, x + 7, y, x + 4, y + 2]).fill(0x49b86b);
+      g.poly([x + 7, y - 6, x + 10, y - 4, x + 10, y + 2, x + 7, y]).fill(0xf2d64b);
+    }
     // 站姿
     g.rect(x - 2, y - 6, 4, 5).fill(shirt);
     g.rect(x - 2, y - 1, 1, 3).fill(0x2b2745);

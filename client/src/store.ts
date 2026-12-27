@@ -144,7 +144,12 @@ export async function bootstrap(): Promise<void> {
   // 手機從背景回來（或冷啟動）時網路常常還沒恢復：網路錯誤（不是伺服器回的 HTTP 錯誤）先重試幾次，才當作未登入
   for (let attempt = 0; ; attempt++) {
     try {
-      const me = await api.me();
+      const me = await api.me().catch(async (e) => {
+        // 本機測試服：免帳號密碼（正式站沒有這條路由，也不會嘗試）
+        if (!(e instanceof ApiError) || e.status !== 401 || location.hostname !== "127.0.0.1") throw e;
+        await fetch("/api/test/login", { method: "POST" });
+        return api.me();
+      });
       user.value = me.user;
       myMalls.value = me.malls;
       const saved = Number(localStorage.getItem("coidle.mall"));

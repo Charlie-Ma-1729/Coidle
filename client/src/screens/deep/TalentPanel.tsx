@@ -1,5 +1,5 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { MediaCard } from "../../components/MediaCard";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
@@ -14,7 +14,7 @@ const OFFERS = [0.9, 1, 1.2] as const;
 const PLAN_NAME: Record<TalentPlan, string> = { rest: "休養", normal: "一般", push: "衝刺" };
 const AREA_NOTE: Record<Specialty, string> = {
   singer: "現場、專輯與音樂祭：案子短、報酬高、體力消耗大；夏祭與年末最忙。",
-  voice: "廣播劇、遊戲、外語配音與新番動畫：案子偏長、要錄音室，穩定但起步慢。",
+  voice: "動畫、遊戲、劇場版、吹替與廣播劇：要試鏡、可同時接案；作品紅了有續作和追加收錄，還能發角色歌、開後援會。",
   idol: "握手會、綜藝通告與團體公演：組成團體（3–5 人）才有大型演唱會與單曲發行；默契與編成平衡決定團體案子的報酬，還能簽周邊授權。",
   band: "錄音室樂手、廣告歌與團體演出（Live House、音樂祭、全國巡迴）：樂團要有主唱與鼓手；團體案子高報酬、默契是關鍵。",
   comedian: "小劇場、綜藝來賓與固定談話節目：體力負擔輕、人氣漲得快；12 月有年度漫才大賽。",
@@ -23,14 +23,31 @@ const AREA_NOTE: Record<Specialty, string> = {
   host: "廣播、活動、益智與新聞播報：體力負擔最小、報酬穩；運動賽季有轉播案。",
 };
 
+const runText = (r: TalentRun, day: number): string => `${JOB_BY_ID[r.id]?.icon ?? ""} ${JOB_BY_ID[r.id]?.name ?? r.id}（剩 ${Math.max(0, r.due - day)} 天）`;
+
 function stateText(a: TalentArtist, day: number): string {
   if ((a.hurt ?? 0) > day) return `強制休養到第 ${a.hurt! - day} 天後`;
-  if (a.job) {
-    const j = JOBS.find((x) => x.id === a.job!.id);
-    return `${j?.icon ?? ""} ${j?.name ?? a.job.id}（剩 ${Math.max(0, a.job.due - day)} 天，品質 ×${a.job.q.toFixed(2)}）`;
-  }
+  const runs = runsOf(a);
+  if (runs.length) return runs.length === 1 ? runText(runs[0]!, day) : `${runText(runs[0]!, day)} 等 ${runs.length} 件`;
   if (a.lesson) return `${LESSONS[a.lesson.kind].icon} ${LESSONS[a.lesson.kind].name}（剩 ${Math.max(0, a.lesson.until - day)} 天）`;
+  if (stageOf(a) === "trainee") return "養成中";
   return `待命・${PLAN_NAME[a.plan ?? "normal"]}`;
+}
+
+/** 素質只給模糊評語：它只影響學得快慢，不是上限，紅不紅更看運氣 */
+const talentNote = (pot: number): string => (pot >= 75 ? "吸收很快" : pot >= 55 ? "學習力普通" : "要花時間磨");
+const oddsText = (o: number): string => (o >= 0.6 ? "很有機會" : o >= 0.4 ? "五五波" : o >= 0.2 ? "機會不大" : "很渺茫");
+
+/** 身分階梯的進度 */
+function stageNote(a: TalentArtist, day: number): string {
+  const st = stageOf(a);
+  const since = a.stageSince ?? a.since;
+  if (st === "trainee" || st === "junior") {
+    const left = Math.max(0, CAREER.stageDays[st] - (day - since));
+    return `${left} 天後考核（要實力 ${CAREER.stageSkill[st]}）`;
+  }
+  if (st === "associate") return `再演 ${Math.max(0, CAREER.regularDone - (a.done ?? 0))} 部或滿一年升正所屬`;
+  return rankLabel(a, day);
 }
 
 interface Ctx {
@@ -48,29 +65,43 @@ function useTalent({ s, v, vkey }: Ctx) {
 }
 
 function ArtistCard(p: Ctx & { a: TalentArtist }) {
-  const { v, a } = p;
-  const { day, act } = useTalent(p);
+  const { s, v, a } = p;
+  const { day, t, act } = useTalent(p);
   const tl = talentById(a.id);
   const left = a.end - day;
-  const busy = !!(a.job || a.lesson);
+  const runs = runsOf(a);
+  const stage = stageOf(a);
+  const used = usedSlots(a);
+  const split = a.split ?? CAREER.defaultSplit;
   const troupe = troupeOfArtist(v, a.id);
   const jobs = jobsOf(a.area).filter((j) => !j.group);
-  const open = jobs.filter((j) => !jobBlocker(v, a, j, day));
-  const shut = jobs.filter((j) => jobBlocker(v, a, j, day));
+  const direct = jobs.filter((j) => !needsAudition(j));
+  const open = direct.filter((j) => !jobBlocker(v, a, j, day));
+  const auditions = jobs.filter((j) => needsAudition(j) && !tryoutBlocker(v, a, j, day));
+  const shut = jobs.filter((j) => (needsAudition(j) ? tryoutBlocker(v, a, j, day) : jobBlocker(v, a, j, day)));
+  const waiting = (t.tryouts ?? []).filter((x) => x.artist === a.id);
+  const shows = (t.shows ?? []).filter((x) => x.artist === a.id);
   const noLesson = canLesson(v, a, day);
+  const hasStudio = (v.assets.studio ?? 0) > 0;
   return (
     <div class="stack">
       <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        <Chip tone={stage === "trainee" || stage === "junior" ? "green" : "pink"}>{STAGE_NAME[stage]}</Chip>
         <Chip tone="cyan">{stateText(a, day)}</Chip>
         <Chip tone={left <= 60 ? "amber" : "dim"}>{`合約剩 ${Math.max(0, left)} 天`}</Chip>
         {troupe && <Chip tone="pink">{`🎼 ${groupById(troupe.id)?.name ?? ""}`}</Chip>}
       </div>
+      <small class="dim">
+        {stageNote(a, day)}・{talentNote(a.pot)}
+        {a.done ? `・演過 ${a.done} 件` : ""}
+      </small>
       <div class="kv-grid">
         <Meter label="人氣" value={a.pop} hint={a.pop.toFixed(0)} tone="pink" />
-        <Meter label={`實力（上限 ${a.pot}）`} value={a.skill} hint={a.skill.toFixed(0)} tone="cyan" />
+        <Meter label="實力" value={a.skill} hint={a.skill.toFixed(0)} tone="cyan" />
         <Meter label="體力" value={a.stamina} hint={a.stamina.toFixed(0)} />
         <Meter label="士氣" value={a.morale} hint={a.morale.toFixed(0)} />
         <Meter label="忠誠" value={a.loyalty} hint={a.loyalty.toFixed(0)} tone="amber" />
+        <Meter label="檔期" value={(used / CAREER.slots) * 100} hint={`${used}／${CAREER.slots} 格`} />
       </div>
 
       {a.poach && (
@@ -96,54 +127,120 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
         </div>
       )}
 
-      {a.job ? (
-        <Btn small kind="ghost" onClick={() => act("cancelJob", { id: a.id }, "已取消案子（士氣 −3）")}>
-          取消案子
-        </Btn>
-      ) : busy ? (
-        <p class="small dim">上完課就能接案。</p>
+      {runs.length > 0 && <b>手上的案子</b>}
+      {runs.map((r) => (
+        <div key={`${r.id}-${r.start}`} class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+          <small>
+            {runText(r, day)}・占 {JOB_BY_ID[r.id] ? loadOf(JOB_BY_ID[r.id]!) : 0} 格
+          </small>
+          <Btn small kind="ghost" onClick={() => act("cancelJob", { id: a.id, job: r.id }, "已取消案子（士氣 −3）")}>
+            取消
+          </Btn>
+        </div>
+      ))}
+      {waiting.map((x) => (
+        <small key={x.job}>
+          📝 {JOB_BY_ID[x.job]?.name}：{Math.max(0, x.due - day)} 天後公布
+        </small>
+      ))}
+      {shows.map((sh) => (
+        <small key={sh.id} class="dim">
+          🎞️「{sh.title}」{JOB_BY_ID[sh.job]?.name}・{sh.season > 1 ? `第 ${sh.season} 季・` : ""}
+          {HIT_NAME[sh.hit]}
+          {sh.next !== undefined ? "・還有下文" : ""}
+        </small>
+      ))}
+
+      {stage === "trainee" ? (
+        <p class="small dim">研修生先上課打底（每天繳學費給事務所），通過考核升預かり後才能接案。</p>
       ) : (
         <>
-          <b>接案子</b>
+          {auditions.length > 0 && <b>投試鏡（{TALENT.tryoutDays} 天後公布）</b>}
+          {auditions.map((j) => (
+            <button key={j.id} type="button" class="tg-person" onClick={() => act("apply", { id: a.id, job: j.id }, `已投「${j.name}」試鏡`)}>
+              <b>
+                {j.icon} {j.name}
+              </b>
+              <small class="dim">
+                {j.days} 天・占 {loadOf(j)} 格・{oddsText(tryoutOdds(a, j))}
+              </small>
+            </button>
+          ))}
+          {open.length > 0 && <b>直接能接的</b>}
           {open.map((j) => (
             <button key={j.id} type="button" class="tg-person" onClick={() => act("book", { id: a.id, job: j.id }, `已排「${j.name}」`)}>
               <b>
                 {j.icon} {j.name}
               </b>
               <small class="dim">
-                {j.days} 天・每天約 {money(j.perDay)}・體力 −{j.drain}／天
+                {j.days} 天・占 {loadOf(j)} 格・每天約 {money(j.perDay)}
               </small>
             </button>
           ))}
-          {shut.map((j) => (
-            <small key={j.id} class="dim">
-              🔒 {j.icon} {j.name}：{jobBlocker(v, a, j, day)}
-            </small>
-          ))}
-          <b>上課（{TALENT.lessonDays} 天）</b>
-          {noLesson ? (
-            <small class="dim">{noLesson}</small>
-          ) : (
-            (Object.keys(LESSONS) as LessonKind[]).map((k) => (
-              <button key={k} type="button" class="tg-person" onClick={() => act("lesson", { id: a.id, kind: k }, `已報名${LESSONS[k].name}`)}>
-                <b>
-                  {LESSONS[k].icon} {LESSONS[k].name} {money(TALENT.lessonFee[k])}
-                </b>
-                <small class="dim">{LESSONS[k].hint}</small>
-              </button>
-            ))
+          {shut.length > 0 && (
+            <details>
+              <summary class="small dim">還不能接的 {shut.length} 種</summary>
+              {shut.map((j) => (
+                <small key={j.id} class="dim" style={{ display: "block" }}>
+                  🔒 {j.icon} {j.name}：{needsAudition(j) ? tryoutBlocker(v, a, j, day) : jobBlocker(v, a, j, day)}
+                </small>
+              ))}
+            </details>
           )}
-          <b>平常怎麼排</b>
+          <b>案子以外的收入</b>
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-            {(["rest", "normal", "push"] as TalentPlan[]).map((x) => (
-              <Btn key={x} small kind={(a.plan ?? "normal") === x ? "primary" : "ghost"} onClick={() => act("setPlan", { id: a.id, plan: x }, PLAN_NAME[x])}>
-                {PLAN_NAME[x]}
+            {a.fan ? (
+              <Chip tone="pink">{`💗 後援會 ${Math.round(a.fan.members).toLocaleString("en-US")} 人`}</Chip>
+            ) : (
+              <Btn small kind="ghost" disabled={a.pop < TALENT.fanMinPop} title={`人氣 ${TALENT.fanMinPop} 以上；每天收會費、付營運費`} onClick={() => act("openFanclub", { id: a.id }, "後援會開張了")}>
+                💗 開付費後援會
               </Btn>
-            ))}
+            )}
+            {a.song && a.song.until > day ? (
+              <Chip tone="amber">{`💿 單曲銷售中（剩 ${a.song.until - day} 天）`}</Chip>
+            ) : (
+              <Btn small kind="ghost" disabled={a.pop < TALENT.songMinPop || !hasStudio || stage === "junior"} title={`出道後、人氣 ${TALENT.songMinPop} 以上、要錄音室；賣不賣得動看運氣，可能賠`} onClick={() => act("releaseSong", { id: a.id }, "單曲發行了（結果看日誌）")}>
+                💿 發單曲 {money(TALENT.songFee)}
+              </Btn>
+            )}
+            <Btn small kind="ghost" disabled={a.pop < TALENT.soloMinPop || runs.some((r) => r.id === "ownevent")} title={`人氣 ${TALENT.soloMinPop} 以上；籌備 14 天後收票房，可能賠`} onClick={() => act("soloEvent", { id: a.id }, "開始籌備個人活動")}>
+              🎉 個人活動 {money(TALENT.soloFee)}
+            </Btn>
           </div>
-          <small class="dim">{(a.plan ?? "normal") === "rest" ? "體力快速回復，沒有收入。" : a.plan === "push" ? "小通告收入 ×1.5，體力和士氣慢慢掉。" : "體力慢慢回復，空檔接小通告。"}</small>
         </>
       )}
+
+      <b>上課（{TALENT.lessonDays} 天，占 {CAREER.lessonLoad} 格）</b>
+      {noLesson ? (
+        <small class="dim">{noLesson}</small>
+      ) : (
+        (Object.keys(LESSONS) as LessonKind[]).map((k) => (
+          <button key={k} type="button" class="tg-person" onClick={() => act("lesson", { id: a.id, kind: k }, `已報名${LESSONS[k].name}`)}>
+            <b>
+              {LESSONS[k].icon} {LESSONS[k].name} {money(TALENT.lessonFee[k])}
+            </b>
+            <small class="dim">{LESSONS[k].hint}</small>
+          </button>
+        ))
+      )}
+      <b>分成（給藝人 {Math.round(split * 100)}%・事務所 {Math.round((1 - split) * 100)}%）</b>
+      <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        {[0.5, 0.6, 0.7].map((x) => (
+          <Btn key={x} small kind={Math.abs(split - x) < 0.01 ? "primary" : "ghost"} onClick={() => act("setSplit", { id: a.id, split: x }, `分成改為藝人 ${x * 100}%`)}>
+            藝人 {x * 100}%
+          </Btn>
+        ))}
+      </div>
+      <small class="dim">給得多忠誠慢慢升、不容易被挖走；調低會讓忠誠大掉。</small>
+      <b>平常怎麼排</b>
+      <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        {(["rest", "normal", "push"] as TalentPlan[]).map((x) => (
+          <Btn key={x} small kind={(a.plan ?? "normal") === x ? "primary" : "ghost"} onClick={() => act("setPlan", { id: a.id, plan: x }, PLAN_NAME[x])}>
+            {PLAN_NAME[x]}
+          </Btn>
+        ))}
+      </div>
+      <small class="dim">{(a.plan ?? "normal") === "rest" ? "體力快速回復。" : a.plan === "push" ? "空檔塞小通告，體力和士氣慢慢掉。" : "照檔期工作，空檔越多回復越快。"}</small>
 
       {tl && (
         <Btn small kind="ghost" onClick={() => openSocialTag(tl.name.replace(/\s+/g, ""))}>
@@ -359,7 +456,7 @@ function Troupes(p: Ctx) {
               const jobs = jobsOf(g.area).filter((j) => j.group);
               const merchOn = !!g.merch && g.merch.until > day;
               const ms = artists.filter((a) => g.members.includes(a.id));
-              const doing = ms.find((a) => a.job && JOB_BY_ID[a.job.id]?.group)?.job;
+              const doing = ms.flatMap(runsOf).find((r) => JOB_BY_ID[r.id]?.group);
               return (
                 <div key={g.id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 8 }}>
                   <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -462,7 +559,7 @@ function Recruit(p: Ctx) {
               ))}
             </div>
             {alumniOf(t) > 0 && <p class="small dim">畢業生 {alumniOf(t)} 位：徵選費 −{Math.round(auditionDiscount(t) * 100)}%、候選人人氣 +{Math.min(10, alumniOf(t) * 2)}。</p>}
-            <p class="small dim">每次抽 {TALENT.candCount} 位候選（取代上一批）。公開徵選多是新人、素質普通；星探推薦已有些人氣；挖角名單人氣與素質都高，簽約金也貴。</p>
+            <p class="small dim">每次抽 {TALENT.candCount} 位候選（取代上一批）。公開徵選是素人，從研修生養成（約一年出道）；星探推薦上過養成所，從預かり開始；挖角是現役，馬上能接案但要付移籍金。素質好壞不保證紅不紅。</p>
             {(t.cands ?? []).map((c) => {
               const tl = talentById(c.id);
               const locked = (t.locks?.[c.id] ?? 0) > day;
@@ -472,7 +569,7 @@ function Recruit(p: Ctx) {
                   <b>{tl?.name ?? c.id}</b>
                   <small class="dim">{tl ? traitLabels(tl).join("・") : ""}</small>
                   <span class="small">
-                    人氣 {c.pop}・實力 {c.skill}・潛力 {c.pot}
+                    {c.tier === 1 ? "素人" : c.tier === 2 ? "養成所出身" : "現役"}・人氣 {c.pop}・實力 {c.skill}・{talentNote(c.pot)}
                   </span>
                   {tl && <small class="dim">{tl.persona}</small>}
                   {why ? (
@@ -589,7 +686,7 @@ function Catalog(p: Ctx) {
 }
 
 const HELP = [
-  "事務所簽下藝人、替他們排案子賺錢。藝人有人氣、實力、體力、士氣，照顧得好案子越接越大。",
+  "事務所簽下藝人、替他們排案子賺錢。新人要先養成、試鏡拿角色，一人可以同時接好幾件；紅不紅很看運氣。",
   "點樓裡的房間或藝人就能操作：櫃台徵選與收邀約、練習室上課、錄音室配音錄歌、舞台排大案子、休息室看誰閒著、社長室看帳。",
   "嫌排檔麻煩，就在「經營」開自動排檔：閒置的藝人自己接案、累了自己休息。",
 ];
@@ -650,7 +747,7 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; go: (s
       case "studio":
         return area ? (
           <>
-            {list(artists.filter((a) => a.job && JOB_BY_ID[a.job.id]?.studio), "現在沒有人在錄音。配音、專輯這類案子要有錄音室，從藝人身上排。")}
+            {list(artists.filter((a) => runsOf(a).some((r) => JOB_BY_ID[r.id]?.studio || a.area === "voice")), "現在沒有人在錄音。配音、專輯這類案子要有錄音室，從藝人身上排。")}
             <Facilities {...c} />
           </>
         ) : (
@@ -659,7 +756,7 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; go: (s
       case "stage":
         return area ? (
           <>
-            {list(artists.filter((a) => a.job && !JOB_BY_ID[a.job.id]?.studio), "舞台上現在沒人。點休息室的藝人幫他們接案。")}
+            {list(artists.filter((a) => a.area !== "voice" && runsOf(a).some((r) => !JOB_BY_ID[r.id]?.studio)), "舞台上現在沒人。點休息室的藝人幫他們接案。")}
             {areasOf(t).some(isGroupArea) && <Troupes {...c} />}
             <VenueFilm {...c} />
           </>
@@ -667,7 +764,7 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; go: (s
           needArea
         );
       case "lounge":
-        return list(artists.filter((a) => !a.job && !a.lesson), artists.length ? "大家都在忙。" : "還沒有藝人，到櫃台徵選。");
+        return list(artists.filter((a) => !runsOf(a).length && !a.lesson), artists.length ? "大家都在忙。" : "還沒有藝人，到櫃台徵選。");
       default:
         return (
           <>

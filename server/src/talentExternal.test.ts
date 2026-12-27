@@ -1,6 +1,6 @@
 // 藝人經紀第 5 步：外部邀約（決定性）與事務所評價連動集團 IPO（資金守恆）
 import { afterEach, describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, IPO, OFFER, STARTER_QUESTS, WORLD_EPOCH_MS, APPRAISAL_RATE, askOf, artistsOf, dayOfTick, groupCashOf, mallBookValue, talentAppraisal, talentDay, talentOf, type GState, type MallState, type TalentDeep } from "@coidle/shared";
+import { GROUP_MIN_REVENUE, IPO, OFFER, STARTER_QUESTS, WORLD_EPOCH_MS, APPRAISAL_RATE, askOf, artistsOf, runsOf, dayOfTick, groupCashOf, mallBookValue, talentAppraisal, talentDay, talentOf, type GState, type MallState, type TalentDeep } from "@coidle/shared";
 import { buildApp } from "./app";
 import { applyCommand, createInitialState, type Command } from "./sim";
 import { calm } from "./testutil";
@@ -40,6 +40,7 @@ function agency(n = 3, area = "singer"): MallState {
     for (const c of cands(s)) if (artistsOf(v(s)).length < n) s = act(s, "sign", { id: c.id, offer: 1.4 });
   }
   for (const a of artistsOf(v(s))) {
+    a.stage = "associate";
     a.pop = 60;
     a.skill = 60;
     a.stamina = 95;
@@ -72,7 +73,7 @@ describe("外部邀約", () => {
     const a = artistsOf(v(s))[0]!;
     expect(fails(s, cmd("book", { id: a.id, job: "xtv" }))).toMatch(/邀約箱/);
     const s2 = act(s, "acceptOffer", { id: 1, artist: a.id });
-    expect(artistsOf(v(s2))[0]!.job).toMatchObject({ id: "xtv", x: 1.4 });
+    expect(runsOf(artistsOf(v(s2))[0]!)).toMatchObject([{ id: "xtv", x: 1.4 }]);
     expect(talentOf(v(s2)).offers).toHaveLength(0);
     // 同一個人同一個案子 x=1 的對照
     const s3 = agency();
@@ -107,7 +108,7 @@ describe("外部邀約", () => {
     talentOf(v(s4)).auto = true;
     talentOf(v(s4)).offers = [{ id: 7, job: "xcm", client: "あおぞら飲料", x: 1.2, until: today(s4) + 4 }];
     talentDay(v(s4), ctx(s4), s4.seed);
-    expect(artistsOf(v(s4)).some((a) => a.job?.id === "xcm" && a.job.x === 1.2)).toBe(true);
+    expect(artistsOf(v(s4)).some((a) => runsOf(a).some((r) => r.id === "xcm" && r.x === 1.2))).toBe(true);
   });
 });
 

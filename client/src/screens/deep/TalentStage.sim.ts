@@ -1,6 +1,6 @@
 // 藝人經紀動態場景的純邏輯（可測）：把事業狀態轉成場景輸入——每位藝人在哪個區（練習室／舞台／錄音室／休息室）、人潮大小。
 // 場景本體（Pixi）在 TalentStage.ts；這裡不碰 Pixi。
-import { JOB_BY_ID, artistsOf, fansOf, roomsOf, studiosOf, talentOf, troupesOf, tStrHash, type GState, type Specialty, type TalentArtist } from "@coidle/shared";
+import { runsOf, stageOf, JOB_BY_ID, artistsOf, fansOf, roomsOf, studiosOf, talentOf, troupesOf, tStrHash, type GState, type Specialty, type TalentArtist } from "@coidle/shared";
 
 export const W = 360;
 export const H = 170;
@@ -36,6 +36,8 @@ export interface ArtistView {
   ext: boolean;
   /** 特別安排：場地演出（聚光燈）、拍電影（場記板） */
   special?: "venue" | "film";
+  /** 研修生／預かり：掛初心者マーク */
+  rookie?: boolean;
 }
 export interface TroupeView {
   area: "idol" | "band";
@@ -70,11 +72,16 @@ export interface StageInput {
 
 export function poseOf(a: TalentArtist, day: number): { zone: Zone; pose: Pose } {
   if ((a.hurt ?? 0) > day) return { zone: "lounge", pose: "hurt" };
-  if (a.job) {
-    const j = JOB_BY_ID[a.job.id];
-    return j?.studio ? { zone: "studio", pose: "record" } : { zone: "stage", pose: "live" };
-  }
+  const runs = runsOf(a);
   if (a.lesson) return { zone: "practice", pose: "lesson" };
+  if (runs.length) {
+    // 同時有好幾件時，依日子輪流出現在錄音室／舞台
+    const r = runs[day % runs.length]!;
+    const j = JOB_BY_ID[r.id];
+    const onStage = a.area === "voice" ? ["event", "songlive", "reading", "ownevent", "xvenue"].includes(r.id) : !j?.studio;
+    return onStage ? { zone: "stage", pose: "live" } : { zone: "studio", pose: "record" };
+  }
+  if (stageOf(a) === "trainee" && a.plan !== "rest") return { zone: "practice", pose: "lesson" };
   if (a.plan === "rest") return { zone: "lounge", pose: "rest" };
   return { zone: "lounge", pose: "idle" };
 }
@@ -89,7 +96,7 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number }, even
     .slice(0, MAX_ARTISTS)
     .map((a): ArtistView => {
       const p = poseOf(a, ctx.day);
-      return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6, poach: !!a.poach, troupe: troupeIdx(a.id), ext: !!(a.job && JOB_BY_ID[a.job.id]?.ext), special: a.job ? JOB_BY_ID[a.job.id]?.special : undefined };
+      return { id: a.id, area: a.area, ...p, stamina: a.stamina / 100, morale: a.morale / 100, pop: a.pop, slot: count[p.zone]++, tint: tStrHash(a.id) % 6, poach: !!a.poach, troupe: troupeIdx(a.id), ext: runsOf(a).some((r) => JOB_BY_ID[r.id]?.ext), special: runsOf(a).map((r) => JOB_BY_ID[r.id]?.special).find(Boolean), rookie: stageOf(a) === "trainee" || stageOf(a) === "junior" };
     });
   return { day: ctx.day, minute: ctx.minute, entry: ((v as { entry?: { stores?: { net?: number }[] } }).entry?.stores ?? []).map((x) => (x.net ?? 0) >= 0), area: talentOf(v).area ?? null, artists, fans: artistsOf(v).reduce((s, a) => s + fansOf(a), 0), rooms: roomsOf(v), studios: studiosOf(v), event: eventPending,
     offers: (talentOf(v).offers ?? []).length,
@@ -99,7 +106,7 @@ export function snapshotOf(v: GState, ctx: { day: number; minute: number }, even
       chem: g.chem,
       merch: !!g.merch && g.merch.until > ctx.day,
       size: g.members.length,
-      working: artistsOf(v).filter((a) => g.members.includes(a.id) && a.job && JOB_BY_ID[a.job.id]?.group).length,
+      working: artistsOf(v).filter((a) => g.members.includes(a.id) && runsOf(a).some((r) => JOB_BY_ID[r.id]?.group)).length,
     })),
   };
 }

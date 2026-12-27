@@ -1,6 +1,6 @@
 // 藝人經紀第 3 步：偶像團體／樂團、團體案子、默契、周邊授權（IP 聯名）
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, STARTER_QUESTS, TALENT, artistsOf, dayOfTick, groupMult, merchRoyalty, talentDay, troupeBalance, troupesOf, type GState, type MallState, type TalentDeep } from "@coidle/shared";
+import { GROUP_MIN_REVENUE, STARTER_QUESTS, TALENT, artistsOf, runsOf, dayOfTick, groupMult, merchRoyalty, talentDay, troupeBalance, troupesOf, type GState, type MallState, type TalentDeep } from "@coidle/shared";
 import { applyCommand, createInitialState, type Command } from "./sim";
 
 const START = (Date.UTC(2027, 3, 1) - 9 * 3_600_000) / 300_000;
@@ -36,6 +36,7 @@ const idols = (n = 4, area = "idol"): MallState => {
     s = act(s, "audition", { tier: 2 });
     for (const c of cands(s)) if (artistsOf(v(s)).length < n) s = act(s, "sign", { id: c.id, offer: 1.4 });
   }
+  for (const x of artistsOf(v(s))) x.stage = "associate"; // 這裡驗接案，不驗養成（見 talentCareer.test.ts）
   return s;
 };
 const ids = (s: MallState) => artistsOf(v(s)).map((a) => a.id);
@@ -85,8 +86,8 @@ describe("團體案子與默契", () => {
     const g = troupesOf(v(s))[0]!;
     expect(fails(s, cmd("book", { id: ids(s)[0], job: "theater" }))).toMatch(/團體案子要由團體接/);
     s = act(s, "bookGroup", { id: g.id, job: "theater" });
-    expect(artistsOf(v(s)).every((a) => a.job?.id === "theater")).toBe(true);
-    expect(fails(s, cmd("bookGroup", { id: g.id, job: "theater" }))).toMatch(/已經有案子/);
+    expect(artistsOf(v(s)).every((a) => runsOf(a).some((r) => r.id === "theater"))).toBe(true);
+    expect(fails(s, cmd("bookGroup", { id: g.id, job: "theater" }))).toMatch(/正在做|一次只跑一件/);
     const chem0 = troupesOf(v(s))[0]!.chem;
     const r = talentDay(v(s), { day: today(s), shops: 1, level: 9, groups: 100 }, s.seed);
     expect(troupesOf(v(s))[0]!.chem).toBeGreaterThan(chem0);
@@ -119,7 +120,7 @@ describe("團體案子與默契", () => {
       a.stamina = 95;
     }
     talentDay(v(s), { day: today(s), shops: 1, level: 9, groups: 100 }, s.seed);
-    const jobs = artistsOf(v(s)).map((a) => a.job?.id);
+    const jobs = artistsOf(v(s)).map((a) => runsOf(a).find((r) => ["theater", "single", "concert"].includes(r.id))?.id);
     expect(new Set(jobs).size).toBe(1);
     expect(["theater", "single", "concert"]).toContain(jobs[0]);
   });

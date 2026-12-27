@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { vScale } from "../economy";
-import { TALENT, JOBS, feeEffect, jobBlocker, jobQuality, jobsOf, popMult, startJob, talentDay, type TalentArtist } from "./talentRules";
+import { TALENT, JOBS, feeEffect, jobBlocker, jobQuality, jobsOf, popMult, runsOf, startJob, talentDay, type TalentArtist } from "./talentRules";
 import type { GState } from "../ventureKit";
 import { candOf, drawCands, poolOf, talentById } from "../talent/pool";
 
@@ -25,7 +25,7 @@ describe("藝人規則", () => {
     expect(jobsOf("voice").length).toBeGreaterThanOrEqual(5);
   });
   it("案子門檻：領域、人氣、實力、錄音室、月份", () => {
-    const a = art({ pop: 5, skill: 5 });
+    const a = art({ pop: 5, skill: 5, stage: "associate" });
     const v = mk([a], { rehearsal: 1, studio: 0 });
     expect(jobBlocker(v, a, J("drama"), APR)).toMatch(/不是這位/);
     expect(jobBlocker(v, a, J("radio"), APR)).toMatch(/人氣/);
@@ -44,7 +44,7 @@ describe("藝人規則", () => {
     const d1 = talentDay(v, ctx(APR), 5);
     expect(d1.revenue).toBeGreaterThan(0);
     talentDay(v, ctx(APR + 1), 5);
-    expect(a.job).toBeUndefined();
+    expect(runsOf(a)).toHaveLength(0);
     expect(a.pop).toBeGreaterThan(30);
     expect(a.done).toBe(1);
   });
@@ -53,7 +53,7 @@ describe("藝人規則", () => {
     const v = make();
     talentDay(v, ctx(APR), 9);
     const [a, b] = (v.deep!.talent as { artists: TalentArtist[] }).artists as [TalentArtist, TalentArtist];
-    expect(a.job).toBeDefined();
+    expect(runsOf(a).length).toBeGreaterThan(0);
     expect(b.plan).toBe("rest");
     const r1 = JSON.stringify(talentDay(make(), ctx(APR), 9));
     expect(JSON.stringify(talentDay(make(), ctx(APR), 9))).toBe(r1);
@@ -82,7 +82,7 @@ describe("藝人名冊", () => {
     expect(drawCands("singer", 2, 7, APR, 1, taken)).toEqual(c);
     expect(drawCands("singer", 2, 7, APR, 2, taken)).not.toEqual(c);
   });
-  it("同一個人同一等級數值固定；高等級平均更好；實力不超過素質", () => {
+  it("同一個人同一等級數值固定；高等級平均更好；素人沒底子、挖角是現役", () => {
     expect(candOf("voice-010", 2)).toEqual(candOf("voice-010", 2));
     expect(candOf("idol-001", 1)?.area).toBe("idol");
     expect(candOf("comedian-001", 1)?.area).toBe("comedian");
@@ -90,7 +90,11 @@ describe("藝人名冊", () => {
     const avg = (tier: 1 | 2 | 3) => poolOf("voice").reduce((s, t) => s + candOf(t.id, tier)!.pop, 0) / 100;
     expect(avg(3)).toBeGreaterThan(avg(2));
     expect(avg(2)).toBeGreaterThan(avg(1));
-    for (const t of poolOf("singer")) expect(candOf(t.id, 3)!.skill).toBeLessThanOrEqual(candOf(t.id, 3)!.pot);
+    for (const t of poolOf("singer")) {
+      expect(candOf(t.id, 1)!.skill).toBeLessThanOrEqual(24);
+      expect(candOf(t.id, 1)!.pop).toBeLessThanOrEqual(4);
+      expect(candOf(t.id, 3)!.pop).toBeGreaterThanOrEqual(20);
+    }
     expect(talentById("singer-001")?.name).toBeTruthy();
   });
 });

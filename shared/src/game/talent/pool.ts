@@ -5,7 +5,13 @@ import data from "./roster.data.json";
 import { TALENT_AREA_SPEC, type RosterFile, type Talent, type TalentGroup } from "./rosterSpec";
 
 const ROSTER = data as unknown as RosterFile;
-export const TALENT_BY_ID: Record<string, Talent> = Object.fromEntries(ROSTER.talents.map((t) => [t.id, t]));
+/** 聲優以動畫、遊戲為大宗：名冊裡一半以上的旁白／外語配音改成主角系或遊戲配音（依 id 決定，名字與人設不變） */
+const reweigh = (t: Talent): Talent => {
+  if (t.area !== "voice" || tStrHash(t.id) % 3 === 0) return t;
+  const traits = [...new Set(t.traits.map((x) => (x === "narrator" ? "lead" : x === "dubbing" ? "gamevo" : x)))];
+  return { ...t, traits };
+};
+export const TALENT_BY_ID: Record<string, Talent> = Object.fromEntries(ROSTER.talents.map((t) => [t.id, reweigh(t)]));
 export const talentById = (id: string): Talent | undefined => TALENT_BY_ID[id];
 export const GROUP_BY_ID: Record<string, TalentGroup> = Object.fromEntries(ROSTER.groups.map((g) => [g.id, g]));
 export const groupById = (id: string): TalentGroup | undefined => GROUP_BY_ID[id];
@@ -24,15 +30,19 @@ export const traitLabels = (t: Talent): string[] => t.traits.map((id) => TALENT_
 const clamp = (n: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, n));
 /** 徵選等級：人氣、素質、實力的範圍（再依特質與年代微調） */
 const TIER = {
-  1: { pop: [4, 24], skill: [8, 34], pot: [40, 70] },
-  2: { pop: [14, 40], skill: [22, 54], pot: [55, 85] },
-  3: { pop: [30, 58], skill: [42, 74], pot: [70, 95] },
+  // 公開徵選＝素人（素質好壞差很多）；星探＝上過養成所、有底子；挖角＝業界現役
+  1: { pop: [0, 3], skill: [4, 22], pot: [30, 95] },
+  2: { pop: [1, 10], skill: [28, 46], pot: [40, 90] },
+  3: { pop: [30, 58], skill: [52, 80], pot: [45, 90] },
 } as const;
 const AGE_POP: Record<string, number> = { "10s": -6, "20s": 0, "30s": 3, "40s": 5, "50s": 6 };
 const AGE_POT: Record<string, number> = { "10s": 6, "20s": 2, "30s": -2, "40s": -6, "50s": -9 };
 
 /** 簽約金（人氣越高、素質越好越貴） */
 export { askOf };
+
+/** 素人看不出素質，簽約金低；挖角要付移籍金 */
+const askFor = (pop: number, pot: number, tier: 1 | 2 | 3): number => (tier === 1 ? askOf(pop, 40) : tier === 3 ? askOf(pop, pot) * TALENT.poachAsk : askOf(pop, pot));
 
 /** 一位候選人的數值：同一個人、同一等級永遠一樣（不隨日期變），所以簽約前後看到的是同一個人 */
 export function candOf(id: string, tier: 1 | 2 | 3): TalentCand | undefined {
@@ -55,10 +65,14 @@ export function candOf(id: string, tier: 1 | 2 | 3): TalentCand | undefined {
   if (t.traits.includes("center") || t.traits.includes("visual")) pop += 4;
   if (t.traits.includes("technical") || t.traits.includes("composer")) skill += 4;
   if (t.traits.includes("live") || t.traits.includes("powerhouse") || t.traits.includes("multivoice") || t.traits.includes("lead")) skill += 4;
-  pop = clamp(Math.round(pop), 1, 80);
+  if (tier === 1) {
+    pop = Math.min(pop, 4);
+    skill = Math.min(skill, 24);
+  }
+  pop = clamp(Math.round(pop), 0, 80);
   pot = clamp(Math.round(pot), 30, 98);
-  skill = clamp(Math.round(skill), 3, pot);
-  return { id, area: t.area as Specialty, tier, pop, skill, pot, ask: askOf(pop, pot) };
+  skill = clamp(Math.round(skill), 3, 90);
+  return { id, area: t.area as Specialty, tier, pop, skill, pot, ask: askFor(pop, pot, tier) };
 }
 
 /** 徵選：從專攻領域抽 count 位（排除已簽約與目前候選），決定性（seed、日期、流水號） */
@@ -76,7 +90,7 @@ export function drawCands(area: Specialty, tier: 1 | 2 | 3, seed: number, day: n
     if (c) {
       if (alumni > 0) {
         c.pop = Math.min(80, c.pop + Math.min(10, 2 * alumni)); // 畢業生的口碑
-        c.ask = askOf(c.pop, c.pot);
+        c.ask = askFor(c.pop, c.pot, tier);
       }
       out.push(c);
     }
