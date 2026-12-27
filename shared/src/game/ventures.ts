@@ -1,3 +1,4 @@
+import { STAFF_CLIENT, staffFill } from "./staffingClients";
 import { EMPLOYER_SOCIAL_RATE } from "./tax";
 import { VENTURE, vCap, vScale } from "./economy";
 import { priceFactor } from "./facilityOps";
@@ -127,6 +128,10 @@ export interface StaffingDay {
 }
 
 export interface StaffingState {
+  /** 客戶契約與邀約（見 staffingClients.ts）；沒有＝還沒換到新制 */
+  contracts?: import("./staffingClients").StaffContract[];
+  offers?: import("./staffingClients").StaffContract[];
+  cseq?: number;
   /** 欠錢的起算日（見 distress.ts） */
   distress?: { since: number; told?: number };
   /** 招募／開班中（見 orders.ts） */
@@ -203,7 +208,13 @@ export function staffingDay(v: StaffingState, day: number, shops: number, slump 
   const placed = Math.min(v.workers, demand);
   const pool = TRAIN_BASE_POOL * trainingSeason(day) * scale * priceFactor(tuitionPrice(v));
   const students = Math.min(v.classes * CLASS_SEATS, pool);
-  const gross = (placed * STAFF_RATE * staffingPrice(v) * dm + students * TUITION * tuitionPrice(v) * tm) * slump;
+  // 有客戶契約後：派出去的照契約單價，閒置的人接日雇零工
+  let dispatch = placed * STAFF_RATE * staffingPrice(v);
+  if (v.contracts) {
+    const { filled, idle } = staffFill(v);
+    dispatch = filled.reduce((n, heads, i) => n + heads * v.contracts![i]!.rate, 0) * STAFF_RATE * staffingPrice(v) + Math.min(idle, demand) * STAFF_RATE * staffingPrice(v) * STAFF_CLIENT.spot;
+  }
+  const gross = (dispatch * dm + students * TUITION * tuitionPrice(v) * tm) * slump;
   const fee = both ? gross * MULTI_LINE_FEE : 0;
   const cost = staffingPayroll(v) + v.classes * CLASS_UPKEEP + fee;
   return {

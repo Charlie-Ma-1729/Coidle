@@ -104,6 +104,7 @@ export * from "./game/deep/logisticsCover";
 export * from "./game/deep/talentRules";
 export * from "./game/deep/talentCareer";
 export * from "./game/distress";
+export * from "./game/staffingClients";
 export * from "./game/groupFinance";
 export * from "./game/deep/talentMedia";
 export * from "./game/deep/talentSpec";

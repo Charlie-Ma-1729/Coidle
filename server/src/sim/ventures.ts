@@ -28,6 +28,9 @@ import {
   maxClasses,
   maxWorkers,
   staffingDay,
+  dayOfTick,
+  staffClientsDaily,
+  acceptStaffOffer,
   distressRevenue,
   staffingPayroll,
   taxPortion,
@@ -197,12 +200,15 @@ export interface StaffingOpsCmd {
   priceMult?: number;
   tuitionMult?: number;
   focus?: StaffingLine | "none";
+  /** 接下一個派遣邀約 */
+  accept?: number;
 }
 
 /** 調整人力派遣・教育：人數、班數、報價、學費、專攻。一次只能做合法的組合；錢一次扣完 */
 export function staffingOps(s: MallState, cmd: StaffingOpsCmd): Err {
   const v = s.ventures?.staffing;
   if (!v) return "還沒有開辦這個事業";
+  if (cmd.accept !== undefined) return acceptStaffOffer(v, Number(cmd.accept), dayOfTick(s.tick));
   const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
   let cost = 0;
   let workers = v.workers;
@@ -302,6 +308,7 @@ export function venturesDaily(s: MallState, time: TimeInfo): void {
   }
   if (v.slump && v.slump.until <= day) delete v.slump;
   if (v.promo && v.promo.until <= day) delete v.promo;
+  for (const line of staffClientsDaily(v, day, s.seed, s.shops.length)) addLog(s, "info", line);
   const r = staffingDay(v, day, s.shops.length, (v.slump?.mult ?? 1) * (v.promo?.mult ?? 1) * distressRevenue(v, day));
   const g = v as unknown as GState;
   r.revenue -= settleIssues("staffing", g, day, r.revenue);

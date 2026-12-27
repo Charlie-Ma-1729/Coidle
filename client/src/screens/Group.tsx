@@ -1,3 +1,4 @@
+import { StaffClients } from "./StaffClients";
 import { useState } from "preact/hooks";
 import {
   orderedOf,
@@ -162,6 +163,8 @@ export function Staffing({ s, v, game }: { s: PublicMallState; v: StaffingState;
   const ev = v.event ? STAFFING_EVENT_BY_ID[v.event.id] : undefined;
   const focus = (f: StaffingLine | "none") => run({ type: "staffingOps", focus: f }, "專攻已更新");
   const scaleCard = (part?: "disp" | "class") => (
+      <>
+      {part !== "class" && <StaffClients s={s} v={v} />}
       <Card title={part === "class" ? "班級" : "人手"}>
         <div class="stack">
           <div class="row">
@@ -185,6 +188,7 @@ export function Staffing({ s, v, game }: { s: PublicMallState; v: StaffingState;
           </Btn>
         </div>
       </Card>
+      </>
   );
   const priceCard = (part?: "disp" | "class") => (
       <Card title={part === "class" ? "學費" : part === "disp" ? "派遣報價" : "專攻"}>
