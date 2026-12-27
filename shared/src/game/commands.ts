@@ -113,6 +113,8 @@ export type Command =
   | { type: "renameVenture"; kind: string; name: string }
   | { type: "groupTransfer"; from: string; to: string; amount: number }
   | { type: "upgradeGroupFunds" }
+  | { type: "groupBorrow"; kind: string; amount: number }
+  | { type: "groupRepay"; id: number; amount: number }
   | { type: "staffingOps"; workers?: number; classes?: number; priceMult?: number; tuitionMult?: number; focus?: "dispatch" | "training" | "none" }
   | { type: "resolveStaffingEvent"; optionId: string }
   | { type: "ventureOps"; kind: string; assets?: Record<string, number>; prices?: Record<string, number>; focus?: string | "none" }

@@ -59,6 +59,11 @@ export interface GroupState {
    * 集團用 groupTransfer 在它們之間撥款；事業的收支只動自己的現金。沒有＝舊集團（事業的收支直接進商場現金）。
    */
   treasury?: number;
+  /** 集團借款（見 groupFinance.ts） */
+  loans?: import("./groupFinance").GroupLoan[];
+  loanSeq?: number;
+  arrears?: { amount: number; since: number };
+  loanBanUntil?: number;
   /** 共同企業體投標的帳（集團層級；沒有就是空的）。見 tender/joint.ts */
   tj?: JointBook;
   /** 夥伴方的合資持分（鍵是合資編號；沒有就是空的）。見 jv.ts */

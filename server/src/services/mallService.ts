@@ -497,6 +497,10 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 撤退了一個事業`;
     case "groupTransfer":
       return `${actor} 在集團內撥款 ¥${Math.round(cmd.amount).toLocaleString("en-US")}`;
+    case "groupBorrow":
+      return `${actor} 代表集團借款 ¥${Math.round(cmd.amount).toLocaleString("en-US")}`;
+    case "groupRepay":
+      return `${actor} 提前償還集團借款`;
     case "upgradeGroupFunds":
       return `${actor} 把集團改成資金分配制`;
     case "ventureOps":
@@ -542,7 +546,7 @@ export interface ClockPatch {
  * 所有操作都是同步的（node:sqlite），所以同一座商場不會有交錯的競態。
  */
 /** 集團本部能下的指令：事業、集團庫、標案 */
-const HQ_COMMANDS = new Set<Command["type"]>(["renameGroup", "foundVenture", "renameVenture", "reviewChoice", "withdrawVenture", "groupTransfer", "staffingOps", "ventureOps", "resolveVentureEvent", "ventureAct", "tenderBid", "tenderWithdraw", "resolveStaffingEvent", "ventureSpecial", "setPolitics", "setHqLegal", "tenderPeek"]);
+const HQ_COMMANDS = new Set<Command["type"]>(["renameGroup", "foundVenture", "renameVenture", "reviewChoice", "withdrawVenture", "groupTransfer", "groupBorrow", "groupRepay", "staffingOps", "ventureOps", "resolveVentureEvent", "ventureAct", "tenderBid", "tenderWithdraw", "resolveStaffingEvent", "ventureSpecial", "setPolitics", "setHqLegal", "tenderPeek"]);
 
 export class MallService {
   private cache = new Map<number, MallState>();

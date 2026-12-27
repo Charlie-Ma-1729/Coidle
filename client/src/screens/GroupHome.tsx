@@ -41,6 +41,7 @@ import { money } from "../format";
 import { VentureIntroSheet, type Intro } from "../components/VentureIntro";
 import { SitePicker } from "../components/SitePicker";
 import { errMsg, groupPage, groupTab, leaveMall, mallId, mallInfo, myMalls, refreshHoldings, refreshMe, run, state, toast, user } from "../store";
+import { GroupFinanceCard } from "./GroupFinance";
 import { confirmThen } from "../components/ConfirmHost";
 import { GroupMembers } from "../components/finance/GroupMembers";
 import { GroupTodoList, groupTodos } from "./GroupTodos";
@@ -212,11 +213,14 @@ export function GroupHome() {
       )}
       {tab === "money" && (
         <>
+        <GroupFinanceCard s={state.value!} />
+        <>
           {hq && <GroupMembers groupId={hq.groupId} />}
           <FundsCard s={s} />
           <IpoCard />
           <GroupMgmtCard s={s} />
           {!hq && <MeetingCard />}
+        </>
         </>
       )}
       {tab === "outside" && (
