@@ -1,6 +1,6 @@
 // 藝人經紀（talent）平衡掃描：不同規模（人數、練習室、錄音室）× 玩法（懶人自動排檔／勤勞自動排檔＋上課）× 報酬倍率 × 專攻，跑 2 年看日利潤與回本。
 // 純規則（talentDay），不跑整個商場。用法：npx tsx --tsconfig tsconfig.json server/src/bots/talentsweep.ts [singer|voice]
-import { MEDIA_KINDS, TALENT_MEDIA, debutRoyalty, listRoyalty, mediaFee, mediaKindsOfJob, talentOf, LESSON_FIT, SPECS, TALENT, artistsOf, isGroupArea, talentDay, troupesOf, ventureRevMult, canLesson, type GState, type Specialty, type TalentArtist, type TalentDeep } from "@coidle/shared";
+import { JOBS, MEDIA_KINDS, TALENT_MEDIA, debutRoyalty, listRoyalty, mediaFee, mediaKindsOfJob, talentOf, LESSON_FIT, SPECS, TALENT, artistsOf, isGroupArea, talentDay, troupesOf, ventureRevMult, canLesson, type GState, type Specialty, type TalentArtist, type TalentDeep } from "@coidle/shared";
 import { askOf, balanceOf, candOf, nextGroupId, poolOf } from "../../../shared/src/game/talent/pool";
 
 const START = Math.floor(Date.UTC(2027, 3, 1) / 86_400_000);
@@ -102,22 +102,26 @@ function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: numbe
 
 if (process.env.MEDIA) TALENT_MEDIA.enabled = true;
 const areas: Specialty[] = process.argv[2] ? [process.argv[2] as Specialty] : ["singer", "voice", "idol", "band", "comedian", "model", "stage", "host"];
+const quick = !!process.env.QUICK;
 const plans: Plan[] = [];
-for (const diligent of [false, true]) {
+for (const diligent of quick ? [false] : [false, true]) {
   plans.push({ name: "極小 3人/1室/1錄(新人)", n: 3, rooms: 1, studios: 1, tier: 1, fee: 1.0, diligent });
   plans.push({ name: "起步 5人/2室/1錄", n: 5, rooms: 2, studios: 1, tier: 2, fee: 1.0, diligent });
   plans.push({ name: "中型 8人/3室/2錄", n: 8, rooms: 3, studios: 2, tier: 2, fee: 1.0, diligent });
   plans.push({ name: "滿配 15人/6室/3錄", n: 15, rooms: 6, studios: 3, tier: 2, fee: 1.0, diligent });
 }
+// QUICK＝只跑起步與滿配（調倍率用）；AP=2.5＝案子酬勞暫乘倍率
+if (process.env.AP) for (const j of JOBS) if (j.area !== "any") j.perDay *= Number(process.env.AP);
 const M = (x: number) => (x / 1e6).toFixed(0).padStart(8);
 for (const area of areas) {
   console.log(`\n=== 專攻：${area}（收入係數 ${ventureRevMult("talent")}）===`);
   console.log("規模".padEnd(22), "玩法".padEnd(6), "投入(M)".padStart(8), "年1(M)".padStart(8), "年2(M)".padStart(8), "年2日利(M)".padStart(10), "回本(天)", "平均人氣", "接案率");
-  for (const p of plans) {
+  for (const p of quick ? plans.filter((x) => /起步|滿配/.test(x.name)) : plans) {
     const r = run(area, p);
     console.log(p.name.padEnd(22), (p.diligent ? "勤勞" : "懶人").padEnd(6), M(r.upfront), M(r.y1), M(r.y2), (r.y2 / 360 / 1e6).toFixed(2).padStart(10), String(r.payback).padStart(6), r.pop.toFixed(1).padStart(8), (r.busy * 100).toFixed(0).padStart(5) + "%");
   }
 }
+if (quick) process.exit(0);
 console.log("\n=== 專精 vs 多角化（中型 8 人；多角化＝歌手聲優各半）===");
 for (const area of areas) for (const split of [false, true]) for (const diligent of [false, true]) {
   const r = run(area, { name: "", n: 8, rooms: 3, studios: 2, tier: 2, fee: 1.0, diligent, split });

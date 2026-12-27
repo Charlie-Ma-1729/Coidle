@@ -19,7 +19,10 @@ const MEDIUM = new Set(["a:shelf", "a:locker", "a:hub", "a:wifi", "a:buy", "a:sc
 export const ORDER_DAYS = { fast: 14, medium: 30, build: 90, license: 180, other: 60 };
 
 /** 這種東西要幾個遊戲日 */
-export function orderDays(slot: string): number {
+export function orderDays(slot: string, kind?: string): number {
+  // 廣告：螢幕和製作室是開張就要的東西，照一般工期會讓新事業接不出成果、口碑崩掉
+  if (kind === "ads" && slot === "a:screens") return ORDER_DAYS.fast;
+  if (kind === "ads" && slot === "a:studio") return 3;
   // 照現實壓縮（docs/reality-overhaul-plan.md §3）
   if (FAST.has(slot) || /^(fleet|hire|doc):/.test(slot)) return ORDER_DAYS.fast;
   if (slot === "a:counter" || slot === "a:broker") return ORDER_DAYS.license; // 金融分行與業務要等執照審查

@@ -409,7 +409,9 @@ export interface TalentJob {
   /** 不在目錄、由系統排（追加收錄） */
   auto?: boolean;
 }
-const J =(j: TalentJob): TalentJob => ({ ...j, perDay: vScale(j.perDay) });
+/** 各專攻的酬勞倍率：讓八個專攻滿配時賺得差不多（docs/balance-report.md） */
+export const AREA_PAY: Record<Specialty, number> = { singer: 1, voice: 1.05, idol: 1, band: 1.25, comedian: 1.12, model: 0.88, stage: 1.75, host: 0.95 };
+const J =(j: TalentJob): TalentJob => ({ ...j, perDay: vScale(j.perDay) * (j.area === "any" ? 1 : AREA_PAY[j.area as Specialty]) });
 export const JOBS: TalentJob[] = [
   J({ id: "live", area: "singer", name: "現場演唱", icon: "🎤", days: 2, perDay: 60_000, minPop: 0, minSkill: 0, drain: 14, pop: 0.4, load: 2, hint: "小型 Live House 的現場，體力消耗大" }),
   J({ id: "radio", area: "singer", name: "電台宣傳", icon: "📻", days: 7, perDay: 45_000, minPop: 12, minSkill: 0, drain: 6, pop: 0.5, load: 1, hint: "打歌週：跑電台與節目宣傳" }),
@@ -444,31 +446,31 @@ export const JOBS: TalentJob[] = [
   J({ id: "concert", area: "idol", name: "大型演唱會", icon: "🏟️", days: 30, perDay: 100_000, minPop: 38, minSkill: 34, drain: 9, pop: 3, group: true, load: 5, hint: "排練一個月後開場" }),
   J({ id: "election", area: "idol", name: "人氣總選舉", icon: "🗳️", days: 30, perDay: 80_000, minPop: 25, minSkill: 20, drain: 6, pop: 5, load: 4, group: true, months: [5, 6], hint: "一年一次的投票拉票戰，名次好人氣大漲" }),
   // 樂團：個人樂手案＋團體案子
-  J({ id: "session", area: "band", name: "錄音室樂手", icon: "🎚️", days: 7, perDay: 50_000, minPop: 8, minSkill: 24, drain: 5, studio: true, pop: 0.6, load: 2, hint: "個人接錄音室的支援演奏；要錄音室" }),
+  J({ id: "session", area: "band", name: "錄音室樂手", icon: "🎚️", days: 7, perDay: 50_000, minPop: 6, minSkill: 24, drain: 5, studio: true, pop: 0.6, load: 2, hint: "個人接錄音室的支援演奏；要錄音室" }),
   J({ id: "cmsong", area: "band", name: "廣告歌", icon: "📻", days: 14, perDay: 60_000, minPop: 20, minSkill: 0, drain: 4, pop: 1, load: 2, show: "season", hint: "廣告配樂年約，客戶滿意就續" }),
-  J({ id: "livehouse", area: "band", name: "Live House 演出", icon: "🎸", days: 14, perDay: 30_000, minPop: 0, minSkill: 0, drain: 5, pop: 0.6, group: true, load: 3, hint: "半個月的小場地巡場：門票先扣場租ノルマ" }),
-  J({ id: "indie", area: "band", name: "獨立盤製作", icon: "📼", days: 30, perDay: 38_000, minPop: 8, minSkill: 26, drain: 4, pop: 2, load: 4, studio: true, group: true, show: "season", hint: "自費做盤，打出名聲的第一步" }),
+  J({ id: "livehouse", area: "band", name: "Live House 演出", icon: "🎸", days: 14, perDay: 30_000, minPop: 0, minSkill: 0, drain: 5, pop: 2, group: true, load: 3, hint: "半個月的小場地巡場：門票先扣場租ノルマ" }),
+  J({ id: "indie", area: "band", name: "獨立盤製作", icon: "📼", days: 30, perDay: 38_000, minPop: 6, minSkill: 26, drain: 4, pop: 2, load: 4, studio: true, group: true, show: "season", hint: "自費做盤，打出名聲的第一步" }),
   J({ id: "major", area: "band", name: "大公司出道專輯", icon: "💿", days: 60, perDay: 76_000, minPop: 30, minSkill: 46, drain: 5, pop: 4, load: 5, studio: true, group: true, show: "season", hint: "被唱片公司簽下後的專輯週期" }),
   J({ id: "bandfest", area: "band", name: "搖滾音樂祭", icon: "🎪", days: 14, perDay: 88_000, minPop: 34, minSkill: 40, drain: 15, months: [7, 8, 12], pop: 3, group: true, load: 3, hint: "團體案子；7–8 月與 12 月限定，高報酬" }),
   J({ id: "bandtour", area: "band", name: "全國巡迴", icon: "🚌", days: 45, perDay: 64_000, minPop: 28, minSkill: 34, drain: 7, pop: 3.5, group: true, load: 5, show: "season", hint: "一個半月的全國巡迴" }),
   // 搞笑藝人：綜藝與固定節目為主，體力負擔輕、人氣漲得快；年底有漫才大賽
-  J({ id: "cbtheater", area: "comedian", name: "小劇場單元", icon: "🎤", days: 14, perDay: 14_000, minPop: 0, minSkill: 0, drain: 5, pop: 0.4, load: 2, hint: "劇場排班：低薪打底、磨段子" }),
-  J({ id: "cbvariety", area: "comedian", name: "綜藝來賓", icon: "📺", days: 7, perDay: 63_000, minPop: 14, minSkill: 0, drain: 4, pop: 0.9, load: 1, audition: true, hint: "上電視綜藝節目，人氣漲得快" }),
-  J({ id: "cbtour", area: "comedian", name: "全國巡演", icon: "🚌", days: 30, perDay: 78_000, minPop: 24, minSkill: 30, drain: 8, pop: 2, load: 4, hint: "六天巡迴各地劇場" }),
+  J({ id: "cbtheater", area: "comedian", name: "小劇場單元", icon: "🎤", days: 14, perDay: 14_000, minPop: 0, minSkill: 0, drain: 5, pop: 1.8, load: 2, hint: "劇場排班：低薪打底、磨段子" }),
+  J({ id: "cbvariety", area: "comedian", name: "綜藝來賓", icon: "📺", days: 7, perDay: 63_000, minPop: 8, minSkill: 0, drain: 4, pop: 0.9, load: 1, audition: true, hint: "上電視綜藝節目，人氣漲得快" }),
+  J({ id: "cbtour", area: "comedian", name: "全國巡演", icon: "🚌", days: 30, perDay: 78_000, minPop: 18, minSkill: 30, drain: 8, pop: 2, load: 4, hint: "六天巡迴各地劇場" }),
   J({ id: "cbregular", area: "comedian", name: "固定談話節目", icon: "🎙️", days: 90, perDay: 54_000, minPop: 32, minSkill: 36, drain: 3, pop: 2.2, load: 2, show: "series", months: [4, 10], hint: "改編期開播的固定節目，收視好就續" }),
   J({ id: "cbmanzai", area: "comedian", name: "年度漫才大賽", icon: "🏆", days: 30, perDay: 140_000, minPop: 28, minSkill: 42, drain: 12, months: [12], pop: 4, load: 3, hint: "12 月決賽：一路預賽打上去" }),
   // 模特兒：攝影棚拍攝與廣告，換季與時裝週最忙，體力負擔輕但對外型與人氣敏感
-  J({ id: "mdphoto", area: "model", name: "攝影棚拍攝", icon: "📷", days: 3, perDay: 43_000, minPop: 0, minSkill: 0, drain: 4, pop: 0.3, load: 2, hint: "電商與型錄的棚拍，入門款" }),
-  J({ id: "mdmagazine", area: "model", name: "雜誌專題", icon: "📖", days: 14, perDay: 61_000, minPop: 16, minSkill: 20, drain: 5, pop: 0.9, load: 2, audition: true, hint: "時尚雜誌內頁與專題" }),
+  J({ id: "mdphoto", area: "model", name: "攝影棚拍攝", icon: "📷", days: 3, perDay: 43_000, minPop: 0, minSkill: 0, drain: 4, pop: 0.6, load: 2, hint: "電商與型錄的棚拍，入門款" }),
+  J({ id: "mdmagazine", area: "model", name: "雜誌專題", icon: "📖", days: 14, perDay: 61_000, minPop: 10, minSkill: 20, drain: 5, pop: 1.6, load: 2, audition: true, hint: "時尚雜誌內頁與專題" }),
   J({ id: "mdexclusive", area: "model", name: "雜誌專屬模特", icon: "📕", days: 180, perDay: 42_000, minPop: 20, minSkill: 30, drain: 2, pop: 4, load: 3, audition: true, show: "series", hint: "半年一期的專屬約，模特兒的門面工作" }),
   J({ id: "mdcommercial", area: "model", name: "廣告年約", icon: "🧴", days: 30, perDay: 76_000, minPop: 28, minSkill: 26, drain: 6, pop: 1.2, load: 2, show: "season", hint: "化妝品與飲料的廣告，表現好續約" }),
   J({ id: "mdphotobook", area: "model", name: "寫真集", icon: "🏝️", days: 30, perDay: 67_000, minPop: 22, minSkill: 30, drain: 5, pop: 2.4, load: 3, hint: "八天海外取景的長案" }),
   J({ id: "mdweek", area: "model", name: "時裝週走秀", icon: "👗", days: 14, perDay: 116_000, minPop: 38, minSkill: 44, drain: 11, months: [3, 9], pop: 3.2, load: 4, hint: "3 月與 9 月限定的高報酬" }),
   // 舞台劇演員：案子長、吃實力；演技課效果最好；春秋是公演季
-  J({ id: "stworkshop", area: "stage", name: "劇團工作坊", icon: "🛠️", days: 14, perDay: 14_000, minPop: 0, minSkill: 0, drain: 5, pop: 0.3, load: 2, hint: "劇團研究生的排練與雜務，入門款" }),
-  J({ id: "stensemble", area: "stage", name: "群舞・龍套", icon: "🧍", days: 30, perDay: 22_000, minPop: 0, minSkill: 20, drain: 4, pop: 0.5, load: 4, hint: "大製作裡的群眾角色" }),
-  J({ id: "stsmall", area: "stage", name: "小劇場公演", icon: "🎭", days: 45, perDay: 48_000, minPop: 8, minSkill: 20, drain: 7, pop: 1, load: 5, audition: true, show: "season", hint: "排練一個月、公演兩週；口碑好會再演" }),
-  J({ id: "stdrama", area: "stage", name: "連續劇客串", icon: "📺", days: 30, perDay: 71_000, minPop: 22, minSkill: 34, drain: 5, pop: 1.8, load: 2, audition: true, hint: "電視劇客串，讓更多人認識" }),
+  J({ id: "stworkshop", area: "stage", name: "劇團工作坊", icon: "🛠️", days: 14, perDay: 14_000, minPop: 0, minSkill: 0, drain: 5, pop: 1.4, load: 2, hint: "劇團研究生的排練與雜務，入門款" }),
+  J({ id: "stensemble", area: "stage", name: "群舞・龍套", icon: "🧍", days: 30, perDay: 22_000, minPop: 0, minSkill: 20, drain: 4, pop: 2, load: 4, hint: "大製作裡的群眾角色" }),
+  J({ id: "stsmall", area: "stage", name: "小劇場公演", icon: "🎭", days: 45, perDay: 48_000, minPop: 5, minSkill: 20, drain: 7, pop: 2.5, load: 5, audition: true, show: "season", hint: "排練一個月、公演兩週；口碑好會再演" }),
+  J({ id: "stdrama", area: "stage", name: "連續劇客串", icon: "📺", days: 30, perDay: 71_000, minPop: 16, minSkill: 34, drain: 5, pop: 1.8, load: 2, audition: true, hint: "電視劇客串，讓更多人認識" }),
   J({ id: "stmusical", area: "stage", name: "音樂劇巡演", icon: "🎶", days: 90, perDay: 60_000, minPop: 26, minSkill: 42, drain: 6, pop: 2.8, load: 6, show: "season", hint: "排練加各地巡演一季" }),
   J({ id: "stlead", area: "stage", name: "大舞台主演", icon: "🌟", days: 75, perDay: 98_000, minPop: 42, minSkill: 54, drain: 8, months: [4, 5, 9, 10, 11], pop: 4.2, load: 7, show: "season", hint: "春秋公演季才開案，實力要夠" }),
   // 主持人：長期節目與活動，體力最輕、報酬穩；運動季有轉播

@@ -101,7 +101,7 @@ export function withOrders(s: MallState, key: string, run: () => string | null):
     let pending = orders.reduce((n, o) => (o.slot === slot ? n + o.n : n), 0);
     const delta = (after[slot] ?? 0) - (before[slot] ?? 0);
     if (!err && delta > 0 && !skips(kind, slot)) {
-      orders.push({ slot, n: delta, due: day + orderDays(slot), label: labelOf(key, slot), paid: paid / added });
+      orders.push({ slot, n: delta, due: day + orderDays(slot, key.split("#")[0]), label: labelOf(key, slot), paid: paid / added });
       pending += delta;
     } else if (!err && delta < 0) {
       // 賣掉／裁掉：先取消還沒到貨的
