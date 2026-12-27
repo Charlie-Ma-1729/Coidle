@@ -8,12 +8,13 @@ import { talentById } from "../../../../../shared/src/game/talent/pool";
 import type { OfficeScene, View } from "./OfficeScene";
 import { ROOM_NAME, actorsOf, nextStep, planOf, tutorialOf, type RoomId } from "./office";
 
-export type Tab = "people" | "jobs" | "run" | "books" | "help";
+export type Tab = "people" | "jobs" | "tender" | "run" | "books" | "help";
 export type Sel = { kind: "room"; room: RoomId } | { kind: "artist"; id: string } | { kind: "dock"; tab: Tab };
 
 const DOCK: { tab: Tab; icon: string; label: string }[] = [
   { tab: "people", icon: "🌟", label: "藝人" },
   { tab: "jobs", icon: "📋", label: "案子" },
+  { tab: "tender", icon: "📑", label: "標案" },
   { tab: "run", icon: "🛠️", label: "經營" },
   { tab: "books", icon: "📒", label: "帳本" },
   { tab: "help", icon: "❓", label: "說明" },

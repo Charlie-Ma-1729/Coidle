@@ -728,7 +728,7 @@ function BossDesk(p: Ctx) {
   );
 }
 
-function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; go: (s: Sel) => void }) {
+function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender: DeepSceneProps["tender"]; go: (s: Sel) => void }) {
   const { s, v, vkey, sel, go } = p;
   const { day, t, artists, act, area } = useTalent(p);
   const c = { s, v, vkey };
@@ -806,7 +806,7 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; go: (s
           <>
             <BossDesk {...c} />
             <details>
-              <summary class="small">帳目、報價、標案與事務所評價</summary>
+              <summary class="small">帳目、報價與事務所評價</summary>
               {p.common}
               {area && <Appraisal {...c} />}
             </details>
@@ -815,6 +815,8 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; go: (s
     }
   }
   switch (sel.tab) {
+    case "tender":
+      return <>{p.tender}</>;
     case "people":
       return (
         <>
@@ -878,6 +880,6 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; go: (s
   }
 }
 
-export function TalentPanel({ s, v, vkey, common, onBack }: DeepSceneProps) {
-  return <TalentGame s={s} v={v} vkey={vkey} onBack={onBack} render={(sel, go) => <PanelBody key={sel.kind === "artist" ? sel.id : sel.kind === "room" ? sel.room : sel.tab} s={s} v={v} vkey={vkey} sel={sel} go={go} common={common} />} />;
+export function TalentPanel({ s, v, vkey, common, tender, onBack }: DeepSceneProps) {
+  return <TalentGame s={s} v={v} vkey={vkey} onBack={onBack} render={(sel, go) => <PanelBody key={sel.kind === "artist" ? sel.id : sel.kind === "room" ? sel.room : sel.tab} s={s} v={v} vkey={vkey} sel={sel} go={go} common={common} tender={tender} />} />;
 }

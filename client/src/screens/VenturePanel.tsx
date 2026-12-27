@@ -195,7 +195,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
       {!hasBoss && manage}
       {extra}
       </VTab>
-      {tenderPage && <VTab id="tender"><TenderPanel s={s} v={v} vkey={key} kind={spec.kind} /></VTab>}
+      {tenderPage && spec.kind !== "talent" && <VTab id="tender"><TenderPanel s={s} v={v} vkey={key} kind={spec.kind} /></VTab>}
       {hasBoss && (
         <VTab id="boss">
           {manage}
@@ -219,7 +219,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
     return (
       <>
         {notice}
-        <OpsPlaces s={s} v={v} vkey={key}><Scene s={s} spec={spec} v={v} vkey={key} common={common} onBack={onBack} /></OpsPlaces>
+        <OpsPlaces s={s} v={v} vkey={key}><Scene s={s} spec={spec} v={v} vkey={key} common={common} tender={tenderPage ? <TenderPanel s={s} v={v} vkey={key} kind={spec.kind} /> : undefined} onBack={onBack} /></OpsPlaces>
       </>
     );
   if (game && Scene && onBack)
