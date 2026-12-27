@@ -5,7 +5,7 @@ import { dayOfTick, instanceName, orderedOf, type GMetric, type GState, type Mal
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { DistressNotice } from "../components/DistressNotice";
-import { OpsBoard } from "./ops/OpsBoard";
+import { OpsBoard, OpsPlaces } from "./ops/OpsBoard";
 import { run } from "../store";
 import { DEEP_SCENES, GAME_KINDS } from "./deep";
 import { TenderPanel } from "./TenderCard";
@@ -220,7 +220,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
     return (
       <>
         {notice}
-        <Scene s={s} spec={spec} v={v} vkey={key} common={common} onBack={onBack} />
+        <OpsPlaces s={s} v={v} vkey={key}><Scene s={s} spec={spec} v={v} vkey={key} common={common} onBack={onBack} /></OpsPlaces>
       </>
     );
   if (game && Scene && onBack)
@@ -228,7 +228,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
       <>
         {notice}
         <VentureGame s={s} spec={spec} title={instanceName(spec, key, v)} v={v} vkey={key} onBack={onBack}>
-          <Scene s={s} spec={spec} v={v} vkey={key} />
+          <OpsPlaces s={s} v={v} vkey={key}><Scene s={s} spec={spec} v={v} vkey={key} /></OpsPlaces>
           {common}
         </VentureGame>
       </>
@@ -237,7 +237,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
     <>
     {notice}
     <VTabs vkey={key} tabs={(v.deep as Record<string, unknown> | undefined)?.[spec.kind] ? VENTURE_TABS[spec.kind] : undefined}>
-      {Scene && <Scene s={s} spec={spec} v={v} vkey={key} />}
+      {Scene && <OpsPlaces s={s} v={v} vkey={key}><Scene s={s} spec={spec} v={v} vkey={key} /></OpsPlaces>}
       {common}
     </VTabs>
     </>

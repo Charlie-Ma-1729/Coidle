@@ -1,6 +1,8 @@
 // 營運看板（docs/reality-overhaul-plan.md §12）：集團負責人看各據點、裁決偶爾冒出來的事、知道何時忙。
 import { useEffect, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
+import { PlacesContext, type Places } from "../../ui/camera";
 import { Application, Graphics, Text } from "pixi.js";
 import { VENTURE_LINKS, LINK_CAP, linksFor, linkCtx, AGENCY, AGENCY_BRANDS, AGENCY_LEVEL_NAME, agencySignBlocker, agencyTarget, brandById, type AgencyLevel, type AgencyState, OPS_CALENDAR, OPS_EVENT_BY_ID, busyOf, dayOfTick, healthOf, opsCost, opsLocations, calendarDay, vScale, type OpsVenture, type PublicMallState } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
@@ -21,7 +23,7 @@ const slot = (i: number, n: number): { x: number; y: number } => {
   return { x: (W - (inRow * 70 - 12)) / 2 + (i % 5) * 70, y: top + row * 92 };
 };
 
-function OpsScene({ v, kind, sel, month, onPick }: { v: V; kind: string; sel: string | null; month: number; onPick: (id: string) => void }) {
+export function OpsScene({ v, kind, sel, month, onPick, fill }: { v: V; kind: string; sel: string | null; month: number; onPick: (id: string) => void; fill?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const live = useRef({ v, kind, sel, month });
   live.current = { v, kind, sel, month };
@@ -44,6 +46,7 @@ function OpsScene({ v, kind, sel, month, onPick }: { v: V; kind: string; sel: st
         a.canvas.style.width = "100%";
         a.canvas.style.display = "block";
         a.canvas.style.imageRendering = "pixelated";
+        if (fill) a.canvas.style.height = "100%";
         host.current?.appendChild(a.canvas);
         a.stage.scale.set(2);
         const g = new Graphics();
@@ -90,7 +93,7 @@ function OpsScene({ v, kind, sel, month, onPick }: { v: V; kind: string; sel: st
   return (
     <div
       ref={host}
-      style={{ borderRadius: 8, overflow: "hidden", cursor: sel ? "default" : "pointer", aspectRatio: `${W} / ${H}`, background: "#1b2238" }}
+      style={{ borderRadius: 8, overflow: "hidden", cursor: sel ? "default" : "pointer", ...(fill ? { height: "100%" } : { aspectRatio: `${W} / ${H}` }), background: "#1b2238" }}
       onClick={(e) => {
         if (sel) return;
         const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -105,6 +108,17 @@ function OpsScene({ v, kind, sel, month, onPick }: { v: V; kind: string; sel: st
       }}
     />
   );
+}
+
+/** 讓事業原本的場景也能切到各據點內部 */
+export function OpsPlaces({ s, v, vkey, children }: { s: PublicMallState; v: V; vkey: string; children: ComponentChildren }) {
+  const kind = vkey.split("#")[0]!;
+  const month = calendarDay(dayOfTick(s.tick)).m;
+  const places: Places = {
+    list: opsLocations(kind, v).map((l) => ({ id: l.id, icon: l.icon, name: l.name, alert: !!v.ops?.q?.some((c) => c.loc === l.id) })),
+    render: (id) => <OpsScene v={v} kind={kind} sel={id} month={month} onPick={() => {}} fill />,
+  };
+  return <PlacesContext.Provider value={places}>{children}</PlacesContext.Provider>;
 }
 
 function AgencyCard({ s, v, vkey }: { s: PublicMallState; v: V; vkey: string }) {
@@ -176,7 +190,7 @@ export function OpsBoard({ s, v, vkey, title }: { s: PublicMallState; v: V; vkey
         type="button"
         class="btn primary"
         onClick={() => setOpen(true)}
-        style={{ position: "fixed", right: 10, bottom: 140, zIndex: 80, boxShadow: "0 3px 10px #0008" }}
+        style={{ position: "fixed", right: 10, top: 72, zIndex: 80, boxShadow: "0 3px 10px #0008" }}
       >
         📋 營運看板{cases.length ? `（待裁決 ${cases.length}）` : ""}
       </button>
