@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { OPS, healthOf, opsDaily, opsLocations, opsMult, type OpsGroup } from "@coidle/shared";
 
-const food = (): OpsGroup => ({ assets: { plant: 1, shelf: 2, outlet: 3 }, last: { revenue: 1_000_000, cost: 400_000 } });
+const food = (): OpsGroup => ({ assets: { plant: 1, shelf: 2, outlet: 3 }, deep: { food: { outlets: [{ st: "a", day: 0 }, { st: "b", day: 0 }, { st: "c", day: 0 }] } }, last: { revenue: 1_000_000, cost: 400_000 } });
 
 describe("事業營運看板", () => {
   it("資產變成據點；藝人與賽馬沒有看板", () => {
-    expect(opsLocations("food", food()).map((l) => l.theme)).toEqual(["factory", "shelf", "shelf", "restaurant", "restaurant", "restaurant"]);
+    expect(opsLocations("food", food()).map((l) => l.theme)).toEqual(["restaurant", "restaurant", "restaurant", "factory", "shelf", "shelf"]);
     expect(opsLocations("talent", { assets: { studio: 2 } })).toEqual([]);
   });
 

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import type { CutawayScene, View } from "./CutawayScene";
 import { CUTAWAYS, planFor } from "./rooms";
 
-export function CutawayView({ s, kind, v, onOpen, issues = [], onIssue }: { s: PublicMallState; kind: string; v: GState; onOpen: (tab: string, name: string) => void; issues?: VentureIssue[]; onIssue?: (id: string) => void }) {
+export function CutawayView({ s, kind, v, onOpen, issues = [], onIssue, alerts = [] }: { alerts?: string[]; s: PublicMallState; kind: string; v: GState; onOpen: (tab: string, name: string) => void; issues?: VentureIssue[]; onIssue?: (id: string) => void }) {
   const [portrait, setPortrait] = useState(true);
   const [view, setView] = useState<View>({ scale: 1, x: 0, y: 0 });
   const [ready, setReady] = useState(false);
@@ -56,6 +56,7 @@ export function CutawayView({ s, kind, v, onOpen, issues = [], onIssue }: { s: P
           <span>
             {r.def.name}
             {r.def.count ? (r.n > 0 ? ` ×${r.n}` : "　＋建置") : ""}
+            {alerts.includes(r.def.tab) ? " ❗" : ""}
           </span>
         </button>
       ))}

@@ -9,14 +9,14 @@ export const VENTURE_TABS: Record<string, [string, string][]> = {
   talent: [["map", "🎤 實景"], ["people", "🌟 藝人"], ["jobs", "📋 案子"], ["office", "🏢 經營"], ["sum", "📊 總覽"]],
   food: [["plant", "🏭 中央廚房"], ["brand", "🔬 品牌研發"], ["shelf", "🛒 超市櫃位"], ["sales", "🍜 外食分店"], ["ops", "📊 營運室"], ["boss", "👔 社長室"], ["sum", "📊 總覽"]],
   pharma: [["store", "🏪 藥妝店"], ["clinic", "🩺 診所"], ["depot", "📦 倉庫備貨"], ["rnd", "🧪 製藥研發"], ["market", "📡 市場情報"], ["boss", "👔 社長室"], ["sum", "📊 總覽"]],
-  tech: [["fc", "🏭 物流中心"], ["locker", "🔒 取貨櫃"], ["pay", "💳 支付據點"], ["data", "📡 基地台機房"], ["ops", "📊 營運室"], ["boss", "👔 社長室"], ["sum", "📊 總覽"]],
-  finance: [["branch", "🏦 分行櫃台"], ["reserve", "🔒 金庫準備金"], ["card", "💳 發卡中心"], ["ins", "🛡️ 保險公司"], ["lend", "🤝 放款部"], ["broker", "📈 證券營業所"], ["sum", "📊 總覽"]],
-  estate: [["geo", "🗾 地圖"], ["map", "🏙️ 街景"], ["lots", "📐 地塊"], ["renew", "🏗️ 都更"], ["sum", "📊 總覽"]],
-  rail: [["geo", "🗺️ 路線圖"], ["map", "🚃 實景"], ["ops", "🏗️ 工程營運"], ["link", "🤝 協同"], ["sum", "📊 總覽"]],
-  ads: [["map", "📺 街景"], ["sched", "🗓️ 檔期表"], ["grow", "🌱 成長目標"], ["report", "📋 案件合約"], ["sum", "📊 總覽"]],
-  energy: [["map", "⚡ 電廠"], ["ops", "🌱 營運成長"], ["report", "📋 場址合約"], ["sum", "📊 總覽"]],
-  hotel: [["map", "🏨 館內"], ["revenue", "📈 收益預約"], ["ops", "♨️ 溫泉餐飲員工"], ["growth", "🏯 旅館格"], ["geo", "🗾 選址"], ["sum", "📊 總覽"]],
-  logistics: [["geo", "🗾 地圖"], ["room", "🏭 調度室"], ["board", "📋 貨單板"], ["fleet", "🚚 車隊"], ["wh", "📦 倉庫"], ["routes", "🗺️ 路線"], ["crew", "👷 排班保險"], ["growth", "🌱 成長"], ["sum", "📊 總覽"]],
+  tech: [["fc", "🏭 物流中心"], ["locker", "🔒 取貨櫃"], ["pay", "💳 支付據點"], ["data", "📡 基地台機房"], ["agency", "🌐 品牌代理"], ["ops", "📊 營運室"], ["boss", "👔 社長室"], ["sum", "📊 總覽"]],
+  finance: [["branch", "🏦 分行櫃台"], ["reserve", "🔒 金庫準備金"], ["card", "💳 發卡中心"], ["ins", "🛡️ 保險公司"], ["lend", "🤝 放款部"], ["broker", "📈 證券營業所"], ["boss", "👔 社長室"], ["sum", "📊 總覽"]],
+  estate: [["geo", "🗾 地圖"], ["map", "🏙️ 街景"], ["lots", "📐 地塊"], ["renew", "🏗️ 都更"], ["policy", "🧭 經營方針"], ["sum", "📊 總覽"]],
+  rail: [["geo", "🗺️ 路線圖"], ["map", "🚃 實景"], ["ops", "🏗️ 工程營運"], ["link", "🤝 協同"], ["policy", "🧭 經營方針"], ["sum", "📊 總覽"]],
+  ads: [["map", "📺 街景"], ["sched", "🗓️ 檔期表"], ["grow", "🌱 成長目標"], ["report", "📋 案件合約"], ["policy", "🧭 經營方針"], ["sum", "📊 總覽"]],
+  energy: [["map", "⚡ 電廠"], ["ops", "🌱 營運成長"], ["report", "📋 場址合約"], ["policy", "🧭 經營方針"], ["sum", "📊 總覽"]],
+  hotel: [["map", "🏨 館內"], ["revenue", "📈 收益預約"], ["ops", "♨️ 溫泉餐飲員工"], ["growth", "🏯 旅館格"], ["geo", "🗾 選址"], ["policy", "🧭 經營方針"], ["sum", "📊 總覽"]],
+  logistics: [["geo", "🗾 地圖"], ["room", "🏭 調度室"], ["board", "📋 貨單板"], ["fleet", "🚚 車隊"], ["wh", "📦 倉庫"], ["routes", "🗺️ 路線"], ["crew", "👷 排班保險"], ["growth", "🌱 成長"], ["policy", "🧭 經營方針"], ["sum", "📊 總覽"]],
 };
 
 const active = signal<Record<string, string>>({});

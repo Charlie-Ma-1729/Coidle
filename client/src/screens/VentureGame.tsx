@@ -14,6 +14,7 @@ import { Sheet } from "../components/ui";
 import { KeibaGame } from "./deep/keiba/KeibaGame";
 import { CutawayView } from "./cutaway/CutawayView";
 import { CUTAWAYS } from "./cutaway/rooms";
+import { RoomPanel, opsAlerts, policyTabOf } from "./ops/OpsBoard";
 
 type GameProps = { s: PublicMallState; spec: Pick<VentureSpec, "kind" | "icon">; v: GState; vkey: string; onBack: () => void; title: string; children: ComponentChildren };
 
@@ -29,12 +30,12 @@ export const REVAMPED = new Set<string>(["food", "pharma", "tech", "finance", "s
 /** 地圖類事業下面最常用的兩個分頁；其餘收進「帳本」。
     園區類事業不用：場景裡的店面就是按鈕，下面只有帳本和說明 */
 export const DOCK_MAIN: Record<string, string[]> = {
-  logistics: ["board", "fleet"],
-  ads: ["sched", "report"],
-  energy: ["ops", "report"],
-  rail: ["ops", "map"],
-  estate: ["lots", "renew", "map"],
-  hotel: ["revenue", "ops"],
+  logistics: ["board", "fleet", "policy"],
+  ads: ["sched", "report", "policy"],
+  energy: ["ops", "report", "policy"],
+  rail: ["ops", "map", "policy"],
+  estate: ["lots", "renew", "map", "policy"],
+  hotel: ["revenue", "ops", "policy"],
 };
 
 /** 場景裡點得到的東西，下面不再放一次 */
@@ -54,6 +55,8 @@ function SharedGame(props: GameProps) {
   const cutaway = fresh && !!CUTAWAYS[spec.kind];
   const tabs: [string, string][] = fresh && (TENDER_KINDS as string[]).includes(spec.kind) ? [...VENTURE_TABS[spec.kind]!, ["tender", "📑 標案"]] : VENTURE_TABS[spec.kind]!;
   const [pop, setPop] = useState<Pop>(null);
+  const [loc, setLoc] = useState<string | null>(null);
+  const alerts = opsAlerts(vkey, v);
   const [opening, setOpening] = useState(false);
   const issues = fresh ? (v.issues ?? []).map((q) => issueById(spec.kind, q.id)).filter((q) => !!q) : [];
   const { dock, books } = fresh ? dockOf(spec.kind, tabs) : { dock: tabs, books: [] };
@@ -62,6 +65,7 @@ function SharedGame(props: GameProps) {
   const cur = fresh ? scene : vtabOf(vkey, tabs);
   const nameOf = (id: string) => tabs.find((t) => t[0] === id)?.[1] ?? "";
   const open = (id: string) => {
+    setLoc(null);
     if (!fresh) return setVTab(vkey, id);
     if (id === "help") return setPop({ tab: id, name: "❓ 說明", full: true });
     if (id === "books" || books.some((t) => t[0] === id)) {
@@ -123,7 +127,7 @@ function SharedGame(props: GameProps) {
       )}
 
       <div class={`vg-body${cutaway || ["map", "geo"].includes(cur) && spec.kind !== "keiba" ? " vg-scene" : ""}`} key={cur}>
-        {cutaway && <CutawayView s={s} kind={spec.kind} v={v} onOpen={(t, name) => setPop({ tab: t, name })} issues={issues} onIssue={(id) => setPop({ issue: id })} />}
+        {cutaway && <CutawayView s={s} kind={spec.kind} v={v} alerts={alerts} onOpen={(t, name) => (setLoc(null), setPop({ tab: t, name }))} issues={issues} onIssue={(id) => setPop({ issue: id })} />}
         {!cutaway && issues.length > 0 && (
           <div class="vg-issues">
             {issues.map((q) => (
@@ -163,6 +167,7 @@ function SharedGame(props: GameProps) {
               <button key={id} type="button" class={on ? "on" : ""} aria-pressed={on} onClick={() => (on && fresh ? setPop(null) : open(id))}>
                 <span aria-hidden="true">{icon}</span>
                 {name.join(" ")}
+                {alerts.includes(id) ? " ❗" : ""}
               </button>
             );
           })}
@@ -193,9 +198,11 @@ function SharedGame(props: GameProps) {
                     ))}
                   </div>
                 )}
-                <VTabs key={pop.tab} vkey={vkey} tabs={[[pop.tab, pop.name]]} bar={false}>
-                  {props.children}
-                </VTabs>
+                <RoomPanel key={pop.tab} s={s} v={v} vkey={vkey} tab={pop.tab} sel={loc} onSel={setLoc} onGoto={(t, id) => (setLoc(id), setPop({ tab: t, name: nameOf(t), full: true }))}>
+                  <VTabs vkey={vkey} tabs={[[pop.tab, pop.name]]} bar={false}>
+                    {props.children}
+                  </VTabs>
+                </RoomPanel>
               </>
             )}
           </div>

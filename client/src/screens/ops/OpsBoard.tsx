@@ -2,11 +2,10 @@
 // 集團負責人看狀況、定經營方針、派店長、裁決偶爾冒出來的事。
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
-import { createPortal } from "preact/compat";
 import { Application, Graphics, Text } from "pixi.js";
 import {
   AGENCY, AGENCY_BRANDS, AGENCY_LEVEL_NAME, FOCUS, LINK_CAP, MANAGER_BY_ID, OPS_CALENDAR, OPS_EVENT_BY_ID, STYLE, STYLE_AXES, VENTURE_LINKS,
-  agencySignBlocker, agencyTarget, brandById, busyOf, calendarDay, dayOfTick, healthOf, linkCtx, linksFor, managerCands, opsCost, opsLocations, opsMult, optionOf, repName, repOf, vScale,
+  agencySignBlocker, agencyTarget, brandById, busyOf, calendarDay, dayOfTick, healthOf, linkCtx, linksFor, managerCands, opsCost, opsLocations, opsMult, optionOf, repName, repOf, vScale, FOOD, outletsOf, stationById, type GState,
   type AgencyLevel, type AgencyState, type OpsLoc, type OpsVenture, type PublicMallState, type StyleFx,
 } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
@@ -21,8 +20,9 @@ type V = OpsVenture & { last?: { revenue: number; cost: number } };
 const KIND_NAME: Record<string, string> = { talent: "藝人事務所", rail: "私鐵", ads: "廣告媒體", staffing: "人力派遣", tech: "科技", estate: "不動產", logistics: "物流" };
 
 /** 同一種據點歸成一類（外食分店、派駐客戶…） */
-const catOf = (id: string): string => (id.startsWith("ag_") ? "ag" : id.replace(/\d+$/, ""));
+const catOf = (id: string): string => (id.indexOf("_") > 0 ? id.slice(0, id.indexOf("_")) : id.replace(/\d+$/, ""));
 const catName = (l: OpsLoc): string => {
+  if (l.cat) return l.cat;
   const c = catOf(l.id);
   return c === "c" ? "派駐客戶" : c === "class" ? "研修教室" : c === "ag" ? "代理專櫃" : l.name.replace(/ \d+號$/, "");
 };
@@ -30,25 +30,10 @@ interface Item {
   id: string;
   name: string;
   theme: OpsLoc["theme"];
-  icon: string;
   health: number;
   alert: boolean;
   count: number;
 }
-function categories(locs: OpsLoc[], v: V): Item[] {
-  const out: Item[] = [];
-  for (const l of locs) {
-    const id = catOf(l.id);
-    let it = out.find((x) => x.id === id);
-    if (!it) out.push((it = { id, name: catName(l), theme: l.theme, icon: l.icon, health: 0, alert: false, count: 0 }));
-    it.count++;
-    it.health += healthOf(v.ops, l.id);
-    it.alert ||= !!v.ops?.q?.some((c) => c.loc === l.id);
-  }
-  for (const it of out) it.health /= it.count;
-  return out;
-}
-
 /** 全景裡第 i 個建物的左下角（一排 5 個、不滿一排置中） */
 const slot = (i: number, n: number): { x: number; y: number } => {
   const row = Math.floor(i / 5);
@@ -231,6 +216,25 @@ function Cases({ v, vkey, day, locs, only, goto }: { v: V; vkey: string; day: nu
   );
 }
 
+/** 外食分店的站級、開幕天數與關店 */
+function OutletInfo({ v, vkey, loc, day }: { v: V; vkey: string; loc: OpsLoc; day: number }) {
+  const id = loc.id.slice("outlet_".length);
+  const o = outletsOf(v as unknown as GState).find((x) => x.st === id);
+  if (!o) return null;
+  return (
+    <div class="row between small" style={{ flexWrap: "wrap", gap: 8 }}>
+      <span>
+        {STATION_TIER[stationById(o.st)?.tier ?? "m"]}・開幕第 {Math.max(0, day - o.day)} 天{day - o.day < FOOD.rampDays ? "（爬坡中）" : ""}
+      </span>
+      <Btn small kind="ghost" onClick={() => run({ type: "ventureAct", kind: vkey, action: "closeOutlet", args: { station: o.st } }, "已關閉分店")}>
+        關閉（退 30%）
+      </Btn>
+    </div>
+  );
+}
+
+const STATION_TIER: Record<string, string> = { xl: "特大站", l: "大站", m: "中站", s: "小站" };
+
 function BranchPage({ s, v, vkey, loc, index, locs }: { s: PublicMallState; v: V; vkey: string; loc: OpsLoc; index: number; locs: OpsLoc[] }) {
   const kind = vkey.split("#")[0]!;
   const day = dayOfTick(s.tick);
@@ -244,6 +248,7 @@ function BranchPage({ s, v, vkey, loc, index, locs }: { s: PublicMallState; v: V
       <OpsScene key={loc.id} inside={insideOf(v, loc, index)} busy={busyOf(kind, month)} />
       <Card title={`${loc.icon} ${loc.name}`} right={<Chip tone={h >= 75 ? "green" : h >= 50 ? "amber" : "red"}>{h >= 75 ? "運作良好" : h >= 50 ? "有點吃力" : "問題很多"}</Chip>}>
         <div class="stack">
+          {loc.id.startsWith("outlet_") && <OutletInfo v={v} vkey={vkey} loc={loc} day={day} />}
           <div class="small">現場狀態 {Math.round(h)}／100</div>
           <Bar v={h} />
           <div class="small">
@@ -411,132 +416,92 @@ function LinksTab({ s, v, vkey }: { s: PublicMallState; v: V; vkey: string }) {
   );
 }
 
-type Tab = "places" | "style" | "agency" | "links";
+/** 哪一頁（房間）管哪些據點（asset 名；class＝研修教室、c＝派駐客戶） */
+export const ROOM_LOCS: Record<string, Record<string, string[]>> = {
+  food: { plant: ["plant"], brand: ["lab"], shelf: ["shelf"], sales: ["outlet"] },
+  pharma: { store: ["store"], clinic: ["clinic"], depot: ["depot"], rnd: ["lab"] },
+  tech: { fc: ["fc", "buy"], locker: ["locker"], pay: ["hub"], data: ["tower"], agency: ["ag"] },
+  finance: { branch: ["branch"], card: ["center"], broker: ["broker"] },
+  staffing: { class: ["class"], disp: ["c"] },
+  logistics: { fleet: ["trucks"], wh: ["cold"] },
+  ads: { sched: ["screens", "studio"] },
+  energy: { ops: ["site"] },
+  rail: { ops: ["sta", "trains"] },
+  estate: { lots: ["lot"] },
+  hotel: { ops: ["rooms", "onsen"] },
+};
+/** 經營方針放哪一頁：有社長室的放社長室，地圖類事業另有「經營方針」頁 */
+export const policyTabOf = (kind: string): string => (["food", "pharma", "tech", "finance", "staffing"].includes(kind) ? "boss" : "policy");
+/** 全事業的待處理清單放營運室（沒有營運室的放方針頁） */
+const casesTabOf = (kind: string): string => (["food", "tech", "staffing"].includes(kind) ? "ops" : policyTabOf(kind));
+export const tabOfLoc = (kind: string, id: string): string | undefined => Object.entries(ROOM_LOCS[kind] ?? {}).find(([, a]) => a.includes(catOf(id)))?.[0];
 
-export function OpsBoard({ s, v, vkey, title }: { s: PublicMallState; v: V; vkey: string; title: string }) {
+/** 有事情要處理的房間／分頁 */
+export function opsAlerts(vkey: string, v: V): string[] {
   const kind = vkey.split("#")[0]!;
-  const [open, setOpen] = useState<Tab | null>(null);
-  const [cat, setCat] = useState<string | null>(null);
-  const [sel, setSel] = useState<string | null>(null);
-  const locs = opsLocations(kind, v);
-  // 科技事業還沒有據點也要能洽談代理
-  if (!locs.length && kind !== "tech") return null;
+  return [...new Set((v.ops?.q ?? []).map((c) => tabOfLoc(kind, c.loc)).filter((t): t is string => !!t))];
+}
+
+/**
+ * 房間面板：上面是這一類的分店列表，點進去是單一分店（看狀態、派店長、處理事情）。
+ * 社長室放經營方針與連動，營運室放全部待處理。children＝原本那一頁的內容，看單一分店時收起來。
+ */
+export function RoomPanel({ s, v, vkey, tab, sel, onSel, onGoto, children }: { s: PublicMallState; v: V; vkey: string; tab: string; sel: string | null; onSel: (id: string | null) => void; onGoto: (tab: string, loc: string) => void; children: ComponentChildren }) {
+  const kind = vkey.split("#")[0]!;
+  const all = opsLocations(kind, v);
+  const prefixes = ROOM_LOCS[kind]?.[tab] ?? [];
+  const locs = all.filter((l) => prefixes.includes(catOf(l.id)));
+  const index = all.findIndex((l) => l.id === sel);
+  const cur = locs.find((l) => l.id === sel);
   const day = dayOfTick(s.tick);
-  const month = calendarDay(day).m;
   const cases = v.ops?.q ?? [];
-  const cats = categories(locs, v);
-  const index = locs.findIndex((l) => l.id === sel);
-  const cur = locs[index];
-  const curCat = cats.find((c) => c.id === cat);
-  const goto = (id: string): void => {
-    setCat(catOf(id));
-    setSel(id);
-  };
-  const openCat = (id: string): void => {
-    setCat(id);
-    const inCat = locs.filter((l) => catOf(l.id) === id);
-    setSel(inCat.length === 1 ? inCat[0]!.id : null);
-  };
-  const tabs: [Tab, string][] = [["places", "🏪 據點"], ["style", "🧭 經營方針"], ...(kind === "tech" ? ([["agency", "🌐 品牌代理"]] as [Tab, string][]) : []), ["links", "🔗 連動・行事曆"]];
-  const fab = (top: number, label: string, tab: Tab) => (
-    <button
-      type="button"
-      class="btn primary"
-      onClick={() => {
-        setOpen(tab);
-        setCat(null);
-        setSel(null);
-      }}
-      style={{ position: "fixed", right: 10, top, zIndex: 80, boxShadow: "0 3px 10px #0008" }}
-    >
-      {label}
-    </button>
-  );
-  // 掛到 body：事業畫面有 transform 的容器會把 fixed 定位關住
-  return createPortal(
-    <>
-      {fab(72, `📋 營運看板${cases.length ? `（待處理 ${cases.length}）` : ""}`, "places")}
-      {kind === "tech" && fab(118, "🌐 品牌代理", "agency")}
-      {open && (
-        <div role="dialog" aria-label={`${title}營運看板`} style={{ position: "fixed", inset: 0, zIndex: 90, background: "var(--bg, #141a2e)", overflow: "auto", padding: 10 }}>
-          <div style={{ maxWidth: 860, margin: "0 auto" }} class="stack">
-            <div class="row between">
-              <b>📋 {title}・營運看板</b>
-              <Btn onClick={() => setOpen(null)}>關閉</Btn>
-            </div>
-            <div class="row wrap" role="tablist">
-              {tabs.map(([id, label]) => (
-                <Btn key={id} kind={open === id ? "primary" : "ghost"} onClick={() => setOpen(id)}>
-                  {label}
-                </Btn>
-              ))}
-            </div>
-            {open === "places" && (
-              <>
-                {cat && (
-                  <div class="row wrap small" style={{ alignItems: "center" }}>
-                    <Btn small kind="ghost" onClick={() => (setCat(null), setSel(null))}>
-                      ← 全部
-                    </Btn>
-                    {cur && (curCat?.count ?? 0) > 1 && (
-                      <Btn small kind="ghost" onClick={() => setSel(null)}>
-                        ← {curCat?.name}列表
-                      </Btn>
-                    )}
-                  </div>
-                )}
-                {!cat && (
-                  <>
-                    <OpsScene key="town" items={cats} busy={busyOf(kind, month)} onPick={openCat} />
-                    <div class="row wrap">
-                      {cats.map((c) => (
-                        <Btn key={c.id} kind="ghost" onClick={() => openCat(c.id)}>
-                          {c.icon} {c.name} ×{c.count}
-                          {c.alert ? " ❗" : ""}
-                        </Btn>
-                      ))}
-                    </div>
-                    <Cases v={v} vkey={vkey} day={day} locs={locs} goto={goto} />
-                  </>
-                )}
-                {cat && !cur && (
-                  <div class="stack">
-                    <b>
-                      {curCat?.icon} {curCat?.name}列表
-                    </b>
-                    {locs
-                      .filter((l) => catOf(l.id) === cat)
-                      .map((l) => {
-                        const h = healthOf(v.ops, l.id);
-                        const m = v.ops?.mgr?.[l.id];
-                        const n = cases.filter((c) => c.loc === l.id).length;
-                        return (
-                          <button key={l.id} type="button" class="card" onClick={() => setSel(l.id)} style={{ textAlign: "left", cursor: "pointer", color: "inherit" }}>
-                            <div class="row between">
-                              <b>
-                                {l.icon} {l.name}
-                              </b>
-                              {n ? <Chip tone="amber">待處理 {n}</Chip> : <Chip tone="dim">正常</Chip>}
-                            </div>
-                            <div class="small dim">
-                              狀態 {Math.round(h)}・{m ? `店長 ${m.name}（${MANAGER_BY_ID[m.type]?.name}）` : "未指派店長"}・{FOCUS.find((o) => o.id === (v.ops?.focus?.[l.id] ?? "std"))?.name}
-                            </div>
-                            <Bar v={h} />
-                          </button>
-                        );
-                      })}
-                  </div>
-                )}
-                {cur && <BranchPage s={s} v={v} vkey={vkey} loc={cur} index={index} locs={locs} />}
-              </>
-            )}
-            {open === "style" && <StyleTab s={s} v={v} vkey={vkey} />}
-            {open === "agency" && <AgencyTab s={s} v={v} vkey={vkey} />}
-            {open === "links" && <LinksTab s={s} v={v} vkey={vkey} />}
-          </div>
+  if (cur)
+    return (
+      <div class="stack">
+        <div class="row">
+          <Btn small kind="ghost" onClick={() => onSel(null)}>
+            ← 返回列表
+          </Btn>
         </div>
+        <BranchPage s={s} v={v} vkey={vkey} loc={cur} index={index} locs={all} />
+      </div>
+    );
+  return (
+    <div class="stack">
+      {!!locs.length && (
+        <Card title={`${locs[0]!.icon} ${catName(locs[0]!)}列表`} right={<Chip tone="dim">{locs.length}</Chip>}>
+          <div class="stack" style={{ gap: 8 }}>
+            {locs.map((l) => {
+              const h = healthOf(v.ops, l.id);
+              const m = v.ops?.mgr?.[l.id];
+              const n = cases.filter((c) => c.loc === l.id).length;
+              return (
+                <button key={l.id} type="button" class="card" onClick={() => onSel(l.id)} style={{ textAlign: "left", cursor: "pointer", color: "inherit" }}>
+                  <div class="row between">
+                    <b>
+                      {l.icon} {l.name}
+                    </b>
+                    {n ? <Chip tone="amber">待處理 {n}</Chip> : <Chip tone="dim">管理 ›</Chip>}
+                  </div>
+                  <div class="small dim">
+                    狀態 {Math.round(h)}・{m ? `店長 ${m.name}（${MANAGER_BY_ID[m.type]?.name}）` : "未指派店長"}・{FOCUS.find((o) => o.id === (v.ops?.focus?.[l.id] ?? "std"))?.name}
+                  </div>
+                  <Bar v={h} />
+                </button>
+              );
+            })}
+          </div>
+        </Card>
       )}
-    </>,
-    document.body,
+      {tab === casesTabOf(kind) && !!all.length && <Cases v={v} vkey={vkey} day={day} locs={all} goto={(id) => onGoto(tabOfLoc(kind, id) ?? tab, id)} />}
+      {tab === "agency" && <AgencyTab s={s} v={v} vkey={vkey} />}
+      {tab === policyTabOf(kind) && (
+        <>
+          <StyleTab s={s} v={v} vkey={vkey} />
+          <LinksTab s={s} v={v} vkey={vkey} />
+        </>
+      )}
+      {children}
+    </div>
   );
 }

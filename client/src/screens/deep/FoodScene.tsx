@@ -222,21 +222,8 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
       </Card>
       </VTab>
       <VTab id="sales">
-      <Card title="🍜 外食分店" right={<Chip tone="dim">{`${outlets.length}／${FOOD.outletCap}（每站最多 1 間）`}</Chip>}>
+      <Card title="➕ 開新分店" right={<Chip tone="dim">{`${outlets.length}／${FOOD.outletCap}（每站最多 1 間）`}</Chip>}>
         <div class="stack">
-          {outlets.map((o) => {
-            const st = stationById(o.st);
-            return (
-              <div key={o.st} class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                <span class="small">
-                  <b>{st?.name ?? o.st}</b>　{TIER_NAME[st?.tier ?? "m"]}　開幕第 {Math.max(0, today - o.day)} 天{today - o.day < FOOD.rampDays ? "（爬坡中）" : ""}
-                </span>
-                <Btn small kind="ghost" onClick={() => act("closeOutlet", { station: o.st }, "已關閉分店")}>
-                  關閉（退 30%）
-                </Btn>
-              </div>
-            );
-          })}
           {outlets.length < FOOD.outletCap && brands.length > 0 ? (
             <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
               <select value={pick} onChange={(e) => setPick((e.currentTarget as HTMLSelectElement).value)}>

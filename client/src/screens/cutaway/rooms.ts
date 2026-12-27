@@ -39,6 +39,7 @@ export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
       { theme: "insurance", name: "保險公司", tab: "ins" },
       { theme: "loan", name: "放款部", tab: "lend" },
       { theme: "broker", name: "證券營業所", tab: "broker", count: (v) => assetOf(v, "broker") },
+      { theme: "boss", name: "社長室", tab: "boss" },
     ],
   },
   staffing: {
@@ -79,6 +80,7 @@ export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
       { theme: "locker", name: "取貨櫃", tab: "locker", count: lockersOf },
       { theme: "pay", name: "支付據點", tab: "pay", count: hubsOf },
       { theme: "server", name: "基地台機房", tab: "data", count: towersOf },
+      { theme: "shelf", name: "品牌代理", tab: "agency" },
       { theme: "office", name: "營運室", tab: "ops" },
       { theme: "boss", name: "社長室", tab: "boss" },
     ],

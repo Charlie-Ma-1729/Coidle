@@ -1,5 +1,4 @@
 import { StaffClients } from "./StaffClients";
-import { OpsBoard } from "./ops/OpsBoard";
 import { useState } from "preact/hooks";
 import {
   orderedOf,
@@ -234,7 +233,6 @@ export function Staffing({ s, v, game }: { s: PublicMallState; v: StaffingState;
   );
   return (
     <>
-      {!game && <OpsBoard s={s} v={v} vkey="staffing" title="人力派遣・教育" />}
       <VTab id="sum">
       {ev && (
         <Card title={`${ev.icon} ${ev.title}`} right={<Chip tone="amber">要處理</Chip>}>

@@ -1,6 +1,10 @@
 // 事業的營運層（docs/reality-overhaul-plan.md §12、§13）：據點狀態、年度忙閒、偶爾要裁決的事件。
 // 玩家是集團負責人：只看狀況、遇事裁決，不做逐店調價。純函式、決定性。
 
+import { SITE_BY_ID } from "./deep/energyPool";
+import { RAIL_NODE_BY_ID, railNetOf } from "./railLines";
+import { stationById } from "./site/stations";
+import type { GState } from "./ventureKit";
 import { locFx, policyFx, repOf, styleFx, styleRevenue, type StyleState } from "./ventureStyle";
 
 export type OpsTheme = "classroom" | "office" | "restaurant" | "factory" | "shelf" | "shop" | "clinic" | "warehouse" | "truck" | "lab" | "bank" | "street" | "station" | "depot" | "apartment" | "tower" | "hotel" | "bath" | "field" | "server" | "locker";
@@ -10,6 +14,9 @@ export interface OpsLoc {
   name: string;
   theme: OpsTheme;
   icon: string;
+  /** 這一類的名字、這一間的補充說明（站級、開幕日…） */
+  cat?: string;
+  sub?: string;
 }
 export interface OpsCase {
   id: number;
@@ -129,6 +136,8 @@ export interface OpsVenture {
   assets?: Record<string, number>;
   ops?: OpsState;
   agency?: import("./agency").AgencyState;
+  /** 事業的深度資料（逐間分店、地塊、場址…） */
+  deep?: Record<string, unknown>;
   classes?: number;
   contracts?: { id: number; client: string }[];
 }
@@ -143,13 +152,37 @@ export function opsLocations(kind: string, v: OpsVenture): OpsLoc[] {
   }
   if (kind === "talent" || kind === "keiba") return out;
   if (kind === "tech") for (const d of v.agency?.deals ?? []) out.push({ id: `ag_${d.brand}`, name: `代理專櫃：${d.brand}`, theme: "shop", icon: "🌐" });
+  // 有逐間資料的事業直接用實際的分店、地塊、場址、車站
+  const deep = v.deep;
+  const real = new Set<string>();
+  if (kind === "food") {
+    real.add("outlet");
+    for (const o of (deep?.food as { outlets?: { st: string }[] } | undefined)?.outlets ?? []) {
+      const st = stationById(o.st);
+      out.push({ id: `outlet_${o.st}`, name: `${st?.name ?? o.st}店`, theme: "restaurant", icon: "🍜", cat: "外食分店" });
+    }
+  }
+  if (kind === "estate") {
+    real.add("housing").add("offices").add("lots");
+    for (const l of (deep?.estate as { lots?: { id: string; pref?: string; building?: string }[] } | undefined)?.lots ?? [])
+      if (l.building) out.push({ id: `lot_${l.id}`, name: `${l.id}・${l.building === "housing" ? "住宅大樓" : "商辦大樓"}`, theme: l.building === "housing" ? "apartment" : "tower", icon: "🏢", cat: "大樓" });
+  }
+  if (kind === "energy") {
+    real.add("solar").add("battery");
+    for (const x of (deep?.energy as { sites?: { id: string; pool: string }[] } | undefined)?.sites ?? []) out.push({ id: `site_${x.id}`, name: SITE_BY_ID[x.pool]?.name ?? x.id, theme: "field", icon: "⚡", cat: "場址" });
+  }
+  if (kind === "rail") {
+    real.add("stations");
+    for (const id of railNetOf(v as unknown as GState).stations) out.push({ id: `sta_${id}`, name: `${RAIL_NODE_BY_ID[id]?.name ?? id}站`, theme: "station", icon: "🚉", cat: "車站" });
+  }
   for (const [asset, n] of Object.entries(v.assets ?? {})) {
+    if (real.has(asset)) continue;
     const d = ASSET_LOC[asset];
     if (!d || n <= 0) continue;
     const count = Math.min(d.max, Math.ceil(n / (d.per ?? 1)));
     for (let i = 0; i < count; i++) out.push({ id: `${asset}${i}`, name: d.max > 1 ? `${d.name} ${i + 1}號` : d.name, theme: d.theme, icon: d.icon });
   }
-  return out.slice(0, 10);
+  return out.slice(0, 40);
 }
 
 /** 各事業的忙閒：12 個月（1.0＝平常）與說明 */
