@@ -85,7 +85,7 @@ export const TECH = {
   fiscalBoost: 0.25,
   /** 館內網路：每個節點涵蓋的店數、每間被涵蓋的店每日付的網路服務費、每個節點每日固定費、站前客流（每個節點；上限）*/
   wifiCover: 8,
-  wifiFee: 2_500,
+  wifiFee: 6_500,
   wifiDay: vScale(2_500),
   wifiTraffic: 0.003,
   wifiTrafficCap: 0.009,
@@ -99,7 +99,7 @@ export const TECH = {
   buyVarShare: 0.35,
   /** 元件貿易隨半導體景氣上下（±30%，景氣好賺多、不好賺少；和東海セミコン／黒潮ロボティクス股價的訊號同一條） */
   chipSwing: 0.3,
-  buyDay: vScale(20_000),
+  buyDay: vScale(5_000),
   /** 採購中心累計折扣（索引＝座數；每座遞減）與總上限（和物流採購折扣共用） */
   buyCum: [0, 0.05, 0.1, 0.15, 0.175, 0.19, 0.2] as number[],
   buyCap: 0.2,
