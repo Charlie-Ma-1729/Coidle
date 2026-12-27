@@ -230,3 +230,15 @@
 | 私鐵 | 購車（訂造／中古／更新）、直通、誤點、大修 | 新車研發、時刻表、停站排法 |
 | 不動產 | 空房與續約狀況、修繕、都更、預售、租金方針 | 逐戶選房客定價 |
 | 飯店 | 整理成待辦 | 不加新玩法 |
+
+## 14. 實作紀錄（經營層，2026-12-27）
+| 項目 | 檔案 |
+|---|---|
+| 營運看板：據點、待裁決事件、年度忙閒；狀態影響營收 | `shared/src/game/ops.ts`、`server/src/sim/ops.ts`、`client/src/screens/ops/` |
+| 鏡位＝據點內部（取代放大鏡頭） | `client/src/ui/camera.tsx`（`PlacesContext`） |
+| 藝人最多三專長（天生或進修 90 天）、專攻部門不限兩個、社長室精簡 | `deep/talentRules.ts`、`TalentPanel.tsx` |
+| 科技：虛構海外品牌代理 | `shared/src/game/agency.ts` |
+| 私鐵：中古車與整修 | `deep/rail.ts`、`RailScene.tsx` |
+| 事業連動（含藥妝點數併入集團共用會員的加成） | `shared/src/game/ventureLinks.ts` |
+
+未做／待定：藥妝點數只做營收加成，沒有真的合併會員名冊；直通運轉只是看板事件；不動產預售與都更未做；平衡數字（事件花費、代理營收、連動比例）尚未調。
