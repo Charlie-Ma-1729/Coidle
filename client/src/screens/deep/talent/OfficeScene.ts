@@ -29,7 +29,6 @@ export interface View {
 const WALL: Record<RoomId, number> = { stage: 0x2c2352, studio: 0x223a55, practice: 0x35405f, lounge: 0x4a3550, desk: 0x54402f, office: 0x3d3a46 };
 const FLOOR: Record<RoomId, number> = { stage: 0x6b3f34, studio: 0x2a2f3c, practice: 0xb98a55, lounge: 0x6d4a63, desk: 0x8a6a48, office: 0x5b4636 };
 const MARK_ICON: Record<NonNullable<Actor["mark"]>, { icon: IconKey; tone: "urgent" | "decision" | "opportunity" }> = {
-  poach: { icon: "exclaim", tone: "urgent" },
   contract: { icon: "lease", tone: "decision" },
   tired: { icon: "face", tone: "decision" },
   hurt: { icon: "exclaim", tone: "urgent" },

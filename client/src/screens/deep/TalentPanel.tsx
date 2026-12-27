@@ -1,5 +1,5 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, SPLIT_RULE, WALKIN, wantSplit, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { MediaCard } from "../../components/MediaCard";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
@@ -118,15 +118,6 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
           </div>
         </details>
       )}
-      {a.poach && (
-        <div class="tg-cand">
-          <Chip tone="red">{`📨 ${NPC_AGENCIES[a.poach.by]} 挖角，剩 ${Math.max(0, a.poach.until - day)} 天`}</Chip>
-          <small class="dim">{a.loyalty >= TALENT.poachStay ? "忠誠夠高，不處理也會婉拒。" : "不處理就會跳槽。"}</small>
-          <Btn small kind="primary" onClick={() => act("counter", { id: a.id }, "已慰留")}>
-            慰留 {money(Math.round(askOf(a.pop, a.pot) * TALENT.counterFee * a.poach.raise))}
-          </Btn>
-        </div>
-      )}
       {left <= 60 && (
         <div class="tg-cand">
           <b>續約</b>
@@ -137,7 +128,12 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
               </Btn>
             ))}
           </div>
-          <small class="dim">忠誠和士氣越高越容易談成；失敗忠誠 −6。</small>
+          <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            <Btn small kind="ghost" disabled={(a.renewLock ?? 0) > day} onClick={() => act("renew", { id: a.id, offer: 1, long: true }, "已提出三年長約（結果看日誌）")}>
+              三年長約 {money(Math.round(askOf(a.pop, a.pot) * TALENT.renewMult * SPLIT_RULE.longFee))}
+            </Btn>
+          </div>
+          <small class="dim">忠誠和士氣越高越容易談成；失敗忠誠 −6。長約要分成 {SPLIT_RULE.longSplit * 100}% 以上、忠誠 {SPLIT_RULE.longLoyalty} 以上，簽了之後別家很難挖。</small>
         </div>
       )}
 
@@ -239,13 +235,13 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
       )}
       <b>分成（給藝人 {Math.round(split * 100)}%・事務所 {Math.round((1 - split) * 100)}%）</b>
       <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-        {[0.5, 0.6, 0.7].map((x) => (
+        {[0.4, 0.5, 0.6, 0.7, 0.8].map((x) => (
           <Btn key={x} small kind={Math.abs(split - x) < 0.01 ? "primary" : "ghost"} onClick={() => act("setSplit", { id: a.id, split: x }, `分成改為藝人 ${x * 100}%`)}>
             藝人 {x * 100}%
           </Btn>
         ))}
       </div>
-      <small class="dim">給得多忠誠慢慢升、不容易被挖走；調低會讓忠誠大掉。</small>
+      <small class="dim">他期望的分成約 {Math.round(wantSplit(a) * 100)}%（越紅要得越多）。給太少、忠誠低、士氣差，不滿會在心裡慢慢累積（看不到）；累積太多他會自己找下家，找到才宣布，不會先問你。顧好了氣會慢慢消。</small>
       <b>平常怎麼排</b>
       <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
         {(["rest", "normal", "push"] as TalentPlan[]).map((x) => (
@@ -574,6 +570,24 @@ function Recruit(p: Ctx) {
             </div>
             {alumniOf(t) > 0 && <p class="small dim">畢業生 {alumniOf(t)} 位：徵選費 −{Math.round(auditionDiscount(t) * 100)}%、候選人人氣 +{Math.min(10, alumniOf(t) * 2)}。</p>}
             <p class="small dim">每次抽 {TALENT.candCount} 位候選（取代上一批）。公開徵選是素人，從研修生養成（約一年出道）；星探推薦上過養成所，從預かり開始；挖角是現役，馬上能接案但要付移籍金。素質好壞不保證紅不紅。</p>
+            {(t.walkins ?? []).map((w) => {
+              const want = wantSplit(w.a);
+              return (
+                <div key={w.a.id} class="tg-cand">
+                  <b>
+                    {talentById(w.a.id)?.name ?? w.a.id}　<Chip tone="amber">上門自薦</Chip>
+                  </b>
+                  <small class="dim">
+                    原屬{w.from}・{SPECIALTY_NAME[w.a.area]}・人氣 {Math.round(w.a.pop)}・實力 {Math.round(w.a.skill)}・剩 {Math.max(0, w.until - day)} 天
+                  </small>
+                  <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                    <Btn small kind="primary" disabled={artists.length >= max} onClick={() => act("signWalkin", { id: w.a.id, split: want }, "已收下")}>
+                      分成 {Math.round(want * 100)}% 收下 {money(Math.round(askOf(w.a.pop, w.a.pot) * WALKIN.fee))}
+                    </Btn>
+                  </div>
+                </div>
+              );
+            })}
             {(t.cands ?? []).map((c) => {
               const tl = talentById(c.id);
               const locked = (t.locks?.[c.id] ?? 0) > day;
@@ -708,7 +722,7 @@ function BossDesk(p: Ctx) {
   const { day, t, artists } = useTalent(p);
   const month = v.hist.slice(-30).reduce((n, r) => n + r.revenue - r.cost, 0);
   const todo = [
-    ...artists.filter((a) => a.poach).map((a) => `📨 ${talentById(a.id)?.name} 被挖角`),
+    ...(t.walkins ?? []).map((w) => `🚪 ${talentById(w.a.id)?.name} 上門自薦（到櫃台回覆）`),
     ...artists.filter((a) => a.end - day <= 30).map((a) => `📝 ${talentById(a.id)?.name} 合約剩 ${Math.max(0, a.end - day)} 天`),
     ...artists.filter((a) => (a.hurt ?? 0) > day).map((a) => `🤕 ${talentById(a.id)?.name} 休養中`),
     ...((t.offers ?? []).length ? [`📨 外部邀約 ${(t.offers ?? []).length} 件（到櫃台回覆）`] : []),

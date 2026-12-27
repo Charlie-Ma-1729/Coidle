@@ -38,6 +38,11 @@ import {
   artistsOf,
   canLesson,
   applyRole,
+  SPLIT_RULE,
+  WALKIN,
+  wantSplit,
+  splitOf,
+  leaveRoster,
   runsOf,
   usedSlots,
   loadOf,
@@ -117,6 +122,43 @@ export function audition(s: MallState, v: GState, tier: unknown, day: number, ar
 
 const offerOf = (x: unknown): number => Math.min(TALENT.offerMax, Math.max(TALENT.offerMin, Number.isFinite(Number(x)) && Number(x) > 0 ? Number(x) : 1));
 
+/** 從別家轉籍過來（上門自薦）：保留人氣實力與經歷，重新起約 */
+export function joinArtist(s: MallState, v: GState, from: TalentArtist, splitRaw: number, fee: number, day: number): Err {
+  const t = deepOf(v);
+  if (!areasOf(t).includes(from.area)) return `你的事務所沒有${SPECIALTY_NAME[from.area]}這個專攻`;
+  if (artistsOf(v).length >= rosterMax(v)) return `事務所最多 ${rosterMax(v)} 位藝人（增設練習室可以多收）`;
+  if (artistsOf(v).some((a) => a.id === from.id)) return "這位已經在你旗下";
+  if (walletOf(s, v) < fee) return `資金不足（簽約金 ${money(fee)}）`;
+  spendOut(s, v, fee);
+  const split = Math.min(CAREER.maxSplit, Math.max(CAREER.minSplit, splitRaw || CAREER.defaultSplit));
+  (t.artists ??= []).push({
+    ...structuredClone(from),
+    stamina: 85,
+    morale: 70,
+    loyalty: Math.round(Math.min(90, Math.max(30, 55 + (split - CAREER.defaultSplit) * 100))),
+    since: day,
+    end: day + TALENT.contractDays,
+    stageSince: day,
+    split,
+    ...(from.debut === undefined ? {} : { debut: Math.min(from.debut, day) }),
+    ...(from.lastWork === undefined ? {} : { lastWork: Math.min(from.lastWork, day) }),
+  });
+  addLog(s, "info", `🎤 ${nameOf(from.id)} 轉籍加入事務所（簽約金 ${money(fee)}，分成 ${Math.round(split * 100)}%）。`);
+  return null;
+}
+
+/** 收下上門自薦的藝人：分成要開到他期望的數字 */
+export function signWalkin(s: MallState, v: GState, id: unknown, splitRaw: unknown, day: number): Err {
+  const t = deepOf(v);
+  const w = t.walkins?.find((x) => x.a.id === String(id) && x.until > day);
+  if (!w) return "這位已經去別家了";
+  const split = Number(splitRaw);
+  if (!(split >= wantSplit(w.a))) return `對方要分成 ${Math.round(wantSplit(w.a) * 100)}% 以上`;
+  const err = joinArtist(s, v, w.a, split, Math.round(askOf(w.a.pop, w.a.pot) * WALKIN.fee), day);
+  if (!err) t.walkins = t.walkins!.filter((x) => x !== w);
+  return err;
+}
+
 /** 簽約洽談：出價倍率（0.8–1.4）要達到對方的門檻；被拒不扣錢、3 天內不再談（結果寫進日誌）。出價高的藝人起始忠誠也高 */
 export function sign(s: MallState, v: GState, id: unknown, day: number, offerRaw?: unknown, splitRaw?: unknown): Err {
   const t = deepOf(v);
@@ -153,42 +195,41 @@ export function release(s: MallState, v: GState, id: unknown): Err {
   if (walletOf(s, v) < fee) return `資金不足（違約金 ${money(fee)}）`;
   spendOut(s, v, fee);
   deepOf(v).artists = artistsOf(v).filter((x) => x !== a);
+  leaveRoster(deepOf(v), a, "release");
   addLog(s, "info", `${nameOf(a.id)} 解約離開事務所（違約金 ${money(fee)}）。`);
   return null;
 }
 
 /** 續約談判：剩 60 天內；出價倍率對上門檻（忠誠、士氣高好談）才成；失敗忠誠 −6、2 天內不能再談 */
-export function renew(s: MallState, v: GState, id: unknown, day: number, offerRaw?: unknown): Err {
+export function renew(s: MallState, v: GState, id: unknown, day: number, offerRaw?: unknown, long?: unknown): Err {
   const a = find(v, id);
   if (!a) return "沒有這位藝人";
   if (a.end - day > 60) return "合約剩 60 天內才能續約";
   if ((a.renewLock ?? 0) > day) return "剛談崩，過兩天再談";
   const offer = offerOf(offerRaw);
-  const fee = Math.round(askOf(a.pop, a.pot) * TALENT.renewMult * offer);
+  const wantLong = long === true || long === 1;
+  const fee = Math.round(askOf(a.pop, a.pot) * TALENT.renewMult * offer * (wantLong ? SPLIT_RULE.longFee : 1));
   if (walletOf(s, v) < fee) return `資金不足（續約金 ${money(fee)}）`;
-  if (offer < renewThreshold(a, day, s.seed)) {
+  const split = splitOf(a);
+  if (wantLong && (split < SPLIT_RULE.longSplit || a.loyalty < SPLIT_RULE.longLoyalty)) {
+    a.renewLock = day + 2;
+    addLog(s, "info", `🤝 ${nameOf(a.id)} 不願意簽三年長約（要分成 ${SPLIT_RULE.longSplit * 100}% 以上、忠誠 ${SPLIT_RULE.longLoyalty} 以上）。`);
+    return null;
+  }
+  const fedUp = split < SPLIT_RULE.refuseSplit && a.loyalty < SPLIT_RULE.refuseLoyalty;
+  if (fedUp || offer < renewThreshold(a, day, s.seed) - (split - CAREER.defaultSplit) * 0.8) {
     a.renewLock = day + 2;
     a.loyalty = Math.max(0, a.loyalty - 6);
     addLog(s, "info", `🤝 ${nameOf(a.id)} 對續約條件（×${offer.toFixed(2)}）不滿意，談判破局。`);
     return null;
   }
   spendOut(s, v, fee);
-  a.end += TALENT.contractDays;
+  a.end += wantLong ? SPLIT_RULE.longDays : TALENT.contractDays;
+  a.grudge = (a.grudge ?? 0) / 2;
+  delete a.seeking;
+  if (wantLong) a.long = true;
+  else delete a.long;
   a.loyalty = Math.min(100, a.loyalty + 5);
-  return null;
-}
-
-/** 慰留：回應他社的挖角邀約，付慰留金（簽約金 × 35% × 對方開價倍率），忠誠 +15 */
-export function counter(s: MallState, v: GState, id: unknown): Err {
-  const a = find(v, id);
-  if (!a?.poach) return "這位藝人沒有收到挖角邀約";
-  const fee = Math.round(askOf(a.pop, a.pot) * TALENT.counterFee * a.poach.raise);
-  if (walletOf(s, v) < fee) return `資金不足（慰留金 ${money(fee)}）`;
-  spendOut(s, v, fee);
-  a.loyalty = Math.min(100, a.loyalty + 15);
-  a.morale = Math.min(100, a.morale + 5);
-  delete a.poach;
-  addLog(s, "info", `🤝 ${nameOf(a.id)} 接受慰留，留在事務所（慰留金 ${money(fee)}）。`);
   return null;
 }
 
@@ -532,9 +573,9 @@ export const talentSim: DeepSim = {
       case "release":
         return release(s, v, args.id);
       case "renew":
-        return renew(s, v, args.id, day, args.offer);
-      case "counter":
-        return counter(s, v, args.id);
+        return renew(s, v, args.id, day, args.offer, args.long);
+      case "signWalkin":
+        return signWalkin(s, v, args.id, args.split, day);
       case "graduate":
         return graduate(s, v, args.id);
       case "study":

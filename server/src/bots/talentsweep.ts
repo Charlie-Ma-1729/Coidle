@@ -64,7 +64,6 @@ function run(area: Specialty, p: Plan): { upfront: number; y1: number; y2: numbe
     spend += hire(day);
     spend += regroup(day);
     for (const g of troupesOf(v)) if (g.chem >= 25 && (!g.merch || g.merch.until <= day)) { g.merch = { until: day + TALENT.merchDays }; spend += TALENT.merchFee; }
-    for (const a of artistsOf(v)) if (a.poach) { spend += askOf(a.pop, a.pot) * TALENT.counterFee * a.poach.raise; delete a.poach; a.loyalty = Math.min(100, a.loyalty + 15); }
     if (p.diligent) {
       for (const a of artistsOf(v)) {
         if (canLesson(v, a, day) === null && a.skill < a.pot - 6 && a.stamina > 55) {

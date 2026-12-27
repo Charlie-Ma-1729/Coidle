@@ -7,7 +7,7 @@ export const TALENT_DEEP: DeepModule = {
     setSpecialty: { label: "選定專攻領域", scope: "authority" },
     audition: { label: "舉辦徵選", scope: "fin" },
     sign: { label: "簽約洽談", scope: "fin" },
-    counter: { label: "慰留（回應挖角）", scope: "fin" },
+    signWalkin: { label: "收下自薦的藝人", scope: "fin" },
     graduate: { label: "畢業（風光送別）" },
     study: { label: "進修副專長", scope: "fin" },
     openSecond: { label: "開新的專攻部門", scope: "authority" },

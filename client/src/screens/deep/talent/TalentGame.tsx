@@ -95,7 +95,7 @@ export function TalentGame(props: { s: PublicMallState; v: GState; vkey: string;
   const open = (o: { room: RoomId } | { artist: string }) => setSel("room" in o ? { kind: "room", room: o.room } : { kind: "artist", id: o.artist });
   const box = (x: number, y: number, w: number, h: number) => `left:${view.x + x * view.scale}px;top:${view.y + y * view.scale}px;width:${w * view.scale}px;height:${h * view.scale}px`;
   const title = !sel ? "" : sel.kind === "room" ? ROOM_NAME[sel.room] : sel.kind === "artist" ? (talentById(sel.id)?.name ?? "藝人") : DOCK.find((d) => d.tab === sel.tab)!.label;
-  const badge = (tab: Tab) => (tab === "jobs" ? (t.offers ?? []).length : tab === "people" ? actors.filter((a) => a.mark === "poach" || a.mark === "contract").length : tab === "books" && v.event ? 1 : 0);
+  const badge = (tab: Tab) => (tab === "jobs" ? (t.offers ?? []).length : tab === "people" ? actors.filter((a) => a.mark === "contract").length : tab === "books" && v.event ? 1 : 0);
 
   return (
     <div class={`tg${props.onBack ? " tg-full" : ""}`} style={below ? `bottom:${below}px` : undefined}>

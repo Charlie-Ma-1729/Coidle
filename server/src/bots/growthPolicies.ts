@@ -298,7 +298,6 @@ const talent: Policy = {
       if (tier) act(c, "audition", { tier, area });
     }
     for (const a of artists()) {
-      if (a.poach && spare() > askOf(a.pop, a.pot) * TALENT.counterFee * a.poach.raise) act(c, "counter", { id: a.id });
       if (a.end - c.day <= 60 && spare() > askOf(a.pop, a.pot) * TALENT.renewMult * 1.1) act(c, "renew", { id: a.id, offer: 1.1 });
       // 空檔且實力離素質還有距離：上自己領域效果最好的課
       if (!a.job && !a.lesson && a.pot - a.skill > 8 && a.stamina > 60 && spare() > TALENT.lessonFee.vocal * 3) act(c, "lesson", { id: a.id, kind: LESSON_FIT[a.area].vocal >= LESSON_FIT[a.area].acting ? "vocal" : "acting" });

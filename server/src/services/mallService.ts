@@ -241,6 +241,7 @@ import { NAME_SCORE_VERSION, ruleNameScore } from "@coidle/shared";
 import { GROUP_CARD, MEMBER_RATES, newMemberState, poolNow, poolOf, splitClearing, techFx, type GroupCardRow } from "@coidle/shared";
 import { BrandEntryService, type BrandEntryHost } from "../world/brandEntry";
 import { MediaService } from "../world/media";
+import { TalentMarketService } from "../world/talentMarket";
 import { hash32 } from "../sim/rng";
 import { IpoService } from "../world/ipo";
 import { HoldingService } from "../world/holding";
@@ -588,6 +589,7 @@ export class MallService {
   readonly deals: GroupDealService;
   readonly brandEntries: BrandEntryService;
   readonly media: MediaService;
+  readonly talentMarket: TalentMarketService;
   readonly ipo: IpoService;
   readonly holding: HoldingService;
   readonly reit: ReitService;
@@ -830,6 +832,7 @@ export class MallService {
           return e.level >= 6 && hash32(dealId, [...e.key].reduce((a, c) => hash32(a, c.charCodeAt(0)), 0)) % 4 === 0 ? [1] : [];
         }),
     });
+    this.talentMarket = new TalentMarketService(repo, now, entryHost, { read: (id) => this.peek(id) });
     this.deals = new GroupDealService(
       repo,
       now,
@@ -3451,6 +3454,7 @@ export class MallService {
       if (!this.repo.isSandbox(mallId) || this.repo.groupOfHq(mallId) !== null) this.repo.addGovTax(mallId, govQuarterOf(dayOfTick(s.tick)), s.govTax);
       delete s.govTax;
     }
+    this.talentMarket?.collect(mallId, s);
     this.repo.saveState(mallId, s.tick, JSON.stringify(s), this.now());
     this.recordBalance(mallId, s);
     this.onPersist?.(mallId, s);
@@ -4240,6 +4244,7 @@ export class MallService {
       this.deals.tick();
       this.brandEntries.tick();
       this.media.tick();
+      this.talentMarket.tick();
       this.ipo.tick();
       this.holding.tick();
       this.settleGroupCards();

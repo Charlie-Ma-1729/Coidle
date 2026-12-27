@@ -51,13 +51,12 @@ export interface Actor {
   x: number;
   y: number;
   stamina: number;
-  /** 頭上的提示：挖角、合約快到期、累了、閒著 */
-  mark: "poach" | "contract" | "tired" | "hurt" | "idle" | null;
+  /** 頭上的提示：合約快到期、累了、閒著 */
+  mark: "contract" | "tired" | "hurt" | "idle" | null;
 }
 
 export function markOf(v: GState, a: TalentArtist, day: number): Actor["mark"] {
   if ((a.hurt ?? 0) > day) return "hurt";
-  if (a.poach) return "poach";
   if (a.end - day <= 30) return "contract";
   if (a.stamina < 40) return "tired";
   if (!a.job && !a.lesson && a.plan !== "rest" && !talentOf(v).auto) return "idle";
@@ -125,8 +124,7 @@ export function nextStep(v: GState, day: number): NextStep {
   if (!t.area) return { text: "先到櫃台決定事務所的專攻", open: { room: "desk" } };
   if (artists.length === 0 && !t.cands?.length && t.pending) return { text: "徵選報名中，過幾天到櫃台看候選人", open: { room: "desk" } };
   if (artists.length === 0) return t.cands?.length ? { text: "從候選名單簽下第一位藝人", open: { room: "desk" } } : { text: "到櫃台辦一場徵選，找第一位藝人", open: { room: "desk" } };
-  const poach = artists.find((a) => a.poach);
-  if (poach) return { text: `別家在挖 ${name(poach)}，要不要慰留？`, open: { artist: poach.id }, urgent: true };
+  if (t.walkins?.length) return { text: "有藝人上門自薦，到櫃台看看", open: { room: "desk" }, urgent: true };
   const ending = artists.find((a) => a.end - day <= 30);
   if (ending) return { text: `${name(ending)} 的合約剩 ${Math.max(0, ending.end - day)} 天，談續約`, open: { artist: ending.id }, urgent: true };
   const offer = (t.offers ?? []).find((o) => {

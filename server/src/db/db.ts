@@ -1213,6 +1213,20 @@ export const MIGRATIONS: string[] = [
     visible_tick INTEGER NOT NULL
   );
   `,
+  // 藝人跳槽：離開事務所、還沒決定下一家的藝人（open／done）
+  `
+  CREATE TABLE talent_market (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_mall INTEGER NOT NULL,
+    vkey TEXT NOT NULL,
+    from_name TEXT NOT NULL,
+    why TEXT NOT NULL,
+    data TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX idx_talent_market_status ON talent_market (status);
+  `,
 ];
 
 export function openDb(path: string): Db {

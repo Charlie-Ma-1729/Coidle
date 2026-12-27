@@ -28,7 +28,7 @@ export const CAREER = {
   /** 出演料分給藝人的比例（剩下是事務所抽成） */
   defaultSplit: 0.6,
   minSplit: 0.4,
-  maxSplit: 0.75,
+  maxSplit: 0.8,
   /** 出道後幾天內是新人ランク（固定低價） */
   newRankDays: 360,
   newRankMult: 0.7,

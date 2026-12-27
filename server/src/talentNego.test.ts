@@ -1,6 +1,6 @@
-// 藝人經紀第 2 步：簽約洽談、續約談判、NPC 挖角與慰留、畢業、第二專攻
+// 藝人經紀第 2 步：簽約洽談、續約談判、畢業、第二專攻
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, NPC_AGENCIES, STARTER_QUESTS, TALENT, areasOf, artistsOf, dayOfTick, signThreshold, talentDay, talentOf, type GState, type MallState, type TalentDeep } from "@coidle/shared";
+import { GROUP_MIN_REVENUE, STARTER_QUESTS, TALENT, areasOf, artistsOf, dayOfTick, signThreshold, talentDay, talentOf, type GState, type MallState, type TalentDeep } from "@coidle/shared";
 import { applyCommand, createInitialState, type Command } from "./sim";
 
 const START = (Date.UTC(2027, 3, 1) - 9 * 3_600_000) / 300_000;
@@ -75,43 +75,7 @@ describe("簽約洽談", () => {
   });
 });
 
-describe("NPC 事務所挖角與畢業", () => {
-  it("忠誠低、人氣高的藝人最終會收到邀約；慰留付錢、忠誠上升；沒處理且忠誠低就跳槽", () => {
-    const s = hired(2);
-    const a = artistsOf(v(s))[0]!;
-    a.pop = 60;
-    a.loyalty = 32;
-    a.morale = 20;
-    a.since = today(s) - 100;
-    let got = -1;
-    for (let i = 0; i < 400 && got < 0; i++) {
-      talentDay(v(s), { day: today(s) + i, shops: 1, level: 9, groups: 100 }, s.seed);
-      if (a.poach) got = i;
-      a.loyalty = 32;
-      a.morale = 20;
-    }
-    expect(got).toBeGreaterThanOrEqual(0);
-    expect(NPC_AGENCIES[a.poach!.by]).toBeTruthy();
-    const cash = v(s).cash!;
-    const s2 = act(s, "counter", { id: a.id });
-    expect(artistsOf(v(s2))[0]!.poach).toBeUndefined();
-    expect(artistsOf(v(s2))[0]!.loyalty).toBeGreaterThan(44);
-    expect(v(s2).cash!).toBeLessThan(cash);
-    // 不處理：到期跳槽
-    a.poach!.until = today(s) + got;
-    talentDay(v(s), { day: today(s) + got + 1, shops: 1, level: 9, groups: 100 }, s.seed);
-    expect(artistsOf(v(s)).some((x) => x.id === a.id)).toBe(false);
-  });
-  it("忠誠 75 以上自己婉拒挖角", () => {
-    const s = hired(2);
-    const a = artistsOf(v(s))[0]!;
-    a.loyalty = 80;
-    a.poach = { by: 0, until: today(s), raise: 1.3 };
-    talentDay(v(s), { day: today(s), shops: 1, level: 9, groups: 100 }, s.seed);
-    expect(artistsOf(v(s)).some((x) => x.id === a.id)).toBe(true);
-    expect(a.poach).toBeUndefined();
-    expect(a.loyalty).toBeCloseTo(75, 0);
-  });
+describe("畢業", () => {
   it("畢業：條件、畢業生 +1、徵選便宜、候選人人氣變高", () => {
     let s = hired(2);
     const a = artistsOf(v(s))[0]!;

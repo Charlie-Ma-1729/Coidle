@@ -449,6 +449,16 @@ export class Repo {
     return (this.db.prepare("SELECT id FROM malls WHERE sandbox = 1 AND hq_group IS NULL ORDER BY id").all() as { id: number }[]).map((r) => r.id);
   }
 
+  addTalentListing(fromMall: number, vkey: string, fromName: string, why: string, data: string, at: number): void {
+    this.db.prepare("INSERT INTO talent_market (from_mall, vkey, from_name, why, data, status, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?)").run(fromMall, vkey, fromName, why, data, at);
+  }
+  openTalentListings(): { id: number; from_mall: number; vkey: string; from_name: string; data: string }[] {
+    return this.db.prepare("SELECT id, from_mall, vkey, from_name, data FROM talent_market WHERE status = 'open' ORDER BY id LIMIT 20").all() as unknown as { id: number; from_mall: number; vkey: string; from_name: string; data: string }[];
+  }
+  closeTalentListing(id: number): void {
+    this.db.prepare("UPDATE talent_market SET status = 'done' WHERE id = ?").run(id);
+  }
+
   allMallIds(): number[] {
     return (this.db.prepare("SELECT id FROM malls").all() as { id: number }[]).map((r) => r.id);
   }

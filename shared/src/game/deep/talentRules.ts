@@ -73,8 +73,14 @@ export interface TalentArtist {
   done?: number;
   earned?: number;
   lastQ?: number;
-  /** 他社的挖角邀約：by＝NPC 事務所序號，until＝處理期限（遊戲日），raise＝對方開的薪水倍率 */
-  poach?: { by: number; until: number; raise: number };
+  /** 舊存檔的挖角邀約（已停用，讀到就清掉） */
+  poach?: unknown;
+  /** 累積的不滿（畫面不顯示）；滿了開始找下家 */
+  grudge?: number;
+  /** 正在找下家：這天找到就宣布轉籍 */
+  seeking?: number;
+  /** 簽的是三年長約（還剩超過一年時不太理會挖角） */
+  long?: boolean;
   /** 續約談判失敗後的冷卻（遊戲日） */
   renewLock?: number;
 }
@@ -163,6 +169,11 @@ export interface TalentDeep {
   more?: Specialty[];
   /** 畢業生人數：提高徵選候選人的水準、降低徵選費 */
   alumni?: number;
+  /** 剛離開、等著進轉籍市場（或直接到挖角方）的藝人；跨商場服務收走 */
+  out?: TalentOut[];
+  /** 別家出走、自己找上門的藝人 */
+  walkins?: TalentWalkin[];
+  walkinMonth?: number;
   /** 簽約洽談被拒的候選人 id → 幾號之前不能再談 */
   locks?: Record<string, number>;
   artists?: TalentArtist[];
@@ -238,10 +249,6 @@ export const TALENT = {
   offerMin: 0.8,
   offerMax: 1.4,
   lockDays: 3,
-  /** 挖角：回應期限、慰留金占簽約金的比例；忠誠高到這個程度不會走 */
-  poachDays: 3,
-  counterFee: 0.35,
-  poachStay: 75,
   /** 畢業：條件；徵選折扣（每位畢業生 3%，最多 30%）、候選人人氣加成（每位 +2，最多 +10） */
   gradPop: 70,
   gradDone: 10,
@@ -298,6 +305,30 @@ export function merchRoyalty(g: TalentTroupe, artists: TalentArtist[], merchShop
 
 /** 對手事務所（虛構，沒有進企業登記簿）：挖角邀約的來源 */
 export const NPC_AGENCIES = ["未來芸能", "月燈製作", "藍調企劃"] as const;
+export interface TalentOut {
+  a: TalentArtist;
+  why: "expire" | "poach" | "unhappy" | "release";
+}
+/** 分成影響去留：忠誠低、又覺得分成太少，藝人自己決定走人 */
+export const SPLIT_RULE = { longSplit: 0.6, longLoyalty: 60, longFee: 2.2, longDays: 360 * 3, refuseSplit: 0.55, refuseLoyalty: 45 };
+/** 不滿值：分成低於期望、忠誠低、士氣差就每天累加，都顧好了慢慢消；滿 full 開始找下家，降到 calm 以下就打消念頭 */
+export const GRUDGE = { full: 100, calm: 60, perSplit: 20, perLoyalty: 0.03, lowMorale: 0.5, fade: 0.8, searchMin: 10, searchMax: 30 };
+export const splitOf = (a: { split?: number }): number => a.split ?? CAREER.defaultSplit;
+/** 他心裡期望的分成：越紅要得越多 */
+export const wantSplit = (a: { pop: number }): number => Math.round((0.55 + (Math.max(0, Math.min(100, a.pop)) / 100) * 0.15) * 20) / 20;
+/** 離開的藝人記下來（最多留 12 位，市場服務收走後清空） */
+export function leaveRoster(t: TalentDeep, a: TalentArtist, why: TalentOut["why"]): void {
+  const { poach: _p, jobs: _j, job: _o, lesson: _l, study: _s, renewLock: _k, long: _g, grudge: _u, seeking: _e, ...rest } = a;
+  t.out = [...(t.out ?? []), { a: rest as TalentArtist, why }].slice(-12);
+}
+/** 上門自薦：停留幾個遊戲日、簽約金倍率、虛擬事務所出身的人多久可能上門一次 */
+export const WALKIN = { days: 10, fee: 1.2, npcEvery: 30 };
+export interface TalentWalkin {
+  a: TalentArtist;
+  /** 前一家事務所 */
+  from: string;
+  until: number;
+}
 export const alumniOf = (t: { alumni?: number }): number => t.alumni ?? 0;
 export const auditionDiscount = (t: { alumni?: number }): number => Math.min(0.3, 0.03 * alumniOf(t));
 export const areasOf = (t: { area?: Specialty; area2?: Specialty; more?: Specialty[] }): Specialty[] => [t.area, t.area2, ...(t.more ?? [])].filter((x): x is Specialty => !!x);
@@ -808,6 +839,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
     // 合約到期：不續就離開
     if (day >= a.end) {
       gone.push(a);
+      leaveRoster(t, a, "expire");
       logs.push(`📄 藝人合約到期離開事務所（${a.id}）。`);
       continue;
     }
@@ -978,36 +1010,28 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
     // 士氣漂移與忠誠
     const target = 52 + (runsOf(a).length ? 6 : now === "trainee" ? 2 : -6) + (a.stamina < 30 ? -22 : a.stamina > 70 ? 4 : 0);
     a.morale = clamp(a.morale + (target - a.morale) * 0.06, 0, 100);
-    a.loyalty = clamp(a.loyalty + (a.morale >= 60 ? 0.05 : a.morale < 35 ? -0.2 : 0) + (split - CAREER.defaultSplit) * 0.3, 0, 100);
-    // 他社挖角：邀約到期，忠誠夠高就留下，否則走人
-    if (a.poach && day >= a.poach.until) {
-      if (a.loyalty >= TALENT.poachStay) {
-        a.loyalty -= 5;
-        logs.push(`🤝 ${a.id} 婉拒了 ${NPC_AGENCIES[a.poach.by]} 的挖角，留了下來。`);
-      } else {
-        gone.push(a);
-        logs.push(`💼 ${a.id} 跳槽到 ${NPC_AGENCIES[a.poach.by]} 了。`);
-      }
-      delete a.poach;
-      if (gone.includes(a)) continue;
-    } else if (!a.poach && a.pop >= 35 && day >= a.since + 30) {
-      const p = 0.004 + Math.max(0, 55 - a.loyalty) * 0.0004 + Math.max(0, 50 - a.morale) * 0.0003;
-      const u = tHash(seed ^ tStrHash(a.id), day * 13 + 9) / 4294967296;
-      if (u < p) {
-        a.poach = { by: tHash(seed ^ tStrHash(a.id), day) % NPC_AGENCIES.length, until: day + TALENT.poachDays, raise: 1.2 + 0.3 * (u / p) };
-        logs.push(`📨 ${a.id} 收到 ${NPC_AGENCIES[a.poach.by]} 的挖角邀約，${TALENT.poachDays} 天內處理（慰留或放手）。`);
-      }
+    a.loyalty = clamp(a.loyalty + (a.morale >= 60 ? 0.05 : a.morale < 35 ? -0.2 : 0) + (split - wantSplit(a)) * 0.3, 0, 100);
+    delete a.poach;
+    // 不滿是慢慢累積的，不會一調低分成就走；找到下家才宣布，事前不問事務所
+    const sore = Math.max(0, wantSplit(a) - split) * GRUDGE.perSplit + Math.max(0, 50 - a.loyalty) * GRUDGE.perLoyalty + (a.morale < 35 ? GRUDGE.lowMorale : 0);
+    a.grudge = clamp((a.grudge ?? 0) + (sore > 0.01 ? sore : -GRUDGE.fade), 0, GRUDGE.full);
+    if (a.grudge < GRUDGE.calm) delete a.seeking;
+    else if (a.grudge >= GRUDGE.full && a.seeking === undefined && day >= a.since + 30) a.seeking = day + GRUDGE.searchMin + (tHash(seed ^ tStrHash(a.id), day * 13 + 9) % (GRUDGE.searchMax - GRUDGE.searchMin));
+    // 三年長約期間走不掉（不滿照樣累積，約滿就走得了）
+    if (a.seeking !== undefined && day >= a.seeking && !(a.long && a.end > day)) {
+      gone.push(a);
+      leaveRoster(t, a, "unhappy");
+      logs.push(`💼 ${a.id} 找到下家，宣布離開事務所。`);
+      continue;
     }
-    // 小事件：感冒、被挖角
+    // 小事件：感冒
     if (roll < 0.004 && !runsOf(a).length) {
       a.stamina = Math.max(5, a.stamina - 30);
       a.hurt = day + 2;
       logs.push(`🤧 ${a.id} 感冒發燒，休養 2 天。`);
-    } else if (a.loyalty < 30 && roll > 0.985) {
-      gone.push(a);
-      logs.push(`💼 ${a.id} 忠誠度太低，被別家事務所挖走了。`);
     }
   }
+  if (t.walkins) t.walkins = t.walkins.filter((w) => w.until > day);
   if (gone.length) t.artists = artists.filter((a) => !gone.includes(a));
   const roster = t.artists!;
   // 團體：成員離開就補不上，剩不到最少人數就解散；默契與周邊授權金
