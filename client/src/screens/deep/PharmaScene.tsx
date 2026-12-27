@@ -1,5 +1,7 @@
 // 藥妝・醫療（pharma）的專屬畫面：商店街動態場景＋流感／花粉訊號＋設施與診所許可＋備貨與會員點數。
 // 規則見 shared/src/game/deep/pharmaRules.ts；設計見 docs/venture-pharma.md。
+import { isPlaceAsset } from "@coidle/shared";
+import { BranchOpener } from "../ops/OpsBoard";
 import { CATS, CAT_IDS, PH, PHARMA_SYN, pharmaNews, RND, SPECS, TOPIC_BY_ID, assistOf, calendarDay, deviceFeeMult, inPatent, labsOf, lifeMult, phaseCost, phaseName, phaseP, phasesOf, rndOf, capOf, clinicsOf, coverOf, dayOfTick, dayWeather, depotsOf, doctorsTotal, licenseOk, pharmaOf, storesOf, timeInfo, zoneName, type PharmaAssetId } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
@@ -54,9 +56,13 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
                     　<span class="dim">{a.hint}</span>
                   </span>
                   <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+                    {isPlaceAsset(id) ? (
+                      <BranchOpener v={v} asset={id} name={a.name} cost={a.cost} disabled={why} onOpen={(station) => act("build", { asset: id, n: 1, station }, `已新增${a.name}`)} />
+                    ) : (
                     <Btn small kind="primary" disabled={!!why} onClick={() => act("build", { asset: id, n: 1 }, `已新增${a.name}`)}>
                       {why ? `${why}` : `新增 ${money(a.cost)}`}
                     </Btn>
+                    )}
                     <Btn small kind="ghost" disabled={n <= 0} onClick={() => act("sell", { asset: id }, `已收掉一${a.unit}${a.name}`)}>
                       收掉（退 {Math.round(a.refund * 100)}%）
                     </Btn>

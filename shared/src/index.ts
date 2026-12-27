@@ -111,6 +111,7 @@ export * from "./game/agency";
 export * from "./game/ventureLinks";
 export * from "./game/ventureStyle";
 export * from "./game/estateDeal";
+export * from "./game/places";
 export * from "./game/deep/talentMedia";
 export * from "./game/deep/talentSpec";
 export * from "./game/deep/pharmaRules";

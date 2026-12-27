@@ -1,5 +1,5 @@
 // 各事業的營運看板（docs/reality-overhaul-plan.md §12）：每日冒出要裁決的事，據點狀態影響營收。
-import { healthOf, repOf, AGENCY, FOCUS, STYLE, STYLE_AXES, calendarDay, managerCands, opsLocations, OPS_EVENT_BY_ID, agencyDaily, agencySignBlocker, applyOpsChoice, brandById, busyOf, newDeal, opsCost, opsDaily, opsMult, linkBonus, linkCtx, vScale, type AgencyState, type MallState, type OpsGroup, type TimeInfo } from "@coidle/shared";
+import { placesFx, healthOf, repOf, AGENCY, FOCUS, STYLE, STYLE_AXES, calendarDay, managerCands, opsLocations, OPS_EVENT_BY_ID, agencyDaily, agencySignBlocker, applyOpsChoice, brandById, busyOf, newDeal, opsCost, opsDaily, opsMult, linkBonus, linkCtx, vScale, type AgencyState, type MallState, type OpsGroup, type TimeInfo } from "@coidle/shared";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
 import { credit, pay, walletOf } from "./wallet";
@@ -15,7 +15,7 @@ export function opsVenturesDaily(s: MallState, time: TimeInfo): void {
     for (const line of opsDaily(kind, ++i, v, time.day, time.month, s.seed)) addLog(s, "info", `「${nameOf(v, key)}」${line}`);
     if (kind === "tech") agencyRun(s, v, time);
     if (kind === "staffing") examResult(s, v, key, time);
-    const extra = Math.round((v.last?.revenue ?? 0) * (opsMult(kind, v, time.month) - 1 + linkBonus(kind, ctx)));
+    const extra = Math.round((v.last?.revenue ?? 0) * (opsMult(kind, v, time.month) - 1 + linkBonus(kind, ctx) + placesFx(v)));
     if (!extra) continue;
     const g = v as Parameters<typeof credit>[1];
     if (extra > 0) credit(s, g, extra);

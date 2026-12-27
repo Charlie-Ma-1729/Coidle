@@ -110,6 +110,8 @@ export interface GState {
   ops?: import("./ops").OpsState;
   /** 科技事業的海外品牌代理（見 agency.ts） */
   agency?: import("./agency").AgencyState;
+  /** 逐間據點開在哪一站（asset → 站 id，順序＝第幾間；""＝沒選站的舊據點） */
+  places?: Record<string, string[]>;
   /** 現場狀況（見 ventureIssues.ts）：還沒處理的、已處理但結算時還要扣一部分的 */
   issues?: { id: string; day: number }[];
   handled?: { day: number; rate: number };

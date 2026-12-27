@@ -192,8 +192,10 @@ export function opsLocations(kind: string, v: OpsVenture): OpsLoc[] {
     const count = suffix ? Math.min(60, n) : Math.min(d.max, Math.ceil(n / (d.per ?? 1)));
     for (let i = 0; i < count; i++) {
       // 逐間的據點各配一個站名（由事業與順位決定，不用存檔；收掉時從最後一間收）
-      const st = suffix ? branchStation(`${kind}|${(v as { since?: number }).since ?? 0}|${asset}`, i) : undefined;
-      out.push(st ? { id: `${asset}${i}`, name: `${st}${suffix}`, cat: d.name, theme: d.theme, icon: d.icon } : { id: `${asset}${i}`, name: d.max > 1 ? `${d.name} ${i + 1}號` : d.name, theme: d.theme, icon: d.icon });
+      // 開店時選過站的用那一站；舊據點照固定規則配站名
+      const chosen = stationById((v as { places?: Record<string, string[]> }).places?.[asset]?.[i] || undefined);
+      const st = suffix ? (chosen?.name ?? branchStation(`${kind}|${(v as { since?: number }).since ?? 0}|${asset}`, i)) : undefined;
+      out.push(st ? { id: chosen ? `${asset}_${chosen.id}` : `${asset}${i}`, name: `${st}${suffix}`, cat: d.name, theme: d.theme, icon: d.icon } : { id: `${asset}${i}`, name: d.max > 1 ? `${d.name} ${i + 1}號` : d.name, theme: d.theme, icon: d.icon });
     }
   }
   return out.slice(0, 200);

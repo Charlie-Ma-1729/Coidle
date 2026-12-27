@@ -1,3 +1,4 @@
+import { isPlaceAsset } from "@coidle/shared";
 import { CASE_BY_ID, TENDER_KINDS } from "@coidle/shared";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
@@ -5,7 +6,7 @@ import { dayOfTick, instanceName, orderedOf, type GMetric, type GState, type Mal
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
 import { DistressNotice } from "../components/DistressNotice";
-import { OpsPlaces } from "./ops/OpsBoard";
+import { BranchOpener, OpsPlaces } from "./ops/OpsBoard";
 import { run } from "../store";
 import { DEEP_SCENES, GAME_KINDS } from "./deep";
 import { TenderPanel } from "./TenderCard";
@@ -90,6 +91,15 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
           <div class="row">
             {only(ids).map((a) => {
               const max = a.max(s.level);
+              if (isPlaceAsset(a.id))
+                return (
+                  <Field key={a.id} label={`${a.name} ${have(a.id)}／${max}`} hint={a.hint}>
+                    <BranchOpener v={v} asset={a.id} name={a.name} cost={a.cost} disabled={have(a.id) >= max ? `最多 ${max}` : null} onOpen={(station) => run({ type: "ventureOps", kind: key, station, assets: { [a.id]: (v.assets[a.id] ?? 0) + 1 } }, `已新增${a.name}`)} />
+                    <Btn small kind="ghost" disabled={have(a.id) <= 0} onClick={() => run({ type: "ventureOps", kind: key, assets: { [a.id]: have(a.id) - 1 } }, `已收掉一${a.unit}${a.name}`)}>
+                      收掉最後開的一{a.unit}（退 {Math.round(a.refund * 100)}%）
+                    </Btn>
+                  </Field>
+                );
               return (
                 <Field key={a.id} label={`${a.name}（最多 ${max}）`} hint={a.hint}>
                   <input

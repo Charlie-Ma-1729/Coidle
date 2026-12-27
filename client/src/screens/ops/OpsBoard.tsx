@@ -5,7 +5,7 @@ import type { ComponentChildren } from "preact";
 import { Application, Graphics, Text } from "pixi.js";
 import {
   AGENCY, AGENCY_BRANDS, AGENCY_LEVEL_NAME, FOCUS, LINK_CAP, MANAGER_BY_ID, OPS_CALENDAR, OPS_EVENT_BY_ID, STYLE, STYLE_AXES, VENTURE_LINKS,
-  agencySignBlocker, agencyTarget, brandById, busyOf, calendarDay, dayOfTick, healthOf, linkCtx, linksFor, managerCands, opsCost, opsLocations, opsMult, optionOf, repName, repOf, vScale, FOOD, outletsOf, stationById, type GState,
+  agencySignBlocker, agencyTarget, brandById, busyOf, calendarDay, dayOfTick, healthOf, linkCtx, linksFor, managerCands, opsCost, opsLocations, opsMult, optionOf, repName, repOf, vScale, PLACE_TIER, freeStations, isPlaceAsset, placeCost, placeEffect, FOOD, outletsOf, stationById, type GState,
   type AgencyLevel, type AgencyState, type OpsLoc, type OpsVenture, type PublicMallState, type StyleFx,
 } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
@@ -217,6 +217,48 @@ function Cases({ v, vkey, day, locs, only, goto }: { v: V; vkey: string; day: nu
   );
 }
 
+const pctOf = (n: number): string => `${n >= 0 ? "+" : "−"}${Math.round(Math.abs(n) * 100)}%`;
+
+/** 開新分店：自己選車站。大站客人多、開辦費高；小站便宜、報酬率高 */
+export function BranchOpener({ v, asset, name, cost, disabled, onOpen }: { v: V; asset: string; name: string; cost: number; disabled?: string | null; onOpen: (station: string) => void }) {
+  const [pick, setPick] = useState("");
+  return (
+    <div class="row wrap" style={{ gap: 6 }}>
+      <select aria-label={`${name}開在哪一站`} value={pick} onChange={(e) => setPick((e.currentTarget as HTMLSelectElement).value)}>
+        <option value="">選擇車站…</option>
+        {freeStations(v as unknown as GState, asset).map((st) => (
+          <option key={st.id} value={st.id}>
+            {st.name}（{PLACE_TIER[st.tier].name}）{money(placeCost(cost, st.id))}・營收 {pctOf(placeEffect(st.id))}
+          </option>
+        ))}
+      </select>
+      <Btn small kind="primary" disabled={!pick || !!disabled} onClick={() => (onOpen(pick), setPick(""))}>
+        {disabled ?? `開${name}`}
+      </Btn>
+    </div>
+  );
+}
+
+/** 分店的站級與關掉這一間 */
+function PlaceInfo({ vkey, loc }: { vkey: string; loc: OpsLoc }) {
+  const asset = loc.id.slice(0, loc.id.indexOf("_"));
+  const st = stationById(loc.id.slice(asset.length + 1));
+  if (!st) return null;
+  const close = () => run({ type: "ventureAct", kind: vkey, action: "sell", args: { asset, station: st.id } }, "已收掉");
+  return (
+    <div class="row between small" style={{ flexWrap: "wrap", gap: 8 }}>
+      <span>
+        {PLACE_TIER[st.tier].name}・站點對營收 {pctOf(placeEffect(st.id))}
+      </span>
+      {asset !== "branch" && asset !== "broker" && (
+        <Btn small kind="ghost" onClick={close}>
+          收掉這一間
+        </Btn>
+      )}
+    </div>
+  );
+}
+
 /** 外食分店的站級、開幕天數與關店 */
 function OutletInfo({ v, vkey, loc, day }: { v: V; vkey: string; loc: OpsLoc; day: number }) {
   const id = loc.id.slice("outlet_".length);
@@ -249,6 +291,7 @@ function BranchPage({ s, v, vkey, loc, index, locs }: { s: PublicMallState; v: V
       <OpsScene key={loc.id} inside={insideOf(v, loc, index)} busy={busyOf(kind, month)} />
       <Card title={`${loc.icon} ${loc.name}`} right={<Chip tone={h >= 75 ? "green" : h >= 50 ? "amber" : "red"}>{h >= 75 ? "運作良好" : h >= 50 ? "有點吃力" : "問題很多"}</Chip>}>
         <div class="stack">
+          {isPlaceAsset(loc.id.split("_")[0]!) && <PlaceInfo vkey={vkey} loc={loc} />}
           {loc.id.startsWith("outlet_") && <OutletInfo v={v} vkey={vkey} loc={loc} day={day} />}
           <div class="small">現場狀態 {Math.round(h)}／100</div>
           <Bar v={h} />
