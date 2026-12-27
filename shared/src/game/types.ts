@@ -1291,6 +1291,8 @@ export interface MallState {
     /** 集團共用會員的回饋率（%，掌權者設定；沒有／0＝不共用）與上次調整的 tick */
     cardRate?: number;
     cardAt?: number;
+    /** 旗下過半商場的會員人數合計（伺服器寫入，給併入集團會員的事業用） */
+    cardMallMembers?: number;
     /** 共用會員報表：各持股過半商場的會員、點數與昨日流向 */
     card?: GroupCardRow[];
     /** 各合併申報商場已經認列到的 consolidatedProfit */

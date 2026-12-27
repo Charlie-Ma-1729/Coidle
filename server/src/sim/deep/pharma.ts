@@ -172,6 +172,9 @@ export const pharmaSim: DeepSim = {
       d.lic = { state: "ok" };
       addLog(s, "info", `🩺 「${v.name ?? "藥妝・醫療"}」的診所開設申報通過了，可以開診所了。`);
     }
+    const rate = s.hq?.cardRate ?? 0;
+    if (rate > 0) d.card = { rate, mall: s.hq?.cardMallMembers ?? 0 };
+    else delete d.card;
     const out = pharmaDay(v, c);
     for (const t of out.logs) addLog(s, "info", `💊 「${v.name ?? "藥妝・醫療"}」${t}`);
     return { day: base.day, revenue: out.revenue, cost: out.cost, m: out.m };

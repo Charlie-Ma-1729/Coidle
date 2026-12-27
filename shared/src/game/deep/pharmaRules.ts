@@ -1,6 +1,7 @@
 // pharma（藥妝・醫療）的規則（階段 7.2a）：藥妝店四大品類的需求、備貨與庫存、診所許可與看診、流感與花粉訊號、口碑與會員點數。
 // 純資料與純函式；每日結算 pharmaDay 會改 v.deep.pharma（庫存、訊號紀錄），由 server/src/sim/deep/pharma.ts 的 daily 呼叫。
 // 金額一律 vScale；上限 registerSpec 會乘 capMult。設計見 docs/venture-pharma.md。
+import { POINT_REDEEM_PER_DAY, memberShare, signupRate } from "../members";
 import { calendarDay } from "../calendar";
 import { vScale } from "../economy";
 import { SITE_ZONES, type SiteZoneId } from "../site/zones";
@@ -75,6 +76,9 @@ export const PH = {
   /** 會員點數：每天占營收的費用、需求加成 */
   loyaltyFee: [0, 0.01, 0.022] as number[],
   loyaltyBoost: [0, 0.04, 0.06] as number[],
+  /** 集團共用會員：會員占比滿檔時的需求加成、每間藥妝店每天的來客（組） */
+  cardBoost: 0.15,
+  cardVisitors: 400,
   /** 口碑（0–100）：每天往「滿足率」靠近的速度；需求倍率 ×(0.85＋0.3×口碑/100) */
   repStep: 2,
   /** 商場連動：商場裡的藥妝／診所／美容類店數，每間讓客流 +2.5%，最多 +12% */
@@ -107,6 +111,12 @@ export interface PharmaDeep {
   lic?: { state: "none" | "pending" | "ok"; due?: number };
   /** 會員點數方案 0／1／2 */
   loyalty?: 0 | 1 | 2;
+  /** 併入集團會員後：藥妝自己發的卡、未兌換點數（真實金額）、昨天發出／兌換、友店帶來的人數與回饋率（server 每日寫入） */
+  cardMembers?: number;
+  cardPoints?: number;
+  cardIssued?: number;
+  cardRedeemed?: number;
+  card?: { rate: number; mall: number };
   /** 口碑 0–100 */
   rep?: number;
   /** 所在氣候區（server 每日更新；沒有位置＝沒有，當全國均值） */
@@ -299,8 +309,11 @@ export function pharmaDay(v: GState, c: GCtx): PharmaDayOut {
 
   const p = priceOf(v, "retail");
   const eff = priceEff(p);
-  const loy = d.loyalty ?? 0;
-  const demandBase = diluteOf(stores) * eff * repMult(d.rep ?? 50) * linkMult(d.link ?? 0) * (1 + PH.loyaltyBoost[loy]!);
+  // 併入集團會員時，不再辦自己的點數方案
+  const card = d.card;
+  const loy = card ? 0 : (d.loyalty ?? 0);
+  const share = card ? memberShare((d.cardMembers ?? 0) + card.mall) : 0;
+  const demandBase = diluteOf(stores) * eff * repMult(d.rep ?? 50) * linkMult(d.link ?? 0) * (1 + PH.loyaltyBoost[loy]!) * (1 + PH.cardBoost * share);
 
   // 診所：病人需求與接診（醫師不夠就擋掉，口碑扣分）
   const docs = doctorsTotal(v);
@@ -357,7 +370,18 @@ export function pharmaDay(v: GState, c: GCtx): PharmaDayOut {
   const rndRev = rd?.rev ?? 0;
   const grossAll = drugGross * lineMult(v, "drug", active) + clinicRev * lineMult(v, "clinic", active) + rndRev * lineMult(v, "rnd", active);
   const grossS = vScale(grossAll);
-  const loyaltyFee = grossS * PH.loyaltyFee[loy]!;
+  // 共用會員：消費給點、每天兌換一部分（點數是負債，兌換才花錢）；停用後剩下的點數照樣讓客人換完
+  const issued = card ? grossS * share * (card.rate / 100) : 0;
+  const owed = (d.cardPoints ?? 0) + issued;
+  const redeemed = Math.min(owed, owed * POINT_REDEEM_PER_DAY);
+  if (card || owed > 0) {
+    d.cardPoints = owed - redeemed;
+    d.cardIssued = Math.round(issued);
+    d.cardRedeemed = Math.round(redeemed);
+    const signed = card ? stores * PH.cardVisitors * signupRate(card.rate) * (1 - share) : 0;
+    d.cardMembers = Math.max(0, Math.round((d.cardMembers ?? 0) * (card && stores > 0 ? 1 : 0.997) + signed));
+  }
+  const loyaltyFee = grossS * PH.loyaltyFee[loy]! + redeemed;
   const labs = labsOf(v);
   const fixed = stores + clinics + depots + labs > 0 ? PH.fixedDay : 0;
   const supplyCost = (d.supplySaved ?? 0) * RND.supplyBear;

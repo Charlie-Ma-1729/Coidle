@@ -34,7 +34,184 @@ const windows = (g: Graphics, n: number, y: number, night: boolean): void => {
 };
 
 /** 一個據點的內部；busy（0.6–1.7）決定人多不多，t 是秒 */
-export function drawPlace(g: Graphics, theme: OpsTheme, t: number, busy: number, night: boolean): void {
+export function drawPlace(g: Graphics, theme: OpsTheme, t: number, busy: number, night: boolean, info?: PlaceInfo): void {
+  paint(g, theme, t, busy, night);
+  decorate(g, theme, t, night, info ?? { variant: 0, health: 80, alert: false });
+}
+
+export interface PlaceInfo {
+  variant: number;
+  health: number;
+  alert: boolean;
+  manager?: string;
+}
+const ACCENT = [0xff6f91, 0x4fb0ff, 0xffb84f, 0x6fd08c, 0xb58cff];
+const OUTDOOR = new Set<OpsTheme>(["truck", "street", "station", "apartment", "tower", "bath", "field"]);
+
+function plant(g: Graphics, x: number, y: number, health: number): void {
+  box(g, x - 6, y - 8, 12, 9, 0x8a5a38);
+  const leaf = health >= 50 ? 0x3fa35c : 0x8c8a52;
+  dot(g, x, y - 15, 7, leaf);
+  dot(g, x - 5, y - 11, 5, leaf);
+  dot(g, x + 5, y - 11, 5, leaf);
+}
+
+/** 共通裝潢：招牌色、燈、窗景、時鐘、盆栽、各場所特有的小物，再疊上狀態與狀況 */
+function decorate(g: Graphics, theme: OpsTheme, t: number, night: boolean, info: PlaceInfo): void {
+  const accent = ACCENT[info.variant % ACCENT.length]!;
+  const indoor = !OUTDOOR.has(theme);
+  if (indoor) {
+    // 天花板、燈具、腰線、地板接縫
+    box(g, 0, 0, W, 8, 0x2b2f45);
+    for (let i = 0; i < 4; i++) {
+      const x = 45 + i * 90;
+      box(g, x - 1, 8, 2, 5, 0x555b6e);
+      box(g, x - 9, 13, 18, 4, 0x3a3f55);
+      const flicker = info.health < 50 && i === 2 && Math.sin(t * 13) > 0.2;
+      if (!flicker) g.poly([x - 9, 17, x + 9, 17, x + 30, 60, x - 30, 60]).fill({ color: 0xfff1b0, alpha: 0.09 });
+    }
+    box(g, 0, 134, W, 4, accent);
+    for (let x = 20; x < W; x += 46) g.poly([x, 140, x + 1, 140, x - 14, H, x - 15, H]).fill({ color: 0x000000, alpha: 0.12 });
+    // 窗外（貨架牆的店面不開窗，免得蓋到貨架）
+    if (theme !== "shelf" && theme !== "shop") {
+    const wx = info.variant % 2 ? 6 : 318;
+      box(g, wx, 22, 36, 44, 0x6b7390);
+      box(g, wx + 2, 24, 32, 40, night ? 0x1c2440 : 0x9fd2f2);
+      for (let i = 0; i < 3; i++) box(g, wx + 4 + i * 10, 46 - ((i + info.variant) % 3) * 6, 8, 18 + ((i + info.variant) % 3) * 6, night ? 0x39425e : 0x7ba4c8);
+      box(g, wx + 17, 22, 2, 44, 0x6b7390);
+    }
+    // 時鐘
+    dot(g, 100, 18, 7, 0xffffff);
+    g.moveTo(100, 18).lineTo(100 + Math.sin(t * 0.5) * 5, 18 - Math.cos(t * 0.5) * 5).stroke({ color: 0x14161e, width: 1 });
+    g.moveTo(100, 18).lineTo(103, 19).stroke({ color: 0x14161e, width: 1.4 });
+    plant(g, info.variant % 2 ? 348 : 12, 140, info.health);
+  }
+  // 各場所的小物
+  switch (theme) {
+    case "restaurant": {
+      box(g, 128, 9, 104, 14, accent);
+      for (let i = 0; i < 5; i++) {
+        dot(g, 40 + i * 24, 30 + Math.sin(t * 1.5 + i) * 1.5, 7, 0xd2584a);
+        box(g, 38 + i * 24, 26, 4, 8, 0xffe9a0);
+      }
+      for (let i = 0; i < 4; i++) box(g, 208 + i * 28, 54, 22, 26, i % 2 ? 0xf4e3c1 : 0xe8d0a0);
+      break;
+    }
+    case "shop":
+    case "shelf": {
+      box(g, 110, 9, 140, 13, accent);
+      for (let i = 0; i < 3; i++) box(g, 20 + i * 80, 30, 28, 9, 0xffe36a);
+      box(g, 286, 112, 14, 9, 0x22293f);
+      for (let i = 0; i < 4; i++) box(g, 18 + i * 14, 176 - i * 2, 12, 14 + i * 2, 0xb98a55);
+      break;
+    }
+    case "factory": {
+      for (let x = 0; x < W; x += 20) g.poly([x, 134, x + 10, 134, x + 4, 140, x - 6, 140]).fill(0xf2c230);
+      box(g, 0, 26, W, 6, 0x555a66);
+      for (let i = 0; i < 3; i++) dot(g, 75 + i * 110, 36, 4, Math.sin(t * 3 + i) > 0 && info.health >= 50 ? 0x4fff9a : 0xff5a5a);
+      for (let i = 0; i < 4; i++) box(g, 290 + (i % 2) * 22, 174 - Math.floor(i / 2) * 18, 20, 16, 0xb98a55);
+      break;
+    }
+    case "classroom": {
+      for (let i = 0; i < 4; i++) box(g, 16 + (i % 2) * 20, 84 + Math.floor(i / 2) * 22, 16, 18, i % 2 ? accent : 0xffffff);
+      box(g, 312, 80, 34, 50, 0x8a6a46);
+      for (let i = 0; i < 9; i++) box(g, 315 + (i % 3) * 10, 84 + Math.floor(i / 3) * 15, 7, 11, ACCENT[i % 5]!);
+      break;
+    }
+    case "clinic": {
+      box(g, 130, 24, 90, 30, 0x1f2740);
+      box(g, 138, 32, 20 + (Math.floor(t) % 4) * 12, 5, 0x4fff9a);
+      box(g, 138, 42, 50, 3, 0x6fd8ff);
+      break;
+    }
+    case "bank": {
+      box(g, 120, 40, 120, 26, 0x141a30);
+      for (let i = 0; i < 9; i++) box(g, 126 + i * 12, 58 - ((Math.floor(t + i * 1.7) * 7) % 14), 8, 4 + ((Math.floor(t + i * 1.7) * 7) % 14), i % 3 ? 0x4fd18b : 0xff6b6b);
+      for (let i = 0; i < 5; i++) {
+        box(g, 40 + i * 60, 152, 3, 16, 0xd9b45a);
+        if (i < 4) box(g, 43 + i * 60, 156, 57, 2, 0x9b2f3f);
+      }
+      break;
+    }
+    case "warehouse": {
+      for (let i = 0; i < 2; i++) {
+        box(g, 262 + i * 44, 56, 38, 78, 0x3a3f55);
+        for (let k = 0; k < 7; k++) box(g, 262 + i * 44, 60 + k * 10, 38, 2, 0x555b6e);
+      }
+      for (let x = 10; x < 250; x += 24) box(g, x, 156, 12, 3, 0xf2c230);
+      break;
+    }
+    case "office":
+    case "server": {
+      box(g, 140, 24, 80, 32, 0xffffff);
+      for (let i = 0; i < 5; i++) box(g, 148 + i * 14, 50 - ((i * 5 + info.variant * 3) % 18), 9, (i * 5 + info.variant * 3) % 18, accent);
+      break;
+    }
+    case "lab": {
+      for (let i = 0; i < 6; i++) box(g, 130 + i * 18, 62 - (i % 3) * 4, 10, 14 + (i % 3) * 4, ACCENT[i % 5]!);
+      box(g, 124, 76, 120, 3, 0x55607a);
+      break;
+    }
+    case "hotel": {
+      for (let i = 0; i < 6; i++) box(g, 60 + i * 44, 54, 22, 30, i % 2 ? 0x8a6a46 : 0xc9a98a);
+      box(g, 60, 150, 240, 4, 0xd9b45a);
+      break;
+    }
+    case "locker":
+      box(g, 120, 10, 120, 16, accent);
+      break;
+    case "depot":
+      for (let x = 0; x < W; x += 30) box(g, x, 164, 18, 3, 0xf2c230);
+      break;
+    case "station": {
+      box(g, 20, 8, 110, 20, 0x14161e);
+      for (let i = 0; i < 9; i++) box(g, 26 + i * 11, 15 + (i % 2) * 4, 8, 3, 0xffb84f);
+      box(g, 250, 12, 80, 14, accent);
+      break;
+    }
+    case "bath": {
+      for (const [x, y] of [[40, 130], [320, 120], [52, 182], [306, 184]] as const) {
+        dot(g, x, y, 12, 0x77756e);
+        dot(g, x + 10, y + 3, 8, 0x97958e);
+      }
+      break;
+    }
+    case "field":
+      for (let x = 6; x < W; x += 22) box(g, x, 74, 2, 12, 0x6b5a3a);
+      box(g, 0, 78, W, 2, 0x6b5a3a);
+      break;
+    case "street":
+      for (let i = 0; i < 4; i++) {
+        box(g, 12 + i * 90, 112, 70, 26, i === info.variant % 4 ? accent : 0x3a3f55);
+        box(g, 20 + i * 90, 120, 20, 18, 0xffe9a0);
+      }
+      break;
+    case "apartment":
+    case "tower":
+      plant(g, 70, 170, info.health);
+      plant(g, 292, 170, info.health);
+      break;
+    case "truck":
+      box(g, 8, 8, 70, 18, accent);
+      break;
+  }
+  // 狀態差：地上的垃圾、整體變暗
+  if (info.health < 65) for (let i = 0; i < Math.round((65 - info.health) / 5); i++) box(g, 24 + ((i * 67 + info.variant * 31) % 312), 150 + ((i * 29) % 44), 5, 3, i % 2 ? 0xd8d2c4 : 0x6b5a3a);
+  if (info.health < 50) g.rect(0, 0, W, H).fill({ color: 0x101020, alpha: 0.22 });
+  // 店長：站在左下角、別著名牌
+  if (info.manager) {
+    person(g, 30, 36, 5);
+    box(g, 27, 27, 6, 3, 0xffffff);
+  }
+  // 有狀況：紅色警示燈閃爍
+  if (info.alert && Math.sin(t * 6) > -0.2) {
+    dot(g, W - 16, 14, 9, 0xff4f5f);
+    box(g, W - 17.5, 8, 3, 8, 0xffffff);
+    box(g, W - 17.5, 18, 3, 3, 0xffffff);
+  }
+}
+
+function paint(g: Graphics, theme: OpsTheme, t: number, busy: number, night: boolean): void {
   const n = Math.max(1, Math.round(busy * 5));
   switch (theme) {
     case "classroom":
@@ -273,27 +450,133 @@ const ROOF: Partial<Record<OpsTheme, number>> = { classroom: 0x2f5d46, restauran
 
 /** 全景裡的一棟小建物：下方狀態條，有待處理事件就跳驚嘆號 */
 export function drawFacade(g: Graphics, theme: OpsTheme, x: number, y: number, w: number, health: number, alert: boolean, t: number): void {
-  box(g, x, y - 46, w, 46, 0xd8d2c4);
-  box(g, x - 3, y - 56, w + 6, 12, ROOF[theme] ?? 0x5a6488);
-  for (let i = 0; i < 3; i++) box(g, x + 6 + i * ((w - 12) / 3), y - 36, (w - 12) / 3 - 5, 14, health > 45 ? 0xffe9a0 : 0x4a5070);
-  box(g, x + w / 2 - 6, y - 16, 12, 16, 0x6b4f35);
-  box(g, x, y + 3, w, 5, 0x333948);
-  box(g, x, y + 3, (w * health) / 100, 5, health >= 75 ? 0x4fd18b : health >= 50 ? 0xf2c230 : 0xff6b6b);
-  if (health >= 60) person(g, x + 6 + ((t * 8 + x) % (w - 12)), y - 1, Math.round(x));
+  const open = health > 45;
+  const lit = open ? 0xffe9a0 : 0x4a5070;
+  const roof = ROOF[theme] ?? 0x5a6488;
+  const mid = x + w / 2;
+  g.ellipse(mid, y + 2, w / 2 + 5, 4).fill({ color: 0x000000, alpha: 0.18 });
+  switch (theme) {
+    case "factory":
+    case "warehouse": {
+      // 鋸齒屋頂、鐵捲門、煙囪或貨箱
+      box(g, x, y - 34, w, 34, theme === "factory" ? 0xb9bcc6 : 0xd9c39a);
+      for (let i = 0; i < 3; i++) g.poly([x + (i * w) / 3, y - 34, x + (i * w) / 3, y - 50, x + ((i + 1) * w) / 3, y - 34]).fill(roof);
+      if (theme === "factory") {
+        box(g, x + w - 12, y - 66, 8, 30, 0x8a3a2a);
+        if (open) for (let i = 0; i < 3; i++) dot(g, x + w - 8 + i * 3 + Math.sin(t + i) * 2, y - 70 - ((t * 10 + i * 9) % 26), 3 + i, 0xeef0f5, 0.7);
+      }
+      box(g, x + 6, y - 24, 26, 24, 0x6b7080);
+      for (let i = 0; i < 5; i++) box(g, x + 6, y - 22 + i * 5, 26, 1, 0x9aa0b0);
+      for (let i = 0; i < 2; i++) box(g, x + 38 + i * 10, y - 26, 7, 9, lit);
+      box(g, x + 40, y - 10, 10, 10, 0xb98a55);
+      box(g, x + 50, y - 8, 8, 8, 0xa57a48);
+      break;
+    }
+    case "shelf":
+    case "shop": {
+      // 整面玻璃＋貨架＋條紋雨棚
+      box(g, x, y - 48, w, 48, 0xf1efe9);
+      box(g, x - 2, y - 58, w + 4, 12, roof);
+      for (let i = 0; i < 4; i++) box(g, x + 6 + i * ((w - 12) / 4), y - 55, (w - 12) / 4 - 3, 5, 0xffffff);
+      box(g, x + 3, y - 34, w - 6, 34, open ? 0xbfe6f5 : 0x4a5070);
+      for (let r = 0; r < 3; r++) for (let i = 0; i < 9; i++) if ((i + r) % 4) box(g, x + 6 + i * ((w - 12) / 9), y - 28 + r * 10, 4, 6, SHIRT[(i + r * 2) % SHIRT.length]!);
+      box(g, mid - 6, y - 20, 12, 20, 0x8fc4dc);
+      box(g, mid - 0.5, y - 20, 1, 20, 0xffffff);
+      for (let i = 0; i < 7; i++) box(g, x + (i * w) / 7, y - 40, w / 7, 7, i % 2 ? 0xffffff : roof);
+      break;
+    }
+    case "restaurant": {
+      // 町屋：瓦屋頂、暖簾、紅燈籠
+      box(g, x, y - 42, w, 42, 0x9a6b45);
+      g.poly([x - 5, y - 42, x + 6, y - 58, x + w - 6, y - 58, x + w + 5, y - 42]).fill(0x3d4254);
+      for (let i = 0; i < 9; i++) box(g, x + 4 + i * ((w - 8) / 9), y - 56, 1, 13, 0x555b70);
+      box(g, x + 12, y - 40, w - 24, 8, 0xf4e3c1);
+      box(g, x + 10, y - 26, w - 20, 26, lit);
+      for (let i = 0; i < 4; i++) box(g, x + 11 + i * ((w - 22) / 4), y - 26, (w - 22) / 4 - 1.5, 11 + Math.sin(t * 2 + i) * 0.8, 0x9b2f3f);
+      for (const lx of [x + 5, x + w - 5]) {
+        dot(g, lx + Math.sin(t * 1.6) * 0.8, y - 24, 4.5, open ? 0xe4533f : 0x6b4a4a);
+        box(g, lx - 2, y - 30, 4, 2, 0x22242e);
+      }
+      break;
+    }
+    case "classroom":
+    case "clinic":
+    case "bank":
+    case "lab":
+    case "office":
+    case "server": {
+      // 多層樓房：一格一格的窗、各自的招牌
+      const top = theme === "bank" ? y - 52 : y - 56;
+      box(g, x, top, w, y - top, theme === "bank" ? 0xe4dccb : theme === "clinic" || theme === "lab" ? 0xf2f6f8 : theme === "server" ? 0x7d8498 : 0xcfd6e4);
+      for (let r = 0; r < 2; r++) for (let i = 0; i < 4; i++) box(g, x + 5 + i * ((w - 8) / 4), top + 10 + r * 13, (w - 8) / 4 - 4, 8, open && (i + r + Math.floor(t / 3)) % 5 ? 0xbfe6f5 : 0x6b7390);
+      box(g, x - 2, top - 6, w + 4, 8, roof);
+      if (theme === "bank") {
+        g.poly([x - 2, top - 6, mid, top - 18, x + w + 2, top - 6]).fill(0xcfc6b0);
+        for (let i = 0; i < 5; i++) box(g, x + 6 + i * ((w - 16) / 4), y - 22, 4, 22, 0xffffff);
+      } else if (theme === "clinic") {
+        box(g, mid - 3, top - 18, 6, 14, 0xe4533f);
+        box(g, mid - 7, top - 14, 14, 6, 0xe4533f);
+      } else if (theme === "server") {
+        for (let i = 0; i < 6; i++) box(g, x + 8 + i * 8, top - 2, 3, 2, Math.sin(t * 5 + i) > 0 ? 0x4fff9a : 0x2a6a4a);
+      } else if (theme === "classroom") {
+        box(g, mid - 1, top - 20, 2, 14, 0x555a66);
+        g.poly([mid + 1, top - 20, mid + 14, top - 17 + Math.sin(t * 3), mid + 1, top - 13]).fill(0xff6f91);
+      }
+      box(g, mid - 7, y - 16, 14, 16, 0x8fc4dc);
+      box(g, mid - 0.5, y - 16, 1, 16, 0xffffff);
+      break;
+    }
+    case "hotel":
+    case "bath": {
+      box(g, x, y - 38, w, 38, 0x8a6a46);
+      g.poly([x - 6, y - 38, x + 8, y - 54, x + w - 8, y - 54, x + w + 6, y - 38]).fill(roof);
+      for (let i = 0; i < 4; i++) box(g, x + 5 + i * ((w - 10) / 4), y - 32, (w - 10) / 4 - 4, 13, lit);
+      box(g, mid - 8, y - 15, 16, 15, 0x3d2b1f);
+      box(g, mid - 8, y - 15, 16, 6, 0x2f5d8a);
+      if (theme === "bath" || open) for (let i = 0; i < 3; i++) dot(g, x + 14 + i * 17 + Math.sin(t + i) * 3, y - 56 - ((t * 7 + i * 6) % 18), 4, 0xffffff, 0.5);
+      break;
+    }
+    default: {
+      // 公寓、高樓、車站、車庫等
+      const top = theme === "tower" ? y - 76 : y - 46;
+      box(g, x, top, w, y - top, 0xd8d2c4);
+      box(g, x - 3, top - 10, w + 6, 12, roof);
+      for (let r = 0; r < Math.floor((y - top - 20) / 13); r++) for (let i = 0; i < 4; i++) box(g, x + 6 + i * ((w - 10) / 4), top + 8 + r * 13, (w - 10) / 4 - 4, 8, open && (i + r) % 3 ? 0xffe9a0 : 0x6b7390);
+      box(g, mid - 6, y - 14, 12, 14, 0x6b4f35);
+    }
+  }
+  // 名牌（文字畫在上面）與狀態條
+  box(g, x - 1, y + 7, w + 2, 13, 0xffffff);
+  box(g, x - 1, y + 22, w + 2, 5, 0x333948);
+  box(g, x - 1, y + 22, ((w + 2) * health) / 100, 5, health >= 75 ? 0x4fd18b : health >= 50 ? 0xf2c230 : 0xff6b6b);
+  // 狀態好的店有客人進出
+  if (health >= 60) person(g, x + 6 + ((t * 8 + x) % (w - 12)), y + 1, Math.round(x));
+  if (health >= 80) person(g, x + w - 8 - ((t * 6 + x * 2) % (w - 14)), y + 2, Math.round(x) + 3);
   if (alert) {
     const b = Math.abs(Math.sin(t * 4)) * 4;
-    dot(g, x + w - 4, y - 58 - b, 9, 0xff4f5f);
-    box(g, x + w - 5.5, y - 64 - b, 3, 8, 0xffffff);
-    box(g, x + w - 5.5, y - 54 - b, 3, 3, 0xffffff);
+    dot(g, x + w - 4, y - 62 - b, 9, 0xff4f5f);
+    box(g, x + w - 5.5, y - 68 - b, 3, 8, 0xffffff);
+    box(g, x + w - 5.5, y - 58 - b, 3, 3, 0xffffff);
   }
 }
 
 /** 全景的街道背景：天際線、馬路上的車、行人（忙季人多） */
-export function drawTown(g: Graphics, t: number, count: number, busy: number): void {
-  box(g, 0, 0, W, H, 0x9fcdf0);
-  for (let i = 0; i < 4; i++) dot(g, ((i * 110 + t * 4) % 440) - 40, 18 + (i % 2) * 12, 10, 0xffffff, 0.8);
+export function drawTown(g: Graphics, t: number, count: number, busy: number, night = false): void {
+  box(g, 0, 0, W, H, night ? 0x1c2440 : 0x9fcdf0);
+  if (night) for (let i = 0; i < 24; i++) box(g, (i * 53) % W, (i * 29) % 60, 1, 1, 0xffffff);
+  else for (let i = 0; i < 4; i++) {
+    const x = ((i * 110 + t * 4) % 440) - 40;
+    const y = 18 + (i % 2) * 12;
+    dot(g, x, y, 9, 0xffffff, 0.85);
+    dot(g, x + 11, y + 2, 7, 0xffffff, 0.85);
+    dot(g, x - 11, y + 3, 6, 0xffffff, 0.85);
+  }
   const ground = count <= 5 ? 140 : 174;
-  for (let i = 0; i < 10; i++) box(g, i * 38, ground - 60 - ((i * 7) % 5) * 12, 32, 60 + ((i * 7) % 5) * 12, 0x8bb4d8);
+  for (let i = 0; i < 10; i++) {
+    const h = 60 + ((i * 7) % 5) * 12;
+    box(g, i * 38, ground - h, 32, h, night ? 0x2b3660 : 0x8bb4d8);
+    for (let r = 0; r < h / 12 - 1; r++) for (let c = 0; c < 3; c++) if ((i + r * 2 + c) % (night ? 3 : 2) === 0) box(g, i * 38 + 4 + c * 9, ground - h + 6 + r * 12, 5, 6, night ? 0xffe9a0 : 0xbdd9ee);
+  }
   if (count > 5) box(g, 0, 82, W, 12, 0x8d909c);
   box(g, 0, ground, W, 14, 0xbfc2ca);
   box(g, 0, ground + 14, W, H - ground - 14, 0x55596a);

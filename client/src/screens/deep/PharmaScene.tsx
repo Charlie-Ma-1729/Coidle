@@ -320,6 +320,12 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
       <VTab id="market">
       <Card title="🎟️ 會員點數" right={<Chip tone="dim">{["不辦", "標準", "加強"][loy]}</Chip>}>
         <div class="stack">
+          {d.card ? (
+            <p class="small">
+              ✅ 已併入集團會員：回饋率 {d.card.rate}%（在集團首頁統一調整）。藥妝會員 {(d.cardMembers ?? 0).toLocaleString()} 人＋商場會員 {d.card.mall.toLocaleString()} 人互相通用。昨天發出 {money(d.cardIssued ?? 0)}、兌換 {money(d.cardRedeemed ?? 0)}，未兌換點數 {money(Math.round(d.cardPoints ?? 0))}。
+            </p>
+          ) : (
+          <>
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {([0, 1, 2] as const).map((n) => (
               <Btn key={n} small kind={loy === n ? "primary" : "ghost"} onClick={() => act("setLoyalty", { tier: n }, "已調整會員點數方案")}>
@@ -328,6 +334,9 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
             ))}
           </div>
           <p class="small dim">標準方案大致打平略賺，加強方案不划算——點數比較像穩住回頭客的保險。口碑（現在 {rep}）會影響所有需求：滿足率越高，口碑越往上；缺貨與擋病人都會讓它掉。</p>
+          <p class="small dim">集團首頁啟用「集團共用會員」後，藥妝會自動併進去。</p>
+          </>
+          )}
         </div>
       </Card>
       </VTab>

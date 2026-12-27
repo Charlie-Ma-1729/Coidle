@@ -1,5 +1,5 @@
 // 各事業的營運看板（docs/reality-overhaul-plan.md §12）：每日冒出要裁決的事，據點狀態影響營收。
-import { AGENCY, OPS_EVENT_BY_ID, agencyDaily, agencySignBlocker, applyOpsChoice, brandById, busyOf, newDeal, opsCost, opsDaily, opsMult, linkBonus, linkCtx, vScale, type AgencyState, type MallState, type OpsGroup, type TimeInfo } from "@coidle/shared";
+import { AGENCY, FOCUS, STYLE, STYLE_AXES, calendarDay, managerCands, opsLocations, OPS_EVENT_BY_ID, agencyDaily, agencySignBlocker, applyOpsChoice, brandById, busyOf, newDeal, opsCost, opsDaily, opsMult, linkBonus, linkCtx, vScale, type AgencyState, type MallState, type OpsGroup, type TimeInfo } from "@coidle/shared";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
 import { credit, pay, walletOf } from "./wallet";
@@ -14,7 +14,7 @@ export function opsVenturesDaily(s: MallState, time: TimeInfo): void {
     const kind = key.split("#")[0]!;
     for (const line of opsDaily(kind, ++i, v, time.day, time.month, s.seed)) addLog(s, "info", `「${nameOf(v, key)}」${line}`);
     if (kind === "tech") agencyRun(s, v, time);
-    const extra = Math.round((v.last?.revenue ?? 0) * (opsMult(kind, v) - 1 + linkBonus(kind, ctx)));
+    const extra = Math.round((v.last?.revenue ?? 0) * (opsMult(kind, v, time.month) - 1 + linkBonus(kind, ctx)));
     if (!extra) continue;
     const g = v as Parameters<typeof credit>[1];
     if (extra > 0) credit(s, g, extra);
@@ -94,5 +94,41 @@ export function agencyCommand(s: MallState, key: string, op: string, brand: stri
   v.profit = (v.profit ?? 0) - fee;
   (a.deals ??= []).push(newDeal(brand, day));
   addLog(s, "info", `🌐 取得 ${b.name}（${b.what}）的代理權。`);
+  return null;
+}
+
+export function opsSet(s: MallState, key: string, what: string, target: string, value: string, day: number): string | null {
+  const v = (s.ventures as unknown as Record<string, OpsGroup | undefined> | undefined)?.[key];
+  if (!v) return "沒有這個事業";
+  const kind = key.split("#")[0]!;
+  const ops = (v.ops ??= {});
+  if (what === "policy") {
+    const axis = STYLE_AXES[kind]?.find((a) => a.id === target);
+    const opt = axis?.options.find((o) => o.id === value);
+    if (!axis || !opt) return "沒有這個方針";
+    const last = ops.policyAt?.[target];
+    if (last !== undefined && day - last < STYLE.policyCooldown) return `方針剛改過，再 ${STYLE.policyCooldown - (day - last)} 天才能改`;
+    (ops.policy ??= {})[target] = value;
+    (ops.policyAt ??= {})[target] = day;
+    addLog(s, "info", `「${nameOf(v, key)}」${axis.name}改為「${opt.name}」。`);
+    return null;
+  }
+  const loc = opsLocations(kind, v).find((l) => l.id === target);
+  if (!loc) return "沒有這個據點";
+  if (what === "focus") {
+    if (!FOCUS.some((o) => o.id === value)) return "沒有這個選項";
+    (ops.focus ??= {})[target] = value;
+    return null;
+  }
+  const cand = managerCands(key, target, calendarDay(day).m).find((m) => m.type === value);
+  if (!cand) return "這位人選已經不在了";
+  const cost = Math.round(STYLE.hireCost * Math.max(vScale(30_000), v.last?.cost ?? 0) * 0.5);
+  const g = v as Parameters<typeof pay>[1];
+  if (walletOf(s, g) < cost) return "事業的資金不足";
+  pay(s, g, cost);
+  s.today.fixed += cost;
+  v.profit = (v.profit ?? 0) - cost;
+  (ops.mgr ??= {})[target] = cand;
+  addLog(s, "info", `「${nameOf(v, key)}」${loc.name}由 ${cand.name} 接手。`);
   return null;
 }

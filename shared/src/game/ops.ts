@@ -1,6 +1,8 @@
 // 事業的營運層（docs/reality-overhaul-plan.md §12、§13）：據點狀態、年度忙閒、偶爾要裁決的事件。
 // 玩家是集團負責人：只看狀況、遇事裁決，不做逐店調價。純函式、決定性。
 
+import { locFx, policyFx, repOf, styleFx, styleRevenue, type StyleState } from "./ventureStyle";
+
 export type OpsTheme = "classroom" | "office" | "restaurant" | "factory" | "shelf" | "shop" | "clinic" | "warehouse" | "truck" | "lab" | "bank" | "street" | "station" | "depot" | "apartment" | "tower" | "hotel" | "bath" | "field" | "server" | "locker";
 
 export interface OpsLoc {
@@ -15,7 +17,7 @@ export interface OpsCase {
   ev: string;
   due: number;
 }
-export interface OpsState {
+export interface OpsState extends StyleState {
   /** 各據點的狀態 0–100（沒列＝80） */
   h?: Record<string, number>;
   q?: OpsCase[];
@@ -165,13 +167,14 @@ export const OPS_CALENDAR: Record<string, { busy: number[]; note: string }> = {
 export const busyOf = (kind: string, month: number): number => OPS_CALENDAR[kind]?.busy[month - 1] ?? 1;
 export const healthOf = (ops: OpsState | undefined, loc: string): number => ops?.h?.[loc] ?? OPS.base;
 
-/** 營收係數：平均狀態 80＝1.0，100＝1.04，40＝0.92 */
-export function opsMult(kind: string, v: OpsVenture): number {
+/** 營收係數：據點狀態（80＝持平）＋經營方針、店長、口碑 */
+export function opsMult(kind: string, v: OpsVenture, month = 1): number {
   if (!v.ops) return 1;
   const locs = opsLocations(kind, v);
   if (!locs.length) return 1;
   const avg = locs.reduce((n, l) => n + healthOf(v.ops, l.id), 0) / locs.length;
-  return 1 + (avg - OPS.base) * 0.002;
+  const fx = styleFx(kind, v.ops, locs.map((l) => l.id), busyOf(kind, month));
+  return 1 + (avg - OPS.base) * 0.002 + styleRevenue(fx, repOf(v.ops));
 }
 
 const h32 = (a: number, b: number): number => {
@@ -202,11 +205,20 @@ export function opsDaily(kind: string, key: number, v: OpsVenture, day: number, 
   const name = (id: string): string => locs.find((l) => l.id === id)?.name ?? "";
   ops.q = (ops.q ?? []).filter((c) => locs.some((l) => l.id === c.loc));
   for (const c of [...ops.q]) if (c.due <= day) logs.push(`⌛ ${name(c.loc)}・${applyOpsChoice(v, c, "skip", seed)}（逾期未處理）`);
+  const policy = policyFx(kind, ops);
+  const busy = busyOf(kind, month);
+  // 狀態往「方針＋店長＋本月重點」決定的水準靠近
   for (const l of locs) {
     const h = healthOf(ops, l.id);
-    if (h !== OPS.base) (ops.h ??= {})[l.id] = clamp(h + Math.sign(OPS.base - h) * Math.min(OPS.drift, Math.abs(OPS.base - h)));
+    const goal = clamp(OPS.base + policy.health + locFx(ops, l.id, busy).health);
+    if (h !== goal) (ops.h ??= {})[l.id] = clamp(h + Math.sign(goal - h) * Math.min(OPS.drift, Math.abs(goal - h)));
   }
-  const p = OPS.chance * busyOf(kind, month) * Math.min(1.5, 0.5 + locs.length / 6);
+  // 口碑：方針慢慢累積，據點狀態太差會掉
+  const fx = styleFx(kind, ops, locs.map((l) => l.id), busy);
+  const avg = locs.reduce((n, l) => n + healthOf(ops, l.id), 0) / locs.length;
+  const drift = fx.rep + (avg < 60 ? -0.15 : avg > 85 ? 0.04 : 0);
+  if (drift) ops.rep = Math.max(0, Math.min(100, Math.round((repOf(ops) + drift) * 100) / 100));
+  const p = OPS.chance * busy * Math.max(0.2, 1 + fx.events) * Math.min(1.5, 0.5 + locs.length / 6);
   if ((ops.q?.length ?? 0) < OPS.maxCases && h32(seed ^ (key * 7919), day) < p) {
     const free = locs.filter((l) => !ops.q!.some((c) => c.loc === l.id));
     const loc = free[Math.floor(h32(seed ^ 0x10c, day + key) * free.length)];

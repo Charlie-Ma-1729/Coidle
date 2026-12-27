@@ -116,6 +116,7 @@ export type Command =
   | { type: "groupBorrow"; kind: string; amount: number }
   | { type: "groupRepay"; id: number; amount: number }
   | { type: "opsChoice"; key: string; id: number; option: string }
+  | { type: "opsSet"; key: string; what: "policy" | "manager" | "focus"; target: string; value: string }
   | { type: "agency"; key: string; op: "sign" | "level" | "drop"; brand: string; level?: "low" | "mid" | "high" }
   | { type: "staffingOps"; accept?: number; workers?: number; classes?: number; priceMult?: number; tuitionMult?: number; focus?: "dispatch" | "training" | "none" }
   | { type: "resolveStaffingEvent"; optionId: string }

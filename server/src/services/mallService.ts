@@ -501,6 +501,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 代表集團借款 ¥${Math.round(cmd.amount).toLocaleString("en-US")}`;
     case "groupRepay":
       return `${actor} 提前償還集團借款`;
+    case "opsSet":
+      return `${actor} 調整了事業的經營方針`;
     case "agency":
       return `${actor} 調整了品牌代理`;
     case "opsChoice":
@@ -550,7 +552,7 @@ export interface ClockPatch {
  * 所有操作都是同步的（node:sqlite），所以同一座商場不會有交錯的競態。
  */
 /** 集團本部能下的指令：事業、集團庫、標案 */
-const HQ_COMMANDS = new Set<Command["type"]>(["renameGroup", "foundVenture", "renameVenture", "reviewChoice", "withdrawVenture", "groupTransfer", "groupBorrow", "groupRepay", "opsChoice", "agency", "staffingOps", "ventureOps", "resolveVentureEvent", "ventureAct", "tenderBid", "tenderWithdraw", "resolveStaffingEvent", "ventureSpecial", "setPolitics", "setHqLegal", "tenderPeek"]);
+const HQ_COMMANDS = new Set<Command["type"]>(["renameGroup", "foundVenture", "renameVenture", "reviewChoice", "withdrawVenture", "groupTransfer", "groupBorrow", "groupRepay", "opsChoice", "agency", "opsSet", "staffingOps", "ventureOps", "resolveVentureEvent", "ventureAct", "tenderBid", "tenderWithdraw", "resolveStaffingEvent", "ventureSpecial", "setPolitics", "setHqLegal", "tenderPeek"]);
 
 export class MallService {
   private cache = new Map<number, MallState>();
@@ -1468,6 +1470,7 @@ export class MallService {
       const mm = m.members;
       return { id, name: this.mallNameOf(id), count: mm?.count ?? 0, pool: poolNow(mm?.link, m.tick, TICKS_PER_DAY), points: Math.round(mm?.points ?? 0), issued: mm?.lastDayIssued ?? 0, redeemed: mm?.lastDayRedeemed ?? 0, cross: mm?.lastDayCross ?? 0, cleared: mm?.lastDayCleared ?? 0, linked: !!mm?.link };
     });
+    next.hq.cardMallMembers = cardRows.reduce((a, r) => a + r.count, 0);
     if ((next.hq.cardRate ?? 0) > 0 || cardRows.some((r) => r.count > 0)) next.hq.card = cardRows;
     else delete next.hq.card;
     next.hq.list = this.holding.db
@@ -1546,6 +1549,7 @@ export class MallService {
       .mallsOfGroup(gid)
       .filter((x) => x.mall_id !== mallId && x.shares * 2 > this.outstanding(x.mall_id))
       .map((x) => this.load(x.mall_id).members?.count ?? 0);
+    for (const [k, v] of Object.entries(this.load(hq!).ventures ?? {})) if (k.split("#")[0] === "pharma") peers.push((v as { deep?: { pharma?: { cardMembers?: number } } }).deep?.pharma?.cardMembers ?? 0);
     const pool = poolOf(s.members?.count ?? 0, peers);
     // 供託金門檻按集團合計：把同集團其他共用會員商場的未使用點數也算進來
     const peerPoints = Math.round(
