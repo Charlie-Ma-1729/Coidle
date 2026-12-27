@@ -1,4 +1,4 @@
-import {
+import { distressRevenue,
   CONSUMPTION_STANDARD,
   EVENT_DAYS,
   GKIND_MAX_HIST,
@@ -224,7 +224,7 @@ export function genericVenturesDaily(s: MallState, time: TimeInfo): void {
     // 集團本部：有自己據點的事業（旅館、能源、私鐵、不動產、外食）不套總部位置的係數
     const site = s.hq && OWN_LOCATION.has(spec.kind) ? undefined : s.site;
     if (v.promo && v.promo.until <= day) delete v.promo;
-    const mult = (v.promo?.mult ?? 1) * (v.slump?.mult ?? 1) * ventureRevMult(spec.kind) * siteVentureMult(spec.kind, site, time.month) * (hotelDest ? hotelNearMult(site, hotelDest) : 1); // 所在站連動（7.5h；沒位置＝1）
+    const mult = (v.promo?.mult ?? 1) * (v.slump?.mult ?? 1) * ventureRevMult(spec.kind) * distressRevenue(v, day) * siteVentureMult(spec.kind, site, time.month) * (hotelDest ? hotelNearMult(site, hotelDest) : 1); // 所在站連動（7.5h；沒位置＝1）
     const r1 = mult === 1 ? base : { ...base, revenue: Math.round(base.revenue * mult) };
     // 沒處理的現場狀況扣營收（賽馬在 keibaSim 裡自己算）
     const lost = spec.kind === "keiba" ? 0 : settleIssues(spec.kind, v, day, r1.revenue);

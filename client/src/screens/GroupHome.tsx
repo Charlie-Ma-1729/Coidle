@@ -2,8 +2,7 @@ import { AvgNetTable } from "../components/AvgNetTable";
 import { enterMall } from "../groupNav";
 import { SubsidiaryList } from "./SubsidiaryList";
 import { useEffect, useState } from "preact/hooks";
-import {
-  ALL_VENTURE_DEFS,
+import { DISTRESS_NAME, distressStage, ALL_VENTURE_DEFS,
   UNDERCURRENT,
   GEO_PREF_BY_ID,
   hqRent,
@@ -249,6 +248,7 @@ function VentureCard({ k, v }: { k: string; v: GState | StaffingState }) {
       {v.cash !== undefined && <small>現金 {money(v.cash)}{v.cash < 0 ? "（欠集團）" : ""}</small>}
       <small class="dim">累計損益 {money(v.profit)}</small>
       <small>昨日 {v.last ? money(net) : "—"}</small>
+      {distressStage(v as GState, dayOfTick(state.value!.tick)) > 0 && <Chip tone="red">{DISTRESS_NAME[distressStage(v as GState, dayOfTick(state.value!.tick))]}</Chip>}
       {v.event && <Chip tone="amber">有狀況要處理</Chip>}
     </button>
   );

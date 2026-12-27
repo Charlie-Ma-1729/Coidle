@@ -134,6 +134,8 @@ export interface GState {
   tn?: TenderBook;
   /** 承包別的集團的委託（收款與履約成本；沒有就是空的）。見 groupDeals.ts */
   cmIn?: CmIn;
+  /** 欠錢的起算日（docs/reality-overhaul-plan.md §4.1）；told＝已經通知到第幾階段 */
+  distress?: { since: number; told?: number };
   /** 合資資料（這個事業是和別的集團合資的；沒有＝一般事業）。見 jv.ts */
   jv?: JvInfo;
   /** 業績考核狀態（沒有就從現在開始算第一期）。見 groupReview.ts */

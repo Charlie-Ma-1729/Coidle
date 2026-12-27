@@ -4,6 +4,7 @@ import { useState } from "preact/hooks";
 import { dayOfTick, instanceName, orderedOf, type GMetric, type GState, type MallFx, type PublicMallState, type VentureSpec } from "@coidle/shared";
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
+import { DistressNotice } from "../components/DistressNotice";
 import { run } from "../store";
 import { DEEP_SCENES, GAME_KINDS } from "./deep";
 import { TenderPanel } from "./TenderCard";
@@ -208,19 +209,32 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
       )}
     </>
   );
-  if (game && Scene && spec.kind === "talent") return <Scene s={s} spec={spec} v={v} vkey={key} common={common} onBack={onBack} />;
+  const notice = <DistressNotice v={v} day={day} />;
+  if (game && Scene && spec.kind === "talent")
+    return (
+      <>
+        {notice}
+        <Scene s={s} spec={spec} v={v} vkey={key} common={common} onBack={onBack} />
+      </>
+    );
   if (game && Scene && onBack)
     return (
-      <VentureGame s={s} spec={spec} title={instanceName(spec, key, v)} v={v} vkey={key} onBack={onBack}>
-        <Scene s={s} spec={spec} v={v} vkey={key} />
-        {common}
-      </VentureGame>
+      <>
+        {notice}
+        <VentureGame s={s} spec={spec} title={instanceName(spec, key, v)} v={v} vkey={key} onBack={onBack}>
+          <Scene s={s} spec={spec} v={v} vkey={key} />
+          {common}
+        </VentureGame>
+      </>
     );
   return (
+    <>
+    {notice}
     <VTabs vkey={key} tabs={(v.deep as Record<string, unknown> | undefined)?.[spec.kind] ? VENTURE_TABS[spec.kind] : undefined}>
       {Scene && <Scene s={s} spec={spec} v={v} vkey={key} />}
       {common}
     </VTabs>
+    </>
   );
 }
 

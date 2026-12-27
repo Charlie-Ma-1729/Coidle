@@ -28,6 +28,7 @@ import {
   maxClasses,
   maxWorkers,
   staffingDay,
+  distressRevenue,
   staffingPayroll,
   taxPortion,
   type MallState,
@@ -41,6 +42,7 @@ import {
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
 import { genericVenturesDaily, initGeneric } from "./ventureKit";
+import { distressDaily } from "./distress";
 import { deliverOrders } from "./orders";
 import { addTo, balanceOf, credit, pay, walletOf } from "./wallet";
 
@@ -286,6 +288,7 @@ export function resolveStaffingEvent(s: MallState, optionId: string, time: { day
 export function venturesDaily(s: MallState, time: TimeInfo): void {
   deliverOrders(s, time.day); // 工期到了的訂單先到貨
   genericVenturesDaily(s, time); // 階段 4 的事業（通用框架）
+  distressDaily(s, time.day); // 事業沒錢的後果（四階段）
   const v = s.ventures?.staffing;
   if (!v) return;
   const day = time.day;
@@ -297,7 +300,7 @@ export function venturesDaily(s: MallState, time: TimeInfo): void {
   }
   if (v.slump && v.slump.until <= day) delete v.slump;
   if (v.promo && v.promo.until <= day) delete v.promo;
-  const r = staffingDay(v, day, s.shops.length, (v.slump?.mult ?? 1) * (v.promo?.mult ?? 1));
+  const r = staffingDay(v, day, s.shops.length, (v.slump?.mult ?? 1) * (v.promo?.mult ?? 1) * distressRevenue(v, day));
   const g = v as unknown as GState;
   r.revenue -= settleIssues("staffing", g, day, r.revenue);
   credit(s, v, r.revenue - r.cost); // 分配制：進事業自己的現金；舊事業進商場現金

@@ -82,7 +82,7 @@ export function reviewChoice(s: MallState, key: string, choice: string, day: num
 }
 
 /** 撤退：把事業結束，現金與資產回收價值（單位成本 × 回收比例）併回集團庫。合資、有標案在身的事業不能撤退 */
-export function withdrawVenture(s: MallState, key: string): Err {
+export function withdrawVenture(s: MallState, key: string, rate = 1): Err {
   const spec = specOfKey(key);
   const v = (s.ventures as Record<string, GState | undefined> | undefined)?.[key];
   if (!spec || !v) return "沒有這個事業";
@@ -93,7 +93,7 @@ export function withdrawVenture(s: MallState, key: string): Err {
   if (Object.values(s.group.tj?.bids ?? {}).some((b) => key in b.shares)) return "這個事業還在共同企業體的投標裡，不能撤退";
   if (v.cmIn?.deals.length) return "這個事業還有承包中的委託，不能撤退（先在「集團間往來」卡結束委託）";
   if (Object.keys((v.deep?.finance as { lend?: { loans?: object } } | undefined)?.lend?.loans ?? {}).length > 0) return "還有放款沒收回（借款人還沒還清），不能撤退";
-  const refund = ventureAssetValue(key, v);
+  const refund = Math.round(ventureAssetValue(key, v) * rate);
   const cash = v.cash ?? 0;
   const total = Math.round(refund + cash);
   const name = nameOf(v, key);

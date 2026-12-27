@@ -103,6 +103,7 @@ export * from "./game/site/regularRegion";
 export * from "./game/deep/logisticsCover";
 export * from "./game/deep/talentRules";
 export * from "./game/deep/talentCareer";
+export * from "./game/distress";
 export * from "./game/deep/talentMedia";
 export * from "./game/deep/talentSpec";
 export * from "./game/deep/pharmaRules";
