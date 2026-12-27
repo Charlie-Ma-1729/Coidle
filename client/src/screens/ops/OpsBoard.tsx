@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 import { createPortal } from "preact/compat";
 import { Application, Graphics, Text } from "pixi.js";
-import { OPS_CALENDAR, OPS_EVENT_BY_ID, busyOf, dayOfTick, healthOf, opsCost, opsLocations, calendarDay, vScale, type OpsVenture, type PublicMallState } from "@coidle/shared";
+import { VENTURE_LINKS, LINK_CAP, linksFor, linkCtx, AGENCY, AGENCY_BRANDS, AGENCY_LEVEL_NAME, agencySignBlocker, agencyTarget, brandById, type AgencyLevel, type AgencyState, OPS_CALENDAR, OPS_EVENT_BY_ID, busyOf, dayOfTick, healthOf, opsCost, opsLocations, calendarDay, vScale, type OpsVenture, type PublicMallState } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
 import { run } from "../../store";
@@ -10,6 +10,8 @@ import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { H, W, drawFacade, drawPlace, drawTown } from "./opsDraw";
 
 type V = OpsVenture & { last?: { revenue: number; cost: number } };
+
+const KIND_NAME: Record<string, string> = { talent: "藝人事務所", rail: "私鐵", ads: "廣告媒體", staffing: "人力派遣", tech: "科技", estate: "不動產", logistics: "物流" };
 
 /** 全景裡第 i 個據點的左下角（一排 5 個、不滿一排置中） */
 const slot = (i: number, n: number): { x: number; y: number } => {
@@ -105,12 +107,62 @@ function OpsScene({ v, kind, sel, month, onPick }: { v: V; kind: string; sel: st
   );
 }
 
+function AgencyCard({ s, v, vkey }: { s: PublicMallState; v: V; vkey: string }) {
+  const a = (v as V & { agency?: AgencyState }).agency;
+  const day = dayOfTick(s.tick);
+  const deals = a?.deals ?? [];
+  return (
+    <Card title="🌐 海外品牌代理" right={<Chip tone="cyan">{`${deals.length}／${AGENCY.max}・續約成功 ${a?.wins ?? 0} 次`}</Chip>}>
+      {deals.map((d) => {
+        const b = brandById(d.brand)!;
+        const rate = Math.round((d.sold / agencyTarget(b.tier)) * 100);
+        return (
+          <div key={d.brand} class="stack" style={{ marginBottom: 12 }}>
+            <b>
+              {b.name}・{b.what}
+            </b>
+            <div class="small">
+              年度目標 {rate}%（剩 {Math.max(0, 360 - (day - d.since))} 天）・庫存 {money(d.stock)}・缺貨少賣 {money(d.missed)}・下次進貨 {Math.max(0, d.next - day)} 天後
+            </div>
+            <div class="row wrap">
+              {(Object.keys(AGENCY.levels) as AgencyLevel[]).map((l) => (
+                <Btn key={l} small kind={d.level === l ? "primary" : "ghost"} onClick={() => run({ type: "agency", key: vkey, op: "level", brand: d.brand, level: l }, "進貨量已調整")}>
+                  {AGENCY_LEVEL_NAME[l]}
+                </Btn>
+              ))}
+              <Btn small kind="danger" onClick={() => run({ type: "agency", key: vkey, op: "drop", brand: d.brand }, "已中止代理")}>
+                中止代理
+              </Btn>
+            </div>
+          </div>
+        );
+      })}
+      <details>
+        <summary class="small">洽談新代理</summary>
+        <div class="row wrap">
+          {AGENCY_BRANDS.filter((b) => !deals.some((d) => d.brand === b.id)).map((b) => {
+            const why = agencySignBlocker(a, b.id);
+            return (
+              <Btn key={b.id} small kind="ghost" disabled={!!why} title={why ?? ""} onClick={() => run({ type: "agency", key: vkey, op: "sign", brand: b.id }, "簽下代理權")}>
+                {b.name}（{b.what}）{why ? `・${why}` : `・簽約金 ${money(AGENCY.fee[b.tier]!)}`}
+              </Btn>
+            );
+          })}
+        </div>
+      </details>
+      <p class="small dim">每季照選的量自動進貨：積極進貨忙季不缺貨、淡季壓庫存。一年內賣到目標才續約。有自家物流時毛利多 3%。</p>
+    </Card>
+  );
+}
+
 export function OpsBoard({ s, v, vkey, title }: { s: PublicMallState; v: V; vkey: string; title: string }) {
   const kind = vkey.split("#")[0]!;
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<string | null>(null);
   const locs = opsLocations(kind, v);
-  if (!locs.length) return null;
+  // 科技事業還沒有據點也要能洽談代理
+  if (!locs.length && kind !== "tech") return null;
+  const links = linksFor(kind, linkCtx(s.ventures as unknown as Record<string, unknown> | undefined, !!s.hq?.cardRate));
   const day = dayOfTick(s.tick);
   const month = calendarDay(day).m;
   const cases = v.ops?.q ?? [];
@@ -180,6 +232,23 @@ export function OpsBoard({ s, v, vkey, title }: { s: PublicMallState; v: V; vkey
                 );
               })}
               {!!shown.length && <p class="small dim">逾期沒裁決，會照右邊那個選項處理。</p>}
+            </Card>
+            {kind === "tech" && <AgencyCard s={s} v={v} vkey={vkey} />}
+            <Card title="🔗 集團連動" right={<Chip tone={links.length ? "green" : "dim"}>{`營收 +${Math.round(Math.min(LINK_CAP, links.reduce((n, l) => n + l.bonus, 0)) * 100)}%`}</Chip>}>
+              {links.length ? (
+                links.map((l) => (
+                  <p key={l.id} class="small">
+                    ✅ {l.text} +{Math.round(l.bonus * 100)}%
+                  </p>
+                ))
+              ) : (
+                <p class="small dim">開了相關的事業就會互相撐場。</p>
+              )}
+              {VENTURE_LINKS.filter((l) => l.to.includes(kind) && !links.includes(l)).map((l) => (
+                <p key={l.id} class="small dim">
+                  ⬜ {l.text}（{l.from === "mall" ? "要啟用集團共用會員" : `要有${KIND_NAME[l.from] ?? l.from}${l.need === "star" ? "的當紅藝人" : ""}`}）
+                </p>
+              ))}
             </Card>
             {cal && (
               <Card title="🗓️ 年度忙閒">

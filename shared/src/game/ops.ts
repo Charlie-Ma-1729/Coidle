@@ -124,6 +124,7 @@ const ASSET_LOC: Record<string, { theme: OpsTheme; name: string; icon: string; m
 export interface OpsVenture {
   assets?: Record<string, number>;
   ops?: OpsState;
+  agency?: import("./agency").AgencyState;
   classes?: number;
   contracts?: { id: number; client: string }[];
 }
@@ -137,6 +138,7 @@ export function opsLocations(kind: string, v: OpsVenture): OpsLoc[] {
     return out;
   }
   if (kind === "talent" || kind === "keiba") return out;
+  if (kind === "tech") for (const d of v.agency?.deals ?? []) out.push({ id: `ag_${d.brand}`, name: `代理專櫃：${d.brand}`, theme: "shop", icon: "🌐" });
   for (const [asset, n] of Object.entries(v.assets ?? {})) {
     const d = ASSET_LOC[asset];
     if (!d || n <= 0) continue;

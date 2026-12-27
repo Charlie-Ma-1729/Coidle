@@ -79,6 +79,8 @@ export function grantLicense(s: MallState, v: GState, lineId: string): void {
 
 export interface BuildOpts {
   node?: string;
+  /** 編成買中古車 */
+  used?: boolean;
 }
 
 /**
@@ -109,12 +111,14 @@ export function buildProject(s: MallState, v: GState, asset: string, day: number
     if (!railNodeReachable(node, st.line, plan)) return "這個節點還沒有軌道連到：先蓋區間";
     if (taken.includes(node)) return "這個節點已經有車站了";
   }
-  if (walletOf(s, v) < def.cost) return `資金不足（工程款 ${money(def.cost)}）`;
+  const used = a === "trains" && !!opts.used;
+  const price = used ? Math.round(def.cost * RAIL.usedCar.price) : def.cost;
+  if (walletOf(s, v) < price) return `資金不足（工程款 ${money(price)}）`;
   if (st.line) materialize(v);
-  pay(s, v, def.cost);
-  s.today.fixed += def.cost;
-  v.profit -= def.cost;
-  (st.queue ??= []).push({ id: `${a}${day}${st.queue.length}`, asset: a, start: day, due: day + RAIL.buildDays[a]!, ...(node ? { node } : {}) });
+  pay(s, v, price);
+  s.today.fixed += price;
+  v.profit -= price;
+  (st.queue ??= []).push({ id: `${a}${day}${st.queue.length}`, asset: a, start: day, due: day + (used ? RAIL.usedCar.days : RAIL.buildDays[a]!), ...(node ? { node } : {}), ...(used ? { used } : {}) });
   return null;
 }
 
@@ -124,7 +128,7 @@ export function cancelProject(s: MallState, v: GState, id: string): Err {
   const i = (st.queue ?? []).findIndex((x) => x.id === id);
   if (i < 0) return "找不到這件工程";
   const p = st.queue![i]!;
-  const back = Math.round(specAsset(p.asset).cost * 0.5);
+  const back = Math.round(specAsset(p.asset).cost * (p.used ? RAIL.usedCar.price : 1) * 0.5);
   pay(s, v, -back);
   v.profit += back;
   st.queue!.splice(i, 1);
@@ -134,6 +138,7 @@ export function cancelProject(s: MallState, v: GState, id: string): Err {
 /** 完工：資產數量＋路網（區間數、車站記下節點） */
 function complete(v: GState, p: NonNullable<RailDeep["queue"]>[number]): void {
   const st = railOf(v);
+  if (p.used) st.used = (st.used ?? 0) + 1;
   if (st.line) {
     materialize(v);
     if (p.asset === "tracks") st.segs = (st.segs ?? 0) + 1;
@@ -153,6 +158,10 @@ export const railSim: DeepSim = {
   daily(s, v, _key, c: GCtx, base: GDay): GDay {
     const st = railOf(v);
     const storm = (c.weather?.hours.storm ?? 0) >= 6;
+    if (st.refit && st.refit <= c.day) {
+      delete st.refit;
+      st.used = Math.max(0, (st.used ?? 0) - 1);
+    }
     for (const p of [...(st.queue ?? [])]) {
       if (storm) p.due += 1; // 颱風日停工
       if (c.day >= p.due) {
@@ -175,7 +184,19 @@ export const railSim: DeepSim = {
     const st = railOf(v);
     switch (action) {
       case "build":
-        return buildProject(s, v, String(args.asset), day, { node: args.node === undefined ? undefined : String(args.node) });
+        return buildProject(s, v, String(args.asset), day, { node: args.node === undefined ? undefined : String(args.node), used: args.used === true });
+      case "refitTrain": {
+        const st = railOf(v);
+        if (!(st.used ?? 0)) return "沒有中古車要整修";
+        if (st.refit) return "已經有一組在整修";
+        const price = Math.round(specAsset("trains").cost * RAIL.usedCar.refitPrice);
+        if (walletOf(s, v) < price) return `資金不足（${money(price)}）`;
+        pay(s, v, price);
+        s.today.fixed += price;
+        v.profit -= price;
+        st.refit = day + RAIL.usedCar.refitDays;
+        return null;
+      }
       case "cancelBuild":
         return cancelProject(s, v, String(args.id));
       case "setService": {

@@ -108,6 +108,8 @@ export interface GDay {
 export interface GState {
   /** 營運看板：據點狀態與待裁決的事（見 ops.ts） */
   ops?: import("./ops").OpsState;
+  /** 科技事業的海外品牌代理（見 agency.ts） */
+  agency?: import("./agency").AgencyState;
   /** 現場狀況（見 ventureIssues.ts）：還沒處理的、已處理但結算時還要扣一部分的 */
   issues?: { id: string; day: number }[];
   handled?: { day: number; rate: number };

@@ -48,7 +48,7 @@ const AUTHORITY = new Set([
   "buildShop", "cancelBuild", "closeShop", "moveShop", "convertShop", "enlargeShop", "clearLegacy", "expandZone", "buildFacility", "endFacilityLease", "setConcept",
   "fileRehab", "fileBankruptcy", "submitPlan", "extendLoans", "foundGroup", "renameGroup", "foundVenture", "renameVenture", "upgradeGroupFunds", "reviewChoice", "withdrawVenture",
 ]);
-const FIN = new Set(["takeLoan", "repayLoan", "setInsurance", "setBizInsurance", "payBill", "groupTransfer", "groupBorrow", "groupRepay", "tenderBid", "tenderWithdraw"]);
+const FIN = new Set(["takeLoan", "repayLoan", "setInsurance", "setBizInsurance", "payBill", "groupTransfer", "groupBorrow", "groupRepay", "agency", "tenderBid", "tenderWithdraw"]);
 const FREE = new Set(["touch"]);
 
 export function scopeOf(type: Command["type"] | string): CommandScope {

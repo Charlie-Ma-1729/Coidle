@@ -100,7 +100,7 @@ import { addLog, isFeatureEnabled, isZoneUnlocked, nextId } from "./state";
 import { completeBuilds, isOpen, placeOrder } from "./step";
 import { reviewChoice, withdrawVenture } from "./groupReview";
 import { groupBorrow, groupRepay } from "./groupFinance";
-import { opsChoice } from "./ops";
+import { agencyCommand, opsChoice } from "./ops";
 import { foundGroup, foundVenture, groupTransfer, renameGroup, renameVenture, resolveStaffingEvent, staffingOps, upgradeGroupFunds } from "./ventures";
 import { resolveVentureEvent, ventureAct, ventureOps } from "./ventureKit";
 import { tenderBid, tenderWithdraw } from "./tender";
@@ -942,6 +942,12 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
 
     case "groupRepay": {
       const e = groupRepay(s, cmd.id, cmd.amount);
+      if (e) return err(e);
+      break;
+    }
+
+    case "agency": {
+      const e = agencyCommand(s, String(cmd.key), cmd.op, String(cmd.brand), cmd.level, dayOfTick(s.tick));
       if (e) return err(e);
       break;
     }

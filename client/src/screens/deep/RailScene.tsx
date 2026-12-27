@@ -127,6 +127,19 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
               </div>
             );
           })}
+          <div class="row" style={{ gap: 8, flexWrap: "wrap" }}>
+            <Btn small kind="ghost" disabled={!!lock("trains")} onClick={() => act("build", { asset: "trains", used: true }, "已買下中古車")}>
+              買大手私鐵的中古車 {money(COSTS.trains! * RAIL.usedCar.price)}（{RAIL.usedCar.days} 天到、故障與電費多）
+            </Btn>
+            {(st.used ?? 0) > 0 && (
+              <Btn small kind="ghost" disabled={!!st.refit} onClick={() => act("refitTrain", {}, "送廠整修")}>
+                {st.refit ? "一組整修中" : `整修一組中古車 ${money(COSTS.trains! * RAIL.usedCar.refitPrice)}（${RAIL.usedCar.refitDays} 天、期間少一組）`}
+              </Btn>
+            )}
+            <span class="small dim">
+              新車 {assetOf(v, "trains") - (st.used ?? 0)} 組・中古 {st.used ?? 0} 組
+            </span>
+          </div>
           {queue.length > 0 && (
             <div class="stack">
               <b class="small">施工中</b>

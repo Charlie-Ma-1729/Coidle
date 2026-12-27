@@ -107,6 +107,8 @@ export * from "./game/distress";
 export * from "./game/staffingClients";
 export * from "./game/groupFinance";
 export * from "./game/ops";
+export * from "./game/agency";
+export * from "./game/ventureLinks";
 export * from "./game/deep/talentMedia";
 export * from "./game/deep/talentSpec";
 export * from "./game/deep/pharmaRules";

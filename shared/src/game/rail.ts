@@ -31,6 +31,8 @@ export const RAIL = {
   trackCost: vScale(9_000),
   stationCost: vScale(7_000),
   trainCost: vScale(6_000),
+  /** 中古車：價格、交車天數、運行成本加成、乘客喜好扣減（依中古比例）；整修＝舊車翻新 */
+  usedCar: { price: 0.45, days: 45, upkeep: 0.35, demand: 0.05, refitPrice: 0.3, refitDays: 60 },
   fixedCost: vScale(25_000),
   /** 班次密度的成本倍率 */
   serviceCost: [0, 1, 1.25, 1.6],
@@ -44,6 +46,10 @@ export const RAIL = {
 
 export interface RailDeep extends RailNetState {
   /** 施工中的案子：資產種類、完工日（遊戲日序）、開工日；車站帶 node（路線與路網見 railLines.ts） */
+  /** 中古車的編成數（故障多、耗電高、乘客較不愛） */
+  used?: number;
+  /** 整修中的中古車：完工日 */
+  refit?: number;
   queue?: RailQueueItem[];
   /** 班次密度 1 疏／2 標準／3 密（預設 2） */
   service?: 1 | 2 | 3;
@@ -88,13 +94,14 @@ export function railDay(v: GState, c: GCtx): GDay {
   const suspended = storm >= 6;
   const pf = priceFactor(Math.min(priceOf(v, "fare"), RAIL.fareCap));
   const price = Math.min(priceOf(v, "fare"), RAIL.fareCap);
-  const scale = scaleOf(c) * railLineDemand(v); // 路線需求倍率：沿線人口與市況（railLines.ts）
+  const oldShare = trains > 0 ? Math.min(1, (railOf(v).used ?? 0) / trains) : 0;
+  const scale = scaleOf(c) * railLineDemand(v) * (1 - RAIL.usedCar.demand * oldShare); // 路線需求倍率：沿線人口與市況（railLines.ts）
   const counters = assetOf(v, "counter");
   const card = railOf(v).card;
   const fx = cardEffect(card, counters, c.railCardPartners); // 交通卡：持卡乘客搭得多、運賃打折（沒有櫃台＝全 1）
   const commuters = running ? commuterBase(stations, tracks) * (off ? 0.4 : 1) * (rain >= 8 ? 0.95 : 1) * scale * pf * (1 + (c.railEstateLift ?? 0)) * fx.demandMult : 0;
   const leisure = running ? stations * RAIL.leisurePerStation * leisureSeason(c.day) * (off ? 1.6 : 0.6) * (rain >= 8 ? 0.6 : 1) * scale * pf * railPkgLift(c.railPkgHotels ?? 0) * fx.demandMult : 0;
-  const cap = running && !suspended ? capacityOf(trains, tracks, service) : 0;
+  const cap = running && !suspended ? capacityOf(trains - (railOf(v).refit ? 1 : 0), tracks, service) : 0;
   const demand = suspended ? 0 : commuters + leisure;
   const riders = Math.min(demand, cap);
   const share = demand > 0 ? riders / demand : 0;
@@ -102,7 +109,7 @@ export function railDay(v: GState, c: GCtx): GDay {
   const lRiders = leisure * share;
   const active = [cRiders > 0 ? "commuter" : "", lRiders > 0 ? "leisure" : ""].filter(Boolean);
   const gross = (cRiders * lineMult(v, "commuter", active) + lRiders * lineMult(v, "leisure", active) * 1.15) * RAIL.fare * price * fx.fareMult; // 行楽客的平均乘距較長
-  const base = tracks * RAIL.trackCost + stations * RAIL.stationCost + trains * RAIL.trainCost * RAIL.serviceCost[service]! * (suspended ? 0.4 : 1);
+  const base = tracks * RAIL.trackCost + stations * RAIL.stationCost + trains * RAIL.trainCost * (1 + RAIL.usedCar.upkeep * oldShare) * RAIL.serviceCost[service]! * (suspended ? 0.4 : 1);
   const fee = RAIL.contractFee[contractOf(v)]!;
   const assetsValue = (tracks * 6_000_000 + stations * 3_000_000 + trains * 5_000_000) * VENTURE.scale;
   const dep = assetsValue * RAIL.depreciation;

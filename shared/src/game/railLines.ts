@@ -214,6 +214,8 @@ export const parseRailNode = (id: string): { line: RailLineId; idx: number } | n
 export const railSegEnds = (line: RailLineId, k: number): [string, string] => [`${line}.${k - 1}`, `${line}.${k}`];
 
 export interface RailQueueItem {
+  /** 中古車 */
+  used?: boolean;
   id: string;
   asset: "tracks" | "stations" | "trains";
   start: number;
