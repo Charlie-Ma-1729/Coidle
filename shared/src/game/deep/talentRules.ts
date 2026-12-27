@@ -350,11 +350,14 @@ export interface TalentJob {
 }
 const J =(j: TalentJob): TalentJob => ({ ...j, perDay: vScale(j.perDay) });
 export const JOBS: TalentJob[] = [
-  J({ id: "live", area: "singer", name: "現場演唱", icon: "🎤", days: 2, perDay: 60_000, minPop: 0, minSkill: 0, drain: 14, pop: 0.4, hint: "小型場地的現場演出，體力消耗大" }),
-  J({ id: "radio", area: "singer", name: "電台宣傳", icon: "📻", days: 1, perDay: 45_000, minPop: 12, minSkill: 0, drain: 6, pop: 0.5, hint: "跑電台打歌，輕鬆" }),
-  J({ id: "album", area: "singer", name: "專輯製作・發行", icon: "💿", days: 10, perDay: 70_000, minPop: 22, minSkill: 38, drain: 6, studio: true, pop: 3, hint: "要錄音室；十天的長案，品質吃實力" }),
-  J({ id: "festival", area: "singer", name: "音樂祭", icon: "🎪", days: 3, perDay: 110_000, minPop: 40, minSkill: 45, drain: 16, months: [7, 8, 12], pop: 2.5, hint: "7–8 月夏祭與 12 月年末限定，高報酬、很累" }),
-  J({ id: "theme", area: "singer", name: "動畫主題曲", icon: "🎬", days: 6, perDay: 85_000, minPop: 50, minSkill: 55, drain: 7, studio: true, pop: 3.5, hint: "要錄音室；知名度與實力都要夠" }),
+  J({ id: "live", area: "singer", name: "現場演唱", icon: "🎤", days: 2, perDay: 60_000, minPop: 0, minSkill: 0, drain: 14, pop: 0.4, load: 2, hint: "小型 Live House 的現場，體力消耗大" }),
+  J({ id: "radio", area: "singer", name: "電台宣傳", icon: "📻", days: 7, perDay: 45_000, minPop: 12, minSkill: 0, drain: 6, pop: 0.5, load: 1, hint: "打歌週：跑電台與節目宣傳" }),
+  J({ id: "album", area: "singer", name: "專輯製作・發行", icon: "💿", days: 60, perDay: 70_000, minPop: 22, minSkill: 38, drain: 6, studio: true, pop: 3, load: 5, show: "season", hint: "選曲、錄音到發行約兩個月；賣得好就做下一張" }),
+  J({ id: "festival", area: "singer", name: "音樂祭", icon: "🎪", days: 14, perDay: 110_000, minPop: 40, minSkill: 45, drain: 16, months: [7, 8, 12], pop: 2.5, load: 3, hint: "7–8 月與 12 月限定：排練兩週後登台" }),
+  J({ id: "theme", area: "singer", name: "動畫主題曲", icon: "🎬", days: 21, perDay: 85_000, minPop: 50, minSkill: 55, drain: 7, studio: true, pop: 3.5, load: 3, hint: "收歌、錄音到動畫開播宣傳；要錄音室" }),
+  J({ id: "demo", area: "singer", name: "試聽帶・和聲", icon: "🎙️", days: 7, perDay: 18_000, minPop: 0, minSkill: 0, drain: 3, pop: 0.3, load: 2, hint: "替作曲家唱試聽帶、幫人和聲：新人起步" }),
+  J({ id: "sgsingle", area: "singer", name: "出道／新單曲", icon: "📀", days: 30, perDay: 48_000, minPop: 6, minSkill: 34, drain: 4, pop: 2.5, load: 4, studio: true, audition: true, show: "season", hint: "唱片公司點頭才能發；之後看成績出下一張" }),
+  J({ id: "sgtour", area: "singer", name: "全國巡迴演唱會", icon: "🚌", days: 45, perDay: 115_000, minPop: 55, minSkill: 55, drain: 7, pop: 4, load: 6, show: "season", hint: "排練加巡演一個半月" }),
   // 聲優：以動畫、遊戲、吹替、廣播劇為主；收錄在外面的錄音室，不占自家錄音室
   J({ id: "mob", area: "voice", name: "路人・群眾角色", icon: "🗣️", days: 1, perDay: 14_000, minPop: 0, minSkill: 0, drain: 2, pop: 0.3, load: 1, min: "junior", hint: "跑龍套：一句兩句的台詞，新人的起點" }),
   J({ id: "gamesmall", area: "voice", name: "手遊語音收錄", icon: "📱", days: 3, perDay: 26_000, minPop: 0, minSkill: 25, drain: 4, pop: 0.6, load: 2, min: "junior", hint: "小角色的戰鬥語音與系統台詞" }),
@@ -372,51 +375,58 @@ export const JOBS: TalentJob[] = [
   J({ id: "event", area: "voice", name: "作品活動・見面會", icon: "🎟️", days: 7, perDay: 42_000, minPop: 22, minSkill: 0, drain: 3, pop: 1.5, load: 3, hint: "排練一週、活動當天上場" }),
   J({ id: "songlive", area: "voice", name: "角色歌・演唱會", icon: "🎤", days: 30, perDay: 60_000, minPop: 30, minSkill: 45, drain: 4, pop: 3, load: 4, audition: true, hint: "聲優也要會唱：收歌、練舞、登台" }),
   // 偶像：個人通告＋團體案子
-  J({ id: "handshake", area: "idol", name: "握手會", icon: "🤝", days: 1, perDay: 45_000, minPop: 6, minSkill: 0, drain: 5, pop: 0.5, hint: "粉絲見面，個人也能接，輕鬆" }),
-  J({ id: "variety", area: "idol", name: "綜藝通告", icon: "📺", days: 1, perDay: 55_000, minPop: 18, minSkill: 0, drain: 5, pop: 0.8, hint: "上電視節目，人氣漲得快" }),
-  J({ id: "theater", area: "idol", name: "劇場公演", icon: "🎭", days: 2, perDay: 65_000, minPop: 0, minSkill: 0, drain: 12, pop: 0.6, group: true, hint: "團體案子：固定劇場的公演，入門款" }),
-  J({ id: "single", area: "idol", name: "單曲發行", icon: "💿", days: 8, perDay: 60_000, minPop: 14, minSkill: 24, drain: 5, studio: true, pop: 2.5, group: true, hint: "團體案子；要錄音室，八天長案" }),
-  J({ id: "concert", area: "idol", name: "大型演唱會", icon: "🏟️", days: 4, perDay: 100_000, minPop: 38, minSkill: 34, drain: 15, pop: 3, group: true, hint: "團體案子；高報酬、很累" }),
+  J({ id: "handshake", area: "idol", name: "特典會・握手會", icon: "🤝", days: 1, perDay: 45_000, minPop: 6, minSkill: 0, drain: 5, pop: 0.5, load: 2, hint: "偶像的主要收入：拍照券與握手" }),
+  J({ id: "variety", area: "idol", name: "綜藝通告", icon: "📺", days: 7, perDay: 55_000, minPop: 18, minSkill: 0, drain: 5, pop: 0.8, load: 1, hint: "綜藝通告週，人氣漲得快" }),
+  J({ id: "idresearch", area: "idol", name: "研究生公演・伴舞", icon: "💃", days: 7, perDay: 16_000, minPop: 0, minSkill: 0, drain: 4, pop: 0.3, load: 2, hint: "在前輩的公演後排伴舞，新人起步" }),
+  J({ id: "theater", area: "idol", name: "劇場公演", icon: "🎭", days: 30, perDay: 65_000, minPop: 0, minSkill: 0, drain: 6, pop: 0.6, group: true, load: 4, show: "series", hint: "固定劇場一個月的公演檔期，好看就續演" }),
+  J({ id: "single", area: "idol", name: "單曲發行", icon: "💿", days: 45, perDay: 60_000, minPop: 14, minSkill: 24, drain: 5, studio: true, pop: 2.5, group: true, load: 4, show: "season", hint: "選拔、收錄、拍 MV 到發行宣傳" }),
+  J({ id: "concert", area: "idol", name: "大型演唱會", icon: "🏟️", days: 30, perDay: 100_000, minPop: 38, minSkill: 34, drain: 9, pop: 3, group: true, load: 5, hint: "排練一個月後開場" }),
+  J({ id: "election", area: "idol", name: "人氣總選舉", icon: "🗳️", days: 30, perDay: 80_000, minPop: 25, minSkill: 20, drain: 6, pop: 5, load: 4, group: true, months: [5, 6], hint: "一年一次的投票拉票戰，名次好人氣大漲" }),
   // 樂團：個人樂手案＋團體案子
-  J({ id: "session", area: "band", name: "錄音室樂手", icon: "🎚️", days: 3, perDay: 50_000, minPop: 8, minSkill: 24, drain: 5, studio: true, pop: 0.6, hint: "個人接錄音室的支援演奏；要錄音室" }),
-  J({ id: "cmsong", area: "band", name: "廣告歌", icon: "📻", days: 2, perDay: 60_000, minPop: 20, minSkill: 0, drain: 4, pop: 1, hint: "個人／成員接廣告配樂，輕鬆" }),
-  J({ id: "livehouse", area: "band", name: "Live House 演出", icon: "🎸", days: 2, perDay: 52_000, minPop: 0, minSkill: 0, drain: 12, pop: 0.6, group: true, hint: "團體案子：小型場地的現場，入門款" }),
-  J({ id: "bandfest", area: "band", name: "搖滾音樂祭", icon: "🎪", days: 3, perDay: 88_000, minPop: 34, minSkill: 40, drain: 15, months: [7, 8, 12], pop: 3, group: true, hint: "團體案子；7–8 月與 12 月限定，高報酬" }),
-  J({ id: "bandtour", area: "band", name: "全國巡迴", icon: "🚌", days: 8, perDay: 64_000, minPop: 28, minSkill: 34, drain: 9, pop: 3.5, group: true, hint: "團體案子；八天長案，人氣漲幅最大" }),
+  J({ id: "session", area: "band", name: "錄音室樂手", icon: "🎚️", days: 7, perDay: 50_000, minPop: 8, minSkill: 24, drain: 5, studio: true, pop: 0.6, load: 2, hint: "個人接錄音室的支援演奏；要錄音室" }),
+  J({ id: "cmsong", area: "band", name: "廣告歌", icon: "📻", days: 14, perDay: 60_000, minPop: 20, minSkill: 0, drain: 4, pop: 1, load: 2, show: "season", hint: "廣告配樂年約，客戶滿意就續" }),
+  J({ id: "livehouse", area: "band", name: "Live House 演出", icon: "🎸", days: 14, perDay: 30_000, minPop: 0, minSkill: 0, drain: 5, pop: 0.6, group: true, load: 3, hint: "半個月的小場地巡場：門票先扣場租ノルマ" }),
+  J({ id: "indie", area: "band", name: "獨立盤製作", icon: "📼", days: 30, perDay: 38_000, minPop: 8, minSkill: 26, drain: 4, pop: 2, load: 4, studio: true, group: true, show: "season", hint: "自費做盤，打出名聲的第一步" }),
+  J({ id: "major", area: "band", name: "大公司出道專輯", icon: "💿", days: 60, perDay: 76_000, minPop: 30, minSkill: 46, drain: 5, pop: 4, load: 5, studio: true, group: true, show: "season", hint: "被唱片公司簽下後的專輯週期" }),
+  J({ id: "bandfest", area: "band", name: "搖滾音樂祭", icon: "🎪", days: 14, perDay: 88_000, minPop: 34, minSkill: 40, drain: 15, months: [7, 8, 12], pop: 3, group: true, load: 3, hint: "團體案子；7–8 月與 12 月限定，高報酬" }),
+  J({ id: "bandtour", area: "band", name: "全國巡迴", icon: "🚌", days: 45, perDay: 64_000, minPop: 28, minSkill: 34, drain: 7, pop: 3.5, group: true, load: 5, show: "season", hint: "一個半月的全國巡迴" }),
   // 搞笑藝人：綜藝與固定節目為主，體力負擔輕、人氣漲得快；年底有漫才大賽
-  J({ id: "cbtheater", area: "comedian", name: "小劇場單元", icon: "🎤", days: 1, perDay: 43_000, minPop: 0, minSkill: 0, drain: 5, pop: 0.4, hint: "站上小劇場說段子，入門款" }),
-  J({ id: "cbvariety", area: "comedian", name: "綜藝來賓", icon: "📺", days: 1, perDay: 63_000, minPop: 14, minSkill: 0, drain: 4, pop: 0.9, hint: "上電視綜藝節目，人氣漲得快" }),
-  J({ id: "cbtour", area: "comedian", name: "全國巡演", icon: "🚌", days: 6, perDay: 78_000, minPop: 24, minSkill: 30, drain: 8, pop: 2, hint: "六天巡迴各地劇場" }),
-  J({ id: "cbregular", area: "comedian", name: "固定談話節目", icon: "🎙️", days: 14, perDay: 54_000, minPop: 32, minSkill: 36, drain: 3, pop: 2.2, hint: "十四天的長案，體力負擔很輕" }),
-  J({ id: "cbmanzai", area: "comedian", name: "年度漫才大賽", icon: "🏆", days: 3, perDay: 140_000, minPop: 28, minSkill: 42, drain: 12, months: [12], pop: 4, hint: "12 月限定，高報酬，奪冠人氣大漲" }),
+  J({ id: "cbtheater", area: "comedian", name: "小劇場單元", icon: "🎤", days: 14, perDay: 14_000, minPop: 0, minSkill: 0, drain: 5, pop: 0.4, load: 2, hint: "劇場排班：低薪打底、磨段子" }),
+  J({ id: "cbvariety", area: "comedian", name: "綜藝來賓", icon: "📺", days: 7, perDay: 63_000, minPop: 14, minSkill: 0, drain: 4, pop: 0.9, load: 1, audition: true, hint: "上電視綜藝節目，人氣漲得快" }),
+  J({ id: "cbtour", area: "comedian", name: "全國巡演", icon: "🚌", days: 30, perDay: 78_000, minPop: 24, minSkill: 30, drain: 8, pop: 2, load: 4, hint: "六天巡迴各地劇場" }),
+  J({ id: "cbregular", area: "comedian", name: "固定談話節目", icon: "🎙️", days: 90, perDay: 54_000, minPop: 32, minSkill: 36, drain: 3, pop: 2.2, load: 2, show: "series", months: [4, 10], hint: "改編期開播的固定節目，收視好就續" }),
+  J({ id: "cbmanzai", area: "comedian", name: "年度漫才大賽", icon: "🏆", days: 30, perDay: 140_000, minPop: 28, minSkill: 42, drain: 12, months: [12], pop: 4, load: 3, hint: "12 月決賽：一路預賽打上去" }),
   // 模特兒：攝影棚拍攝與廣告，換季與時裝週最忙，體力負擔輕但對外型與人氣敏感
-  J({ id: "mdphoto", area: "model", name: "攝影棚拍攝", icon: "📷", days: 1, perDay: 43_000, minPop: 0, minSkill: 0, drain: 4, pop: 0.3, hint: "電商與型錄的棚拍，入門款" }),
-  J({ id: "mdmagazine", area: "model", name: "雜誌專題", icon: "📖", days: 2, perDay: 61_000, minPop: 16, minSkill: 20, drain: 5, pop: 0.9, hint: "時尚雜誌內頁與專題" }),
-  J({ id: "mdcommercial", area: "model", name: "商品廣告", icon: "🧴", days: 3, perDay: 76_000, minPop: 28, minSkill: 26, drain: 6, pop: 1.2, hint: "化妝品與飲料的廣告拍攝" }),
-  J({ id: "mdphotobook", area: "model", name: "寫真集", icon: "🏝️", days: 8, perDay: 67_000, minPop: 22, minSkill: 30, drain: 5, pop: 2.4, hint: "八天海外取景的長案" }),
-  J({ id: "mdweek", area: "model", name: "時裝週走秀", icon: "👗", days: 4, perDay: 116_000, minPop: 38, minSkill: 44, drain: 11, months: [3, 9], pop: 3.2, hint: "3 月與 9 月限定的高報酬" }),
+  J({ id: "mdphoto", area: "model", name: "攝影棚拍攝", icon: "📷", days: 3, perDay: 43_000, minPop: 0, minSkill: 0, drain: 4, pop: 0.3, load: 2, hint: "電商與型錄的棚拍，入門款" }),
+  J({ id: "mdmagazine", area: "model", name: "雜誌專題", icon: "📖", days: 14, perDay: 61_000, minPop: 16, minSkill: 20, drain: 5, pop: 0.9, load: 2, audition: true, hint: "時尚雜誌內頁與專題" }),
+  J({ id: "mdexclusive", area: "model", name: "雜誌專屬模特", icon: "📕", days: 180, perDay: 42_000, minPop: 20, minSkill: 30, drain: 2, pop: 4, load: 3, audition: true, show: "series", hint: "半年一期的專屬約，模特兒的門面工作" }),
+  J({ id: "mdcommercial", area: "model", name: "廣告年約", icon: "🧴", days: 30, perDay: 76_000, minPop: 28, minSkill: 26, drain: 6, pop: 1.2, load: 2, show: "season", hint: "化妝品與飲料的廣告，表現好續約" }),
+  J({ id: "mdphotobook", area: "model", name: "寫真集", icon: "🏝️", days: 30, perDay: 67_000, minPop: 22, minSkill: 30, drain: 5, pop: 2.4, load: 3, hint: "八天海外取景的長案" }),
+  J({ id: "mdweek", area: "model", name: "時裝週走秀", icon: "👗", days: 14, perDay: 116_000, minPop: 38, minSkill: 44, drain: 11, months: [3, 9], pop: 3.2, load: 4, hint: "3 月與 9 月限定的高報酬" }),
   // 舞台劇演員：案子長、吃實力；演技課效果最好；春秋是公演季
-  J({ id: "stworkshop", area: "stage", name: "劇團工作坊", icon: "🛠️", days: 2, perDay: 35_000, minPop: 0, minSkill: 0, drain: 5, pop: 0.3, hint: "劇團的排練工作坊，入門款" }),
-  J({ id: "stsmall", area: "stage", name: "小劇場公演", icon: "🎭", days: 5, perDay: 48_000, minPop: 8, minSkill: 20, drain: 7, pop: 1, hint: "小劇場的短期公演" }),
-  J({ id: "stdrama", area: "stage", name: "連續劇客串", icon: "📺", days: 4, perDay: 71_000, minPop: 22, minSkill: 34, drain: 5, pop: 1.8, hint: "電視劇客串，讓更多人認識" }),
-  J({ id: "stmusical", area: "stage", name: "音樂劇巡演", icon: "🎶", days: 12, perDay: 60_000, minPop: 26, minSkill: 42, drain: 6, pop: 2.8, hint: "十二天的長案" }),
-  J({ id: "stlead", area: "stage", name: "大舞台主演", icon: "🌟", days: 10, perDay: 98_000, minPop: 42, minSkill: 54, drain: 8, months: [4, 5, 9, 10, 11], pop: 4.2, hint: "春秋公演季才開案，實力要夠" }),
+  J({ id: "stworkshop", area: "stage", name: "劇團工作坊", icon: "🛠️", days: 14, perDay: 14_000, minPop: 0, minSkill: 0, drain: 5, pop: 0.3, load: 2, hint: "劇團研究生的排練與雜務，入門款" }),
+  J({ id: "stensemble", area: "stage", name: "群舞・龍套", icon: "🧍", days: 30, perDay: 22_000, minPop: 0, minSkill: 20, drain: 4, pop: 0.5, load: 4, hint: "大製作裡的群眾角色" }),
+  J({ id: "stsmall", area: "stage", name: "小劇場公演", icon: "🎭", days: 45, perDay: 48_000, minPop: 8, minSkill: 20, drain: 7, pop: 1, load: 5, audition: true, show: "season", hint: "排練一個月、公演兩週；口碑好會再演" }),
+  J({ id: "stdrama", area: "stage", name: "連續劇客串", icon: "📺", days: 30, perDay: 71_000, minPop: 22, minSkill: 34, drain: 5, pop: 1.8, load: 2, audition: true, hint: "電視劇客串，讓更多人認識" }),
+  J({ id: "stmusical", area: "stage", name: "音樂劇巡演", icon: "🎶", days: 90, perDay: 60_000, minPop: 26, minSkill: 42, drain: 6, pop: 2.8, load: 6, show: "season", hint: "排練加各地巡演一季" }),
+  J({ id: "stlead", area: "stage", name: "大舞台主演", icon: "🌟", days: 75, perDay: 98_000, minPop: 42, minSkill: 54, drain: 8, months: [4, 5, 9, 10, 11], pop: 4.2, load: 7, show: "season", hint: "春秋公演季才開案，實力要夠" }),
   // 主持人：長期節目與活動，體力最輕、報酬穩；運動季有轉播
-  J({ id: "hsradio", area: "host", name: "廣播節目", icon: "📻", days: 1, perDay: 40_000, minPop: 0, minSkill: 0, drain: 3, pop: 0.3, hint: "電台的帶狀節目，入門款" }),
-  J({ id: "hsevent", area: "host", name: "活動主持", icon: "🎪", days: 1, perDay: 65_000, minPop: 12, minSkill: 0, drain: 4, pop: 0.6, hint: "商場、發表會與婚宴主持" }),
-  J({ id: "hsquiz", area: "host", name: "益智節目主持", icon: "❓", days: 10, perDay: 59_000, minPop: 32, minSkill: 38, drain: 3, pop: 2.2, hint: "十天的錄影週期" }),
-  J({ id: "hsnews", area: "host", name: "新聞播報", icon: "🗞️", days: 20, perDay: 48_000, minPop: 24, minSkill: 46, drain: 2, pop: 1.8, hint: "二十天的長案，體力負擔最小" }),
+  J({ id: "hsradio", area: "host", name: "廣播節目", icon: "📻", days: 90, perDay: 40_000, minPop: 0, minSkill: 0, drain: 3, pop: 0.3, load: 2, show: "series", hint: "電台帶狀節目，收聽好就續" }),
+  J({ id: "hsassist", area: "host", name: "見習・現場報幕", icon: "📋", days: 3, perDay: 15_000, minPop: 0, minSkill: 0, drain: 3, pop: 0.3, load: 2, hint: "活動的報幕與串場，新人起步" }),
+  J({ id: "hsevent", area: "host", name: "活動主持", icon: "🎪", days: 1, perDay: 65_000, minPop: 12, minSkill: 0, drain: 4, pop: 0.6, load: 2, hint: "商場、發表會與婚宴主持" }),
+  J({ id: "hsquiz", area: "host", name: "益智節目主持", icon: "❓", days: 90, perDay: 59_000, minPop: 32, minSkill: 38, drain: 3, pop: 2.2, load: 3, show: "series", months: [4, 10], hint: "改編期開播的帶狀節目" }),
+  J({ id: "hsnews", area: "host", name: "新聞播報", icon: "🗞️", days: 180, perDay: 48_000, minPop: 24, minSkill: 46, drain: 2, pop: 1.8, load: 3, show: "series", months: [4, 10], hint: "半年一約的播報台" }),
   // 外部邀約（不在案子目錄裡，只能從邀約箱接）：電視、音樂祭、動畫電影、電視劇、廣告代言
-  J({ id: "xtv", area: "any", ext: { clients: ["シティ放送", "夕凪テレビ", "サンライズTV"] }, name: "電視特別節目", icon: "📺", days: 2, perDay: 100_000, minPop: 28, minSkill: 0, drain: 8, pop: 2, hint: "電視台的特別節目來賓／主角" }),
-  J({ id: "xfest", area: "any", ext: { clients: ["湾岸ロックフェス", "夏風フェスティバル", "みなと音楽祭"], areas: ["singer", "band", "idol"] }, name: "大型音樂祭壓軸", icon: "🎆", days: 3, perDay: 145_000, minPop: 42, minSkill: 48, drain: 14, pop: 4, hint: "大型音樂祭的壓軸場次" }),
-  J({ id: "xanime", area: "any", ext: { clients: ["月影アニメーション", "ひなた制作委員会"], areas: ["voice", "singer"] }, name: "動畫電影主要角色／主題曲", icon: "🎞️", days: 14, perDay: 95_000, minPop: 38, minSkill: 52, drain: 4, studio: true, pop: 5, hint: "要錄音室；十四天的長案" }),
-  J({ id: "xdrama", area: "any", ext: { clients: ["朝霧テレビ", "日曜劇場制作部"], areas: ["stage", "model", "comedian", "idol", "host"] }, name: "電視劇固定角色", icon: "🎬", days: 12, perDay: 80_000, minPop: 34, minSkill: 40, drain: 5, pop: 3.5, hint: "電視劇十二天的固定角色" }),
-  J({ id: "xcm", area: "any", ext: { clients: ["あおぞら飲料", "みらい化粧品", "月灯ビール"] }, name: "全國廣告代言", icon: "🏷️", days: 5, perDay: 112_000, minPop: 44, minSkill: 0, drain: 5, pop: 3, hint: "全國電視廣告與平面代言" }),
+  J({ id: "xtv", area: "any", ext: { clients: ["シティ放送", "夕凪テレビ", "サンライズTV"] }, name: "電視特別節目", icon: "📺", days: 2, perDay: 100_000, minPop: 28, minSkill: 0, drain: 8, pop: 2, load: 2, hint: "電視台的特別節目來賓／主角" }),
+  J({ id: "xfest", area: "any", ext: { clients: ["湾岸ロックフェス", "夏風フェスティバル", "みなと音楽祭"], areas: ["singer", "band", "idol"] }, name: "大型音樂祭壓軸", icon: "🎆", days: 14, perDay: 145_000, minPop: 42, minSkill: 48, drain: 14, pop: 4, load: 3, hint: "大型音樂祭的壓軸場次" }),
+  J({ id: "xanime", area: "any", ext: { clients: ["月影アニメーション", "ひなた制作委員会"], areas: ["voice", "singer"] }, name: "動畫電影主要角色／主題曲", icon: "🎞️", days: 30, perDay: 95_000, minPop: 38, minSkill: 52, drain: 4, studio: true, pop: 5, load: 3, hint: "要錄音室；十四天的長案" }),
+  J({ id: "xdrama", area: "any", ext: { clients: ["朝霧テレビ", "日曜劇場制作部"], areas: ["stage", "model", "comedian", "idol", "host"] }, name: "電視劇固定角色", icon: "🎬", days: 60, perDay: 80_000, minPop: 34, minSkill: 40, drain: 5, pop: 3.5, load: 3, hint: "電視劇十二天的固定角色" }),
+  J({ id: "xcm", area: "any", ext: { clients: ["あおぞら飲料", "みらい化粧品", "月灯ビール"] }, name: "全國廣告代言", icon: "🏷️", days: 30, perDay: 112_000, minPop: 44, minSkill: 0, drain: 5, pop: 3, load: 2, hint: "全國電視廣告與平面代言" }),
   // 特別安排：場地演出（商場活動場地／會議中心的藝人檔期）、自製電影（影城放映）
   J({ id: "xvenue", area: "any", special: "venue", name: "商場場地演出", icon: "🎪", days: 1, perDay: 70_000, minPop: 12, minSkill: 0, drain: 6, pop: 1.5, hint: "在自家商場的活動場地演出；場租進商場、演出費進事務所" }),
-  J({ id: "xfilm", area: "any", special: "film", name: "自製電影拍攝", icon: "🎥", days: 10, perDay: 70_000, minPop: 20, minSkill: 0, drain: 4, pop: 3, hint: "事務所自製的電影，拍完上映在自家影城" }),
+  J({ id: "xfilm", area: "any", special: "film", name: "自製電影拍攝", icon: "🎥", days: 10, perDay: 70_000, minPop: 20, minSkill: 0, drain: 4, pop: 3, load: 4, hint: "事務所自製的電影，拍完上映在自家影城" }),
   J({ id: "ownevent", area: "any", auto: true, name: "個人活動", icon: "🎉", days: 14, perDay: 0, minPop: 20, minSkill: 0, drain: 3, pop: 2, load: 3, hint: "事務所自辦：先付場地費，收票房，可能賠" }),
-  J({ id: "hssports", area: "host", name: "賽事轉播", icon: "🏟️", days: 3, perDay: 101_000, minPop: 30, minSkill: 40, drain: 7, months: [2, 7, 8, 11], pop: 2, hint: "冬季賽事、夏季賽事與秋季賽事的轉播" }),
+  J({ id: "hssports", area: "host", name: "賽事轉播", icon: "🏟️", days: 30, perDay: 101_000, minPop: 30, minSkill: 40, drain: 7, months: [2, 7, 8, 11], pop: 2, load: 3, hint: "冬季賽事、夏季賽事與秋季賽事的轉播" }),
 ];
 export const JOB_BY_ID: Record<string, TalentJob> = Object.fromEntries(JOBS.map((j) => [j.id, j]));
 export const jobsOf = (area: Specialty): TalentJob[] => JOBS.filter((j) => j.area === area && !j.auto);
@@ -545,7 +555,8 @@ export function jobBlocker(v: GState, a: TalentArtist, job: TalentJob, day: numb
   if (job.group && !viaGroup) return "團體案子要由團體接";
   const stage = stageOf(a);
   if (STAGE_RANK[stage] < STAGE_RANK[minStageOf(job)]) return `${STAGE_NAME[stage]}還不能接（要${STAGE_NAME[minStageOf(job)]}）`;
-  if (runsOf(a).some((r) => r.id === job.id) && !job.show) return "同樣的案子正在做";
+  // 聲優可以同時演好幾部；其他領域同一種案子一次一件
+  if (runsOf(a).some((r) => r.id === job.id) && !(job.area === "voice" && job.show)) return "同樣的案子正在做";
   if (usedSlots(a) + loadOf(job) > CAREER.slots) return "檔期排不下了";
   if ((a.hurt ?? 0) > day) return "體力透支、正在強制休養";
   if (a.pop < job.minPop) return `人氣不到 ${job.minPop}`;
