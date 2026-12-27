@@ -101,6 +101,7 @@ export * from "./game/site/home";
 export * from "./game/site/regularSite";
 export * from "./game/site/regularRegion";
 export * from "./game/deep/logisticsCover";
+export * from "./game/deep/talentProfile";
 export * from "./game/deep/talentRules";
 export * from "./game/deep/talentCareer";
 export * from "./game/distress";

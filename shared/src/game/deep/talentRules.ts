@@ -4,6 +4,7 @@
 import { TALENT_MEDIA, mediaKindsOfJob, type TalentWork } from "./talentMedia";
 import { CAREER, HIT_NAME, HIT_POP, SEQUEL_P, STAGE_NAME, cHash, hitRoll, inferStage, rankMult, skillGain, starOf, titleOf, type CareerStage, type HitLevel, type TalentShow } from "./talentCareer";
 import { calendarDay } from "../calendar";
+import { castFit, castingOf, profileOf, type CastFit } from "./talentProfile";
 import { vScale, ventureRevMult } from "../economy";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
 
@@ -711,6 +712,10 @@ function lessonGain(a: TalentArtist, kind: LessonKind): number {
   return skillGain(8 * LESSON_FIT[a.area][kind], a.skill, a.pot);
 }
 
+/** 這位藝人跟這個月的徵選條件合不合 */
+export const fitOf = (a: TalentArtist, job: TalentJob, day: number): CastFit =>
+  castFit(profileOf(a.id, Math.floor(Math.max(0, day - a.since) / 360)), castingOf(job.id, job.area, day));
+
 /** 試鏡能不能投（回傳原因） */
 export function tryoutBlocker(v: GState, a: TalentArtist, job: TalentJob, day: number): string | null {
   if (!needsAudition(job)) return "這個案子不用試鏡";
@@ -718,6 +723,8 @@ export function tryoutBlocker(v: GState, a: TalentArtist, job: TalentJob, day: n
   const mine = (t.tryouts ?? []).filter((x) => x.artist === a.id);
   if (mine.some((x) => x.job === job.id)) return "已經投了，等結果";
   if (mine.length >= TALENT.tryoutMax) return `同時最多投 ${TALENT.tryoutMax} 件`;
+  const fit = fitOf(a, job, day);
+  if (fit.blocked) return fit.blocked;
   // 開播月份限制看的是公布結果那天
   return jobBlocker(v, a, job, job.months ? day + TALENT.tryoutDays : day);
 }
@@ -729,9 +736,10 @@ export function applyRole(v: GState, a: TalentArtist, job: TalentJob, day: numbe
   return null;
 }
 /** 試鏡合格率：實力超過門檻越多、越有名、做過同類越多越高 */
-export function tryoutOdds(a: TalentArtist, job: TalentJob): number {
+export function tryoutOdds(a: TalentArtist, job: TalentJob, day?: number): number {
   const exp = Math.min(0.15, (a.exp?.[job.id] ?? 0) * 0.03);
-  return clamp(0.3 + (a.skill - job.minSkill) / 80 + (a.pop - job.minPop) / 250 + exp, 0.05, 0.85);
+  const base = clamp(0.3 + (a.skill - job.minSkill) / 80 + (a.pop - job.minPop) / 250 + exp, 0.05, 0.85);
+  return day === undefined ? base : clamp(base * fitOf(a, job, day).odds, 0.03, 0.92);
 }
 
 export interface TalentDayOut extends GDay {
@@ -804,14 +812,17 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
     const job = JOB_BY_ID[x.job];
     if (!a || !job) continue;
     const u = cHash(seed ^ tStrHash(a.id), day * 41 + tStrHash(job.id));
-    const passed = u < tryoutOdds(a, job) * (0.75 + 0.25 * Math.min(1.2, starOf(seed, tStrHash(a.id))));
+    // 條件以投件當天公布的為準
+    const asked = x.due - TALENT.tryoutDays;
+    const passed = u < tryoutOdds(a, job, asked) * (0.75 + 0.25 * Math.min(1.2, starOf(seed, tStrHash(a.id))));
     if (!passed) {
       a.morale = clamp(a.morale - 1, 0, 100);
       logs.push(`📝 ${a.id} 的「${job.name}」試鏡落選。`);
     } else if (jobBlocker(v, a, job, day) !== null) {
       logs.push(`📝 ${a.id} 的「${job.name}」試鏡合格，但檔期排不下，只好讓出。`);
     } else {
-      pushRun(a, { id: job.id, start: day, due: day + job.days, q: jobQuality(a, job, studios, seed, day) });
+      const q = Math.round(clamp(jobQuality(a, job, studios, seed, day) + fitOf(a, job, asked).q, 0.5, 1.4) * 1000) / 1000;
+      pushRun(a, { id: job.id, start: day, due: day + job.days, q });
       logs.push(`🎉 ${a.id} 拿到「${job.name}」！`);
     }
   }
@@ -974,7 +985,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
         const list = artistAreas(a).flatMap(jobsOf)
           .filter((j) => !j.group)
           .sort((x, y) => jobValue(a, y) - jobValue(a, x));
-        for (const j of list) if (needsAudition(j) && tryoutOdds(a, j) >= 0.25) applyRole(v, a, j, day);
+        for (const j of list) if (needsAudition(j) && tryoutOdds(a, j, day) >= 0.25) applyRole(v, a, j, day);
         const pick = list.find((j) => !needsAudition(j) && usedSlots(a) + loadOf(j) <= CAREER.slots - 2 && jobBlocker(v, a, j, day) === null);
         if (pick) startJob(v, a, pick, day, seed);
       }

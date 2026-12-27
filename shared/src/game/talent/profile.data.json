@@ -1,0 +1,42 @@
+{
+ "singer": {
+  "g": "fmfmfffmmfmmmfmmmfmfmfmfmmmmmmfmfmfmfmfffmffmmffmfffmfmffffmfmmmmmmffmmfmffffmfmffffmmfmfmmffmfmmffm",
+  "a": "4231255224223224312232532345313334422543422243145222332344332322232253232331124422243132325145343343",
+  "v": "h--------h----h--h---h-----h---h---h----h-----------hh---h------h----h-----h-h------hh-----h------h-"
+ },
+ "voice": {
+  "g": "mfmmffmffmmffffmffmmmmfmmmfffffffffmmmmfmfffmfmmffffmmmffmmfmmmmfmfmmffmmffffmmfmmffmfmmfffmmfmmmmmm",
+  "a": "2532123523533342232434234251352423222232433323423242323342223232443243433242133233442342534435324322",
+  "v": "l-b---blb---l--l--b--l-b-b--ll--b------bbl--l-b--bll-b-b-l-l---l---b-b-l----l-b--bbl---bll------bl--"
+ },
+ "idol": {
+  "g": "mmmfffmfmmfmfmmmfmmffffffmfmmmmmmmfmmfmffmmfmfffmfmffffmmffmffmmffmmmmfmfmfffmfmmfmmfmmfffffmfmmffmm",
+  "a": "1231321332232121221222221212232212222112221113222111214223122221222321221221112221222121212211112211",
+  "v": "----------------------------------------------------------------------------------------------------"
+ },
+ "comedian": {
+  "g": "fmfffmmmmmmfmmmmfffmfmffffmmmmmmfmfmfmfmfmffmmffmffmffffffmfffmfffmffmffmmfmmmfffmmfmmmmmmmfffffmfmm",
+  "a": "2353443233554453323323225454253545423433443225453353242244434233233432243333452533422344225224433233",
+  "v": "----------------------------------------------------------------------------------------------------"
+ },
+ "model": {
+  "g": "fffffmmmffmmmfmfmffmffmmfmmffmffmmmfmfmmfffmfmmmffmfmffmmmfmffmffmfffffmmmmmfmfmmmfffmfmmffffmffmmfm",
+  "a": "2242215313223232423313124222221332233223324312241222222222221333233533142324232232411222522422322412",
+  "v": "----------------------------------------------------------------------------------------------------"
+ },
+ "band": {
+  "g": "mfmfmffmmfmmfmmmmmmfmmmmmmmmmmmmmmmmfmffffmfffffmmffmmmfmfmmfmmmmfmmmmffmmmfmffffmfmmmfmmmmfmmmfmmmm",
+  "a": "4445212233223422414321221214332233322333241323144222331242242222323323512311223323122322232222233225",
+  "v": "-h----h----------h-h----hh------h-------h---h-----h--h----h-------h------h--h-h---h--------h-h------"
+ },
+ "stage": {
+  "g": "mfmfmmmmffffmfmfmmmffmfmffmmfmffffffmmmfmmfmmmmfmmfmfffmmfmmmmmfmfmmmffmfffffmfmmmmffffmmmfffffmmmmf",
+  "a": "3222434544344354252323154531323543225323515223322334315233222245323243224432241543232422334443453423",
+  "v": "----------------------------------------------------------------------------------------------------"
+ },
+ "host": {
+  "g": "fmmmfffmfffffmffmmmfffmmmmmmffmmfmmmffffffmmfmmmfmffmmmfmmfmmmfmfmffmmmfffffmmmmmmfffffffmmfmmfmmfmf",
+  "a": "2335424234433332424353535332354332444442232443332443334325332324454543345425332345342522534324445354",
+  "v": "----------------------------------------------------------------------------------------------------"
+ }
+}

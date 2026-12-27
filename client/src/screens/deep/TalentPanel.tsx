@@ -1,5 +1,5 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, SPLIT_RULE, WALKIN, wantSplit, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { castingOf, castingText, fitOf, profileOf, profileText, HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, SPLIT_RULE, WALKIN, wantSplit, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { MediaCard } from "../../components/MediaCard";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
@@ -93,6 +93,7 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
         {a.study && <Chip tone="amber">{`📚 進修${SPECIALTY_NAME[a.study.area]}・剩 ${a.study.left} 天`}</Chip>}
         {troupe && <Chip tone="pink">{`🎼 ${groupById(troupe.id)?.name ?? ""}`}</Chip>}
       </div>
+      {profileOf(a.id) && <b class="small">🪪 {profileText(profileOf(a.id, Math.floor(Math.max(0, day - a.since) / 360))!)}</b>}
       <small class="dim">
         {stageNote(a, day)}・{talentNote(a.pot)}
         {a.done ? `・演過 ${a.done} 件` : ""}
@@ -172,7 +173,11 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
                 {j.icon} {j.name}
               </b>
               <small class="dim">
-                {j.days} 天・占 {loadOf(j)} 格・{oddsText(tryoutOdds(a, j))}
+                {j.days} 天・占 {loadOf(j)} 格・{oddsText(tryoutOdds(a, j, day))}
+              </small>
+              <small class="dim">
+                徵：{castingText(castingOf(j.id, j.area, day))}
+                {fitOf(a, j, day).hits.length > 0 ? `　✓ 符合${fitOf(a, j, day).hits.join("、")}` : "　條件都不太合"}
               </small>
             </button>
           ))}
@@ -596,6 +601,7 @@ function Recruit(p: Ctx) {
                 <div key={c.id} class="tg-cand">
                   <b>{tl?.name ?? c.id}</b>
                   <small class="dim">{tl ? traitLabels(tl).join("・") : ""}</small>
+                  {tl && profileOf(tl.id) && <small>{profileText(profileOf(tl.id)!)}</small>}
                   <span class="small">
                     {c.tier === 1 ? "素人" : c.tier === 2 ? "養成所出身" : "現役"}・人氣 {c.pop}・實力 {c.skill}・{talentNote(c.pot)}
                   </span>
