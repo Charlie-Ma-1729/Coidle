@@ -13,7 +13,7 @@ const mk = (): MallState => {
   const s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
-  s.funds = 2_000_000_000;
+  s.funds = 20_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   return s;
 };
@@ -32,7 +32,7 @@ const act = (s: MallState, action: string, args: Record<string, unknown>): MallS
 const opened = (): MallState => {
   setEnergySalt(12345);
   const g = apply(mk(), { type: "foundGroup", name: "測試集團" });
-  return apply(apply(g, { type: "foundVenture", kind: "energy" }), { type: "groupTransfer", from: "mall", to: "energy", amount: 300_000_000 });
+  return apply(apply(g, { type: "foundVenture", kind: "energy" }), { type: "groupTransfer", from: "mall", to: "energy", amount: 3_000_000_000 });
 };
 
 describe("電力深度事業（第一期）", () => {
@@ -115,13 +115,13 @@ describe("電力深度事業（第一期）", () => {
 });
 
 describe("電力平衡（機器人掃描，第一期不變量 3、6）", () => {
-  it("各電源報酬接近（含事業收入係數；日淨利 ÷ 資本支出在 0.35%–0.90% 之間），回收天數 110–290 天", () => {
+  it("各電源報酬接近（含事業收入係數；日淨利 ÷ 資本支出在 0.10%–0.26% 之間），回收天數 390–900 天", () => {
     for (const c of MONO) {
       const r = avg(c, 2, 540);
-      expect(r.roi, c.label).toBeGreaterThan(0.0035);
-      expect(r.roi, c.label).toBeLessThan(0.009);
-      expect(r.payback, c.label).toBeGreaterThan(110);
-      expect(r.payback, c.label).toBeLessThan(290);
+      expect(r.roi, c.label).toBeGreaterThan(0.001);
+      expect(r.roi, c.label).toBeLessThan(0.0026);
+      expect(r.payback, c.label).toBeGreaterThan(390);
+      expect(r.payback, c.label).toBeLessThan(900);
     }
   });
   it("放置不是最優：不升級併網、不調度的日淨利 ≤ 認真經營的 70%", () => {

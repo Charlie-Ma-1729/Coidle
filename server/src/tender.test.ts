@@ -24,11 +24,11 @@ function ready(kind = "logistics"): MallState {
   let s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
-  s.funds = 2_000_000_000;
+  s.funds = 20_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   s = apply(s, { type: "foundGroup", name: "測試集團" });
   s = apply(s, { type: "foundVenture", kind });
-  s = apply(s, { type: "groupTransfer", from: "mall", to: kind, amount: 500_000_000 });
+  s = apply(s, { type: "groupTransfer", from: "mall", to: kind, amount: 5_000_000_000 });
   s = apply(s, { type: "ventureOps", kind, assets: { trucks: 8, cold: 1 } });
   s = advanceTo(structuredClone(s), s.tick + 10 * DAY);
   return s;

@@ -410,7 +410,7 @@ export interface TalentJob {
   auto?: boolean;
 }
 /** 各專攻的酬勞倍率：讓八個專攻滿配時賺得差不多（docs/balance-report.md） */
-export const AREA_PAY: Record<Specialty, number> = { singer: 1, voice: 1.05, idol: 1, band: 1.25, comedian: 1.12, model: 0.88, stage: 1.75, host: 0.95 };
+export const AREA_PAY: Record<Specialty, number> = { singer: 1, voice: 1, idol: 1, band: 1, comedian: 1, model: 1, stage: 1.3, host: 1 };
 const J =(j: TalentJob): TalentJob => ({ ...j, perDay: vScale(j.perDay) * (j.area === "any" ? 1 : AREA_PAY[j.area as Specialty]) });
 export const JOBS: TalentJob[] = [
   J({ id: "live", area: "singer", name: "現場演唱", icon: "🎤", days: 2, perDay: 60_000, minPop: 0, minSkill: 0, drain: 14, pop: 0.4, load: 2, hint: "小型 Live House 的現場，體力消耗大" }),

@@ -20,8 +20,8 @@ export const FOOD = {
   outletCap: 12,
   outletTierCost: { xl: 1.5, l: 1.2, m: 1, s: 0.8 } as Record<Station["tier"], number>,
   /** 每日固定費：事業本體、每座工廠、每個通路櫃位 */
-  fixedDay: vScale(28_000),
-  plantDay: vScale(30_000),
+  fixedDay: vScale(6_000),
+  plantDay: vScale(12_000),
   shelfDay: vScale(4_000),
   /** 工廠：每座一天產能（份）、一份的原料與包裝成本、批發基準價 */
   plantCap: 1_200,

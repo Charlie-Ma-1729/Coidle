@@ -1,7 +1,7 @@
 // logistics 的深度模擬（server 端）。設計見 docs/venture-logistics.md；框架見 docs/venture-deep-framework.md。
 // 這個檔案歸「logistics」那個子對話所有。daily 在 spec.day 之後、入帳之前呼叫；act 處理 ventureAct 指令。
 // 狀態在 v.deep.logistics（可選欄位；沒有就是舊事業，走舊的 spec.day 公式，要玩家按「升級調度系統」才切換）。
-import { LOGI_ZONE_OF_SITE, ventureRevMult, SITE_FEATURE, activeSupplyShocks, shockIsLive, worldEntity, zoneOfSite, type GCtx, type GDay, type GState, type MallState } from "@coidle/shared";
+import { LOGI_ZONE_OF_SITE, ventureRevMult, SITE_FEATURE, activeSupplyShocks, shockIsLive, worldEntity, zoneOfSite, type GCtx, type GDay, type GState, type MallState, ventureCapexMult } from "@coidle/shared";
 import { LG, PERMITS, ROUTES, SHIPPER_BY_ENTITY, VEHICLES, canCarry, ZONE_BY_ID, ROUTE_BY_ID, VEHICLE_BY_ID, VEHICLE_REFUND, WAREHOUSE_BY_ID, WAREHOUSE_MAX, WAREHOUSE_REFUND, fuelIndex, strHash, u01 } from "../../../../shared/src/game/deep/logistics";
 import { LG_EVENTS, LG_EVENT_BY_ID, type LgEventOption } from "../../../../shared/src/game/deep/logisticsEvents";
 import { AR, fleetCount, fleetTotal, logiLocalGroup, routeUnlocked, runLogisticsDay, shipperUnlocked, whCount, type ShockMap } from "../../../../shared/src/game/deep/logisticsSim";
@@ -224,7 +224,7 @@ export const logisticsSim: DeepSim = {
           if (walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
           spend(s, v, cost);
         } else if (n < cur) {
-          receive(s, v, (cur - n) * def.price * (id === "trucks" ? 0.35 : VEHICLE_REFUND));
+          receive(s, v, (cur - n) * def.price * (id === "trucks" ? 0.35 / ventureCapexMult("logistics") : VEHICLE_REFUND));
         }
         if (id === "trucks") v.assets.trucks = n;
         else st.fleet[id] = n;

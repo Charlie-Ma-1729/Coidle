@@ -1,6 +1,6 @@
 import "../../shared/src/game/testDurations";
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, STARTER_QUESTS, vScale, ALL_VENTURE_BY_KIND, type GState, type MallState } from "@coidle/shared";
+import { GROUP_MIN_REVENUE, STARTER_QUESTS, vScale, ALL_VENTURE_BY_KIND, type GState, type MallState, ventureCapexMult } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
 import type { HotelDeep } from "../../shared/src/game/deep/hotelData";
 import { totalRooms } from "../../shared/src/game/deep/hotelRules";
@@ -114,7 +114,7 @@ describe("hotel deep, phase 1", () => {
     const s = opened();
     const before = vOf(s).cash!;
     const t = act(s, "build", { room: "tatami", n: 2 });
-    expect(before - vOf(t).cash!).toBe(Math.round(vScale(2_200_000) * 1.15 * 2));
+    expect(before - vOf(t).cash!).toBe(Math.round(vScale(2_200_000) * ventureCapexMult("hotel") * 1.15 * 2));
     expect(totalRooms(hx(t))).toBe(8);
     expect(vOf(t).assets.rooms).toBe(8);
     const broke = structuredClone(s);

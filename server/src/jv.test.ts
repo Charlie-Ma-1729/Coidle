@@ -37,11 +37,11 @@ async function pair(opts: { friendly?: boolean; treasuryA?: number; treasuryB?: 
   const m2 = a.service.createMall(u2.id, "乙商場").mallId;
   calm(a.service, m1, m2);
   const cache = cacheOf(a);
-  for (const [id, tr, name] of [[m1, opts.treasuryA ?? 2_000_000_000, "甲集團"], [m2, opts.treasuryB ?? 2_000_000_000, "乙集團"]] as const) {
+  for (const [id, tr, name] of [[m1, opts.treasuryA ?? 20_000_000_000, "甲集團"], [m2, opts.treasuryB ?? 20_000_000_000, "乙集團"]] as const) {
     let s = structuredClone(a.service.sync(id));
     for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
     s.level = 8;
-    s.funds = 1_000_000_000;
+    s.funds = 10_000_000_000;
     s.totalRevenue = GROUP_MIN_REVENUE + 1;
     const r = applyCommand(s, { type: "foundGroup", name });
     if (!r.ok) throw new Error(r.error);

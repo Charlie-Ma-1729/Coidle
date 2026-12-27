@@ -3,7 +3,7 @@
 
 import type { Prospect, Well } from "./hotelGeo";
 import type { BathId, BathOps, KitchenState, Lic, SpringState, StaffMap } from "./hotelSpa";
-import { vScale } from "../economy";
+import { vScale, ventureCapexMult } from "../economy";
 import { GEO_PREFECTURES, type PrefId } from "../geo/prefectures";
 import { homeDistIndex, isLegacyHome } from "../site/home";
 
@@ -88,6 +88,8 @@ export const ROOM_TYPES: Record<RoomId, RoomDef> = {
   hanare: { id: "hanare", name: "離れ（獨棟）", base: vScale(68_000), cost: vScale(11_000_000), q: 5, phase: 3, hint: "需要旅館格（之後的版本）" },
   suite: { id: "suite", name: "貴賓室", base: vScale(110_000), cost: vScale(18_000_000), q: 5, phase: 3, hint: "需要旅館格（之後的版本）" },
 };
+const CAPEX = ventureCapexMult("hotel");
+for (const x of Object.values(ROOM_TYPES)) x.cost *= CAPEX;
 export const ROOM_IDS = Object.keys(ROOM_TYPES) as RoomId[];
 /** 這一期開放的房型 */
 export const PHASE = 2;
@@ -221,7 +223,7 @@ export const TUNE = {
   RMS_DAY: vScale(5_000),
   /** 翻房退房轉介：付給他館的倍數 */
   WALK_COST: 1.2,
-  REMOVE_REFUND: 0.3,
+  REMOVE_REFUND: 0.3 / ventureCapexMult("hotel"),
   /** 評價：半衰期 45 天 → 每日衰減 */
   RATING_DECAY: 0.9847,
   RATING_PRIOR_N: 30,

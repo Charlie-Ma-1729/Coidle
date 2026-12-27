@@ -1,6 +1,6 @@
 import "../../shared/src/game/testDurations";
 import { describe, expect, it } from "vitest";
-import { GROUP_MIN_REVENUE, STARTER_QUESTS, type GState, type MallState, vScale } from "@coidle/shared";
+import { GROUP_MIN_REVENUE, STARTER_QUESTS, type GState, type MallState, vScale, ventureCapexMult } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";
 import { lgOf } from "./sim/deep/logistics";
 
@@ -41,7 +41,7 @@ describe("logistics deep venture (phase 1)", () => {
     s = act(s, "fleet", { id: "reefer", n: 2 });
     expect(vOf(s).assets.trucks).toBe(4);
     expect(lgOf(vOf(s))!.fleet.reefer).toBe(2);
-    expect(vOf(s).cash).toBe(cash0 - 4 * vScale(2_400_000) - 2 * vScale(3_600_000));
+    expect(vOf(s).cash).toBe(cash0 - (4 * vScale(2_400_000) + 2 * vScale(3_600_000)) * ventureCapexMult("logistics"));
     expect(s.funds).toBe(funds0);
     const sold = act(s, "fleet", { id: "reefer", n: 1 });
     expect(vOf(sold).cash!).toBeGreaterThan(vOf(s).cash!);

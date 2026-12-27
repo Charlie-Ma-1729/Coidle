@@ -11,7 +11,7 @@ const mk = (): MallState => {
   const s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
-  s.funds = 2_000_000_000;
+  s.funds = 20_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   return s;
 };

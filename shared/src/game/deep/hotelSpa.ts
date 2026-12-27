@@ -2,7 +2,7 @@
 // 純資料與純函式（server 每日模擬與 client 共用）。所有數字暫定，用 hotelsweep.ts 調整。
 import { calendarDay } from "../calendar";
 import type { SegId, SiteId } from "./hotelData";
-import { vScale } from "../economy";
+import { vScale, ventureCapexMult } from "../economy";
 
 export type SpringKind = "simple" | "bicarb" | "salt" | "sulfur" | "acid" | "iron" | "carbonic" | "radium" | "sulfate" | "alum";
 export type SpringMode = "flow" | "mix" | "circ";
@@ -64,8 +64,8 @@ export interface SpringState {
 }
 export const FLOW_UNIT = 25;
 export const MAX_SPRINGS = 3;
-export const LEASE_COST = vScale(5_000_000);
-export const DRILL_COST = vScale(9_000_000);
+export const LEASE_COST = vScale(5_000_000) * ventureCapexMult("hotel");
+export const DRILL_COST = vScale(9_000_000) * ventureCapexMult("hotel");
 export const DRILL_SUCCESS = 0.65;
 
 export interface BathDef {
@@ -93,6 +93,7 @@ export const BATHS: Record<BathId, BathDef> = {
   shower_jet: { id: "shower_jet", name: "打たせ湯", cost: vScale(1_200_000), units: 0.8, cap: 4, appeal: 4, run: vScale(3_000) },
   lounge: { id: "lounge", name: "湯上がり処", cost: vScale(1_500_000), units: 0, cap: 0, appeal: 4, run: vScale(1_200), noSpring: true },
 };
+for (const x of Object.values(BATHS)) x.cost *= ventureCapexMult("hotel");
 export const BATH_IDS = Object.keys(BATHS) as BathId[];
 
 export interface BathOps {

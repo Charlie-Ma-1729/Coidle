@@ -1,3 +1,4 @@
+import { ventureCapexMult } from "../economy";
 import "../testDurations";
 import { describe, expect, it } from "vitest";
 import { powerPrice } from "../ventureSpecs";
@@ -96,7 +97,7 @@ describe("核心動作與每日結算", () => {
     expect(JSON.parse(JSON.stringify(bs))).toEqual(JSON.parse(JSON.stringify(a.e)));
   });
   it("資金守恆：現金變化 ＝ 開工款 + Σ(營收 − 現金成本 − 之後付的里程碑)", () => {
-    const { env, e } = setup(1e9);
+    const { env, e } = setup(1e10);
     e.rank = 3;
     const start = env.cashNow();
     siteApply(e, env, { pool: "s_koga" }, START);
@@ -177,7 +178,7 @@ describe("核心動作與每日結算", () => {
     expect(unitSell(e, env, { site: "s_koga", type: "solar", n: 2 })).toBeNull();
     const refund = env.cashNow() - before;
     expect(refund).toBeGreaterThan(0);
-    expect(refund).toBeLessThanOrEqual(BALANCE.unit.solar.capex * 2 * BALANCE.refund + 1);
+    expect(refund).toBeLessThanOrEqual(BALANCE.unit.solar.capex * ventureCapexMult("energy") * 2 * BALANCE.refund + 1);
   });
 });
 

@@ -1,7 +1,7 @@
 // 物流深度事業的內容池（純資料）。設計見 docs/venture-logistics.md §2 B；數字是暫定值，用 logisticssweep.ts 調。
 // 貨主與同業一律引用世界企業登記簿（entity id），名稱與介紹由登記簿提供，這裡不另存。
 
-import { VENTURE, vCap, vScale } from "../economy";
+import { VENTURE, vCap, vScale, ventureCapexMult } from "../economy";
 export type RouteClass = "S" | "M" | "L" | "XL";
 export type CargoTag = "cold" | "frozen" | "fragile" | "hazmat" | "heavy" | "timed" | "parcel";
 export type RouteGroup = "kinki" | "kanto" | "chubu" | "tohoku" | "kyushu" | "hokkaido" | "trunk";
@@ -127,7 +127,9 @@ export const VEHICLES: VehicleDef[] = [
   { id: "trailer", name: "聯結車", icon: "🚛", price: vScale(7_500_000), slots: 3, classes: ["L", "XL"], cargo: ["heavy"], labor: vScale(17_000), fixed: vScale(11_000), fuel: vScale(4200), permit: 6, bulk: 1, hint: "超長途與大宗重貨（許可 P6）" },
 ];
 export const VEHICLE_BY_ID: Record<string, VehicleDef> = Object.fromEntries(VEHICLES.map((v) => [v.id, v]));
-export const VEHICLE_REFUND = 0.33;
+const CAPEX = ventureCapexMult("logistics");
+for (const x of VEHICLES) x.price *= CAPEX;
+export const VEHICLE_REFUND = 0.33 / CAPEX;
 
 /** 這種車能不能跑這條路線的這種貨 */
 export function canCarry(v: VehicleDef, route: RouteDef, tags: CargoTag[]): boolean {
@@ -170,7 +172,8 @@ export const WAREHOUSES: WarehouseDef[] = [
   { id: "wh_sort", name: "宅配分揀中心", icon: "📦", price: vScale(21_000_000), pallets: 0, rent: vScale(0), daily: vScale(40_000), permit: 4, demand: 0, special: "sort", hint: "不出租；宅配線產能 ×1.15、準點 +2 點（許可 P4）" },
 ];
 export const WAREHOUSE_BY_ID: Record<string, WarehouseDef> = Object.fromEntries(WAREHOUSES.map((w) => [w.id, w]));
-export const WAREHOUSE_REFUND = 0.3;
+for (const x of WAREHOUSES) x.price *= CAPEX;
+export const WAREHOUSE_REFUND = 0.3 / CAPEX;
 export const WAREHOUSE_MAX = 3;
 
 // ───────── 貨主（B1，全部引用登記簿） ─────────

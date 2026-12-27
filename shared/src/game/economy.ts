@@ -53,7 +53,13 @@ export const VENTURE = {
  * 目標：起步回收 150–250 遊戲日、起步日利潤約 L5 商場的 10–20%、滿規模約 120–200%。
  * 要調事業的賺錢速度，優先動這裡，不要動 VENTURE.scale。
  */
-export const VENTURE_REV: Record<string, number> = { logistics: 0.9, hotel: 1.4, energy: 1.8, ads: 2.0, rail: 1.7, estate: 2.0, talent: 0.35, pharma: 1.12, tech: 1.45, food: 1.0, finance: 2.3, keiba: 1.15 };
+export const VENTURE_REV: Record<string, number> = { logistics: 0.9, hotel: 1.4, energy: 1.8, ads: 2.0, rail: 1.7, estate: 2.0, talent: 0.35, pharma: 1.12, tech: 1.45, food: 1.3, finance: 2.3, keiba: 1.15 };
+/**
+ * 建置成本倍率（開辦費、資產單價）：事業是商場後期資金的出口，要投得多、回收得慢，大後期才賺。
+ * 只動成本不動每日收入；退款比例在 registerSpec 會除回來，舊資產不會因漲價而賺差價。
+ */
+export const VENTURE_CAPEX: Record<string, number> = { logistics: 4, hotel: 3, energy: 3.5, ads: 3, pharma: 2.7, tech: 2.5, "food.outlet": 6, finance: 1.3 };
+export const ventureCapexMult = (kind: string): number => VENTURE_CAPEX[kind] ?? 1;
 export const ventureRevMult = (kind: string): number => VENTURE_REV[kind] ?? 1;
 
 export const vScale = (n: number): number => Math.round(n * VENTURE.scale);

@@ -1,6 +1,6 @@
 import { specMult, DISTRACTION_MULT, MULTI_LINE_FEE } from "./ventures";
 import type { MallState } from "./types";
-import { VENTURE, vCap, vScale } from "./economy";
+import { VENTURE, vCap, vScale, ventureCapexMult } from "./economy";
 import { deepOf } from "./deep";
 import type { WeatherSummary } from "./types";
 import type { TenderBook } from "./tender";
@@ -240,9 +240,12 @@ export function registerSpec(spec: VentureSpec): void {
   // 事業放大（見 economy.ts 的 VENTURE）：開辦費、資產單價 × scale（開辦費再 × openMult），資產上限 × capMult
   if (!scaledSpecs.has(spec)) {
     scaledSpecs.add(spec);
-    spec.cost = Math.round(spec.cost * VENTURE.scale * VENTURE.openMult);
+    const capex = ventureCapexMult(spec.kind);
+    spec.cost = Math.round(spec.cost * VENTURE.scale * VENTURE.openMult * capex);
     for (const a of spec.assets) {
-      a.cost = vScale(a.cost);
+      const k = ventureCapexMult(`${spec.kind}.${a.id}`) * capex;
+      a.cost = vScale(a.cost * k);
+      a.refund /= k;
       const base = a.max;
       a.max = (level: number) => vCap(base(level));
     }

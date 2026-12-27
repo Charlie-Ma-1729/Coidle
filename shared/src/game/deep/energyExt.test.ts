@@ -1,3 +1,4 @@
+import { ventureCapexMult } from "../economy";
 import "../testDurations";
 import { describe, expect, it } from "vitest";
 import { vScale } from "../economy";
@@ -196,7 +197,7 @@ describe("電力：事件與補助", () => {
     x.e.sub = { pct: 0.2, left: 12_000_000, until: START + 100 };
     const c0 = x.cashNow();
     expect(unitBuild(x.e, x.env, { site: "s_koga", type: "solar", n: 2 }, START + 21)).toBeNull();
-    expect(c0 - x.cashNow()).toBeLessThan(vScale(2 * 4_000_000 * 0.3));
+    expect(c0 - x.cashNow()).toBeLessThan(vScale(2 * 4_000_000 * 0.3) * ventureCapexMult("energy"));
     expect(x.e.sub!.left).toBeLessThan(12_000_000);
   });
 });

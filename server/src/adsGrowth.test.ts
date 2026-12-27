@@ -14,7 +14,7 @@ const mk = (): MallState => {
   const s = createInitialState(7, START, 0);
   for (const q of STARTER_QUESTS) s.meta.achievements[q.id] = 0;
   s.level = 8;
-  s.funds = 2_000_000_000;
+  s.funds = 20_000_000_000;
   s.totalRevenue = GROUP_MIN_REVENUE + 1;
   return s;
 };
@@ -32,7 +32,7 @@ const aOf = (s: MallState): AdsDeep => adsOf(vOf(s))!;
 const act = (s: MallState, action: string, args: Record<string, unknown> = {}): MallState => apply(s, { type: "ventureAct", kind: "ads", action, args });
 const opened = (days = 3): MallState => {
   const g = apply(mk(), { type: "foundGroup", name: "測試集團" });
-  let s = apply(apply(g, { type: "foundVenture", kind: "ads" }), { type: "groupTransfer", from: "mall", to: "ads", amount: 400_000_000 });
+  let s = apply(apply(g, { type: "foundVenture", kind: "ads" }), { type: "groupTransfer", from: "mall", to: "ads", amount: 4_000_000_000 });
   s = apply(s, { type: "ventureOps", kind: "ads", assets: { screens: 10, studio: 1 } });
   return advanceTo(s, START + days * DAY);
 };

@@ -17,8 +17,7 @@ import {
   type GCtx,
   type GDay,
   type GState,
-  type MallState,
-} from "@coidle/shared";
+  type MallState, ventureCapexMult } from "@coidle/shared";
 import { AD_ROLES, AD_SALARY, AUDIENCE_BY_ID, AWARD, BUNDLE_BY_ID, BUNDLE_PRICE, BUNDLE_SAT, PSA_MAX, PSA_REP, PSA_SCORE, audienceSat, bundleFits, staffMax, type AdRole, AD_REGION_BY_ID, REGION_FAME_PER_DAY, REGION_MAX_BOARDS, REGION_REV, REGION_STAGE, regionEntry, regionFill, regionRemote, regionRent } from "../../../../shared/src/game/deep/adsExtra";
 import {
   AD_EVENT_BY_ID,
@@ -837,7 +836,7 @@ export const adsSim: DeepSim = {
         }
         const cost = (n - cur) * p.cost;
         if (cost > 0 && walletOf(s, v) < cost) return `資金不足（要 ${money(cost)}）`;
-        const refund = n < cur ? (cur - n) * p.cost * 0.32 : 0;
+        const refund = n < cur ? (cur - n) * p.cost * (0.32 / ventureCapexMult("ads")) : 0;
         if (cost > 0) {
           pay(s, v, cost);
           s.today.fixed += cost;

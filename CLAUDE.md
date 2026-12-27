@@ -68,7 +68,7 @@ npm run admin -- create-overseer | rotate-overseer-key | sandbox-mall <帳號> [
 
 ## 調平衡速查（旋鈕與驗證，省得重新找）
 - **旋鈕集中處**：`shared/src/game/economy.ts`——`ECON`（商場蓋店／升級／固定開銷／科技等成本，依業態毛利換算）、`VENTURE`（`scale` 單位價值 ×12、`capMult` 上限 ×3、`openMult` 開辦費 ×2.5）、`vScale`／`vCap`、`VENTURE_REV`（各事業收入係數，每日結算營收乘它、成本不動；要調事業賺錢速度優先動它，不動 `scale`）。升級門檻在 `data.ts` 的 `LEVELS`；NPC 在 `shared/src/game/world.ts`（`npcAmbition`、`npcEntry`）；商場綜合吸引力與聯名導客在 `rivals.ts`。
-- **目標**（2026-12-06）：商場 Lv8 約第 1,000 遊戲日、各事業最高階 800–1,200 天（進行中，見 `docs/handoff-1000day.md`）；現行門檻 L2–L8＝0.9／3.2／7.8／25／65／140／280 億、設立集團 45 億，勤勞機器人 L2 d30、L5 d168。事業起步回收 150–250 遊戲日、滿規模日利潤約 L5 商場（≈6M/日）的 120–200%；NPC 前 30 真實日壓在最強玩家之上。
+- **目標**（2026-12-06）：商場 Lv8 約第 1,000 遊戲日、各事業最高階 800–1,200 天（進行中，見 `docs/handoff-1000day.md`）；現行門檻 L2–L8＝0.9／3.2／7.8／25／65／140／280 億、設立集團 45 億，勤勞機器人 L2 d30、L5 d168。事業是商場後期資金的出口、大後期才賺（2026-12-27）：回本要長（約 300–700 遊戲日，藝人養成更久正常），不拉齊各事業收益，但不能有完全回不了本的；建置成本旋鈕 `VENTURE_CAPEX`；NPC 前 30 真實日壓在最強玩家之上。
 - **驗證**：鏡像資料夾跑 `npm run sim -- 150 2 diligent`（約 80 秒）；事業用 `server/src/bots/{logistics,hotel,energy,ads,rail,estate}sweep.ts`（sweep 直接呼叫每日函式的要自己乘 `ventureRevMult`，別雙重乘）；改前後對照用 `git archive` 取舊版到另一個資料夾（含 node_modules junction）跑同一支腳本。
 - **事業測試的硬編金額**一律用 `vScale(...)` 包，不要寫死；改完先跑受影響測試，全套（約 200 檔、2100+ 項）收尾跑一次。
 - **事業 session 與主 session 分工**：事業內部（收入係數、資產、spec）交給事業 session；平衡 session 只動商場／NPC／競爭與 `economy.ts` 的商場部分，避免互相覆蓋。提交只 `git add` 自己的檔案。

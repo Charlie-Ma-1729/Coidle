@@ -2,7 +2,7 @@
 // 純資料與純函式，client 與 server 共用；廣告主一律引用世界登記簿的 entity id（名稱與介紹從登記簿讀）。
 // 所有數字是暫定值，用 server/src/bots/adssweep.ts 掃描調整（結論在 docs/venture-ads.md「平衡紀錄」）。
 
-import { vCap, vScale } from "../economy";
+import { vCap, vScale, ventureCapexMult } from "../economy";
 export type AdsPlacementId =
   | "screens"
   | "elevator"
@@ -59,6 +59,7 @@ export const PLACEMENTS: AdsPlacement[] = [
   { id: "railcar", name: "車廂看板", icon: "🚃", cost: vScale(1_200_000), viewRate: 0.35, cpm: vScale(2600), noise: 0, opMult: 0.1, stage: 3, hint: "跟同集團的私鐵租車廂吊環與車門上方版位：曝光吃私鐵載客量，每面每天付鐵路租金；沒有私鐵（或沒通車）就沒有曝光" },
   { id: "street", name: "街頭屋外巨幕", icon: "🌆", cost: vScale(8_000_000), viewRate: 0.5, cpm: vScale(2200), noise: 3, opMult: 1.6, stage: 5, outdoor: true, hint: "吃路人流量，不吃商場客組；風險最高" },
 ];
+for (const x of PLACEMENTS) x.cost *= ventureCapexMult("ads");
 export const PLACEMENT_BY_ID: Record<string, AdsPlacement> = Object.fromEntries(PLACEMENTS.map((p) => [p.id, p]));
 export const isPlacementId = (id: string): id is AdsPlacementId => Object.hasOwn(PLACEMENT_BY_ID, id);
 
