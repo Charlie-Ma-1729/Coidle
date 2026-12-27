@@ -297,6 +297,11 @@ function StyleTab({ s, v, vkey }: { s: PublicMallState; v: V; vkey: string }) {
           {Math.round(Math.abs(effect) * 100)}%。
         </p>
       </Card>
+      {v.ops?.exam && (
+        <Card title="🌸 合格發表" right={<Chip tone={v.ops.exam.rate >= 65 ? "green" : v.ops.exam.rate >= 45 ? "amber" : "red"}>{`${v.ops.exam.year} 年 ${v.ops.exam.rate}%`}</Chip>}>
+          <p class="small dim">每年 3 月發表；教室狀態與口碑越好，合格率越高，合格率又回頭影響口碑。</p>
+        </Card>
+      )}
       {(STYLE_AXES[kind] ?? []).map((a) => {
         const cur = optionOf(kind, a.id, v.ops)!.id;
         const left = v.ops?.policyAt?.[a.id] !== undefined ? STYLE.policyCooldown - (day - v.ops.policyAt[a.id]!) : 0;

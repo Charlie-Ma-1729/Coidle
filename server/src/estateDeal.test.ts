@@ -37,7 +37,7 @@ const today = (s: MallState): number => dayOfTick(s.tick);
 
 const run = (s: MallState, days: number): MallState => {
   const from = today(s);
-  for (let d = 1; d <= days; d++) estateSim.daily(s, v(s), "estate", dayCtx(from + d), zero);
+  for (let d = 1; d <= days; d++) estateSim.daily!(s, v(s), "estate", dayCtx(from + d), zero);
   return s;
 };
 

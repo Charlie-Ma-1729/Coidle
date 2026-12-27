@@ -132,6 +132,8 @@ export interface StaffingState {
   ops?: import("./ops").OpsState;
   /** 客戶契約與邀約（見 staffingClients.ts）；沒有＝還沒換到新制 */
   contracts?: import("./staffingClients").StaffContract[];
+  /** 開過研修講座的職種 */
+  certs?: string[];
   offers?: import("./staffingClients").StaffContract[];
   cseq?: number;
   /** 欠錢的起算日（見 distress.ts） */

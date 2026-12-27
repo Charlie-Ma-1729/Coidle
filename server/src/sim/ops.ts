@@ -1,5 +1,5 @@
 // 各事業的營運看板（docs/reality-overhaul-plan.md §12）：每日冒出要裁決的事，據點狀態影響營收。
-import { AGENCY, FOCUS, STYLE, STYLE_AXES, calendarDay, managerCands, opsLocations, OPS_EVENT_BY_ID, agencyDaily, agencySignBlocker, applyOpsChoice, brandById, busyOf, newDeal, opsCost, opsDaily, opsMult, linkBonus, linkCtx, vScale, type AgencyState, type MallState, type OpsGroup, type TimeInfo } from "@coidle/shared";
+import { healthOf, repOf, AGENCY, FOCUS, STYLE, STYLE_AXES, calendarDay, managerCands, opsLocations, OPS_EVENT_BY_ID, agencyDaily, agencySignBlocker, applyOpsChoice, brandById, busyOf, newDeal, opsCost, opsDaily, opsMult, linkBonus, linkCtx, vScale, type AgencyState, type MallState, type OpsGroup, type TimeInfo } from "@coidle/shared";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
 import { credit, pay, walletOf } from "./wallet";
@@ -14,6 +14,7 @@ export function opsVenturesDaily(s: MallState, time: TimeInfo): void {
     const kind = key.split("#")[0]!;
     for (const line of opsDaily(kind, ++i, v, time.day, time.month, s.seed)) addLog(s, "info", `「${nameOf(v, key)}」${line}`);
     if (kind === "tech") agencyRun(s, v, time);
+    if (kind === "staffing") examResult(s, v, key, time);
     const extra = Math.round((v.last?.revenue ?? 0) * (opsMult(kind, v, time.month) - 1 + linkBonus(kind, ctx)));
     if (!extra) continue;
     const g = v as Parameters<typeof credit>[1];
@@ -131,4 +132,18 @@ export function opsSet(s: MallState, key: string, what: string, target: string, 
   (ops.mgr ??= {})[target] = cand;
   addLog(s, "info", `「${nameOf(v, key)}」${loc.name}由 ${cand.name} 接手。`);
   return null;
+}
+
+/** 補習班：每年 3 月合格發表。合格率看教室狀態與口碑，決定隔年的風評 */
+function examResult(s: MallState, v: OpsGroup, key: string, time: TimeInfo): void {
+  if (time.month !== 3 || !v.ops) return;
+  const rooms = opsLocations("staffing", v).filter((l) => l.id.startsWith("class"));
+  const year = calendarDay(time.day).y;
+  if (!rooms.length || v.ops.exam?.year === year) return;
+  const avg = rooms.reduce((n, l) => n + healthOf(v.ops, l.id), 0) / rooms.length;
+  const luck = (createRng(hash32(s.seed ^ 77, year)).next() - 0.5) * 16;
+  const rate = Math.round(Math.max(20, Math.min(95, 55 + (avg - 80) * 0.6 + (repOf(v.ops) - 50) * 0.25 + luck)));
+  v.ops.exam = { year, rate };
+  v.ops.rep = Math.max(0, Math.min(100, repOf(v.ops) + Math.round((rate - 55) / 2)));
+  addLog(s, "info", `🌸 「${nameOf(v, key)}」補習班合格發表：合格率 ${rate}%${rate >= 65 ? "，招生詢問變多了。" : rate < 45 ? "，家長有些怨言。" : "。"}`);
 }

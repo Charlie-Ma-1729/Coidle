@@ -18,6 +18,8 @@ export interface OpsCase {
   due: number;
 }
 export interface OpsState extends StyleState {
+  /** 上一次合格發表 */
+  exam?: { year: number; rate: number };
   /** 各據點的狀態 0–100（沒列＝80） */
   h?: Record<string, number>;
   q?: OpsCase[];

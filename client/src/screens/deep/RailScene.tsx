@@ -1,5 +1,5 @@
 // 私鐵（rail）的專屬畫面：沿線動態場景＋工程與營運面板。規則見 shared/src/game/rail.ts；設計見 docs/venture-rail.md。
-import { estateRailBuildingsOf, estateRailLiftOf, ESTATE_RAIL, railSummary, SYN, type GState, calendarDay, dayOfTick, dayWeather, railOf, RAIL, RAIL_LINE_BY_ID, railCanExtend, railNetOf, railPlannedSegs, RAIL_NODE_BY_ID as NODE_BY_ID, timeInfo, assetOf, type RailLineView, CARD_TRANSIT, SPECS, cardEffect, cardOfRail, cardTargetShare, cleanCardName, railCardPartnersFrom } from "@coidle/shared";
+import { estateRailBuildingsOf, estateRailLiftOf, ESTATE_RAIL, railSummary, SYN, type GState, calendarDay, dayOfTick, dayWeather, railOf, RAIL, THROUGH, THROUGH_IDS, RAIL_LINE_BY_ID, railCanExtend, railNetOf, railPlannedSegs, RAIL_NODE_BY_ID as NODE_BY_ID, timeInfo, assetOf, type RailLineView, CARD_TRANSIT, SPECS, cardEffect, cardOfRail, cardTargetShare, cleanCardName, railCardPartnersFrom } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api";
 import { Btn, Card, Chip } from "../../components/ui";
@@ -85,6 +85,22 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
       </Card>
       </VTab>
       <VTab id="ops">
+      <Card title="🔁 直通運轉" right={<Chip tone="dim">{`${st.through?.length ?? 0}／${THROUGH_IDS.length}`}</Chip>}>
+        <div class="stack">
+          {THROUGH_IDS.map((id) => {
+            const t = THROUGH[id];
+            const on = st.through?.find((x) => x.id === id);
+            const day = dayOfTick(s.tick);
+            return (
+              <Btn key={id} small kind={on ? "primary" : "ghost"} disabled={!!on || assetOf(v, "stations") < t.stations} onClick={() => act("through", { partner: id }, "協定簽訂")}>
+                {on ? (day >= on.since ? "✅ " : `⏳ ${on.since - day} 天後開始・`) : ""}
+                {t.name}：{t.hint}，乘客 +{Math.round(t.demand * 100)}%（簽約 {money(t.fee)}、每天 {money(t.daily)}
+                {on ? "" : `、要 ${t.stations} 座車站`}）
+              </Btn>
+            );
+          })}
+        </div>
+      </Card>
       <Card title="🏗️ 工程與營運">
         <div class="stack">
           <div class="kv-grid">

@@ -31,6 +31,9 @@ import {
   dayOfTick,
   staffClientsDaily,
   acceptStaffOffer,
+  STAFF_JOBS,
+  hasCert,
+  type StaffJob,
   distressRevenue,
   staffingPayroll,
   taxPortion,
@@ -203,6 +206,8 @@ export interface StaffingOpsCmd {
   focus?: StaffingLine | "none";
   /** 接下一個派遣邀約 */
   accept?: number;
+  /** 開某個職種的研修講座 */
+  cert?: string;
 }
 
 /** 調整人力派遣・教育：人數、班數、報價、學費、專攻。一次只能做合法的組合；錢一次扣完 */
@@ -210,6 +215,17 @@ export function staffingOps(s: MallState, cmd: StaffingOpsCmd): Err {
   const v = s.ventures?.staffing;
   if (!v) return "還沒有開辦這個事業";
   if (cmd.accept !== undefined) return acceptStaffOffer(v, Number(cmd.accept), dayOfTick(s.tick));
+  if (cmd.cert !== undefined) {
+    const job = cmd.cert as StaffJob;
+    const j = STAFF_JOBS[job];
+    if (!j?.cert) return "這個職種不用開講座";
+    if (hasCert(v, job)) return "已經開過了";
+    if (walletOf(s, v) < j.cert) return "事業的資金不足";
+    pay(s, v, j.cert);
+    s.today.fixed += j.cert;
+    (v.certs ??= []).push(job);
+    return null;
+  }
   const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
   let cost = 0;
   let workers = v.workers;

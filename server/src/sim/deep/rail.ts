@@ -7,6 +7,9 @@ import {
   CARD_TRANSIT,
   cleanCardName,
   RAIL,
+  THROUGH,
+  assetOf,
+  type ThroughId,
   RAIL_LINE_BY_ID,
   SPECS,
   parseRailNode,
@@ -185,6 +188,20 @@ export const railSim: DeepSim = {
     switch (action) {
       case "build":
         return buildProject(s, v, String(args.asset), day, { node: args.node === undefined ? undefined : String(args.node), used: args.used === true });
+      case "through": {
+        const t = THROUGH[String(args.partner) as ThroughId];
+        if (!t) return "沒有這個對象";
+        const st = railOf(v);
+        if (st.through?.some((x) => x.id === args.partner)) return "已經簽過了";
+        if (assetOf(v, "stations") < t.stations) return `車站要有 ${t.stations} 座以上`;
+        if (walletOf(s, v) < t.fee) return "事業的資金不足";
+        pay(s, v, t.fee);
+        s.today.fixed += t.fee;
+        v.profit -= t.fee;
+        (st.through ??= []).push({ id: args.partner as ThroughId, since: day + t.days });
+        addLog(s, "info", `🚆 與${t.name}簽下直通運轉協定，${t.days} 天後開始。`);
+        return null;
+      }
       case "refitTrain": {
         const st = railOf(v);
         if (!(st.used ?? 0)) return "沒有中古車要整修";

@@ -118,7 +118,7 @@ export type Command =
   | { type: "opsChoice"; key: string; id: number; option: string }
   | { type: "opsSet"; key: string; what: "policy" | "manager" | "focus"; target: string; value: string }
   | { type: "agency"; key: string; op: "sign" | "level" | "drop"; brand: string; level?: "low" | "mid" | "high" }
-  | { type: "staffingOps"; accept?: number; workers?: number; classes?: number; priceMult?: number; tuitionMult?: number; focus?: "dispatch" | "training" | "none" }
+  | { type: "staffingOps"; accept?: number; cert?: string; workers?: number; classes?: number; priceMult?: number; tuitionMult?: number; focus?: "dispatch" | "training" | "none" }
   | { type: "resolveStaffingEvent"; optionId: string }
   | { type: "ventureOps"; kind: string; assets?: Record<string, number>; prices?: Record<string, number>; focus?: string | "none" }
   | { type: "resolveVentureEvent"; kind: string; optionId: string }

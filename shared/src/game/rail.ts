@@ -50,6 +50,8 @@ export interface RailDeep extends RailNetState {
   used?: number;
   /** 整修中的中古車：完工日 */
   refit?: number;
+  /** 直通運轉：對象與啟用日 */
+  through?: { id: ThroughId; since: number }[];
   queue?: RailQueueItem[];
   /** 班次密度 1 疏／2 標準／3 密（預設 2） */
   service?: 1 | 2 | 3;
@@ -82,6 +84,15 @@ export function commuterBase(stations: number, tracks: number): number {
 /** 一天的運能（人次）：編成 × 趟數 × 平均載客；沒有區間就沒有車可跑 */
 export const capacityOf = (trains: number, tracks: number, service: 1 | 2 | 3): number => (tracks > 0 ? trains * RAIL.trips[service]! * RAIL.loadPerTrip : 0);
 
+export type ThroughId = "metro" | "coast" | "airport";
+export const THROUGH: Record<ThroughId, { name: string; fee: number; daily: number; demand: number; stations: number; days: number; hint: string }> = {
+  metro: { name: "市營地下鐵", fee: vScale(40_000_000), daily: vScale(40_000), demand: 0.08, stations: 4, days: 90, hint: "通勤客不用換車" },
+  coast: { name: "灣岸高速線", fee: vScale(90_000_000), daily: vScale(90_000), demand: 0.13, stations: 6, days: 150, hint: "長程客變多" },
+  airport: { name: "機場聯絡線", fee: vScale(180_000_000), daily: vScale(180_000), demand: 0.2, stations: 9, days: 240, hint: "觀光客直達沿線" },
+};
+export const THROUGH_IDS = Object.keys(THROUGH) as ThroughId[];
+const throughOn = (v: GState, day: number): ThroughId[] => (railOf(v).through ?? []).filter((t) => day >= t.since).map((t) => t.id);
+
 export function railDay(v: GState, c: GCtx): GDay {
   const tracks = assetOf(v, "tracks");
   const stations = assetOf(v, "stations");
@@ -95,7 +106,7 @@ export function railDay(v: GState, c: GCtx): GDay {
   const pf = priceFactor(Math.min(priceOf(v, "fare"), RAIL.fareCap));
   const price = Math.min(priceOf(v, "fare"), RAIL.fareCap);
   const oldShare = trains > 0 ? Math.min(1, (railOf(v).used ?? 0) / trains) : 0;
-  const scale = scaleOf(c) * railLineDemand(v) * (1 - RAIL.usedCar.demand * oldShare); // 路線需求倍率：沿線人口與市況（railLines.ts）
+  const scale = scaleOf(c) * railLineDemand(v) * (1 - RAIL.usedCar.demand * oldShare) * (1 + throughOn(v, c.day).reduce((n, id) => n + THROUGH[id].demand, 0)); // 路線需求倍率：沿線人口與市況（railLines.ts）
   const counters = assetOf(v, "counter");
   const card = railOf(v).card;
   const fx = cardEffect(card, counters, c.railCardPartners); // 交通卡：持卡乘客搭得多、運賃打折（沒有櫃台＝全 1）
@@ -109,7 +120,8 @@ export function railDay(v: GState, c: GCtx): GDay {
   const lRiders = leisure * share;
   const active = [cRiders > 0 ? "commuter" : "", lRiders > 0 ? "leisure" : ""].filter(Boolean);
   const gross = (cRiders * lineMult(v, "commuter", active) + lRiders * lineMult(v, "leisure", active) * 1.15) * RAIL.fare * price * fx.fareMult; // 行楽客的平均乘距較長
-  const base = tracks * RAIL.trackCost + stations * RAIL.stationCost + trains * RAIL.trainCost * (1 + RAIL.usedCar.upkeep * oldShare) * RAIL.serviceCost[service]! * (suspended ? 0.4 : 1);
+  const through = throughOn(v, c.day).reduce((n, id) => n + THROUGH[id].daily, 0);
+  const base = through + tracks * RAIL.trackCost + stations * RAIL.stationCost + trains * RAIL.trainCost * (1 + RAIL.usedCar.upkeep * oldShare) * RAIL.serviceCost[service]! * (suspended ? 0.4 : 1);
   const fee = RAIL.contractFee[contractOf(v)]!;
   const assetsValue = (tracks * 6_000_000 + stations * 3_000_000 + trains * 5_000_000) * VENTURE.scale;
   const dep = assetsValue * RAIL.depreciation;
