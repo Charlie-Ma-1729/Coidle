@@ -6,6 +6,9 @@ import { Btn, Card, Chip, Meter } from "../../components/ui";
 import { money } from "../../format";
 import { openSocialTag, run } from "../../store";
 import { askOf, balanceOf, groupById, talentById, traitLabels } from "../../../../shared/src/game/talent/pool";
+import { setTalentNames } from "../../irreversible";
+
+setTalentNames((id) => talentById(id)?.name ?? groupById(id)?.name);
 import type { DeepSceneProps } from "./index";
 import { TalentGame, type Sel } from "./talent/TalentGame";
 import { tutorialOf } from "./talent/office";

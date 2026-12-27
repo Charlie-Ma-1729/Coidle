@@ -12,11 +12,15 @@ const c = (message: string, ok = "確定", danger = false): Confirm => ({ messag
 type Args = Record<string, unknown>;
 const spec = (a: unknown) => (SPECIALTY_NAME as Record<string, string>)[String(a)] ?? "";
 
-/** 藝人／團體的名字（找不到就用代稱） */
-function talentName(s: PublicMallState | null, vkey: string, id: unknown): string {
-  const t = (s?.ventures as Record<string, { deep?: { talent?: { artists?: { id: string; name: string }[]; troupes?: { id: string; name: string }[] } } }> | undefined)?.[vkey]?.deep?.talent;
-  const hit = [...(t?.artists ?? []), ...(t?.troupes ?? [])].find((x) => x.id === id);
-  return hit ? `「${hit.name}」` : "";
+/** 存檔裡只有名冊編號；名字在名冊（很大、不進主程式），由藝人畫面載入時交進來 */
+let rosterName: (id: string) => string | undefined = () => undefined;
+export const setTalentNames = (fn: typeof rosterName): void => {
+  rosterName = fn;
+};
+/** 藝人／團體的名字（找不到就空白） */
+function talentName(id: unknown): string {
+  const name = typeof id === "string" ? rosterName(id) : undefined;
+  return name ? `「${name}」` : "";
 }
 
 /** 深度事業的動作 */
@@ -31,11 +35,11 @@ function ventureActConfirm(s: PublicMallState | null, vkey: string, action: stri
         ? c("簽下這份廣告合約？\n簽了就要照曝光保證履行。", "簽約")
         : c("送出這個簽約條件？\n對方答應就立刻付簽約金，之後解約要付違約金。", "送出");
     case "release":
-      return c(`和藝人${talentName(s, vkey, a.id)}解約？\n要付違約金，解約後找不回來。`, "解約", true);
+      return c(`和藝人${talentName(a.id)}解約？\n要付違約金，解約後找不回來。`, "解約", true);
     case "graduate":
-      return c(`讓${talentName(s, vkey, a.id) || "這位藝人"}畢業？\n畢業後就離開事務所，不能反悔。`, "畢業");
+      return c(`讓${talentName(a.id) || "這位藝人"}畢業？\n畢業後就離開事務所，不能反悔。`, "畢業");
     case "disbandGroup":
-      return c(`解散團體${talentName(s, vkey, a.id)}？\n累積的默契會歸零。`, "解散", true);
+      return c(`解散團體${talentName(a.id)}？\n累積的默契會歸零。`, "解散", true);
     case "cancelJob":
       return c("取消這個案子？\n做到一半的進度不算，藝人士氣下降。", "取消案子", true);
     case "declineOffer":
