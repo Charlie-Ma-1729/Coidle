@@ -1,3 +1,4 @@
+import "../testDurations";
 import { describe, expect, it } from "vitest";
 import { vScale } from "../economy";
 import { RND, TOPICS, TOPIC_BY_ID, assistOf, deviceFeeMult, healthSupplyMult, lifeMult, newProject, offersOf, phaseCost, phaseDays, phaseP, rndAdvance, rndDay, startPhase, type RndState } from "./pharmaRnd";

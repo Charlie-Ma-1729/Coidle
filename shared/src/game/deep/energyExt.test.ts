@@ -1,3 +1,4 @@
+import "../testDurations";
 import { describe, expect, it } from "vitest";
 import { vScale } from "../economy";
 import { capBid, energyDaily, eventPick, gridApply, hedgeClose, hedgeOpen, initEnergyDeep, localDeal, maintDo, researchStart, setDispatch, siteApply, unitBuild, type EnergyEnv } from "./energyCore";

@@ -15,14 +15,17 @@ export interface VentureOrder {
 const FAST = new Set(["a:trucks", "w:workers"]);
 const MEDIUM = new Set(["a:shelf", "a:locker", "a:hub", "a:wifi", "a:buy", "a:screens", "a:broker", "a:counter", "w:classes"]);
 
+/** 工期表（遊戲日）：招募與交車、小型設置、建物施工、執照審查、其他 */
+export const ORDER_DAYS = { fast: 14, medium: 30, build: 90, license: 180, other: 60 };
+
 /** 這種東西要幾個遊戲日 */
 export function orderDays(slot: string): number {
-  // 照現實壓縮（docs/reality-overhaul-plan.md §3）：招募與交車約兩週、小型設置一個月、建物施工兩三個月
-  if (FAST.has(slot) || /^(fleet|hire|doc):/.test(slot)) return 14;
-  if (slot === "a:counter" || slot === "a:broker") return 180; // 金融分行與業務要等執照審查
-  if (/^(room|bath):/.test(slot)) return 90;
-  if (MEDIUM.has(slot) || /^outlet:/.test(slot)) return 30;
-  return 60;
+  // 照現實壓縮（docs/reality-overhaul-plan.md §3）
+  if (FAST.has(slot) || /^(fleet|hire|doc):/.test(slot)) return ORDER_DAYS.fast;
+  if (slot === "a:counter" || slot === "a:broker") return ORDER_DAYS.license; // 金融分行與業務要等執照審查
+  if (/^(room|bath):/.test(slot)) return ORDER_DAYS.build;
+  if (MEDIUM.has(slot) || /^outlet:/.test(slot)) return ORDER_DAYS.medium;
+  return ORDER_DAYS.other;
 }
 
 export const ordersOf = (v: unknown): VentureOrder[] => (v as { orders?: VentureOrder[] } | undefined)?.orders ?? [];

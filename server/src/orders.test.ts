@@ -1,3 +1,4 @@
+import "../../shared/src/game/testDurations";
 import { describe, expect, it } from "vitest";
 import { ordersOf, ventureAssetValue, type GState, type MallState } from "@coidle/shared";
 import { applyCommand, createInitialState, type Command } from "./sim";

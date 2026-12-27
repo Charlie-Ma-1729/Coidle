@@ -1,3 +1,4 @@
+import "../../shared/src/game/testDurations";
 import { describe, expect, it } from "vitest";
 import { GROUP_MIN_REVENUE, STARTER_QUESTS, validateRegistry, ventureFx, worldEntity, type GState, type MallState } from "@coidle/shared";
 import { ADVERTISERS, PLACEMENTS, totalNoise, type AdsDeep } from "../../shared/src/game/deep/adsData";

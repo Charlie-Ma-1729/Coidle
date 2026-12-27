@@ -1,3 +1,4 @@
+import "../../shared/src/game/testDurations";
 import { describe, expect, it } from "vitest";
 import { CARD, CARD_TIERS, FIN, GROUP_MIN_REVENUE, STARTER_QUESTS, TICKS_PER_DAY, cardDay, cardFx, cardOf, groupCashOf, liabLimit, type GState, type MallState } from "@coidle/shared";
 import { advanceTo, applyCommand, createInitialState, type Command } from "./sim";

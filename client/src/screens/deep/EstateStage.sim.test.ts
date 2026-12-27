@@ -1,3 +1,4 @@
+import "../../../../shared/src/game/testDurations";
 import { describe, expect, it } from "vitest";
 import type { GState } from "@coidle/shared";
 import { SLOTS, districtSpans, floorsOf, snapshotOf, trafficOf, windowLit, windowRank, daylight, type LotView } from "./EstateStage.sim";

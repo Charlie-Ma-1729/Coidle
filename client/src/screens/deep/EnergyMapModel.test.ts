@@ -1,3 +1,4 @@
+import "../../../../shared/src/game/testDurations";
 import { describe, expect, it } from "vitest";
 import { initEnergyDeep, siteApply, unitBuild, energyDaily, type EnergyEnv } from "../../../../shared/src/game/deep/energyCore";
 import { hitObject, HORIZON, MAP_H, MAP_W, ROAD_Y, YARD, batteryDay, layoutSite, priceTone, seasonOf, siteDayFracs, wirePoints } from "./EnergyMapModel";

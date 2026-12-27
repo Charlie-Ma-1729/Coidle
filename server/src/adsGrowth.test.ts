@@ -1,3 +1,4 @@
+import "../../shared/src/game/testDurations";
 import { describe, expect, it } from "vitest";
 import { GROUP_MIN_REVENUE, STARTER_QUESTS, type GState, type MallState } from "@coidle/shared";
 import { ACHIEVEMENTS, DAILY_GOALS, STAGE_FEE, TECHS, WEEKLY_GOALS, researchBlock, techFx } from "../../shared/src/game/deep/adsGrowth";

@@ -1,3 +1,4 @@
+import "../testDurations";
 import { describe, expect, it } from "vitest";
 import { powerPrice } from "../ventureSpecs";
 import { RANK_UP, bidSet, certSell, energyDaily, ppaQuote, ppaSign, rankUp, initEnergyDeep, siteApply, unitBuild, unitSell, gridApply, setRoute, fitPriceNow, type EnergyEnv } from "./energyCore";
