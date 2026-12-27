@@ -1,3 +1,5 @@
+import { dayOfTick } from "@coidle/shared";
+import { TalentNewcomerService } from "./world/talentNewcomers";
 import cookie from "@fastify/cookie";
 import websocket from "@fastify/websocket";
 import Fastify from "fastify";
@@ -57,6 +59,11 @@ export function buildApp(opts: BuildOptions = {}) {
   const content = new ContentService(repo, config.ai, now);
   const audit = new AuditService(repo, now, opts.auditSink !== undefined ? opts.auditSink : process.env.VITEST ? null : (line) => console.log(line));
   setFlavorSource(content.flavorSource());
+  const newcomers = new TalentNewcomerService(repo, content, () => dayOfTick(service.serverTick()), now);
+  newcomers.load();
+  // 藝人名冊人不夠時補新人（很久才發生一次；沒有金鑰就什麼都不做）
+  const newcomerTimer = process.env.VITEST ? null : setInterval(() => void newcomers.tick().catch((e) => console.error(e)), 3_600_000);
+  newcomerTimer?.unref();
   const app = Fastify({ logger: false, bodyLimit: 16 * 1024, trustProxy: config.production ? "loopback" : false });
   // 只信任本機的 nginx：trustProxy: true 會採信用戶端自己填的 X-Forwarded-For，登入失敗次數限制就能繞過
 
@@ -109,6 +116,7 @@ export function buildApp(opts: BuildOptions = {}) {
 
   app.addHook("onClose", async () => {
     metrics.stop();
+    if (newcomerTimer) clearInterval(newcomerTimer);
     db.close();
   });
 

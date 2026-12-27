@@ -1227,6 +1227,15 @@ export const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_talent_market_status ON talent_market (status);
   `,
+  // 名冊之外、之後生成的新人藝人
+  `
+  CREATE TABLE talent_newcomers (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {

@@ -449,6 +449,18 @@ export class Repo {
     return (this.db.prepare("SELECT id FROM malls WHERE sandbox = 1 AND hq_group IS NULL ORDER BY id").all() as { id: number }[]).map((r) => r.id);
   }
 
+  talentNewcomers(): { id: string; data: string; hidden: number }[] {
+    return this.db.prepare("SELECT id, data, hidden FROM talent_newcomers ORDER BY created_at, id").all() as unknown as { id: string; data: string; hidden: number }[];
+  }
+
+  addTalentNewcomer(id: string, data: string, at: number): void {
+    this.db.prepare("INSERT OR IGNORE INTO talent_newcomers (id, data, created_at) VALUES (?, ?, ?)").run(id, data, at);
+  }
+
+  hideTalentNewcomer(id: string): boolean {
+    return Number(this.db.prepare("UPDATE talent_newcomers SET hidden = 1 WHERE id = ?").run(id).changes) > 0;
+  }
+
   addTalentListing(fromMall: number, vkey: string, fromName: string, why: string, data: string, at: number): void {
     this.db.prepare("INSERT INTO talent_market (from_mall, vkey, from_name, why, data, status, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?)").run(fromMall, vkey, fromName, why, data, at);
   }

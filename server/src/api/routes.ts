@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { newcomerList } from "../world/talentNewcomers";
 import { GovError } from "../world/gov";
 import { KeibaError } from "../world/keiba";
 import type { FastifyInstance } from "fastify";
@@ -466,6 +467,12 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     }
   };
   const raceId = (params: unknown) => str((params as { race: string }).race, "場次", 1, 40);
+  /** 名冊外的新人（畫面要靠它顯示名字與資料） */
+  app.get("/api/talent/newcomers", async (req) => {
+    requireUser(req, repo, now());
+    return { talents: newcomerList(repo) };
+  });
+
   app.get("/api/keiba/prefs", async (req) => (requireUser(req, repo, now()), service.keiba.prefs()));
   app.get("/api/keiba", async (req) => service.keiba.board(requireUser(req, repo, now()).id));
   app.get("/api/keiba/horses", async (req) => {

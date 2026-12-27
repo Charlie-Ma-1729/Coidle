@@ -1,7 +1,7 @@
 // 藝人跳槽：離開的人自己決定下一家。多半去了虛擬事務所；也可能找上別的玩家（在櫃台出現「自薦」）。
 // 反過來，虛擬事務所出走的藝人偶爾也會找上玩家。
 import { CAREER, NPC_AGENCIES, WALKIN, areasOf, artistsOf, dayOfTick, entryKindOf, rosterMax, talentOf, type GState, type MallState, type TalentArtist, type TalentOut } from "@coidle/shared";
-import { TALENT_BY_ID, candOf } from "../../../shared/src/game/talent/pool";
+import { TALENT_BY_ID, activeAt, candOf } from "../../../shared/src/game/talent/pool";
 import type { Repo } from "../db/repo";
 import { hash32 } from "../sim/rng";
 import { addLog } from "../sim/state";
@@ -12,7 +12,6 @@ export interface TalentMarketHooks {
   read(mallId: number): MallState | null;
 }
 
-const IDS = Object.keys(TALENT_BY_ID).sort();
 const agencies = (s: MallState): [string, GState][] => Object.entries((s.ventures ?? {}) as Record<string, GState | undefined>).filter((e): e is [string, GState] => !!e[1] && entryKindOf(e[0]) === "talent");
 const room = (v: GState, a: TalentArtist): boolean => {
   const t = talentOf(v);
@@ -78,7 +77,8 @@ export class TalentMarketService {
       const month = Math.floor(p.day / WALKIN.npcEvery);
       if (t.walkinMonth === month || !t.area) continue;
       const h = hash32(month, p.mall);
-      const c = h % 3 === 0 ? candOf(IDS[hash32(h, 0x11) % IDS.length]!, h % 2 === 0 ? 3 : 2) : undefined;
+      const ids = h % 3 === 0 ? Object.keys(TALENT_BY_ID).filter((id) => activeAt(id, p.day)).sort() : [];
+      const c = ids.length ? candOf(ids[hash32(h, 0x11) % ids.length]!, h % 2 === 0 ? 3 : 2) : undefined;
       if (!c) continue;
       const a: TalentArtist = { id: c.id, area: c.area, pop: c.pop, skill: c.skill, pot: c.pot, stamina: 85, morale: 60, loyalty: 45, since: p.day, end: p.day, stage: c.tier === 3 ? "regular" : "junior", ...(c.tier === 3 ? { debut: p.day - CAREER.newRankDays, done: 12 } : {}) };
       if (room(p.v, a)) this.knock(p.mall, p.vkey, a, NPC_AGENCIES[h % NPC_AGENCIES.length]!, month);

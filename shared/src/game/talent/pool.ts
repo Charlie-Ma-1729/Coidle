@@ -2,6 +2,7 @@
 // server 與 client 的藝人畫面各自用相對路徑 import，client 走動態載入）。名冊只有「這個人是誰」，數值全由這裡決定且決定性。
 import { askOf, tHash, tStrHash, troupeBalance, SPECIALTIES, TALENT, type Specialty, type TalentCand } from "../deep/talentRules";
 import data from "./roster.data.json";
+import { registerProfile, retireDayOf, RETIRE_NOTICE, type Gender } from "../deep/talentProfile";
 import { TALENT_AREA_SPEC, type RosterFile, type Talent, type TalentGroup } from "./rosterSpec";
 
 const ROSTER = data as unknown as RosterFile;
@@ -23,7 +24,28 @@ export function nextGroupId(area: "idol" | "band", used: ReadonlySet<string>, se
   const free = groupPoolOf(area).filter((g) => !used.has(g.id));
   return free.length ? free[tHash(seed ^ seq, 4242 + seq) % free.length]!.id : undefined;
 }
-export const poolOf = (area: Specialty): Talent[] => ROSTER.talents.filter((t) => t.area === area);
+export const poolOf = (area: Specialty): Talent[] => [...ROSTER.talents.filter((t) => t.area === area), ...[...newcomers.values()].filter((t) => t.area === area && !t.hidden).map((t) => TALENT_BY_ID[t.id]!)];
+
+/** 名冊之外、之後補進來的新人（伺服器存資料庫，畫面開藝人事務所時抓） */
+export interface Newcomer extends Talent {
+  gender: Gender;
+  /** 出生年（遊戲曆） */
+  born: number;
+  /** 管理員下架：不再出現在徵選，已簽的照舊 */
+  hidden?: boolean;
+}
+const newcomers = new Map<string, Newcomer>();
+export function registerNewcomers(list: readonly Newcomer[]): void {
+  for (const n of list) {
+    const { gender, born, hidden: _hidden, ...talent } = n;
+    newcomers.set(n.id, n);
+    TALENT_BY_ID[n.id] = talent;
+    const v = talent.traits.includes("boyish") ? "b" : talent.traits.includes("mature") ? "l" : talent.traits.some((x) => x === "husky" || x === "screamer") ? "h" : "-";
+    registerProfile(n.id, { g: gender, born, v });
+  }
+}
+/** 這天還能被簽的人（沒引退、也沒快引退） */
+export const activeAt = (id: string, day: number): boolean => retireDayOf(id) - day > RETIRE_NOTICE;
 /** 特質的繁中標籤（畫面用） */
 export const traitLabels = (t: Talent): string[] => t.traits.map((id) => TALENT_AREA_SPEC[t.area].tags.find((x) => x.id === id)?.label ?? id);
 
@@ -79,7 +101,7 @@ export function candOf(id: string, tier: 1 | 2 | 3): TalentCand | undefined {
 export function drawCands(area: Specialty, tier: 1 | 2 | 3, seed: number, day: number, seq: number, taken: ReadonlySet<string>, count: number = TALENT.candCount, alumni = 0): TalentCand[] {
   const ids = poolOf(area)
     .map((t) => t.id)
-    .filter((id) => !taken.has(id));
+    .filter((id) => !taken.has(id) && activeAt(id, day));
   const out: TalentCand[] = [];
   const used = new Set<number>();
   for (let k = 0; out.length < count && k < count * 20 && ids.length > used.size; k++) {

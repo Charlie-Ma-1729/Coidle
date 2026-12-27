@@ -4,7 +4,7 @@
 import { TALENT_MEDIA, mediaKindsOfJob, type TalentWork } from "./talentMedia";
 import { CAREER, HIT_NAME, HIT_POP, SEQUEL_P, STAGE_NAME, cHash, hitRoll, inferStage, rankMult, skillGain, starOf, titleOf, type CareerStage, type HitLevel, type TalentShow } from "./talentCareer";
 import { calendarDay } from "../calendar";
-import { castFit, castingOf, profileOf, type CastFit } from "./talentProfile";
+import { castFit, castingOf, profileOf, retireDayOf, RETIRE_NOTICE, type CastFit } from "./talentProfile";
 import { vScale, ventureRevMult } from "../economy";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
 
@@ -49,6 +49,8 @@ export interface TalentArtist {
   since: number;
   end: number;
   plan?: TalentPlan;
+  /** 已經宣布引退 */
+  retiring?: boolean;
   /** 舊存檔的單一案子；讀到會併進 jobs */
   job?: TalentRun;
   /** 同時進行中的案子（每個占一些檔期格） */
@@ -714,7 +716,7 @@ function lessonGain(a: TalentArtist, kind: LessonKind): number {
 
 /** 這位藝人跟這個月的徵選條件合不合 */
 export const fitOf = (a: TalentArtist, job: TalentJob, day: number): CastFit =>
-  castFit(profileOf(a.id, Math.floor(Math.max(0, day - a.since) / 360)), castingOf(job.id, job.area, day));
+  castFit(profileOf(a.id, day), castingOf(job.id, job.area, day));
 
 /** 試鏡能不能投（回傳原因） */
 export function tryoutBlocker(v: GState, a: TalentArtist, job: TalentJob, day: number): string | null {
@@ -863,6 +865,17 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
       leaveRoster(t, a, "expire");
       logs.push(`📄 藝人合約到期離開事務所（${a.id}）。`);
       continue;
+    }
+    const retireAt = retireDayOf(a.id);
+    if (day >= retireAt) {
+      // 引退：不進跳槽名單
+      gone.push(a);
+      logs.push(`🎓 ${a.id} 引退了。辛苦了。`);
+      continue;
+    }
+    if (!a.retiring && retireAt - day <= RETIRE_NOTICE) {
+      a.retiring = true;
+      logs.push(`📢 ${a.id} 宣布 ${retireAt - day} 天後引退。`);
     }
     let earned = 0;
     const hurt = (a.hurt ?? 0) > day;
