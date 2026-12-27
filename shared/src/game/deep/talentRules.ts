@@ -4,7 +4,7 @@
 import { TALENT_MEDIA, mediaKindsOfJob, type TalentWork } from "./talentMedia";
 import { CAREER, HIT_NAME, HIT_POP, SEQUEL_P, STAGE_NAME, cHash, hitRoll, inferStage, rankMult, skillGain, starOf, titleOf, type CareerStage, type HitLevel, type TalentShow } from "./talentCareer";
 import { calendarDay } from "../calendar";
-import { vScale } from "../economy";
+import { vScale, ventureRevMult } from "../economy";
 import { assetOf, lineMult, multiLineFee, priceOf, type GCtx, type GDay, type GState } from "../ventureKit";
 
 export const SPECIALTIES = ["singer", "voice", "idol", "band", "comedian", "model", "stage", "host"] as const;
@@ -952,7 +952,8 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
     }
     const split = a.split ?? CAREER.defaultSplit;
     revenue += earned;
-    pay += earned * split;
+    // 分成按事務所實收算：營收結算時會乘 VENTURE_REV，分成也要乘，否則分成會吃掉全部收入
+    pay += earned * split * ventureRevMult("talent");
     a.earned = (a.earned ?? 0) + earned;
     // 身分考核
     const since = a.stageSince ?? a.since;
