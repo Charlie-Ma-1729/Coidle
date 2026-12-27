@@ -1,5 +1,5 @@
 // 集團財務：合併損益、資產負債、30 天趨勢、借款（docs/reality-overhaul-plan.md §4.2）。
-import { GROUP_FIN, GROUP_LOANS, dayOfTick, groupReport, groupLoanDue, type GroupLoanKind, type PublicMallState } from "@coidle/shared";
+import { ALL_VENTURE_BY_KIND, GROUP_FIN, GROUP_LOANS, dayOfTick, groupReport, groupLoanDue, type GroupLoanKind, type PublicMallState } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { Btn, Card, Chip, Field } from "../components/ui";
 import { money } from "../format";
@@ -44,7 +44,7 @@ export function GroupFinanceCard({ s }: { s: PublicMallState }) {
             <tbody>
               {r.lines.map((l) => (
                 <tr key={l.key}>
-                  <td style={{ textAlign: "left" }}>{l.name}</td>
+                  <td style={{ textAlign: "left" }}>{s.ventures && (s.ventures as Record<string, { name?: string }>)[l.key]?.name || `${ALL_VENTURE_BY_KIND[l.key.split("#")[0]!]?.name ?? l.key}${l.key.includes("#") ? ` ${l.key.split("#")[1]}` : ""}`}</td>
                   <td>{money(l.revenue)}</td>
                   <td>{money(l.cost)}</td>
                   <td style={{ color: l.revenue >= l.cost ? "#4fd18b" : "#ff6b6b" }}>{money(l.revenue - l.cost)}</td>
