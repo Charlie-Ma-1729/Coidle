@@ -24,14 +24,14 @@ export const ESTATE = {
   } as Record<EstateDistrict, { name: string; lotCost: number; rentHousing: number; rentOffice: number; occHousing: number; occOffice: number }>,
   /** 建物：造價、工期（遊戲日）、戶數（商辦＝樓層）、每戶每日租金、基礎入居率 */
   buildings: {
-    housing: { name: "住宅大樓", cost: vScale(25_000_000), days: 40, units: 40, unitRent: vScale(2_000), baseOcc: 0.9 },
-    office: { name: "商辦大樓", cost: vScale(52_500_000), days: 55, units: 14, unitRent: vScale(7_200), baseOcc: 0.86 },
+    housing: { name: "住宅大樓", cost: vScale(25_000_000), days: 270, units: 40, unitRent: vScale(2_000), baseOcc: 0.9 },
+    office: { name: "商辦大樓", cost: vScale(52_500_000), days: 450, units: 14, unitRent: vScale(7_200), baseOcc: 0.86 },
   } as Record<EstateBuilding, { name: string; cost: number; days: number; units: number; unitRent: number; baseOcc: number }>,
   /** 租金倍率的上限（超過客人直接嫌貴）；漲到 1 以上入居率快速下滑 */
   rentCap: 1.2,
   rentSlope: 0.85,
   /** 新築的招租期：完工後 leaseDays 天入居率從 leaseStart 爬到滿 */
-  leaseDays: 45,
+  leaseDays: 120,
   leaseStart: 0.3,
   /** 入居率上限（總有一點空室） */
   occCap: 0.98,
@@ -335,8 +335,8 @@ export const ESTATE_SPEC: VentureSpec = {
   minLevel: ESTATE.minLevel,
   assets: [
     { id: "lots", name: "土地", icon: "🟫", unit: "塊", cost: 10_000_000, refund: 0.9, max: lotsMax, hint: `駅前 ¥${vScale(16)}M／住宅街 ¥${vScale(10)}M／郊外 ¥${vScale(6)}M（基準價，依縣調整：東京約 ×1.9、郊縣 ×0.6）；賣地依該縣地價指數，持有要繳稅` },
-    { id: "housing", name: "住宅大樓", icon: "🏢", unit: "棟", cost: 25_000_000, refund: 0.6, max: lotsMax, hint: "工期 40 遊戲日；40 戶，春天最搶手" },
-    { id: "offices", name: "商辦大樓", icon: "🏬", unit: "棟", cost: 52_500_000, refund: 0.6, max: lotsMax, hint: "工期 55 遊戲日；14 層，駅前需求最強、郊外很難租" },
+    { id: "housing", name: "住宅大樓", icon: "🏢", unit: "棟", cost: 25_000_000, refund: 0.6, max: lotsMax, hint: "工期 270 遊戲日；40 戶，春天最搶手" },
+    { id: "offices", name: "商辦大樓", icon: "🏬", unit: "棟", cost: 52_500_000, refund: 0.6, max: lotsMax, hint: "工期 450 遊戲日；14 層，駅前需求最強、郊外很難租" },
   ],
   prices: [{ id: "rent", label: "賃料倍率", hint: `租金越高入居率越低，×${ESTATE.rentCap} 以上沒有增益；入居率到 98% 就滿了` }],
   lines: [
@@ -394,7 +394,7 @@ export const ESTATE_SPEC: VentureSpec = {
   },
   season: (day) => ({ 3: "搬家旺季：住宅最搶手", 4: "新年度：住宅與商辦都忙", 8: "盂蘭盆：商辦清淡", 10: "下半期開始：商辦回升", 12: "年末年始：看屋少", 1: "年始：看屋少", 6: "梅雨：看屋意願低" } as Record<number, string>)[calendarDay(day).m] ?? "平常月份",
   tips: [
-    "新築大樓有招租期：完工後 45 天入居率才從 3 成爬到滿，空室就是損失；蓋太多一起完工，空置會吃掉利潤。",
+    "新築大樓有招租期：完工後 120 天入居率才從 3 成爬到滿，空室就是損失；蓋太多一起完工，空置會吃掉利潤。",
     "地不蓋房也要繳固定資產稅；賣地依當時的地價指數，指數低時別急著賣。",
     "商辦怕盛夏與年末、郊外很難租；駅前租金高但地也貴。租金倍率 1.05–1.1 通常比 1.0 賺，再高入居率掉得更快。",
     "地價、租金與造價依縣不同：東京最貴、郊縣便宜，但大城市租金只跟著地價的平方根漲，不會一面倒最賺；各縣景氣週期錯開，分散持有比較穩。",

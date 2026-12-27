@@ -17,9 +17,12 @@ const MEDIUM = new Set(["a:shelf", "a:locker", "a:hub", "a:wifi", "a:buy", "a:sc
 
 /** 這種東西要幾個遊戲日 */
 export function orderDays(slot: string): number {
-  if (FAST.has(slot) || /^(fleet|hire|doc):/.test(slot)) return 1;
-  if (MEDIUM.has(slot) || /^outlet:/.test(slot)) return 2;
-  return 3;
+  // 照現實壓縮（docs/reality-overhaul-plan.md §3）：招募與交車約兩週、小型設置一個月、建物施工兩三個月
+  if (FAST.has(slot) || /^(fleet|hire|doc):/.test(slot)) return 14;
+  if (slot === "a:counter" || slot === "a:broker") return 180; // 金融分行與業務要等執照審查
+  if (/^(room|bath):/.test(slot)) return 90;
+  if (MEDIUM.has(slot) || /^outlet:/.test(slot)) return 30;
+  return 60;
 }
 
 export const ordersOf = (v: unknown): VentureOrder[] => (v as { orders?: VentureOrder[] } | undefined)?.orders ?? [];

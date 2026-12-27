@@ -272,12 +272,12 @@ export interface UnitSpec {
 
 export const BALANCE = {
   unit: {
-    solar: { capex: vScale(4_000_000), kwhDay: vScale(1500), opex: vScale(6_000), deprDays: 480, build: 4 },
-    wind: { capex: vScale(11_000_000), kwhDay: vScale(2000), opex: vScale(10_000), deprDays: 480, build: 8 },
-    hydro: { capex: vScale(12_000_000), kwhDay: vScale(2400), opex: vScale(7_000), deprDays: 600, build: 10 },
-    geo: { capex: vScale(14_000_000), kwhDay: vScale(3600), opex: vScale(14_000), deprDays: 420, build: 14 },
-    bio: { capex: vScale(8_000_000), kwhDay: vScale(2880), opex: vScale(9_000), deprDays: 360, build: 6 },
-    battery: { capex: vScale(6_000_000), kwhDay: vScale(0), opex: vScale(1_500), deprDays: 240, build: 3 },
+    solar: { capex: vScale(4_000_000), kwhDay: vScale(1500), opex: vScale(6_000), deprDays: 480, build: 48 },
+    wind: { capex: vScale(11_000_000), kwhDay: vScale(2000), opex: vScale(10_000), deprDays: 480, build: 96 },
+    hydro: { capex: vScale(12_000_000), kwhDay: vScale(2400), opex: vScale(7_000), deprDays: 600, build: 120 },
+    geo: { capex: vScale(14_000_000), kwhDay: vScale(3600), opex: vScale(14_000), deprDays: 420, build: 168 },
+    bio: { capex: vScale(8_000_000), kwhDay: vScale(2880), opex: vScale(9_000), deprDays: 360, build: 72 },
+    battery: { capex: vScale(6_000_000), kwhDay: vScale(0), opex: vScale(1_500), deprDays: 240, build: 36 },
   } as Record<UnitType, UnitSpec>,
   /** 生質每組每小時最大發電、開機啟動費 */
   bioMaxH: vScale(120),
@@ -290,7 +290,7 @@ export const BALANCE = {
   /** 併網上限（度／小時／場址）、工事費、排隊天數；非 firm 便宜 40% */
   gridCap: [500, 1200, 3000, 8000].map((n) => vScale(n)) as number[],
   gridCost: [0, 1_500_000, 6_000_000, 20_000_000].map((n) => vScale(n)) as number[],
-  gridDays: [0, 8, 20, 45] as number[],
+  gridDays: [0, 60, 150, 360] as number[],
   gridNonFirmDiscount: 0.4,
   /** 每場址每日人事、資產年保險率、開辦場址的開辦保證 */
   laborDay: vScale(3_000),

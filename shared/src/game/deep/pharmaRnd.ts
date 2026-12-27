@@ -27,8 +27,8 @@ export interface Topic {
 const DRUG_SHARE = [0.12, 0.25, 0.5, 0.13];
 const DEVICE_SHARE = [1];
 /** 各階段基準天數（藥：一期、二期、三期、審查；器材：認證） */
-const DRUG_DAYS = [20, 30, 40, 15];
-const DEVICE_DAYS = [35];
+const DRUG_DAYS = [90, 150, 210, 90];
+const DEVICE_DAYS = [150];
 
 export const TOPICS: Topic[] = [
   { id: "cold_syrup", name: "SR-101 小兒感冒糖漿", kind: "drug", tier: "safe", blurb: "改良口味與劑量的兒童感冒糖漿，流感季賣得最好。", sig: "flu", p: [0.8, 0.7, 0.75, 0.92], cost: 5_000_000, peak: 44_800 },
@@ -64,7 +64,7 @@ export const RND = {
   offerWindow: 30,
   offerCount: 6,
   /** 專利期間（遊戲日）、專利後學名藥侵蝕：衰減時間常數與最低比例 */
-  patentDays: 330,
+  patentDays: 2000,
   patentSpread: 90,
   genericTau: 70,
   genericFloor: 0.25,

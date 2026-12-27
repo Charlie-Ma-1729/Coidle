@@ -12,7 +12,7 @@ export const RAIL = {
   /** 開辦費（鐵道事業許可、與沿線自治體協議） */
   openCost: 70_000_000,
   /** 工期（遊戲日）：區間最久，車站次之，編成最快 */
-  buildDays: { tracks: 20, stations: 12, trains: 6 } as Record<string, number>,
+  buildDays: { tracks: 360, stations: 180, trains: 180 } as Record<string, number>,
   /** 同時施工的案子上限 */
   maxQueue: 3,
   /** 平日每個車站的通勤客（人），第 n 個車站打 decay^n（邊際遞減：線拉太長不划算） */
