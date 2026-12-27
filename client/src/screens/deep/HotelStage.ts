@@ -147,7 +147,9 @@ export class HotelStage {
     if (!this.app) return;
     const sw = this.app.screen.width;
     const sh = this.app.screen.height;
-    placeWorld(this.world, sw, sh, W, H, this.cam);
+    // 全景：只框住建築到庭園（上面留一點天空），房子才不會小小一棟
+    const top = Math.max(0, GROUND - 36 - this.layout.floors * FLOOR_H - 44);
+    placeWorld(this.world, sw, sh, W, H, this.cam ?? { id: "all", label: "", x: 0, y: top, w: W, h: H - top });
   }
 
   private tick(dt: number): void {
@@ -263,6 +265,12 @@ export class HotelStage {
     const sy = 50 - Math.sin(Math.max(0, Math.min(1, prog)) * Math.PI) * 34;
     if (h >= 6 && h < 20) g.circle(sx, sy, 7).fill({ color: 0xffe28a, alpha: 0.95 });
     else g.circle(300, 24, 6).fill({ color: 0xe8ecff, alpha: 0.9 }).circle(302, 22, 5).fill({ color: mix(0x0b1030, 0x1a1f45, 0.5), alpha: 1 });
+    for (let k = 0; k < 6; k++) {
+      const x = ((this.t * (2 + (k % 3)) + k * 131) % (W + 2 * EX)) - EX;
+      const y = GROUND - 150 + (k % 3) * 22;
+      const c = { color: mix(0x39406a, 0xffffff, day), alpha: 0.75 };
+      g.roundRect(x, y, 36, 8, 4).fill(c).roundRect(x + 8, y - 5, 18, 8, 4).fill(c);
+    }
     // 遠山（冬天頂上有雪）
     const winter = inp.month === 12 || inp.month <= 2;
     const mt = mix(0x1d2a44, 0x4b7a6a, day);
@@ -342,6 +350,30 @@ export class HotelStage {
       g.rect(BATHDOOR.x0 + 36, gy + 11, 6, 14).fill({ color: 0xe9efff, alpha: 0.85 });
     }
     if (inp.baths.sauna > 0) g.rect(BATHDOOR.x0 + 62, gy + 14, 20, 22).fill(0x8a5a2b);
+    // 樓層間的出簷、欄杆、直柱
+    for (let f = 0; f < L.floors; f++) {
+      const y = GROUND - 36 - f * FLOOR_H;
+      g.rect(B_X - 4, y - 2, B_W + 8, 3).fill(roof);
+      g.rect(B_X - 4, y + 1, B_W + 8, 1).fill({ color: 0x000000, alpha: 0.25 });
+      for (let x = B_X + 2; x < B_X + B_W - 2; x += 6) g.rect(x, y - 6, 1, 4).fill({ color: 0x6b4423, alpha: 0.8 });
+      g.rect(B_X, y - 7, B_W, 1).fill(0x6b4423);
+    }
+    for (const x of [B_X, B_X + B_W - 3, KITCHEN.x0 - 2, BATHDOOR.x0 - 2]) g.rect(x, topY, 3, GROUND - topY).fill(0x6b4423);
+    // 瓦紋與屋簷下的提燈
+    for (let x = B_X + 8; x < B_X + B_W - 8; x += 8) g.rect(x, topY - 11, 1, 10).fill({ color: 0x000000, alpha: 0.25 });
+    for (let x = B_X + 14, k = 0; x < B_X + B_W - 8; x += 26, k++) {
+      const sway = Math.round(Math.sin(this.t * 2 + k));
+      g.rect(x + 2 + sway, gy + 2, 1, 3).fill(0x2a2018);
+      g.roundRect(x + sway, gy + 5, 6, 8, 2).fill(0xd9483b);
+      g.rect(x + sway + 1, gy + 8, 4, 1).fill(0xffe9a8);
+      if (day < 0.7) g.circle(x + 3 + sway, gy + 9, 8).fill({ color: 0xff9a5a, alpha: 0.18 * (1 - day) });
+    }
+    // 門前石板路與矮灌木
+    for (let x = B_X; x < B_X + B_W; x += 14) g.roundRect(x, GROUND + 14 + ((x / 14) % 2) * 3, 11, 6, 2).fill(mix(0x2a2d36, 0xbdb6a6, 0.3 + 0.7 * day));
+    for (let x = -EX; x < W + EX; x += 23) {
+      g.circle(x, GROUND + 27, 6).fill(mix(0x10261a, 0x3f7a34, 0.3 + 0.7 * day));
+      g.circle(x + 6, GROUND + 29, 4).fill(mix(0x10261a, 0x5a9a44, 0.3 + 0.7 * day));
+    }
     // 暗部（夜）
     if (day < 1) g.rect(B_X - 6, topY - 12, B_W + 12, GROUND - topY + 12).fill({ color: 0x050816, alpha: (1 - day) * 0.38 });
     // 大廳的燈

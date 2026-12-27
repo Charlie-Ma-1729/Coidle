@@ -90,8 +90,10 @@ export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
 export const ROOM_W = 128;
 /** 店面之間的走道、上下邊界 */
 export const GAP_X = 10;
-export const GAP_Y = 14;
+export const GAP_Y = 30;
 export const EDGE = 12;
+/** 最上排店面上方留給天空和遠景的高度 */
+export const SKY = 34;
 
 export interface Room {
   x: number;
@@ -116,7 +118,7 @@ export function planFor(kind: string, v: GState, portrait: boolean): Plan {
   const defs = CUTAWAYS[kind]!.rooms;
   return {
     W: cols * ROOM_W + (cols + 1) * GAP_X,
-    H: EDGE + Math.ceil(defs.length / cols) * (h + GAP_Y) + EDGE,
-    rooms: defs.map((def, i) => ({ x: GAP_X + (i % cols) * (ROOM_W + GAP_X), y: EDGE + Math.floor(i / cols) * (h + GAP_Y), w: ROOM_W, h, def, n: def.count ? def.count(v) : 1 })),
+    H: SKY + EDGE + Math.ceil(defs.length / cols) * (h + GAP_Y) + EDGE,
+    rooms: defs.map((def, i) => ({ x: GAP_X + (i % cols) * (ROOM_W + GAP_X), y: SKY + EDGE + Math.floor(i / cols) * (h + GAP_Y), w: ROOM_W, h, def, n: def.count ? def.count(v) : 1 })),
   };
 }

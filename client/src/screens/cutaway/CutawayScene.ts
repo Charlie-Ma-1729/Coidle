@@ -6,7 +6,8 @@ import { retireApp, lifeBegin, lifeEnd } from "../../ui/pixiLife";
 import { darken, lighten } from "../../stage/color";
 import { getPersonTexture, makeCanvas, r, toTexture, type Ctx } from "../../stage/sprites";
 import { dayTint, lampLevel } from "../../stage/lighting";
-import { GAP_Y, type Plan, type Room, type Theme } from "./rooms";
+import { PAD, animateStreet, nightLights, paintStreet } from "./street";
+import { type Plan, type Room, type Theme } from "./rooms";
 import type { LiveFrame } from "../keiba/venueRace";
 
 export interface View {
@@ -350,6 +351,14 @@ function drawRoom(x: Ctx, room: Room) {
     for (let k = 0; k < 24; k++) r(x, 0x96784f, rx + 8 + ((k * 37) % (w - 16)), fy - 22 + ((k * 11) % 40), 3, 2);
     for (let px = rx + 4; px <= rx + w - 6; px += 17) r(x, 0x7a5230, px, fy - 36, 3, 16);
     r(x, 0x7a5230, rx + 4, fy - 32, w - 8, 2);
+    r(x, 0xf0c040, rx + w - 22, fy - 76, 4, 66);
+    for (let k = 0; k < 8; k++) r(x, 0x8a6a20, rx + w - 22, fy - 72 + k * 8, 4, 1);
+    r(x, 0xf0c040, rx + 30, fy - 78, w - 46, 4);
+    r(x, 0x4a4a52, rx + w - 18, fy - 78, 10, 8);
+    r(x, 0x3a3a44, rx + 44, fy - 74, 1, 22);
+    box(x, rx + 37, fy - 52, 15, 9, 0x8a909c);
+    box(x, rx + 62, fy - 34, 36, 18, 0xf2efe6);
+    for (let k = 0; k < 3; k++) r(x, 0x3a466e, rx + 66, fy - 30 + k * 5, 28 - k * 6, 2);
     box(x, rx + 26, fy - 8, 18, 14, 0xc8964f);
     box(x, rx + 44, fy - 4, 14, 10, 0xb0844a);
     for (let k = 0; k < 2; k++) {
@@ -367,7 +376,24 @@ function drawRoom(x: Ctx, room: Room) {
   r(x, FLOOR[def.theme], rx, fy, w, 22);
   r(x, lighten(FLOOR[def.theme], 0.15), rx, fy, w, 1);
   for (let k = 0; k < 4; k++) r(x, darken(FLOOR[def.theme], 0.16), rx, fy + 4 + k * 5, w, 1);
+  // 室內光影：天花板暗、兩側收邊、吊燈
+  r(x, 0x000000, rx, top, w, 6, 0.22);
+  r(x, 0x000000, rx + 3, top, 4, fy - top, 0.16);
+  r(x, 0x000000, rx + w - 7, top, 4, fy - top, 0.16);
+  for (const lx of [rx + 30, rx + w - 34]) {
+    r(x, 0x20202c, lx + 2, top, 1, 4);
+    r(x, 0x2a2a36, lx - 2, top + 4, 9, 3);
+    r(x, 0xfff2c0, lx - 1, top + 7, 7, 1);
+    r(x, 0xfff2c0, lx - 4, top + 8, 13, 10, 0.08);
+  }
   PROPS[def.theme](x, rx, fy, n);
+  // 門口盆栽與踏墊
+  r(x, darken(FLOOR[def.theme], 0.3), rx + w / 2 - 14, fy + 16, 28, 5);
+  for (const px of [rx + 6, rx + w - 13]) {
+    r(x, 0xa8603a, px, fy + 13, 7, 7);
+    r(x, 0x3f8a3a, px - 2, fy + 5, 11, 9);
+    r(x, 0x5fae4a, px, fy + 3, 6, 5);
+  }
   // 立柱與條紋遮棚
   const awning = lighten(wall, 0.3);
   r(x, 0x4a3222, rx, top, 3, fy - top + 20);
@@ -383,25 +409,12 @@ function drawRoom(x: Ctx, room: Room) {
   void h;
 }
 
-/** 地面：草地、每排店面前的石板走道、樹和路燈 */
+/** 底圖：周邊街景（比房間範圍大一圈）＋房間 */
 function paint(input: SceneInput): HTMLCanvasElement {
   const { plan } = input;
-  const { c, x } = makeCanvas(plan.W, plan.H);
-  r(x, GRASS, 0, 0, plan.W, plan.H);
-  for (let k = 0; k < 420; k++) r(x, k % 2 ? 0x6aa85a : 0x548a48, (k * 73) % plan.W, (k * 131) % plan.H, 2, 2);
-  for (const room of plan.rooms) {
-    const fy = room.y + room.h - 22;
-    r(x, 0xb9b0a0, 0, fy + 14, plan.W, 8 + GAP_Y);
-    for (let k = 0; k < plan.W; k += 16) r(x, 0xa49a88, k, fy + 14, 1, 8 + GAP_Y);
-  }
-  for (const room of plan.rooms) {
-    for (const tx of [room.x - 5, room.x + room.w + 5]) {
-      const fy = room.y + room.h - 22;
-      r(x, 0x6a4a30, tx - 1, fy - 14, 2, 14);
-      r(x, 0x3f7a34, tx - 5, fy - 26, 10, 14);
-      r(x, 0x4f8f40, tx - 3, fy - 30, 6, 6);
-    }
-  }
+  const { c, x } = makeCanvas(plan.W + PAD * 2, plan.H + PAD * 2);
+  paintStreet(x, plan);
+  x.translate(PAD, PAD);
   for (const room of plan.rooms) drawRoom(x, room);
   return c;
 }
@@ -442,7 +455,8 @@ export class CutawayScene {
     s.app = app;
     host.appendChild(app.canvas);
     app.canvas.style.display = "block";
-    s.world.addChild(s.bg, s.people, s.fx, s.night, s.lamps);
+    s.bg.position.set(-PAD, -PAD);
+    s.world.addChild(s.bg, s.fx, s.people, s.night, s.lamps);
     app.stage.addChild(s.world);
     s.ro = new ResizeObserver(() => {
       if (s.destroyed) return;
@@ -612,6 +626,9 @@ export class CutawayScene {
           break;
       }
     }
+    const street = (px: number, py: number, w0: number, h0: number, col: number, alpha = 1) => void fx.rect(px, py, w0, h0).fill({ color: col, alpha });
+    animateStreet(street, input.plan, t);
+    for (const w0 of this.walkers) fx.ellipse(w0.sp.x + w0.sp.width / 2, w0.sp.y + w0.sp.height, 7, 2).fill({ color: 0x000000, alpha: 0.25 });
     // 走道上的路人
     const rows = [...new Set(input.plan.rooms.map((q) => q.y + q.h - 22))];
     rows.forEach((fy, i) => {
@@ -622,8 +639,9 @@ export class CutawayScene {
     });
     const tint = dayTint(input.minute);
     const lamp = lampLevel(input.minute);
-    this.night.clear().rect(0, 0, input.plan.W, input.plan.H).fill({ color: tint.color, alpha: Math.min(0.35, tint.alpha) });
+    this.night.clear().rect(-PAD, -PAD, input.plan.W + PAD * 2, input.plan.H + PAD * 2).fill({ color: tint.color, alpha: Math.min(0.35, tint.alpha) });
     this.lamps.clear();
+    nightLights((px, py, w0, h0, col, alpha = 1) => void this.lamps.rect(px, py, w0, h0).fill({ color: col, alpha }), input.plan, lamp);
     for (const room of input.plan.rooms) {
       if (room.n <= 0) {
                 continue;
