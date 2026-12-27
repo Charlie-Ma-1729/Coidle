@@ -50,6 +50,7 @@ import { GroupTownView } from "./GroupTownView";
 import { VenturePanel } from "./VenturePanel";
 import { GAME_KINDS } from "./deep";
 import { VentureGame } from "./VentureGame";
+import { OpsBoard } from "./ops/OpsBoard";
 import { VTab } from "../components/VTabs";
 import { SpecialCard } from "../components/SpecialCard";
 import { GroupShadowCard } from "../components/GroupShadowCard";
@@ -655,6 +656,7 @@ export function VenturePage({ vkey }: { vkey: string }) {
     const cash = (v as { cash?: number }).cash;
     return (
       <div class="venture-page">
+        <OpsBoard s={s} v={v as unknown as GState} vkey={vkey} title={sv.name ?? "人力派遣・教育"} />
         <VentureGame s={s} spec={{ kind: "staffing" as never, icon: "🧑‍🏫" }} title={sv.name ?? "人力派遣・教育"} v={v as unknown as GState} vkey={vkey} onBack={() => (groupPage.value = "home")}>
           <Staffing s={s} v={sv} game />
           <VTab id="boss">
