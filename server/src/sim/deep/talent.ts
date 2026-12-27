@@ -19,6 +19,9 @@ import {
   SPECS,
   alumniOf,
   areasOf,
+  artistAreas,
+  SUB,
+  SUB_COMPAT,
   auditionDiscount,
   instantBuildEnabled,
   renewThreshold,
@@ -134,7 +137,10 @@ export function sign(s: MallState, v: GState, id: unknown, day: number, offerRaw
   }
   spendOut(s, v, price);
   const stage = cand.tier === 1 ? "trainee" : cand.tier === 2 ? "junior" : "regular";
-  (t.artists ??= []).push({ id: cand.id, area: cand.area, pop: cand.pop, skill: cand.skill, pot: cand.pot, stamina: 85, morale: 65, loyalty: Math.round(Math.min(90, Math.max(30, 55 + (offer - 1) * 60))), since: day, end: day + TALENT.contractDays, plan: "normal", stage, stageSince: day, split, ...(stage === "regular" ? { debut: day - CAREER.newRankDays, done: 12 } : {}) });
+  // 有些人進公司前就有第二把刷子（養成所、現役的比例高）
+  const innate = [...cand.id].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const sub = innate % 100 < 6 * cand.tier ? [SUB_COMPAT[cand.area][innate % SUB_COMPAT[cand.area].length]!] : undefined;
+  (t.artists ??= []).push({ ...(sub ? { sub } : {}), id: cand.id, area: cand.area, pop: cand.pop, skill: cand.skill, pot: cand.pot, stamina: 85, morale: 65, loyalty: Math.round(Math.min(90, Math.max(30, 55 + (offer - 1) * 60))), since: day, end: day + TALENT.contractDays, plan: "normal", stage, stageSince: day, split, ...(stage === "regular" ? { debut: day - CAREER.newRankDays, done: 12 } : {}) });
   t.cands = t.cands!.filter((c) => c.id !== cand.id);
   addLog(s, "info", `🎤 ${nameOf(cand.id)} 簽約加入事務所（${SPECIALTY_NAME[cand.area]}，簽約金 ${money(price)}）。`);
   return null;
@@ -202,13 +208,33 @@ export function graduate(s: MallState, v: GState, id: unknown): Err {
 export function openSecond(s: MallState, v: GState, area: unknown): Err {
   const t = deepOf(v);
   if (!t.area) return "先選第一專攻";
-  if (t.area2) return "第二專攻已經開了";
-  if (!(SPECIALTIES as readonly string[]).includes(String(area)) || area === t.area) return "要選另一個領域";
-  if (s.level < TALENT.secondMinLevel) return `商場要 Lv${TALENT.secondMinLevel} 才能開第二專攻`;
-  if (artistsOf(v).filter((a) => a.area === t.area).length < TALENT.secondMinArtists) return `第一專攻至少要有 ${TALENT.secondMinArtists} 位藝人`;
-  if (walletOf(s, v) < TALENT.secondFee) return `資金不足（${money(TALENT.secondFee)}）`;
-  spendOut(s, v, TALENT.secondFee);
-  t.area2 = area as Specialty;
+  const have = areasOf(t);
+  if (!(SPECIALTIES as readonly string[]).includes(String(area)) || have.includes(area as Specialty)) return "要選另一個領域";
+  if (s.level < TALENT.secondMinLevel) return `商場要 Lv${TALENT.secondMinLevel} 才能開新部門`;
+  const need = TALENT.secondMinArtists * have.length;
+  if (artistsOf(v).length < need) return `事務所至少要有 ${need} 位藝人才撐得起新部門`;
+  const fee = TALENT.secondFee * have.length;
+  if (walletOf(s, v) < fee) return `資金不足（${money(fee)}）`;
+  spendOut(s, v, fee);
+  if (!t.area2) t.area2 = area as Specialty;
+  else (t.more ??= []).push(area as Specialty);
+  return null;
+}
+
+/** 送藝人進修副專長：付學費、佔檔期，90 天後學成 */
+export function study(s: MallState, v: GState, id: unknown, area: unknown): Err {
+  const a = artistsOf(v).find((x) => x.id === id);
+  if (!a) return "沒有這位藝人";
+  const to = area as Specialty;
+  if (a.study) return "正在進修中";
+  if (artistAreas(a).includes(to)) return "已經有這個專長";
+  if ((a.sub?.length ?? 0) >= SUB.max) return `副專長最多 ${SUB.max} 個`;
+  if (!SUB_COMPAT[a.area].includes(to)) return "這個組合業界沒有人這樣培養";
+  if (usedSlots(a) + SUB.load > CAREER.slots) return "檔期排不下進修";
+  if (walletOf(s, v) < SUB.fee) return `資金不足（${money(SUB.fee)}）`;
+  spendOut(s, v, SUB.fee);
+  a.study = { area: to, left: SUB.studyDays };
+  addLog(s, "info", `📚 ${nameOf(a.id)} 開始進修${SPECIALTY_NAME[to]}（${SUB.studyDays} 天）。`);
   return null;
 }
 
@@ -511,6 +537,8 @@ export const talentSim: DeepSim = {
         return counter(s, v, args.id);
       case "graduate":
         return graduate(s, v, args.id);
+      case "study":
+        return study(s, v, args.id, args.area);
       case "openSecond":
         return openSecond(s, v, args.area);
       case "formGroup":

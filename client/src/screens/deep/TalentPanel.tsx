@@ -1,5 +1,5 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { MediaCard } from "../../components/MediaCard";
 import { Btn, Card, Chip, Meter } from "../../components/ui";
@@ -74,7 +74,7 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
   const used = usedSlots(a);
   const split = a.split ?? CAREER.defaultSplit;
   const troupe = troupeOfArtist(v, a.id);
-  const jobs = jobsOf(a.area).filter((j) => !j.group);
+  const jobs = artistAreas(a).flatMap(jobsOf).filter((j) => !j.group);
   const direct = jobs.filter((j) => !needsAudition(j));
   const open = direct.filter((j) => !jobBlocker(v, a, j, day));
   const auditions = jobs.filter((j) => needsAudition(j) && !tryoutBlocker(v, a, j, day));
@@ -89,6 +89,8 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
         <Chip tone={stage === "trainee" || stage === "junior" ? "green" : "pink"}>{STAGE_NAME[stage]}</Chip>
         <Chip tone="cyan">{stateText(a, day)}</Chip>
         <Chip tone={left <= 60 ? "amber" : "dim"}>{`合約剩 ${Math.max(0, left)} 天`}</Chip>
+        <Chip tone="pink">{roleName(a)}</Chip>
+        {a.study && <Chip tone="amber">{`📚 進修${SPECIALTY_NAME[a.study.area]}・剩 ${a.study.left} 天`}</Chip>}
         {troupe && <Chip tone="pink">{`🎼 ${groupById(troupe.id)?.name ?? ""}`}</Chip>}
       </div>
       <small class="dim">
@@ -104,6 +106,18 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
         <Meter label="檔期" value={(used / CAREER.slots) * 100} hint={`${used}／${CAREER.slots} 格`} />
       </div>
 
+      {!a.study && (a.sub?.length ?? 0) < SUB.max && (
+        <details>
+          <summary class="small">📚 進修第二專長（{SUB.studyDays} 天、{money(SUB.fee)}，佔 {SUB.load} 格）</summary>
+          <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            {SUB_COMPAT[a.area].filter((x) => !artistAreas(a).includes(x)).map((x) => (
+              <Btn key={x} small kind="ghost" onClick={() => act("study", { id: a.id, area: x }, "開始進修")}>
+                {SPECIALTY_NAME[x]}
+              </Btn>
+            ))}
+          </div>
+        </details>
+      )}
       {a.poach && (
         <div class="tg-cand">
           <Chip tone="red">{`📨 ${NPC_AGENCIES[a.poach.by]} 挖角，剩 ${Math.max(0, a.poach.until - day)} 天`}</Chip>
@@ -595,30 +609,27 @@ function Slots(p: Ctx) {
   const { s, v } = p;
   const { day, t, artists, act, max, area } = useTalent(p);
   return (
-        <Card title="🎯 專攻槽" right={<Chip tone="dim">{t.area2 ? "2／2" : "1／2"}</Chip>}>
+        <Card title="🎯 專攻部門" right={<Chip tone="dim">{`${areasOf(t).length} 個`}</Chip>}>
           <div class="stack">
             <p class="small">
-              專攻 1：<b>{SPECIALTY_NAME[area!]}</b>
-              {t.area2 && (
-                <>
-                  　專攻 2：<b>{SPECIALTY_NAME[t.area2]}</b>
-                </>
-              )}
-              　專精度：{areasOf(t).map((x) => `${SPECIALTY_NAME[x]} ${Math.floor(v.xp[x] ?? 0)}`).join("、")}
+              {areasOf(t).map((x) => `${SPECIALTY_NAME[x]}（專精 ${Math.floor(v.xp[x] ?? 0)}）`).join("、")}
             </p>
-            {!t.area2 && (
+            <details>
+              <summary class="small">開新部門（{money(TALENT.secondFee * areasOf(t).length)}）</summary>
               <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                {SPECIALTIES.filter((x) => x !== area).map((x) => {
-                  const why = s.level < TALENT.secondMinLevel ? `商場 Lv${TALENT.secondMinLevel} 才能開` : artists.filter((a) => a.area === area).length < TALENT.secondMinArtists ? `第一專攻要有 ${TALENT.secondMinArtists} 位藝人` : null;
+                {SPECIALTIES.filter((x) => !areasOf(t).includes(x)).map((x) => {
+                  const need = TALENT.secondMinArtists * areasOf(t).length;
+                  const why = s.level < TALENT.secondMinLevel ? `商場 Lv${TALENT.secondMinLevel} 才能開` : artists.length < need ? `要有 ${need} 位藝人` : null;
                   return (
-                    <Btn key={x} small kind="ghost" disabled={!!why} title={why ?? ""} onClick={() => act("openSecond", { area: x }, `已開第二專攻：${SPECIALTY_NAME[x]}`)}>
-                      {why ?? `開第二專攻：${SPECIALTY_NAME[x]} ${money(TALENT.secondFee)}`}
+                    <Btn key={x} small kind="ghost" disabled={!!why} title={why ?? ""} onClick={() => act("openSecond", { area: x }, `已開部門：${SPECIALTY_NAME[x]}`)}>
+                      {SPECIALTY_NAME[x]}
+                      {why ? `（${why}）` : ""}
                     </Btn>
                   );
                 })}
               </div>
-            )}
-            <p class="small dim">多角化的代價：沒設為重點的領域單價 94 折、再收 2.5% 管理費，專精度也分散；換來案子與季節互補。</p>
+            </details>
+            <p class="small dim">部門越多越貴，沒設為重點的領域單價 94 折、再收 2.5% 管理費；換來案子與季節互補。</p>
           </div>
         </Card>
   );
@@ -692,6 +703,31 @@ const HELP = [
 ];
 
 /** 每個房間／底部按鈕打開什麼內容 */
+function BossDesk(p: Ctx) {
+  const { v } = p;
+  const { day, t, artists } = useTalent(p);
+  const month = v.hist.slice(-30).reduce((n, r) => n + r.revenue - r.cost, 0);
+  const todo = [
+    ...artists.filter((a) => a.poach).map((a) => `📨 ${talentById(a.id)?.name} 被挖角`),
+    ...artists.filter((a) => a.end - day <= 30).map((a) => `📝 ${talentById(a.id)?.name} 合約剩 ${Math.max(0, a.end - day)} 天`),
+    ...artists.filter((a) => (a.hurt ?? 0) > day).map((a) => `🤕 ${talentById(a.id)?.name} 休養中`),
+    ...((t.offers ?? []).length ? [`📨 外部邀約 ${(t.offers ?? []).length} 件（到櫃台回覆）`] : []),
+  ];
+  return (
+    <Card title="👔 今天要看的" right={<Chip tone={month >= 0 ? "green" : "red"}>{`近 30 天 ${money(month)}`}</Chip>}>
+      {todo.length ? (
+        todo.map((x) => (
+          <p key={x} class="small">
+            {x}
+          </p>
+        ))
+      ) : (
+        <p class="small dim">沒有急事。所屬藝人 {artists.length} 位。</p>
+      )}
+    </Card>
+  );
+}
+
 function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; go: (s: Sel) => void }) {
   const { s, v, vkey, sel, go } = p;
   const { day, t, artists, act, area } = useTalent(p);
@@ -768,8 +804,12 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; go: (s
       default:
         return (
           <>
-            {p.common}
-            {area && <Appraisal {...c} />}
+            <BossDesk {...c} />
+            <details>
+              <summary class="small">帳目、報價、標案與事務所評價</summary>
+              {p.common}
+              {area && <Appraisal {...c} />}
+            </details>
           </>
         );
     }

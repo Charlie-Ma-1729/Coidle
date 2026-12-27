@@ -30,6 +30,10 @@ export type LessonKind = "vocal" | "acting" | "media";
 export interface TalentArtist {
   /** 名冊 id（roster.data.json，例如 singer-007） */
   id: string;
+  /** 副專長（天生或進修），接得到那些領域的案子 */
+  sub?: Specialty[];
+  /** 進修中 */
+  study?: { area: Specialty; left: number };
   area: Specialty;
   /** 人氣 0–100 */
   pop: number;
@@ -155,6 +159,8 @@ export interface TalentDeep {
   area?: Specialty;
   /** 第二專攻槽（階段 7.1 第 2 步） */
   area2?: Specialty;
+  /** 第三個以後的專攻部門 */
+  more?: Specialty[];
   /** 畢業生人數：提高徵選候選人的水準、降低徵選費 */
   alumni?: number;
   /** 簽約洽談被拒的候選人 id → 幾號之前不能再談 */
@@ -294,7 +300,31 @@ export function merchRoyalty(g: TalentTroupe, artists: TalentArtist[], merchShop
 export const NPC_AGENCIES = ["未來芸能", "月燈製作", "藍調企劃"] as const;
 export const alumniOf = (t: { alumni?: number }): number => t.alumni ?? 0;
 export const auditionDiscount = (t: { alumni?: number }): number => Math.min(0.3, 0.03 * alumniOf(t));
-export const areasOf = (t: { area?: Specialty; area2?: Specialty }): Specialty[] => [t.area, t.area2].filter((x): x is Specialty => !!x);
+export const areasOf = (t: { area?: Specialty; area2?: Specialty; more?: Specialty[] }): Specialty[] => [t.area, t.area2, ...(t.more ?? [])].filter((x): x is Specialty => !!x);
+
+/** 一位藝人最多幾個副專長、進修要幾天與多少錢 */
+export const SUB = { max: 2, studyDays: 90, fee: vScale(4_000_000), load: 2, skillGap: 8 } as const;
+/** 現實裡常見的跨界組合 */
+export const SUB_COMPAT: Record<Specialty, Specialty[]> = {
+  voice: ["singer", "idol", "stage"],
+  singer: ["voice", "band", "stage"],
+  idol: ["voice", "model", "singer", "stage"],
+  band: ["singer"],
+  comedian: ["host", "stage"],
+  model: ["stage", "idol", "host"],
+  stage: ["voice", "model", "singer"],
+  host: ["comedian", "model", "voice"],
+};
+export const artistAreas = (a: { area: Specialty; sub?: Specialty[] }): Specialty[] => [a.area, ...(a.sub ?? [])];
+const COMBO: Record<string, string> = { "idol+voice": "偶像聲優", "singer+voice": "聲優歌手", "band+singer": "樂團主唱", "model+idol": "偶像模特兒", "stage+voice": "舞台聲優", "comedian+host": "主持搞笑藝人" };
+/** 稱呼：偶像聲優、聲優歌手…；沒有常見叫法就「主／副」 */
+export function roleName(a: { area: Specialty; sub?: Specialty[] }): string {
+  if (!a.sub?.length) return SPECIALTY_NAME[a.area];
+  const first = a.sub[0]!;
+  const combo = COMBO[`${first}+${a.area}`] ?? COMBO[`${a.area}+${first}`];
+  const rest = combo ? a.sub.slice(1) : a.sub;
+  return [combo ?? SPECIALTY_NAME[a.area], ...rest.map((x) => SPECIALTY_NAME[x])].join("／");
+}
 
 /** 簽約洽談：出價倍率達到這個門檻才肯簽（決定性，隨候選人與日期變） */
 export function signThreshold(id: string, day: number, seed: number): number {
@@ -437,7 +467,7 @@ const STAGE_RANK: Record<CareerStage, number> = { trainee: 0, junior: 1, associa
 export const stageOf = (a: TalentArtist): CareerStage => a.stage ?? inferStage(a);
 /** 進行中的案子（含舊存檔的單一案子） */
 export const runsOf = (a: TalentArtist): TalentRun[] => a.jobs ?? (a.job ? [a.job] : []);
-export const usedSlots = (a: TalentArtist): number => runsOf(a).reduce((n, r) => n + (JOB_BY_ID[r.id] ? loadOf(JOB_BY_ID[r.id]!) : 0), 0) + (a.lesson ? CAREER.lessonLoad : 0);
+export const usedSlots = (a: TalentArtist): number => runsOf(a).reduce((n, r) => n + (JOB_BY_ID[r.id] ? loadOf(JOB_BY_ID[r.id]!) : 0), 0) + (a.lesson ? CAREER.lessonLoad : 0) + (a.study ? SUB.load : 0);
 /** 舊存檔藝人直接併入新制（原地修改） */
 export function normalizeArtist(a: TalentArtist, day: number): void {
   if (a.job) {
@@ -456,7 +486,9 @@ const pushRun = (a: TalentArtist, run: TalentRun): void => {
 };
 export const EXT_JOBS: TalentJob[] = JOBS.filter((j) => j.ext);
 /** 這位藝人的領域能不能接這個案子（外部邀約看 ext.areas） */
-const areaOk = (job: TalentJob, area: Specialty): boolean => (job.special ? true : job.ext ? !job.ext.areas || job.ext.areas.includes(area) : job.area === area);
+const areaOk = (job: TalentJob, areas: Specialty[]): boolean => (job.special ? true : job.ext ? !job.ext.areas || areas.some((x) => job.ext!.areas!.includes(x)) : areas.includes(job.area as Specialty));
+/** 跨界的案子實力要多一點 */
+export const effSkill = (a: TalentArtist, job: TalentJob): number => (job.ext || job.special || job.area === a.area ? a.skill : a.skill - SUB.skillGap);
 
 /** 特別安排的規則：場地演出的場租加成、自製電影的製作費／拍攝天數／上映天數 */
 export const HOUSE = {
@@ -549,7 +581,7 @@ export const ROOM_SLOTS = 2;
 export function jobBlocker(v: GState, a: TalentArtist, job: TalentJob, day: number, via: boolean | "offer" | "special" = false): string | null {
   const artists = artistsOf(v);
   const viaGroup = via === true;
-  if (!areaOk(job, a.area)) return "這個案子不是這位藝人的領域";
+  if (!areaOk(job, artistAreas(a))) return "這個案子不是這位藝人的領域";
   if (job.ext && via !== "offer") return "外部邀約要從邀約箱接";
   if (job.special && via !== "special") return "這是特別安排，要從場地演出／自製電影的專屬按鈕排";
   if (job.group && !viaGroup) return "團體案子要由團體接";
@@ -560,7 +592,7 @@ export function jobBlocker(v: GState, a: TalentArtist, job: TalentJob, day: numb
   if (usedSlots(a) + loadOf(job) > CAREER.slots) return "檔期排不下了";
   if ((a.hurt ?? 0) > day) return "體力透支、正在強制休養";
   if (a.pop < job.minPop) return `人氣不到 ${job.minPop}`;
-  if (a.skill < job.minSkill) return `實力不到 ${job.minSkill}`;
+  if (effSkill(a, job) < job.minSkill) return job.area === a.area || job.ext ? `實力不到 ${job.minSkill}` : `跨界案子實力要 ${job.minSkill + SUB.skillGap}`;
   if (a.stamina < Math.min(60, job.drain * 3)) return "體力不夠，先休息";
   if (job.group && runsOf(a).some((r) => JOB_BY_ID[r.id]?.group)) return "團體案子一次只跑一件";
   if (job.months && !job.months.includes(calendarDay(day).m)) return `${job.months.join("、")} 月才開案`;
@@ -676,6 +708,12 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
   const logs: string[] = [];
   const day = c.day;
   for (const a of artists) normalizeArtist(a, day);
+  for (const a of artists) {
+    if (!a.study || --a.study.left > 0) continue;
+    (a.sub ??= []).push(a.study.area);
+    logs.push(`🎓 ${a.id} 進修完成，現在是${roleName(a)}。`);
+    delete a.study;
+  }
   const active = areasOf(t).filter((x) => artists.some((a) => a.area === x));
   const feeM = feeEffect(priceOf(v, "fee"));
   const mult = (a: TalentArtist): number => feeM * lineMult(v, a.area, active);
@@ -701,7 +739,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
   });
   t.offers = offers;
   if (artists.length && offers.length < OFFER.inbox && unit(seed ^ 0x0ff3, day * 7 + 1) < OFFER.chance) {
-    const cand = EXT_JOBS.filter((j) => artists.some((a) => areaOk(j, a.area) && a.pop >= j.minPop - 12));
+    const cand = EXT_JOBS.filter((j) => artists.some((a) => areaOk(j, artistAreas(a)) && a.pop >= j.minPop - 12));
     if (cand.length) {
       const job = cand[tHash(seed ^ 0x0ff4, day * 11 + 3) % cand.length]!;
       const client = job.ext!.clients[tHash(seed ^ 0x0ff5, day * 13 + 5) % job.ext!.clients.length]!;
@@ -889,9 +927,9 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
         const grp = gOf.get(a.id);
         const gm = grp ? artists.filter((x) => grp.members.includes(x.id)) : [];
         const free = gm.every((x) => !runsOf(x).some((r) => JOB_BY_ID[r.id]?.group) && !x.lesson && (x.hurt ?? 0) <= day);
-        const gPick = grp && free ? JOBS.filter((j) => j.area === a.area && j.group && groupBlocker(v, grp, j, day) === null).sort((x, y) => jobValue(a, y) - jobValue(a, x))[0] : undefined;
+        const gPick = grp && free ? JOBS.filter((j) => artistAreas(a).includes(j.area as Specialty) && j.group && groupBlocker(v, grp, j, day) === null).sort((x, y) => jobValue(a, y) - jobValue(a, x))[0] : undefined;
         if (grp && gPick) startGroupJob(v, grp, gPick, day, seed);
-        const list = jobsOf(a.area)
+        const list = artistAreas(a).flatMap(jobsOf)
           .filter((j) => !j.group)
           .sort((x, y) => jobValue(a, y) - jobValue(a, x));
         for (const j of list) if (needsAudition(j) && tryoutOdds(a, j) >= 0.25) applyRole(v, a, j, day);
