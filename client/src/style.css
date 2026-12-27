@@ -730,3 +730,44 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .avg-net th small { display: block; font-weight: 400; }
 .avg-net td:last-child { font-weight: 700; }
 .rail-open { align-self: flex-start; margin: 4px 8px; padding: 6px 12px; border: 1px dashed #ffd36b; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+
+/* ── 事業整頁畫面的比例適應（手機直向／橫向、電腦寬螢幕） ── */
+/* 功能列：按鈕平均分，不橫向捲、不切字 */
+.tg-dock, .vg-dock { overflow: visible; }
+.tg-dock button, .vg-dock button { flex: 1 1 0; min-width: 0; line-height: 1.2; text-align: center; }
+
+/* 手機直向：地圖類場景依螢幕高度縮，不讓房子大到只看得到屋頂 */
+@media (max-width: 600px) {
+  .tg-dock { gap: 1px; padding: 4px 2px; }
+  .tg-dock button { font-size: 0.66rem; }
+  .vg-scene .st-facmap, .vg-scene .ads-map, .vg-scene .en-map { height: clamp(240px, 40dvh, 380px) !important; width: max(100%, calc(clamp(240px, 40dvh, 380px) * 1.35)) !important; }
+}
+
+/* 電腦寬螢幕：用掉兩側空白 */
+@media (min-width: 1100px) and (min-height: 560px) {
+  .vg-body { max-width: 1280px; }
+  .vg-scene .st-facmap, .vg-scene .ads-map, .vg-scene .en-map { height: clamp(360px, calc(100dvh - 330px), 760px) !important; width: 100% !important; }
+  .vg-scene div:has(> .gm-root), .vg-scene .en-gridmap { height: clamp(360px, calc(100dvh - 300px), 820px) !important; }
+  .tg-dock button { font-size: 0.85rem; }
+  .tg-room > span { font-size: 0.85rem; }
+  .tg-actor > span { font-size: 0.76rem; }
+}
+
+/* 手機橫向（高度很矮）：場景佔左邊整片，下一步與功能列收到右側一欄 */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.no-scroll .gdock { display: none; }
+  .tg.tg-full { bottom: 0 !important; display: grid; grid-template-columns: minmax(0, 1fr) 208px; grid-template-rows: auto minmax(0, 1fr); }
+  .tg-full > .tg-top { grid-column: 1 / -1; grid-row: 1; padding-block: max(2px, env(safe-area-inset-top)) 2px; }
+  .tg-full > .vg-stores, .tg-full > .own-stores-open { display: none; }
+  .tg-full > .tg-stage, .tg-full > .vg-body { grid-column: 1; grid-row: 2; min-height: 0; }
+  .tg-full > .vg-body > .tg-stage { flex: 1 1 0; min-height: 200px; }
+  .tg-full > .tg-bottom { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; overflow-y: auto; border-top: 0; border-left: 1px solid var(--line); }
+  .tg-full .tg-next { flex-wrap: wrap; margin: 4px; width: calc(100% - 8px); padding: 4px 8px; }
+  .tg-full .tg-next b { flex: 1 1 100%; font-size: 0.76rem; }
+  .tg-full .tg-dock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; padding: 2px; }
+  .tg-full .tg-dock button { font-size: 0.66rem; padding: 2px 0; }
+  .tg-full .tg-panel { max-height: 100%; top: 0; border-radius: 0; z-index: 8; }
+  .vg-scene .st-facmap, .vg-scene .ads-map, .vg-scene .en-map { height: calc(100dvh - 170px) !important; min-height: 180px; width: 100% !important; }
+  .vg-scene div:has(> .gm-root), .vg-scene .en-gridmap { height: calc(100dvh - 80px) !important; min-height: 240px; }
+  .tg-room > span { font-size: 0.64rem; padding: 0 5px; }
+}
