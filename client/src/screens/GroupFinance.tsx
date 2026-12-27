@@ -53,21 +53,19 @@ export function GroupFinanceCard({ s }: { s: PublicMallState }) {
               ))}
             </tbody>
           </table>
-          <div class="kv-grid small">
-            <span>現金（集團庫＋事業）</span>
-            <b>{money(r.cash)}</b>
-            <span>事業資產（回收價值）</span>
-            <b>{money(r.assets)}</b>
-            <span>借款</span>
-            <b>{money(r.debt)}</b>
-            <span>淨值</span>
-            <b>{money(r.worth)}</b>
-            {r.runway !== null && (
-              <>
-                <span>照目前虧損，現金撐</span>
-                <b>{r.runway} 天</b>
-              </>
-            )}
+          <div class="small">
+            {[
+              ["現金（集團庫＋事業）", money(r.cash)],
+              ["事業資產（回收價值）", money(r.assets)],
+              ["借款", money(r.debt)],
+              ["淨值", money(r.worth)],
+              ...(r.runway !== null ? [["照目前虧損，現金撐", `${r.runway} 天`]] : []),
+            ].map(([k, val]) => (
+              <div key={k} class="row" style={{ justifyContent: "space-between" }}>
+                <span>{k}</span>
+                <b>{val}</b>
+              </div>
+            ))}
           </div>
         </div>
       </Card>
