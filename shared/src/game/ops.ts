@@ -3,7 +3,7 @@
 
 import { SITE_BY_ID } from "./deep/energyPool";
 import { RAIL_NODE_BY_ID, railNetOf } from "./railLines";
-import { stationById } from "./site/stations";
+import { STATIONS, stationById } from "./site/stations";
 import type { GState } from "./ventureKit";
 import { locFx, policyFx, repOf, styleFx, styleRevenue, type StyleState } from "./ventureStyle";
 
@@ -143,6 +143,15 @@ export interface OpsVenture {
 }
 
 /** 這個事業現在有哪些據點 */
+/** 一間一間算的據點：店名＝站名＋這個字尾 */
+const BRANCH_SUFFIX: Record<string, string> = { plant: "工廠", shelf: "超市櫃位", store: "店", clinic: "診所", depot: "配送倉", branch: "支店", broker: "營業所", center: "發卡中心", fc: "物流中心", locker: "取貨櫃站", hub: "支付中心", cold: "冷鏈倉庫" };
+
+function branchStation(seed: string, i: number): string {
+  let h = 2166136261;
+  for (let k = 0; k < seed.length; k++) h = Math.imul(h ^ seed.charCodeAt(k), 16777619) >>> 0;
+  return STATIONS[(h + i * 37) % STATIONS.length]!.name;
+}
+
 export function opsLocations(kind: string, v: OpsVenture): OpsLoc[] {
   const out: OpsLoc[] = [];
   if (kind === "staffing") {
@@ -179,10 +188,15 @@ export function opsLocations(kind: string, v: OpsVenture): OpsLoc[] {
     if (real.has(asset)) continue;
     const d = ASSET_LOC[asset];
     if (!d || n <= 0) continue;
-    const count = Math.min(d.max, Math.ceil(n / (d.per ?? 1)));
-    for (let i = 0; i < count; i++) out.push({ id: `${asset}${i}`, name: d.max > 1 ? `${d.name} ${i + 1}號` : d.name, theme: d.theme, icon: d.icon });
+    const suffix = BRANCH_SUFFIX[asset];
+    const count = suffix ? Math.min(60, n) : Math.min(d.max, Math.ceil(n / (d.per ?? 1)));
+    for (let i = 0; i < count; i++) {
+      // 逐間的據點各配一個站名（由事業與順位決定，不用存檔；收掉時從最後一間收）
+      const st = suffix ? branchStation(`${kind}|${(v as { since?: number }).since ?? 0}|${asset}`, i) : undefined;
+      out.push(st ? { id: `${asset}${i}`, name: `${st}${suffix}`, cat: d.name, theme: d.theme, icon: d.icon } : { id: `${asset}${i}`, name: d.max > 1 ? `${d.name} ${i + 1}號` : d.name, theme: d.theme, icon: d.icon });
+    }
   }
-  return out.slice(0, 40);
+  return out.slice(0, 200);
 }
 
 /** 各事業的忙閒：12 個月（1.0＝平常）與說明 */

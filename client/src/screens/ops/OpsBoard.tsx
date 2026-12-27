@@ -150,7 +150,8 @@ export function OpsPlaces({ s, v, vkey, children }: { s: PublicMallState; v: V; 
   const month = calendarDay(dayOfTick(s.tick)).m;
   const locs = opsLocations(kind, v);
   const places: Places = {
-    list: locs.map((l) => ({ id: l.id, icon: l.icon, name: l.name, alert: !!v.ops?.q?.some((c) => c.loc === l.id) })),
+    // 鏡位列放不下幾十間：有事的排前面，最多 10 個
+    list: [...locs].sort((a, b) => Number(!!v.ops?.q?.some((c) => c.loc === b.id)) - Number(!!v.ops?.q?.some((c) => c.loc === a.id))).slice(0, 10).map((l) => ({ id: l.id, icon: l.icon, name: l.name, alert: !!v.ops?.q?.some((c) => c.loc === l.id) })),
     render: (id) => {
       const i = locs.findIndex((l) => l.id === id);
       return locs[i] ? <OpsScene key={id} inside={insideOf(v, locs[i]!, i)} busy={busyOf(kind, month)} fill /> : null;
