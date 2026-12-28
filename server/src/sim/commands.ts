@@ -13,6 +13,7 @@ import { actionLabel, closeShop, techFx, type ReviewReplyId, UNDERCURRENT,
   dayOfTick,
   mallTime,
 } from "@coidle/shared";
+import { cloneState } from "./clone";
 import { logFlow } from "./flow";
 import { specialAct } from "./special";
 import { callPolice, calmRowdy } from "./rowdy";
@@ -161,7 +162,7 @@ export function applyCommand(state: MallState, cmd: Command, actor?: Actor): Com
 }
 
 function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandResult {
-  const s = structuredClone(state);
+  const s = cloneState(state);
   const err = (error: string): CommandResult => ({ ok: false, error });
   const findShop = (id: string) => s.shops.find((x) => x.id === id);
   /** 店名是否已被其他店（含施工中的新店）使用 */
