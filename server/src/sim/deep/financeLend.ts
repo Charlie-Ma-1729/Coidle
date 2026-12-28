@@ -1,6 +1,6 @@
 // finance 8.2 的模擬端（放款方那一側）：放出本金、收還款（本金＋利息）、註銷壞帳、NPC 虛擬借款人。純狀態變更、不碰時間。
 // 跨商場的收付由 server/src/world/lending.ts 在放款方商場上呼叫這裡；規則在 shared/src/game/deep/financeLend.ts，資金規範見 docs/equity.md 第十二條。
-import { LEND, TICKS_PER_DAY, lendOf, lendBlock, npcDefaults, npcOffer, reserveOf, type GState, type MallState, type PeerOut } from "@coidle/shared";
+import { LEND, TICKS_PER_DAY, lendOf, lendBlock, npcDefaultsNow, npcOffer, reserveOf, type GState, type LendGrade, type MallState, type PeerOut } from "@coidle/shared";
 import { addLog } from "../state";
 import { credit, walletOf } from "../wallet";
 
@@ -75,7 +75,7 @@ export function lendDay(s: MallState, v: GState, key: string, day: number): void
   for (const [k, rec] of Object.entries(d.loans)) {
     if (rec.borrower !== null) continue;
     const daysLeft = Math.max(1, Math.ceil((rec.dueTick - s.tick) / TICKS_PER_DAY));
-    if (daysLeft <= 1 && npcDefaults(key, rec.id)) {
+    if (npcDefaultsNow(key, rec, daysLeft)) {
       const loss = rec.outstanding;
       v.profit -= loss;
       d.losses += loss;
@@ -105,10 +105,12 @@ export function lendDay(s: MallState, v: GState, key: string, day: number): void
   const why = lendBlock(d, reserveOf(v), walletOf(s, v), offer.grade, offer.amount);
   if (why) return;
   d.npcSeq = seq;
+  const grade = offer.grade as LendGrade | "A";
+  const rate = LEND.npcRate[grade];
   const id = `npc-${seq}`;
   credit(s, v, -offer.amount);
-  d.loans[lendKey("npc", id)] = { borrower: null, id, name: offer.name, principal: offer.amount, outstanding: offer.amount, dailyRate: LEND.npcRate, startTick: s.tick, dueTick: s.tick + LEND.termDays * TICKS_PER_DAY, interest: 0, installment: Math.ceil(offer.amount / LEND.termDays) };
+  d.loans[lendKey("npc", id)] = { borrower: null, id, name: offer.name, principal: offer.amount, outstanding: offer.amount, dailyRate: rate, grade, startTick: s.tick, dueTick: s.tick + LEND.termDays * TICKS_PER_DAY, interest: 0, installment: Math.ceil(offer.amount / LEND.termDays) };
   d.lent += offer.amount;
-  addLog(s, "info", `🏦 放款給「${offer.name}」${money(offer.amount)}（日利 ${(LEND.npcRate * 100).toFixed(2)}%、${LEND.termDays} 個遊戲日）。`);
+  addLog(s, "info", `🏦 放款給「${offer.name}」${money(offer.amount)}（評等 ${grade}、日利 ${(rate * 100).toFixed(2)}%、${LEND.termDays} 個遊戲日）。`);
 }
 

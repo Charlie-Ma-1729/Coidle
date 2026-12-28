@@ -40,8 +40,11 @@ export const LEND = {
   npcP: 0.2,
   npcMax: 3,
   npcLoan: vScale(6_000_000),
-  npcRate: 0.0006,
-  npcDefaultP: 0.04,
+  /** 依評等：日利率、整個期間的違約機率（利息期望值略高於壞帳，評等越差波動越大） */
+  npcRate: { A: 0.0006, B: 0.0009, C: 0.0015, D: 0.0025 },
+  npcDefaultP: { A: 0.004, B: 0.012, C: 0.025, D: 0.045 },
+  /** 舊存檔沒記評等的 NPC 借款照原規則：只在最後一期判定 */
+  npcLegacyDefaultP: 0.04,
 };
 
 export type LendGrade = "B" | "C" | "D";
@@ -59,6 +62,8 @@ export interface LendRec {
   dueTick: number;
   /** 歷來收到的利息 */
   interest: number;
+  /** NPC 專用：評等（舊借款沒有） */
+  grade?: LendGrade | "A";
   /** NPC 專用：每期本金 */
   installment?: number;
 }
@@ -189,5 +194,12 @@ export function npcOffer(key: string, day: number, seq: number): { name: string;
   return { name, grade, amount };
 }
 
-/** NPC 借款到期時是否違約（決定性） */
-export const npcDefaults = (key: string, loanId: string): boolean => hash01(`${key}|def|${loanId}`) < LEND.npcDefaultP;
+/**
+ * NPC 借款今天是否違約（決定性）。daysLeft＝距到期的遊戲日。
+ * 會不會違約依評等抽一次；會的話，倒在期間中的任一期（不是固定最後一期）。
+ */
+export function npcDefaultsNow(key: string, loan: Pick<LendRec, "id" | "grade">, daysLeft: number): boolean {
+  if (!loan.grade) return daysLeft <= 1 && hash01(`${key}|def|${loan.id}`) < LEND.npcLegacyDefaultP;
+  if (hash01(`${key}|def|${loan.id}`) >= LEND.npcDefaultP[loan.grade]) return false;
+  return daysLeft <= 1 + Math.floor(hash01(`${key}|defday|${loan.id}`) * (LEND.termDays - 1));
+}
