@@ -581,7 +581,7 @@ export class MallService {
   readonly compete: CompeteService;
   /** 虛擬社群「町聲」 */
   readonly community: CommunityService;
-  private press: SportsPress;
+  readonly press: SportsPress;
   readonly levy: LevyService;
   readonly nearby: NearbyEventService;
   /** NPC 商場的自動出手與回覆 */
@@ -659,7 +659,7 @@ export class MallService {
       residents,
       world: () => this.sports.world(),
       skip: (c) => !!c.owner && repo.isSandbox(c.owner.mall),
-      post: (text, at) => this.community.db.add({ ts: at, visible_at: at, author_key: MEDIA_ACCOUNT.key, author_name: MEDIA_ACCOUNT.name, handle: MEDIA_ACCOUNT.handle, author_kind: "media", kind: "news", text, reviewed: 1, base_likes: 30 + Math.floor(Math.random() * 90), base_reposts: 8 + Math.floor(Math.random() * 30) }),
+      post: (text, at, ai) => this.community.db.add({ ts: at, visible_at: at, author_key: MEDIA_ACCOUNT.key, author_name: MEDIA_ACCOUNT.name, handle: MEDIA_ACCOUNT.handle, author_kind: "media", kind: "news", text, reviewed: ai ? 0 : 1, base_likes: 30 + Math.floor(Math.random() * 90), base_reposts: 8 + Math.floor(Math.random() * 30) }),
     });
     this.levy = new LevyService({
       now: () => this.now(),
