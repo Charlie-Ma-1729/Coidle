@@ -791,7 +791,9 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .changelog-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: var(--bg); }
 .changelog-head button { font-size: 20px; min-width: 40px; min-height: 40px; }
 .changelog-body { max-width: 720px; margin: 0 auto; padding: 0 16px 32px; }
-.changelog-body section { border-left: 3px solid #ff5c8a; padding: 2px 0 2px 14px; margin: 18px 0; }
-.changelog-body h3 { margin: 2px 0 6px; }
+.changelog-body details { border-left: 3px solid #ff5c8a; padding: 4px 0 4px 14px; margin: 12px 0; }
+.changelog-body summary { cursor: pointer; padding: 6px 0; }
+.changelog-body summary small { margin-right: 10px; opacity: .7; }
+.changelog-body summary b { font-size: 17px; }
+.changelog-body h4 { margin: 8px 0 4px; color: #ff9ab8; }
 .changelog-body ul { margin: 0; padding-left: 18px; line-height: 1.7; }
-

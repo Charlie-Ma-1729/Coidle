@@ -1,6 +1,20 @@
 // 更新紀錄：整頁顯示。
 import { RELEASES, changelogOpen } from "../changelog";
 
+function Part({ name, items }: { name: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <>
+      <h4>{name}</h4>
+      <ul>
+        {items.map((i) => (
+          <li key={i}>{i}</li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function ChangelogHost() {
   if (!changelogOpen.value) return null;
   return (
@@ -12,16 +26,18 @@ export function ChangelogHost() {
         </button>
       </div>
       <div class="changelog-body">
-        {RELEASES.map((r) => (
-          <section key={r.id}>
-            <small>v{r.version}・{r.id}</small>
-            <h3>{r.title}</h3>
-            <ul>
-              {r.items.map((i) => (
-                <li key={i}>{i}</li>
-              ))}
-            </ul>
-          </section>
+        {RELEASES.map((r, i) => (
+          // 只有最新一版預設展開，其他只露標題
+          <details key={r.id} open={i === 0}>
+            <summary>
+              <small>
+                v{r.version}・{r.id}
+              </small>
+              <b>{r.title}</b>
+            </summary>
+            <Part name="主要內容" items={r.main} />
+            <Part name="小修改" items={r.minor} />
+          </details>
         ))}
       </div>
     </div>
