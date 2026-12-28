@@ -196,13 +196,13 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
           )}
           {slump && <p class="small">{slump.mult >= 1 ? `📈 檔期加成中（×${slump.mult}，到第 ${slump.until} 天前）` : `⚠️ 業績受影響中（×${slump.mult}，到第 ${slump.until} 天前）`}</p>}
           <p class="small dim">
-            {spec.season(day)}。{spec.tips.join(" ")}
+            {spec.season(day) ? `${spec.season(day)}。` : ""}{spec.tips.join(" ")}
           </p>
-          <p class="small dim">對商場的影響：{fx.length > 0 ? fx.join("、") : "目前沒有（還沒投資對應的資產）"}。</p>
+          {!spec.unique && <p class="small dim">對商場的影響：{fx.length > 0 ? fx.join("、") : "目前沒有（還沒投資對應的資產）"}。</p>}
         </div>
       </Card>
-      {!split && spec.kind !== "keiba" && adjust()}
-      {!hasBoss && manage}
+      {!split && spec.kind !== "keiba" && spec.assets.length > 0 && adjust()}
+      {!hasBoss && !spec.unique && manage}
       {extra}
       </VTab>
       {tenderPage && spec.kind !== "talent" && <VTab id="tender"><TenderPanel s={s} v={v} vkey={key} kind={spec.kind} /></VTab>}

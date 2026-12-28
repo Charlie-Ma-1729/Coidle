@@ -10,3 +10,11 @@
 .sp-table th:nth-child(2), .sp-table td:nth-child(2) { text-align: left; }
 .sp-table tr.me { background: rgba(255, 92, 138, 0.18); font-weight: 700; }
 .sp-mine { color: #ff5c8a; }
+.sp-map { position: relative; width: 100%; max-width: min(960px, max(320px, calc((100vh - 270px) * 1.6))); margin: 0 auto; }
+.sp-map .sp-stage { max-width: none; }
+.sp-spot { position: absolute; display: flex; align-items: flex-end; justify-content: center; padding: 0 0 2px; background: transparent; border: 2px solid transparent; border-radius: 10px; cursor: pointer; }
+.sp-spot:hover, .sp-spot:focus-visible { border-color: #ffd76a; background: rgba(255, 215, 106, 0.12); }
+.sp-spot span { white-space: nowrap; font-size: clamp(10px, 1.6vw, 13px); line-height: 1.3; font-weight: 700; color: #fff; background: rgba(11, 18, 32, 0.85); border: 1px solid #3b5266; border-radius: 8px; padding: 1px 6px; }
+.sp-spot em { margin-left: 4px; font-style: normal; color: #ffd76a; }
+.sp-head { gap: 10px; align-items: center; }
+.sp-tip { text-align: center; }

@@ -17,6 +17,8 @@ interface Props {
   open?: boolean;
   dayName?: string;
   field?: "track" | "pitch";
+  /** 全版攤位街蓋住外層標題時，在左上角放返回鈕 */
+  back?: { label: string; go: () => void };
   send?: (action: string, args: Record<string, unknown>, done: string) => unknown;
 }
 
@@ -78,6 +80,11 @@ export function StallStreet(p: Props) {
         );
       })}
       <div class="st-top">
+        {p.back && (
+          <button type="button" class="st-btn" onClick={p.back.go}>
+            ‹ {p.back.label}
+          </button>
+        )}
         <span class="kv-hud st-panel">
           {shops.length}／{FOOD_SLOTS} 櫃・{open ? "營業中" : `${p.dayName ?? "開賽日"}營業`}
         </span>
