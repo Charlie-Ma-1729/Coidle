@@ -16,6 +16,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-28-3",
+    version: "0.18.2",
+    title: "股權表列出所有成員",
+    main: [],
+    minor: ["股權表也會列出 0 股的成員，並標示「未持股」。"],
+  },
+  {
     id: "2026-12-28-2",
     version: "0.18.1",
     title: "創辦人固定為開店的人",

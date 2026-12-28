@@ -67,6 +67,10 @@ export function EquityCard() {
       toast(errMsg(e), "error");
     }
   };
+  // 股權表也列出 0 股的成員，看得出誰在團隊裡但沒有股份
+  const unshared = info.members
+    .filter((m) => !view?.holders.some((h) => h.userId === m.userId))
+    .map((m) => ({ userId: m.userId, displayName: m.displayName, shares: 0, pct: 0, isController: m.isController === true, isMember: true, daysOffline: undefined }));
   const capNum = whole(capital);
   const capEst = view && capNum >= 1 ? sharesForCapital(capNum, view.equityValue ?? view.mallCash, view.total) : null;
   const divMax = view?.dividendMax ?? 0;
@@ -95,13 +99,13 @@ export function EquityCard() {
                 這座商場由 <b>{g.name}</b> 控制，{CONTROLLER_TITLE}是集團掌權者 <b>{g.controller}</b>。
               </p>
             ))}
-            {view.holders.map((h) => {
+            {[...view.holders, ...unshared].map((h) => {
               const m = info.members.find((x) => x.userId === h.userId);
               return (
                 <div class="member" key={h.userId}>
                   <div>
                     <b>{h.displayName}</b> {h.userId === me.id && <Chip tone="pink">我</Chip>} {h.isController && <Chip tone="green">{CONTROLLER_TITLE}</Chip>}{" "}
-                    {m?.isFounder && <Chip tone="amber">創辦人</Chip>} {!h.isMember && <Chip tone="dim">已離開</Chip>} {h.daysOffline !== undefined && <Chip tone={h.daysOffline >= 10 ? "red" : "amber"}>{h.daysOffline} 天未上線</Chip>} {h.shares >= view.relatedAt && <Chip tone="amber">≥20%</Chip>}
+                    {m?.isFounder && <Chip tone="amber">創辦人</Chip>} {!h.isMember && <Chip tone="dim">已離開</Chip>} {h.daysOffline !== undefined && <Chip tone={h.daysOffline >= 10 ? "red" : "amber"}>{h.daysOffline} 天未上線</Chip>} {h.shares >= view.relatedAt && <Chip tone="amber">≥20%</Chip>} {h.shares === 0 && <Chip tone="dim">未持股</Chip>}
                   </div>
                   <div class="small">
                     {(h.daysOffline ?? 0) >= 10 && h.userId !== me.id && !!myMember && (
