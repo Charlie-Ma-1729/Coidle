@@ -59,7 +59,7 @@ function GovAuction({ id }: { id: number }) {
               {state.value?.hq ? "集團庫" : "商場資金"} {money(view.funds)}
             </Chip>}
         </header>
-        {view && <Identity actor={view.actor} />}
+        {view?.actor && <Identity actor={view.actor} />}
 
         {!view ? (
           <Empty>受付準備中…</Empty>
@@ -161,7 +161,7 @@ function BidRow({ id, bid, reserve, view, act, busy, amounts: [amounts, setAmoun
 type TabProps = { view: GovView; act: Act; busy: boolean };
 
 function Goods({ view, act, busy, amounts }: TabProps & { amounts: Amounts }) {
-  if (view.goods.length === 0) return <Empty>{view.actor.kind === "hq" ? "本部沒有店面，特許商品要從商場畫面投。" : "這一季沒有你的自營店開得了的商品。"}</Empty>;
+  if (view.goods.length === 0) return <Empty>{view.actor?.kind === "hq" ? "本部沒有店面，特許商品要從商場畫面投。" : "這一季沒有你的自營店開得了的商品。"}</Empty>;
   return (
     <>
       <div class="gh-grid">
