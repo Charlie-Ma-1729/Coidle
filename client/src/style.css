@@ -701,6 +701,8 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .kv-picks button:disabled { opacity: 0.5; }
 /* 攤位街：商場版面塞在事業的全畫面面板裡 */
 .kv-full .tg-panel-body.kv-bare { padding: 0; flex: 1; min-height: 0; display: block; position: relative; overflow: hidden; }
+/* 攤位街只鋪內容區，不蓋到底部分頁列 */
+.vg-body:has(> .kv-street) { position: relative; }
 .kv-street.st-root { position: absolute; inset: 0; }
 .kv-hud { padding: 6px 12px; font-size: 0.85rem; }
 .kv-street-canvas { position: absolute; inset: 0; overflow: hidden; }
