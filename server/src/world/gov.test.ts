@@ -114,7 +114,7 @@ describe("出價身分與估價", () => {
     expect(service.gov.view(mallId, user).actor).toEqual({ kind: "mall", name: expect.stringContaining("身分測試"), group: null });
   });
 
-  it("舊算法存的本季底價，沒人出價時重算；分組與案件不變", () => {
+  it("舊算法存的本季底價：沒人出價的項目重算，有人出價的不動；分組與案件不變", () => {
     const { repo, service, user, mallId } = setup();
     service.gov.view(mallId, user);
     const quarter = repo.db.prepare("SELECT quarter FROM gov_quarters").get() as { quarter: number };
@@ -123,10 +123,12 @@ describe("出價身分與估價", () => {
     delete data.v;
     for (const id of Object.keys(data.reserves)) data.reserves[id] = { large: 7, medium: 7, new: 7 };
     repo.saveGovQuarter(quarter.quarter, JSON.stringify(data));
+    repo.saveGovBid(quarter.quarter, "toto", "m999", 999, user, "new", 7);
     service.gov.view(mallId, user);
     const next = JSON.parse(repo.govQuarter(quarter.quarter)!);
     expect(next.cases).toEqual(cases);
     expect(next.reserves.tobacco.new).not.toBe(7);
+    expect(next.reserves.toto.new).toBe(7);
   });
 
   it("每店每日組數從日報推算，沒紀錄用預設值", () => {

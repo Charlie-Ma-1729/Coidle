@@ -108,7 +108,7 @@ const qualifies = (s: MallState, c: CaseDef): boolean =>
   (!s.hq || !!c.needs || !!c.hqOnly || !!c.revenue) &&
   (!c.needs || Object.keys(s.ventures ?? {}).some((k) => c.needs!.some((n) => n === k.split("#")[0]))) && (!c.shop || s.shops.some((x) => x.category === c.shop)) && (!c.hqOnly || !!s.hq);
 
-/** 底價算法的版本：改算法就加一，本季還沒人出價時會重算 */
+/** 底價算法的版本：改算法就加一，本季還沒人出價的項目會重算 */
 const PRICING = 2;
 
 interface QuarterData {
@@ -158,7 +158,7 @@ export class GovService {
   private quarterData(quarter: number): QuarterData {
     const saved = this.repo.govQuarter(quarter);
     const old = saved ? (JSON.parse(saved) as QuarterData) : null;
-    if (old && (old.v === PRICING || this.repo.govBidsOfQuarter(quarter).length > 0)) return old;
+    if (old?.v === PRICING) return old;
     const malls = this.host.mallIds().map((id) => ({ id, key: this.bidderOf(id), s: this.host.peek(id) }));
     const paid = new Map<string, number>(malls.map((m) => [m.key, 0]));
     for (const m of malls) paid.set(m.key, paid.get(m.key)! + this.repo.govTaxSum(m.id, quarter - 4, quarter - 1));
@@ -188,6 +188,13 @@ export class GovService {
       data.slots[id] = { large: 0, medium: 0, new: 0, [c.tier]: 1 };
       const estimates = malls.filter((m) => tiers.get(m.key) === c.tier && qualifies(m.s, c)).map((m) => this.estimate(m.s, c));
       data.reserves[id] = Object.fromEntries(BID_TIERS.map((t) => [t, c.reserve ?? reservePrice(estimates.length ? estimates : [this.estimate(null, c)], unsold.has(`${id}:${t}`))])) as Record<BidTier, number>;
+    }
+    // 已經有人出價的項目照他看到的底價與名額，不動
+    if (old) {
+      for (const b of this.repo.govBidsOfQuarter(quarter)) {
+        if (old.reserves[b.good]) data.reserves[b.good] = old.reserves[b.good]!;
+        if (old.slots[b.good]) data.slots[b.good] = old.slots[b.good]!;
+      }
     }
     this.repo.saveGovQuarter(quarter, JSON.stringify(data));
     return data;
