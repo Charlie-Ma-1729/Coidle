@@ -76,6 +76,10 @@ export interface SportsMyClub extends SportsClubView {
   seats: number;
   books: { cur: number; past: number[] };
   licence: string | null;
+  /** 強隊的年薪行情倍率 */
+  premium: number;
+  /** 球隊帶給集團的好處 */
+  perks: { mall: number; ventures: { kind: string; bonus: number }[]; card: boolean; talent: boolean; gain: number };
 }
 export interface SportsView {
   sport: Sport;

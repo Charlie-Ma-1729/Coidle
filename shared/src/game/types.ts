@@ -1132,6 +1132,8 @@ export interface MallState {
   sportsSale?: { until: number; club: string };
   /** 球隊表現對公司估值的影響 */
   sportsStock?: { until: number; mult: number };
+  /** 球隊名氣帶給集團的加成（docs/sports-club-plan.md） */
+  sportsPerks?: import("./sports/perks").ClubPerks;
   /** 政府政策效果（docs/government.md） */
   govFx?: import("./gov/policy").GovFx[];
   /** 已經收過政策的季 */

@@ -60,11 +60,15 @@ function SpotMap({ data, spots, badges, pick }: { data: StageData; spots: Spot[]
   );
 }
 
+const PERK_ICON: Record<string, string> = { rail: "🚃", hotel: "🏨", food: "🍜", ads: "📺", pharma: "💊", tech: "💻" };
+const VENTURE_NAME: Record<string, string> = { rail: "鐵路", hotel: "飯店", food: "外食", ads: "廣告", pharma: "藥妝", tech: "科技" };
+
 const HELP: [title: string, lines: (bb: boolean) => string[]][] = [
   ["分頁怎麼用", () => ["🏟️ 球場：點建築物升級設施、招攤商、訂票價、賣季票與冠名權。", "👥 球員：名單、監督與比賽方針、傷兵、球探、補強、年輕選手。", "⚾⚽ 轉播：看最近一場比賽，可以快轉看精華。", "🏆 聯盟：戰績表、友誼賽戰書、運動新聞、榮譽。", "📊 總覽：事業資金與收支。"]],
   ["一年怎麼過", (bb) => (bb ? ["春天熱身賽，接著例行賽、高潮系列賽、日本一決定戰。", "秋天選秀（含育成選秀），休賽期續約、FA、入札。", "7 月底後到球季結束不能挖別隊的人。"] : ["8 月開季、隔年 5 月收官，冬天休兵；還有聯盟盃和天皇盃。", "排名前面升級、墊底降級；看台、青訓和財務不合格拿不到上一級執照。", "1、6、7、8 月可以移籍和租借。"])],
   ["錢從哪來", () => ["比賽日：門票、周邊、包廂、攤商抽成。", "每天：轉播與贊助進帳，扣球員年薪與球場維護。", "季票在開季時一次收款；冠名權按年進帳。"]],
-  ["怎麼變強", () => ["簽自由球員或向別隊出價；聘擅長你方針的監督。", "升訓練設施讓年輕人長得快，防護設施讓傷兵少。", "球員不滿會要求交易，太久不上場記得處理。"]],
+  ["對集團的好處", () => ["球隊越紅，商場客流和鐵路、飯店、外食、廣告、藥妝、科技的營收越高，藝人也跟著漲人氣。", "就算球隊本身小虧，整個集團可能還是賺的。"]],
+  ["怎麼變強", () => ["簽自由球員或向別隊出價；聘擅長你方針的監督。", "球隊越紅選手開價越高；別隊每月也在搶人。", "升訓練設施讓年輕人長得快，防護設施讓傷兵少。", "球員不滿會要求交易，太久不上場記得處理。"]],
 ];
 
 function Help({ sport }: { sport: Sport }) {
@@ -108,6 +112,23 @@ export function SportsScene({ s, v, vkey }: DeepSceneProps) {
       <Join view={view} act={act} cash={(s.ventures as Record<string, { cash?: number }> | undefined)?.[vkey]?.cash ?? s.funds} />
     );
   const match = view.matches[0] ?? null;
+  const pct = (n: number) => `+${(n * 100).toFixed(1)}%`;
+  const perkChips: [string, string, number][] = [["🏬", "商場客流", c.perks.mall], ...c.perks.ventures.map((x): [string, string, number] => [PERK_ICON[x.kind] ?? "🏢", `${VENTURE_NAME[x.kind] ?? x.kind}營收`, x.bonus])];
+  const perkCard = (
+    <Card title="📣 球隊帶給集團" right={<span class="small dim">人氣 {c.fame}，越紅加越多</span>}>
+      <div class="sp-perks">
+        {perkChips.map(([icon, name, bonus]) => (
+          <div key={name} class="sp-perk">
+            <span>{icon}</span>
+            <b>{pct(bonus)}</b>
+            <small>{name}</small>
+            <i style={{ width: `${Math.min(100, (bonus / 0.09) * 100)}%` }} />
+          </div>
+        ))}
+      </div>
+      <p class="small dim">{c.perks.talent ? "旗下藝人靠始球式漲人氣。" : ""}{c.perks.card ? "已併入集團共用點數。" : "開集團共用點數還能再加。"}{c.perks.gain ? `其他事業累計多賺 ${yenText(c.perks.gain)}。` : ""}</p>
+    </Card>
+  );
   const facs = (ids: FacilityId[]) =>
     ids.map((id) => {
       const f = FACILITIES[id]!;
@@ -177,7 +198,7 @@ export function SportsScene({ s, v, vkey }: DeepSceneProps) {
       case "roster":
         return (
           <>
-        <Card title={`名單 ${c.roster.length}／${SPORT_RULE.rosterMax[sport]} 人`} right={<span class="small dim">年薪合計約 {yenText(c.wagesDay * 365)}</span>}>
+        <Card title={`名單 ${c.roster.length}／${SPORT_RULE.rosterMax[sport]} 人`} right={<span class="small dim">年薪合計約 {yenText(c.wagesDay * 365)}{c.premium > 1.05 ? `・球隊當紅，行情 ×${c.premium.toFixed(1)}` : ""}</span>}>
           <Players list={c.roster} sport={sport}>
             {(p) => (
               <>
@@ -355,6 +376,7 @@ export function SportsScene({ s, v, vkey }: DeepSceneProps) {
           <>
             <SpotMap data={{ mode: "park", sport, club: c, rain: view.rain }} spots={PARK_SPOTS} badges={badges} pick={setParkAt} />
             <p class="small dim sp-tip">點建築物進去：升級、招攤商、訂票價、簽冠名都在裡面。</p>
+            {perkCard}
           </>
         )}
       </VTab>

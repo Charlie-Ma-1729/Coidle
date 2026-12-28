@@ -126,3 +126,6 @@
 - AI 新人球員：`server/src/world/sportsNewcomers.ts`，待出道不足 12 人時生成；`npm run admin -- sports-newcomers`／`sports-remove <編號>`。上線前記得在 CLAUDE.md 的 AI 內容例外加上這一項。
 - 藝人徵選每次 12 位（原 3 位）。
 
+## 第四批（2026-12-28）
+- NPC 競爭、強隊年薪上漲、足球收支重調（數字見 `balance-report.md`「職業運動第二版」）。
+- 球隊帶給集團的好處：`shared/src/game/sports/perks.ts`，狀態 `MallState.sportsPerks`（聯賽服務每天更新），商場客流在 `sim/step.ts`、事業營收與藝人人氣在 `sim/ops.ts`；球場分頁有「球隊帶給集團」卡。

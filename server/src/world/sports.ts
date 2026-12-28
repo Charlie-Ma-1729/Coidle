@@ -1,9 +1,10 @@
 // 職業運動聯賽服務：全伺服器一個聯賽世界，照伺服器遊戲時鐘推進；收支送進各事業，奪冠與主場帶動商場客流。
-import { BB_LEAGUE_NAME, PREFS_SPORT, SC_TIER_NAME, SPORT_RULE, SPORTS, baseKind, cleanGroupName, instanceKeys, yenText, type MallState, type MarketNewsItem, type Sport, type SportsPlayerView, type SportsView } from "@coidle/shared";
+import { BB_LEAGUE_NAME, PREFS_SPORT, SC_TIER_NAME, SPORT_RULE, SPORTS, baseKind, cleanGroupName, dayOfTick, instanceKeys, yenText, type MallState, type MarketNewsItem, type Sport, type SportsPlayerView, type SportsView } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { addLog } from "../sim/state";
 import { walletOf } from "../sim/wallet";
-import { namingAnnual, rentPerGame } from "../../../shared/src/game/sports/extras";
+import { perkMall, perkPower, perkVenture, PERK_KINDS } from "../../../shared/src/game/sports/perks";
+import { namingAnnual, rentPerGame, salaryPremium } from "../../../shared/src/game/sports/extras";
 import { ownBrands } from "@coidle/shared";
 import type { SportsBox } from "../sim/deep/sports";
 import { act, advance, bbPriceOf, claimClub, ensureManagers, restock, clubByOwner, clubOf, clubStrength, createClub, inBbWindow, initWorld, mediaPerDay, releaseFee, signFee, table, transferValue, upkeepPerDay, wagesPerDay, capacityOf, licenceBlock, rainy, type Club, type Effect, type SportsAction, type SportsWorld } from "../../../shared/src/game/sports/world";
@@ -73,6 +74,18 @@ export class SportsService {
     const fx = advance(w, day);
     this.save();
     this.deliver(fx);
+    this.givePerks(w, day);
+  }
+
+  /** 球隊的名氣分給集團（每天更新，三天沒更新就失效） */
+  private givePerks(w: SportsWorld, day: number): void {
+    for (const c of w.clubs) {
+      if (!c.owner) continue;
+      this.host.mutate(c.owner.mall, (s) => {
+        const prev = s.sportsPerks?.[c.sport];
+        s.sportsPerks = { ...s.sportsPerks, [c.sport]: { until: day + 3, power: perkPower(c.sport, c.tier, c.fame), name: c.name, gain: prev?.gain ?? 0 } };
+      });
+    }
   }
 
   /** 把還沒出道的 AI 新人放進聯賽；下架的若已在隊上就換回普通名字 */
@@ -194,6 +207,7 @@ export class SportsService {
         this.cache = w;
         this.save();
         this.deliver(fx);
+        this.givePerks(w, this.host.day());
       },
     };
   }
@@ -286,6 +300,13 @@ export class SportsService {
             seasonTicket: mine.seasonTicket !== false,
             seats: mine.seats ?? 0,
             books: mine.books ?? { cur: 0, past: [] },
+            premium: Math.round(salaryPremium(mine) * 100) / 100,
+            perks: (() => {
+              const card = !!s.hq?.cardRate;
+              const today = dayOfTick(s.tick);
+              const kinds = [...new Set(Object.keys((s.ventures ?? {}) as Ventures).map(baseKind))].filter((k) => PERK_KINDS.includes(k));
+              return { mall: perkMall(s.sportsPerks, today, card), ventures: kinds.map((k) => ({ kind: k, bonus: perkVenture(s.sportsPerks, today, k, card) })), card, talent: Object.keys((s.ventures ?? {}) as Ventures).some((k) => baseKind(k) === "talent"), gain: Object.values(s.sportsPerks ?? {}).reduce((n, x) => n + (x?.gain ?? 0), 0) };
+            })(),
             licence: sport === "soccer" && mine.tier > 1 ? licenceBlock(mine, mine.tier - 1) : null,
           }
         : null,

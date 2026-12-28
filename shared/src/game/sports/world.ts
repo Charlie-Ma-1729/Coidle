@@ -36,6 +36,8 @@ export interface Club {
   /** 票價倍率 0.7–1.5 */
   price: number;
   fame: number;
+  /** NPC 的補強期到哪一天 */
+  drive?: number;
   st: Standing;
   /** 選秀志願（新人 id） */
   wish?: number[];
@@ -189,10 +191,10 @@ export function attendance(home: Club, away: Club, seed: number): number {
   const want = base * (0.6 + home.fame / 100) * (0.75 + 0.5 * rate) * price * derby * (1 + 0.03 * (home.fac.screen ?? 0)) * (home.syn?.rail ? 1.08 : 1) * (home.syn?.hotel ? 1.03 : 1) * (0.9 + (seed % 200) / 1000);
   return Math.round(Math.min(capacityOf(home), want));
 }
-const gateOf = (c: Club, crowd: number): number => Math.round(crowd * vScale(c.sport === "baseball" ? 100 : 500) * c.price * (1 + 0.12 * (c.fac.fanzone ?? 0)) * (c.syn?.food ? 1.08 : 1));
+const gateOf = (c: Club, crowd: number): number => Math.round(crowd * vScale(c.sport === "baseball" ? 100 : 350) * c.price * (1 + 0.12 * (c.fac.fanzone ?? 0)) * (c.syn?.food ? 1.08 : 1));
 /** 每天的轉播分配與贊助 */
 export const mediaPerDay = (c: Club): number => {
-  const year = c.sport === "baseball" ? vScale(150_000_000) : [0, vScale(250_000_000), vScale(140_000_000), vScale(75_000_000), vScale(28_000_000)][c.tier]!;
+  const year = c.sport === "baseball" ? vScale(110_000_000) : [0, vScale(110_000_000), vScale(80_000_000), vScale(65_000_000), vScale(40_000_000)][c.tier]!;
   return Math.round((year * (0.6 + c.fame / 100) * (1 + 0.04 * (c.fac.screen ?? 0)) * (c.syn?.ads ? 1.1 : 1)) / 365);
 };
 export const wagesPerDay = (c: Club): number => Math.round((c.roster.reduce((n, p) => n + (p.loanFrom === undefined ? p.salary : Math.round(p.salary * 0.5)), 0) + (c.manager?.salary ?? 0)) / 365);
@@ -637,6 +639,7 @@ function seasonTurn(w: SportsWorld, sport: Sport, fx: Effect[]): void {
     if (c.naming && --c.naming.until <= 0) delete c.naming;
   }
   refreshManagers(w, sport);
+  npcInvest(w, sport);
   // 季末人氣往「級別＋戰績」應有的水準靠三成
   for (const c of w.clubs.filter((x) => x.sport === sport)) {
     const played = c.st.w + c.st.l + c.st.d;
@@ -654,6 +657,8 @@ function seasonTurn(w: SportsWorld, sport: Sport, fx: Effect[]): void {
         continue;
       }
       p.years -= 1;
+      // 職棒每年契約更改：球隊越紅，全隊年薪跟著漲
+      if (c.owner && sport === "baseball" && !p.dev && p.years > 0) p.salary = Math.max(Math.round(p.salary * 0.85), salaryFor(c, p.ovr));
       if (p.years > 0) {
         keep.push(p);
         continue;
@@ -694,6 +699,37 @@ function seasonTurn(w: SportsWorld, sport: Sport, fx: Effect[]): void {
 }
 
 const isSportPlayer = (p: Player, sport: Sport) => (sport === "baseball" ? "投捕一二三游外" : "門衛中鋒").includes(p.pos);
+
+/** NPC 球隊的補強期：每季幾隊加碼投資（練習場、看台），聯盟強弱會換人 */
+function npcInvest(w: SportsWorld, sport: Sport): void {
+  const npc = w.clubs.filter((c) => c.sport === sport && !c.owner).sort((a, b) => mix(w.seed, w.day, a.id, 5) - mix(w.seed, w.day, b.id, 5));
+  npc.slice(0, sport === "baseball" ? 3 : 12).forEach((c) => {
+    c.fac.training = Math.min(5, (c.fac.training ?? 0) + 1);
+    c.fac.seats = Math.min(5, (c.fac.seats ?? 0) + (mix(w.seed, c.id, w.day) % 2));
+    c.drive = w.day + 360;
+  });
+}
+
+/** NPC 每月上自由市場搶人：最弱的守位有明顯更好的就簽下（補強期的球隊一定出手、一次兩位） */
+export function npcShop(w: SportsWorld): void {
+  const npc = w.clubs.filter((c) => !c.owner).sort((a, b) => mix(w.seed, w.day, a.id, 6) - mix(w.seed, w.day, b.id, 6));
+  for (const c of npc) {
+    const keen = (c.drive ?? 0) > w.day;
+    if (!keen && mix(w.seed, c.id, w.day, 7) % 100 >= 20) continue;
+    for (let k = 0; k < (keen ? 2 : 1); k++) {
+      const weak = [...c.roster].filter((p) => p.loanFrom === undefined).sort((a, b) => a.ovr - b.ovr)[0];
+      if (!weak) break;
+      // 級別越低的球隊請得起的人越有限
+      const cap = c.sport === "soccer" ? scLevel[c.tier]! + 18 : 99;
+      const best = w.free.filter((p) => isSportPlayer(p, c.sport) && p.pos === weak.pos && p.ovr > weak.ovr + 4 && p.ovr <= cap).sort((a, b) => b.ovr - a.ovr)[0];
+      if (!best) break;
+      w.free = w.free.filter((p) => p !== best);
+      const { fa: _fa, ...rest } = best;
+      c.roster = [...c.roster.filter((p) => p !== weak), { ...rest, years: 2, grudge: 0, salary: salaryFor(c, best.ovr) }];
+      w.free.push({ ...weak, years: 0 });
+    }
+  }
+}
 
 function fillNpc(w: SportsWorld, sport: Sport): void {
   const next = nid(w);
@@ -777,6 +813,8 @@ export function advance(w: SportsWorld, day: number): Effect[] {
     baseballDay(w, fx);
     soccerDay(w, fx);
     ownedDay(w, fx);
+    // 每月 10 日，玩家有機會先出手
+    if (ymdOfDay(w.day).d === 10) npcShop(w);
     for (const f of w.friendlies.filter((x) => x.accepted && x.day <= w.day)) {
       const a = clubOf(w, f.a);
       const b = clubOf(w, f.b);

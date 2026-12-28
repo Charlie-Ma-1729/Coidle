@@ -46,7 +46,11 @@ export function stallIncome(shops: KeibaShop[], crowd: number): number {
 
 /** 足球各級的最低年薪（J1 約 480 萬、J2 360 萬、J3 240 萬） */
 export const minSalary = (sport: Sport, tier: number): number => (sport === "soccer" ? vScale([0, 400_000, 300_000, 200_000, 0][tier]!) : 0);
-export const salaryFor = (c: Pick<Club, "sport" | "tier">, ovr: number): number => Math.max(minSalary(c.sport, c.tier), salaryOf(c.sport, ovr));
+export const salaryFor = (c: Pick<Club, "sport" | "tier"> & Partial<Pick<Club, "owner" | "fame" | "titles">>, ovr: number): number => Math.round(Math.max(minSalary(c.sport, c.tier), salaryOf(c.sport, ovr) * (c.sport === "soccer" ? SC_PAY[c.tier]! : 1)) * salaryPremium(c));
+/** 足球級別越高，同樣實力的行情越貴 */
+const SC_PAY = [0, 1.8, 1.4, 1.1, 1];
+/** 強隊很貴：人氣高、拿過冠軍的玩家球隊，選手開價跟著漲（最多 ×2） */
+export const salaryPremium = (c: Partial<Pick<Club, "owner" | "fame" | "titles">>): number => (c.owner ? 1 + Math.max(0, (c.fame ?? 0) - 40) / 90 + Math.min(0.3, (c.titles?.length ?? 0) * 0.08) : 1);
 /** 新人首年基本報酬上限（約 1,200 萬） */
 export const ROOKIE_CAP = vScale(1_000_000);
 /** 國內 FA：高中出身 8 年、大學社會人出身 7 年；海外 9 年 */
