@@ -165,5 +165,7 @@ export type Command =
   | { type: "fileBankruptcy" }
   | { type: "submitPlan"; rate: number }
   | { type: "extendLoans" }
+  /** 招募缺工店面的店員 */
+  | { type: "rehire"; shopId: string }
   /** 提前手動繳清一張稅金／保險帳單（uid＝Obligation.uid），不用等扣款日 */
   | { type: "payBill"; uid: string };

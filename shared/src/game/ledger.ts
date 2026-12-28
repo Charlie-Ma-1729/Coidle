@@ -1,3 +1,4 @@
+import { SHORTAGE } from "./shortage";
 import { ventureFx } from "./ventureKit";
 import { CATEGORY_BY_ID, UTILITIES_PER_DAY } from "./data";
 import { upkeepCostPerDay } from "./upkeep";
@@ -19,10 +20,10 @@ type CostInput = Pick<MallState, "shops" | "hours" | "tech" | "cleaningLevel" | 
 export const wageLevelFactor = (level: number): number => 1 + 0.15 * (level - 1);
 
 /** 一間直營店一天的薪資（深夜與長時間營業有加成；出租店沒有） */
-export function shopWagePerDay(s: Pick<MallState, "hours" | "tech">, shop: Pick<Shop, "mode" | "category" | "level"> & Partial<Pick<Shop, "span">>): number {
+export function shopWagePerDay(s: Pick<MallState, "hours" | "tech">, shop: Pick<Shop, "mode" | "category" | "level"> & Partial<Pick<Shop, "span" | "understaffed">>): number {
   if (shop.mode === "lease") return 0;
   const cat = CATEGORY_BY_ID[shop.category];
-  return cat ? cat.wage * wageLevelFactor(shop.level) * spanWageFactor(shop.span) * laborCostFactor(today(s).open, today(s).close) * techFx(s.tech.done).wageMult : 0;
+  return cat ? cat.wage * wageLevelFactor(shop.level) * spanWageFactor(shop.span) * laborCostFactor(today(s).open, today(s).close) * techFx(s.tech.done).wageMult * (shop.understaffed ? SHORTAGE.wage : 1) : 0;
 }
 
 /** 一天的薪資（深夜與長時間營業有加成） */

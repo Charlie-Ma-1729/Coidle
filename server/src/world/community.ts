@@ -1,3 +1,4 @@
+import { CASH_TALK } from "./cashTalk";
 import { BUZZ_TEXT, PLAYER_CAP, PLAYER_PCT, RESIDENT_PCT, readOpinion, type StockBoard } from "./stockBuzz";
 import {
   COMPLAINT_TOPICS,
@@ -64,6 +65,8 @@ export interface CommunityHost {
   resolve(key: string): string;
   /** 真人（含虛擬玩家）商場當下有哪些把柄；NPC 沒有 */
   issuesOf(mallId: number): SmearTopic[];
+  /** 現金為負的商場有新的町聲事件（見 sim/shortage.ts） */
+  cashTalk?(): { mallId: number; stage: 1 | 2 | 3 | 4; id: number }[];
   /** 股市：町聲話題對上市公司股價的影響 */
   stocks?: StockBoard;
   /** 這座商場現在缺貨的是哪類東西（給 AI 寫抱怨用） */
@@ -2178,7 +2181,32 @@ export class CommunityService {
     }
   }
 
+  /** 欠薪、供應商收緊、缺工、撐過來：各發一串（第一階段不點名） */
+  private cashDesk(): void {
+    for (const ev of this.host.cashTalk?.() ?? []) {
+      const e = this.host.entries().find((x) => {
+        const k = this.host.resolve(x.key);
+        return !k.startsWith("n:") && Number(k.slice(2)) === ev.mallId;
+      });
+      if (!e || !this.once(`social_cash:${ev.mallId}:${ev.stage}:${ev.id}`)) continue;
+      const def = CASH_TALK[ev.stage];
+      const who = [...SOCKS.keys()].sort(() => this.rnd() - 0.5).slice(0, 3);
+      const now = this.now();
+      const at = now + COMPOSE_LEAD_MS;
+      const about = ev.stage === 1 ? null : e.key;
+      const name = ev.stage === 1 ? {} : { 商場: e.name };
+      const text = def.lead.replace("{mall}", e.name);
+      const lead = this.db.add({ ts: now, visible_at: at, ...sock(who[0]!), kind: "chatter", topic: `cash:${ev.stage}`, about_key: about, text, reviewed: 1, base_likes: 8 + Math.floor(this.rnd() * 40), base_reposts: Math.floor(this.rnd() * 10) });
+      this.draft(lead, { 情況: "自己發一則貼文", ...name, 狀況: def.fact });
+      def.replies.forEach((line, i) => {
+        const id = this.db.add({ ts: now, visible_at: at + (i + 1) * 90_000, ...sock(who[i + 1]!), kind: "reply", reply_to: lead, about_key: about, text: line, reviewed: 1, base_likes: Math.floor(this.rnd() * 12) });
+        this.draft(id, { 情況: "在別人的貼文下回覆", ...name, 原貼文: text, 狀況: def.fact });
+      });
+    }
+  }
+
   tick(): void {
+    this.cashDesk();
     this.liveComplaints();
     this.newsDesk();
     this.artistDesk();

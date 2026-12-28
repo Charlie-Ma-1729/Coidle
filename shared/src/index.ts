@@ -33,6 +33,7 @@ export * from "./game/patrol";
 export * from "./game/legal";
 export * from "./game/finance";
 export * from "./game/bankruptcy";
+export * from "./game/shortage";
 export * from "./game/regulars";
 export * from "./game/regularsKit";
 export * from "./game/members";

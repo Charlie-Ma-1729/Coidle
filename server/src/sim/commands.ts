@@ -92,6 +92,7 @@ import { cancelContract, chooseSupplier, signContract } from "./suppliers";
 import { isForcedLease, repayLoan, restructureBlock, setBizInsurance, takeLoan } from "./finance";
 import { extendLoans, fileBankruptcy, fileRehab, insolvencyBlock, markSeen, submitPlan } from "./bankruptcy";
 import { payBillNow } from "./tax";
+import { rehire } from "./shortage";
 import { rngForTick } from "./rng";
 import { bump, checkStarters, contribute, trackActor, type Actor } from "./meta";
 import { counterTenant, declineTenant, inviteTenant, resolveRenewal, resolveTenantAsk, signTenant, terminateLease, vacate, dropLegacy } from "./leasing";
@@ -1237,6 +1238,11 @@ function runValidated(state: MallState, cmd: Command, actor?: Actor): CommandRes
       break;
     }
 
+    case "rehire": {
+      const r = rehire(s, cmd.shopId);
+      if (!r.ok) return err(r.error);
+      break;
+    }
     case "payBill": {
       const r = payBillNow(s, cmd.uid);
       if (!r.ok) return err(r.error);

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
 import {
   CATEGORY_BY_ID,
+  SHORTAGE,
+  shopWagePerDay,
   MAX_SHOP_LEVEL,
   refreshCostOf,
   RUSH_PREMIUM,
@@ -190,6 +192,25 @@ function EnlargeCard({ shop }: { shop: Shop }) {
         {task?.kind === "enlarge" && <CancelBuild build={task} />}
       </div>
     </Card>
+  );
+}
+
+/** 欠薪後離職：缺工店面的招募 */
+function RehireCard({ shop }: { shop: Shop }) {
+  const s = state.value!;
+  const cost = Math.round(SHORTAGE.rehireDays * shopWagePerDay(s, { ...shop, understaffed: false }));
+  return (
+    <div class="card stack" data-testid="rehire">
+      <b>🚶 缺工中</b>
+      <span class="small dim">店員離職，接客上限只剩 {Math.round(SHORTAGE.capacity * 100)}%。招募到的人隔天上工。</span>
+      {shop.returning !== undefined ? (
+        <span class="small">招募中，明天上工。</span>
+      ) : (
+        <Btn kind="primary" disabled={s.funds < cost} onClick={() => run({ type: "rehire", shopId: shop.id }, "開始招募")}>
+          招募（{money(cost)}）
+        </Btn>
+      )}
+    </div>
   );
 }
 
@@ -456,6 +477,7 @@ export function ShopSheet({ shopId, onClose }: { shopId: string; onClose: () => 
       </Card>
       )}
 
+      {shop.mode === "direct" && shop.understaffed && <RehireCard shop={shop} />}
       {shop.mode === "direct" && <EnlargeCard shop={shop} />}
       {shop.mode === "direct" && <ConvertCard shop={shop} />}
       {shop.mode === "direct" && <TakeoverCard shop={shop} />}

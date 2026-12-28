@@ -443,6 +443,8 @@ export function describeCommand(s: MallState, cmd: Command, actor: string): stri
       return `${actor} 提出了再生計畫（清償率 ${cmd.rate}%）`;
     case "extendLoans":
       return `${actor} 與銀行協商了展期`;
+    case "rehire":
+      return `${actor} 招募了店員`;
     case "payBill":
       return `${actor} 提前繳了一筆稅金／帳單`;
     case "setSupplyPrefs":
@@ -693,6 +695,10 @@ export class MallService {
       residents,
     });
     this.community = new CommunityService(repo, now, {
+      cashTalk: () => repo.allMallIds().flatMap((mallId) => {
+        const t = this.load(mallId).cashTrouble?.talk;
+        return t ? [{ mallId, ...t }] : [];
+      }),
       stocks: this.market.stockBoard(),
       entries: () => this.world.view().entries,
       resolve: (key) => this.world.resolve(key),

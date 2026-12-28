@@ -1,3 +1,4 @@
+import { SHORTAGE } from "@coidle/shared";
 import {
   CATEGORIES,
   newWorldState,
@@ -267,5 +268,5 @@ export function shopCapacity(shop: Shop, s?: Pick<MallState, "tech">): number {
   const cat = CATEGORY_BY_ID[shop.category];
   const mult = s ? techFx(s.tech.done).capacityMult : 1;
   const tenantMult = shop.mode === "lease" && shop.tenant && !shop.tenant.own ? TENANT_BOOST.capacity : 1;
-  return Math.max(1, Math.ceil((cat?.baseCapacity ?? 1) * (1 + 0.3 * (shop.level - 1)) * mult * tenantMult * spanFactor(shop.span)));
+  return Math.max(1, Math.ceil((cat?.baseCapacity ?? 1) * (1 + 0.3 * (shop.level - 1)) * mult * tenantMult * spanFactor(shop.span) * (shop.understaffed && shop.mode === "direct" ? SHORTAGE.capacity : 1)));
 }

@@ -1,3 +1,5 @@
+import { SHORTAGE } from "@coidle/shared";
+import { creditDaysFor, shortageDaily } from "./shortage";
 import {
   PRICE_REJECT_RATE,
   PRICE_TOLERANCE,
@@ -464,7 +466,7 @@ export function shareStock(s: MallState): void {
 function autoRestock(s: MallState): void {
   // 資金為負時改用「賒帳額度」：額度用完（欠款超過 2 天固定成本）才停。守住最低補貨，避免死亡螺旋
   const fixedDay = dailyFixedCost(s);
-  const availNow = () => (s.funds > 0 ? s.funds : Math.max(0, TRADE_CREDIT_DAYS * fixedDay + s.funds));
+  const availNow = () => (s.funds > 0 ? s.funds : Math.max(0, creditDaysFor(s, TRADE_CREDIT_DAYS) * fixedDay + s.funds));
   if (availNow() <= 0) return;
   const globalMult = supplyMult(s, s.tick);
   for (const shop of s.shops) {
@@ -629,7 +631,8 @@ function pickShop(s: MallState, rng: Rng, p: PersonaDef, shops: Shop[], withOuts
     const d = (shop.span ? shopDemand(cat, shop.span, p.id) : cat.demand[p.id] ?? 0) * situation * affordability(wealth, 1, cat) * weatherZoneFactor(weather, zoneOfSlot(s, shop.slot) ?? "");
     if (d <= 0) return 0;
     const priceF = clamp(Math.exp(p.sensitivity * (1 - effectivePrice(s, shop) / cat.refPrice)), 0.15, 1.6);
-    const qualityF = 0.6 + 0.8 * shopQuality(shop) * supplierQualityFactor(s, shop.category);
+    const lateF = shop.mode === "direct" && (s.cashTrouble?.days ?? 0) >= SHORTAGE.lateDays ? SHORTAGE.lateQuality : 1;
+    const qualityF = (0.6 + 0.8 * shopQuality(shop) * supplierQualityFactor(s, shop.category)) * lateF;
     const queueF = 1 - 0.5 * Math.min(1, shop.served / shopCapacity(shop, s));
     const fameF = shop.tenant ? 1 + 0.004 * shop.tenant.fame : 1;
     const nameF = nameDraw(shopNameScore(shop, cat.name));
@@ -922,6 +925,7 @@ function recessRollover(s: MallState, time: TimeInfo): void {
   const closedDay = s.today;
   s.today = newDayStats(time.day, { localRep: s.localRep, touristHeat: s.touristHeat });
   tracked(s, "稅務", () => taxDaily(s, time, closedDay));
+  tracked(s, "欠薪與缺工", () => shortageDaily(s));
   tracked(s, "破產程序", () => bankruptcyDaily(s));
 }
 
@@ -985,6 +989,7 @@ function rollover(s: MallState, time: TimeInfo): void {
   tracked(s, "災害", () => disasterDaily(s, time.day)); // 區域災害（大型天災與大雪、強颱；位置功能關閉時什麼都不做）
   tracked(s, "稅務", () => taxDaily(s, time, closedDay)); // 稅務：累積損益、依日曆開帳單、到期自動扣款
   tracked(s, "暗潮", () => shadyDaily(s, time.day, closedDay)); // 暗潮：短報、稅務調查、走私查扣（要在稅務之後）
+  tracked(s, "欠薪與缺工", () => shortageDaily(s));
   tracked(s, "破產程序", () => bankruptcyDaily(s)); // 破產程序：支付不能的監看、預告、再生、清算、歇業（要在日報與稅務之後）
 }
 

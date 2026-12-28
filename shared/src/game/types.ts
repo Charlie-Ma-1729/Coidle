@@ -131,6 +131,9 @@ export interface Shop {
   /** 這間店不用 AI 動態定價（手動改價會設起來） */
   autoPriceOff?: boolean;
   id: string;
+  /** 缺工中（欠薪離職）；returning＝招募到的人何時上工 */
+  understaffed?: boolean;
+  returning?: number;
   slot: number;
   /** 這間店佔幾格（開店完工時從 slot 帶入；缺＝1）。容量、人事、翻新與固定資產評價隨它放大 */
   span?: 1 | 2 | 4;
@@ -1257,6 +1260,8 @@ export interface MallState {
   /** 破產程序（預告／再生／清算／歇業；沒有麻煩時不存在）、支付不能計數器、破產紀錄與第幾期。見 bankruptcy.ts */
   insolvency?: Insolvency;
   distress?: Distress;
+  /** 現金為負的連鎖反應（沒出過事時不存在）。見 shortage.ts */
+  cashTrouble?: import("./shortage").CashTrouble;
   bankruptcyRecord?: BankruptcyRecord;
   generation?: number;
   /** 售後租回的 REIT（舊存檔沒有）。見 reit.ts */
