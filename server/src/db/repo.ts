@@ -1682,9 +1682,10 @@ export class Repo {
   allUsers(): { id: number; username: string; display_name: string; created_at: number; role: UserRole; last_seen_at: number }[] {
     return this.db.prepare("SELECT id, username, display_name, created_at, role, last_seen_at FROM users ORDER BY id").all() as never;
   }
-  allMalls(): { id: number; name: string; created_at: number; members: number; sandbox: number }[] {
+  /** hq＝集團本部：資料表上標 sandbox 只是為了不進世界（名錄、競爭），不是測試商場 */
+  allMalls(): { id: number; name: string; created_at: number; members: number; sandbox: number; hq: number }[] {
     return this.db
-      .prepare("SELECT m.id, m.name, m.created_at, m.sandbox, (SELECT COUNT(*) FROM memberships x WHERE x.mall_id = m.id) AS members FROM malls m ORDER BY m.id")
+      .prepare("SELECT m.id, m.name, m.created_at, m.sandbox, m.hq_group IS NOT NULL AS hq, (SELECT COUNT(*) FROM memberships x WHERE x.mall_id = m.id) AS members FROM malls m ORDER BY m.id")
       .all() as never;
   }
   isSandbox(mallId: number): boolean {

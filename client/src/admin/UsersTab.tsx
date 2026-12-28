@@ -43,7 +43,7 @@ export function UsersTab(props: { ov: Overview; reload: () => Promise<void> }) {
           ) : (
             <span class="ad-row" style={{ gap: "4px" }}>
               {ms.map((m) => (
-                <Badge key={m.id} tone={m.sandbox ? "amber" : "cyan"}>
+                <Badge key={m.id} tone={m.sandbox && !m.hq ? "amber" : "cyan"}>
                   {m.name}
                 </Badge>
               ))}
@@ -116,7 +116,7 @@ export function UsersTab(props: { ov: Overview; reload: () => Promise<void> }) {
           {u && <small class="dim">{u.username}・註冊 {fmtDateFull(u.created_at)}・最後上線 {ago(u.last_seen_at)}</small>}
           <span class="ad-spacer" />
           {ms.map((m) => (
-            <Badge key={m.id} tone={m.sandbox ? "amber" : "cyan"}>
+            <Badge key={m.id} tone={m.sandbox && !m.hq ? "amber" : "cyan"}>
               {m.name}
             </Badge>
           ))}

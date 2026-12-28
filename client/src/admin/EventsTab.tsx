@@ -322,7 +322,7 @@ export function EventsTab(props: { ov: Overview }) {
       {malls.map((m) => (
         <option key={m.id} value={m.id}>
           {m.name}
-          {m.sandbox ? "（測試商場）" : ""}
+          {m.hq ? "（集團本部）" : m.sandbox ? "（測試商場）" : ""}
         </option>
       ))}
     </>

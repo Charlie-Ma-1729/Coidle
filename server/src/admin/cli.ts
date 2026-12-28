@@ -40,7 +40,7 @@ switch (cmd) {
   case "malls":
     for (const m of repo.allMalls()) {
       const s = service.summary(m.id);
-      console.log(`#${m.id}  ${m.name}${m.sandbox ? " [測試・獨立於世界]" : ""}  成員 ${m.members}  ${s ? `Lv.${s.level}  資金 ${s.funds.toLocaleString()}  第 ${s.day} 天` : "（無法讀取）"}`);
+      console.log(`#${m.id}  ${m.name}${m.hq ? " [集團本部]" : m.sandbox ? " [測試・獨立於世界]" : ""}  成員 ${m.members}  ${s ? `Lv.${s.level}  資金 ${s.funds.toLocaleString()}  第 ${s.day} 天` : "（無法讀取）"}`);
     }
     break;
   case "create-overseer": {

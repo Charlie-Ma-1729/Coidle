@@ -66,6 +66,7 @@ export interface AdminMall {
   created_at: number;
   members: number;
   sandbox: number;
+  hq?: number;
   online: number;
   members_list: MemberInfo[];
   level: number;

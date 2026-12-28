@@ -36,3 +36,19 @@ describe("事業畫面的發言身分", () => {
     expect(actingKey()).toBe("g:12");
   });
 });
+
+describe("集團與商場畫面的發言身分", () => {
+  it("集團首頁只能是集團或個人；商場只能是商場或個人", () => {
+    const { actingAs, actingKey } = faces;
+    store.mallId.value = 12;
+    store.state.value = { group: { name: "g" } } as never;
+    store.groupPage.value = "home";
+    actingAs.value = null;
+    expect(actingKey()).toBe("g:12");
+    store.groupPage.value = "mall";
+    actingAs.value = { key: "v:12:food", name: "食品", mall: 12 };
+    expect(actingKey()).toBeUndefined();
+    actingAs.value = { key: "u:1", name: "我", mall: 12 };
+    expect(actingKey()).toBe("u:1");
+  });
+});

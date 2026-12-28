@@ -1,3 +1,4 @@
+import { GroupShortcut } from "../components/GroupShortcut";
 import { useState } from "preact/hooks";
 import { moneyShort } from "../format";
 import type { GlyphKey } from "../stage/glyphs";
@@ -176,6 +177,7 @@ export function ZoomControls(props: { onIn: () => void; onOut: () => void; onFit
       <button class="st-btn" aria-label="回到全景" onClick={props.onFit}>
         ⌂
       </button>
+      <GroupShortcut />
     </div>
   );
 }

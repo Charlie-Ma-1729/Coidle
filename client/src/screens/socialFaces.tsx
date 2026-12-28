@@ -6,15 +6,19 @@ import { groupPage, mallId, state, toast } from "../store";
 
 /** 現在用哪個集團／事業帳號發言（null＝目前的商場） */
 export const actingAs = signal<{ key: string; name: string; mall: number } | null>(null);
-/** 在某個事業的畫面裡：只能用這個事業或個人帳號發言 */
-export const ventureLock = (): string | undefined => {
+/** 所在頁面的官方帳號：集團首頁＝集團、事業畫面＝該事業；商場回 undefined（伺服器預設就是商場） */
+export const pageLock = (): string | undefined => {
+  const s = state.value;
+  const id = mallId.value;
+  if (!s?.group || id === null) return undefined;
   const page = groupPage.value;
-  return state.value?.group && mallId.value !== null && page !== "home" && page !== "mall" ? `v:${mallId.value}:${page}` : undefined;
+  if (page === "home" || (s.hq && page === "mall")) return `g:${id}`;
+  return page === "mall" ? undefined : `v:${id}:${page}`;
 };
+/** 只能在「這一頁的官方帳號」和個人帳號之間切換 */
 export const actingKey = (): string | undefined => {
   const picked = actingAs.value && actingAs.value.mall === mallId.value ? actingAs.value.key : undefined;
-  const lock = ventureLock();
-  return lock && !picked?.startsWith("u:") ? lock : picked;
+  return picked?.startsWith("u:") ? picked : pageLock();
 };
 
 export const faces = signal<SocialFaces>({ faces: {}, pending: [], rejected: [] });

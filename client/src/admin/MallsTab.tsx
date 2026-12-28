@@ -32,7 +32,7 @@ function MallDrawer(props: { m: AdminMall; ov: Overview; mine: boolean; reload: 
       onClose={props.onClose}
       title={
         <>
-          {m.name} {m.sandbox ? <Badge tone="amber">測試・獨立於世界</Badge> : null}
+          {m.name} {m.hq ? <Badge tone="cyan">集團本部</Badge> : m.sandbox ? <Badge tone="amber">測試・獨立於世界</Badge> : null}
         </>
       }
       sub={`#${m.id}・建立於 ${fmtDateFull(m.created_at)}`}
@@ -109,7 +109,7 @@ function MallDrawer(props: { m: AdminMall; ov: Overview; mine: boolean; reload: 
         </div>
       </Section>
 
-      {m.sandbox ? (
+      {m.sandbox && !m.hq ? (
         <Section title="事業實驗室（測試商場專用）">
           <p class="ad-sub">一鍵開設集團與四個事業（物流、廣告、飯店溫泉、電力）、撥款、買好起步資產，並把時間往回撥再模擬到現在，讓事業頁一打開就有報表與歷史。會改動這座測試商場的資金與等級。</p>
           <div class="ad-row">
@@ -241,7 +241,7 @@ function MallDrawer(props: { m: AdminMall; ov: Overview; mine: boolean; reload: 
 export function MallsTab(props: { ov: Overview; mineIds: number[]; reload: () => Promise<void>; detailId?: number | null; setDetail?: (id: number | null) => void }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<number | null>(null);
-  const malls = props.ov.malls.filter((m) => (filter === "online" ? m.online > 0 : filter === "sandbox" ? !!m.sandbox : true));
+  const malls = props.ov.malls.filter((m) => (filter === "online" ? m.online > 0 : filter === "sandbox" ? !!m.sandbox && !m.hq : true));
   const sel = props.ov.malls.find((m) => m.id === openId) ?? null;
   const [ownDetail, setOwnDetail] = useState<number | null>(null);
   const detailId = props.setDetail ? (props.detailId ?? null) : ownDetail;
@@ -284,7 +284,7 @@ export function MallsTab(props: { ov: Overview; mineIds: number[]; reload: () =>
           options={[
             ["all", `全部 ${props.ov.malls.length}`],
             ["online", `有人在場 ${props.ov.malls.filter((m) => m.online > 0).length}`],
-            ["sandbox", `測試商場 ${props.ov.malls.filter((m) => m.sandbox).length}`],
+            ["sandbox", `測試商場 ${props.ov.malls.filter((m) => m.sandbox && !m.hq).length}`],
           ]}
           onChange={setFilter}
         />
@@ -313,7 +313,7 @@ export function MallsTab(props: { ov: Overview; mineIds: number[]; reload: () =>
                       <div class="ad-cell-main">
                         <b>
                           {m.name}{" "}
-                          {m.sandbox ? <Badge tone="amber">測試・獨立於世界</Badge> : null} {m.online > 0 && <Badge tone="green">{m.online} 人在場</Badge>}
+                          {m.hq ? <Badge tone="cyan">集團本部</Badge> : m.sandbox ? <Badge tone="amber">測試・獨立於世界</Badge> : null} {m.online > 0 && <Badge tone="green">{m.online} 人在場</Badge>}
                         </b>
                         <small>#{m.id}</small>
                       </div>

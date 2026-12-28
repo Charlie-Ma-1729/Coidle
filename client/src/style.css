@@ -303,12 +303,6 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .span-opt.on .span-ico { color: var(--pink); }
 
 /* 集團首頁與事業頁 */
-.group-back { position: fixed; top: 60px; right: 60px; z-index: 40; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; font: inherit; font-size: 0.82rem; }
-/* 手機的店名標牌在頂列下方置中：集團捷徑放到標牌下面一列、讓開右邊的縮放鈕，橫幅再往下讓 */
-@media (max-width: 760px) {
-  .group-back { top: calc(max(8px, env(safe-area-inset-top)) + 98px); right: 58px; }
-  body:has(.group-back) .st-banners { top: calc(max(8px, env(safe-area-inset-top)) + 144px); }
-}
 .group-home { max-width: 1100px; margin: 0 auto; padding: 16px 14px 40px; display: grid; gap: 14px; }
 .group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; }
 .group-head h1 { margin: 0; font-size: 1.4rem; }
@@ -413,7 +407,6 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 .gdock button:hover { background: rgba(255, 255, 255, 0.07); color: var(--text); }
 .group-shell .st-win-wrap.st-full { bottom: calc(64px + env(safe-area-inset-bottom)); }
 /* 整頁畫面開著時收起「回集團」，免得蓋住標題 */
-body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display: none; }
 
 .sx-nested { padding-left: 34px; }
 .sx-top { position: fixed; right: max(16px, calc(50% - 380px)); bottom: 110px; z-index: 30; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-solid); color: var(--text); font-size: 1.3rem; cursor: pointer; }
@@ -619,7 +612,7 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .gh-field { display: grid; gap: 4px; font-size: 0.82rem; color: var(--dim); }
 .gh-note { margin: 0; color: var(--dim); font-size: 0.78rem; }
 
-.gh-actor { position: sticky; top: 0; z-index: 3; display: grid; gap: 2px; padding: 8px 12px; border: 2px solid #3fc9d6; border-radius: 12px; background: #171c2e; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45); font-size: 0.8rem; }
+.gh-actor { display: grid; gap: 2px; padding: 8px 12px; border: 2px solid #3fc9d6; border-radius: 12px; background: #171c2e; font-size: 0.8rem; }
 .gh-actor.hq { border-color: #e0a526; }
 .gh-actor b { font-size: 0.95rem; }
 .gh-actor span { color: var(--dim); }

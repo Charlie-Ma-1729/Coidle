@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preac
 import type { ComponentChildren } from "preact";
 import { DISCLOSE_COST, SOCIAL, TIME_SCALE, TROLL_MIN_LEVEL, UNDERCURRENT, type SocialPostView } from "@coidle/shared";
 import { api, type SocialAccount, type SocialProfile } from "../api";
-import { actingAs, actingKey, Banner, FaceEditor, faceImage, loadFaces, ventureLock } from "./socialFaces";
+import { actingAs, actingKey, Banner, FaceEditor, faceImage, loadFaces, pageLock } from "./socialFaces";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { money } from "../format";
 import { mallId, state, toast, socialTag } from "../store";
@@ -216,7 +216,7 @@ function Composer({ placeholder, submit, children, disabled, action = "發佈", 
       {children}
       <div class="sx-compose-bar">
         <span class="small dim">
-          {actingKey() ? `以「${actingAs.value && actingAs.value.key === actingKey() ? actingAs.value.name : "這個事業"}」發言・` : ""}
+          {actingKey() ? `以「${actingAs.value && actingAs.value.key === actingKey() ? actingAs.value.name : pageLock()?.startsWith("g:") ? "這個集團" : "這個事業"}」發言・` : ""}
           {text.length}／{SOCIAL.maxLength}{instant ? "" : "・AI 審核"}
         </span>
         <button type="button" class="sx-send" disabled={busy || disabled || !text.trim()} onClick={() => void send()}>
@@ -662,8 +662,8 @@ export function Account({ extra }: { extra?: ComponentChildren }) {
     const id = mallId.value;
     actingAs.value = a.kind === "mall" || id === null ? null : { key: a.key, name: a.name, mall: id };
   };
-  const lock = ventureLock();
-  const accounts = (data?.accounts ?? []).filter((a) => !lock || a.key === lock || a.kind === "person");
+  const own = pageLock() ?? `m:${mallId.value}`;
+  const accounts = (data?.accounts ?? []).filter((a) => a.key === own || a.kind === "person");
   return (
     <Stack>
       {(act) => (
