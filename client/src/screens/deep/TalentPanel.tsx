@@ -138,7 +138,7 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
               三年長約 {money(Math.round(askOf(a.pop, a.pot) * TALENT.renewMult * SPLIT_RULE.longFee))}
             </Btn>
           </div>
-          <small class="dim">忠誠和士氣越高越容易談成；失敗忠誠 −6。長約要分成 {SPLIT_RULE.longSplit * 100}% 以上、忠誠 {SPLIT_RULE.longLoyalty} 以上，簽了之後別家很難挖。</small>
+          <small class="dim">長約要分成 {SPLIT_RULE.longSplit * 100}%、忠誠 {SPLIT_RULE.longLoyalty} 以上</small>
         </div>
       )}
 
@@ -167,7 +167,7 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
       ))}
 
       {stage === "trainee" ? (
-        <p class="small dim">研修生先上課打底（每天繳學費給事務所），通過考核升預かり後才能接案。</p>
+        <p class="small dim">研修生通過考核後才能接案。</p>
       ) : (
         <>
           {auditions.length > 0 && <b>投試鏡（{TALENT.tryoutDays} 天後公布）</b>}
@@ -250,7 +250,7 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
           </Btn>
         ))}
       </div>
-      <small class="dim">他期望的分成約 {Math.round(wantSplit(a) * 100)}%（越紅要得越多）。給太少、忠誠低、士氣差，不滿會在心裡慢慢累積（看不到）；累積太多他會自己找下家，找到才宣布，不會先問你。顧好了氣會慢慢消。</small>
+      <small class="dim">期望約 {Math.round(wantSplit(a) * 100)}%，給太少可能跳槽</small>
       <b>平常怎麼排</b>
       <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
         {(["rest", "normal", "push"] as TalentPlan[]).map((x) => (
@@ -306,11 +306,7 @@ function Offers(p: Ctx) {
   return (
         <Card title="📨 外部邀約" right={<Chip tone={(t.offers ?? []).length ? "amber" : "dim"}>{`待回覆 ${(t.offers ?? []).length} 件`}</Chip>}>
           <div class="stack">
-            <p class="small dim">
-              電視台、音樂祭、動畫製作與廣告主會依你的藝人人氣寄來邀約（每個 {OFFER.validDays} 天內回覆；報酬倍率 ×{OFFER.xMin}–×{OFFER.xMax}、依伺服器日期決定性結算，不會因為離線而變）。
-              自動排檔開著時，會直接派最有名氣、體力夠的藝人去接。已完成 {t.extDone ?? 0} 件。
-            </p>
-            {(t.offers ?? []).length === 0 && <p class="small dim">目前沒有待回覆的邀約。人氣越高、領域越多，邀約越容易出現。</p>}
+            {(t.offers ?? []).length === 0 && <p class="small dim">目前沒有待回覆的邀約。</p>}
             {(t.offers ?? []).map((o) => {
               const job = JOB_BY_ID[o.job];
               if (!job) return null;
@@ -345,7 +341,6 @@ function Offers(p: Ctx) {
                 </div>
               );
             })}
-            <p class="small dim">外部邀約不在案子目錄裡：{EXT_JOBS.map((j) => `${j.icon}${j.name}`).join("、")}。</p>
           </div>
         </Card>
   );
@@ -357,13 +352,7 @@ function Appraisal(p: Ctx) {
   return (
         <Card title="📈 事務所評價（集團 IPO 估值）" right={<Chip tone="cyan">{money(talentAppraisal(s))}</Chip>}>
           <div class="stack">
-            <p class="small">
-              每位藝人以簽約金估價的 {Math.round(APPRAISAL_RATE * 100)}% 計入評價，合計 <b>{money(talentAppraisal(s))}</b>。
-            </p>
-            <p class="small dim">
-              這不是現金、不能領出：它會被加進集團（商場）的股權估值，所以日後集團公開發行新股（IPO）時發行價會比較高；藝人離開、解約或畢業就不再計。
-              上市的單位永遠是集團，事務所本身不會單獨發行股票。募到的錢進集團現金，再自己用「集團內轉帳」撥給事業。
-            </p>
+            <p class="small dim">藝人簽約金估價的 {Math.round(APPRAISAL_RATE * 100)}%，計入集團股權估值（不能領出）。</p>
           </div>
         </Card>
   );
@@ -376,9 +365,6 @@ function VenueFilm(p: Ctx) {
   return (
         <Card title="🎪 商場場地演出・🎥 自製電影" right={<Chip tone="cyan">{`已演出 ${t.venues ?? 0} 場・拍片 ${t.films ?? 0} 部`}</Chip>}>
           <div class="stack">
-            <p class="small dim">
-              事務所和自家商場互相拉抬：藝人到商場的活動場地／會議中心演出（場租進商場營收、演出費進事務所）；自製電影拍完上映在自家影城（熱度看主演人氣）。沒有這些設施就不能排。
-            </p>
             {(["event_space", "conference"] as const).map((k) => {
               const f = facilityOf(s, k);
               const name = k === "event_space" ? "活動場地" : "會議中心";
@@ -578,7 +564,6 @@ function Recruit(p: Ctx) {
               ))}
             </div>
             {alumniOf(t) > 0 && <p class="small dim">畢業生 {alumniOf(t)} 位：徵選費 −{Math.round(auditionDiscount(t) * 100)}%、候選人人氣 +{Math.min(10, alumniOf(t) * 2)}。</p>}
-            <p class="small dim">每次抽 {TALENT.candCount} 位候選（取代上一批）。公開徵選是素人，從研修生養成（約一年出道）；星探推薦上過養成所，從預かり開始；挖角是現役，馬上能接案但要付移籍金。素質好壞不保證紅不紅。</p>
             {(t.walkins ?? []).map((w) => {
               const want = wantSplit(w.a);
               return (
@@ -653,48 +638,31 @@ function Slots(p: Ctx) {
                 })}
               </div>
             </details>
-            <p class="small dim">部門越多越貴，沒設為重點的領域單價 94 折、再收 2.5% 管理費；換來案子與季節互補。</p>
           </div>
         </Card>
   );
 }
 
-function Facilities(p: Ctx) {
-  const { s, v } = p;
-  const { day, t, artists, act, max, area } = useTalent(p);
-  const spec = SPECS.talent!;
-  const rooms = roomsOf(v);
-  const studios = studiosOf(v);
-  const roomAsset = spec.assets.find((a) => a.id === "rehearsal")!;
-  const studioAsset = spec.assets.find((a) => a.id === "studio")!;
+function Facility(p: Ctx & { id: "rehearsal" | "studio" }) {
+  const { s, v, id } = p;
+  const { act } = useTalent(p);
+  const a = SPECS.talent!.assets.find((x) => x.id === id)!;
+  const n = id === "rehearsal" ? roomsOf(v) : studiosOf(v);
+  const why = facilitySellBlocker(v, id);
   return (
-        <Card title="🏢 設施與排檔">
-          <div class="stack">
-            <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-              <Btn small kind="ghost" onClick={() => act("buildFacility", { id: "rehearsal" }, "已增設練習室")}>
-                {roomAsset.icon} 練習室（{rooms}／{roomAsset.max(s.level)}）＋1 {money(roomAsset.cost)}
-              </Btn>
-              <Btn small kind="ghost" onClick={() => act("buildFacility", { id: "studio" }, "已增設錄音室")}>
-                {studioAsset.icon} 錄音室（{studios}／{studioAsset.max(s.level)}）＋1 {money(studioAsset.cost)}
-              </Btn>
-              {[roomAsset, studioAsset].map((a) => {
-                const why = facilitySellBlocker(v, a.id as "rehearsal" | "studio");
-                return (
-                  <Btn key={a.id} small kind="ghost" disabled={!!why} onClick={() => act("sellFacility", { id: a.id }, `已賣掉一間${a.name}`)}>
-                    賣 1 間{a.name}（{why ?? `回收 ${money(a.cost * a.refund)}`}）
-                  </Btn>
-                );
-              })}
-              <Btn small kind={t.auto ? "primary" : "ghost"} onClick={() => act("setAuto", { on: !t.auto }, t.auto ? "已關閉自動排檔" : "已開啟自動排檔")}>
-                自動排檔：{t.auto ? "開" : "關"}
-              </Btn>
-            </div>
-            <p class="small dim">
-              練習室每間同時 {ROOM_SLOTS} 位上課、事務所多收 2 位藝人（基本 3 位，上限 {TALENT.rosterMaxHard}）；錄音室每間同時 {STUDIO_SLOTS} 個錄音案。自動排檔：閒置的藝人自動接最划算的案子、體力低於 40 自動休養到 85；課程與徵選要自己安排。
-              通告報酬倍率在「帳本」的「定價」調，略高於 1 持平，過 1 客戶開始砍案子。
-            </p>
-          </div>
-        </Card>
+    <Card title={`${a.icon} ${a.name}`} right={<Chip tone="dim">{`${n}／${a.max(s.level)} 間`}</Chip>}>
+      <div class="stack">
+        <small class="dim">{id === "rehearsal" ? `每間 ${ROOM_SLOTS} 位同時上課、藝人上限 +2` : `每間 ${STUDIO_SLOTS} 個錄音案`}</small>
+        <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <Btn small kind="ghost" onClick={() => act("buildFacility", { id }, `已增設${a.name}`)}>
+            ＋1 {money(a.cost)}
+          </Btn>
+          <Btn small kind="ghost" disabled={!!why} onClick={() => act("sellFacility", { id }, `已賣掉一間${a.name}`)}>
+            賣 1 間（{why ?? `回收 ${money(a.cost * a.refund)}`}）
+          </Btn>
+        </div>
+      </div>
+    </Card>
   );
 }
 
@@ -722,7 +690,7 @@ function Catalog(p: Ctx) {
 
 const HELP = [
   "事務所簽下藝人、替他們排案子賺錢。新人要先養成、試鏡拿角色，一人可以同時接好幾件；紅不紅很看運氣。",
-  "點樓裡的房間或藝人就能操作：櫃台徵選與收邀約、練習室上課、錄音室配音錄歌、舞台排大案子、休息室看誰閒著、社長室看帳。",
+  "點樓裡的房間或藝人就能操作：櫃台徵選與收邀約、練習室上課、錄音室配音錄歌、舞台排大案子、休息室看誰閒著、社長室看今天的待辦。",
   "嫌排檔麻煩，就在「經營」開自動排檔：閒置的藝人自己接案、累了自己休息。",
 ];
 
@@ -799,7 +767,7 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender
           <>
             <p class="small dim">點一位藝人送去上課。</p>
             {list(artists, "還沒有藝人。")}
-            <Facilities {...c} />
+            <Facility {...c} id="rehearsal" />
           </>
         ) : (
           needArea
@@ -808,7 +776,7 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender
         return area ? (
           <>
             {list(artists.filter((a) => runsOf(a).some((r) => JOB_BY_ID[r.id]?.studio || a.area === "voice")), "現在沒有人在錄音。配音、專輯這類案子要有錄音室，從藝人身上排。")}
-            <Facilities {...c} />
+            <Facility {...c} id="studio" />
           </>
         ) : (
           needArea
@@ -829,11 +797,9 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender
         return (
           <>
             <BossDesk {...c} />
-            <details>
-              <summary class="small">帳目、報價與事務所評價</summary>
-              {p.common}
-              {area && <Appraisal {...c} />}
-            </details>
+            <Btn kind="ghost" onClick={() => go({ kind: "dock", tab: "books" })}>
+              📒 看帳本
+            </Btn>
           </>
         );
     }
@@ -869,7 +835,6 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender
           <Btn kind={t.auto ? "primary" : "ghost"} onClick={() => act("setAuto", { on: !t.auto }, t.auto ? "已關閉自動排檔" : "已開啟自動排檔")}>
             自動排檔：{t.auto ? "開" : "關"}（閒置自動接案、累了自動休息）
           </Btn>
-          <Facilities {...c} />
           <Slots {...c} />
           <MediaCard venture={vkey} />
         </>
