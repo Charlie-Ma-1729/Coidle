@@ -797,3 +797,32 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .changelog-body summary b { font-size: 17px; }
 .changelog-body h4 { margin: 8px 0 4px; color: #ff9ab8; }
 .changelog-body ul { margin: 0; padding-left: 18px; line-height: 1.7; }
+/* 政府標案：一行一案，點開才出價 */
+.tc-rules summary { cursor: pointer; color: var(--dim); font-size: 0.85rem; }
+.tc { border: 1px solid var(--line, #2a3150); border-radius: 10px; }
+.tc > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 10px; }
+.tc > summary::-webkit-details-marker { display: none; }
+.tc[open] > summary { border-bottom: 1px solid var(--line, #2a3150); }
+.tc-title, .tc-num { display: grid; min-width: 0; }
+.tc-num { justify-items: end; }
+.tc-body { display: grid; gap: 8px; padding: 10px; }
+.tc-body p { margin: 0; }
+.tc-chips, .tc-actions { flex-wrap: wrap; gap: 6px; align-items: center; }
+.tc-actions { justify-content: flex-end; }
+.tc-actions > label { margin-right: auto; }
+.tc-weights { display: flex; gap: 2px; font-size: 0.75rem; text-align: center; color: #fff; }
+.tc-weights span { flex-basis: 0; min-width: max-content; padding: 2px 4px; border-radius: 4px; }
+.tc-w-price { background: #3f6fb0; } .tc-w-quality { background: #3f8a63; } .tc-w-credit { background: #8a6a3f; }
+.tc-score { display: grid; grid-template-columns: 4.5em 1fr 2.5em; gap: 8px; align-items: center; }
+.tc-score i { height: 8px; border-radius: 4px; background: rgba(127, 127, 127, 0.25); overflow: hidden; }
+.tc-score u { display: block; height: 100%; background: #8a8f9f; }
+.tc-score u.me { background: #ff5c8a; }
+.tc-bid { display: flex; gap: 10px; align-items: center; }
+.tc-bid input { width: 10em; }
+.tc-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tc-stats span { display: grid; }
+@media (max-width: 500px) {
+  .tc > summary { grid-template-columns: 1fr auto; }
+  .tc-title { grid-column: 1 / -1; }
+  .tc-num { justify-items: start; }
+}

@@ -296,10 +296,9 @@ export function Suppliers({ part = "all" }: { part?: "all" | "list" | "events" }
   const prefs = (
     <Card title="📦 供應商與進貨">
       <div class="stack">
-        <p class="small dim">進貨不再只有一個行情價：每種貨品（餐飲、零售的庫存，以及娛樂、服務、旅宿的耗材）都有一位主力供應商，價格、品質、可靠度各不相同。長期合作能換到折扣；而當供應商出狀況——罷工、颱風、食安回收、海關延誤、倒閉——全服商場一起受影響，貨量會依長約與關係好壞優先分配。</p>
         <label class="row">
           <input type="checkbox" checked={s.supply.autoFallback} onChange={(e) => run({ type: "setSupplyPrefs", autoFallback: (e.target as HTMLInputElement).checked })} />
-          <span>主力無法出貨或湊不齊貨時，自動向備用供應商補缺口／買現貨（貴一成到一成半），避免店家斷貨</span>
+          <span>主力缺貨時自動找備用供應商（貴一成到一成半）</span>
         </label>
       </div>
     </Card>
