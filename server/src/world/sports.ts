@@ -1,5 +1,5 @@
 // 職業運動聯賽服務：全伺服器一個聯賽世界，照伺服器遊戲時鐘推進；收支送進各事業，奪冠與主場帶動商場客流。
-import { BB_LEAGUE_NAME, PREFS_SPORT, SC_TIER_NAME, SPORT_RULE, SPORTS, baseKind, cleanGroupName, dayOfTick, instanceKeys, yenText, type MallState, type MarketNewsItem, type Sport, type SportsPlayerView, type SportsView } from "@coidle/shared";
+import { BB_LEAGUE_NAME, PREFS_SPORT, SC_TIER_NAME, SPORT_RULE, SPORTS, baseKind, cleanGroupName, dayOfTick, instanceKeys, yenText, type MallState, type MarketNewsItem, type Sport, airHours, type SportsAirList, type SportsAirMatch, type SportsPlayerView, type SportsView } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { addLog } from "../sim/state";
 import { walletOf } from "../sim/wallet";
@@ -7,9 +7,11 @@ import { perkMall, perkPower, perkVenture, PERK_KINDS, type ClubPerks } from "..
 import { namingAnnual, rentPerGame, salaryPremium } from "../../../shared/src/game/sports/extras";
 import { ownBrands } from "@coidle/shared";
 import type { SportsBox } from "../sim/deep/sports";
-import { act, advance, bbPriceOf, claimClub, ensureManagers, restock, clubByOwner, clubOf, clubStrength, createClub, inBbWindow, initWorld, mediaPerDay, releaseFee, signFee, table, transferValue, upkeepPerDay, wagesPerDay, capacityOf, licenceBlock, rainy, type Club, type Effect, type SportsAction, type SportsWorld } from "../../../shared/src/game/sports/world";
+import { act, advance, bbPriceOf, claimClub, ensureManagers, restock, clubByOwner, clubOf, clubStrength, createClub, inBbWindow, initWorld, mediaPerDay, releaseFee, signFee, table, transferValue, upkeepPerDay, wagesPerDay, capacityOf, licenceBlock, rainy, topMatches, type Club, type Effect, type SportsAction, type SportsWorld } from "../../../shared/src/game/sports/world";
 import { ageOf, profileOf, type Player } from "../../../shared/src/game/sports/players";
 import { MEI, SEI } from "../../../shared/src/game/sports/data";
+
+import { publicWorld, snapshot, veilFor, type StoredWorld, type Veil } from "./sportsVeil";
 
 export interface SportsHost {
   day: () => number;
@@ -21,6 +23,8 @@ export interface SportsHost {
   /** 商場所在的都道府縣 */
   prefOf: (s: MallState) => string | undefined;
   now: () => number;
+  /** 遊戲日 day 的 hour 點是現實的哪一刻 */
+  gameAt: (day: number, hour: number) => number;
 }
 export interface Prepared {
   error?: string;
@@ -30,17 +34,17 @@ export interface Prepared {
 type Ventures = Record<string, { cash?: number; deep?: Record<string, unknown> }>;
 
 export class SportsService {
-  private cache: SportsWorld | null = null;
+  private cache: StoredWorld | null = null;
   private gave = false;
   constructor(
     private readonly repo: Repo,
     private readonly host: SportsHost,
   ) {}
 
-  world(): SportsWorld {
+  world(): StoredWorld {
     if (this.cache) return this.cache;
     const raw = this.repo.sportsWorld();
-    this.cache = raw ? (JSON.parse(raw) as SportsWorld) : initWorld(Math.floor(Math.random() * 2 ** 31), this.host.day());
+    this.cache = raw ? (JSON.parse(raw) as StoredWorld) : initWorld(Math.floor(Math.random() * 2 ** 31), this.host.day());
     // 舊存檔補監督市場與自由球員
     const before = this.cache.nextId;
     const bare = !this.cache.managers;
@@ -54,13 +58,32 @@ export class SportsService {
     this.repo.setSportsWorld(JSON.stringify(this.cache));
   }
 
+  /** 播完的球隊公開結果、入帳（force：換日了，不等） */
+  private reveal(w: StoredWorld, force = false): boolean {
+    let done = false;
+    for (const [sport, v] of Object.entries(w.veil ?? {}) as [Sport, Veil][]) {
+      const over = Object.entries(v.clubs)
+        .filter(([, c]) => force || this.host.now() >= this.host.gameAt(v.day, c.end))
+        .map(([id]) => Number(id));
+      if (!over.length) continue;
+      for (const id of over) delete v.clubs[id];
+      this.deliver(v.held.filter((e) => over.includes(e.club)));
+      v.held = v.held.filter((e) => !over.includes(e.club));
+      if (!Object.keys(v.clubs).length) delete w.veil![sport];
+      done = true;
+    }
+    return done;
+  }
+
   /** 推進到今天並入帳 */
   tick(): void {
     const w = this.world();
     const day = this.host.day();
+    const revealed = this.reveal(w, day > w.day);
+    if (revealed) this.save();
     if (day <= w.day) {
       // 伺服器剛啟動：加成先發一次，不必等到隔天
-      if (!this.gave) this.givePerks(w, day);
+      if (!this.gave || revealed) this.givePerks(w, day);
       return;
     }
     for (const c of w.clubs) {
@@ -76,10 +99,29 @@ export class SportsService {
       c.syn = { rail: kinds.has("rail"), food: kinds.has("food"), ads: kinds.has("ads"), hotel: kinds.has("hotel"), talent: kinds.has("talent"), tech: kinds.has("tech") };
     }
     this.syncProspects(w);
+    w.unlisted = w.clubs.filter((c) => c.owner && this.repo.isSandbox(c.owner.mall)).map((c) => c.id);
+    // 中間補算的日子直接公開，只有今天的要等播完
+    if (day - w.day > 1) this.deliver(advance(w, day - 1));
+    const before = { baseball: snapshot(w, "baseball"), soccer: snapshot(w, "soccer") };
     const fx = advance(w, day);
+    const now: Effect[] = [];
+    for (const sport of SPORTS as Sport[]) {
+      const mine = fx.filter((e) => clubOf(w, e.club)?.sport === sport);
+      const veil = veilFor(w, sport, before[sport], []);
+      if (!veil) {
+        now.push(...mine);
+        continue;
+      }
+      // 今天沒比賽的球隊照常入帳；有比賽的錢與訊息等播完，主場人潮當天就有
+      veil.held = mine.filter((e) => veil.clubs[e.club]);
+      now.push(...mine.filter((e) => !veil.clubs[e.club]), ...veil.held.filter((e) => e.homeGame).map((e) => ({ club: e.club, rev: 0, cost: 0, homeGame: true })));
+      (w.veil ??= {})[sport] = veil;
+    }
+    // 伺服器停了一陣子：已經過了時間的直接公開
+    this.reveal(w);
     this.save();
-    this.deliver(fx);
-    this.givePerks(w, day);
+    this.deliver(now);
+    this.givePerks(publicWorld(w), day);
   }
 
   /** 球隊的名氣分給集團（每天更新，三天沒更新就失效） */
@@ -220,7 +262,7 @@ export class SportsService {
 
   /** 最近兩週遊戲日的大消息，給全市場新聞串 */
   headlines(): MarketNewsItem[] {
-    const w = this.world();
+    const w = publicWorld(this.world());
     const today = this.host.day();
     const now = this.host.now();
     return w.news
@@ -238,6 +280,43 @@ export class SportsService {
         sentiment: "neutral" as const,
         phase: null,
       }));
+  }
+
+  /** 自己球隊今天的比賽正在直播 */
+  private onAir(w: SportsWorld, club: number | undefined): Pick<SportsView, "live"> {
+    const m = club === undefined ? undefined : w.recent.find((x) => x.day === w.day && (x.home === club || x.away === club));
+    if (!m) return {};
+    const at = this.window(m.sport, m.day, m.home);
+    const now = this.host.now();
+    if (now < at.startMs || now >= at.endMs) return {};
+    return { live: { match: { ...m, homeName: clubOf(w, m.home)?.name ?? "", awayName: clubOf(w, m.away)?.name ?? "" }, ...at } };
+  }
+
+  private window(sport: Sport, day: number, home: number): { startMs: number; endMs: number } {
+    const [from, to] = airHours(sport, day, home);
+    return { startMs: this.host.gameAt(day, from), endMs: this.host.gameAt(day, to) };
+  }
+
+  /** 轉播清單：不分玩家有沒有球隊事業都看得到 */
+  airList(): SportsAirList {
+    const w = this.world();
+    const now = this.host.now();
+    const top = topMatches(w);
+    const matches = (w.aired ?? []).map((m) => {
+      const at = this.window(m.sport, m.day, m.home);
+      return { id: m.id, day: m.day, sport: m.sport, label: m.label, homeName: m.homeName, awayName: m.awayName, hour: airHours(m.sport, m.day, m.home)[0], ...at, top: top.has(m.id), ...(now >= at.endMs ? { score: [m.out.home, m.out.away] as [number, number] } : {}) };
+    });
+    return { nowMs: now, matches };
+  }
+
+  airMatch(id: number): SportsAirMatch | null {
+    const found = this.world().aired?.find((m) => m.id === id);
+    if (!found) return null;
+    const { rank: _rank, out, ...m } = found;
+    const at = this.window(m.sport, m.day, m.home);
+    // 開賽前不給任何內容，免得爆雷
+    const shown = this.host.now() < at.startMs ? { home: 0, away: 0, apps: [], stats: [], hurt: [] } : out;
+    return { ...m, out: shown, ...at };
   }
 
   private player(w: SportsWorld, p: Player, scout: number): SportsPlayerView {
@@ -264,7 +343,8 @@ export class SportsService {
   }
 
   view(mall: number, s: MallState, sport: Sport, peek?: number): SportsView {
-    const w = this.world();
+    const real = this.world();
+    const w = publicWorld(real);
     const vkey = instanceKeys(s.ventures, sport)[0] ?? null;
     const mine = vkey ? clubByOwner(w, { mall, vkey }, sport) : undefined;
     const scout = mine?.fac.scout ?? 0;
@@ -329,7 +409,9 @@ export class SportsService {
       news: w.news.filter((n) => n.sport === sport).slice(0, 30).map((n) => ({ day: n.day, text: n.text, ...(n.big ? { big: true } : {}), ...(mine && n.clubs.includes(mine.id) ? { mine: true } : {}) })),
       matches: w.recent.filter((m) => m.sport === sport && mine && (m.home === mine.id || m.away === mine.id)).slice(0, 4).map((m) => ({ id: m.id, day: m.day, label: m.label, home: m.home, away: m.away, homeName: clubOf(w, m.home)?.name ?? "", awayName: clubOf(w, m.away)?.name ?? "", gate: m.gate, out: m.out, ...(m.rain ? { rain: true } : {}), ...(m.night ? { night: true } : {}) })),
       managers: (w.managers ?? []).filter((x) => x.sport === sport).sort((a, b) => b.skill - a.skill).map((x) => ({ id: x.id, name: x.name, style: x.style, skill: x.skill, salary: x.salary })),
-      homeToday: !!mine && w.recent.some((m) => m.home === mine.id && m.day === w.day),
+      homeToday: !!mine && real.recent.some((m) => m.home === mine.id && m.day === real.day),
+      nowMs: this.host.now(),
+      ...this.onAir(real, mine?.id),
       rain: rainy(w.day),
       series: sport === "baseball" ? w.bb.series.map((x) => `${x.kind === "js" ? "日本一決定戰" : `${BB_LEAGUE_NAME[x.lg]!}高潮系列賽`}：${clubOf(w, x.a)?.name} ${x.wa}－${x.wb} ${clubOf(w, x.b)?.name}`) : Object.values(SC_TIER_NAME),
     };

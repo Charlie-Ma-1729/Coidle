@@ -53,6 +53,32 @@ export interface SportsMatchView {
   rain?: boolean;
   night?: boolean;
 }
+/** 轉播清單的一場（所有玩家可看）；沒播完不給比分 */
+export interface SportsAirItem {
+  id: number;
+  day: number;
+  sport: Sport;
+  label: string;
+  homeName: string;
+  awayName: string;
+  /** 開打時間（遊戲時間的幾點） */
+  hour: number;
+  startMs: number;
+  endMs: number;
+  /** 當天的焦點場次 */
+  top: boolean;
+  score?: [home: number, away: number];
+}
+export interface SportsAirList {
+  nowMs: number;
+  matches: SportsAirItem[];
+}
+/** 單場內容；開賽前沒有事件 */
+export interface SportsAirMatch extends SportsMatchView {
+  sport: Sport;
+  startMs: number;
+  endMs: number;
+}
 export interface SportsMyClub extends SportsClubView {
   style: string;
   ticket: number;
@@ -97,6 +123,10 @@ export interface SportsView {
   challenges: { club: number; name: string }[];
   news: { day: number; text: string; big?: boolean; mine?: boolean }[];
   matches: SportsMatchView[];
+  /** 伺服器現在時間（直播對時用） */
+  nowMs: number;
+  /** 自己球隊正在直播的比賽；播完才會進 matches 與戰績 */
+  live?: { match: SportsMatchView; startMs: number; endMs: number };
   series: string[];
   managers: { id: number; name: string; style: string; skill: number; salary: number }[];
   /** 今天是不是主場比賽日、有沒有下雨 */

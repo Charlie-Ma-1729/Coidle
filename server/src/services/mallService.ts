@@ -662,10 +662,7 @@ export class MallService {
       reply,
       residents,
       world: () => this.sports.world(),
-      gameAt: (day, hour) => {
-        const start = Math.ceil((day * 86_400_000 - GAME_UTC_OFFSET_HOURS * 3_600_000) / (TICK_MINUTES * 60_000));
-        return now() + ((start + (hour * 60) / TICK_MINUTES - this.serverTick()) * TICK_MINUTES * 60_000) / TIME_SCALE;
-      },
+      gameAt: (day, hour) => this.gameAt(day, hour),
       skip: (c) => !!c.owner && repo.isSandbox(c.owner.mall),
       post: (text, at, ai) => this.community.db.add({ ts: at, visible_at: at, author_key: MEDIA_ACCOUNT.key, author_name: MEDIA_ACCOUNT.name, handle: MEDIA_ACCOUNT.handle, author_kind: "media", kind: "news", text, reviewed: ai ? 0 : 1, base_likes: 30 + Math.floor(Math.random() * 90), base_reposts: 8 + Math.floor(Math.random() * 30) }),
     });
@@ -899,6 +896,7 @@ export class MallService {
       relaxed: testModeEnabled(),
       now,
       prefOf: (s) => stationById(s.site?.station)?.pref,
+      gameAt: (day, hour) => this.gameAt(day, hour),
     });
     this.deals = new GroupDealService(
       repo,
@@ -1168,6 +1166,12 @@ export class MallService {
   readonly gov: GovService;
   readonly keiba: KeibaService;
   readonly sports: SportsService;
+
+  /** 遊戲日 day 的 hour 點是現實的哪一刻 */
+  private gameAt(day: number, hour: number): number {
+    const start = Math.ceil((day * 86_400_000 - GAME_UTC_OFFSET_HOURS * 3_600_000) / (TICK_MINUTES * 60_000));
+    return this.now() + ((start + (hour * 60) / TICK_MINUTES - this.serverTick()) * TICK_MINUTES * 60_000) / TIME_SCALE;
+  }
 
   /** 給玩家的狀態：附上「這一刻」的伺服器 tick，畫面才能算出商場與伺服器差多少（測試商場不受夾限，不附） */
   private pub(mallId: number, s: MallState): PublicMallState {
