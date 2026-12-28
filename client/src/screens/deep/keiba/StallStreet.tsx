@@ -12,6 +12,11 @@ interface Props {
   s: PublicMallState;
   v: GState;
   vkey: string;
+  /** 球場攤商沿用同一條街：自己給攤位、營業狀態與送出方式 */
+  shops?: KeibaShop[];
+  open?: boolean;
+  dayName?: string;
+  send?: (action: string, args: Record<string, unknown>, done: string) => unknown;
 }
 
 const act = (vkey: string, action: string, args: Record<string, unknown>, done: string) => run({ type: "ventureAct", kind: vkey, action, args } as never, done);
@@ -19,9 +24,9 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
 
 export function StallStreet(p: Props) {
   const d = keibaOf(p.v);
-  const shops = d.shops ?? [];
+  const shops = p.shops ?? d.shops ?? [];
   const [slot, setSlot] = useState<number | null>(null);
-  const open = !!d.site && (p.v.assets.course ?? 0) > 0 && isHostDay(d.site.days, dayOfTick(p.s.tick));
+  const open = p.open ?? (!!d.site && (p.v.assets.course ?? 0) > 0 && isHostDay(d.site.days, dayOfTick(p.s.tick)));
   const shop = shops.find((x) => x.slot === slot);
   const host = useRef<HTMLDivElement>(null);
   const scene = useRef<StallScene | null>(null);
@@ -73,7 +78,7 @@ export function StallStreet(p: Props) {
       })}
       <div class="st-top">
         <span class="kv-hud st-panel">
-          {shops.length}／{FOOD_SLOTS} 櫃・{open ? "營業中" : "開賽日營業"}
+          {shops.length}／{FOOD_SLOTS} 櫃・{open ? "營業中" : `${p.dayName ?? "開賽日"}營業`}
         </span>
       </div>
       {slot !== null && (shop ? <StallPanel key={slot} {...p} shop={shop} onClose={() => setSlot(null)} /> : <OpenPanel key={slot} {...p} slot={slot} onClose={() => setSlot(null)} />)}
@@ -114,7 +119,7 @@ function OpenPanel(p: Props & { slot: number; onClose: () => void }) {
           </div>
         </div>
         <div class="st-cta">
-          <button type="button" class="st-btn pri" disabled={!cat} onClick={() => act(p.vkey, "shop", { slot: p.slot, op: "open", category: pick }, "招商成功")}>
+          <button type="button" class="st-btn pri" disabled={!cat} onClick={() => (p.send ? p.send : act.bind(null, p.vkey))("shop", { slot: p.slot, op: "open", category: pick }, "招商成功")}>
             {cat ? `招商：${cat.name}（裝修 ${money(shopBuildCost())}）` : "先選一種"}
           </button>
         </div>
@@ -147,12 +152,12 @@ function StallPanel(p: Props & { shop: KeibaShop; onClose: () => void }) {
             <h4>自有品牌</h4>
             <div class="st-chips">
               {brands.map((b) => (
-                <button key={`${b.key}:${b.id}`} type="button" class={`st-cat ${shop.brand?.id === b.id ? "on" : ""}`} onClick={() => act(p.vkey, "brand", { slot, key: b.key, brand: b.id }, "自有品牌進駐了")}>
+                <button key={`${b.key}:${b.id}`} type="button" class={`st-cat ${shop.brand?.id === b.id ? "on" : ""}`} onClick={() => (p.send ? p.send : act.bind(null, p.vkey))("brand", { slot, key: b.key, brand: b.id }, "自有品牌進駐了")}>
                   <b>{b.name}</b>
                 </button>
               ))}
               {shop.brand && (
-                <button type="button" class="st-cat" onClick={() => act(p.vkey, "brand", { slot, brand: null }, "改回招商")}>
+                <button type="button" class="st-cat" onClick={() => (p.send ? p.send : act.bind(null, p.vkey))("brand", { slot, brand: null }, "改回招商")}>
                   <b>改回招商</b>
                 </button>
               )}
@@ -161,13 +166,13 @@ function StallPanel(p: Props & { shop: KeibaShop; onClose: () => void }) {
         )}
         {shop.level < 3 && (
           <div class="st-cta">
-            <button type="button" class="st-btn pri" onClick={() => act(p.vkey, "shop", { slot, op: "upgrade" }, "已升級")}>
+            <button type="button" class="st-btn pri" onClick={() => (p.send ? p.send : act.bind(null, p.vkey))("shop", { slot, op: "upgrade" }, "已升級")}>
               升到 Lv{shop.level + 1}（{money(shopUpgradeCost(shop.level))}）
             </button>
           </div>
         )}
         <div class="st-cta">
-          <button type="button" class="st-btn" onClick={() => confirmThen("讓這攤撤櫃？\n只拿回三成裝修費。", () => act(p.vkey, "shop", { slot, op: "close" }, "已撤櫃"), { danger: true })}>
+          <button type="button" class="st-btn" onClick={() => confirmThen("讓這攤撤櫃？\n只拿回三成裝修費。", () => (p.send ? p.send : act.bind(null, p.vkey))("shop", { slot, op: "close" }, "已撤櫃"), { danger: true })}>
             撤櫃（拿回 {money(Math.round(shopBuildCost() * 0.3))}）
           </button>
         </div>

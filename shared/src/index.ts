@@ -73,6 +73,7 @@ export * from "./game/gov/cases";
 export * from "./game/keiba";
 export * from "./game/sports/data";
 export type * from "./game/sports/view";
+export { stadiumCost } from "./game/sports/extras";
 export * from "./game/gov/view";
 export * from "./game/tender/hooks";
 export * from "./game/tender/joint";

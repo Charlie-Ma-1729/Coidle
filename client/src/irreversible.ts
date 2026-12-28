@@ -28,6 +28,9 @@ function ventureActConfirm(s: PublicMallState | null, vkey: string, action: stri
   if (vkey.startsWith("baseball") || vkey.startsWith("soccer")) {
     if (action === "join") return c(`用「${String(a.name)}」這個名字${vkey.startsWith("baseball") ? "收購這支球團" : "成立俱樂部"}？\n費用立刻扣款，一個集團每項運動只能有一支。`, "確定");
     if (action === "release") return c("和這名選手解約？\n要付違約金，之後別隊可以簽走。", "解約", true);
+    if (action === "post") return c("用入札制度讓這名選手赴海外？\n收讓渡金，人不會回來。", "送出", true);
+    if (action === "stadium") return c(a.to === "own" ? "蓋自有球場？\n費用立刻扣款，蓋了不能拆。" : "爭取球場指定管理權？\n之後每年要付管理費。", "確定");
+    if (action === "naming") return c("賣球場冠名權 3 季？\n有贊助收入，但球迷會有點不滿（人氣下降）。", "簽約");
     if (action === "offer") return c("送出這份轉隊出價？\n對方接受就立刻扣款。", "送出");
     return null;
   }

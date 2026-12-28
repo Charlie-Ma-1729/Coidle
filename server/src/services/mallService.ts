@@ -2427,7 +2427,9 @@ export class MallService {
 
   /** 注資換股用的估值：不低於淨資產（浮動帶落後時也不能用低於淨資產的價格買進），和撤資價上限配成「撤資再注資不獲利」 */
   private entryValueOf(mallId: number, s?: MallState): number {
-    return Math.max(this.valueOf(mallId, s), this.navOf(mallId, s));
+    const st = s ?? this.sync(mallId);
+    const sports = st.sportsStock && dayOfTick(st.tick) <= st.sportsStock.until ? st.sportsStock.mult : 1;
+    return Math.max(this.valueOf(mallId, st), this.navOf(mallId, st)) * sports;
   }
 
   private assertEquityMall(mallId: number): void {

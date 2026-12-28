@@ -4,6 +4,10 @@ import { dayOfYmd, ymdOfDay } from "../calendar";
 import { vScale } from "../economy";
 import { facilityCost, BB_LEAGUE_NAME, FACILITIES, PREFS_SPORT, SC_TIER_NAME, SC_TIER_SIZE, SPORT_RULE, STYLES, bbClubName, scClubName, type FacilityId, type Sport } from "./data";
 import { playBaseball, playSoccer, type MatchOut, type Side } from "./match";
+import { weatherAt } from "../weather";
+import { CATEGORY_BY_ID } from "../data";
+import { FOOD_SLOTS, VENUE_FOODS, shopBuildCost, shopUpgradeCost, type KeibaShop } from "../deep/keibaRules";
+import { FA_OVERSEAS, ROOKIE_CAP, SPONSOR_NAMES, designatedPerDay, faYears, genManager, managerBoost, minSalary, namingAnnual, rentPerGame, salaryFor, stadiumBonus, stadiumCost, stallIncome, type Manager, type Stadium } from "./extras";
 import { ageOf, genPlayer, genRoster, growSeason, mix, retires, rng, salaryOf, type Player } from "./players";
 
 export interface Owner {
@@ -37,8 +41,20 @@ export interface Club {
   wish?: number[];
   titles?: string[];
   lastGate?: number;
+  manager?: Manager;
+  stadium?: Stadium;
+  naming?: { sponsor: string; annual: number; until: number };
+  /** 有沒有賣季票、這季賣出幾席 */
+  seasonTicket?: boolean;
+  seats?: number;
+  /** 青訓學院的青年選手 */
+  youth?: Player[];
+  shops?: KeibaShop[];
+  /** 本季與過去三季的損益 */
+  books?: { cur: number; past: number[] };
+  streak?: number;
   /** 集團其他事業帶來的加成（伺服器每次推進前寫入） */
-  syn?: { rail?: boolean; food?: boolean; ads?: boolean; hotel?: boolean };
+  syn?: { rail?: boolean; food?: boolean; ads?: boolean; hotel?: boolean; talent?: boolean; tech?: boolean };
 }
 export interface News {
   day: number;
@@ -57,6 +73,8 @@ export interface MatchRec {
   away: number;
   out: MatchOut;
   gate: number;
+  rain?: boolean;
+  night?: boolean;
 }
 export interface Series {
   kind: "cs1" | "cs2" | "js";
@@ -75,6 +93,8 @@ export interface Offer {
   player: number;
   fee: number;
   day: number;
+  /** 拿自己的哪一位來換 */
+  give?: number;
 }
 export interface SportsWorld {
   v: 1;
@@ -90,6 +110,12 @@ export interface SportsWorld {
   friendlies: { a: number; b: number; accepted?: boolean; day: number }[];
   news: News[];
   recent: MatchRec[];
+  managers?: Manager[];
+  /** 聯盟盃（足球甲乙丙級） */
+  lcup?: number[];
+  lcupRound?: number;
+  /** 今天有大賽事的府縣（日本一決定戰、盃賽決賽） */
+  eventPrefs?: string[];
 }
 /** 要入帳到某支玩家球隊的錢與訊息 */
 export interface Effect {
@@ -100,6 +126,9 @@ export interface Effect {
   /** 主場比賽日、奪冠：商場客流加成 */
   homeGame?: boolean;
   champion?: boolean;
+  /** 連勝特賣、醜聞 */
+  streak?: boolean;
+  scandal?: boolean;
 }
 
 const emptyStanding = (): Standing => ({ w: 0, l: 0, d: 0, pts: 0, rs: 0, ra: 0 });
@@ -143,6 +172,8 @@ function news(w: SportsWorld, sport: Sport, text: string, clubs: number[], big =
 
 // ───────── 收支 ─────────
 export const capacityOf = (c: Club): number => (c.sport === "baseball" ? 15_000 : 8_000) + (c.fac.seats ?? 0) * 7_000;
+export const rainy = (day: number): boolean => ["rain", "storm", "typhoon", "snow"].includes(weatherAt(day, 14).kind);
+export const supportCount = (c: Club): number => c.roster.filter((p) => !p.dev).length;
 const DEMAND: Record<number, number> = { 1: 16_000, 2: 8_000, 3: 4_500, 4: 2_000 };
 export function attendance(home: Club, away: Club, seed: number): number {
   const base = home.sport === "baseball" ? 22_000 : DEMAND[home.tier]!;
@@ -153,21 +184,21 @@ export function attendance(home: Club, away: Club, seed: number): number {
   const want = base * (0.6 + home.fame / 100) * (0.75 + 0.5 * rate) * price * derby * (1 + 0.03 * (home.fac.screen ?? 0)) * (home.syn?.rail ? 1.08 : 1) * (home.syn?.hotel ? 1.03 : 1) * (0.9 + (seed % 200) / 1000);
   return Math.round(Math.min(capacityOf(home), want));
 }
-const gateOf = (c: Club, crowd: number): number => Math.round(crowd * vScale(c.sport === "baseball" ? 150 : 500) * c.price * (1 + 0.12 * (c.fac.fanzone ?? 0)) * (c.syn?.food ? 1.08 : 1));
+const gateOf = (c: Club, crowd: number): number => Math.round(crowd * vScale(c.sport === "baseball" ? 100 : 500) * c.price * (1 + 0.12 * (c.fac.fanzone ?? 0)) * (c.syn?.food ? 1.08 : 1));
 /** 每天的轉播分配與贊助 */
 export const mediaPerDay = (c: Club): number => {
-  const year = c.sport === "baseball" ? vScale(80_000_000) : [0, vScale(180_000_000), vScale(80_000_000), vScale(40_000_000), vScale(14_000_000)][c.tier]!;
+  const year = c.sport === "baseball" ? vScale(55_000_000) : [0, vScale(180_000_000), vScale(80_000_000), vScale(40_000_000), vScale(14_000_000)][c.tier]!;
   return Math.round((year * (0.6 + c.fame / 100) * (1 + 0.04 * (c.fac.screen ?? 0)) * (c.syn?.ads ? 1.1 : 1)) / 365);
 };
-export const wagesPerDay = (c: Club): number => Math.round(c.roster.reduce((n, p) => n + p.salary, 0) / 365);
+export const wagesPerDay = (c: Club): number => Math.round((c.roster.reduce((n, p) => n + (p.loanFrom === undefined ? p.salary : Math.round(p.salary * 0.5)), 0) + (c.manager?.salary ?? 0)) / 365);
 export const upkeepPerDay = (c: Club): number => {
   const year = c.sport === "baseball" ? vScale(50_000_000) : [0, vScale(30_000_000), vScale(15_000_000), vScale(7_000_000), vScale(3_000_000)][c.tier]!;
   const fac = Object.entries(c.fac).reduce((n, [id, lv]) => n + facilityCost(c.sport, id as FacilityId, lv ?? 0) * 0.02, 0);
-  return Math.round((year + fac) / 365);
+  return Math.round((year + fac) / 365) + designatedPerDay(c);
 };
 
 // ───────── 比賽 ─────────
-const side = (c: Club, home: boolean): Side => ({ players: c.roster, style: c.style, boost: home ? 2 : 0 });
+const side = (c: Club, home: boolean): Side => ({ players: c.roster.map((p) => (p.form ? { ...p, ovr: p.ovr + p.form } : p)), style: c.style, boost: (home ? 2 : 0) + managerBoost(c) });
 
 function record(st: Standing, mine: number, theirs: number, sport: Sport): void {
   st.rs += mine;
@@ -194,7 +225,7 @@ export function playMatch(w: SportsWorld, home: Club, away: Club, label: string,
     for (const p of c.roster) {
       if (out.apps.includes(p.id)) p.apps = (p.apps ?? 0) + 1;
       p.stat = (p.stat ?? 0) + out.stats.filter((x) => x === p.id).length;
-      if (out.hurt.includes(p.id) && rng(mix(seed, p.id))() > 0.25 * (c.fac.medical ?? 0)) {
+      if (out.hurt.includes(p.id) && rng(mix(seed, p.id))() > 0.25 * (c.fac.medical ?? 0) + (c === home ? 0.1 * (c.fac.pitch ?? 0) : 0)) {
         const days = 7 + (mix(seed, p.id) % 40);
         p.hurt = w.day + days;
         if (c.owner) news(w, c.sport, `${c.name}的${p.name}受傷，預計休養 ${days} 天。`, [c.id]);
@@ -202,14 +233,34 @@ export function playMatch(w: SportsWorld, home: Club, away: Club, label: string,
     }
     const won = c === home ? out.home > out.away : out.away > out.home;
     c.fame = Math.max(5, Math.min(100, c.fame + (won ? 0.12 : -0.12)));
+    if (c.owner && opts.league) {
+      c.streak = won ? (c.streak ?? 0) + 1 : 0;
+      if (c.streak === 8) {
+        news(w, c.sport, `🔥 ${c.name}八連勝！本據地掀起熱潮。`, [c.id], true);
+        fx.push({ club: c.id, rev: 0, cost: 0, streak: true });
+      }
+    }
   }
-  const crowd = attendance(home, away, seed);
+  const wet = rainy(w.day);
+  let crowd = attendance(home, away, seed);
+  if (wet && !home.fac.roof) crowd = Math.round(crowd * 0.85);
+  if (home.syn?.talent) crowd = Math.min(capacityOf(home), Math.round(crowd * 1.05));
   home.lastGate = crowd;
-  const gate = gateOf(home, crowd);
-  if (home.owner) fx.push({ club: home.id, rev: opts.gateSplit ? Math.round(gate / 2) : gate, cost: 0, homeGame: true });
+  const paying = opts.league ? Math.max(0, crowd - (home.seats ?? 0)) : crowd;
+  const gate = Math.round(gateOf(home, paying) * stadiumBonus(home.stadium) * (home.syn?.tech ? 1.04 : 1));
+  if (home.owner) {
+    const merch = Math.round(crowd * vScale(12) * (home.fame / 50) * (1 + 0.25 * (home.fac.fanzone ?? 0)));
+    const box = (home.stadium ?? "public") === "public" ? 0 : Math.round((home.fac.box ?? 0) * vScale(home.sport === "baseball" ? 500_000 : 120_000) * (home.fame / 100));
+    const stalls = stallIncome(home.shops ?? [], crowd);
+    // 集團的鐵路、飯店吃到比賽日人潮
+    const link = Math.round(gate * ((home.syn?.rail ? 0.03 : 0) + (home.syn?.hotel ? 0.03 : 0)));
+    const total = gate + merch + box + stalls + link;
+    fx.push({ club: home.id, rev: opts.gateSplit ? Math.round(total / 2) : total, cost: rentPerGame(home), homeGame: true });
+  }
   if (away.owner) fx.push({ club: away.id, rev: opts.gateSplit ? Math.round(gate / 2) : 0, cost: vScale(away.sport === "baseball" ? 500_000 : 250_000) });
   if (keep) {
-    w.recent.unshift({ id: w.nextId++, day: w.day, sport: home.sport, label, home: home.id, away: away.id, out, gate: crowd });
+    w.recent.unshift({ id: w.nextId++, day: w.day, sport: home.sport, label, home: home.id, away: away.id, out, gate: crowd, ...(wet ? { rain: true } : {}), ...((home.fac.screen ?? 0) > 0 ? { night: true } : {}) });
+    if (/日本一|決賽/.test(label)) (w.eventPrefs ??= []).push(home.pref, away.pref);
     // 事件很占空間：每支玩家球隊只留最近 4 場
     const seen = new Map<number, number>();
     w.recent = w.recent.filter((m) => {
@@ -276,6 +327,13 @@ function baseballDay(w: SportsWorld, fx: Effect[]): void {
     for (const c of clubs) c.st = emptyStanding();
     news(w, "baseball", `${y} 年球季即將開幕。`, []);
   }
+  // 熱身賽：玩家球隊隔天打一場，不算戰績、門票對分
+  if (md >= 308 && md <= 324 && d % 3 === 0)
+    for (const c of clubs.filter((x) => x.owner)) {
+      const foes = clubs.filter((x) => x !== c && !x.owner);
+      playMatch(w, c, foes[mix(w.seed, w.day, c.id) % foes.length]!, "熱身賽", fx, { gateSplit: true });
+    }
+  if (md === 325) sellSeats(w, "baseball", fx);
   if (bb.stage === "regular" && md >= 328 && md <= 1005 && dow !== 1 && bb.games < 143) {
     const lg = [0, 1].map((t) => clubs.filter((c) => c.tier === t).map((c) => c.id).sort((a, b) => a - b));
     const inter = m === 6 && d <= 20;
@@ -318,7 +376,7 @@ function baseballDay(w: SportsWorld, fx: Effect[]): void {
       bb.stage = "off";
     }
   }
-  if (md === 1010) makeDraft(w, "baseball", 90);
+  if (md === 1010) makeDraft(w, "baseball", 120);
   if (md === 1026) runDraft(w, "baseball", fx);
   if (md === 1105) seasonTurn(w, "baseball", fx);
   if (md === 120) fillNpc(w, "baseball");
@@ -338,6 +396,17 @@ function soccerDay(w: SportsWorld, fx: Effect[]): void {
     sc.cup = [1, 2, 3, 4].flatMap((t) => table(w, "soccer", t).slice(0, t === 4 ? 4 : 20)).map((c) => c.id);
     for (const c of clubs) c.st = emptyStanding();
     news(w, "soccer", `${y}-${(y + 1) % 100} 球季開幕。`, []);
+    w.lcup = clubs.filter((c) => c.tier <= 3).map((c) => c.id);
+    w.lcupRound = 0;
+    sellSeats(w, "soccer", fx);
+  }
+  if (md === 610) youthIntake(w);
+  // 聯盟盃：甲乙丙級，每月第二個週三
+  const lc = w.lcup ?? [];
+  if (sc.stage === "regular" && dow === 3 && d > 7 && d <= 14 && m !== 8 && m !== 1 && lc.length > 1) {
+    w.lcup = knockout(w, lc, `聯盟盃 ${lc.length <= 2 ? "決賽" : `第${(w.lcupRound ?? 0) + 1}輪`}`, (w.lcupRound ?? 0) + 100, fx);
+    w.lcupRound = (w.lcupRound ?? 0) + 1;
+    if (w.lcup.length === 1) champion(w, clubOf(w, w.lcup[0]!)!, `${sc.season} 年聯盟盃`, fx, vScale(12_000_000));
   }
   const winter = m === 1;
   if (sc.stage === "regular" && dow === 6 && !winter && (md >= 808 || md <= 530)) {
@@ -350,18 +419,9 @@ function soccerDay(w: SportsWorld, fx: Effect[]): void {
   }
   // 盃賽：每月第一個週三一輪，64 隊單淘汰
   if (sc.stage === "regular" && dow === 3 && d <= 7 && m !== 8 && !winter && sc.cup.length > 1) {
-    const order = [...sc.cup].sort((a, b) => mix(w.seed, sc.season, sc.cupRound, a) - mix(w.seed, sc.season, sc.cupRound, b));
-    const left: number[] = [];
-    for (let i = 0; i + 1 < order.length; i += 2) {
-      const a = clubOf(w, order[i]!)!;
-      const b = clubOf(w, order[i + 1]!)!;
-      const out = playMatch(w, a, b, `天皇盃 第${sc.cupRound + 1}輪`, fx);
-      left.push(out.home > out.away || (out.home === out.away && mix(w.seed, w.day, a.id) % 2 === 0) ? a.id : b.id);
-    }
-    if (order.length % 2) left.push(order[order.length - 1]!);
-    sc.cup = left;
+    sc.cup = knockout(w, sc.cup, `天皇盃 ${sc.cup.length <= 2 ? "決賽" : `第${sc.cupRound + 1}輪`}`, sc.cupRound, fx);
     sc.cupRound++;
-    if (left.length === 1) champion(w, clubOf(w, left[0]!)!, `${sc.season} 年天皇盃`, fx, vScale(20_000_000));
+    if (sc.cup.length === 1) champion(w, clubOf(w, sc.cup[0]!)!, `${sc.season} 年天皇盃`, fx, vScale(20_000_000));
   }
   if (md === 602 && sc.stage === "regular") promote(w, fx);
   if (md === 605) seasonTurn(w, "soccer", fx);
@@ -372,8 +432,56 @@ function soccerDay(w: SportsWorld, fx: Effect[]): void {
   if (md === 715) fillNpc(w, "soccer");
 }
 
+/** 單淘汰一輪 */
+function knockout(w: SportsWorld, ids: number[], label: string, round: number, fx: Effect[]): number[] {
+  const order = [...ids].sort((a, b) => mix(w.seed, w.sc.season, round, a) - mix(w.seed, w.sc.season, round, b));
+  const left: number[] = [];
+  for (let i = 0; i + 1 < order.length; i += 2) {
+    const a = clubOf(w, order[i]!)!;
+    const b = clubOf(w, order[i + 1]!)!;
+    const out = playMatch(w, a, b, label, fx);
+    left.push(out.home > out.away || (out.home === out.away && mix(w.seed, w.day, a.id) % 2 === 0) ? a.id : b.id);
+  }
+  if (order.length % 2) left.push(order[order.length - 1]!);
+  return left;
+}
+
+/** 開幕時賣季票：一次收錢（七折），那些座位之後不另外收門票 */
+function sellSeats(w: SportsWorld, sport: Sport, fx: Effect[]): void {
+  for (const c of w.clubs) {
+    if (c.sport !== sport || !c.owner) continue;
+    c.seats = c.seasonTicket === false ? 0 : Math.round(Math.min(0.5, c.fame / 200) * (sport === "baseball" ? 20_000 : DEMAND[c.tier]!));
+    const rev = Math.round(c.seats * (sport === "baseball" ? 71 : 19) * gateOf(c, 1) * 0.7);
+    if (rev) fx.push({ club: c.id, rev, cost: 0, log: `🎫 ${c.name}季票賣出 ${c.seats.toLocaleString("zh-TW")} 席。` });
+  }
+}
+
+function youthIntake(w: SportsWorld): void {
+  const next = nid(w);
+  for (const c of w.clubs) {
+    const lv = c.fac.academy ?? 0;
+    if (c.sport !== "soccer" || !c.owner) continue;
+    c.youth = Array.from({ length: lv }, () => {
+      const id = next();
+      const r = rng(mix(w.seed, id, 9));
+      const p = genPlayer("soccer", id, w.seed, w.day, 22 + lv * 2, { age: 17, foreign: false });
+      p.pot = Math.min(97, p.ovr + 14 + Math.floor(Math.pow(r(), 1.5) * (25 + lv * 7)));
+      p.salary = Math.min(ROOKIE_CAP, salaryFor(c, p.ovr));
+      p.service = 0;
+      return p;
+    });
+  }
+}
+
 /** 能不能升到這一級（俱樂部執照） */
-export const licensed = (c: Club, tier: number): boolean => (c.fac.seats ?? 0) >= SPORT_RULE.license[tier]!;
+export function licenceBlock(c: Club, tier: number): string | null {
+  if ((c.fac.seats ?? 0) < SPORT_RULE.license[tier]!) return `看台要到 Lv.${SPORT_RULE.license[tier]}`;
+  if (tier <= 2 && (c.fac.academy ?? 0) < 1) return "要有青訓學院";
+  const past = c.books?.past ?? [];
+  if (past.length >= 3 && past.slice(-3).every((n) => n < 0)) return "財務審查沒過（連續 3 季虧損）";
+  return null;
+}
+export const licensed = (c: Club, tier: number): boolean => !licenceBlock(c, tier);
 
 function promote(w: SportsWorld, fx: Effect[]): void {
   w.sc.stage = "off";
@@ -381,12 +489,13 @@ function promote(w: SportsWorld, fx: Effect[]): void {
   const moves: [Club, number][] = [];
   tables.forEach((t, i) => champion(w, t[0]!, `${w.sc.season} 年${SC_TIER_NAME[i + 1]!}冠軍`, fx, vScale([60_000_000, 15_000_000, 6_000_000, 2_000_000][i]!)));
   for (const upper of [1, 2, 3]) {
-    const slots = upper === 3 ? 1 : 3;
+    const slots = upper === 3 ? 2 : 3;
     const low = tables[upper]!.filter((c) => !c.owner || licensed(c, upper));
     let up = low.slice(0, slots);
     if (slots === 3) {
       // 前 2 名直升，3–6 名附加賽爭 1 席
       const po = low.slice(2, 6);
+      // 全國聯賽升上丙級：前 2 名直接升
       const win = (a: Club, b: Club) => {
         const out = playMatch(w, a, b, "升級附加賽", fx);
         return out.home >= out.away ? a : b;
@@ -405,7 +514,7 @@ function promote(w: SportsWorld, fx: Effect[]): void {
       fx.push({ club: c.id, rev: 0, cost: 0, log: `⚽ ${c.name}${rise ? "升級" : "降級"}：下季在${SC_TIER_NAME[tier]!}。` });
     }
   }
-  for (const c of w.clubs) if (c.sport === "soccer" && c.owner && c.tier > 1 && !licensed(c, c.tier - 1)) fx.push({ club: c.id, rev: 0, cost: 0, log: `📋 看台不到 ${SPORT_RULE.license[c.tier - 1]} 級，就算排名夠也拿不到上一級的執照。` });
+  for (const c of w.clubs) if (c.sport === "soccer" && c.owner && c.tier > 1 && !licensed(c, c.tier - 1)) fx.push({ club: c.id, rev: 0, cost: 0, log: `📋 ${licenceBlock(c, c.tier - 1)}：就算排名夠也拿不到上一級的執照。` });
 }
 
 // ───────── 選秀、合約、補人 ─────────
@@ -431,6 +540,8 @@ function runDraft(w: SportsWorld, sport: Sport, fx: Effect[]): void {
   const take = (c: Club, p: Player) => {
     w.draft = w.draft.filter((x) => x.id !== p.id);
     p.years = 3;
+    p.col = ageOf(p, w.day) >= 21;
+    p.salary = Math.min(ROOKIE_CAP, p.salary);
     c.roster.push(p);
     if (c.owner) fx.push({ club: c.id, rev: 0, cost: Math.round(p.salary * 0.5), log: `📝 ${c.name}選進新人 ${p.name}。` });
   };
@@ -452,17 +563,44 @@ function runDraft(w: SportsWorld, sport: Sport, fx: Effect[]): void {
   for (let round = 0; round < rounds; round++) {
     for (const c of order) {
       if (round === 0 && done.has(c.id)) continue;
-      if (c.roster.length >= SPORT_RULE.rosterMax[sport]) continue;
+      if (supportCount(c) >= SPORT_RULE.rosterMax[sport]) continue;
       if (c.owner && round > 0 && !(c.wish ?? []).length && round > 2) continue;
       const p = (c.wish ?? []).map((id) => w.draft.find((x) => x.id === id)).find(Boolean) ?? pool()[0];
       if (p) take(c, p);
     }
   }
+  if (sport === "baseball")
+    for (const c of order) {
+      for (let i = 0; i < 2; i++) {
+        const p = (c.wish ?? []).map((id) => w.draft.find((x) => x.id === id)).find(Boolean) ?? pool()[0];
+        if (!p) break;
+        w.draft = w.draft.filter((x) => x.id !== p.id);
+        c.roster.push({ ...p, dev: true, years: 3, salary: vScale(200_000) });
+        if (c.owner) fx.push({ club: c.id, rev: 0, cost: vScale(100_000), log: `🌱 ${c.name}育成選秀指名 ${p.name}。` });
+      }
+    }
   w.draft = [];
   for (const c of order) delete c.wish;
 }
 
 function seasonTurn(w: SportsWorld, sport: Sport, fx: Effect[]): void {
+  // 租借期滿歸隊（在外面有上場，成長照算）
+  for (const c of w.clubs.filter((x) => x.sport === sport)) {
+    for (const p of c.roster.filter((x) => x.loanFrom !== undefined)) {
+      const home = clubOf(w, p.loanFrom!);
+      if (!home) continue;
+      c.roster = c.roster.filter((x) => x !== p);
+      const { loanFrom: _gone, ...back } = p;
+      home.roster.push({ ...back, apps: Math.max(back.apps ?? 0, 20), farm: false });
+    }
+  }
+  for (const c of w.clubs.filter((x) => x.sport === sport && x.owner)) {
+    c.books ??= { cur: 0, past: [] };
+    c.books.past = [...c.books.past, c.books.cur].slice(-3);
+    c.books.cur = 0;
+    if (c.naming && --c.naming.until <= 0) delete c.naming;
+  }
+  refreshManagers(w, sport);
   for (const c of w.clubs.filter((x) => x.sport === sport)) {
     const keep: Player[] = [];
     for (const p of c.roster) {
@@ -476,13 +614,19 @@ function seasonTurn(w: SportsWorld, sport: Sport, fx: Effect[]): void {
         keep.push(p);
         continue;
       }
-      const fair = salaryOf(sport, p.ovr);
+      const fair = salaryFor(c, p.ovr);
       if (c.owner) {
-        const fa = p.service >= (sport === "baseball" ? 8 : 0);
-        if ((p.grudge ?? 0) >= 60 && (fa || sport === "soccer")) {
-          news(w, sport, `${p.name}離開${c.name}，行使自由身分。`, [c.id], true);
-          fx.push({ club: c.id, rev: 0, cost: 0, log: `👋 ${p.name}約滿離開${c.name}。` });
-          w.free.push({ ...p, grudge: 0, years: 0 });
+        const roll = rng(mix(w.seed, p.id, w.day, 3))();
+        if (sport === "baseball" && p.service >= FA_OVERSEAS && p.ovr >= 75 && roll < 0.2) {
+          news(w, sport, `${p.name}行使海外 FA，離開${c.name}挑戰海外球界。`, [c.id], true);
+          fx.push({ club: c.id, rev: 0, cost: 0, log: `✈️ ${p.name}行使海外 FA 離隊。` });
+          continue;
+        }
+        const leaves = sport === "soccer" ? (p.grudge ?? 0) >= 60 : p.service >= faYears(p) && ((p.grudge ?? 0) >= 30 || roll < 0.35);
+        if (leaves && !p.dev) {
+          news(w, sport, `${p.name}${sport === "baseball" ? "宣告行使 FA" : "約滿離開"}（${c.name}）。`, [c.id], true);
+          fx.push({ club: c.id, rev: 0, cost: 0, log: `👋 ${p.name}${sport === "baseball" ? "宣告 FA" : "約滿離隊"}。` });
+          w.free.push({ ...p, grudge: 0, years: 0, fa: c.id });
           continue;
         }
         // 沒先續約的：自動照行情延 1 季
@@ -533,18 +677,41 @@ function fillNpc(w: SportsWorld, sport: Sport): void {
   w.free = w.free.filter((p) => isSportPlayer(p, sport) || isSportPlayer(p, sport === "baseball" ? "soccer" : "baseball"));
 }
 
+function refreshManagers(w: SportsWorld, sport: Sport): void {
+  const next = nid(w);
+  w.managers = [...(w.managers ?? []).filter((x) => x.sport !== sport), ...Array.from({ length: 8 }, () => genManager(sport, next(), w.seed))];
+}
+
+/** 每月：近況、不滿、要求交易、偶發的紀律問題 */
+function monthly(w: SportsWorld, c: Club, fx: Effect[]): void {
+  const top = [...c.roster].sort((a, b) => b.ovr - a.ovr).slice(0, c.sport === "baseball" ? 31 : 18);
+  for (const p of c.roster) {
+    const before = p.grudge ?? 0;
+    const under = !p.dev && p.salary < salaryOf(c.sport, p.ovr) * 0.8;
+    const bench = ageOf(p, w.day) >= 23 && (!top.includes(p) || p.farm || p.dev);
+    p.grudge = Math.max(0, Math.min(100, before + (under ? 8 : -3) + (bench ? 4 : 0)));
+    p.form = (mix(w.seed, p.id, w.day) % 9) - 4;
+    if (before < 80 && p.grudge >= 80) {
+      news(w, c.sport, `${p.name}向${c.name}要求交易。`, [c.id], true);
+      fx.push({ club: c.id, rev: 0, cost: 0, log: `😠 ${p.name}要求交易。` });
+    }
+  }
+  if (c.roster.length && mix(w.seed, c.id, w.day, 13) % 100 < 4) {
+    const p = c.roster[mix(w.seed, w.day, c.id) % c.roster.length]!;
+    p.hurt = w.day + 14;
+    c.fame = Math.max(5, c.fame - 5);
+    news(w, c.sport, `${c.name}的${p.name}爆出紀律問題，停賽兩週。`, [c.id], true);
+    fx.push({ club: c.id, rev: 0, cost: 0, log: `⚠️ ${p.name}紀律問題停賽，球團形象受損。`, scandal: true });
+  }
+}
+
 /** 玩家球隊每天：收支、不滿累積 */
 function ownedDay(w: SportsWorld, fx: Effect[]): void {
   for (const c of w.clubs) {
     if (!c.owner) continue;
-    fx.push({ club: c.id, rev: mediaPerDay(c), cost: wagesPerDay(c) + upkeepPerDay(c) });
-    if (ymdOfDay(w.day).d !== 1) continue;
-    const top = [...c.roster].sort((a, b) => b.ovr - a.ovr).slice(0, c.sport === "baseball" ? 22 : 16);
-    for (const p of c.roster) {
-      const under = p.salary < salaryOf(c.sport, p.ovr) * 0.8;
-      const bench = ageOf(p, w.day) >= 23 && !top.includes(p);
-      p.grudge = Math.max(0, Math.min(100, (p.grudge ?? 0) + (under ? 8 : -3) + (bench ? 4 : 0)));
-    }
+    const media = Math.round(mediaPerDay(c) * (c.syn?.talent ? 1.03 : 1));
+    fx.push({ club: c.id, rev: media + Math.round((c.naming?.annual ?? 0) / 365), cost: wagesPerDay(c) + upkeepPerDay(c) });
+    if (ymdOfDay(w.day).d === 1) monthly(w, c, fx);
   }
 }
 
@@ -552,8 +719,11 @@ function ownedDay(w: SportsWorld, fx: Effect[]): void {
 export function advance(w: SportsWorld, day: number): Effect[] {
   const fx: Effect[] = [];
   if (day - w.day > 400) w.day = day - 400;
+  w.eventPrefs = [];
+  if (!w.managers) for (const s of ["baseball", "soccer"] as const) refreshManagers(w, s);
   while (w.day < day) {
     w.day++;
+    const from = fx.length;
     baseballDay(w, fx);
     soccerDay(w, fx);
     ownedDay(w, fx);
@@ -564,6 +734,11 @@ export function advance(w: SportsWorld, day: number): Effect[] {
     }
     w.friendlies = w.friendlies.filter((x) => !(x.accepted && x.day <= w.day) && w.day - x.day < 10);
     w.offers = w.offers.filter((o) => w.day - o.day < 7);
+    // 記帳（執照的財務審查用）
+    for (const e of fx.slice(from)) {
+      const c = clubOf(w, e.club);
+      if (c?.owner) (c.books ??= { cur: 0, past: [] }).cur += e.rev - e.cost;
+    }
   }
   return fx;
 }
@@ -587,6 +762,8 @@ export function claimClub(w: SportsWorld, clubId: number, owner: Owner, name: st
   c.owner = owner;
   c.name = name;
   c.pref = pref;
+  c.books = { cur: 0, past: [] };
+  c.seasonTicket = true;
   news(w, "baseball", `${old}由新母公司接手，改名為「${name}」，本據地${pref}。`, [c.id], true);
   return null;
 }
@@ -599,6 +776,8 @@ export function createClub(w: SportsWorld, owner: Owner, name: string, pref: str
   if (!out) return "全國聯賽沒有空位了";
   const next = nid(w);
   out.owner = owner;
+  out.books = { cur: 0, past: [] };
+  out.seasonTicket = true;
   out.name = name;
   out.pref = pref;
   out.fame = 8;
@@ -623,7 +802,20 @@ export type SportsAction =
   | { op: "release"; player: number }
   | { op: "renew"; player: number; years: number }
   | { op: "wish"; player: number }
-  | { op: "offer"; club: number; player: number; fee: number }
+  | { op: "offer"; club: number; player: number; fee: number; give?: number }
+  | { op: "post"; player: number }
+  | { op: "register"; player: number }
+  | { op: "develop"; player: number }
+  | { op: "farm"; player: number }
+  | { op: "borrow"; club: number; player: number }
+  | { op: "loanOut"; player: number }
+  | { op: "promote"; player: number }
+  | { op: "manager"; manager: number }
+  | { op: "stadium"; to: Stadium }
+  | { op: "naming" }
+  | { op: "seasonTicket"; on: boolean }
+  | { op: "shop"; slot: number; sub: string; category?: string }
+  | { op: "brand"; slot: number; key?: string; brand?: string | null }
   | { op: "answer"; offer: number; yes: boolean }
   | { op: "friendly"; club: number }
   | { op: "friendlyAnswer"; club: number; yes: boolean };
@@ -641,7 +833,7 @@ function move(w: SportsWorld, from: Club, to: Club, pid: number): Player {
 }
 
 /** cash＝事業現在的現金；回傳要扣的錢。賣人收的錢放進 fx */
-export function act(w: SportsWorld, c: Club, a: SportsAction, cash: number, fx: Effect[]): ActionOut {
+export function act(w: SportsWorld, c: Club, a: SportsAction, cash: number, fx: Effect[], brands: (category: string) => NonNullable<KeibaShop["brand"]>[] = () => []): ActionOut {
   const sport = c.sport;
   const pay = (cost: number): ActionOut | null => (cash < cost ? { error: "事業資金不足" } : null);
   const windowOpen = () => (sport === "baseball" ? ymdOfDay(w.day).m * 100 + ymdOfDay(w.day).d <= 731 || w.bb.stage === "off" : [1, 6, 7, 8].includes(ymdOfDay(w.day).m));
@@ -659,6 +851,9 @@ export function act(w: SportsWorld, c: Club, a: SportsAction, cash: number, fx: 
       if (!f) return { error: "沒有這個設施" };
       const lv = c.fac[a.facility] ?? 0;
       if (lv >= f.max) return { error: "已經最高級" };
+      if (a.facility === "academy" && sport !== "soccer") return { error: "青訓學院是足球俱樂部的設施" };
+      if (a.facility === "box" && (c.stadium ?? "public") === "public") return { error: "要先拿到指定管理或自有球場" };
+      if (a.facility === "roof" && c.stadium !== "own") return { error: "屋頂只能蓋在自有球場" };
       const cost = facilityCost(sport, a.facility, lv + 1);
       const no = pay(cost);
       if (no) return no;
@@ -668,13 +863,17 @@ export function act(w: SportsWorld, c: Club, a: SportsAction, cash: number, fx: 
     case "sign": {
       const p = w.free.find((x) => x.id === a.player);
       if (!p || !isSportPlayer(p, sport)) return { error: "這位已經不在市場上" };
-      if (c.roster.length >= SPORT_RULE.rosterMax[sport]) return { error: "名單已滿" };
-      if (sport === "soccer" && p.ovr > scLevel[c.tier]! + 18) return { error: `${p.name}不願意到${SC_TIER_NAME[c.tier]!}踢球` };
-      const cost = signFee(p);
+      if (supportCount(c) >= SPORT_RULE.rosterMax[sport]) return { error: "名單已滿" };
+      if (sport === "soccer" && p.ovr > scLevel[c.tier]! + 22) return { error: `${p.name}不願意到${SC_TIER_NAME[c.tier]!}踢球` };
+      // 宣告 FA 的要加倍簽約金，原球團拿補償
+      const cost = signFee(p) * (p.fa !== undefined && p.fa !== c.id ? 2 : 1);
       const no = pay(cost);
       if (no) return no;
+      const old = p.fa !== undefined ? clubOf(w, p.fa) : undefined;
+      if (old?.owner && old !== c) fx.push({ club: old.id, rev: Math.round(p.salary * 0.5), cost: 0, log: `💴 ${p.name}轉到${c.name}，收到 FA 補償金。` });
       w.free = w.free.filter((x) => x.id !== p.id);
-      c.roster.push({ ...p, years: 2, grudge: 0 });
+      const { fa: _fa, ...rest } = p;
+      c.roster.push({ ...rest, years: 2, grudge: 0, salary: salaryFor(c, p.ovr) });
       news(w, sport, `${c.name}簽下${p.name}。`, [c.id]);
       return { cost };
     }
@@ -694,7 +893,8 @@ export function act(w: SportsWorld, c: Club, a: SportsAction, cash: number, fx: 
       const years = Math.floor(a.years);
       if (!p || !(years >= 1 && years <= 4)) return { error: "續約年數 1–4" };
       if ((p.grudge ?? 0) >= 80) return { error: `${p.name}不願意談` };
-      p.salary = Math.round(salaryOf(sport, p.ovr) * (1 + 0.05 * (years - 1)));
+      if (p.dev) return { error: "育成選手要先支配下登錄" };
+      p.salary = Math.round(salaryFor(c, p.ovr) * (1 + 0.05 * (years - 1)));
       p.years = years;
       p.grudge = Math.max(0, (p.grudge ?? 0) - 30);
       return {};
@@ -710,18 +910,22 @@ export function act(w: SportsWorld, c: Club, a: SportsAction, cash: number, fx: 
       const p = to?.roster.find((x) => x.id === a.player);
       if (!to || to === c || to.sport !== sport || !p) return { error: "找不到這位選手" };
       if (!windowOpen()) return { error: "現在不是可以轉隊的期間" };
-      if (c.roster.length >= SPORT_RULE.rosterMax[sport]) return { error: "名單已滿" };
+      const give = a.give ? c.roster.find((x) => x.id === a.give) : undefined;
+      if (a.give && !give) return { error: "要拿去換的人不在隊上" };
+      if (!give && supportCount(c) >= SPORT_RULE.rosterMax[sport]) return { error: "名單已滿" };
       const fee = Math.round(a.fee);
-      if (!(fee > 0)) return { error: "金額不對" };
+      if (!(fee >= 0) || (!give && !fee)) return { error: "金額不對" };
       const no = pay(fee);
       if (no) return no;
       if (to.owner) {
-        w.offers = [...w.offers.filter((o) => !(o.from === c.id && o.player === p.id)), { id: w.nextId++, from: c.id, to: to.id, player: p.id, fee, day: w.day }];
+        w.offers = [...w.offers.filter((o) => !(o.from === c.id && o.player === p.id)), { id: w.nextId++, from: c.id, to: to.id, player: p.id, fee, day: w.day, ...(give ? { give: give.id } : {}) }];
         fx.push({ club: to.id, rev: 0, cost: 0, log: `📨 ${c.name}出價想要 ${p.name}，到球隊辦公室回覆。` });
         return {};
       }
-      if (fee < transferValue(sport, p, w.day) || to.roster.length <= SPORT_RULE.rosterMin[sport]) return { error: `${to.name}拒絕了（這個價錢不放人）` };
+      const offered = fee + (give ? transferValue(sport, give, w.day) : 0);
+      if (offered < transferValue(sport, p, w.day) * (give ? 1.1 : 1) || (!give && to.roster.length <= SPORT_RULE.rosterMin[sport])) return { error: `${to.name}拒絕了（這個條件不放人）` };
       move(w, to, c, p.id);
+      if (give) move(w, c, to, give.id);
       return { cost: fee };
     }
     case "answer": {
@@ -732,8 +936,10 @@ export function act(w: SportsWorld, c: Club, a: SportsAction, cash: number, fx: 
       if (!a.yes || !buyer) return {};
       if (!c.roster.some((p) => p.id === o.player)) return { error: "這位已經不在隊上" };
       if (c.roster.length <= SPORT_RULE.rosterMin[sport]) return { error: "名單太少，不能放人" };
+      if (o.give !== undefined && !buyer.roster.some((p) => p.id === o.give)) return { error: "對方要換的人已經不在隊上" };
       move(w, c, buyer, o.player);
-      fx.push({ club: c.id, rev: o.fee, cost: 0 }, { club: buyer.id, rev: 0, cost: o.fee });
+      if (o.give !== undefined) move(w, buyer, c, o.give);
+      if (o.fee) fx.push({ club: c.id, rev: o.fee, cost: 0 }, { club: buyer.id, rev: 0, cost: o.fee });
       return {};
     }
     case "friendly": {
@@ -752,6 +958,157 @@ export function act(w: SportsWorld, c: Club, a: SportsAction, cash: number, fx: 
         f.day = w.day + 1;
       } else w.friendlies = w.friendlies.filter((x) => x !== f);
       return {};
+    }
+    case "post": {
+      const p = c.roster.find((x) => x.id === a.player);
+      const age = p ? ageOf(p, w.day) : 0;
+      if (sport !== "baseball" || !p) return { error: "入札制度只有棒球" };
+      if (!inBbWindow(w.day) || ymdOfDay(w.day).m === 1) return { error: "入札只在 11、12 月" };
+      if (p.ovr < 68 || age > 31 || p.service < 3 || p.dev) return { error: "海外球團沒興趣（要實力 68 以上、年資 3 年、31 歲以下）" };
+      if (c.roster.length <= SPORT_RULE.rosterMin[sport]) return { error: "名單太少" };
+      const bid = Math.round(transferValue(sport, p, w.day) * (1.5 + rng(mix(w.seed, p.id, w.day, 61))() * 1.5));
+      c.roster = c.roster.filter((x) => x !== p);
+      c.fame = Math.max(5, c.fame - 2);
+      news(w, sport, `${p.name}透過入札制度赴海外，${c.name}取得讓渡金。`, [c.id], true);
+      fx.push({ club: c.id, rev: bid, cost: 0, log: `✈️ ${p.name}入札成立。` });
+      return {};
+    }
+    case "register": {
+      const p = c.roster.find((x) => x.id === a.player);
+      if (!p?.dev) return { error: "這位不是育成選手" };
+      if (supportCount(c) >= SPORT_RULE.rosterMax[sport]) return { error: "支配下 70 人已滿" };
+      const cost = signFee({ ...p, salary: salaryFor(c, p.ovr) });
+      const no = pay(cost);
+      if (no) return no;
+      delete p.dev;
+      p.salary = salaryFor(c, p.ovr);
+      news(w, sport, `${c.name}的${p.name}升上支配下。`, [c.id]);
+      return { cost };
+    }
+    case "develop": {
+      const p = c.roster.find((x) => x.id === a.player);
+      if (sport !== "baseball" || !p || p.dev) return { error: "不能轉育成" };
+      if (p.ovr >= 45 || p.service > 4) return { error: "只有年資淺、還沒站上一軍的能轉育成" };
+      p.dev = true;
+      p.salary = vScale(200_000);
+      return {};
+    }
+    case "farm": {
+      const p = c.roster.find((x) => x.id === a.player);
+      if (!p) return { error: "名單裡沒有這位" };
+      if (p.farm) delete p.farm;
+      else p.farm = true;
+      return {};
+    }
+    case "borrow": {
+      const to = clubOf(w, a.club);
+      const p = to?.roster.find((x) => x.id === a.player);
+      if (sport !== "soccer" || !to || !p || to.owner || to === c || p.loanFrom !== undefined) return { error: "只能向 NPC 俱樂部借人" };
+      if (!windowOpen()) return { error: "現在不是登錄窗口" };
+      if (to.roster.length <= 18 || p.ovr > scLevel[c.tier]! + 18) return { error: `${to.name}不願意借` };
+      const cost = Math.round(p.salary * 0.3);
+      const no = pay(cost);
+      if (no) return no;
+      to.roster = to.roster.filter((x) => x !== p);
+      c.roster.push({ ...p, loanFrom: to.id, years: 1, grudge: 0 });
+      news(w, sport, `${p.name}從${to.name}租借到${c.name}。`, [c.id]);
+      return { cost };
+    }
+    case "loanOut": {
+      const p = c.roster.find((x) => x.id === a.player);
+      if (sport !== "soccer" || !p || p.loanFrom !== undefined) return { error: "不能外借" };
+      if (ageOf(p, w.day) > 23) return { error: "只外借 23 歲以下的年輕人" };
+      if (c.roster.length <= SPORT_RULE.rosterMin[sport]) return { error: "名單太少" };
+      const hosts = w.clubs.filter((x) => x.sport === "soccer" && !x.owner && x.tier === Math.min(4, c.tier + 1));
+      const to = hosts[mix(w.seed, p.id, w.day) % hosts.length]!;
+      c.roster = c.roster.filter((x) => x !== p);
+      to.roster.push({ ...p, loanFrom: c.id });
+      news(w, sport, `${p.name}外借到${to.name}累積上場。`, [c.id]);
+      return {};
+    }
+    case "promote": {
+      const p = c.youth?.find((x) => x.id === a.player);
+      if (!p) return { error: "青年隊沒有這位" };
+      if (supportCount(c) >= SPORT_RULE.rosterMax[sport]) return { error: "名單已滿" };
+      c.youth = c.youth!.filter((x) => x !== p);
+      c.roster.push({ ...p, years: 3, salary: Math.min(ROOKIE_CAP, salaryFor(c, p.ovr)) });
+      news(w, sport, `${c.name}把青訓出身的${p.name}升上一隊。`, [c.id]);
+      return {};
+    }
+    case "manager": {
+      const m = w.managers?.find((x) => x.id === a.manager && x.sport === sport);
+      if (!m) return { error: "這位監督已經不在市場上" };
+      const no = pay(m.salary);
+      if (no) return no;
+      w.managers = w.managers!.filter((x) => x !== m);
+      c.manager = m;
+      news(w, sport, `${c.name}聘請${m.name}擔任監督。`, [c.id]);
+      return { cost: m.salary };
+    }
+    case "stadium": {
+      const order: Stadium[] = ["public", "designated", "own"];
+      if (order.indexOf(a.to) <= order.indexOf(c.stadium ?? "public")) return { error: "只能往上升級球場" };
+      const cost = stadiumCost(sport, a.to);
+      const no = pay(cost);
+      if (no) return no;
+      c.stadium = a.to;
+      news(w, sport, a.to === "own" ? `${c.name}的自有球場啟用。` : `${c.name}取得球場指定管理權。`, [c.id], true);
+      return { cost };
+    }
+    case "naming": {
+      if ((c.stadium ?? "public") === "public") return { error: "公營球場不能賣冠名權" };
+      if (c.naming) return { error: "冠名合約還沒到期" };
+      const sponsor = SPONSOR_NAMES[mix(w.seed, c.id, w.day) % SPONSOR_NAMES.length]!;
+      c.naming = { sponsor, annual: namingAnnual(c), until: 3 };
+      c.fame = Math.max(5, c.fame - 3);
+      news(w, sport, `${c.name}球場冠名為「${sponsor}球場」。`, [c.id], true);
+      return {};
+    }
+    case "seasonTicket":
+      c.seasonTicket = !!a.on;
+      return {};
+    case "shop":
+    case "brand": {
+      const slot = Number(a.slot);
+      if (!Number.isInteger(slot) || slot < 0 || slot >= FOOD_SLOTS) return { error: "沒有這個櫃位" };
+      const shops = c.shops ?? [];
+      const cur = shops.find((x) => x.slot === slot);
+      if (a.op === "brand") {
+        if (!cur) return { error: "這個櫃位是空的" };
+        if (!a.brand) {
+          delete cur.brand;
+          return {};
+        }
+        const own = brands(cur.category).find((b) => b.id === a.brand && b.key === a.key);
+        if (!own) return { error: "沒有這個業態的自有品牌" };
+        cur.brand = own;
+        return {};
+      }
+      if (a.sub === "open") {
+        if (cur) return { error: "這個櫃位已經有店了" };
+        const category = String(a.category ?? "");
+        if (!VENUE_FOODS.some((x) => x.id === category)) return { error: "攤位只能開餐飲店" };
+        const cost = shopBuildCost();
+        const no = pay(cost);
+        if (no) return no;
+        c.shops = [...shops, { slot, category, level: 1, mode: "lease", price: CATEGORY_BY_ID[category]!.refPrice, stock: 0, restock: true }];
+        return { cost };
+      }
+      if (!cur) return { error: "這個櫃位是空的" };
+      if (a.sub === "close") {
+        c.shops = shops.filter((x) => x !== cur);
+        fx.push({ club: c.id, rev: Math.round(shopBuildCost() * 0.3), cost: 0 });
+        return {};
+      }
+      if (a.sub === "upgrade") {
+        if (cur.level >= 3) return { error: "已經是最高級" };
+        const cost = shopUpgradeCost(cur.level);
+        const no = pay(cost);
+        if (no) return no;
+        cur.level = (cur.level + 1) as 2 | 3;
+        return { cost };
+      }
+      return { error: "沒有這個動作" };
     }
     default:
       return { error: "沒有這個動作" };

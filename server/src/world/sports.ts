@@ -3,8 +3,10 @@ import { BB_LEAGUE_NAME, PREFS_SPORT, SC_TIER_NAME, SPORT_RULE, SPORTS, baseKind
 import type { Repo } from "../db/repo";
 import { addLog } from "../sim/state";
 import { walletOf } from "../sim/wallet";
+import { namingAnnual, rentPerGame } from "../../../shared/src/game/sports/extras";
+import { ownBrands } from "@coidle/shared";
 import type { SportsBox } from "../sim/deep/sports";
-import { act, advance, bbPriceOf, claimClub, clubByOwner, clubOf, clubStrength, createClub, inBbWindow, initWorld, mediaPerDay, releaseFee, signFee, table, transferValue, upkeepPerDay, wagesPerDay, capacityOf, type Club, type Effect, type SportsAction, type SportsWorld } from "../../../shared/src/game/sports/world";
+import { act, advance, bbPriceOf, claimClub, clubByOwner, clubOf, clubStrength, createClub, inBbWindow, initWorld, mediaPerDay, releaseFee, signFee, table, transferValue, upkeepPerDay, wagesPerDay, capacityOf, licenceBlock, rainy, type Club, type Effect, type SportsAction, type SportsWorld } from "../../../shared/src/game/sports/world";
 import { ageOf, scoutNote, type Player } from "../../../shared/src/game/sports/players";
 
 export interface SportsHost {
@@ -58,7 +60,7 @@ export class SportsService {
         continue;
       }
       const kinds = new Set(Object.keys(have ?? {}).map(baseKind));
-      c.syn = { rail: kinds.has("rail"), food: kinds.has("food"), ads: kinds.has("ads"), hotel: kinds.has("hotel") };
+      c.syn = { rail: kinds.has("rail"), food: kinds.has("food"), ads: kinds.has("ads"), hotel: kinds.has("hotel"), talent: kinds.has("talent"), tech: kinds.has("tech") };
     }
     const fx = advance(w, day);
     this.save();
@@ -83,9 +85,20 @@ export class SportsService {
           box.inbox = { rev: (box.inbox?.rev ?? 0) + e.rev, cost: (box.inbox?.cost ?? 0) + e.cost };
           if (e.log) addLog(s, "info", e.log);
           if (e.homeGame) s.sportsDay = day;
+          if (e.streak) s.sportsSale = { until: day + 2, club: c.name };
+          // 上市集團：奪冠利多、醜聞利空（反映在公司估值上 30 天）
+          if (e.champion) s.sportsStock = { until: day + 30, mult: 1.06 };
+          if (e.scandal) s.sportsStock = { until: day + 14, mult: 0.96 };
         }
       });
     }
+    // 日本一決定戰、盃賽決賽：兩隊本據地的商場當天人潮增加
+    const big = new Set(w.eventPrefs ?? []);
+    if (big.size)
+      for (const id of this.host.mallIds()) {
+        const s = this.host.read(id);
+        if (s && big.has(this.host.prefOf(s) ?? "")) this.host.mutate(id, (m) => void (m.sportsDay = day));
+      }
     // 奪冠：本據地縣內的商場（含母公司）辦優勝特賣
     const champs = fx.filter((e) => e.champion).map((e) => clubOf(w, e.club)!);
     if (!champs.length) return;
@@ -147,8 +160,8 @@ export class SportsService {
     } else {
       const c = clubByOwner(w, owner, sport);
       if (!c) return { error: "還沒有球隊" };
-      const a = { ...args, op: action } as unknown as SportsAction;
-      const out = act(w, c, a, cash, fx);
+      const a = { ...args, op: action, sub: args.op } as unknown as SportsAction;
+      const out = act(w, c, a, cash, fx, (category) => ownBrands(s, category));
       if (out.error) return { error: out.error };
       cost = out.cost ?? 0;
     }
@@ -199,6 +212,11 @@ export class SportsService {
       ...((p.grudge ?? 0) >= 60 ? { unhappy: true } : {}),
       apps: p.apps ?? 0,
       stat: p.stat ?? 0,
+      ...(p.dev ? { dev: true } : {}),
+      ...(p.farm ? { farm: true } : {}),
+      ...(p.loanFrom !== undefined ? { loan: true } : {}),
+      ...(p.fa !== undefined ? { fa: true } : {}),
+      ...(p.form ? { form: p.form } : {}),
     };
   }
 
@@ -235,17 +253,31 @@ export class SportsService {
             titles: mine.titles ?? [],
             wish: mine.wish ?? [],
             roster: [...mine.roster].sort((a, b) => b.ovr - a.ovr).map((p) => ({ ...this.player(w, p, scout), fee: releaseFee(p) })),
+            youth: (mine.youth ?? []).map((p) => this.player(w, p, scout)),
+            shops: mine.shops ?? [],
+            manager: mine.manager ?? null,
+            stadium: mine.stadium ?? "public",
+            rent: rentPerGame(mine),
+            naming: mine.naming ?? null,
+            namingOffer: namingAnnual(mine),
+            seasonTicket: mine.seasonTicket !== false,
+            seats: mine.seats ?? 0,
+            books: mine.books ?? { cur: 0, past: [] },
+            licence: sport === "soccer" && mine.tier > 1 ? licenceBlock(mine, mine.tier - 1) : null,
           }
         : null,
       joinBlock: mine ? null : this.joinBlock(sport, s, vkey),
       clubs,
       others: other ? { club: other.id, roster: [...other.roster].sort((a, b) => b.ovr - a.ovr).map((p) => ({ ...this.player(w, p, scout), fee: transferValue(sport, p, w.day) })) } : null,
-      free: w.free.filter(isMine).sort((a, b) => b.ovr - a.ovr).slice(0, 30).map((p) => ({ ...this.player(w, p, scout), fee: signFee(p) })),
+      free: w.free.filter(isMine).sort((a, b) => b.ovr - a.ovr).slice(0, 30).map((p) => ({ ...this.player(w, p, scout), fee: signFee(p) * (p.fa !== undefined ? 2 : 1) })),
       draft: w.draft.filter(isMine).sort((a, b) => b.ovr + b.pot - a.ovr - a.pot).slice(0, 30).map((p) => this.player(w, p, scout)),
-      offers: mine ? w.offers.filter((o) => o.to === mine.id).map((o) => ({ id: o.id, from: clubOf(w, o.from)?.name ?? "", player: mine.roster.find((p) => p.id === o.player)?.name ?? "", fee: o.fee })) : [],
+      offers: mine ? w.offers.filter((o) => o.to === mine.id).map((o) => ({ id: o.id, from: clubOf(w, o.from)?.name ?? "", player: mine.roster.find((p) => p.id === o.player)?.name ?? "", fee: o.fee, ...(o.give !== undefined ? { give: clubOf(w, o.from)?.roster.find((p) => p.id === o.give)?.name ?? "" } : {}) })) : [],
       challenges: mine ? w.friendlies.filter((f) => f.b === mine.id && !f.accepted).map((f) => ({ club: f.a, name: clubOf(w, f.a)?.name ?? "" })) : [],
       news: w.news.filter((n) => n.sport === sport).slice(0, 30).map((n) => ({ day: n.day, text: n.text, ...(n.big ? { big: true } : {}), ...(mine && n.clubs.includes(mine.id) ? { mine: true } : {}) })),
-      matches: w.recent.filter((m) => m.sport === sport && mine && (m.home === mine.id || m.away === mine.id)).slice(0, 4).map((m) => ({ id: m.id, day: m.day, label: m.label, home: m.home, away: m.away, homeName: clubOf(w, m.home)?.name ?? "", awayName: clubOf(w, m.away)?.name ?? "", gate: m.gate, out: m.out })),
+      matches: w.recent.filter((m) => m.sport === sport && mine && (m.home === mine.id || m.away === mine.id)).slice(0, 4).map((m) => ({ id: m.id, day: m.day, label: m.label, home: m.home, away: m.away, homeName: clubOf(w, m.home)?.name ?? "", awayName: clubOf(w, m.away)?.name ?? "", gate: m.gate, out: m.out, ...(m.rain ? { rain: true } : {}), ...(m.night ? { night: true } : {}) })),
+      managers: (w.managers ?? []).filter((x) => x.sport === sport).sort((a, b) => b.skill - a.skill).map((x) => ({ id: x.id, name: x.name, style: x.style, skill: x.skill, salary: x.salary })),
+      homeToday: !!mine && w.recent.some((m) => m.home === mine.id && m.day === w.day),
+      rain: rainy(w.day),
       series: sport === "baseball" ? w.bb.series.map((x) => `${x.kind === "js" ? "日本一決定戰" : `${BB_LEAGUE_NAME[x.lg]!}高潮系列賽`}：${clubOf(w, x.a)?.name} ${x.wa}－${x.wb} ${clubOf(w, x.b)?.name}`) : Object.values(SC_TIER_NAME),
     };
   }

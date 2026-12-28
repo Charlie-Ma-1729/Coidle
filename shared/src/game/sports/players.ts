@@ -26,6 +26,18 @@ export interface Player {
   /** 本季出賽、得分相關（打者＝全壘打、投手＝勝投；足球＝進球） */
   apps?: number;
   stat?: number;
+  /** 育成選手（不能上一軍、不占支配下名額） */
+  dev?: boolean;
+  /** 放到二軍／板凳練（不上場但會長） */
+  farm?: boolean;
+  /** 大學・社會人出身（FA 年資少一年） */
+  col?: boolean;
+  /** 租借中：原球隊 */
+  loanFrom?: number;
+  /** 宣告 FA 時的原球隊 */
+  fa?: number;
+  /** 近況 -4～+4 */
+  form?: number;
 }
 
 export function rng(seed: number): () => number {
@@ -80,7 +92,8 @@ export function genRoster(sport: Sport, nextId: () => number, seed: number, day:
 export function growSeason(sport: Sport, p: Player, day: number, seed: number, training: number, medical: number): void {
   const r = rng(mix(seed, p.id, ymdOfDay(day).y));
   const age = ageOf(p, day);
-  const play = clamp((p.apps ?? 0) / (sport === "baseball" ? 80 : 25), 0, 1);
+  // 二軍與育成選手靠練習場累積；出賽的人看上場數
+  const play = p.farm || p.dev ? clamp(0.45 + 0.08 * training, 0, 1) : clamp((p.apps ?? 0) / (sport === "baseball" ? 80 : 25), 0, 1);
   if (age < 27) p.ovr += Math.round((p.pot - p.ovr) * (0.12 + 0.18 * play + 0.03 * training) * (0.6 + r() * 0.8));
   else if (age < 31) p.ovr += Math.round((r() - 0.45) * 4);
   else p.ovr -= Math.round((age - 30) * (0.7 + r()) * (1 - 0.15 * medical));

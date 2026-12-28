@@ -1,6 +1,7 @@
 // 伺服器給畫面的聯賽資料（不含素質與不滿數字）。
 import type { Sport } from "./data";
 import type { MatchOut } from "./match";
+import type { KeibaShop } from "../deep/keibaRules";
 
 export interface SportsPlayerView {
   id: number;
@@ -18,6 +19,11 @@ export interface SportsPlayerView {
   stat: number;
   /** 簽約金、轉隊行情 */
   fee?: number;
+  dev?: boolean;
+  farm?: boolean;
+  loan?: boolean;
+  fa?: boolean;
+  form?: number;
 }
 export interface SportsClubView {
   id: number;
@@ -44,6 +50,8 @@ export interface SportsMatchView {
   awayName: string;
   gate: number;
   out: MatchOut;
+  rain?: boolean;
+  night?: boolean;
 }
 export interface SportsMyClub extends SportsClubView {
   style: string;
@@ -57,6 +65,17 @@ export interface SportsMyClub extends SportsClubView {
   titles: string[];
   wish: number[];
   roster: SportsPlayerView[];
+  youth: SportsPlayerView[];
+  shops: KeibaShop[];
+  manager: { name: string; style: string; skill: number; salary: number } | null;
+  stadium: "public" | "designated" | "own";
+  rent: number;
+  naming: { sponsor: string; annual: number; until: number } | null;
+  namingOffer: number;
+  seasonTicket: boolean;
+  seats: number;
+  books: { cur: number; past: number[] };
+  licence: string | null;
 }
 export interface SportsView {
   sport: Sport;
@@ -70,9 +89,13 @@ export interface SportsView {
   others: { club: number; roster: SportsPlayerView[] } | null;
   free: SportsPlayerView[];
   draft: SportsPlayerView[];
-  offers: { id: number; from: string; player: string; fee: number }[];
+  offers: { id: number; from: string; player: string; fee: number; give?: string }[];
   challenges: { club: number; name: string }[];
   news: { day: number; text: string; big?: boolean; mine?: boolean }[];
   matches: SportsMatchView[];
   series: string[];
+  managers: { id: number; name: string; style: string; skill: number; salary: number }[];
+  /** 今天是不是主場比賽日、有沒有下雨 */
+  homeToday: boolean;
+  rain: boolean;
 }

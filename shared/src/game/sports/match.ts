@@ -41,7 +41,7 @@ const best = (list: Player[], n: number): Player[] => [...list].sort((a, b) => b
 /** 上場名單：受傷的不算；外籍最多 foreignMax 人 */
 export function fit(players: Player[], day: number, foreignMax = 5): Player[] {
   let f = 0;
-  return best(players.filter((p) => (p.hurt ?? 0) <= day), players.length).filter((p) => !p.foreign || ++f <= foreignMax);
+  return best(players.filter((p) => (p.hurt ?? 0) <= day && !p.dev && !p.farm), players.length).filter((p) => !p.foreign || ++f <= foreignMax);
 }
 
 export function lineupBb(side: Side, day: number, gameNo: number): { pitchers: Player[]; batters: Player[] } {

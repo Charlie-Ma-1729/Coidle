@@ -14,6 +14,19 @@ const actions: DeepModule["actions"] = {
   answer: { label: "回覆別隊出價", scope: "fin" },
   friendly: { label: "下戰書" },
   friendlyAnswer: { label: "回覆戰書" },
+  post: { label: "用入札制度送選手出海", scope: "fin" },
+  register: { label: "支配下登錄", scope: "fin" },
+  develop: { label: "轉為育成" },
+  farm: { label: "調整一、二軍" },
+  borrow: { label: "租借選手", scope: "fin" },
+  loanOut: { label: "外借年輕選手" },
+  promote: { label: "升上青訓選手", scope: "fin" },
+  manager: { label: "聘請監督", scope: "fin" },
+  stadium: { label: "取得球場", scope: "authority" },
+  naming: { label: "賣球場冠名權", scope: "fin" },
+  seasonTicket: { label: "決定賣不賣季票" },
+  shop: { label: "經營場內攤商", scope: "fin" },
+  brand: { label: "讓自有品牌進駐攤位" },
 };
 
 export const BASEBALL_DEEP: DeepModule = { kind: "baseball", actions };

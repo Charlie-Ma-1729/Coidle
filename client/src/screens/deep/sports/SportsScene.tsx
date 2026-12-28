@@ -1,12 +1,13 @@
 // 職業運動事業（棒球、足球）：轉播、球員、補強、球場、聯盟。資料來自全服聯賽（/api/malls/:id/sports/:sport）。
 import { useCallback, useEffect, useRef, useState } from "preact/hooks";
-import { BB_LEAGUE_NAME, FACILITIES, facilityCost, PREFS_SPORT, SC_TIER_NAME, SPORT_RULE, STYLES, baseKind, ymdOfDay, yenText, type FacilityId, type Sport, type SportsPlayerView, type SportsView } from "@coidle/shared";
+import { BB_LEAGUE_NAME, FACILITIES, facilityCost, stadiumCost, PREFS_SPORT, SC_TIER_NAME, SPORT_RULE, STYLES, baseKind, ymdOfDay, yenText, type FacilityId, type Sport, type SportsPlayerView, type SportsView } from "@coidle/shared";
 import { Btn, Card } from "../../../components/ui";
 import { VTab } from "../../../components/VTabs";
 import { request } from "../../../api";
 import { errMsg, mallId, run, toast } from "../../../store";
 import type { DeepSceneProps } from "../index";
 import { SportsStage, type StageData } from "./SportsStage";
+import { StallStreet } from "../keiba/StallStreet";
 import "./sports.css";
 
 const dateText = (day: number): string => {
@@ -29,10 +30,12 @@ function Stage({ data }: { data: StageData }) {
   return <div class="sp-stage" ref={host} />;
 }
 
-export function SportsScene({ s, vkey }: DeepSceneProps) {
+export function SportsScene({ s, v, vkey }: DeepSceneProps) {
   const sport = baseKind(vkey) as Sport;
   const [view, setView] = useState<SportsView | null>(null);
   const [peek, setPeek] = useState(0);
+  const [fast, setFast] = useState(false);
+  const [give, setGive] = useState(0);
   const load = useCallback(() => {
     void request<SportsView>("GET", `/api/malls/${mallId.value}/sports/${sport}${peek ? `?peek=${peek}` : ""}`).then(setView, (e) => toast(errMsg(e), "error"));
   }, [sport, peek]);
@@ -57,7 +60,12 @@ export function SportsScene({ s, vkey }: DeepSceneProps) {
   return (
     <>
       <VTab id="game">
-        <Stage data={{ mode: sport === "baseball" ? "bb" : "sc", match, us: c.name }} />
+        <Stage data={{ mode: sport === "baseball" ? "bb" : "sc", match, us: c.name, fast }} />
+        <div class="row sp-wrap">
+          <Btn small kind={fast ? "primary" : "ghost"} onClick={() => setFast(!fast)}>⏩ 快轉看精華</Btn>
+          {match?.rain && <span class="small">🌧️ 雨戰</span>}
+          {match?.night && <span class="small">🌙 夜間照明</span>}
+        </div>
         <p class="small">
           {view.season} 季・{view.stageText}　｜　{c.name}　{c.w} 勝 {c.l} 敗 {c.d} 和　｜　戰力 {c.strength}　人氣 {c.fame}
         </p>
@@ -77,10 +85,37 @@ export function SportsScene({ s, vkey }: DeepSceneProps) {
         )}
       </VTab>
       <VTab id="team">
+        <Stage data={{ mode: "office", club: c, draft: view.draft.slice(0, 5).map((p) => `${p.pos} ${p.name}`) }} />
+        <Card title="監督" right={c.manager ? <span class="small">{c.manager.name}（能力 {c.manager.skill}・{(STYLES[sport] as Record<string, string>)[c.manager.style]}）</span> : <span class="small dim">還沒有監督</span>}>
+          <p class="small dim">監督擅長的方針和球隊方針一致時加成更多。薪水按年計。</p>
+          <div class="sp-players">
+            {view.managers.map((m) => (
+              <div key={m.id} class="sp-row">
+                <span>{m.name}<span class="small dim">　能力 {m.skill}　擅長 {(STYLES[sport] as Record<string, string>)[m.style]}　年薪 {yenText(m.salary)}</span></span>
+                <Btn small kind="ghost" onClick={() => act("manager", { manager: m.id }, `${m.name} 就任`)}>聘請</Btn>
+              </div>
+            ))}
+          </div>
+        </Card>
+        {sport === "soccer" && (
+          <Card title="青訓學院" right={<span class="small dim">每年 6 月出新人，在球場頁升級學院</span>}>
+            <Players list={c.youth} sport={sport} draft>
+              {(p) => <Btn small kind="primary" onClick={() => act("promote", { player: p.id }, `${p.name} 升上一隊`)}>升一隊</Btn>}
+            </Players>
+          </Card>
+        )}
         <Card title={`名單 ${c.roster.length}／${SPORT_RULE.rosterMax[sport]} 人`} right={<span class="small dim">年薪合計約 {yenText(c.wagesDay * 365)}</span>}>
           <Players list={c.roster} sport={sport}>
             {(p) => (
               <>
+                {p.dev ? (
+                  <Btn small kind="primary" onClick={() => act("register", { player: p.id }, `${p.name} 支配下登錄`)}>支配下登錄</Btn>
+                ) : (
+                  <Btn small kind={p.farm ? "primary" : "ghost"} onClick={() => act("farm", { player: p.id })}>{p.farm ? (sport === "baseball" ? "二軍中・升一軍" : "板凳中・排回") : sport === "baseball" ? "下二軍" : "放板凳"}</Btn>
+                )}
+                {sport === "baseball" && !p.dev && p.ovr < 45 && <Btn small kind="ghost" onClick={() => act("develop", { player: p.id }, `${p.name} 轉為育成`)}>轉育成</Btn>}
+                {sport === "baseball" && !p.dev && p.ovr >= 68 && p.age <= 31 && <Btn small kind="ghost" onClick={() => act("post", { player: p.id }, `${p.name} 入札成立`)}>入札</Btn>}
+                {sport === "soccer" && !p.loan && p.age <= 23 && <Btn small kind="ghost" onClick={() => act("loanOut", { player: p.id }, `${p.name} 外借`)}>外借</Btn>}
                 <Btn small kind="ghost" onClick={() => act("renew", { player: p.id, years: 3 }, `和 ${p.name} 續約 3 季`)}>續約 3 季</Btn>
                 <Btn small kind="ghost" onClick={() => act("release", { player: p.id }, `${p.name} 離隊`)}>解約</Btn>
               </>
@@ -93,7 +128,7 @@ export function SportsScene({ s, vkey }: DeepSceneProps) {
           <Card title="別隊的出價">
             {view.offers.map((o) => (
               <div key={o.id} class="sp-row">
-                <span>{o.from} 出 {yenText(o.fee)} 要 {o.player}</span>
+                <span>{o.from} 出 {yenText(o.fee)}{o.give ? ` ＋ ${o.give}` : ""} 要 {o.player}</span>
                 <span class="row">
                   <Btn small kind="primary" onClick={() => act("answer", { offer: o.id, yes: true }, "成交")}>放人</Btn>
                   <Btn small onClick={() => act("answer", { offer: o.id, yes: false })}>拒絕</Btn>
@@ -125,16 +160,38 @@ export function SportsScene({ s, vkey }: DeepSceneProps) {
             </select>
           </label>
           {view.others && view.others.club === peek && (
-            <Players list={view.others.roster.slice(0, 16)} sport={sport}>
-              {(p) => <Btn small kind="ghost" onClick={() => act("offer", { club: peek, player: p.id, fee: p.fee }, "出價送出")}>出價 {yenText(p.fee ?? 0)}</Btn>}
-            </Players>
+            <>
+              <label class="small">
+                拿自己的人去換（可不選）　
+                <select value={give} onChange={(e) => setGive(Number((e.target as HTMLSelectElement).value))}>
+                  <option value={0}>只出錢</option>
+                  {c.roster.map((p) => <option key={p.id} value={p.id}>{p.pos} {p.name}（{p.ovr}）</option>)}
+                </select>
+              </label>
+              <Players list={view.others.roster.slice(0, 16)} sport={sport}>
+                {(p) => (
+                  <>
+                    <Btn small kind="ghost" onClick={() => act("offer", { club: peek, player: p.id, fee: give ? Math.round((p.fee ?? 0) * 0.3) : p.fee, ...(give ? { give } : {}) }, "出價送出")}>{give ? `交換＋${yenText(Math.round((p.fee ?? 0) * 0.3))}` : `出價 ${yenText(p.fee ?? 0)}`}</Btn>
+                    {sport === "soccer" && <Btn small kind="ghost" onClick={() => act("borrow", { club: peek, player: p.id }, `租借 ${p.name}`)}>租借一季</Btn>}
+                  </>
+                )}
+              </Players>
+            </>
           )}
         </Card>
       </VTab>
       <VTab id="park">
-        <Stage data={{ mode: "park", sport, club: c }} />
+        <Stage data={{ mode: "park", sport, club: c, rain: view.rain }} />
+        <Card title="球場" right={<span class="small dim">{c.stadium === "public" ? `每場租金 ${yenText(c.rent)}` : c.stadium === "designated" ? "指定管理中" : "自有球場"}</span>}>
+          <div class="row sp-wrap">
+            {c.stadium === "public" && <Btn small onClick={() => act("stadium", { to: "designated" }, "取得指定管理權")}>爭取指定管理 {yenText(stadiumCost(sport, "designated"))}</Btn>}
+            {c.stadium !== "own" && <Btn small onClick={() => act("stadium", { to: "own" }, "自有球場啟用")}>蓋自有球場 {yenText(stadiumCost(sport, "own"))}</Btn>}
+            {c.naming ? <span class="small">冠名：{c.naming.sponsor}球場（剩 {c.naming.until} 季，年 {yenText(c.naming.annual)}）</span> : c.stadium !== "public" && <Btn small onClick={() => act("naming", {}, "冠名簽約")}>賣冠名權（年約 {yenText(c.namingOffer)}）</Btn>}
+            <Btn small kind={c.seasonTicket ? "primary" : "ghost"} onClick={() => act("seasonTicket", { on: !c.seasonTicket })}>季票：{c.seasonTicket ? "開賣" : "不賣"}{c.seats ? `（本季 ${c.seats.toLocaleString()} 席）` : ""}</Btn>
+          </div>
+        </Card>
         <Card title="球場與設施">
-          {Object.entries(FACILITIES).map(([id, f]) => {
+          {Object.entries(FACILITIES).filter(([id]) => sport === "soccer" || id !== "academy").map(([id, f]) => {
             const lv = c.fac[id] ?? 0;
             return (
               <div key={id} class="sp-row">
@@ -143,7 +200,7 @@ export function SportsScene({ s, vkey }: DeepSceneProps) {
               </div>
             );
           })}
-          {sport === "soccer" && c.tier > 1 && (c.fac.seats ?? 0) < SPORT_RULE.license[c.tier - 1]! && <p class="small">📋 看台要到 Lv.{SPORT_RULE.license[c.tier - 1]} 才拿得到{SC_TIER_NAME[c.tier - 1]}的執照。</p>}
+          {c.licence && <p class="small">📋 {SC_TIER_NAME[c.tier - 1]}執照：{c.licence}。</p>}
         </Card>
         <Card title={`票價 ×${c.ticket.toFixed(2)}`} right={<span class="small dim">太貴觀眾會跑掉</span>}>
           <div class="row sp-wrap">
@@ -153,6 +210,10 @@ export function SportsScene({ s, vkey }: DeepSceneProps) {
           </div>
           <p class="small dim">每天固定：轉播與贊助 +{yenText(c.mediaDay)}，年薪 −{yenText(c.wagesDay)}，球場維護 −{yenText(c.upkeepDay)}。門票在比賽日入帳。</p>
         </Card>
+      </VTab>
+      <VTab id="food">
+        <StallStreet s={s} v={v} vkey={vkey} shops={c.shops} open={view.homeToday} dayName="主場比賽日" send={(action, args, done) => act(action, args, done)} />
+        <p class="small dim">照賽馬場的美食層：招商收租金與抽成，有自家外食品牌可以讓它進駐。主場比賽日依觀眾人數入帳。</p>
       </VTab>
       <VTab id="league">
         {view.challenges.map((f) => (
@@ -209,6 +270,10 @@ function Players(props: { list: SportsPlayerView[]; sport: Sport; draft?: boolea
           <span>
             <b class="sp-pos">{p.pos}</b> {p.name}
             {p.foreign ? "（外籍）" : ""}
+            {p.dev && <span class="sp-tag">育成</span>}
+            {p.loan && <span class="sp-tag">租借</span>}
+            {p.fa && <span class="sp-tag">FA</span>}
+            {!!p.form && !props.draft && <span class="small">　{p.form > 1 ? "🔺狀態好" : p.form < -1 ? "🔻低潮" : ""}</span>}
             <span class="small dim">　{p.age} 歲　{props.draft ? p.note : `實力 ${p.ovr}　年薪 ${yenText(p.salary)}${p.years ? `　約剩 ${p.years} 季` : ""}`}{!props.draft && p.age < 24 ? `　${p.note}` : ""}</span>
             {!!p.hurtDays && <span class="sp-tag">傷 {p.hurtDays} 天</span>}
             {p.unhappy && <span class="sp-tag">心生不滿</span>}

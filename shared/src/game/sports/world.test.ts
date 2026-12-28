@@ -27,6 +27,32 @@ describe("職業運動聯賽", () => {
     expect(wagesPerDay(bb)).toBeGreaterThan(0);
     expect(run().w.news.map((n) => n.text)).toEqual(w.news.map((n) => n.text));
   });
+  it("進階動作：監督、球場、攤商、二軍、FA 與育成", () => {
+    const w = initWorld(11, START);
+    claimClub(w, w.clubs[0]!.id, { mall: 1, vkey: "baseball" }, "甲", "東京都");
+    createClub(w, { mall: 1, vkey: "soccer" }, "乙", "大阪府");
+    const bb = clubByOwner(w, { mall: 1, vkey: "baseball" }, "baseball")!;
+    const sc = clubByOwner(w, { mall: 1, vkey: "soccer" }, "soccer")!;
+    advance(w, START + 1);
+    const rich = 1e15;
+    const ok = (r: { error?: string }) => expect(r.error).toBeUndefined();
+    for (const c of [bb, sc]) {
+      ok(act(w, c, { op: "manager", manager: w.managers!.find((m) => m.sport === c.sport)!.id }, rich, []));
+      expect(act(w, c, { op: "naming" }, rich, []).error).toBeTruthy();
+      ok(act(w, c, { op: "stadium", to: "designated" }, rich, []));
+      ok(act(w, c, { op: "naming" }, rich, []));
+      ok(act(w, c, { op: "shop", slot: 0, sub: "open", category: "ramen" }, rich, []));
+      ok(act(w, c, { op: "farm", player: c.roster[0]!.id }, rich, []));
+    }
+    ok(act(w, sc, { op: "upgrade", facility: "academy" }, rich, []));
+    const fx = advance(w, dayOfYmd(2029, 3, 1));
+    expect(bb.shops![0]!.last!.revenue).toBeGreaterThan(0);
+    expect(bb.roster.some((p) => p.dev)).toBe(true);
+    expect(sc.youth!.length).toBe(1);
+    ok(act(w, sc, { op: "promote", player: sc.youth![0]!.id }, rich, []));
+    expect(fx.some((e) => e.log?.includes("季票"))).toBe(true);
+    expect(bb.books!.past.length).toBeGreaterThan(0);
+  });
   it("同一個事業不能有第二支；錢不夠不能簽人", () => {
     const w = initWorld(7, START);
     const o = { mall: 1, vkey: "baseball" };

@@ -40,7 +40,11 @@ export const STYLES = {
 /** 設施：每級效果在 world.ts 用，價格是升到下一級的費用基準 */
 export const FACILITIES = {
   seats: { name: "看台", hint: "容納人數", max: 5, cost: vScale(30_000_000) },
-  fanzone: { name: "球場餐飲與周邊", hint: "每位觀眾多花一點", max: 5, cost: vScale(15_000_000) },
+  fanzone: { name: "周邊商店", hint: "每位觀眾多買一點周邊", max: 5, cost: vScale(15_000_000) },
+  box: { name: "包廂席", hint: "企業包廂收入（指定管理或自有球場）", max: 3, cost: vScale(30_000_000) },
+  pitch: { name: "草皮", hint: "受傷少", max: 3, cost: vScale(8_000_000) },
+  roof: { name: "屋頂", hint: "下雨觀眾不跑掉（自有球場）", max: 1, cost: vScale(120_000_000) },
+  academy: { name: "青訓學院", hint: "每年出青年選手；升甲級、乙級的執照要件（足球）", max: 5, cost: vScale(25_000_000) },
   screen: { name: "大螢幕與燈光", hint: "觀眾與贊助", max: 3, cost: vScale(12_000_000) },
   training: { name: "練習場與宿舍", hint: "選手成長、受傷少", max: 5, cost: vScale(20_000_000) },
   scout: { name: "球探網", hint: "看得準、選秀與外援更好", max: 5, cost: vScale(10_000_000) },
@@ -64,7 +68,7 @@ export const SPORT_RULE = {
   license: { 1: 3, 2: 2, 3: 1, 4: 0 } as Record<number, number>,
   /** 名單上限 */
   rosterMax: { baseball: 70, soccer: 35 } as Record<Sport, number>,
-  rosterMin: { baseball: 25, soccer: 18 } as Record<Sport, number>,
+  rosterMin: { baseball: 25, soccer: 20 } as Record<Sport, number>,
   /** 外籍上場上限 */
   foreignMax: { baseball: 5, soccer: 5 } as Record<Sport, number>,
 } as const;
