@@ -32,6 +32,7 @@ import {
   type TaxState,
 } from "@coidle/shared";
 import { addLog, nextId } from "./state";
+import { forceBankruptcy } from "./bankruptcy";
 import type { TimeInfo } from "./time";
 
 const money = (n: number) => `¥${Math.round(n).toLocaleString("en-US")}`;
@@ -49,7 +50,7 @@ export function newTaxState(): TaxState {
     monthRoyaltyBase: 0,
     bills: [],
     history: [],
-    totalPaid: { consumption: 0, corporate: 0, corporate_interim: 0, property: 0, social: 0, bonus: 0, royalty: 0, site_rent: 0 },
+    totalPaid: { consumption: 0, corporate: 0, corporate_interim: 0, property: 0, social: 0, bonus: 0, royalty: 0, site_rent: 0, founding_levy: 0 },
   };
 }
 
@@ -249,7 +250,7 @@ function prevQuarterLabel(m: number): string {
 function record(s: MallState, kind: ObligationKind, label: string, amount: number, late: boolean): void {
   s.tax.history.unshift({ tick: s.tick, kind, label, amount: Math.round(amount), late });
   if (s.tax.history.length > MAX_HISTORY) s.tax.history.length = MAX_HISTORY;
-  if (amount > 0 && kind !== "site_rent") s.tax.totalPaid[kind] = (s.tax.totalPaid[kind] ?? 0) + amount; // 地租不是稅，不算進納稅成就
+  if (amount > 0 && kind !== "site_rent" && kind !== "founding_levy") s.tax.totalPaid[kind] = (s.tax.totalPaid[kind] ?? 0) + amount; // 地租不是稅，不算進納稅成就
   // 國庫：稅款才算（地租、社會保險、獎金、著作權使用費不是付給政府的稅）
   if (amount > 0 && (kind === "consumption" || kind === "corporate" || kind === "corporate_interim" || kind === "property")) s.govTax = (s.govTax ?? 0) + amount;
 }
@@ -260,6 +261,16 @@ export function settleBills(s: MallState): void {
   let overdue = false;
   for (const b of t.bills.slice().sort((x, y) => x.dueTick - y.dueTick)) {
     if (b.dueTick > s.tick) continue;
+    // 追徵規費（特案）：到期全額扣，不夠就扣成負數並直接進清算
+    if (b.kind === "founding_levy") {
+      const owe = billOutstanding(b);
+      s.funds -= owe;
+      record(s, b.kind, b.label, owe, false);
+      note(s, `${OBLIGATION_NAMES[b.kind].icon} 強制扣繳：${b.label} ${money(owe)}`);
+      t.bills = t.bills.filter((x) => x.uid !== b.uid);
+      if (s.funds < 0) forceBankruptcy(s);
+      continue;
+    }
     if (b.dueTick + TICKS_PER_DAY <= s.tick && billOutstanding(b) > 0) b.lateFee += Math.round((b.amount - b.paid) * LATE_FEE_PER_DAY);
     const owe = billOutstanding(b);
     const pay = Math.min(owe, Math.max(0, Math.floor(s.funds)));

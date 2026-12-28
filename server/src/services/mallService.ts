@@ -1,3 +1,4 @@
+import { LevyService } from "../special/levy";
 import { specialBase, specialMoney, specialWallet } from "../sim/special";
 import { randomInt } from "node:crypto";
 import { MALL_RENAME, mallRenameCost, timeInfo,
@@ -95,6 +96,7 @@ import { MALL_RENAME, mallRenameCost, timeInfo,
   INITIAL_FUNDS,
   INITIAL_SHARES,
   NEW_MALL,
+  MEDIA_ACCOUNT,
   MAX_TOTAL_SHARES,
   OFFER_TTL_MS,
   RELATED_STAKE_PCT,
@@ -574,6 +576,7 @@ export class MallService {
   readonly compete: CompeteService;
   /** 虛擬社群「町聲」 */
   readonly community: CommunityService;
+  readonly levy: LevyService;
   readonly nearby: NearbyEventService;
   /** NPC 商場的自動出手與回覆 */
   readonly npcActor: NpcActor;
@@ -637,6 +640,21 @@ export class MallService {
       },
       assertCanInteract: (id) => this.assertCanInteract(id),
       related: (a, b) => this.related(a, b),
+    });
+    this.levy = new LevyService({
+      now: () => this.now(),
+      serverTick: () => this.serverTick(),
+      getMeta: (k) => repo.getMeta(k),
+      setMeta: (k, v) => repo.setMeta(k, v),
+      exists: (id) => !!repo.mallById(id),
+      ownedBy: (id, username) => !!repo.mallById(id) && repo.members(id).some((m) => m.isOwner && repo.userById(m.userId)?.username === username),
+      state: (id) => this.load(id),
+      issue: (id, amount, dueTick) =>
+        this.mutate(id, (s) => {
+          s.tax.bills.push({ uid: `levy-${id}`, kind: "founding_levy", label: "營業登記開辦規費（追徵）", amount, createdTick: s.tick, dueTick, paid: 0, lateFee: 0 });
+          addLog(s, "warn", `📑 商場營業登記所送達追徵催告書：開辦規費 ¥${amount.toLocaleString("en-US")}，請到稅務頁查看。`);
+        }),
+      post: (text, visibleAt) => void this.community.db.add({ ts: visibleAt, visible_at: visibleAt, author_key: MEDIA_ACCOUNT.key, author_name: MEDIA_ACCOUNT.name, handle: MEDIA_ACCOUNT.handle, author_kind: "media", kind: "news", text, reviewed: 1, base_likes: 120, base_reposts: 60 }),
     });
     this.community = new CommunityService(repo, now, {
       entries: () => this.world.view().entries,
@@ -1771,6 +1789,7 @@ export class MallService {
     if (this.repo.groupOfHq(mallId) !== null) throw new ServiceError(409, "集團本部的成員跟著集團股份走，不能自己退出");
     const m = this.repo.member(mallId, userId);
     if (!m) throw new ServiceError(404, "你不在這座商場裡");
+    if (m.is_owner && this.levy.held(mallId)) throw new ServiceError(409, "這座商場有開辦規費追徵案，繳清前不能離開或解散");
     const count = this.repo.memberCount(mallId);
     if (m.is_owner && count > 1) throw new ServiceError(409, "你是創辦人，請先把創辦人轉讓給其他成員");
     if (count <= 1) {
@@ -2267,6 +2286,7 @@ export class MallService {
 
   deleteAccount(userId: number): void {
     this.assertLeavable(userId);
+    if (this.repo.mallsOfUser(userId).some((m) => m.is_owner === 1 && this.levy.held(m.id))) throw new ServiceError(409, "你名下的商場有開辦規費追徵案，繳清前不能刪除帳號");
     for (const m of this.repo.mallsOfUser(userId)) {
       const count = this.repo.memberCount(m.id);
       if (m.is_owner === 1 && count > 1 && !this.isNewMall(m.id)) throw new ServiceError(409, `「${m.name}」還有其他成員，請先轉讓創辦人或離開商場`);
@@ -2722,6 +2742,7 @@ export class MallService {
     this.assertEquityMall(mallId);
     this.assertEquityOpen(mallId);
     MallService.wholeShares(shares);
+    if (this.levy.unpaid(mallId)) throw new ServiceError(409, "追徵的開辦規費繳清前不能把股份賣回給商場");
     const held = this.repo.sharesOf(mallId, userId);
     if (held < shares) throw new ServiceError(400, held > 0 ? `你只有 ${held.toLocaleString()} 股` : "你沒有這座商場的股份");
     this.assertEquityEligible(userId, "你");
@@ -2775,6 +2796,7 @@ export class MallService {
     this.assertNotHqEquity(mallId);
     this.assertEquityMall(mallId);
     this.assertEquityOpen(mallId);
+    if (this.levy.unpaid(mallId)) throw new ServiceError(409, "追徵的開辦規費繳清前不能發股利");
     if (!byVote) this.assertAuthority(mallId, userId, "宣布發股利"); // 股東會決議通過的股利由提案人名義發，不需要管事的權限（上限與冷卻照舊）
     if (typeof amount !== "number" || !Number.isInteger(amount) || amount < DIVIDEND_MIN) throw new ServiceError(400, `股利一次至少 ${DIVIDEND_MIN.toLocaleString()}（整數）`);
     this.assertCanInteract(mallId);
@@ -4313,6 +4335,7 @@ export class MallService {
       this.compete.tickIncidents();
       this.compete.tickMoles();
       this.community.tick();
+      this.levy.step();
       this.virtual.tick();
       this.gov.tick();
       this.drainKeibaBirths();

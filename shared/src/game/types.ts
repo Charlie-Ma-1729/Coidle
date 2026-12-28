@@ -1500,7 +1500,7 @@ export interface WorkshopState {
 
 // ───────── 稅務與法規（日本制度） ─────────
 
-export type ObligationKind = "consumption" | "corporate" | "corporate_interim" | "property" | "social" | "bonus" | "royalty" | "site_rent";
+export type ObligationKind = "consumption" | "corporate" | "corporate_interim" | "property" | "social" | "bonus" | "royalty" | "site_rent" | "founding_levy";
 
 /** 一張要繳的帳單：到期自動從資金扣款；資金不足就先繳一部分，餘額每天加收延滯稅 */
 export interface Obligation {

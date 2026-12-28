@@ -140,6 +140,12 @@ function startBankruptcy(s: MallState, filing: "self" | "bank"): void {
   addLog(s, "warn", `⚖️ 破產手続開始：${filing === "bank" ? "銀行申立" : "自行申立"}。管財人${trustee}接管商場，全部指令凍結；債權申報後逐日變賣資產。`);
 }
 
+/** 強制移付清算（追徵規費扣不足額） */
+export function forceBankruptcy(s: MallState): void {
+  const stage = s.insolvency?.stage;
+  if (stage !== "bankrupt" && stage !== "closed") startBankruptcy(s, "bank");
+}
+
 // ───────── 每日 ─────────
 
 /** 每個遊戲日結束時（日報、稅務之後）呼叫 */

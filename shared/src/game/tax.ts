@@ -185,6 +185,7 @@ export const OBLIGATION_NAMES: Record<ObligationKind, { name: string; icon: stri
   social: { name: "社會保險（雇主負擔）", icon: "🧑‍💼", law: "健康保險・厚生年金・雇用保險・勞災保險，次月繳納" },
   bonus: { name: "夏冬獎金", icon: "🎁", law: "慣例的賞與（6、12 月），含社會保險負擔" },
   royalty: { name: "著作權使用費", icon: "🎵", law: "著作權法：播放音樂的 KTV 向管理團體繳納" },
+  founding_levy: { name: "營業登記開辦規費（追徵）", icon: "📑", law: "商場營業登記規程第 12 條：原登記名義人帳戶註銷而規費未納者，由承繼營業權及持分之人繳納；逾期強制扣繳，不足額移付清算" },
   site_rent: { name: "商場地租", icon: "📍", law: "站前土地租賃：每月 1 日開立上個月的地租（依站分級、縣地價、商場規模）；不是稅，但帳單與延滯規則相同" },
 };
 

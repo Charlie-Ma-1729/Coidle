@@ -189,6 +189,22 @@ function Rules({ s }: { s: PublicMallState }) {
   );
 }
 
+/** 特案：未繳開辦規費的追徵催告書 */
+function LevyNotice({ s, b }: { s: PublicMallState; b: PublicMallState["tax"]["bills"][number] }) {
+  return (
+    <div class="alert red">
+      <h4>📑 營業登記開辦規費追徵決定暨繳納催告書</h4>
+      <p class="small">經本所清查營業登記簿，本商場之原登記名義人帳戶業已註銷，其應納之營業登記開辦規費迄未繳納。現本商場之營業權及持分已歸台端所有，依《商場營業登記規程》第 12 條，該項規費由台端承繼繳納。</p>
+      <p class="small">
+        追徵金額：<b>{money(billOutstanding(b))}</b>（僅就未納規費追徵，不加計罰鍰及利息）<br />
+        繳納期限：<b>{dateText(b.dueTick)}</b><br />
+        逾期未納者，逕自本商場營業資金強制扣繳；資金不足之差額列為負債，即時移付清算程序。
+      </p>
+      <p class="small dim">商場營業登記所</p>
+    </div>
+  );
+}
+
 export function Tax() {
   const s = state.value;
   if (!s) return null;
@@ -201,6 +217,7 @@ export function Tax() {
           <p class="small">資金不足，沒能全額繳納。逾期每天加收延滯稅，也會讓稽查變頻繁。賺到錢會自動補繳。</p>
         </div>
       )}
+      {s.tax.bills.filter((b) => b.kind === "founding_levy").map((b) => <LevyNotice key={b.uid} s={s} b={b} />)}
       <Summary s={s} />
       <Bills s={s} />
       <History s={s} />
