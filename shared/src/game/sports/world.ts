@@ -192,7 +192,7 @@ export function attendance(home: Club, away: Club, seed: number): number {
 const gateOf = (c: Club, crowd: number): number => Math.round(crowd * vScale(c.sport === "baseball" ? 100 : 500) * c.price * (1 + 0.12 * (c.fac.fanzone ?? 0)) * (c.syn?.food ? 1.08 : 1));
 /** 每天的轉播分配與贊助 */
 export const mediaPerDay = (c: Club): number => {
-  const year = c.sport === "baseball" ? vScale(55_000_000) : [0, vScale(180_000_000), vScale(80_000_000), vScale(40_000_000), vScale(14_000_000)][c.tier]!;
+  const year = c.sport === "baseball" ? vScale(150_000_000) : [0, vScale(250_000_000), vScale(140_000_000), vScale(75_000_000), vScale(28_000_000)][c.tier]!;
   return Math.round((year * (0.6 + c.fame / 100) * (1 + 0.04 * (c.fac.screen ?? 0)) * (c.syn?.ads ? 1.1 : 1)) / 365);
 };
 export const wagesPerDay = (c: Club): number => Math.round((c.roster.reduce((n, p) => n + (p.loanFrom === undefined ? p.salary : Math.round(p.salary * 0.5)), 0) + (c.manager?.salary ?? 0)) / 365);
@@ -237,7 +237,8 @@ export function playMatch(w: SportsWorld, home: Club, away: Club, label: string,
       }
     }
     const won = c === home ? out.home > out.away : out.away > out.home;
-    c.fame = Math.max(5, Math.min(100, c.fame + (won ? 0.12 : -0.12)));
+    // 和局不增不減（足球四成是和局）
+    if (out.home !== out.away) c.fame = Math.max(5, Math.min(100, c.fame + (won ? 0.12 : -0.12)));
     if (c.owner && opts.league) {
       c.streak = won ? (c.streak ?? 0) + 1 : 0;
       if (c.streak === 8) {
@@ -254,7 +255,7 @@ export function playMatch(w: SportsWorld, home: Club, away: Club, label: string,
   const paying = opts.league ? Math.max(0, crowd - (home.seats ?? 0)) : crowd;
   const gate = Math.round(gateOf(home, paying) * stadiumBonus(home.stadium) * (home.syn?.tech ? 1.04 : 1));
   if (home.owner) {
-    const merch = Math.round(crowd * vScale(12) * (home.fame / 50) * (1 + 0.25 * (home.fac.fanzone ?? 0)));
+    const merch = Math.round(crowd * vScale(8) * (home.fame / 50) * (1 + 0.25 * (home.fac.fanzone ?? 0)));
     const box = (home.stadium ?? "public") === "public" ? 0 : Math.round((home.fac.box ?? 0) * vScale(home.sport === "baseball" ? 500_000 : 120_000) * (home.fame / 100));
     const stalls = stallIncome(home.shops ?? [], crowd);
     // 集團的鐵路、飯店吃到比賽日人潮
@@ -636,6 +637,14 @@ function seasonTurn(w: SportsWorld, sport: Sport, fx: Effect[]): void {
     if (c.naming && --c.naming.until <= 0) delete c.naming;
   }
   refreshManagers(w, sport);
+  // 季末人氣往「級別＋戰績」應有的水準靠三成
+  for (const c of w.clubs.filter((x) => x.sport === sport)) {
+    const played = c.st.w + c.st.l + c.st.d;
+    if (!played) continue;
+    const base = sport === "baseball" ? 50 : [0, 60, 45, 32, 22][c.tier]!;
+    const target = base + ((c.st.w + c.st.d / 2) / played - 0.5) * 60;
+    c.fame = Math.max(5, Math.min(100, c.fame + (target - c.fame) * 0.3));
+  }
   for (const c of w.clubs.filter((x) => x.sport === sport)) {
     const keep: Player[] = [];
     for (const p of c.roster) {
@@ -926,7 +935,12 @@ export function act(w: SportsWorld, c: Club, a: SportsAction, cash: number, fx: 
       const no = pay(cost);
       if (no) return no;
       c.roster = c.roster.filter((x) => x !== p);
-      w.free.push({ ...p, years: 0 });
+      // 租借來的提早解約＝還給原俱樂部
+      const home = p.loanFrom !== undefined ? clubOf(w, p.loanFrom) : undefined;
+      if (home) {
+        const { loanFrom: _gone, ...back } = p;
+        home.roster.push(back);
+      } else w.free.push({ ...p, years: 0 });
       return { cost };
     }
     case "renew": {
@@ -953,10 +967,14 @@ export function act(w: SportsWorld, c: Club, a: SportsAction, cash: number, fx: 
       if (!windowOpen()) return { error: "現在不是可以轉隊的期間" };
       const give = a.give ? c.roster.find((x) => x.id === a.give) : undefined;
       if (a.give && !give) return { error: "要拿去換的人不在隊上" };
+      if (p.loanFrom !== undefined || give?.loanFrom !== undefined) return { error: "租借中的選手不能交易" };
       if (!give && supportCount(c) >= SPORT_RULE.rosterMax[sport]) return { error: "名單已滿" };
       const fee = Math.round(a.fee);
       if (!(fee >= 0) || (!give && !fee)) return { error: "金額不對" };
-      const no = pay(fee);
+      // 不能當成集團之間匯錢的管道
+      if (fee > transferValue(sport, p, w.day) * 3) return { error: "金額超過行情三倍，聯盟不核准" };
+      const pending = w.offers.filter((o) => o.from === c.id && o.player !== p.id).reduce((n, o) => n + o.fee, 0);
+      const no = pay(fee + pending);
       if (no) return no;
       if (to.owner) {
         w.offers = [...w.offers.filter((o) => !(o.from === c.id && o.player === p.id)), { id: w.nextId++, from: c.id, to: to.id, player: p.id, fee, day: w.day, ...(give ? { give: give.id } : {}) }];
@@ -978,6 +996,7 @@ export function act(w: SportsWorld, c: Club, a: SportsAction, cash: number, fx: 
       if (!c.roster.some((p) => p.id === o.player)) return { error: "這位已經不在隊上" };
       if (c.roster.length <= SPORT_RULE.rosterMin[sport]) return { error: "名單太少，不能放人" };
       if (o.give !== undefined && !buyer.roster.some((p) => p.id === o.give)) return { error: "對方要換的人已經不在隊上" };
+      if (o.give === undefined && supportCount(buyer) >= SPORT_RULE.rosterMax[sport]) return { error: "對方名單已滿" };
       move(w, c, buyer, o.player);
       if (o.give !== undefined) move(w, buyer, c, o.give);
       if (o.fee) fx.push({ club: c.id, rev: o.fee, cost: 0 }, { club: buyer.id, rev: 0, cost: o.fee });

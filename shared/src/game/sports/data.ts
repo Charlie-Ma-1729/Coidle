@@ -51,8 +51,8 @@ export const FACILITIES = {
   medical: { name: "防護團隊", hint: "傷病少、老將撐得久", max: 3, cost: vScale(8_000_000) },
 } as const;
 export type FacilityId = keyof typeof FACILITIES;
-/** 足球的場館規模小，設施便宜很多 */
-export const facilityCost = (sport: Sport, id: FacilityId, level: number): number => Math.round(FACILITIES[id].cost * level * (sport === "soccer" ? 0.25 : 1));
+/** 設施價倍率（平衡用，見 docs/balance-report.md）；足球的場館規模小，便宜很多 */
+export const facilityCost = (sport: Sport, id: FacilityId, level: number): number => Math.round(FACILITIES[id].cost * level * (sport === "soccer" ? 0.15 : 0.45));
 
 export const SPORT_RULE = {
   /** 收購、創立要的商場等級 */
@@ -63,7 +63,7 @@ export const SPORT_RULE = {
   bbWindow: [11, 12, 1] as number[],
   /** 收購價基準（依戰力 ×0.8～1.3）、創立足球俱樂部的加盟與籌備費 */
   bbPrice: vScale(400_000_000),
-  scFound: vScale(60_000_000),
+  scFound: vScale(40_000_000),
   /** 足球升級要的看台等級（俱樂部執照的球場容量） */
   license: { 1: 3, 2: 2, 3: 1, 4: 0 } as Record<number, number>,
   /** 名單上限 */

@@ -53,6 +53,25 @@ describe("職業運動聯賽", () => {
     expect(fx.some((e) => e.log?.includes("季票"))).toBe(true);
     expect(bb.books!.past.length).toBeGreaterThan(0);
   });
+  it("出價有總額與行情上限；租借選手不能交易，解約就歸隊", () => {
+    const w = initWorld(5, START);
+    createClub(w, { mall: 1, vkey: "soccer" }, "丙", "大阪府");
+    createClub(w, { mall: 2, vkey: "soccer" }, "丁", "東京都");
+    const a = clubByOwner(w, { mall: 1, vkey: "soccer" }, "soccer")!;
+    const b = clubByOwner(w, { mall: 2, vkey: "soccer" }, "soccer")!;
+    advance(w, dayOfYmd(2027, 7, 1));
+    const [x, y] = b.roster;
+    expect(act(w, a, { op: "offer", club: b.id, player: x!.id, fee: 1e15 }, 1e16, []).error).toContain("三倍");
+    expect(act(w, a, { op: "offer", club: b.id, player: x!.id, fee: 100 }, 150, []).error).toBeUndefined();
+    expect(act(w, a, { op: "offer", club: b.id, player: y!.id, fee: 100 }, 150, []).error).toBe("事業資金不足");
+    const npc = table(w, "soccer", 4).find((c) => !c.owner && c.roster.length > 18)!;
+    const lent = [...npc.roster].sort((m, n) => m.ovr - n.ovr)[0]!;
+    expect(act(w, a, { op: "borrow", club: npc.id, player: lent.id }, 1e15, []).error).toBeUndefined();
+    expect(act(w, a, { op: "offer", club: b.id, player: x!.id, fee: 0, give: lent.id }, 1e15, []).error).toContain("租借");
+    expect(act(w, a, { op: "release", player: lent.id }, 1e15, []).error).toBeUndefined();
+    expect(npc.roster.some((p) => p.id === lent.id && p.loanFrom === undefined)).toBe(true);
+    expect(w.free.some((p) => p.id === lent.id)).toBe(false);
+  });
   it("同一個事業不能有第二支；錢不夠不能簽人", () => {
     const w = initWorld(7, START);
     const o = { mall: 1, vkey: "baseball" };

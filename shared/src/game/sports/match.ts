@@ -173,7 +173,8 @@ export function playSoccer(home: Side, away: Side, seed: number, day: number, ke
       const shooters = xi[side]!.filter((p) => p.pos !== "門");
       const fw = shooters.filter((p) => p.pos === "鋒");
       const who = (r() < 0.55 && fw.length ? fw : shooters)[Math.floor(r() * (r() < 0.55 && fw.length ? fw : shooters).length)] ?? shooters[0]!;
-      const p = Math.max(0.04, 0.13 + edge * 0.5);
+      // 一場兩隊合計約 2.5 球
+      const p = Math.max(0.07, 0.25 + edge * 0.8);
       const v = r();
       const res: ScEvent["res"] = v < p ? "進球" : v < p + 0.35 ? "撲救" : v < p + 0.4 ? "中柱" : "偏出";
       if (res === "進球") {
