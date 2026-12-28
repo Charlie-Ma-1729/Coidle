@@ -1,3 +1,4 @@
+import { openChangelog, RELEASES } from "../changelog";
 import { useState } from "preact/hooks";
 import { api } from "../api";
 import { confirmThen } from "./ConfirmHost";
@@ -23,6 +24,9 @@ export function AccountCard({ onDeleted }: { onDeleted?: () => void }) {
   return (
     <Card title="👤 我的帳號" right={<span class="small dim">{user.value?.username}</span>}>
       <div class="stack">
+        <Btn small onClick={openChangelog}>
+          📜 更新紀錄（v{RELEASES[0]!.version}）
+        </Btn>
         <div class="row">
           <input class="input" style={{ flex: 1, minWidth: 0 }} value={name} maxLength={20} onInput={(e) => setName((e.target as HTMLInputElement).value)} aria-label="暱稱" />
           <Btn

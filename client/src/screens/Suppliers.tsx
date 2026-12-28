@@ -231,6 +231,18 @@ function FamilyCard({ s, family }: { s: PublicMallState; family: SupplyFamily })
   );
 }
 
+/** 這種貨要注意：主力供應商出事（含預告），或有店快沒貨 */
+function familyTrouble(s: PublicMallState, family: SupplyFamily): boolean {
+  const st = chosenSupplier(s, family)?.st;
+  if (st && (supplierUnavailable(st, s.tick) || (st.status !== "ok" && st.statusUntil > s.tick) || (st.shock && st.shock.endTick > s.tick))) return true;
+  return s.shops.some((x) => {
+    const cat = CATEGORY_BY_ID[x.category];
+    if (x.mode !== "direct" || FAMILY_OF[x.category] !== family || !cat || !categoryHasStock(cat)) return false;
+    const c = coverDays(x);
+    return x.stock < 1 || (c !== null && c < 1);
+  });
+}
+
 /** 全服供應動態：你認識的供應商裡，哪些正在或即將出事 */
 function ShockOverview({ s }: { s: PublicMallState }) {
   const rows = s.supply.suppliers
@@ -320,6 +332,7 @@ export function Suppliers({ part = "all" }: { part?: "all" | "list" | "events" }
           <nav class="zones" aria-label="選擇貨品">
             {used.map((f) => (
               <button key={f} class={`zone-tab ${curFam === f ? "active" : ""}`} onClick={() => setFam(f)}>
+                {familyTrouble(s, f) ? "⚠ " : ""}
                 {SUPPLY_FAMILIES[f].icon} {SUPPLY_FAMILIES[f].name}
               </button>
             ))}

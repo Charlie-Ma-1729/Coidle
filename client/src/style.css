@@ -785,3 +785,13 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .vg-body.vg-scene .st-facmap, .vg-body.vg-scene .ads-map, .vg-body.vg-scene .en-map { height: max(220px, calc(100cqh - 112px)) !important; width: 100% !important; max-width: none !important; border-radius: 0; }
 .vg-body.vg-scene div:has(> .gm-root), .vg-body.vg-scene .en-gridmap { height: max(180px, calc(100cqh - 60px)) !important; max-width: none !important; }
 .vg-body.vg-scene .vg-issues, .vg-body.vg-scene .vg-orders, .vg-body.vg-scene .vg-books { padding-inline: 8px; }
+
+/* 更新紀錄（整頁） */
+.changelog { position: fixed; inset: 0; z-index: 300; background: var(--bg); overflow-y: auto; }
+.changelog-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: var(--bg); }
+.changelog-head button { font-size: 20px; min-width: 40px; min-height: 40px; }
+.changelog-body { max-width: 720px; margin: 0 auto; padding: 0 16px 32px; }
+.changelog-body section { border-left: 3px solid #ff5c8a; padding: 2px 0 2px 14px; margin: 18px 0; }
+.changelog-body h3 { margin: 2px 0 6px; }
+.changelog-body ul { margin: 0; padding-left: 18px; line-height: 1.7; }
+

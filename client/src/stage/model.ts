@@ -98,7 +98,8 @@ export type AttentionTarget =
   | { kind: "menu"; page: "goals" | "achievements" | "help" | "all" }
   | { kind: "event"; uid: string }
   | { kind: "inspection"; uid: string }
-  | { kind: "site" };
+  | { kind: "site" }
+  | { kind: "changelog" };
 
 /** 待辦中心的單一項目（由 ui/attention.ts 從真實狀態產生） */
 export interface AttentionItem {

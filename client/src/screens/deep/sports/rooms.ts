@@ -1,12 +1,23 @@
 // 內容少的房間畫成室內場景：等級看得出變化、有人在走動。邏輯座標 800×360。
 import { Container, Graphics } from "pixi.js";
-import type { SportsMyClub } from "@coidle/shared";
+import { GEO_PREF_BY_ID, japanBounds, mercY, prefRings, toMapSpace, type SportsMyClub } from "@coidle/shared";
 import { man, OURS, text } from "./draw";
+import { ballpark, pitch } from "./fields";
 
 export const ROOM_H = 360;
 export type RoomId = "stadium" | "screen" | "goods" | "office" | "finance" | "medical" | "scout" | "youth";
 
 type Tick = (t: number) => void;
+
+/** 把全日本等比塞進一個框：回傳 經緯度 → 畫面座標 */
+function japanFit(x: number, y: number, w: number, h: number): (lon: number, lat: number) => [number, number] {
+  const b = japanBounds();
+  const top = mercY(b.maxLat);
+  const k = Math.min(w / (b.maxLon - b.minLon), h / (top - mercY(b.minLat)));
+  const dx = x + (w - (b.maxLon - b.minLon) * k) / 2;
+  const dy = y + (h - (top - mercY(b.minLat)) * k) / 2;
+  return (lon, lat) => [dx + (lon - b.minLon) * k, dy + (top - mercY(lat)) * k];
+}
 
 export function drawRoom(root: Container, id: RoomId, c: SportsMyClub, sport: "baseball" | "soccer"): Tick {
   const lv = (k: string) => c.fac[k] ?? 0;
@@ -67,17 +78,31 @@ export function drawRoom(root: Container, id: RoomId, c: SportsMyClub, sport: "b
     for (let x = 0, i = 0; x < 800; x += 50, i++) g.rect(x, 248, 50, 112).fill(i % 2 ? 0x2f8547 : lv("pitch") ? 0x3fa862 : 0x35904f);
     for (let i = 0; i < 46 - lv("pitch") * 15; i++) g.ellipse((i * 137) % 800, 258 + ((i * 59) % 96), 7, 3).fill({ color: 0xa8875a, alpha: 0.7 });
     g.rect(0, 250, 800, 3).fill(0xffffff);
+    // 灑水器固定在草地上，朝兩側噴
+    for (const x of [250, 560]) g.roundRect(x - 5, 318, 10, 7, 2).fill(0x333a4a);
+    const water = add(new Graphics());
     const keepers = [person(0x6fbf4a, 120, 300), person(0x6fbf4a, 600, 332)];
-    const hose = add(new Graphics());
+    const tools = add(new Graphics());
     label(`看台 Lv.${lv("seats")}・包廂 Lv.${lv("box")}・草皮 Lv.${lv("pitch")}・${lv("roof") ? "有屋頂" : "露天"}`, 400, 346, 15);
     return (t) => {
-      keepers[0]!.x = 80 + ((t * 40) % 320);
-      keepers[1]!.x = 720 - ((t * 30) % 280);
-      hose.clear();
-      for (let i = 0; i < 14; i++) {
-        const k = (t * 1.4 + i / 14) % 1;
-        hose.circle(keepers[0]!.x + 16 + k * 60, 296 - Math.sin(k * Math.PI) * 30 + k * 20, 2).fill({ color: 0xbfe6ff, alpha: 1 - k });
-      }
+      const a = 80 + ((t * 30) % 620);
+      const b = 720 - ((t * 24) % 620);
+      keepers[0]!.x = a;
+      keepers[1]!.x = b;
+      tools.clear();
+      // 割草機（在前面推）與後方剪下的草屑
+      tools.moveTo(a + 8, 282).lineTo(a + 30, 296).stroke({ color: 0x46525f, width: 3 });
+      tools.roundRect(a + 24, 292, 30, 13, 4).fill(0xd6443c).circle(a + 30, 307, 4).circle(a + 48, 307, 4).fill(0x20242c);
+      for (let i = 0; i < 6; i++) tools.rect(a + 56 + ((t * 30 + i * 7) % 22), 300 + ((i * 5) % 9), 3, 2).fill(0x8fe06a);
+      // 拖在後面的整地耙
+      tools.moveTo(b + 8, 318).lineTo(b + 34, 332).stroke({ color: 0x8a6238, width: 3 }).rect(b + 30, 330, 24, 5).fill(0x46525f);
+      water.clear();
+      for (const x of [250, 560])
+        for (let i = 0; i < 24; i++) {
+          const k = (t * 0.9 + i / 24) % 1;
+          const side = i % 2 ? 1 : -1;
+          water.circle(x + side * k * 56, 316 - Math.sin(k * Math.PI) * 38, 1.8).fill({ color: 0xbfe6ff, alpha: 0.9 - k * 0.6 });
+        }
     };
   }
 
@@ -219,23 +244,55 @@ export function drawRoom(root: Container, id: RoomId, c: SportsMyClub, sport: "b
     room(0x33415e, 0x7a5c42);
     const level = lv("scout");
     g.roundRect(30, 24, 300, 180, 8).fill(0x9fc8e0);
-    // 簡化的列島與圖釘
-    for (const [x, y, rx, ry] of [[268, 62, 34, 20], [232, 100, 18, 30], [196, 138, 42, 16], [128, 156, 40, 14], [76, 172, 26, 18], [152, 184, 22, 9]] as const) g.ellipse(x, y, rx, ry).fill(0x6aa862);
-    for (let i = 0; i < 2 + level * 2; i++) {
-      const x = [268, 232, 196, 128, 76, 152][i % 6]! + ((i * 17) % 23) - 11;
-      const y = [62, 100, 138, 156, 172, 184][i % 6]! + ((i * 11) % 13) - 6;
-      g.circle(x, y, 5).fill(0xd6443c).circle(x, y, 2).fill(0xffffff);
+    // 真實縣界的日本地圖（沖繩是右下插圖）
+    const map = japanFit(46, 34, 268, 160);
+    for (const rings of Object.values(prefRings()))
+      for (const r of rings) {
+        if (r.length < 6) continue;
+        const pts: number[] = [];
+        for (let i = 0; i < r.length; i += 2) pts.push(...map(r[i]!, r[i + 1]!));
+        g.poly(pts).fill(0x6aa862).stroke({ color: 0x3f7d48, width: 0.7 });
+      }
+    // 球探蹲點的地方：球探網越大圖釘越多
+    const spots = ["tokyo", "osaka", "fukuoka", "miyagi", "aichi", "hokkaido", "hiroshima", "okinawa", "niigata", "kochi", "aomori", "kumamoto"] as const;
+    for (const id of spots.slice(0, 2 + level * 2)) {
+      const at = GEO_PREF_BY_ID[id];
+      const real = toMapSpace(at.lon, at.lat);
+      const [x, y] = map(real.lon, real.lat);
+      g.circle(x, y, 4.5).fill(0xd6443c).circle(x, y, 1.8).fill(0xffffff);
     }
-    g.roundRect(370, 34, 240, 140, 8).fill(0x10151c).rect(380, 44, 220, 120).fill(0x1f6a3a);
-    g.poly([490, 150, 520, 122, 490, 94, 460, 122]).fill(0xb98752);
+    // 影像分析螢幕：轉播用的同一張球場縮進來
+    g.roundRect(370, 34, 240, 140, 8).fill(0x10151c).rect(380, 44, 220, 120).fill(0x1d3d2c);
+    g.rect(478, 174, 24, 10).rect(462, 184, 56, 5).fill(0x10151c);
+    const scale = sport === "baseball" ? 0.26 : 0.3;
+    const field = add((sport === "baseball" ? ballpark : pitch)(new Graphics()));
+    field.scale.set(scale);
+    const cy = sport === "baseball" ? 300 : 287;
+    field.position.set(490 - 400 * scale, 104 - cy * scale);
+    const tv = (x: number, y: number): [number, number] => [field.x + x * scale, field.y + y * scale];
     for (let i = 0; i < level + 1; i++) for (let k = 0; k < 4 + (i % 3); k++) g.rect(636 + i * 26, 226 - k * 12, 22, 9).fill([0xf2eee0, 0xd8c08a, 0x8fa3bb][(i + k) % 3]!);
     desk(330, 250, 300);
     const video = add(new Graphics());
     const scouts = Array.from({ length: 1 + Math.min(4, level) }, (_, i) => person([0x35506e, 0x8a5a2a, 0x555f75, 0x2f6b4a, 0x6b3f7a][i]!, 360 + i * 62, 300, 2.3));
     label(`球探網 Lv.${level}`, 400, 346, 15);
     return (t) => {
-      const k = (t * 0.7) % 1;
-      video.clear().circle(490, 122 + (sport === "baseball" ? k * 30 : Math.sin(t * 3) * 20), 5).fill(0xffffff).circle(490, 118, 8).fill(OURS);
+      video.clear();
+      const dot = (x: number, y: number, color: number) => video.circle(...tv(x, y), 2.6).fill(color);
+      if (sport === "baseball") {
+        for (const [x, y] of [[400, 378], [400, 468], [505, 368], [455, 322], [345, 322], [295, 368], [250, 225], [400, 165], [550, 225]] as const) dot(x, y, 0x4ac6ff);
+        dot(386, 455, OURS);
+        // 投球 → 擊出
+        const k = (t * 0.45) % 1;
+        const [x, y] = k < 0.35 ? [400, 378 + (k / 0.35) * 77] : [400 + ((k - 0.35) / 0.65) * 130, 455 - ((k - 0.35) / 0.65) * 270];
+        video.circle(...tv(x, y), 2).fill(0xffffff);
+      } else {
+        const bx = 400 + Math.sin(t * 0.9) * 230;
+        const by = 287 + Math.sin(t * 1.7) * 110;
+        for (let i = 0; i < 20; i++) dot(150 + (i % 10) * 55 + Math.sin(t + i) * 22, 150 + ((i * 97) % 270) + Math.cos(t * 0.8 + i) * 18, i < 10 ? OURS : 0x4ac6ff);
+        video.circle(...tv(bx, by), 2).fill(0xffffff);
+      }
+      // 分析標記
+      video.circle(...tv(400, sport === "baseball" ? 378 : 287), 9 + Math.sin(t * 3) * 2).stroke({ color: 0xffd23f, width: 1.2 });
       scouts.forEach((m, i) => (m.y = 300 + Math.sin(t * 2 + i * 1.7) * 3));
     };
   }

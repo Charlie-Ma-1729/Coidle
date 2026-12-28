@@ -53,6 +53,7 @@ npm run admin -- create-overseer | rotate-overseer-key | sandbox-mall <帳號> [
 6. 瀏覽器窗格寬約 677px 會觸發手機版版面；縮放到 1280x800 只會變 800x500 縮圖。
 
 ## 寫程式的規則
+- 每次上線前在 `client/src/changelog.ts` 最上面加一筆版本紀錄（給玩家看的白話；版本號有新功能進中間位、只修東西進末位），玩家的小鈴鐺會通知。
 - 引擎只認 tick，不碰真實時間；新狀態欄位用**可選欄位＋`?? 0`**，必要時才升版並寫 `sim/migrate.ts`。
 - DB 結構只能在 `MIGRATIONS` 尾端加新項，不改舊的。
 - 跨商場效果用信件 `at_tick`（伺服器 tick），商場自己的時鐘模擬到那刻才套用。
