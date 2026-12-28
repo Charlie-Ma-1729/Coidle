@@ -1,6 +1,7 @@
 // 特案（2026-12-28）：用別人的免費商場刷出來、原開場帳號已刪除的商場，追徵各自原本該付的開辦費。
 // 名單由人工查資料庫確認；帳單開在各店自己身上。時程：啟動後 2 分鐘稽查風聲 → 遊戲 10/22 早上大新聞 → 2 分鐘後開帳單。
-import { TICKS_PER_DAY, type MallState } from "@coidle/shared";
+import { TICKS_PER_DAY, type MallState, type Resident } from "@coidle/shared";
+import { REPLY_POOLS } from "./levyReplies";
 
 export interface LevyTarget {
   mallId: number;
@@ -86,7 +87,14 @@ export interface LevyHost {
   state(mallId: number): MallState;
   issue(mallId: number, amount: number, dueTick: number): void;
   post(text: string, visibleAt: number): void;
+  /** 週刊町角發過的主貼文 */
+  newsPosts(): { id: number; visibleAt: number; text: string }[];
+  reply(to: number, by: Resident, text: string, at: number): number;
+  residents(): Resident[];
 }
+
+const REPLIED = "levy_replied";
+const MIN = 60_000;
 
 export class LevyService {
   constructor(private host: LevyHost) {}
@@ -97,6 +105,42 @@ export class LevyService {
   }
 
   step(): void {
+    this.advance();
+    this.chatter();
+  }
+
+  /** 追繳新聞底下安排居民回覆（每篇只排一次）：先快後慢，約一小時內陸續出現 */
+  private chatter(): void {
+    const h = this.host;
+    if (!this.read()) return;
+    const done = new Set<number>(JSON.parse(h.getMeta(REPLIED) ?? "[]") as number[]);
+    const people = h.residents();
+    if (!people.length) return;
+    let changed = false;
+    for (const p of h.newsPosts()) {
+      const pool = REPLY_POOLS.find((x) => p.text.startsWith(x.head));
+      if (!pool || done.has(p.id)) continue;
+      const lines = shuffle(pool.lines).slice(0, 8 + Math.floor(Math.random() * 4));
+      const who = shuffle(people);
+      let at = Math.max(h.now(), p.visibleAt);
+      let n = 0;
+      lines.forEach((line, i) => {
+        at += Math.round((0.5 + Math.random()) * (1 + i * 0.6) * MIN);
+        const [first, ...rest] = typeof line === "string" ? [line] : line;
+        let parent = h.reply(p.id, who[n++ % who.length]!, first!, at);
+        let t = at;
+        for (const text of rest) {
+          t += Math.round((1 + Math.random() * 3) * MIN);
+          parent = h.reply(parent, who[n++ % who.length]!, text, t);
+        }
+      });
+      done.add(p.id);
+      changed = true;
+    }
+    if (changed) h.setMeta(REPLIED, JSON.stringify([...done]));
+  }
+
+  private advance(): void {
     const h = this.host;
     const c = this.read();
     if (!c) {
@@ -169,4 +213,13 @@ export class LevyService {
     if (c && !c.issued && c.targets.some((t) => t.mallId === mallId)) return true;
     return this.unpaid(mallId);
   }
+}
+
+function shuffle<T>(list: readonly T[]): T[] {
+  const a = [...list];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
 }

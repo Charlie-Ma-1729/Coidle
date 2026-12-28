@@ -39,6 +39,11 @@ describe("founding fee levy", () => {
     };
     run(1000);
     expect(news().some((t) => t.startsWith("【風聲】"))).toBe(true);
+    const replies = () => (a.service.community.db as unknown as { db: { prepare(q: string): { get(): { n: number } } } }).db.prepare("SELECT COUNT(*) AS n FROM social_posts WHERE kind = 'reply'").get().n;
+    const first = replies();
+    expect(first).toBeGreaterThanOrEqual(8);
+    run(1000);
+    expect(replies()).toBe(first);
     expect(() => a.service.leaveMall(mallId, uid)).toThrow(/追徵/);
     expect(() => a.service.deleteAccount(uid)).toThrow(/追徵/);
     expect(a.service.sync(mallId).tax.bills.some((b) => b.kind === "founding_levy")).toBe(false);
