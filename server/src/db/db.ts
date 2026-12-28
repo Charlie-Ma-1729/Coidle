@@ -1262,6 +1262,20 @@ export const MIGRATIONS: string[] = [
   `,
 ];
 
+/** 同一句 SQL 只編譯一次（排程每輪會重複跑同樣的查詢）。超過上限就丟最舊的，避免動態組出來的 SQL 一直累積 */
+function cacheStatements(db: Db): void {
+  const compile = db.prepare.bind(db);
+  const cache = new Map<string, ReturnType<typeof compile>>();
+  db.prepare = ((sql: string) => {
+    let statement = cache.get(sql);
+    if (!statement) {
+      if (cache.size >= 600) cache.delete(cache.keys().next().value!);
+      cache.set(sql, (statement = compile(sql)));
+    }
+    return statement;
+  }) as Db["prepare"];
+}
+
 export function openDb(path: string): Db {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = new DatabaseSync(path);
@@ -1272,6 +1286,7 @@ export function openDb(path: string): Db {
   }
   db.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   migrate(db);
+  cacheStatements(db);
   return db;
 }
 

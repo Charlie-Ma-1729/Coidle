@@ -34,7 +34,7 @@ import { Suppliers } from "../../screens/Suppliers";
 import { Tax } from "../../screens/Tax";
 import { MallControls, TeamMembers } from "../../screens/Team";
 import { Tech } from "../../screens/Tech";
-import { Group } from "../../screens/Group";
+import { lazyView } from "../../components/LazyView";
 import { Workshop } from "../../screens/Workshop";
 import { World } from "../../screens/World";
 import { GovPanel } from "../../screens/GovAuction";
@@ -47,6 +47,8 @@ import { featureIndex, resolveTab, visibleTabs } from "../reveal";
 import { Window } from "../Window";
 import { reportWeatherText } from "../weatherUi";
 import { hubSummary } from "./summary";
+
+const Group = lazyView(() => import("../../screens/Group").then((m) => m.Group));
 
 interface TabDef {
   id: string;

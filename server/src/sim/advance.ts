@@ -1,3 +1,4 @@
+import { cloneState } from "./clone";
 import { MAX_ADVANCE_TICKS, isPaused, realMsAtTick, reanchor, type MallState, type ServerClock } from "@coidle/shared";
 import { stepTick, type StepContext } from "./step";
 
@@ -33,7 +34,7 @@ export function advanceFully(state: MallState, targetTick: number, ctx: StepCont
 
 function advanceChunk(state: MallState, targetTick: number, ctx: StepContext, server?: ServerClock): MallState {
   if (targetTick <= state.tick) return state;
-  const s = structuredClone(state);
+  const s = cloneState(state);
   const end = Math.min(targetTick, s.tick + MAX_ADVANCE_TICKS);
   // 暫停前「還在運轉」的時鐘：算得出事件發生的真實時刻
   const runningClock = structuredClone(s.clock);

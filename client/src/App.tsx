@@ -11,7 +11,7 @@ import { UpdateBanner } from "./components/UpdateBanner";
 import { Auth } from "./screens/Auth";
 import { Lobby } from "./screens/Lobby";
 import { StageGame } from "./stage/StageGame";
-import { GroupHome, VenturePage } from "./screens/GroupHome";
+import { lazyView } from "./components/LazyView";
 import { HOLDING } from "@coidle/shared";
 import { authReady, bootstrap, groupPage, holdings, mallId, openPersonal, state, user } from "./store";
 
@@ -41,6 +41,10 @@ function Lazy({ load }: { load: () => Promise<ComponentType> }) {
  * - Overseer（世界管理者）登入後先進管理室，可旁觀任何商場、進入自己的商場
  * - 其餘：登入 → 選商場 → 畫面版（預設首頁）
  */
+// 集團與事業畫面很大、只有開了集團的玩家會進，進到才下載
+const GroupHome = lazyView(() => import("./screens/GroupHome").then((m) => m.GroupHome));
+const VenturePage = lazyView(() => import("./screens/GroupHome").then((m) => m.VenturePage));
+
 export function App() {
   if (typeof location !== "undefined" && location.hash === "#stage-demo") return <Lazy load={loadStageDemo} />;
   if (typeof location !== "undefined" && location.hash.startsWith("#facility-demo")) return <Lazy load={loadFacilityDemo} />;

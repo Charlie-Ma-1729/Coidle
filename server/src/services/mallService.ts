@@ -1,4 +1,5 @@
 import { SportsPress } from "../world/sportsPress";
+import { cloneState, serializeState } from "../sim/clone";
 import { LevyService } from "../special/levy";
 import { specialBase, specialMoney, specialWallet } from "../sim/special";
 import { randomInt } from "node:crypto";
@@ -1252,7 +1253,7 @@ export class MallService {
 
   /** 對商場做一次同步修改（複製→修改→存檔→廣播）；fn 丟出錯誤就整個取消 */
   private mutate(mallId: number, fn: (s: MallState) => void): void {
-    const next = structuredClone(this.sync(mallId));
+    const next = cloneState(this.sync(mallId));
     fn(next);
     this.cache.set(mallId, next);
     this.persist(mallId, next);
@@ -1263,7 +1264,7 @@ export class MallService {
   private spend(mallId: number, amount: number): boolean {
     const s = this.sync(mallId);
     if (s.funds < amount) return false;
-    const next = structuredClone(s);
+    const next = cloneState(s);
     next.funds -= amount;
     next.today.purchases += amount;
     this.cache.set(mallId, next);
@@ -1530,7 +1531,7 @@ export class MallService {
       .filter((x) => x.shares * 2 > this.outstanding(x.mall_id))
       .map((x) => x.mall_id);
     const malls = ids.map((id) => this.load(id));
-    const next = structuredClone(s);
+    const next = cloneState(s);
     next.hq = { ...s.hq!, groupId: gid, malls: malls.length };
     next.hq.openNo = this.holding.db.mallsFounded(gid) + 1;
     next.hq.wholly = this.holding.db
@@ -1615,7 +1616,7 @@ export class MallService {
     const cur = s.members?.link;
     if (gid === null || rate <= 0) {
       if (!cur && !s.members?.outbox) return s;
-      const off = structuredClone(s);
+      const off = cloneState(s);
       delete off.members!.link;
       delete off.members!.outbox; // 還沒寄出的友店清算作廢：那筆錢本來就當折扣吸收掉了
       return off;
@@ -1635,7 +1636,7 @@ export class MallService {
     );
     const same = cur?.groupId === gid;
     if (cur && same && cur.rate === rate && Math.abs(cur.pool - pool) < Math.max(5, cur.pool * 0.02) && Math.abs((cur.peerPoints ?? 0) - peerPoints) < Math.max(200_000, (cur.peerPoints ?? 0) * 0.05)) return s;
-    const next = structuredClone(s);
+    const next = cloneState(s);
     next.members ??= newMemberState();
     next.members.link = { groupId: gid, rate, pool, since: cur && same ? cur.since : next.tick, peerPoints };
     return next;
@@ -1703,7 +1704,7 @@ export class MallService {
     const src = hq === null ? undefined : this.load(hq).ventures;
     const full = gid !== null && this.holding.db.groupsOfMall(mallId).some((x) => x.group_id === gid && x.shares === this.outstanding(mallId));
     if (JSON.stringify(src) === JSON.stringify(s.groupVentures) && full === !!s.consolidated) return s;
-    const next = structuredClone(s);
+    const next = cloneState(s);
     if (full) next.consolidated = true;
     else delete next.consolidated;
     if (src) next.groupVentures = structuredClone(src);
@@ -1718,7 +1719,7 @@ export class MallService {
    */
   adminCreateTestMall(userId: number, name: string): { mallId: number; inviteCode: string } {
     const made = this.createMall(userId, name);
-    const s = structuredClone(this.load(made.mallId));
+    const s = cloneState(this.load(made.mallId));
     const top = LEVELS[LEVELS.length - 1]!;
     s.level = top.level;
     s.totalRevenue = Math.max(s.totalRevenue, top.minRevenue);
@@ -1944,7 +1945,7 @@ export class MallService {
     if (this.repo.ipoOffers("open").some((o) => o.mall_id === mallId)) throw new ServiceError(409, "公開發行進行中，不能解散");
     if (this.repo.tobActive(mallId).length > 0) throw new ServiceError(409, "公開收購進行中，不能解散");
     if (Object.keys(st.group.jvStakes ?? {}).length > 0) throw new ServiceError(409, "集團還有合資持分，要先結束合資");
-    const trial = structuredClone(st);
+    const trial = cloneState(st);
     for (const key of Object.keys(trial.ventures ?? {})) {
       const e = withdrawVenture(trial, key);
       if (e) throw new ServiceError(409, `事業「${key}」不能撤退：${e}`);
@@ -3570,7 +3571,7 @@ export class MallService {
       delete s.govTax;
     }
     this.talentMarket?.collect(mallId, s);
-    this.repo.saveState(mallId, s.tick, JSON.stringify(s), this.now());
+    this.repo.saveState(mallId, s.tick, serializeState(s), this.now());
     this.recordBalance(mallId, s);
     this.onPersist?.(mallId, s);
   }
@@ -3689,7 +3690,7 @@ export class MallService {
         cur = advanceTo(cur, m.atTick, ctx, server);
       }
       if (cur.tick < m.atTick) break;
-      if (cur === s) cur = structuredClone(s);
+      if (cur === s) cur = cloneState(s);
       tracked(cur, "往來與貿易（信件）", () => applyMail(cur, m));
       this.repo.markMailDelivered([m.id]);
     }
@@ -3711,7 +3712,7 @@ export class MallService {
     // 跨商場的信件：到期的先交給商場（賽季獎勵等），再往下推進
     const due = this.repo.dueMail(mallId, nowMs);
     if (due.length > 0) {
-      s = structuredClone(s);
+      s = cloneState(s);
       for (const m of due) tracked(s, "往來與貿易（信件）", () => applyMail(s, m));
       this.repo.markMailDelivered(due.map((m) => m.id));
     }
@@ -3727,7 +3728,7 @@ export class MallService {
     if (s.clock.holds.events.length > 0) {
       const live = (u: string) => s.pending.some((p) => p.uid === u) || s.inspections.pending.some((n) => n.uid === u);
       if (s.clock.holds.events.some((u) => !live(u))) {
-        s = s === before ? structuredClone(s) : s;
+        s = s === before ? cloneState(s) : s;
         s.clock.holds.events = s.clock.holds.events.filter(live);
         if (!isPaused(s.clock)) reanchor(s.clock, s.tick, nowMs);
       }
@@ -3739,7 +3740,7 @@ export class MallService {
       if (nowMs > threshold) {
         s = this.advanceNow(mallId, s, threshold);
         if (!isPaused(s.clock)) {
-          s = structuredClone(s);
+          s = cloneState(s);
           s.clock.holds.idle = true;
           reanchor(s.clock, s.tick, threshold);
         }
@@ -3747,14 +3748,14 @@ export class MallService {
     }
     // 樓層空地化（階段 C）：已對全服開放（大店）；載入時把旗標補給還沒有的商場
     if (!openPlanEnabled(s)) {
-      s = s === before ? structuredClone(s) : s;
+      s = s === before ? cloneState(s) : s;
       s.flags[OPEN_PLAN_FLAG] = true;
     }
     // 法人持股的市價淨值寫進狀態（併入股權估值與日終錨點；只有持股的商場才會動到）
     if (!this.repo.isSandbox(mallId)) {
       const probe = { ...s };
       if (this.markHoldings(mallId, probe)) {
-        s = s === before ? structuredClone(s) : s;
+        s = s === before ? cloneState(s) : s;
         s.holdMark = probe.holdMark;
       }
     }
@@ -3764,14 +3765,14 @@ export class MallService {
       // 檔位也一律對齊到現有的幾檔；從現在起生效，不會讓時間跳動
       const snapped = Math.max(SLOWEST_SPEED, presetOfSpeed(s.clock.speed).mult);
       if (s.clock.speed > 0 && s.clock.speed !== snapped) {
-        s = s === before ? structuredClone(s) : s;
+        s = s === before ? cloneState(s) : s;
         s.clock.speed = snapped;
         if (!isPaused(s.clock)) reanchor(s.clock, s.tick, nowMs);
       }
       // 落後伺服器基準時間幾個 tick：畫面據此顯示「追趕中」。沒有其他變化時，變動夠大才寫入，避免暫停中的商場一直寫資料庫
       const lag = Math.max(0, this.repo.serverTick(nowMs) - s.tick);
       if (s.clock.lag === undefined || s !== before || Math.abs(lag - s.clock.lag) >= TICKS_PER_DAY / 2) {
-        s = s === before ? structuredClone(s) : s;
+        s = s === before ? cloneState(s) : s;
         s.clock.lag = lag;
       }
     }
@@ -4143,7 +4144,7 @@ export class MallService {
     if (s.hq) throw new ServiceError(409, "集團本部固定跟著伺服器時間走");
     s = this.visit(mallId, s);
     const nowMs = this.now();
-    const next = structuredClone(s);
+    const next = cloneState(s);
     const notes: string[] = [];
 
     if (patch.speed !== undefined) {
@@ -4299,7 +4300,7 @@ export class MallService {
   /** Overseer 的測試商場專用：事業實驗室（開集團與四個事業並模擬 N 天，見 sim/ventureLab.ts） */
   runVentureLab(mallId: number, days: number): { notes: string[]; state: PublicMallState } {
     if (!this.repo.isSandbox(mallId)) throw new ServiceError(403, "只有測試商場可以用事業實驗室");
-    const r = ventureLab(structuredClone(this.sync(mallId)), days);
+    const r = ventureLab(cloneState(this.sync(mallId)), days);
     this.cache.set(mallId, r.state);
     this.persist(mallId, r.state);
     const state = this.pub(mallId, r.state);
@@ -4309,7 +4310,7 @@ export class MallService {
 
   /** 開發用：設定功能／區域旗標（需 ADMIN_TOKEN） */
   setFlag(mallId: number, flag: string, value: boolean): PublicMallState {
-    const s = structuredClone(this.sync(mallId));
+    const s = cloneState(this.sync(mallId));
     s.flags[flag] = value;
     this.cache.set(mallId, s);
     this.persist(mallId, s);
