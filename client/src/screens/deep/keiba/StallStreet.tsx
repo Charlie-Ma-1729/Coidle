@@ -16,6 +16,7 @@ interface Props {
   shops?: KeibaShop[];
   open?: boolean;
   dayName?: string;
+  field?: "track" | "pitch";
   send?: (action: string, args: Record<string, unknown>, done: string) => unknown;
 }
 
@@ -59,7 +60,7 @@ export function StallStreet(p: Props) {
   });
   const sig = JSON.stringify([stalls, open, slot]);
   useEffect(() => {
-    if (ready) scene.current?.setInput({ stalls, open, selected: slot });
+    if (ready) scene.current?.setInput({ stalls, open, selected: slot, field: p.field });
   }, [ready, sig]);
 
   return (

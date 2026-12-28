@@ -346,7 +346,9 @@ export class SportsStage {
     const sleepers = c.roster.filter((p) => p.dev || p.age <= 22).length + c.youth.length;
     for (let i = 0; i < 24; i++) g.rect(556 + (i % 6) * 36, 220 + Math.floor(i / 6) * 56, 24, 30).fill(i < sleepers ? 0xffe08a : 0x33414f);
     for (let i = 0; i < 5; i++) g.poly([60 + i * 40, 440, 68 + i * 40, 420, 76 + i * 40, 440]).fill(0xff8a3d);
-    g.rect(330, 120, 140, 70).stroke({ color: 0xffffff, width: 3 });
+    // 練習場上的目標：棒球畫內野、足球畫球門
+    if (c.roster.some((p) => p.pos === "投")) g.poly([400, 200, 455, 150, 400, 100, 345, 150]).fill(0xb98752).stroke({ color: 0xffffff, width: 2 });
+    else g.rect(330, 120, 140, 70).stroke({ color: 0xffffff, width: 3 });
     this.root.addChild(g);
     const first = c.roster.filter((p) => !p.dev && !p.farm).slice(0, 14);
     const farm = c.roster.filter((p) => p.dev || p.farm).slice(0, 12);
@@ -360,7 +362,7 @@ export class SportsStage {
     this.root.addChild(boss);
     const labels: [string, number, number, number][] = [
       [c.manager ? `監督 ${c.manager.name}` : "監督未定", 260, 102, 13],
-      ["一軍（粉）・二軍與育成（綠）", 260, 466, 12],
+      ["一軍（粉）・二軍與育成（綠）・受傷（灰）", 260, 466, 12],
       [`宿舍　${sleepers} 人`, 660, 496 - 28, 14],
     ];
     if (draft.length) {

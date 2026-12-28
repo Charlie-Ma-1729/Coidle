@@ -158,6 +158,7 @@ export function initWorld(seed: number, day: number): SportsWorld {
   bbPref.forEach((p, i) => add("baseball", i % 2, bbClubName(p, i), p, bbLevel + (mix(seed, i, 9) % 9) - 4, i));
   let n = 0;
   for (const tier of [1, 2, 3, 4]) for (let i = 0; i < SC_TIER_SIZE[tier]!; i++, n++) add("soccer", tier, scClubName(PREFS_SPORT[n % PREFS_SPORT.length]!, n), PREFS_SPORT[n % PREFS_SPORT.length]!, scLevel[tier]! + (mix(seed, n, 8) % 9) - 4, n);
+  ensureManagers(w);
   // 開在賽季中：直接進例行賽
   const md = ymdOfDay(day).m * 100 + ymdOfDay(day).d;
   if (md >= 328 && md <= 1005) w.bb.stage = "regular";
@@ -677,6 +678,11 @@ function fillNpc(w: SportsWorld, sport: Sport): void {
   w.free = w.free.filter((p) => isSportPlayer(p, sport) || isSportPlayer(p, sport === "baseball" ? "soccer" : "baseball"));
 }
 
+/** 舊存檔或新聯賽沒有監督市場時補上 */
+export function ensureManagers(w: SportsWorld): void {
+  if (!w.managers) for (const s of ["baseball", "soccer"] as const) refreshManagers(w, s);
+}
+
 function refreshManagers(w: SportsWorld, sport: Sport): void {
   const next = nid(w);
   w.managers = [...(w.managers ?? []).filter((x) => x.sport !== sport), ...Array.from({ length: 8 }, () => genManager(sport, next(), w.seed))];
@@ -720,7 +726,7 @@ export function advance(w: SportsWorld, day: number): Effect[] {
   const fx: Effect[] = [];
   if (day - w.day > 400) w.day = day - 400;
   w.eventPrefs = [];
-  if (!w.managers) for (const s of ["baseball", "soccer"] as const) refreshManagers(w, s);
+  ensureManagers(w);
   while (w.day < day) {
     w.day++;
     const from = fx.length;

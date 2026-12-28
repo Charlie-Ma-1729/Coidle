@@ -51,6 +51,8 @@ export interface StallInput {
   /** 開賽日：開張、排隊 */
   open: boolean;
   selected: number | null;
+  /** 街外面是什麼：賽馬場跑道（預設）或球場草皮 */
+  field?: "track" | "pitch";
 }
 
 const FLAGS = [0xd9534f, 0x2f6fb0, 0x2fa36b, 0xe0902a, 0xf2efe6];
@@ -149,8 +151,14 @@ export class StallScene {
       g.rect(left, 26 + row * 9, w, 2).fill(0x9aa0b4);
     }
     for (let x = left; x < left + w; x += 46) g.rect(x, 15, 2, 33).fill(0xd8d8e0);
-    // 街底：草皮、白欄杆、泥地跑道
     const end = l.H - FOOT + 4;
+    if (this.input?.field === "pitch") {
+      // 街底：護欄、直條紋草皮、白線
+      for (let x = left, i = 0; x < left + w; x += 40, i++) g.rect(x, end, 40, Math.max(FOOT, bottom - end)).fill(i % 2 ? 0x2f7d46 : 0x379152);
+      g.rect(left, end, w, 8).fill(0x2b4a7a).rect(left, end + 8, w, 2).fill(0xfffdf4).rect(left, end + 24, w, 2).fill(0xfffdf4);
+      return;
+    }
+    // 街底：草皮、白欄杆、泥地跑道
     g.rect(left, end, w, Math.max(FOOT, bottom - end)).fill(0x5f9a48);
     for (let x = left; x < left + w; x += 32) g.rect(x, end, 16, 12).fill(0x6aa852);
     g.rect(left, end + 6, w, 2).fill(0xfffdf4).rect(left, end + 13, w, 1).fill(0xfffdf4);

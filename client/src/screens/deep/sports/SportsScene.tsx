@@ -212,7 +212,7 @@ export function SportsScene({ s, v, vkey }: DeepSceneProps) {
         </Card>
       </VTab>
       <VTab id="food">
-        <StallStreet s={s} v={v} vkey={vkey} shops={c.shops} open={view.homeToday} dayName="主場比賽日" send={(action, args, done) => act(action, args, done)} />
+        <StallStreet s={s} v={v} vkey={vkey} shops={c.shops} open={view.homeToday} dayName="主場比賽日" field="pitch" send={(action, args, done) => act(action, args, done)} />
         <p class="small dim">照賽馬場的美食層：招商收租金與抽成，有自家外食品牌可以讓它進駐。主場比賽日依觀眾人數入帳。</p>
       </VTab>
       <VTab id="league">
