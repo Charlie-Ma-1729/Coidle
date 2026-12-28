@@ -1,3 +1,4 @@
+import { blockAt, residentByKey, timeInfo } from "@coidle/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { TICKS_PER_DAY, WORLD_EPOCH_MS } from "@coidle/shared";
 import { buildApp } from "./app";
@@ -41,9 +42,13 @@ describe("founding fee levy", () => {
     expect(news().some((t) => t.startsWith("【風聲】"))).toBe(true);
     const replies = () => (a.service.community.db as unknown as { db: { prepare(q: string): { get(): { n: number } } } }).db.prepare("SELECT COUNT(*) AS n FROM social_posts WHERE kind = 'reply'").get().n;
     const first = replies();
-    expect(first).toBeGreaterThanOrEqual(8);
+    expect(first).toBeGreaterThanOrEqual(3);
     run(1000);
     expect(replies()).toBe(first);
+    for (const r of (a.service.community.db as unknown as { db: { prepare(q: string): { all(): { key: string; at: number }[] } } }).db.prepare("SELECT author_key AS key, visible_at AS at FROM social_posts WHERE kind = 'reply'").all()) {
+      const t = timeInfo(a.service.repo.serverTick(r.at));
+      expect(blockAt(residentByKey(r.key)!, t.day, t.hour)).not.toBeNull();
+    }
     expect(() => a.service.leaveMall(mallId, uid)).toThrow(/追徵/);
     expect(() => a.service.deleteAccount(uid)).toThrow(/追徵/);
     expect(a.service.sync(mallId).tax.bills.some((b) => b.kind === "founding_levy")).toBe(false);

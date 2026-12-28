@@ -667,7 +667,8 @@ export class MallService {
       post: (text, visibleAt) => void this.community.db.add({ ts: visibleAt, visible_at: visibleAt, author_key: MEDIA_ACCOUNT.key, author_name: MEDIA_ACCOUNT.name, handle: MEDIA_ACCOUNT.handle, author_kind: "media", kind: "news", text, reviewed: 1, base_likes: 120, base_reposts: 60 }),
       newsPosts: () => this.community.db.newsBy(MEDIA_ACCOUNT.key),
       reply: (to, by, text, at) => this.community.db.add({ ts: at, visible_at: at, author_key: by.key, author_name: by.name, handle: by.handle, author_kind: "resident", kind: "reply", reply_to: to, text, reviewed: 1, base_likes: Math.floor(Math.random() * 18) }),
-      residents: () => repo.allMallIds().filter((id) => !repo.isSandbox(id) && repo.groupOfHq(id) === null).slice(0, 8).flatMap((id) => localsOf(`m:${id}`)),
+      moment: (at) => timeInfo(repo.serverTick(at)),
+      residents: () => repo.allMallIds().filter((id) => !repo.isSandbox(id) && repo.groupOfHq(id) === null).slice(0, 16).flatMap((id) => localsOf(`m:${id}`)),
     });
     this.community = new CommunityService(repo, now, {
       entries: () => this.world.view().entries,
