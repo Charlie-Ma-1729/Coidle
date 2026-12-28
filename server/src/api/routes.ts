@@ -479,6 +479,18 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     service.sports.tick();
     return service.sports.airList();
   });
+  app.get("/api/sports/standings", async (req) => {
+    requireUser(req, repo, now());
+    service.sports.tick();
+    return service.sports.standings();
+  });
+  app.get("/api/sports/club/:club", async (req) => {
+    requireUser(req, repo, now());
+    service.sports.tick();
+    const club = service.sports.roster(Number((req.params as { club: string }).club));
+    if (!club) throw new ServiceError(404, "找不到這支球隊");
+    return club;
+  });
   app.get("/api/sports/live/:match", async (req) => {
     requireUser(req, repo, now());
     service.sports.tick();

@@ -133,3 +133,35 @@ export interface SportsView {
   homeToday: boolean;
   rain: boolean;
 }
+
+/** 聯盟戰績（世界→球賽） */
+export interface SportsStandingRow {
+  id: number;
+  name: string;
+  pref: string;
+  /** 玩家經營的球隊 */
+  player: boolean;
+  w: number;
+  l: number;
+  d: number;
+  pts: number;
+  diff: number;
+}
+export interface SportsLeagueGroup {
+  name: string;
+  rows: SportsStandingRow[];
+}
+export interface SportsStandings {
+  sport: Sport;
+  season: number;
+  stageText: string;
+  /** 顯示的是上一季的最終成績 */
+  last: boolean;
+  groups: SportsLeagueGroup[];
+}
+export interface SportsRoster {
+  id: number;
+  name: string;
+  pref: string;
+  roster: SportsPlayerView[];
+}

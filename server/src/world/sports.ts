@@ -1,4 +1,6 @@
 // 職業運動聯賽服務：全伺服器一個聯賽世界，照伺服器遊戲時鐘推進；收支送進各事業，奪冠與主場帶動商場客流。
+import { leagueGroups } from "../../../shared/src/game/sports/world";
+import type { SportsRoster, SportsStandings } from "../../../shared/src/game/sports/view";
 import { BB_LEAGUE_NAME, PREFS_SPORT, SC_TIER_NAME, SPORT_RULE, SPORTS, baseKind, cleanGroupName, dayOfTick, instanceKeys, yenText, type MallState, type MarketNewsItem, type Sport, airHours, type SportsAirList, type SportsAirMatch, type SportsPlayerView, type SportsView } from "@coidle/shared";
 import type { Repo } from "../db/repo";
 import { addLog } from "../sim/state";
@@ -298,6 +300,28 @@ export class SportsService {
   }
 
   /** 轉播清單：不分玩家有沒有球隊事業都看得到 */
+  /** 各聯盟戰績；新球季還沒開打（或足球休季、名次已升降）時給上一季的 */
+  standings(): SportsStandings[] {
+    const w = publicWorld(this.world());
+    return (["baseball", "soccer"] as const).map((sport) => {
+      const league = sport === "baseball" ? w.bb : w.sc;
+      const now = leagueGroups(w, sport);
+      const played = now.some((g) => g.rows.some((r) => r.w + r.l + r.d > 0));
+      const past = w.last?.[sport];
+      const last = !!past && (league.stage === "off" || !played);
+      const stageText = league.stage === "off" ? "休賽期" : league.stage === "post" ? "季後賽" : played ? "例行賽進行中" : "球季還沒開打";
+      return { sport, season: last ? past.season : league.season, stageText, last, groups: last ? past.groups : now };
+    });
+  }
+
+  /** 任一球隊目前的球員名單 */
+  roster(id: number): SportsRoster | null {
+    const w = publicWorld(this.world());
+    const c = w.clubs.find((x) => x.id === id);
+    if (!c) return null;
+    return { id: c.id, name: c.name, pref: c.pref, roster: [...c.roster].sort((a, b) => b.ovr - a.ovr).map((p) => this.player(w, p, 0)) };
+  }
+
   airList(): SportsAirList {
     const w = this.world();
     const now = this.host.now();

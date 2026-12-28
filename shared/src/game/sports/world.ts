@@ -1,5 +1,6 @@
 // 職業運動聯賽世界（全伺服器共用）：賽程、季後賽、升降級、盃賽、選秀、合約、轉隊、收支與玩家動作。
 // 純函式、決定性：同一個種子、同一串動作，結果相同。錢不在這裡扣，只回傳 Effect 給伺服器入帳。
+import type { SportsLeagueGroup } from "./view";
 import { dayOfYmd, ymdOfDay } from "../calendar";
 import { vScale } from "../economy";
 import { facilityCost, BB_LEAGUE_NAME, FACILITIES, PREFS_SPORT, SC_TIER_NAME, SC_TIER_SIZE, SPORT_RULE, STYLES, bbClubName, scClubName, type FacilityId, type Sport } from "./data";
@@ -123,6 +124,8 @@ export interface SportsWorld {
   day: number;
   nextId: number;
   clubs: Club[];
+  /** 上一季的最終戰績（新球季開打前畫面用） */
+  last?: Partial<Record<Sport, { season: number; groups: SportsLeagueGroup[] }>>;
   bb: { season: number; stage: "regular" | "post" | "off"; games: number; series: Series[]; champion?: number };
   sc: { season: number; round: number; stage: "regular" | "off"; cup: number[]; cupRound: number };
   free: Player[];
@@ -385,6 +388,12 @@ export const table = (w: SportsWorld, sport: Sport, tier: number): Club[] =>
         : b.st.w / Math.max(1, b.st.w + b.st.l) - a.st.w / Math.max(1, a.st.w + a.st.l) || b.st.w - a.st.w || a.id - b.id,
     );
 
+export const leagueGroups = (w: SportsWorld, sport: Sport): SportsLeagueGroup[] =>
+  (sport === "baseball" ? [0, 1] : [1, 2, 3, 4]).map((t) => ({
+    name: sport === "baseball" ? BB_LEAGUE_NAME[t]! : SC_TIER_NAME[t]!,
+    rows: table(w, sport, t).map((c) => ({ id: c.id, name: c.name, pref: c.pref, player: !!c.owner, w: c.st.w, l: c.st.l, d: c.st.d, pts: c.st.pts, diff: c.st.rs - c.st.ra })),
+  }));
+
 function champion(w: SportsWorld, c: Club, title: string, fx: Effect[], prize: number): void {
   (c.titles ??= []).unshift(title);
   c.fame = Math.min(100, c.fame + 8);
@@ -423,6 +432,7 @@ function baseballDay(w: SportsWorld, fx: Effect[]): void {
   }
   if (bb.stage === "regular" && (md > 1005 || bb.games >= 143) && md >= 1001) {
     bb.stage = "post";
+    (w.last ??= {}).baseball = { season: bb.season, groups: leagueGroups(w, "baseball") };
     bb.series = [0, 1].map((lg) => {
       const t = table(w, "baseball", lg);
       champion(w, t[0]!, `${bb.season} 年${BB_LEAGUE_NAME[lg]!}優勝`, fx, vScale(30_000_000));
@@ -595,6 +605,7 @@ export const licensed = (c: Club, tier: number): boolean => !licenceBlock(c, tie
 
 function promote(w: SportsWorld, fx: Effect[]): void {
   w.sc.stage = "off";
+  (w.last ??= {}).soccer = { season: w.sc.season, groups: leagueGroups(w, "soccer") };
   const tables = [1, 2, 3, 4].map((t) => table(w, "soccer", t));
   const moves: [Club, number][] = [];
   tables.forEach((t, i) => champion(w, t[0]!, `${w.sc.season} 年${SC_TIER_NAME[i + 1]!}冠軍`, fx, vScale([60_000_000, 15_000_000, 6_000_000, 2_000_000][i]!)));

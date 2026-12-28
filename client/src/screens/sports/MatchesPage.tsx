@@ -1,4 +1,4 @@
-// 球賽轉播（「個人財務」視窗的分頁）：每一場都在遊戲時間同步直播，播完可重播；不開放投注。
+// 球賽轉播（「世界→球賽」的分頁）：每一場都在遊戲時間同步直播，播完可重播；不開放投注。
 import { useEffect, useRef, useState } from "preact/hooks";
 import { ymdOfDay, type Sport, type SportsAirItem, type SportsAirList, type SportsAirMatch } from "@coidle/shared";
 import { Btn } from "../../components/ui";

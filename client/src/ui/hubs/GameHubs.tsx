@@ -2,6 +2,7 @@
  * 真實資料版的 5 個樞紐視窗。內容依 docs/stage-ui-feature-map.md 重新組合：
  * 每個樞紐 ≤ 4 個分頁、頂部有摘要、分頁帶待辦徽章，沒用到的分頁依 reveal.ts 先隱藏。
  */
+import { SportsWorldPanel } from "../../screens/sports/LeaguePanel";
 import { Shops } from "../../screens/Shops";
 import { useEffect, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -199,6 +200,7 @@ const HUB_TABS: Record<HubId, { title: string; tabs: TabDef[] }> = {
       { id: "season", label: "賽季", render: () => <World part="season" /> },
       { id: "coop", label: "合作", render: () => <World part="coop" /> },
       { id: "rivals", label: "周邊", render: () => <Rivals /> },
+      { id: "sports", label: "球賽", render: () => <SportsWorldPanel /> },
       { id: "gov", label: "政府", render: () => <GovPanel /> },
     ],
   },

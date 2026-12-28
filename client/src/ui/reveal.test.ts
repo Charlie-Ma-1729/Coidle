@@ -32,7 +32,7 @@ describe("漸進揭露", () => {
     expect(visibleTabs(l2, "develop")).toContain("tech");
     expect(visibleTabs(l2, "develop")).toContain("leasing");
     expect(hubVisible(l2, "world")).toBe(true);
-    expect(visibleTabs(l2, "world")).toEqual(["dir", "season", "coop", "rivals", "gov"]);
+    expect(visibleTabs(l2, "world")).toEqual(["dir", "season", "coop", "rivals", "sports", "gov"]);
 
     const l3 = stateAt(0, (s) => (s.level = 3));
     expect(visibleTabs(l3, "develop")).toEqual(["workshop", "tech", "leasing"]);
