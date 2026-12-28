@@ -473,6 +473,20 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return { talents: newcomerList(repo) };
   });
 
+  /** 球賽轉播：登入就能看，不開放投注 */
+  app.get("/api/sports/live", async (req) => {
+    requireUser(req, repo, now());
+    service.sports.tick();
+    return service.sports.airList();
+  });
+  app.get("/api/sports/live/:match", async (req) => {
+    requireUser(req, repo, now());
+    service.sports.tick();
+    const match = service.sports.airMatch(Number((req.params as { match: string }).match));
+    if (!match) throw new ServiceError(404, "這場比賽已經下架");
+    return match;
+  });
+
   app.get("/api/malls/:id/sports/:sport", async (req) => {
     const { id, sport } = req.params as { id: string; sport: string };
     const mallId = Number(id);

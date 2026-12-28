@@ -1,4 +1,5 @@
 // 職業運動：聯盟、球隊、收購條件與金額。球隊、聯盟、人名全虛構；本據地用真實都道府縣名。
+import { ymdOfDay } from "../calendar";
 import { vScale } from "../economy";
 
 export type Sport = "baseball" | "soccer";
@@ -72,3 +73,15 @@ export const SPORT_RULE = {
   /** 外籍上場上限 */
   foreignMax: { baseball: 5, soccer: 5 } as Record<Sport, number>,
 } as const;
+
+/**
+ * 一場比賽的開打與結束（遊戲時間的幾點）；所有人同步看到同一刻。
+ * 照現實的排法：棒球平日夜場、週末有午場；足球週末分幾個時段開球、平日晚上。
+ */
+export function airHours(sport: Sport, day: number, home: number): [start: number, end: number] {
+  const { dow } = ymdOfDay(day);
+  const slots = dow === 0 || dow === 6 ? (sport === "baseball" ? [13, 14, 18] : [13, 15, 17, 19]) : [sport === "baseball" ? 18 : 19];
+  // 每週輪換，同一隊不會老是同一時段
+  const start = slots[(home + Math.floor(day / 7)) % slots.length]!;
+  return [start, start + (sport === "baseball" ? 3.5 : 2)];
+}

@@ -6,7 +6,8 @@ import { VTab } from "../../../components/VTabs";
 import { request } from "../../../api";
 import { errMsg, mallId, run, toast } from "../../../store";
 import type { DeepSceneProps } from "../index";
-import { SportsStage, type StageData } from "./SportsStage";
+import type { StageData } from "./SportsStage";
+import { Broadcast, Stage } from "./Broadcast";
 import { StallStreet } from "../keiba/StallStreet";
 import type { RoomId } from "./rooms";
 import { PARK_SPOTS, teamSpots, type Spot } from "./spots";
@@ -18,19 +19,6 @@ const dateText = (day: number): string => {
 };
 
 type Act = (action: string, args?: Record<string, unknown>, ok?: string) => Promise<void>;
-
-function Stage({ data }: { data: StageData }) {
-  const host = useRef<HTMLDivElement>(null);
-  const stage = useRef<SportsStage | null>(null);
-  useEffect(() => {
-    const s = new SportsStage(host.current!);
-    stage.current = s;
-    void s.start();
-    return () => s.destroy();
-  }, []);
-  useEffect(() => stage.current?.set(data), [data]);
-  return <div class="sp-stage" ref={host} />;
-}
 
 /** 入口地圖：Pixi 場景上每棟建築蓋一個可點的區塊 */
 function SpotMap({ data, spots, badges, pick }: { data: StageData; spots: Spot[]; badges: Record<string, string>; pick: (id: string) => void }) {
@@ -110,7 +98,12 @@ export function SportsScene({ s, v, vkey }: DeepSceneProps) {
     return (
       <Join view={view} act={act} cash={(s.ventures as Record<string, { cash?: number }> | undefined)?.[vkey]?.cash ?? s.funds} />
     );
-  const match = view.matches[0] ?? null;
+  const match = view.live?.match ?? view.matches[0] ?? null;
+  // 換算成本機時間
+  const offset = view.nowMs - Date.now();
+  // 只取到秒：每次重抓都有毫秒誤差，場景不必跟著重建
+  const local = (ms: number) => Math.round((ms - offset) / 1000) * 1000;
+  const live = view.live ? { start: local(view.live.startMs), end: local(view.live.endMs) } : undefined;
   const pct = (n: number) => `+${(n * 100).toFixed(1)}%`;
   const perkChips: [string, string, number][] = [["🏬", "商場客流", c.perks.mall], ...c.perks.ventures.map((x): [string, string, number] => [PERK_ICON[x.kind] ?? "🏢", `${VENTURE_NAME[x.kind] ?? x.kind}營收`, x.bonus])];
   const perkCard = (
@@ -390,9 +383,9 @@ export function SportsScene({ s, v, vkey }: DeepSceneProps) {
         )}
       </VTab>
       <VTab id="game">
-        <Stage data={{ mode: sport === "baseball" ? "bb" : "sc", match, us: c.name, fast }} />
+        <Broadcast data={{ mode: sport === "baseball" ? "bb" : "sc", match, us: c.name, fast: fast && !live, ...(live ? { live } : {}) }} />
         <div class="row sp-wrap">
-          <Btn small kind={fast ? "primary" : "ghost"} onClick={() => setFast(!fast)}>⏩ 快轉看精華</Btn>
+          {live ? <span class="sp-live">● 直播中</span> : <Btn small kind={fast ? "primary" : "ghost"} onClick={() => setFast(!fast)}>⏩ 快轉看精華</Btn>}
           {match?.rain && <span class="small">🌧️ 雨戰</span>}
           {match?.night && <span class="small">🌙 夜間照明</span>}
         </div>

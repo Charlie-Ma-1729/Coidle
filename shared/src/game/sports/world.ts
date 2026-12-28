@@ -90,6 +90,13 @@ export interface TodayMatch {
   hurt: number[];
   comeback?: boolean;
 }
+/** 轉播用：每一場都留事件；隊名存快照（球團之後可能改名） */
+export interface AiredMatch extends MatchRec {
+  homeName: string;
+  awayName: string;
+  /** 挑「焦點場次」用的分數 */
+  rank: number;
+}
 export interface Series {
   kind: "cs1" | "cs2" | "js";
   lg: number;
@@ -127,6 +134,9 @@ export interface SportsWorld {
   friendlies: { a: number; b: number; accepted?: boolean; day: number }[];
   news: News[];
   recent: MatchRec[];
+  aired?: AiredMatch[];
+  /** 不公開轉播的球隊（測試商場的；伺服器推進前寫入） */
+  unlisted?: number[];
   today?: TodayMatch[];
   managers?: Manager[];
   /** 聯盟盃（足球甲乙丙級） */
@@ -233,10 +243,56 @@ function record(st: Standing, mine: number, theirs: number, sport: Sport): void 
   }
 }
 
+/** 每個項目保留最近幾個比賽日的全部場次 */
+const AIR_DAYS = 2;
+const STARS = 12;
+const starCache = new WeakMap<SportsWorld, Map<string, Set<number>>>();
+/** 該項目實力前幾名的現役球員 */
+export function starsOf(w: SportsWorld, sport: Sport): Set<number> {
+  const all = w.clubs.filter((c) => c.sport === sport).flatMap((c) => c.roster);
+  return new Set(all.sort((a, b) => b.ovr - a.ovr || a.id - b.id).slice(0, STARS).map((p) => p.id));
+}
+
+/**
+ * 記下一場可轉播的比賽。焦點分數：決賽／季後賽 → 玩家球隊 → 球星出賽與戰力接近，再加一點每天不同的偏好，免得老是同一隊。
+ * 不取比賽亂數、不動 nextId。
+ */
+function air(w: SportsWorld, home: Club, away: Club, m: Omit<MatchRec, "id" | "day" | "sport" | "home" | "away">): void {
+  if (w.unlisted?.includes(home.id) || w.unlisted?.includes(away.id)) return;
+  const cache = starCache.get(w) ?? new Map<string, Set<number>>();
+  starCache.set(w, cache);
+  const key = `${w.day}-${home.sport}`;
+  const stars = cache.get(key) ?? starsOf(w, home.sport);
+  cache.set(key, stars);
+  const rank =
+    (/日本一|決賽|高潮|附加賽/.test(m.label) ? 1_000_000 : 0) +
+    (home.owner || away.owner ? 10_000 : 0) +
+    m.out.apps.filter((id) => stars.has(id)).length * 100 +
+    Math.max(0, 99 - Math.abs(clubStrength(home) - clubStrength(away))) +
+    (mix(w.seed, w.day, home.id, 77) % 600);
+  const list = w.aired ?? [];
+  const id = w.day * 1000 + list.filter((x) => x.day === w.day).length;
+  const entry: AiredMatch = { ...m, id, day: w.day, sport: home.sport, home: home.id, away: away.id, homeName: home.name, awayName: away.name, rank };
+  const days = [...new Set([w.day, ...list.filter((x) => x.sport === home.sport).map((x) => x.day)])].slice(0, AIR_DAYS);
+  w.aired = [entry, ...list].filter((x) => x.sport !== home.sport || days.includes(x.day));
+}
+
+/** 每天每個項目的焦點場次 id */
+export function topMatches(w: SportsWorld): Set<number> {
+  const best = new Map<string, AiredMatch>();
+  for (const m of w.aired ?? []) {
+    const key = `${m.day}-${m.sport}`;
+    const old = best.get(key);
+    if (!old || m.rank > old.rank) best.set(key, m);
+  }
+  return new Set([...best.values()].map((m) => m.id));
+}
+
 export function playMatch(w: SportsWorld, home: Club, away: Club, label: string, fx: Effect[], opts: { league?: boolean; gateSplit?: boolean } = {}): MatchOut {
   const seed = mix(w.seed, w.day, home.id, away.id);
   const keep = !!(home.owner || away.owner);
-  const out = home.sport === "baseball" ? playBaseball(side(home, true), side(away, false), seed, w.day, home.st.w + home.st.l, keep) : playSoccer(side(home, true), side(away, false), seed, w.day, keep);
+  // 事件每場都算（不影響亂數），轉播要用；要不要存另外決定
+  const out = home.sport === "baseball" ? playBaseball(side(home, true), side(away, false), seed, w.day, home.st.w + home.st.l, true) : playSoccer(side(home, true), side(away, false), seed, w.day, true);
   if (opts.league) {
     record(home.st, out.home, out.away, home.sport);
     record(away.st, out.away, out.home, away.sport);
@@ -268,6 +324,8 @@ export function playMatch(w: SportsWorld, home: Club, away: Club, label: string,
   if (wet && !home.fac.roof) crowd = Math.round(crowd * 0.85);
   if (home.syn?.talent) crowd = Math.min(capacityOf(home), Math.round(crowd * 1.05));
   home.lastGate = crowd;
+  const night = (home.fac.screen ?? 0) > 0;
+  air(w, home, away, { label, out, gate: crowd, ...(wet ? { rain: true } : {}), ...(night ? { night: true } : {}) });
   const paying = opts.league ? Math.max(0, crowd - (home.seats ?? 0)) : crowd;
   const gate = Math.round(gateOf(home, paying) * stadiumBonus(home.stadium) * (home.syn?.tech ? 1.04 : 1));
   if (home.owner) {
@@ -281,7 +339,7 @@ export function playMatch(w: SportsWorld, home: Club, away: Club, label: string,
   }
   if (away.owner) fx.push({ club: away.id, rev: opts.gateSplit ? Math.round(gate / 2) : 0, cost: vScale(away.sport === "baseball" ? 500_000 : 250_000) });
   if (keep) {
-    w.recent.unshift({ id: w.nextId++, day: w.day, sport: home.sport, label, home: home.id, away: away.id, out, gate: crowd, ...(wet ? { rain: true } : {}), ...((home.fac.screen ?? 0) > 0 ? { night: true } : {}) });
+    w.recent.unshift({ id: w.nextId++, day: w.day, sport: home.sport, label, home: home.id, away: away.id, out, gate: crowd, ...(wet ? { rain: true } : {}), ...(night ? { night: true } : {}) });
     if (/日本一|決賽/.test(label)) (w.eventPrefs ??= []).push(home.pref, away.pref);
     // 事件很占空間：每支玩家球隊只留最近 4 場
     const seen = new Map<number, number>();

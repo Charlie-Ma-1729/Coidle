@@ -9,10 +9,19 @@ import { ballpark, lightTower, pitch } from "./fields";
 import { drawRoom, ROOM_H, type RoomId } from "./rooms";
 
 export type StageData =
-  | { mode: "bb" | "sc"; match: SportsMatchView | null; us: string; fast?: boolean }
+  | { mode: "bb" | "sc"; match: SportsMatchView | null; us: string; fast?: boolean; live?: { start: number; end: number } }
   | { mode: "room"; room: RoomId; sport: "baseball" | "soccer"; club: SportsMyClub }
   | { mode: "office"; club: SportsMyClub; draft: string[] }
   | { mode: "park"; sport: "baseball" | "soccer"; club: SportsMyClub; rain?: boolean };
+
+/** 播到第幾筆事件（畫面上方的記分表由 DOM 畫，手機上字才看得清楚） */
+export interface Frame {
+  id: number;
+  i: number;
+  /** 這一筆的結果揭曉了沒 */
+  shown: boolean;
+  over: boolean;
+}
 
 export const W = 800;
 export const H = 500;
@@ -28,7 +37,12 @@ export class SportsStage {
   private key = "";
   private update: ((dt: number) => void) | null = null;
 
-  constructor(private readonly host: HTMLElement) {}
+  private said = "";
+
+  constructor(
+    private readonly host: HTMLElement,
+    private readonly onFrame?: (f: Frame) => void,
+  ) {}
 
   async start(): Promise<void> {
     const app = new Application();
@@ -55,11 +69,36 @@ export class SportsStage {
   }
 
   set(data: StageData): void {
-    const key = data.mode === "room" ? `room|${data.room}|${JSON.stringify(data.club.fac)}|${data.club.ticket}|${data.club.seasonTicket}|${data.club.stadium}|${data.club.naming?.sponsor}|${data.club.youth.length}|${data.club.lastGate}|${data.club.roster.filter((p) => p.hurtDays).length}` : data.mode === "office" ? `office|${data.club.roster.length}|${data.club.youth.length}|${data.club.manager?.name}|${data.draft.join()}` : data.mode === "park" ? `park|${data.sport}|${JSON.stringify(data.club.fac)}|${data.club.shops.length}|${data.club.lastGate}|${data.club.name}|${data.club.stadium}|${data.rain}|${data.club.books.cur >= 0}` : `${data.mode}|${data.match?.id ?? 0}|${data.fast}`;
+    const key = data.mode === "room" ? `room|${data.room}|${JSON.stringify(data.club.fac)}|${data.club.ticket}|${data.club.seasonTicket}|${data.club.stadium}|${data.club.naming?.sponsor}|${data.club.youth.length}|${data.club.lastGate}|${data.club.roster.filter((p) => p.hurtDays).length}` : data.mode === "office" ? `office|${data.club.roster.length}|${data.club.youth.length}|${data.club.manager?.name}|${data.draft.join()}` : data.mode === "park" ? `park|${data.sport}|${JSON.stringify(data.club.fac)}|${data.club.shops.length}|${data.club.lastGate}|${data.club.name}|${data.club.stadium}|${data.rain}|${data.club.books.cur >= 0}` : `${data.mode}|${data.match?.id ?? 0}|${data.fast}|${data.live?.start}|${data.match?.out.bb?.length ?? data.match?.out.sc?.length ?? 0}`;
     if (key === this.key) return;
     this.key = key;
     this.data = data;
     if (this.app) this.build();
+  }
+
+  /**
+   * 播到哪裡。重播照自己的時鐘循環；直播照現實時間把事件平均分在時段裡，
+   * 每個事件先播 STEP 秒動畫，之後停在結果（after）等下一個。
+   */
+  private position(n: number, STEP: number): { at: number; after: boolean } {
+    const live = this.data && "live" in this.data ? this.data.live : undefined;
+    if (!live) return { at: this.t % (n * STEP + 6), after: false };
+    const slot = (live.end - live.start) / n;
+    const gone = Math.max(0, Date.now() - live.start);
+    const i = Math.floor(gone / slot);
+    if (i >= n) return { at: n * STEP, after: false };
+    const sec = (gone - i * slot) / 1000;
+    return { at: i * STEP + Math.min(sec, STEP * 0.999), after: sec > STEP * 1.6 };
+  }
+
+  /** events 是播放中的清單（快轉時是篩過的），回報的是它在完整事件裡的位置 */
+  private tell<E>(m: SportsMatchView, all: E[] | undefined, e: E | undefined, shown: boolean, over: boolean): void {
+    if (!this.onFrame) return;
+    const next: Frame = { id: m.id, i: e && all ? all.indexOf(e) : -1, shown, over };
+    const said = JSON.stringify(next);
+    if (said === this.said) return;
+    this.said = said;
+    this.onFrame(next);
   }
 
   destroy(): void {
@@ -71,6 +110,7 @@ export class SportsStage {
   private build(): void {
     for (const c of this.root.removeChildren()) c.destroy({ children: true });
     this.update = null;
+    this.said = "";
     this.t = 0;
     const d = this.data!;
     const app = this.app!;
@@ -80,6 +120,7 @@ export class SportsStage {
       app.canvas.style.width = "100%";
       app.canvas.style.height = "auto";
     }
+    this.data = d;
     if (d.mode === "room") {
       const tick = drawRoom(this.root, d.room, d.club, d.sport);
       tick(0);
@@ -128,7 +169,7 @@ export class SportsStage {
     return () => groups.forEach((g, i) => (g.y = fill > 0.05 ? Math.sin(this.t * 4 + i * 2) * 1.2 : 0));
   }
 
-  private board(title: string): { score: Text; line: Text; sub: Text } {
+  private board(title: string, hidden: boolean): { score: Text; line: Text; sub: Text } {
     const bg = new Graphics().roundRect(150, 8, 500, 66, 10).fill({ color: 0x05090e, alpha: 0.88 }).stroke({ color: 0x3b5266, width: 2 });
     const sub = text(title, 12, 0x9fb6c8, false);
     const score = text("", 22);
@@ -140,6 +181,7 @@ export class SportsStage {
     score.position.set(400, 40);
     line.position.set(400, 62);
     this.root.addChild(bg, sub, score, line);
+    bg.visible = sub.visible = score.visible = line.visible = !hidden;
     return { score, line, sub };
   }
 
@@ -192,7 +234,7 @@ export class SportsStage {
     call.anchor.set(0.5);
     call.position.set(400, 120);
     this.root.addChild(call);
-    const b = this.board(m ? `${m.label}｜觀眾 ${m.gate.toLocaleString()} 人` : "球場開放練習中");
+    const b = this.board(m ? `${m.label}｜觀眾 ${m.gate.toLocaleString()} 人` : "球場開放練習中", !!this.onFrame && !!m);
     // 精華：只播得分、長打和三振
     const events = (m?.out.bb ?? []).filter((e) => !fast || e.runs > 0 || e.res === "全壘打" || e.res === "二安" || e.res === "三安" || e.res === "三振");
     const STEP = fast ? 1.6 : 2.4;
@@ -219,8 +261,7 @@ export class SportsStage {
         b.score.text = m ? `${m.awayName} ${m.out.away} － ${m.out.home} ${m.homeName}` : "還沒有比賽紀錄";
         return;
       }
-      const total = events.length * STEP + 6;
-      const at = this.t % total;
+      const { at } = this.position(events.length, STEP);
       const i = Math.min(events.length - 1, Math.floor(at / STEP));
       const e = events[i]!;
       const k = at >= events.length * STEP ? 1 : (at % STEP) / STEP;
@@ -234,6 +275,7 @@ export class SportsStage {
       const score = k > 0.6 ? e.score : (prev?.score ?? [0, 0]);
       b.score.text = `${m.awayName} ${score[0]} － ${score[1]} ${m.homeName}`;
       b.line.text = at >= events.length * STEP ? "比賽結束" : `${e.inn} 局${e.half === 0 ? "上" : "下"}　${k > 0.6 ? e.outs : (prev && prev.half === e.half && prev.inn === e.inn ? prev.outs : 0)} 出局　打者 ${e.bat}　投手 ${e.pit}`;
+      this.tell(m, m.out.bb, e, k > 0.6, at >= events.length * STEP);
       call.text = k > 0.6 ? `${e.res}${e.runs ? `　+${e.runs} 分` : ""}` : "";
       // 球路：投球 → 打擊結果
       if (k < 0.3) ball.position.set(400, lerp(372, 450, k / 0.3));
@@ -273,19 +315,19 @@ export class SportsStage {
     call.anchor.set(0.5);
     call.position.set(400, 150);
     this.root.addChild(call);
-    const b = this.board(m ? `${m.label}｜觀眾 ${m.gate.toLocaleString()} 人` : "球場開放練習中");
+    const b = this.board(m ? `${m.label}｜觀眾 ${m.gate.toLocaleString()} 人` : "球場開放練習中", !!this.onFrame && !!m);
     const events = (m?.out.sc ?? []).filter((e) => !fast || e.res === "進球" || e.res === "中柱" || e.res === "撲救");
     const STEP = fast ? 2.2 : 4;
     let bx = 400;
     let by = 287;
     this.update = (dt) => {
       wave(dt);
-      const total = events.length * STEP + 6;
-      const at = events.length ? this.t % total : this.t;
+      const { at, after } = events.length ? this.position(events.length, STEP) : { at: this.t, after: false };
       const i = Math.min(events.length - 1, Math.floor(at / STEP));
       const e = events[i];
       const over = !!events.length && at >= events.length * STEP;
-      const k = over ? 1 : (at % STEP) / STEP;
+      // 直播時事件之間很長：播完動畫就回到傳導，比分維持
+      const k = over ? 1 : after ? 0.2 : (at % STEP) / STEP;
       let tx: number;
       let ty: number;
       if (e && !over && k > 0.55 && e.res !== "黃牌" && e.res !== "受傷") {
@@ -319,9 +361,10 @@ export class SportsStage {
         b.score.text = "還沒有比賽紀錄";
         return;
       }
-      const score = !events.length || over ? [m.out.home, m.out.away] : k > 0.7 ? e!.score : i > 0 ? events[i - 1]!.score : [0, 0];
+      const score = !events.length || over ? [m.out.home, m.out.away] : k > 0.7 || after ? e!.score : i > 0 ? events[i - 1]!.score : [0, 0];
       b.score.text = `${m.homeName} ${score[0]} － ${score[1]} ${m.awayName}`;
-      b.line.text = over || !e ? "比賽結束" : `${e.min} 分　${e.who}`;
+      b.line.text = over || !e ? "比賽結束" : `${e.min} 分　${e.who}${after ? `　${e.res}` : ""}`;
+      this.tell(m, m.out.sc, e, over || after || k > 0.7, over);
       call.text = e && !over && k > 0.7 ? (e.res === "進球" ? "進球！" : e.res) : "";
     };
   }

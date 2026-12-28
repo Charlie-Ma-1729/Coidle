@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { dayOfYmd } from "../calendar";
-import { act, advance, claimClub, clubByOwner, createClub, initWorld, table, wagesPerDay, type Effect } from "./world";
+import { act, advance, claimClub, clubByOwner, createClub, initWorld, table, topMatches, wagesPerDay, type Effect } from "./world";
 
 const START = dayOfYmd(2027, 3, 1);
 
@@ -26,6 +26,25 @@ describe("職業運動聯賽", () => {
     expect(fx.filter((e) => e.club === bb.id).reduce((n, e) => n + e.rev - e.cost, 0)).toBeGreaterThan(0);
     expect(wagesPerDay(bb)).toBeGreaterThan(0);
     expect(run().w.news.map((n) => n.text)).toEqual(w.news.map((n) => n.text));
+  });
+  it("轉播：每一場都留事件，各項目留最近 2 個比賽日，每天一場焦點，不動 nextId", () => {
+    const w = initWorld(7, START);
+    advance(w, dayOfYmd(2027, 9, 20));
+    for (const sport of ["baseball", "soccer"] as const) {
+      const list = w.aired!.filter((m) => m.sport === sport);
+      const days = new Set(list.map((m) => m.day));
+      expect(days.size).toBe(2);
+      expect(list.length).toBeGreaterThanOrEqual(sport === "baseball" ? 12 : 60);
+      for (const m of list) expect((sport === "baseball" ? m.out.bb : m.out.sc)).toBeDefined();
+      expect(list.filter((m) => topMatches(w).has(m.id)).length).toBe(2);
+    }
+    expect(new Set(w.aired!.map((m) => m.id)).size).toBe(w.aired!.length);
+    expect(w.recent).toEqual([]);
+    const bare = initWorld(7, START);
+    bare.unlisted = bare.clubs.map((c) => c.id);
+    advance(bare, dayOfYmd(2027, 9, 20));
+    expect(bare.aired).toBeUndefined();
+    expect(bare.nextId).toBe(w.nextId);
   });
   it("進階動作：監督、球場、攤商、二軍、FA 與育成", () => {
     const w = initWorld(11, START);
