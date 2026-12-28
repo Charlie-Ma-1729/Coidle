@@ -16,6 +16,16 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-28-6",
+    version: "0.18.5",
+    title: "開得更快、跑得更順",
+    main: [
+      "第一次打開遊戲要下載的程式少了約三成；集團與事業畫面改成進去時才載入。",
+      "伺服器定時結算的時間縮短約四分之一，操作比較不會卡一下。",
+    ],
+    minor: [],
+  },
+  {
     id: "2026-12-28-5",
     version: "0.18.4",
     title: "政府特許大廳調整",
