@@ -2,6 +2,8 @@ import type { BidTier, LicenseKind } from "./licenses";
 
 export interface GovView {
   enabled: boolean;
+  /** 現在的身分：本部（集團）或某座商場；group＝出價掛名的集團 */
+  actor: { kind: "hq" | "mall"; name: string; group: string | null };
   /** 本季第幾天（1–91） */
   day: number;
   bidding: boolean;
@@ -14,7 +16,7 @@ export interface GovView {
   goods: { id: string; name: string; basis: string; kind: LicenseKind; category: string; slots: number; reserve: number; estimate: number; bid: { amount: number; status: string; paid: number } | null }[];
   /** 本季我這一組的案件（沒有需要的事業就不列） */
   /** lottery＝抽籤案，固定報名費 */
-  cases: { id: string; cat: string; name: string; note: string; lottery: boolean; reserve: number; estimate: number; bid: { amount: number; status: string; paid: number } | null }[];
+  cases: { id: string; cat: string; name: string; note: string; lottery: boolean; brandOnly: boolean; reserve: number; estimate: number; bid: { amount: number; status: string; paid: number } | null }[];
   /** 可以直接承接的政府委託 */
   commissions: { id: string; name: string; note: string; taken: boolean }[];
   myCases: { id: string; name: string; note: string; daysLeft: number; earned: number }[];

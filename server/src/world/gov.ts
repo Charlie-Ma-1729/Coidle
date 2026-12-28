@@ -15,6 +15,8 @@ import {
   GEO_PREF_BY_ID,
   stationById,
   buildState,
+  taxPortion,
+  CONSUMPTION_STANDARD,
   POLICIES,
   quarterCases,
   type CaseDef,
@@ -59,8 +61,12 @@ export interface GovHost {
   peek(mallId: number): MallState;
   mutate(mallId: number, fn: (s: MallState) => void): void;
   controllingGroup(mallId: number): number | null;
-  /** 參加競拍的玩家商場（不含測試商場與集團本部） */
+  /** 參加競拍的玩家商場與集團本部（不含測試商場） */
   mallIds(): number[];
+  mallName(mallId: number): string;
+  groupName(groupId: number): string | undefined;
+  /** 集團本部的狀態 id；沒有本部＝null */
+  hqOf(groupId: number): number | null;
 }
 
 /** 47 都道府県以外的日本領土（台灣不適用日本的地方政策） */
@@ -70,10 +76,25 @@ export class GovError extends Error {}
 
 const BOND_DAYS = AUCTION.quarterDays;
 
+/** 含稅營收扣掉消費稅之後 */
+const afterTax = (gross: number): number => Math.round(gross - taxPortion(gross, CONSUMPTION_STANDARD));
+
+/** 這座商場該業態的自營店一天大約幾組客人（取最好的一家；沒有紀錄的新店用預設值） */
+export function dailyGroups(s: MallState, category: string): number {
+  const reports = s.reports.slice(-14).filter((r) => r.units > 0);
+  const best = new Map<string, number>();
+  const mine = new Set(s.shops.filter((x) => x.category === category && x.mode === "direct").map((x) => x.id));
+  for (const r of reports) {
+    for (const shop of r.shops) if (mine.has(shop.id)) best.set(shop.id, (best.get(shop.id) ?? 0) + (shop.units * (r.groups / r.units)) / reports.length);
+  }
+  return best.size ? Math.max(1, Math.round(Math.max(...best.values()))) : AUCTION.defaultDailyGroups;
+}
+
 /** 案件的一句說明 */
 const caseNote = (c: CaseDef): string => {
   const yen = (n: number) => `¥${n.toLocaleString("en-US")}`;
   const term = `${c.days} 天`;
+  if (c.reserve) return `${term}・沒有來客或收入加成`;
   if (c.fee) return `捐款 ${yen(c.fee)}・${term}內列入企業版故鄉納稅表彰`;
   if (c.bonus) return `${term}・你的事業每日利潤 +${Math.round(c.bonus * 100)}%`;
   if (c.invest) return `建設費 ${yen(c.invest)}・施工 ${c.buildDays} 天後每日收入 ${yen(c.revenue!)}`;
@@ -83,9 +104,15 @@ const caseNote = (c: CaseDef): string => {
 
 /** 這座商場（或本部）的事業能不能做這案、有沒有需要的店 */
 const qualifies = (s: MallState, c: CaseDef): boolean =>
+  // 本部沒有客人：只加來客或只給認定的案子不給本部（贊助的品牌分由旗下商場得標時帶回集團）
+  (!s.hq || !!c.needs || !!c.hqOnly || !!c.revenue) &&
   (!c.needs || Object.keys(s.ventures ?? {}).some((k) => c.needs!.some((n) => n === k.split("#")[0]))) && (!c.shop || s.shops.some((x) => x.category === c.shop)) && (!c.hqOnly || !!s.hq);
 
+/** 底價算法的版本：改算法就加一，本季還沒人出價時會重算 */
+const PRICING = 2;
+
 interface QuarterData {
+  v?: number;
   /** 本季抽出的其他案件 */
   cases?: string[];
   tiers: Record<string, BidTier>;
@@ -130,34 +157,37 @@ export class GovService {
   /** 第一次用到某一季時算好分組、名額與底價，之後不再變 */
   private quarterData(quarter: number): QuarterData {
     const saved = this.repo.govQuarter(quarter);
-    if (saved) return JSON.parse(saved) as QuarterData;
+    const old = saved ? (JSON.parse(saved) as QuarterData) : null;
+    if (old && (old.v === PRICING || this.repo.govBidsOfQuarter(quarter).length > 0)) return old;
     const malls = this.host.mallIds().map((id) => ({ id, key: this.bidderOf(id), s: this.host.peek(id) }));
     const paid = new Map<string, number>(malls.map((m) => [m.key, 0]));
     for (const m of malls) paid.set(m.key, paid.get(m.key)! + this.repo.govTaxSum(m.id, quarter - 4, quarter - 1));
-    const tiers = bidTiers(paid);
-    const data: QuarterData = { tiers: Object.fromEntries(tiers), reserves: {}, slots: {} };
+    // 重算時分組不變（已經公告過）
+    const tiers = old ? new Map(Object.entries(old.tiers)) : bidTiers(paid);
+    const data: QuarterData = { v: PRICING, tiers: Object.fromEntries(tiers), reserves: {}, slots: {} };
     const before = this.repo.govQuarter(quarter - 1);
     const unsold = new Set(before ? this.repo.govUnsold(quarter - 1) : []);
     for (const good of LICENSE_GOODS) {
       const price = CATEGORY_BY_ID[good.category]!.refPrice;
       const eligible = malls.filter((m) => this.shopsFor(m.s, good).length > 0);
       data.slots[good.id] = tierSlots(good, eligible.length, quarter);
-      const estimate = licenseProfit(good, price, AUCTION.defaultDailyGroups);
+      const estimates = eligible.map((m) => ({ tier: tiers.get(m.key), profit: licenseProfit(good, price, dailyGroups(m.s, good.category)) }));
+      const all = estimates.length ? estimates.map((e) => e.profit) : [licenseProfit(good, price, AUCTION.defaultDailyGroups)];
       data.reserves[good.id] = Object.fromEntries(
         BID_TIERS.map((t) => {
-          const profits = eligible.filter((m) => tiers.get(m.key) === t).map(() => estimate);
-          return [t, reservePrice(profits.length ? profits : [estimate], unsold.has(`${good.id}:${t}`))];
+          const profits = estimates.filter((e) => e.tier === t).map((e) => e.profit);
+          return [t, reservePrice(profits.length ? profits : all, unsold.has(`${good.id}:${t}`))];
         }),
       ) as Record<BidTier, number>;
     }
     const running = new Set(malls.flatMap((m) => Object.keys(m.s.ventures ?? {}).map((k) => k.split("#")[0]!)));
     const start = this.host.serverTick() + (govQuarterStart(quarter) - this.day()) * TICKS_PER_DAY;
-    data.cases = quarterCases(quarter, timeInfo(start).month, running);
+    data.cases = old?.cases ?? quarterCases(quarter, timeInfo(start).month, running);
     for (const id of data.cases) {
       const c = CASE_BY_ID[id]!;
       data.slots[id] = { large: 0, medium: 0, new: 0, [c.tier]: 1 };
       const estimates = malls.filter((m) => tiers.get(m.key) === c.tier && qualifies(m.s, c)).map((m) => this.estimate(m.s, c));
-      data.reserves[id] = Object.fromEntries(BID_TIERS.map((t) => [t, reservePrice(estimates.length ? estimates : [this.estimate(null, c)], unsold.has(`${id}:${t}`))])) as Record<BidTier, number>;
+      data.reserves[id] = Object.fromEntries(BID_TIERS.map((t) => [t, c.reserve ?? reservePrice(estimates.length ? estimates : [this.estimate(null, c)], unsold.has(`${id}:${t}`))])) as Record<BidTier, number>;
     }
     this.repo.saveGovQuarter(quarter, JSON.stringify(data));
     return data;
@@ -165,13 +195,14 @@ export class GovService {
 
   /** 效期內預估多賺多少（只用來定底價與給玩家參考） */
   private estimate(s: MallState | null, c: CaseDef): number {
-    if (c.invest) return Math.round(c.invest * 0.4);
-    if (c.revenue) return (c.revenue - (c.cost ?? 0)) * c.days;
+    // 再開發：收益期總營收扣掉消費稅與建設費；設施與委託：每日淨收入扣掉消費稅
+    if (c.invest) return Math.round(afterTax(c.revenue! * (c.days - c.buildDays!)) - c.invest);
+    if (c.revenue) return (afterTax(c.revenue) - (c.cost ?? 0)) * c.days;
     const reports = s?.reports.slice(-14) ?? [];
     if (c.bonus) {
       const vs = Object.entries(s?.ventures ?? {}) as [string, { last?: { revenue: number; cost: number } } | undefined][];
       const daily = vs.filter(([k]) => c.needs!.some((n) => n === k.split("#")[0])).reduce((a, [, v]) => Math.max(a, (v?.last?.revenue ?? 0) - (v?.last?.cost ?? 0)), 0);
-      return Math.round(Math.max(daily, 100_000) * c.bonus * c.days);
+      return Math.round(afterTax(Math.max(daily, 100_000) * c.bonus) * c.days);
     }
     const revenue = reports.length ? reports.reduce((a, r) => a + r.revenue, 0) / reports.length : 500_000;
     return Math.round(revenue * ((c.traffic ?? 1) - 1) * 0.3 * c.days);
@@ -181,14 +212,16 @@ export class GovService {
     return data.tiers[this.bidderOf(mallId)] ?? "new";
   }
 
-  private caseViews(s: MallState, data: QuarterData, tier: BidTier, bids: { good: string; amount: number; status: string; paid: number }[], quarter: number) {
+  private caseViews(mallId: number, s: MallState, data: QuarterData, tier: BidTier, bids: { good: string; amount: number; status: string; paid: number }[], quarter: number) {
     const lots = lotteryCases(quarter, data.cases ?? []);
     return (data.cases ?? [])
       .map((id) => CASE_BY_ID[id]!)
       .filter((c) => c && c.tier === tier && qualifies(s, c))
       .map((c) => {
         const bid = bids.find((b) => b.good === c.id);
-        return { id: c.id, cat: CASE_LABEL[c.cat], name: c.name, note: caseNote(c), lottery: lots.has(c.id), reserve: data.reserves[c.id]![tier], estimate: this.estimate(s, c), bid: bid ? { amount: bid.amount, status: bid.status, paid: bid.paid } : null };
+        // 品牌分只有集團拿得到：有控股集團（或本部自己）才寫
+        const brand = c.brand && (s.hq || s.group || this.host.controllingGroup(mallId) !== null) ? c.brand : 0;
+        return { id: c.id, cat: CASE_LABEL[c.cat], name: c.name, note: brand ? `${caseNote(c)}・集團品牌 +${brand}` : caseNote(c), brandOnly: !!c.reserve, lottery: lots.has(c.id), reserve: data.reserves[c.id]![tier], estimate: this.estimate(s, c), bid: bid ? { amount: bid.amount, status: bid.status, paid: bid.paid } : null };
       });
   }
 
@@ -212,6 +245,14 @@ export class GovService {
     });
   }
 
+  /** 現在是用誰的身分看／出價（畫面上一定要寫清楚） */
+  private actor(mallId: number): GovView["actor"] {
+    const s = this.host.peek(mallId);
+    const gid = s.hq?.groupId ?? this.host.controllingGroup(mallId);
+    const group = gid === null ? null : (this.host.groupName(gid) ?? s.group?.name ?? null);
+    return s.hq ? { kind: "hq", name: group ?? this.host.mallName(mallId), group } : { kind: "mall", name: this.host.mallName(mallId), group };
+  }
+
   view(mallId: number, userId: number): GovView {
     const day = this.day();
     const quarter = govQuarterOf(day);
@@ -230,7 +271,7 @@ export class GovService {
         category: CATEGORY_BY_ID[g.category]!.name,
         slots: data.slots[g.id]?.[tier] ?? 0,
         reserve: data.reserves[g.id]?.[tier] ?? 0,
-        estimate: licenseProfit(g, CATEGORY_BY_ID[g.category]!.refPrice, AUCTION.defaultDailyGroups),
+        estimate: licenseProfit(g, CATEGORY_BY_ID[g.category]!.refPrice, dailyGroups(s, g.category)),
         bid: bid ? { amount: bid.amount, status: bid.status, paid: bid.paid } : null,
       };
     });
@@ -242,6 +283,7 @@ export class GovService {
       });
     return {
       enabled: GOV_FEATURE.enabled,
+      actor: this.actor(mallId),
       day: inQuarter,
       bidding: inQuarter <= AUCTION.lastBidDay,
       lastBidDay: AUCTION.lastBidDay,
@@ -252,7 +294,7 @@ export class GovService {
       funds: govMoney(s),
       goods,
       held,
-      cases: this.caseViews(s, data, tier, bids, quarter),
+      cases: this.caseViews(mallId, s, data, tier, bids, quarter),
       commissions: COMMISSIONS.filter((c) => qualifies(s, c)).map((c) => ({ id: c.id, name: c.name, note: caseNote(c), taken: (s.govCases ?? []).some((h) => h.id === c.id && h.until >= day) })),
       myCases: (s.govCases ?? []).filter((h) => h.until >= day && CASE_BY_ID[h.id]).map((h) => ({ id: h.id, name: CASE_BY_ID[h.id]!.name, note: caseNote(CASE_BY_ID[h.id]!), daysLeft: h.until - day + 1, earned: h.earned ?? 0 })),
       certs: s.hq ? [] : CERTS.map((c) => ({ id: c.id, name: c.name, note: c.note, done: !!s.certs?.includes(c.id) })),
@@ -542,7 +584,20 @@ export class GovService {
         if (c.brand) addBrand(s, c.brand);
         addLog(s, "info", `🏛️ 得標「${c.name}」，出價 ¥${b.amount.toLocaleString("en-US")}。`);
       });
+      if (won && c.brand) this.brandToHq(b.mall_id, c);
     }
+  }
+
+  /** 商場自己沒有集團品牌：得標的品牌分記到控股集團的本部 */
+  private brandToHq(mallId: number, c: CaseDef): void {
+    if (this.host.peek(mallId).group) return;
+    const g = this.host.controllingGroup(mallId);
+    const hq = g === null ? null : this.host.hqOf(g);
+    if (hq === null) return;
+    this.host.mutate(hq, (s) => {
+      addBrand(s, c.brand!);
+      addLog(s, "info", `🏛️ 旗下「${this.host.mallName(mallId)}」得標「${c.name}」，集團品牌 +${c.brand}。`);
+    });
   }
 
   private resolve(quarter: number): void {

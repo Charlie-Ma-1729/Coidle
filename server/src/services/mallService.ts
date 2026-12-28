@@ -953,6 +953,9 @@ export class MallService {
       mutate: (id, fn) => this.mutate(id, fn),
       controllingGroup: (id) => this.holding.controllingGroupOfMall(id),
       mallIds: () => repo.playerStateIds(),
+      mallName: (id) => this.mallNameOf(id),
+      groupName: (gid) => this.holding.db.group(gid)?.name,
+      hqOf: (gid) => repo.hqOfGroup(gid),
     });
     this.keiba = new KeibaService(repo, { now: () => this.now(), serverTick: () => this.serverTick(), realMsAtTick: (tick) => serverRealMsAt(tick, repo.serverClock()), playerVenues: () => this.keibaVenues(), raceDay: (venues, day) => this.markRaceDay(venues, day), treasury: (amount, day) => repo.addGovTax(0, govQuarterOf(day), amount), prefecture: (pref, amount, day) => repo.addGovTax(-(PREFS.indexOf(pref) + 1), govQuarterOf(day), amount) });
     this.market.setTaxSink((tax) => this.toTreasury(tax));

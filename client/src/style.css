@@ -619,6 +619,10 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .gh-field { display: grid; gap: 4px; font-size: 0.82rem; color: var(--dim); }
 .gh-note { margin: 0; color: var(--dim); font-size: 0.78rem; }
 
+.gh-actor { position: sticky; top: 0; z-index: 3; display: grid; gap: 2px; padding: 8px 12px; border: 2px solid #3fc9d6; border-radius: 12px; background: #171c2e; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45); font-size: 0.8rem; }
+.gh-actor.hq { border-color: #e0a526; }
+.gh-actor b { font-size: 0.95rem; }
+.gh-actor span { color: var(--dim); }
 .gov-signs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .gov-sign { padding: 4px 14px; border: 3px solid #6b4a2b; border-radius: 3px; background: linear-gradient(#f4e6c4, #dcc48f); color: #3b2a17; font-weight: 700; font-size: 13px; box-shadow: 0 2px 0 #2a1d10; }
 .gov-sign.works { border-color: #8a6d00; background: repeating-linear-gradient(45deg, #ffd43b 0 12px, #f5c518 12px 24px); }

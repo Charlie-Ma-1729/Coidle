@@ -33,6 +33,8 @@ export interface CaseDef {
   brand?: number;
   /** 只有集團本部能投 */
   hqOnly?: boolean;
+  /** 固定底價（沒有來客或收入、估不出金額的案子） */
+  reserve?: number;
   /** 承接時一次付的金額（捐款） */
   fee?: number;
 }
@@ -119,7 +121,7 @@ const SEASONS: [number[], string, string, string][] = [
 const sponsor: CaseDef[] = SEASONS.flatMap(([months, ...rows], s) =>
   rows.flatMap((row, t) => row.split("|").map((name, i) => ({ id: `sp${s}_${t}_${i}`, cat: "sponsor" as const, name: `${name}官方贊助`, tier: TIERS[t]!, days: 21, months, traffic: [1.15, 1.2, 1.08][t]!, ...(t < 2 ? { brand: t === 0 ? 3 : 2 } : {}) }))),
 );
-const titleSponsor: CaseDef[] = SEASONS.map(([months], s) => ({ id: `spg${s}`, cat: "sponsor" as const, name: ["春季", "夏季", "秋季", "冬季"][s] + "重賞冠名協贊（集團限定）", tier: "large" as const, days: 21, months, brand: 5, hqOnly: true }));
+const titleSponsor: CaseDef[] = SEASONS.map(([months], s) => ({ id: `spg${s}`, cat: "sponsor" as const, name: ["春季", "夏季", "秋季", "冬季"][s] + "重賞冠名協贊（集團限定）", tier: "large" as const, days: 21, months, brand: 5, hqOnly: true, reserve: 10_000_000 }));
 
 const PUBLIC_ITEMS = [
   "國家戰略特區事業者|職業球隊主場命名|公共設施官民合作優先提案|大型博覽會官方夥伴|脱炭素先行地域共同提案",

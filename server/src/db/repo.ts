@@ -1299,7 +1299,7 @@ export class Repo {
     return (this.db.prepare("SELECT data FROM gov_quarters WHERE quarter = ?").get(quarter) as { data: string } | undefined)?.data ?? null;
   }
   saveGovQuarter(quarter: number, data: string): void {
-    this.db.prepare("INSERT OR IGNORE INTO gov_quarters (quarter, data) VALUES (?, ?)").run(quarter, data);
+    this.db.prepare("INSERT INTO gov_quarters (quarter, data) VALUES (?, ?) ON CONFLICT(quarter) DO UPDATE SET data = excluded.data").run(quarter, data);
   }
   closeGovQuarter(quarter: number): void {
     this.db.prepare("UPDATE gov_quarters SET closed = 1 WHERE quarter = ?").run(quarter);
