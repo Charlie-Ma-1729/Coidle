@@ -1,9 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
 import { TrollScalePick } from "../ui/TrollScalePick";
-import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, STATION_TIER_NAME, STATION_TYPE_NAME, zoneOfStation, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, ROWDY_SCALES, type RowdyScale, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, TROLL_SCALES, type TrollScale, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, MOLE_STAY_MS, LEGAL_DEPTS, TAX_MIN_LEVEL, probeCost, EVASION, SIC_COST, EXPOSE_GROUP_COST, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult, placeName, type PrefId } from "@coidle/shared";
+import { GEO_PREF_BY_ID, stationLonLat, METRO_NAME, SITE_ZONES, SITE_ZONE_IDS, STATION_TIER_NAME, STATION_TYPE_NAME, zoneOfStation, stationById, ALLIANCE_MAX_ACTIVE, RELATED_BLOCK_TEXT, AFFIL_SHIP, affiliateShipping, stationKm, TIME_SCALE, BOARDS, COMPETE_SELF_MULT, COMPETE_TARGET_MULT, PERSONAS, canCompete, competeCostScouted, COMPETE_SCOUT_COST, COMPETE_SCOUT_DISCOUNT, CATEGORY_BY_ID, TRADE_FEE, TRADE_MAX_GOODS, TRADE_MIN_FUNDS, TRADE_MIN_GOODS, categoryHasStock, tradeLimits, UNDERCURRENT, ROWDY_MIN_LEVEL, rowdyCost, ROWDY_SCALES, type RowdyScale, SMEAR_MIN_LEVEL, SMEAR_TOPICS, smearCost, TROLL_MIN_LEVEL, TROLL_SCALES, type TrollScale, trollCost, moleCost, GUARDS, PR_DEPTS, INTEL_DEPTS, type MoleReport, MOLE_STAY_MS, LEGAL_DEPTS, TAX_MIN_LEVEL, probeCost, EVASION, SIC_COST, EXPOSE_GROUP_COST, boardValue, jointPromoCost, rankEntries, type BoardId, type DirectoryEntry, type SeasonResult, placeName, type PrefId } from "@coidle/shared";
 import { api, type AllianceView, type WorldView } from "../api";
 import { Btn, Card, Chip, Empty } from "../components/ui";
 import { GeoMapView } from "../ui/geomap/GeoMapView";
+import { AreaMap, areaOfStation, type AreaKey } from "../components/AreaMap";
 import type { GeoPin } from "../ui/geomap/types";
 import { gameDeadlineAtMs, moneyShort } from "../format";
 import { hubRequest, mallId, shadowTarget, state, toast, worldFocus } from "../store";
@@ -399,6 +400,8 @@ export function ProbeRow({ entry, onDone }: { entry: DirectoryEntry; onDone: () 
   );
 }
 
+const MAP_AREAS = [["japan", "日本"], ["okinawa", "沖繩"], ["karafuto", "樺太"], ["taiwan", "台灣"], ["nanyo", "南洋"]] as const;
+
 /** 全服公開的商場名錄：排行榜、賽季與歷屆成績 */
 export type WorldPart = "dir" | "season" | "coop";
 
@@ -411,6 +414,7 @@ export function World({ part }: { part?: WorldPart } = {}) {
   /** 名錄的地區篩選（階段 7.5i）：氣候區或都市圈名稱；空＝全部 */
   const [area, setArea] = useState("");
   const [showMap, setShowMap] = useState(false);
+  const [mapArea, setMapArea] = useState<"japan" | AreaKey>("japan");
   const [open, setOpen] = useState<string | null>(null);
   const [alliances, setAlliances] = useState<AllianceView[]>([]);
   /** 和你有共同經營者的商場（關係企業）：不能聯名、貿易、搶客 */
@@ -483,7 +487,8 @@ export function World({ part }: { part?: WorldPart } = {}) {
     const st = siteOf(e);
     return st ? SITE_ZONES[zoneOfStation(st)!]?.name ?? "" : "";
   };
-  const areas = [...new Set(rankedAll.flatMap((e) => { const st = siteOf(e); return st ? [zoneName(e), METRO_NAME[st.metro]] : []; }).filter(Boolean))];
+  // 氣候區全部列出（還沒有商場的也看得到），都市圈只列有商場的
+  const areas = [...new Set([...SITE_ZONE_IDS.map((z) => SITE_ZONES[z].name), ...rankedAll.flatMap((e) => { const st = siteOf(e); return st ? [METRO_NAME[st.metro]] : []; })].filter(Boolean))];
   const ranked = area ? rankedAll.filter((e) => { const st = siteOf(e); return !!st && (zoneName(e) === area || METRO_NAME[st.metro] === area); }) : rankedAll;
   const seenPref: Record<string, number> = {};
   const mapPins: GeoPin[] = ranked.flatMap((e) => {
@@ -493,6 +498,7 @@ export function World({ part }: { part?: WorldPart } = {}) {
     const base = GEO_PREF_BY_ID[st.pref as PrefId];
     const at = stationLonLat(st.id, k) ?? (base && { lon: base.lon, lat: base.lat });
     if (!at) return [];
+    if ((areaOfStation(st) ?? "japan") !== mapArea) return [];
     return [{ id: e.key, lon: at.lon, lat: at.lat, icon: "station" as const, color: e.key === mine ? 0xff5fa2 : 0x4ad0e0, label: e.name, sub: `${st.name}站`, size: e.key === mine ? 1.4 : 1, priority: e.key === mine ? 5 : 0 }];
   });
   const daysLeft = view ? Math.max(0, Math.ceil((view.season.end - view.now) / DAY)) : 0;
@@ -603,9 +609,22 @@ export function World({ part }: { part?: WorldPart } = {}) {
               </Btn>
             </div>
           )}
-          {showMap && mapPins.length > 0 && (
-            <div style="height:min(44vh,360px);min-height:240px;position:relative;margin-top:8px" data-testid="world-map">
-              <GeoMapView groupBy="prefecture" pins={mapPins} view="japan" layers={{ prefLabels: false }} controls={{ japan: true, kinki: true }} ariaLabel="名錄地圖：各商場所在的車站" />
+          {showMap && (
+            <div style="margin-top:8px" data-testid="world-map">
+              <div class="row" style={{ gap: "4px", flexWrap: "wrap", marginBottom: "6px" }}>
+                {MAP_AREAS.map(([id, label]) => (
+                  <Btn key={id} small kind={mapArea === id ? "primary" : undefined} onClick={() => setMapArea(id)}>
+                    {label}
+                  </Btn>
+                ))}
+              </div>
+              {mapArea === "japan" ? (
+                <div style="height:min(44vh,360px);min-height:240px;position:relative">
+                  <GeoMapView groupBy="prefecture" pins={mapPins} view="japan" layers={{ prefLabels: false }} controls={{ japan: true, kinki: true }} ariaLabel="名錄地圖：各商場所在的車站" />
+                </div>
+              ) : (
+                <AreaMap area={mapArea} rows={[]} extra={mapPins} onPick={() => {}} />
+              )}
             </div>
           )}
           <div class="stack" style={{ marginTop: "8px" }}>

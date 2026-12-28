@@ -1,3 +1,4 @@
+import { GameDate } from "../components/GameDate";
 import { AvgNetTable } from "../components/AvgNetTable";
 import { enterMall } from "../groupNav";
 import { SubsidiaryList } from "./SubsidiaryList";
@@ -100,6 +101,7 @@ export function GroupHome() {
       <div class="group-head">
         <h1>🏢 {s.group.name}</h1>
         <span class="small dim">{hq ? `集團首頁・持股過半商場 ${hq.malls} 座・事業 ${vents.length} 個` : `集團首頁・旗下 ${1 + vents.length} 個事業`}</span>
+        <GameDate s={s} />
         <span style={{ marginLeft: "auto" }}>
           <Btn small onClick={() => leaveMall()}>
             {hq ? "大廳" : "換一座商場"}

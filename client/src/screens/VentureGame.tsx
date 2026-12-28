@@ -1,5 +1,6 @@
 // 事業的整頁畫面：場景是主畫面，功能分在底部列；上面是現金與收支，下面一條「下一步」。
 // 藝人事務所有自己的版本（deep/talent/TalentGame）；其他事業共用這一個。
+import { GameDate } from "../components/GameDate";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 import { dayOfTick, TENDER_KINDS, issueById, keibaSiteOf, ordersOf, type GState, type PublicMallState, type VentureSpec } from "@coidle/shared";
@@ -113,6 +114,7 @@ function SharedGame(props: GameProps) {
             {money(net)}
           </small>
         </div>
+        <GameDate s={s} />
       </header>
       <OwnStores venture={vkey} />
       {spec.kind === "rail" && (

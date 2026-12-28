@@ -1,4 +1,5 @@
 // 賽馬事業主畫面：整頁就是賽馬場園區。點跑道看轉播，點看台、攤位、停車場、廄舍裡的人、牧場裡的幼駒直接處理。
+import { GameDate } from "../../../components/GameDate";
 import { ordersOf, dayOfTick as dayAt } from "@coidle/shared";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
@@ -164,6 +165,7 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
             {money(net)}
           </small>
         </div>
+        <GameDate s={s} />
       </header>
       {ordersOf(v).length > 0 && (
         <div class="vg-orders">

@@ -1,4 +1,5 @@
 // 藝人事務所主畫面：整頁就是場景。點房間或藝人跳出和它有關的面板；上面是現金與收支、下面一條「下一步」和功能列。
+import { GameDate } from "../../../components/GameDate";
 import { OwnStores } from "../../../components/OwnStores";
 import { dayOfTick, instanceName, ordersOf, artistsOf, lessonBusy, rosterMax, roomsOf, studioBusy, studiosOf, talentOf, ROOM_SLOTS, STUDIO_SLOTS, timeInfo, SPECS, SPECIALTY_NAME, type GState, type PublicMallState } from "@coidle/shared";
 import type { ComponentChildren } from "preact";
@@ -120,6 +121,7 @@ export function TalentGame(props: { s: PublicMallState; v: GState; vkey: string;
             {money(net)}
           </small>
         </div>
+        <GameDate s={s} />
       </header>
       <OwnStores venture={vkey} />
       {ordersOf(v).length > 0 && (

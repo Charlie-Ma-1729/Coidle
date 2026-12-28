@@ -42,7 +42,8 @@ export const areaOfStation = (s: { pref: string; id: string }): AreaKey | undefi
 const TIER_COLOR: Record<string, number> = { xl: 0xff6fa5, l: 0xffc24a, m: 0x4ad0e0, s: 0x8fa3c0, xs: 0x6b7388 };
 const TIER_SIZE: Record<string, number> = { xl: 1.5, l: 1.2, m: 1, s: 0.8, xs: 0.6 };
 
-export function AreaMap(props: { area: AreaKey; rows: SiteStation[]; focus?: string; onPick: (id: string) => void }) {
+/** rows＝車站（選站用）；extra＝另外給的圖釘（名錄的商場，經緯度是實際值） */
+export function AreaMap(props: { area: AreaKey; rows: SiteStation[]; extra?: GeoPin[]; focus?: string; onPick: (id: string) => void }) {
   const at = useMemo(() => areaProjector(props.area), [props.area]);
   const land = useMemo(() => AREA_LAND[props.area].map((ring) => ring.map(([lon, lat]) => at(lon, lat))), [props.area, at]);
   const pins: GeoPin[] = props.rows.flatMap((st) => {
@@ -64,6 +65,10 @@ export function AreaMap(props: { area: AreaKey; rows: SiteStation[]; focus?: str
       labelAlways: props.focus === st.id,
     }];
   });
+  for (const p of props.extra ?? []) {
+    const [lon, lat] = at(p.lon, p.lat);
+    pins.push({ ...p, lon, lat });
+  }
   return (
     <div class="area-map" style="height:min(52vh,420px);min-height:280px;position:relative">
       <GeoMapView

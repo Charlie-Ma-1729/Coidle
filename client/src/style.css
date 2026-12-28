@@ -837,3 +837,6 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
   .tc-title { grid-column: 1 / -1; }
   .tc-num { justify-items: start; }
 }
+.game-date { font-size: 0.8rem; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tg-top .game-date { margin-left: auto; font-size: 0.75rem; }
+@media (max-width: 760px) { .tg-top:has(.game-date) { flex-wrap: wrap; row-gap: 2px; } .tg-top .game-date { flex-basis: 100%; text-align: right; } }
