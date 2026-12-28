@@ -7,7 +7,7 @@
 - 平衡用機器人模擬調，不靠真人試玩；真人資料看管理室「平衡數據」。
 - 主題：現代科技商場旁的昭和老街；商場內容不點名真實地點，品牌全虛構；日本法規貼近現實（稅、稽查、假日）。**例外：股市內容（新聞、標的介紹）可以提真實地名，但不能用真實品牌／企業名。**
 - 不標「簡化版」；不做「代班」。
-- AI 內容走 OpenRouter（`anthropic/claude-haiku-5.5`，30 天 ≤ US$3（`.env` 的 `AI_BUDGET_USD=3`），key 只放伺服器 `.env`），事件／常客等遊戲內容要 Claude 審過才上線；社群「町聲」的貼文與藝人新人（`server/src/world/talentNewcomers.ts`，某領域可簽不足 80 人時生成）例外：程式檢查＋AI 自審，貼文由管理室下架、新人用 `npm run admin -- talent-remove` 下架（町聲見 `docs/frontend-community-plan.md`）。
+- AI 內容走 OpenRouter（`anthropic/claude-haiku-5.5`，30 天 ≤ US$3（`.env` 的 `AI_BUDGET_USD=3`），key 只放伺服器 `.env`），事件／常客等遊戲內容要 Claude 審過才上線；社群「町聲」的貼文與藝人新人（`server/src/world/talentNewcomers.ts`，某領域可簽不足 80 人時生成）例外：程式檢查＋AI 自審，貼文由管理室下架、新人用 `npm run admin -- talent-remove` 下架；職業運動的球員新人同樣由 AI 生成、用 `npm run admin -- sports-remove` 下架（町聲見 `docs/frontend-community-plan.md`）。
 - NPC 商場不標示是 NPC（對外 key 不透露類型）。
 - **集團世界（見 `docs/group-world.md`）**：每個事業都是商場同等級的遊戲內容、深度至少商場的一半；同類事業可多開但門檻極高；資料模型可改但一律熱更新（可選欄位、不遷移）。商場只是集團旗下事業，取代舊原則「商場是核心、UI 不新增頂層入口」。
 - **集團控股公司（見 `docs/group-holding.md`，已部署）**：集團是獨立公司（股東、金庫、總部、時鐘），商場只是旗下事業、可有很多座；成立時只放自己的持股；個人與集團第 5 座商場起開辦費遞增。
