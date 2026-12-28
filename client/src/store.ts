@@ -1,7 +1,7 @@
 import { orderNotice } from "./orderNotice";
 import { ask } from "./components/ConfirmHost";
 import { confirmFor } from "./irreversible";
-import { computed, signal } from "@preact/signals";
+import { batch, computed, signal } from "@preact/signals";
 import { registerEvents, registerRegulars, type ActivityEntry, type Command, type HoldingOverview, type HoldingView, type MallSummary, type MeResponse, type PublicMallState, type WealthView } from "@coidle/shared";
 import { api, ApiError, request, setReadOnly, type ClockPatch, type MallInfo } from "./api";
 import type { PendingInvite } from "./ui/attention";
@@ -213,14 +213,17 @@ export async function openMall(id: number, opts: { spectate?: boolean } = {}): P
   const spectate = !!opts.spectate;
   spectating.value = spectate;
   setReadOnly(spectate);
-  mallId.value = id;
   if (!spectate) localStorage.setItem("coidle.mall", String(id));
   // 先取得新增的事件定義（AI 事件），畫面才認得待決事件
   await api.contentEvents().then((r) => registerEvents(r.events), () => undefined);
   await api.contentRegulars().then((r) => registerRegulars(r.regulars), () => undefined);
   const [info, st, act] = await Promise.all([api.mall(id), api.state(id), api.activity(id)]);
-  mallInfo.value = info;
-  state.value = st;
+  // 編號和資料一起換：先換編號的話，舊商場畫面會拿新編號查教學紀錄，閃出新手提示
+  batch(() => {
+    mallId.value = id;
+    mallInfo.value = info;
+    state.value = st;
+  });
   if (!spectate) {
     if (st.hq) localStorage.setItem("coidle.hqView", String(id));
     else localStorage.removeItem("coidle.hqView");
