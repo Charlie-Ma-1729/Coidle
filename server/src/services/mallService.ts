@@ -1293,6 +1293,7 @@ export class MallService {
     const nowMs = this.now();
     const mallId = this.repo.createMall(name, code, seed, nowMs);
     this.repo.addMember(mallId, userId, "gm", true, nowMs);
+    this.repo.setFounder(mallId, userId);
     // 集團開的商場：股份歸集團（呼叫端記），不算這個人自己開過的座數
     if (!opts.byGroup) {
       this.repo.setAllShares(mallId, userId, INITIAL_SHARES); // 創辦人起初持有全部股份
@@ -1315,6 +1316,7 @@ export class MallService {
     this.repo.setHq(id, groupId);
     this.repo.setTotalShares(id, HOLDING.shares);
     this.repo.addMember(id, founderId, "gm", true, nowMs);
+    this.repo.setFounder(id, founderId);
     const s = createInitialState(seed, this.repo.serverTick(nowMs), nowMs, { bare: true });
     s.hq = { groupId, malls: 0 };
     s.group = { name, foundedTick: s.tick, treasury: 0 };
@@ -1759,13 +1761,12 @@ export class MallService {
     this.emit(mallId, { type: "members", mallId, members: this.members(mallId) });
   }
 
-  /** 離開商場：創辦人要先轉讓；最後一個人離開＝解散商場 */
+  /** 離開商場：最後一個人離開＝解散商場 */
   leaveMall(mallId: number, userId: number): { dissolved: boolean } {
     if (this.repo.groupOfHq(mallId) !== null) throw new ServiceError(409, "集團本部的成員跟著集團股份走，不能自己退出");
     const m = this.repo.member(mallId, userId);
     if (!m) throw new ServiceError(404, "你不在這座商場裡");
     const count = this.repo.memberCount(mallId);
-    if (m.is_owner && count > 1) throw new ServiceError(409, "你是創辦人，請先把創辦人轉讓給其他成員");
     if (count <= 1) {
       if (this.holding.db.groupsOfMall(mallId).length > 0) throw new ServiceError(409, "集團持有這座商場的股份，不能解散");
       this.alliances.dropMall(mallId);
@@ -1778,6 +1779,7 @@ export class MallService {
     const before = this.controllerOf(mallId);
     this.repo.dropPendingOf(mallId, userId);
     this.repo.removeMember(mallId, userId, this.now());
+    this.passRepresentative(mallId);
     this.noteControl(mallId, before);
     this.announceMembers(mallId);
     return { dissolved: false };
@@ -1785,7 +1787,7 @@ export class MallService {
 
   /**
    * 現在管事的人：持股過半的實際控制人（要還是現任成員）；沒有就是創辦人。
-   * 請成員離開、轉讓創辦人頭銜、改名、換邀請碼、發股利、核准注資都歸他。
+   * 請成員離開、改名、換邀請碼、發股利、核准注資都歸他。
    */
   authorityOf(mallId: number): number | null {
     // 集團本部：管事的是集團掌權者
@@ -1926,18 +1928,14 @@ export class MallService {
     if (!this.repo.member(mallId, targetId)) throw new ServiceError(404, "找不到這位成員");
     this.repo.dropPendingOf(mallId, targetId);
     this.repo.removeMember(mallId, targetId, this.now());
+    this.passRepresentative(mallId);
     this.announceMembers(mallId);
   }
 
-  /** 轉讓創辦人頭銜：管事的人（實際控制人或創辦人）可以轉，創辦人自己也可以把頭銜交出去 */
-  transferOwner(mallId: number, userId: number, targetId: number): void {
-    const founder = this.repo.members(mallId).find((m) => m.isOwner);
-    if (this.authorityOf(mallId) !== userId && founder?.userId !== userId) this.assertAuthority(mallId, userId, "轉讓創辦人頭銜");
-    if (founder?.userId === targetId) throw new ServiceError(400, "他已經是創辦人了");
-    if (!this.repo.member(mallId, targetId)) throw new ServiceError(404, "找不到這位成員");
-    if (founder) this.repo.setOwner(mallId, founder.userId, false);
-    this.repo.setOwner(mallId, targetId, true);
-    this.announceMembers(mallId);
+  /** 代表（沒有實際控制人與股東會選任者時代管的人）離開後，交給還在的人裡最早加入的那位。創辦人不受影響 */
+  private passRepresentative(mallId: number): void {
+    const ms = this.repo.members(mallId);
+    if (ms.length && !ms.some((m) => m.isOwner)) this.repo.setOwner(mallId, ms[0]!.userId, true);
   }
 
   renameMall(mallId: number, ownerId: number, name: string): void {
@@ -2259,10 +2257,6 @@ export class MallService {
 
   deleteAccount(userId: number): void {
     this.assertLeavable(userId);
-    for (const m of this.repo.mallsOfUser(userId)) {
-      const count = this.repo.memberCount(m.id);
-      if (m.is_owner === 1 && count > 1) throw new ServiceError(409, `「${m.name}」還有其他成員，請先轉讓創辦人或離開商場`);
-    }
     this.handOverShares(userId); // 錢包的錢隨帳號一起消失
     for (const m of this.repo.mallsOfUser(userId)) this.leaveMall(m.id, userId);
     this.repo.deleteUser(userId);
@@ -3425,18 +3419,11 @@ export class MallService {
     this.forget(mallId);
   }
 
-  /** 管理用：強制刪除使用者；他創辦且還有別人的商場，先把創辦人轉給最早加入的其他成員 */
+  /** 管理用：強制刪除使用者 */
   adminDeleteUser(userId: number): void {
     this.assertLeavable(userId);
     this.handOverShares(userId);
     for (const m of this.repo.mallsOfUser(userId)) {
-      if (m.is_owner === 1) {
-        const next = this.repo.members(m.id).find((x) => x.userId !== userId);
-        if (next) {
-          this.repo.setOwner(m.id, next.userId, true);
-          this.repo.setOwner(m.id, userId, false);
-        }
-      }
       this.leaveMall(m.id, userId);
     }
     this.repo.deleteUser(userId);
@@ -4115,14 +4102,14 @@ export class MallService {
     this.announceMembers(mallId);
   }
 
-  /** 移出成員；如果他是創辦人，創辦人自動交給最早加入的其他成員；最後一人不能移出（要解散請用解散商場） */
+  /** 移出成員；如果他是代表，自動交給最早加入的其他成員；最後一人不能移出（要解散請用解散商場） */
   adminRemoveMember(mallId: number, userId: number): void {
     const m = this.repo.member(mallId, userId);
     if (!m) throw new ServiceError(404, "他不在這座商場裡");
     const rest = this.repo.members(mallId).filter((x) => x.userId !== userId);
     if (rest.length === 0) throw new ServiceError(409, "這是最後一位成員，要移除請改用「解散商場」");
     this.repo.removeMember(mallId, userId, this.now());
-    if (m.is_owner) this.repo.setOwner(mallId, rest[0]!.userId, true);
+    this.passRepresentative(mallId);
     this.announceMembers(mallId);
   }
 

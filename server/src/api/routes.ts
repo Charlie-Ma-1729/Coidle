@@ -312,7 +312,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
       user: { id: user.id, username: user.username, displayName: user.display_name, role: user.role === "overseer" ? "overseer" : "player" },
       malls: repo.mallsOfUser(user.id).map((m) => {
         const c = service.peek(m.id)?.clock; // 只讀，不推進時間
-        return { id: m.id, name: m.name, role: m.role, isOwner: m.is_owner === 1, paused: c ? isPaused(c) : false, waiting: c?.holds.events.length ?? 0 };
+        return { id: m.id, name: m.name, role: m.role, isOwner: m.is_owner === 1, isFounder: m.founder === 1, paused: c ? isPaused(c) : false, waiting: c?.holds.events.length ?? 0 };
       }),
     };
   });
@@ -602,15 +602,6 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const aid = Number((req.params as { aid: string }).aid);
     if (!Number.isInteger(aid)) throw new ServiceError(400, "申請編號無效");
     return service.decideApproval(mallId, user.id, aid, body(req).approve === true);
-  });
-
-  app.post("/api/malls/:id/transfer", async (req) => {
-    const mallId = mallIdOf(req.params);
-    const { user } = requireMember(req, mallId);
-    const target = body(req).userId;
-    if (typeof target !== "number" || !Number.isInteger(target)) throw new ServiceError(400, "對象無效");
-    service.transferOwner(mallId, user.id, target);
-    return { members: service.members(mallId) };
   });
 
   // 股權：成員看得到股權表；持股的人（含已離開商場的）可以把股份無償轉給現任成員

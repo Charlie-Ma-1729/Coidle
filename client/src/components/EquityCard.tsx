@@ -101,7 +101,7 @@ export function EquityCard() {
                 <div class="member" key={h.userId}>
                   <div>
                     <b>{h.displayName}</b> {h.userId === me.id && <Chip tone="pink">我</Chip>} {h.isController && <Chip tone="green">{CONTROLLER_TITLE}</Chip>}{" "}
-                    {m?.isOwner && <Chip tone="amber">創辦人</Chip>} {!h.isMember && <Chip tone="dim">已離開</Chip>} {h.daysOffline !== undefined && <Chip tone={h.daysOffline >= 10 ? "red" : "amber"}>{h.daysOffline} 天未上線</Chip>} {h.shares >= view.relatedAt && <Chip tone="amber">≥20%</Chip>}
+                    {m?.isFounder && <Chip tone="amber">創辦人</Chip>} {!h.isMember && <Chip tone="dim">已離開</Chip>} {h.daysOffline !== undefined && <Chip tone={h.daysOffline >= 10 ? "red" : "amber"}>{h.daysOffline} 天未上線</Chip>} {h.shares >= view.relatedAt && <Chip tone="amber">≥20%</Chip>}
                   </div>
                   <div class="small">
                     {(h.daysOffline ?? 0) >= 10 && h.userId !== me.id && !!myMember && (

@@ -16,7 +16,10 @@ export interface MemberInfo {
   userId: number;
   displayName: string;
   role: RoleId;
+  /** 代表：沒有實際控制人與股東會選任者時代管的人（代表離開會自動交給下一位） */
   isOwner: boolean;
+  /** 開這座商場的人；是事實，不會轉移 */
+  isFounder?: boolean;
   /** 持股過半的實際控制人（創辦人頭銜只有一個，這個才是真正掌控商場的人）；舊資料沒有這個欄位 */
   isController?: boolean;
   /** 股東會選任的管事者（沒人持股過半時，取代創辦人；階段 6.2） */
@@ -32,7 +35,7 @@ export interface MemberInfo {
   online?: boolean;
 }
 
-/** 現在管事的人：持股過半的實際控制人 → 股東會選任的管事者 → 創辦人（與伺服器 `authorityOf` 同一套順序） */
+/** 現在管事的人：持股過半的實際控制人 → 股東會選任的管事者 → 代表（與伺服器 `authorityOf` 同一套順序） */
 export function authorityMember<T extends Pick<MemberInfo, "isOwner" | "isController" | "isExec">>(members: T[]): T | undefined {
   return members.find((m) => m.isController) ?? members.find((m) => m.isExec) ?? members.find((m) => m.isOwner);
 }
@@ -42,6 +45,8 @@ export interface MallSummary {
   name: string;
   role: RoleId;
   isOwner: boolean;
+  /** 這座商場是我開的 */
+  isFounder?: boolean;
   /** 這座商場的時鐘現在是不是停著（沒進去看的商場也能一眼看出來）；舊伺服器沒有這個欄位 */
   paused?: boolean;
   /** 有幾件事因為遇事暫停在等人決定（事件、稽查預告） */

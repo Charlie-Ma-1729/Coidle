@@ -181,7 +181,7 @@ export class AdminViews {
     const db = this.db;
     return [
       facts("使用者", "wallet", "錢包", [["現金", yen(db.userWallet(id))]]),
-      sec("使用者", "malls", "所在商場", "mall:商場|role:角色|is_owner:創辦人:bool|shares:持股:num|active_days:活躍遊戲日:num|last_active_at:最後在場:time", db.userMalls(id).map((r) => ({ ...r, role: ROLES.find((x) => x.id === r.role)?.name ?? r.role! }))),
+      sec("使用者", "malls", "所在商場", "mall:商場|role:角色|is_owner:代表:bool|shares:持股:num|active_days:活躍遊戲日:num|last_active_at:最後在場:time", db.userMalls(id).map((r) => ({ ...r, role: ROLES.find((x) => x.id === r.role)?.name ?? r.role! }))),
       sec("使用者", "stocks", "股票持倉", "company:標的|shares:股數:num|cost_total:成本:yen", withCompany(db.userStocks(id))),
       sec("使用者", "ledger", "錢包流水（最近 100 筆）", "at:時間:time|kind:類型|amount:金額:yen|balance_after:餘額:yen|note:備註", db.userLedger(id)),
       sec("使用者", "actions", "最近動作（最近 100 筆）", "ts:時間:time|action:動作|ok:成功:bool|error:失敗原因", this.tracker.db.actions({ user: id, limit: 100 }).map((a) => ({ ts: a.ts, action: actionLabel(a.action), ok: a.ok, error: a.error }))),

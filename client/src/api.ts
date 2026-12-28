@@ -357,7 +357,6 @@ export const api = {
   deleteAccount: (password: string) => request<{ ok: true }>("POST", "/api/me/delete", { password }),
   leaveMallServer: (id: number) => request<{ dissolved: boolean }>("POST", `/api/malls/${id}/leave`, {}),
   kickMember: (id: number, userId: number) => request<{ members: MemberInfo[] }>("POST", `/api/malls/${id}/members/${userId}/kick`, {}),
-  transferOwner: (id: number, userId: number) => request<{ members: MemberInfo[] }>("POST", `/api/malls/${id}/transfer`, { userId }),
   perms: (id: number) => request<PermsView>("GET", `/api/malls/${id}/perms`),
   setPerm: (id: number, userId: number, body: { ops?: PermLevel; fin?: PermLevel; opsLimit?: number; finLimit?: number; clear?: boolean }) => request<PermsView>("POST", `/api/malls/${id}/perms/${userId}`, body),
   decideApproval: (id: number, approvalId: number, approve: boolean) => request<PermsView>("POST", `/api/malls/${id}/approvals/${approvalId}`, { approve }),

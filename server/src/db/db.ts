@@ -1251,6 +1251,15 @@ export const MIGRATIONS: string[] = [
     created_at INTEGER NOT NULL
   );
   `,
+  // 創辦人是事實：記在商場上、不會轉移（memberships.is_owner 只是「代表」：沒有實際控制人與股東會選任者時代管的人）。
+  // 回填＝最早加入的成員；舊的「轉讓創辦人」把代表移走、而創辦人從沒離開過的商場，代表還給他。
+  `
+  ALTER TABLE malls ADD COLUMN founder_id INTEGER;
+  UPDATE malls SET founder_id = (SELECT m.user_id FROM memberships m WHERE m.mall_id = malls.id ORDER BY m.joined_at, m.user_id LIMIT 1);
+  UPDATE memberships SET is_owner = (user_id = (SELECT founder_id FROM malls WHERE malls.id = memberships.mall_id))
+    WHERE mall_id IN (SELECT ma.id FROM malls ma JOIN memberships f ON f.mall_id = ma.id AND f.user_id = ma.founder_id
+      WHERE f.is_owner = 0 AND NOT EXISTS (SELECT 1 FROM membership_trail t WHERE t.mall_id = ma.id AND t.user_id = ma.founder_id));
+  `,
 ];
 
 export function openDb(path: string): Db {

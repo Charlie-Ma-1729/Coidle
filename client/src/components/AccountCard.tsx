@@ -72,7 +72,7 @@ export function AccountCard({ onDeleted }: { onDeleted?: () => void }) {
           </button>
           {open && (
             <div class="stack" style={{ marginTop: "8px" }}>
-              <p class="small dim">刪除後無法復原。如果你是還有其他成員的商場的創辦人，要先轉讓創辦人；只有你一個人的商場會一併解散。</p>
+              <p class="small dim">刪除後無法復原。還有其他成員的商場會照常營運；只有你一個人的商場會一併解散。</p>
               <input class="input" type="password" placeholder="輸入密碼確認" value={del} onInput={(e) => setDel((e.target as HTMLInputElement).value)} />
               <div class="row">
                 <Btn

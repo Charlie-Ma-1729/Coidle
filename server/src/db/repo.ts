@@ -371,6 +371,10 @@ export class Repo {
     const r = this.db.prepare("INSERT INTO malls (name, invite_code, seed, created_at) VALUES (?, ?, ?, ?)").run(name, inviteCode, seed, now);
     return Number(r.lastInsertRowid);
   }
+  /** 創辦人只在開店時寫一次，之後不改 */
+  setFounder(mallId: number, userId: number): void {
+    this.db.prepare("UPDATE malls SET founder_id = ? WHERE id = ? AND founder_id IS NULL").run(userId, mallId);
+  }
   mallById(id: number): MallRow | undefined {
     return this.db.prepare("SELECT id, name, invite_code, seed, created_at FROM malls WHERE id = ?").get(id) as MallRow | undefined;
   }
@@ -518,18 +522,19 @@ export class Repo {
   members(mallId: number): MemberInfo[] {
     const rows = this.db
       .prepare(
-        `SELECT m.user_id, u.display_name, m.role, m.is_owner, m.joined_at, m.last_active_at, COALESCE(h.shares, 0) * 2 > (ma.total_shares - ma.treasury_shares) AS ctrl, (e.user_id IS NOT NULL) AS exec
+        `SELECT m.user_id, u.display_name, m.role, m.is_owner, m.user_id = ma.founder_id AS founder, m.joined_at, m.last_active_at, COALESCE(h.shares, 0) * 2 > (ma.total_shares - ma.treasury_shares) AS ctrl, (e.user_id IS NOT NULL) AS exec
          FROM memberships m JOIN users u ON u.id = m.user_id JOIN malls ma ON ma.id = m.mall_id
          LEFT JOIN holdings h ON h.mall_id = m.mall_id AND h.user_id = m.user_id
          LEFT JOIN mall_exec e ON e.mall_id = m.mall_id AND e.user_id = m.user_id
          WHERE m.mall_id = ? ORDER BY m.joined_at, m.user_id`,
       )
-      .all(mallId) as { user_id: number; display_name: string; role: RoleId; is_owner: number; joined_at: number; last_active_at: number; ctrl: number; exec: number }[];
+      .all(mallId) as { user_id: number; display_name: string; role: RoleId; is_owner: number; founder: number | null; joined_at: number; last_active_at: number; ctrl: number; exec: number }[];
     return rows.map((r) => ({
       userId: r.user_id,
       displayName: r.display_name,
       role: r.role,
       isOwner: r.is_owner === 1,
+      isFounder: r.founder === 1,
       isController: r.ctrl === 1,
       isExec: r.exec === 1,
       joinedAt: r.joined_at,
@@ -576,10 +581,10 @@ export class Repo {
     }
     return { accountCreatedAt: u?.created_at ?? 0, activeDays: best.activeDays, mallRevenue: best.mallRevenue, vouched };
   }
-  mallsOfUser(userId: number): { id: number; name: string; role: RoleId; is_owner: number }[] {
+  mallsOfUser(userId: number): { id: number; name: string; role: RoleId; is_owner: number; founder: number | null }[] {
     return this.db
-      .prepare("SELECT ma.id, ma.name, m.role, m.is_owner FROM memberships m JOIN malls ma ON ma.id = m.mall_id WHERE m.user_id = ? AND ma.hq_group IS NULL ORDER BY m.joined_at")
-      .all(userId) as { id: number; name: string; role: RoleId; is_owner: number }[];
+      .prepare("SELECT ma.id, ma.name, m.role, m.is_owner, m.user_id = ma.founder_id AS founder FROM memberships m JOIN malls ma ON ma.id = m.mall_id WHERE m.user_id = ? AND ma.hq_group IS NULL ORDER BY m.joined_at")
+      .all(userId) as { id: number; name: string; role: RoleId; is_owner: number; founder: number | null }[];
   }
 
   // ── mall state

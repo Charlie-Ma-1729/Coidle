@@ -453,7 +453,7 @@ export function UserFinancePanel(props: { id: number }) {
                   return (
                     <tr key={m.id}>
                       <td>
-                        {m.mall} {m.owner && <Badge tone="amber">創辦人</Badge>}
+                        {m.mall} {m.owner && <Badge tone="amber">代表</Badge>}
                       </td>
                       <td>{m.role}</td>
                       <td class="r">

@@ -16,6 +16,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-28-2",
+    version: "0.18.1",
+    title: "創辦人固定為開店的人",
+    main: [],
+    minor: ["創辦人是開店的那個人，不能再轉讓；先前被轉走的已改回來。", "創辦人可以直接離開商場，不用先把頭銜交出去。"],
+  },
+  {
     id: "2026-12-28",
     version: "0.18.0",
     title: "職業運動俱樂部",

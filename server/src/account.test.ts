@@ -82,11 +82,10 @@ describe("profile and password", () => {
 });
 
 describe("team management", () => {
-  it("only the founder can kick, transfer, and rename; members can leave", async () => {
+  it("only the founder can kick and rename; members can leave", async () => {
     const a = make();
     const t = await team(a);
     expect((await post(a, t.friend, `/api/malls/${t.id}/members/${t.uid("第三人")}/kick`)).statusCode).toBe(403);
-    expect((await post(a, t.friend, `/api/malls/${t.id}/transfer`, { userId: t.uid("朋友") })).statusCode).toBe(403);
     expect((await post(a, t.friend, `/api/malls/${t.id}/rename`, { name: "新名" })).statusCode).toBe(403);
     expect((await post(a, t.owner, `/api/malls/${t.id}/members/${t.uid("創辦人")}/kick`)).statusCode).toBe(400); // 不能踢自己
 
@@ -103,19 +102,16 @@ describe("team management", () => {
     expect((await get(a, t.owner, `/api/malls/${t.id}`)).json().members.length).toBe(1);
   });
 
-  it("the founder must transfer before leaving; after that they can leave and the new founder gets the invite code", async () => {
+  it("the founder can leave without handing anything over; the title stays a fact and someone else takes charge", async () => {
     const a = make();
     const t = await team(a);
-    expect((await post(a, t.owner, `/api/malls/${t.id}/leave`)).statusCode).toBe(409);
-    expect((await post(a, t.owner, `/api/malls/${t.id}/transfer`, { userId: 99999 })).statusCode).toBe(404);
-    // 創辦人持股過半時，管事的是實際控制人（見 docs/equity.md）；先讓出一些股份、沒人過半，邀請碼才跟著創辦人頭銜走
-    expect((await post(a, t.owner, `/api/malls/${t.id}/shares/transfer`, { userId: t.uid("朋友"), shares: 6000 })).statusCode).toBe(200); // 剩下的股份撤資時不會超過商場現金的一半
-    expect((await post(a, t.owner, `/api/malls/${t.id}/transfer`, { userId: t.uid("朋友") })).statusCode).toBe(200);
-    expect((await get(a, t.friend, `/api/malls/${t.id}`)).json().inviteCode).toBeTruthy();
-    expect((await get(a, t.owner, `/api/malls/${t.id}`)).json().inviteCode).toBeUndefined();
+    const flags = async (cookie: string) => (await get(a, cookie, `/api/malls/${t.id}`)).json().members.map((m: { displayName: string; isFounder: boolean }) => [m.displayName, m.isFounder]);
+    expect(await flags(t.friend)).toEqual([["創辦人", true], ["朋友", false], ["第三人", false]]);
+    expect((await post(a, t.owner, `/api/malls/${t.id}/shares/transfer`, { userId: t.uid("朋友"), shares: 6000 })).statusCode).toBe(200);
     await settle(a, t.owner, t.id);
     expect((await post(a, t.owner, `/api/malls/${t.id}/leave`)).statusCode).toBe(200);
-    expect((await get(a, t.owner, "/api/me")).json().malls).toEqual([]);
+    expect(await flags(t.friend)).toEqual([["朋友", false], ["第三人", false]]);
+    expect(a.repo.members(t.id).find((m) => m.isOwner)?.displayName).toBe("朋友");
   });
 
   it("the last member leaving dissolves the mall", async () => {
@@ -128,11 +124,10 @@ describe("team management", () => {
 });
 
 describe("deleting an account", () => {
-  it("needs the password, refuses while founding a mall with other members, and cleans up otherwise", async () => {
+  it("needs the password; a founder with other members can delete too, and cleans up after themselves", async () => {
     const a = make();
     const t = await team(a);
     expect((await post(a, t.owner, "/api/me/delete", { password: "wrong-pw" })).statusCode).toBe(403);
-    expect((await post(a, t.owner, "/api/me/delete", { password: "password123" })).statusCode).toBe(409);
     const gone = await post(a, t.friend, "/api/me/delete", { password: "password123" });
     expect(gone.statusCode).toBe(200);
     expect((await get(a, t.friend, "/api/me")).statusCode).toBe(401);
@@ -140,6 +135,8 @@ describe("deleting an account", () => {
     expect(a.repo.userByName("friend")).toBeUndefined();
     const login = await a.app.inject({ method: "POST", url: "/api/auth/login", payload: { username: "friend", password: "password123" } });
     expect(login.statusCode).toBe(401);
+    expect((await post(a, t.owner, "/api/me/delete", { password: "password123" })).statusCode).toBe(200);
+    expect(a.repo.members(t.id).map((m) => [m.displayName, m.isOwner, m.isFounder])).toEqual([["第三人", true, false]]);
   });
 });
 
