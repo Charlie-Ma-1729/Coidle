@@ -1,0 +1,376 @@
+// 職業運動的 Pixi 場景：棒球轉播、足球轉播（俯視，重播最近一場的事件）、球場與設施（看台人數照實際觀眾）。
+import "pixi.js/unsafe-eval";
+import { Application, Container, Graphics, Text } from "pixi.js";
+import type { SportsMatchView, SportsMyClub } from "@coidle/shared";
+import { lifeBegin, lifeEnd, retireApp } from "../../../ui/pixiLife";
+
+export type StageData =
+  | { mode: "bb" | "sc"; match: SportsMatchView | null; us: string }
+  | { mode: "park"; sport: "baseball" | "soccer"; club: SportsMyClub };
+
+export const W = 800;
+export const H = 500;
+const OURS = 0xff5c8a;
+const THEIRS = 0x4ac6ff;
+
+const text = (s: string, size = 18, fill = 0xffffff, bold = true) => new Text({ text: s, style: { fontSize: size, fill, fontWeight: bold ? "700" : "400", fontFamily: "system-ui, 'Noto Sans TC', sans-serif" } });
+
+function man(color: number, scale = 1): Container {
+  const c = new Container();
+  const g = new Graphics();
+  g.ellipse(0, 9, 8, 3).fill({ color: 0x000000, alpha: 0.3 });
+  g.rect(-4, 3, 3, 7).fill(0x222233);
+  g.rect(1, 3, 3, 7).fill(0x222233);
+  g.roundRect(-6, -7, 12, 11, 3).fill(color);
+  g.circle(0, -11, 5).fill(0xf2c9a0);
+  g.rect(-5, -17, 10, 4).fill(color);
+  c.addChild(g);
+  c.scale.set(scale);
+  return c;
+}
+
+type Pt = [number, number];
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export class SportsStage {
+  private app: Application | null = null;
+  private dead = false;
+  private root = new Container();
+  private t = 0;
+  private data: StageData | null = null;
+  private key = "";
+  private update: ((dt: number) => void) | null = null;
+
+  constructor(private readonly host: HTMLElement) {}
+
+  async start(): Promise<void> {
+    const app = new Application();
+    lifeBegin();
+    try {
+      await app.init({ background: 0x10202c, width: W, height: H, antialias: true, resolution: Math.min(window.devicePixelRatio || 1, 2), autoDensity: true });
+    } catch {
+      lifeEnd(null);
+      return;
+    }
+    lifeEnd(app);
+    if (this.dead) return void retireApp(app, true, { children: true });
+    this.app = app;
+    app.canvas.style.width = "100%";
+    app.canvas.style.height = "auto";
+    app.canvas.style.display = "block";
+    this.host.appendChild(app.canvas);
+    app.stage.addChild(this.root);
+    app.ticker.add((tk) => {
+      this.t += tk.deltaMS / 1000;
+      this.update?.(tk.deltaMS / 1000);
+    });
+    if (this.data) this.build();
+  }
+
+  set(data: StageData): void {
+    const key = data.mode === "park" ? `park|${data.sport}|${JSON.stringify(data.club.fac)}|${data.club.lastGate}|${data.club.name}` : `${data.mode}|${data.match?.id ?? 0}`;
+    if (key === this.key) return;
+    this.key = key;
+    this.data = data;
+    if (this.app) this.build();
+  }
+
+  destroy(): void {
+    this.dead = true;
+    if (this.app) retireApp(this.app, true, { children: true });
+    this.app = null;
+  }
+
+  private build(): void {
+    for (const c of this.root.removeChildren()) c.destroy({ children: true });
+    this.update = null;
+    this.t = 0;
+    const d = this.data!;
+    if (d.mode === "park") this.park(d.sport, d.club);
+    else if (d.mode === "bb") this.baseball(d.match, d.us);
+    else this.soccer(d.match, d.us);
+  }
+
+  private crowd(layer: Container, seats: Pt[], fill: number, colors: number[]): (dt: number) => void {
+    const groups = [new Graphics(), new Graphics(), new Graphics()];
+    seats.forEach(([x, y], i) => {
+      const taken = ((i * 7919) % 1000) / 1000 < fill;
+      const g = groups[i % 3]!;
+      g.circle(x, y, 2.6).fill(taken ? colors[(i * 31) % colors.length]! : 0x2b3947);
+    });
+    for (const g of groups) layer.addChild(g);
+    return () => groups.forEach((g, i) => (g.y = fill > 0.05 ? Math.sin(this.t * 4 + i * 2) * 1.2 : 0));
+  }
+
+  private board(title: string): { score: Text; line: Text; sub: Text } {
+    const bg = new Graphics().roundRect(150, 8, 500, 66, 10).fill({ color: 0x05090e, alpha: 0.88 }).stroke({ color: 0x3b5266, width: 2 });
+    const sub = text(title, 12, 0x9fb6c8, false);
+    const score = text("", 22);
+    const line = text("", 14, 0xffd76a);
+    sub.anchor.set(0.5);
+    score.anchor.set(0.5);
+    line.anchor.set(0.5);
+    sub.position.set(400, 19);
+    score.position.set(400, 40);
+    line.position.set(400, 62);
+    this.root.addChild(bg, sub, score, line);
+    return { score, line, sub };
+  }
+
+  private baseball(m: SportsMatchView | null, us: string): void {
+    const field = new Graphics();
+    field.rect(0, 0, W, H).fill(0x10202c);
+    field.ellipse(400, 300, 390, 250).fill(0x32475a);
+    field.ellipse(400, 305, 330, 205).fill(0x2f7d46);
+    for (let i = 0; i < 6; i++) field.ellipse(400, 330, 300 - i * 45, 180 - i * 28).stroke({ color: 0x379152, width: 14, alpha: 0.5 });
+    const home: Pt = [400, 455];
+    const first: Pt = [500, 375];
+    const second: Pt = [400, 295];
+    const third: Pt = [300, 375];
+    field.poly([...home, ...first, ...second, ...third]).fill(0xb98752).stroke({ color: 0xffffff, width: 2 });
+    field.poly([400, 432, 474, 374, 400, 318, 326, 374]).fill(0x2f7d46);
+    field.circle(400, 378, 14).fill(0xc99a63);
+    field.moveTo(...home).lineTo(90, 210).moveTo(...home).lineTo(710, 210).stroke({ color: 0xffffff, width: 2, alpha: 0.8 });
+    for (const [x, y] of [first, second, third]) field.rect(x - 6, y - 6, 12, 12).fill(0xffffff);
+    this.root.addChild(field);
+    const seats: Pt[] = [];
+    for (let ring = 0; ring < 5; ring++) for (let a = 0; a < 150; a++) {
+      const rad = (a / 150) * Math.PI * 2;
+      const x = 400 + Math.cos(rad) * (340 + ring * 11);
+      const y = 302 + Math.sin(rad) * (212 + ring * 8);
+      if (y > 85 && y < 496) seats.push([x, y]);
+    }
+    const wave = this.crowd(this.root, seats, m ? Math.min(1, m.gate / 36_000) : 0.08, [OURS, THEIRS, 0xffe08a, 0xffffff]);
+
+    const usHome = !m || m.homeName === us;
+    const defColor = (half: number) => ((half === 0) === usHome ? OURS : THEIRS);
+    const posts: Pt[] = [[400, 372], [400, 476], [512, 362], [450, 318], [288, 362], [350, 318], [220, 250], [400, 190], [580, 250]];
+    const fielders = posts.map((p) => {
+      const s = man(defColor(0));
+      s.position.set(...p);
+      this.root.addChild(s);
+      return s;
+    });
+    const batter = man(defColor(1), 1.15);
+    batter.position.set(382, 455);
+    this.root.addChild(batter);
+    const runners = [first, second, third].map((p) => {
+      const s = man(defColor(1));
+      s.position.set(p[0] + 8, p[1] - 6);
+      s.visible = false;
+      this.root.addChild(s);
+      return s;
+    });
+    const ball = new Graphics().circle(0, 0, 4).fill(0xffffff).stroke({ color: 0xd33, width: 1 });
+    this.root.addChild(ball);
+    const call = text("", 30, 0xffe08a);
+    call.anchor.set(0.5);
+    call.position.set(400, 120);
+    this.root.addChild(call);
+    const b = this.board(m ? `${m.label}｜觀眾 ${m.gate.toLocaleString()} 人` : "球場開放練習中");
+    const events = m?.out.bb ?? [];
+    const STEP = 2.4;
+    const paint = (half: number) => {
+      fielders.forEach((f) => ((f.children[0] as Graphics).tint = 0xffffff));
+      for (const [list, color] of [[fielders, defColor(half)], [[batter, ...runners], defColor(half === 0 ? 1 : 0)]] as const)
+        for (const s of list) {
+          const fresh = man(color);
+          s.removeChildren().forEach((c) => c.destroy());
+          s.addChild(...fresh.removeChildren());
+          fresh.destroy();
+        }
+    };
+    let half = -1;
+    this.update = () => {
+      wave(0);
+      fielders.forEach((f, i) => (f.x = posts[i]![0] + Math.sin(this.t * 1.5 + i) * 3));
+      if (!m || !events.length) {
+        // 練習：傳接球
+        const a = posts[Math.floor(this.t) % posts.length]!;
+        const z = posts[(Math.floor(this.t) * 4 + 3) % posts.length]!;
+        const k = this.t % 1;
+        ball.position.set(lerp(a[0], z[0], k), lerp(a[1], z[1], k) - Math.sin(k * Math.PI) * 40);
+        b.score.text = m ? `${m.awayName} ${m.out.away} － ${m.out.home} ${m.homeName}` : "還沒有比賽紀錄";
+        return;
+      }
+      const total = events.length * STEP + 6;
+      const at = this.t % total;
+      const i = Math.min(events.length - 1, Math.floor(at / STEP));
+      const e = events[i]!;
+      const k = at >= events.length * STEP ? 1 : (at % STEP) / STEP;
+      if (e.half !== half) {
+        half = e.half;
+        paint(half);
+      }
+      const prev = i > 0 ? events[i - 1]! : null;
+      const shown = k > 0.6 ? e : prev && prev.half === e.half && prev.inn === e.inn && prev.outs < 3 ? prev : null;
+      runners.forEach((r, n) => (r.visible = !!shown && shown.outs < 3 && !!(shown.bases & (1 << n))));
+      const score = k > 0.6 ? e.score : (prev?.score ?? [0, 0]);
+      b.score.text = `${m.awayName} ${score[0]} － ${score[1]} ${m.homeName}`;
+      b.line.text = at >= events.length * STEP ? "比賽結束" : `${e.inn} 局${e.half === 0 ? "上" : "下"}　${k > 0.6 ? e.outs : (prev && prev.half === e.half && prev.inn === e.inn ? prev.outs : 0)} 出局　打者 ${e.bat}　投手 ${e.pit}`;
+      call.text = k > 0.6 ? `${e.res}${e.runs ? `　+${e.runs} 分` : ""}` : "";
+      // 球路：投球 → 打擊結果
+      if (k < 0.3) ball.position.set(400, lerp(372, 450, k / 0.3));
+      else {
+        const u = Math.min(1, (k - 0.3) / 0.45);
+        const side = ((i * 37) % 100) / 100;
+        const target: Pt = e.res === "全壘打" ? [150 + side * 500, 92] : e.res === "一安" || e.res === "二安" || e.res === "三安" ? [170 + side * 460, 250 - (e.res === "一安" ? -20 : 40)] : e.res === "飛球" ? posts[6 + (i % 3)]! : e.res === "滾地" || e.res === "雙殺" ? posts[2 + (i % 4)]! : [400, 470];
+        const arc = e.res === "全壘打" ? 110 : e.res === "飛球" ? 90 : e.res === "滾地" || e.res === "雙殺" ? 4 : 30;
+        ball.position.set(lerp(400, target[0], u), lerp(450, target[1], u) - Math.sin(u * Math.PI) * arc);
+      }
+    };
+  }
+
+  private soccer(m: SportsMatchView | null, us: string): void {
+    const g = new Graphics();
+    g.rect(0, 0, W, H).fill(0x10202c);
+    g.roundRect(20, 82, 760, 410, 16).fill(0x32475a);
+    for (let i = 0; i < 10; i++) g.rect(80 + i * 64, 110, 64, 354).fill(i % 2 ? 0x2f7d46 : 0x358a4e);
+    const line = { color: 0xffffff, width: 2, alpha: 0.85 };
+    g.rect(80, 110, 640, 354).stroke(line);
+    g.moveTo(400, 110).lineTo(400, 464).stroke(line);
+    g.circle(400, 287, 48).stroke(line);
+    g.rect(80, 200, 92, 174).stroke(line).rect(628, 200, 92, 174).stroke(line);
+    g.rect(62, 252, 18, 70).fill({ color: 0xffffff, alpha: 0.25 }).stroke(line);
+    g.rect(720, 252, 18, 70).fill({ color: 0xffffff, alpha: 0.25 }).stroke(line);
+    this.root.addChild(g);
+    const seats: Pt[] = [];
+    for (let x = 84; x <= 716; x += 8) seats.push([x, 92], [x, 101], [x, 473], [x, 482]);
+    for (let y = 114; y <= 462; y += 8) seats.push([32, y], [42, y], [52, y], [748, y], [758, y], [768, y]);
+    const wave = this.crowd(this.root, seats, m ? Math.min(1, m.gate / 24_000) : 0.06, [OURS, THEIRS, 0xffe08a, 0xffffff]);
+    const usHome = !m || m.homeName === us;
+    const shape: Pt[] = [[0.04, 0.5], [0.2, 0.15], [0.17, 0.38], [0.17, 0.62], [0.2, 0.85], [0.42, 0.18], [0.38, 0.4], [0.38, 0.6], [0.42, 0.82], [0.62, 0.36], [0.62, 0.64]];
+    const teams = [0, 1].map((side) =>
+      shape.map(([fx, fy]) => {
+        const s = man((side === 0) === usHome ? OURS : THEIRS, 0.95);
+        this.root.addChild(s);
+        return { s, bx: 80 + 640 * (side === 0 ? fx : 1 - fx), by: 110 + 354 * fy };
+      }),
+    );
+    const ball = new Graphics().circle(0, 0, 4.5).fill(0xffffff).stroke({ color: 0x111111, width: 1 });
+    this.root.addChild(ball);
+    const call = text("", 34, 0xffe08a);
+    call.anchor.set(0.5);
+    call.position.set(400, 150);
+    this.root.addChild(call);
+    const b = this.board(m ? `${m.label}｜觀眾 ${m.gate.toLocaleString()} 人` : "球場開放練習中");
+    const events = m?.out.sc ?? [];
+    const STEP = 4;
+    let bx = 400;
+    let by = 287;
+    this.update = (dt) => {
+      wave(dt);
+      const total = events.length * STEP + 6;
+      const at = events.length ? this.t % total : this.t;
+      const i = Math.min(events.length - 1, Math.floor(at / STEP));
+      const e = events[i];
+      const over = !!events.length && at >= events.length * STEP;
+      const k = over ? 1 : (at % STEP) / STEP;
+      let tx: number;
+      let ty: number;
+      if (e && !over && k > 0.55 && e.res !== "黃牌" && e.res !== "受傷") {
+        // 射門
+        const goal = e.side === 0 ? 728 : 72;
+        tx = e.res === "撲救" ? (e.side === 0 ? 700 : 100) : goal;
+        ty = e.res === "偏出" ? 225 : e.res === "中柱" ? 254 : 287 + ((i * 29) % 40) - 20;
+      } else {
+        // 控球傳導
+        const side = e ? e.side : Math.floor(this.t / 6) % 2;
+        const pick = teams[side]![5 + (Math.floor(this.t * 1.3) % 6)]!;
+        tx = pick.s.x + 6;
+        ty = pick.s.y + 8;
+      }
+      const speed = Math.min(1, dt * (e && k > 0.55 ? 6 : 3.5));
+      bx += (tx - bx) * speed;
+      by += (ty - by) * speed;
+      ball.position.set(bx, by);
+      teams.forEach((team, side) => {
+        const push = e && !over ? (e.side === side ? 110 * Math.min(1, k * 1.6) : -40) * (side === 0 ? 1 : -1) : 0;
+        team.forEach((p, n) => {
+          const chase = n === 0 ? 0.05 : 0.16;
+          const gx = p.bx + (n === 0 ? 0 : push) + (bx - p.bx) * chase + Math.sin(this.t * 2 + n * 1.7 + side) * 6;
+          const gy = p.by + (by - p.by) * chase + Math.cos(this.t * 1.6 + n) * 6;
+          p.s.x += (gx - p.s.x) * Math.min(1, dt * 3);
+          p.s.y += (gy - p.s.y) * Math.min(1, dt * 3);
+          if (!p.s.x) p.s.position.set(gx, gy);
+        });
+      });
+      if (!m) {
+        b.score.text = "還沒有比賽紀錄";
+        return;
+      }
+      const score = !events.length || over ? [m.out.home, m.out.away] : k > 0.7 ? e!.score : i > 0 ? events[i - 1]!.score : [0, 0];
+      b.score.text = `${m.homeName} ${score[0]} － ${score[1]} ${m.awayName}`;
+      b.line.text = over || !e ? "比賽結束" : `${e.min} 分　${e.who}`;
+      call.text = e && !over && k > 0.7 ? (e.res === "進球" ? "進球！" : e.res) : "";
+    };
+  }
+
+  private park(sport: "baseball" | "soccer", c: SportsMyClub): void {
+    const lv = (id: string) => c.fac[id] ?? 0;
+    const g = new Graphics();
+    g.rect(0, 0, W, H).fill(0x1d3a2a);
+    g.rect(0, 440, W, 60).fill(0x3a4150);
+    for (let x = 10; x < W; x += 50) g.rect(x, 468, 26, 4).fill(0xd8d8c0);
+    const tiers = 2 + lv("seats");
+    g.ellipse(330, 240, 150 + tiers * 18, 100 + tiers * 14).fill(0x8b98a8).stroke({ color: 0xd4dde6, width: 3 });
+    g.ellipse(330, 240, 150, 100).fill(0x2f7d46);
+    if (sport === "baseball") g.poly([330, 320, 385, 275, 330, 230, 275, 275]).fill(0xb98752);
+    else g.rect(240, 180, 180, 120).stroke({ color: 0xffffff, width: 2 }).moveTo(330, 180).lineTo(330, 300).stroke({ color: 0xffffff, width: 2 }).circle(330, 240, 22).stroke({ color: 0xffffff, width: 2 });
+    this.root.addChild(g);
+    const seats: Pt[] = [];
+    for (let ring = 0; ring < tiers; ring++) for (let a = 0; a < 90 + ring * 10; a++) {
+      const rad = (a / (90 + ring * 10)) * Math.PI * 2;
+      seats.push([330 + Math.cos(rad) * (162 + ring * 18), 240 + Math.sin(rad) * (111 + ring * 14)]);
+    }
+    const wave = this.crowd(this.root, seats, c.capacity ? c.lastGate / c.capacity : 0, [OURS, 0xffe08a, 0xffffff]);
+    const deco = new Graphics();
+    const labels: [string, number, number][] = [];
+    for (let i = 0; i < lv("screen"); i++) {
+      deco.rect(70 + i * 190, 42, 8, 50).fill(0x9aa6b2).rect(50 + i * 190, 22, 48, 26).fill(i === 1 ? 0x2bb6ff : 0xfff3b0);
+    }
+    for (let i = 0; i < lv("fanzone"); i++) {
+      const x = 90 + i * 100;
+      deco.rect(x, 405, 70, 30).fill(0xf2eee0).poly([x - 6, 405, x + 35, 385, x + 76, 405]).fill([0xe0573f, 0x3f8fe0, 0xe0a53f, 0x57b05a, 0xb05ab0][i]!);
+      labels.push([["熱狗", "啤酒", "周邊", "便當", "冰品"][i]!, x + 35, 420]);
+    }
+    for (let i = 0; i < lv("training"); i++) {
+      const y = 50 + i * 52;
+      deco.rect(640, y, 110, 42).fill(0x3c9358).stroke({ color: 0xffffff, width: 1 });
+    }
+    if (lv("training")) labels.push(["練習場", 695, 40]);
+    for (let i = 0; i < lv("medical"); i++) deco.roundRect(590 + i * 56, 330, 46, 36, 6).fill(0xffffff).rect(609 + i * 56, 336, 8, 24).fill(0xe0394a).rect(601 + i * 56, 344, 24, 8).fill(0xe0394a);
+    if (lv("medical")) labels.push(["防護室", 620, 378]);
+    for (let i = 0; i < lv("scout"); i++) deco.circle(600 + i * 34, 410, 12).fill(0x6a7bd0).rect(598 + i * 34, 410, 4, 20).fill(0x9aa6b2);
+    if (lv("scout")) labels.push(["球探室", 640, 438]);
+    this.root.addChild(deco);
+    for (const [s, x, y] of labels) {
+      const t = text(s, 12);
+      t.anchor.set(0.5);
+      t.position.set(x, y);
+      this.root.addChild(t);
+    }
+    // 走向球場的球迷、場上練習的球員
+    const fans = Array.from({ length: Math.min(40, Math.round(c.lastGate / 800) + 4) }, (_, i) => {
+      const s = man([OURS, 0xffe08a, 0x9ad07a, 0xc9a0ff][i % 4]!, 0.7);
+      this.root.addChild(s);
+      return s;
+    });
+    const players = Array.from({ length: 8 }, () => {
+      const s = man(OURS, 0.8);
+      this.root.addChild(s);
+      return s;
+    });
+    const title = text(`${c.name}　主場｜容量 ${c.capacity.toLocaleString()} 人｜上一場 ${c.lastGate.toLocaleString()} 人`, 15);
+    title.position.set(12, 476);
+    this.root.addChild(title);
+    this.update = (dt) => {
+      wave(dt);
+      fans.forEach((f, i) => {
+        const k = (this.t * 0.07 + i / fans.length) % 1;
+        f.position.set(lerp(i % 2 ? -20 : 560, 330 + ((i * 13) % 60) - 30, k), lerp(452, 375, Math.max(0, k - 0.6) / 0.4) + Math.sin(this.t * 6 + i) * 1.5);
+      });
+      players.forEach((p, i) => p.position.set(330 + Math.cos(this.t * 0.5 + i * 0.8) * (40 + (i % 4) * 22), 240 + Math.sin(this.t * 0.7 + i) * (25 + (i % 3) * 18)));
+    };
+  }
+}

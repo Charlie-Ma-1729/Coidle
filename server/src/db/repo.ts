@@ -461,6 +461,14 @@ export class Repo {
     return Number(this.db.prepare("UPDATE talent_newcomers SET hidden = 1 WHERE id = ?").run(id).changes) > 0;
   }
 
+  sportsWorld(): string | null {
+    return (this.db.prepare("SELECT data FROM sports_world WHERE id = 1").get() as { data: string } | undefined)?.data ?? null;
+  }
+
+  setSportsWorld(data: string): void {
+    this.db.prepare("INSERT INTO sports_world (id, data) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data").run(data);
+  }
+
   addTalentListing(fromMall: number, vkey: string, fromName: string, why: string, data: string, at: number): void {
     this.db.prepare("INSERT INTO talent_market (from_mall, vkey, from_name, why, data, status, created_at) VALUES (?, ?, ?, ?, ?, 'open', ?)").run(fromMall, vkey, fromName, why, data, at);
   }

@@ -5,6 +5,8 @@ import { useContext } from "preact/hooks";
 /** 事業頁分頁：實景在第一頁，報表、設定分到其他頁，不再一長條往下捲 */
 export const VENTURE_TABS: Record<string, [string, string][]> = {
   keiba: [["map", "🏇 場內"], ["stand", "🪑 看台"], ["stable", "🐴 廄舍"], ["farm", "🌾 牧場"], ["food", "🍱 美食"], ["park", "🚌 停車"], ["sum", "📊 總覽"]],
+  baseball: [["game", "⚾ 轉播"], ["team", "👥 球員"], ["market", "📝 補強"], ["park", "🏟️ 球場"], ["league", "🏆 聯盟"], ["sum", "📊 總覽"]],
+  soccer: [["game", "⚽ 轉播"], ["team", "👥 球員"], ["market", "📝 補強"], ["park", "🏟️ 球場"], ["league", "🏆 聯賽"], ["sum", "📊 總覽"]],
   staffing: [["class", "🏫 補習教室"], ["disp", "🧑‍💼 派遣人員"], ["ops", "📊 營運室"], ["boss", "👔 社長室"], ["sum", "📊 總覽"]],
   talent: [["map", "🎤 實景"], ["people", "🌟 藝人"], ["jobs", "📋 案子"], ["office", "🏢 經營"], ["sum", "📊 總覽"]],
   food: [["plant", "🏭 中央廚房"], ["brand", "🔬 品牌研發"], ["shelf", "🛒 超市櫃位"], ["sales", "🍜 外食分店"], ["ops", "📊 營運室"], ["boss", "👔 社長室"], ["sum", "📊 總覽"]],

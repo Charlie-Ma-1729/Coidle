@@ -548,7 +548,7 @@ function OpenNew({ s }: { s: PublicMallState }) {
           const cost = instanceCost(def.cost, n);
           let why: string | null = null;
           if (s.level < def.minLevel) why = `${s.hq ? "過半商場最高等級" : "商場"}要 Lv.${def.minLevel}`;
-          else if (n > 0 && !spec) why = "這個事業只能開一間";
+          else if (n > 0 && (!spec || spec.unique)) why = "這個事業只能開一間";
           else if (n >= MAX_INSTANCES) why = `最多 ${MAX_INSTANCES} 間`;
           else if (n > 0 && s.level < EXTRA_MIN_LEVEL) why = `多開要商場 Lv.${EXTRA_MIN_LEVEL}`;
           else if (n > 0) {
@@ -567,7 +567,7 @@ function OpenNew({ s }: { s: PublicMallState }) {
             <div key={def.kind} class="company-card add" style={{ cursor: "default" }}>
               <span class="c-ico">{def.icon}</span>
               <span class="c-name">{def.name}</span>
-              <small class="dim">{n > 0 ? `已有 ${n} 間，再開第 ${n + 1} 間` : "尚未開辦"}・{money(cost)}</small>
+              <small class="dim">{n > 0 ? (spec?.unique ? "已開辦" : `已有 ${n} 間，再開第 ${n + 1} 間`) : "尚未開辦"}・{money(cost)}</small>
               <input
                 type="text"
                 maxLength={GROUP_NAME_MAX}

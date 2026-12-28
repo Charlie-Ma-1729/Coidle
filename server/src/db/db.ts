@@ -1236,6 +1236,13 @@ export const MIGRATIONS: string[] = [
     created_at INTEGER NOT NULL
   );
   `,
+  // 職業運動聯賽世界（整包 JSON，只有一列）
+  `
+  CREATE TABLE sports_world (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    data TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {

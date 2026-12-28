@@ -25,6 +25,12 @@ function talentName(id: unknown): string {
 
 /** 深度事業的動作 */
 function ventureActConfirm(s: PublicMallState | null, vkey: string, action: string, a: Args): Confirm | null {
+  if (vkey.startsWith("baseball") || vkey.startsWith("soccer")) {
+    if (action === "join") return c(`用「${String(a.name)}」這個名字${vkey.startsWith("baseball") ? "收購這支球團" : "成立俱樂部"}？\n費用立刻扣款，一個集團每項運動只能有一支。`, "確定");
+    if (action === "release") return c("和這名選手解約？\n要付違約金，之後別隊可以簽走。", "解約", true);
+    if (action === "offer") return c("送出這份轉隊出價？\n對方接受就立刻扣款。", "送出");
+    return null;
+  }
   switch (action) {
     case "setSpecialty":
       return c(`專攻領域選「${spec(a.area)}」？\n有簽約藝人之後就不能改了。`, "就選它");

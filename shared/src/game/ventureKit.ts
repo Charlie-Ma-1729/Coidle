@@ -168,6 +168,8 @@ export interface MallFx {
 }
 
 export interface VentureSpec {
+  /** 每個集團只能開一個（職業運動） */
+  unique?: boolean;
   kind: string;
   name: string;
   icon: string;

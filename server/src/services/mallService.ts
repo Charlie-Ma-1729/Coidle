@@ -258,6 +258,8 @@ import { LendingService } from "../world/lending";
 import { drainRivalNotes } from "../sim/tender";
 import { GovService } from "../world/gov";
 import { KeibaService } from "../world/keiba";
+import { SportsService } from "../world/sports";
+import { testModeEnabled } from "../dev/testServer";
 import { keibaSiteOf, serverRealMsAt, type KeibaBirth, type Venue } from "@coidle/shared";
 import { govQuarterOf } from "@coidle/shared";
 import { RailLineService } from "../world/railLines";
@@ -833,6 +835,15 @@ export class MallService {
         }),
     });
     this.talentMarket = new TalentMarketService(repo, now, entryHost, { read: (id) => this.peek(id) });
+    this.sports = new SportsService(repo, {
+      day: () => dayOfTick(this.serverTick()),
+      read: (id) => this.peek(id),
+      mutate: (id, fn) => void this.mutate(id, fn),
+      mallIds: () => repo.allMallIds(),
+      relaxed: testModeEnabled(),
+      now,
+      prefOf: (s) => stationById(s.site?.station)?.pref,
+    });
     this.deals = new GroupDealService(
       repo,
       now,
@@ -1097,6 +1108,7 @@ export class MallService {
   /** 國家更新：特許競拍（docs/government-tenders.md） */
   readonly gov: GovService;
   readonly keiba: KeibaService;
+  readonly sports: SportsService;
 
   /** 給玩家的狀態：附上「這一刻」的伺服器 tick，畫面才能算出商場與伺服器差多少（測試商場不受夾限，不附） */
   private pub(mallId: number, s: MallState): PublicMallState {
@@ -3795,6 +3807,14 @@ export class MallService {
     if (GROUP_HOLDING.enabled && !current.hq && (cmd.type === "foundGroup" || cmd.type === "foundVenture")) return { ok: false, error: "事業改由集團控股公司開辦（個人財務的「集團」分頁）" };
     current = this.visit(mallId, current);
     // 集團內授權：被授權的成員只能在自己的職能與額度內行動（沒被授權的維持現狀）
+    // 職業運動：聯賽是全服共用的，先在副本上試做算出花費，指令（含權限）通過才提交
+    let sportsDone: (() => void) | undefined;
+    if (cmd.type === "ventureAct" && ["baseball", "soccer"].includes(baseKind(cmd.kind))) {
+      const p = this.sports.prepare(mallId, current, cmd.kind, cmd.action, cmd.args ?? {});
+      if (p.error) return { ok: false, error: p.error };
+      cmd = { ...cmd, args: { ...cmd.args, _cost: p.cost ?? 0 } };
+      sportsDone = p.commit;
+    }
     const gate: PermGate = opts.skipPerm ? { kind: "pass" } : this.permGate(mallId, user, current, cmd);
     if (gate.kind === "deny") throw new ServiceError(403, gate.error);
     if (gate.kind === "queued") return { ok: false, error: gate.error };
@@ -3839,6 +3859,7 @@ export class MallService {
     if (isPaused(current.clock) && !isPaused(after.clock)) reanchor(after.clock, after.tick, this.now());
     this.cache.set(mallId, after);
     this.persist(mallId, after);
+    sportsDone?.();
     // 地的所有權記在商場上（本部的 wholly 只是快照）
     const site = land === null ? undefined : after.hq?.wholly?.find((w) => w.id === land)?.site;
     if (land !== null && site) {
@@ -3866,6 +3887,7 @@ export class MallService {
   previewCost(mallId: number, user: { id: number; displayName: string }, cmd: Command): number {
     if (cmd.type !== "ventureOps" && cmd.type !== "ventureAct" && cmd.type !== "ventureSpecial") return 0;
     const current = this.sync(mallId);
+    if (cmd.type === "ventureAct" && ["baseball", "soccer"].includes(baseKind(cmd.kind))) return this.sports.prepare(mallId, current, cmd.kind, cmd.action, cmd.args ?? {}).cost ?? 0;
     const r = applyCommand(current, cmd, { id: String(user.id), name: user.displayName });
     if (!r.ok) return 0;
     const total = (x: MallState) => x.funds + groupCashOf(x);
@@ -4245,6 +4267,7 @@ export class MallService {
       this.brandEntries.tick();
       this.media.tick();
       this.talentMarket.tick();
+      this.sports.tick();
       this.ipo.tick();
       this.holding.tick();
       this.settleGroupCards();
