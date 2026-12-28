@@ -22,6 +22,9 @@ import {
 import { buildApp } from "./app";
 import { MIGRATIONS } from "./db/db";
 import { calm, overseerLogin } from "./testutil";
+import { NEW_MALL as newMallRules } from "@coidle/shared";
+
+newMallRules.untilLevel = 0; // 這個檔案測的是一般股權規則；新商場限制見 newMall.test.ts
 
 // 股票市場：虛構集團的股票，個人錢包買賣。價格是（種子, 時間）的純函式；手續費與稅是唯一的錢的出口；錢包流水要和錢包對得上。
 

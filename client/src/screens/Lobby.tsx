@@ -1,8 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
 import { FOUNDING_COST, HOLDING, ROLES, SITE_FEATURE, type RoleId } from "@coidle/shared";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { Btn, Card, Empty, Field } from "../components/ui";
 import { AccountCard } from "../components/AccountCard";
+import { confirmThen } from "../components/ConfirmHost";
 import { moneyShort } from "../format";
 import { errMsg, holdings, logout, myGroup, myMalls, openMall, openPersonal, personalPage, refreshHoldings, refreshMe, refreshWealth, toast, user, wealth } from "../store";
 import { openGroupHome } from "../groupNav";
@@ -44,10 +45,18 @@ export function Lobby() {
   };
   const join = (e: Event) => {
     e.preventDefault();
-    return guard(async () => {
-      const { id } = await api.joinMall(code.trim(), role);
+    const go = async (invest?: boolean) => {
+      const { id } = await api.joinMall(code.trim(), role, invest);
       await refreshMe();
       await openMall(id);
+    };
+    return guard(async () => {
+      try {
+        await go();
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status !== 428) throw e;
+        confirmThen(e.message, () => guard(() => go(true)), { ok: "注資並加入" });
+      }
     });
   };
 

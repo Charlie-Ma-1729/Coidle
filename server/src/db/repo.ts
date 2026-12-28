@@ -1354,6 +1354,15 @@ export class Repo {
     }
   }
   /** 最近的錢包流水（新的在前） */
+  /** 這個人從錢包注資進某座商場的總額（流水沒有商場編號，用名稱＋開場時間對） */
+  capitalPaidInto(userId: number, mallName: string, since: number): number {
+    const prefix = `${mallName} 取得 `;
+    const r = this.db
+      .prepare("SELECT COALESCE(-SUM(amount), 0) AS n FROM wallet_ledger WHERE user_id = ? AND kind = 'capital' AND amount < 0 AND at >= ? AND substr(note, 1, length(?)) = ?")
+      .get(userId, since, prefix, prefix) as { n: number };
+    return r.n;
+  }
+
   ledgerOfUser(userId: number, limit: number): LedgerEntry[] {
     const rows = this.db
       .prepare("SELECT id, kind, amount, balance_after, note, at FROM wallet_ledger WHERE user_id = ? ORDER BY id DESC LIMIT ?")

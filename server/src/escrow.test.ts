@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DORMANT_DAYS, ESCROW_EXPIRE_DAYS, GROUP_HOLDING, HOLDING, STARTER_QUESTS, WORLD_EPOCH_MS, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
+import { NEW_MALL as newMallRules } from "@coidle/shared";
+
+newMallRules.untilLevel = 0; // 這個檔案測的是一般股權規則；新商場限制見 newMall.test.ts
 
 // 長期未上線股東的股利託管（docs/group-inactive-holders.md 第一期）。錢不能憑空增加或消失：
 // 公司付出 gross ＝ 活躍者稅後＋稅（離開遊戲）＋託管；領取＝託管 − 稅；逾期＝整筆退回公司。

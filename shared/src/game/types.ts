@@ -1116,6 +1116,8 @@ export interface Facility {
 }
 
 export interface MallState {
+  /** 成員用一次性起始資金投進這座商場的金額（userId → 金額）；他刪帳號時收回 */
+  grants?: Record<string, number>;
   /** 持有的特許商品（docs/government-tenders.md） */
   licenses?: import("./gov/licenses").HeldLicense[];
   /** 得標或承接的政府案件（docs/government-tenders.md） */

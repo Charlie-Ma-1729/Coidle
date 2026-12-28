@@ -26,6 +26,9 @@ import {
 import { buildApp } from "./app";
 import { MIGRATIONS } from "./db/db";
 import { calm } from "./testutil";
+import { NEW_MALL as newMallRules } from "@coidle/shared";
+
+newMallRules.untilLevel = 0; // 這個檔案測的是一般股權規則；新商場限制見 newMall.test.ts
 
 // 股權：創辦人起始 100%；持股過半＝實際控制人；退出要先賣給其他股東或請商場回購（撤資）；
 // 股利按比例並扣稅；注資換股（先買庫藏股、再發新股）；起始資金是「每位玩家一次」。

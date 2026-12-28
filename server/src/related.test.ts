@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { AFFIL_SHIP, CATEGORY_BY_ID, TIME_SCALE, affiliateShipping, categoryHasStock, RELATED_BLOCK_TEXT, RELATED_TAIL_MS, coopMult, SEASON_MS, STARTER_QUESTS, WORLD_EPOCH_MS, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
+import { NEW_MALL as newMallRules } from "@coidle/shared";
+
+newMallRules.untilLevel = 0; // 這個檔案測的是一般股權規則；新商場限制見 newMall.test.ts
 
 // 關係企業：同一位玩家經手的商場（現任成員，或一個賽季內離開的成員）不能互相聯名、貿易、搶客，
 // 也不能「繞一圈」轉移；同一位玩家一季只領一份獎金。擋的是左手轉右手的作帳、掏空與刷榜。

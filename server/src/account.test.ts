@@ -2,6 +2,9 @@ import { MALL_RENAME, mallRenameCost, WORLD_EPOCH_MS } from "@coidle/shared";
 import { afterEach, describe, expect, it } from "vitest";
 import { buildApp } from "./app";
 import { overseerLogin } from "./testutil";
+import { NEW_MALL as newMallRules } from "@coidle/shared";
+
+newMallRules.untilLevel = 0; // 這個檔案測的是一般帳號規則；新商場限制見 newMall.test.ts
 
 const opened: ReturnType<typeof buildApp>[] = [];
 afterEach(async () => {

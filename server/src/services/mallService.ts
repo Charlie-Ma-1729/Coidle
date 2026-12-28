@@ -94,6 +94,7 @@ import { MALL_RENAME, mallRenameCost, timeInfo,
   exceedsHoldingCap,
   INITIAL_FUNDS,
   INITIAL_SHARES,
+  NEW_MALL,
   MAX_TOTAL_SHARES,
   OFFER_TTL_MS,
   RELATED_STAKE_PCT,
@@ -1701,13 +1702,31 @@ export class MallService {
     return { mallId: id, name: this.repo.mallById(id)?.name ?? "", created, removed };
   }
 
-  joinMall(code: string, userId: number, role: RoleId | undefined, maxMembers: number): number {
+  /** 還沒到 NEW_MALL.untilLevel 的一般商場（測試商場、集團本部、集團持股的不算） */
+  private isNewMall(mallId: number): boolean {
+    if (this.repo.isSandbox(mallId) || this.repo.groupOfHq(mallId) !== null || this.holding.db.groupsOfMall(mallId).length > 0) return false;
+    return this.load(mallId).level < NEW_MALL.untilLevel;
+  }
+
+  /** 已經有自己的商場：自己開過，或現在是某座一般商場的創辦人 */
+  private hasOwnMall(userId: number): boolean {
+    return this.repo.mallsFounded(userId) > 0 || this.repo.mallsOfUser(userId).some((m) => m.is_owner === 1 && !this.repo.isSandbox(m.id) && this.repo.groupOfHq(m.id) === null);
+  }
+
+  joinMall(code: string, userId: number, role: RoleId | undefined, maxMembers: number, opts: { invest?: boolean } = {}): number {
     const mall = this.repo.mallByCode(code.trim().toUpperCase());
     if (!mall) throw new ServiceError(404, "邀請碼不存在");
     if (this.repo.isSandbox(mall.id)) throw new ServiceError(403, "這是測試商場，不開放加入");
     if (this.repo.member(mall.id, userId)) throw new ServiceError(409, "你已經在這座商場裡了");
     if (this.repo.memberCount(mall.id) >= maxMembers) throw new ServiceError(409, "這座商場的成員已滿");
     const r = role && ROLE_IDS.includes(role) ? role : "ops";
+    if (this.isNewMall(mall.id) && this.repo.userById(userId)?.role !== "overseer" && this.hasOwnMall(userId)) {
+      const need = NEW_MALL.joinCapital;
+      const cash = this.repo.walletOf(userId);
+      if (cash < need) throw new ServiceError(402, `你已經有自己的商場；加入還沒到 Lv${NEW_MALL.untilLevel} 的新商場要從個人錢包注資 ¥${need.toLocaleString("en-US")}，你目前有 ¥${cash.toLocaleString("en-US")}`);
+      if (!opts.invest) throw new ServiceError(428, `你已經有自己的商場；加入這座新商場要從個人錢包注資 ¥${need.toLocaleString("en-US")} 換股份，確定嗎？`);
+      this.applyCapital(mall.id, userId, need);
+    }
     this.repo.addMember(mall.id, userId, r, false, this.now());
     this.afterMemberAdded(mall.id);
     this.emit(mall.id, { type: "members", mallId: mall.id, members: this.members(mall.id) });
@@ -1921,6 +1940,7 @@ export class MallService {
   transferOwner(mallId: number, userId: number, targetId: number): void {
     const founder = this.repo.members(mallId).find((m) => m.isOwner);
     if (this.authorityOf(mallId) !== userId && founder?.userId !== userId) this.assertAuthority(mallId, userId, "轉讓創辦人頭銜");
+    if (this.isNewMall(mallId)) throw new ServiceError(403, `商場到 Lv${NEW_MALL.untilLevel} 之前不能轉讓創辦人`);
     if (founder?.userId === targetId) throw new ServiceError(400, "他已經是創辦人了");
     if (!this.repo.member(mallId, targetId)) throw new ServiceError(404, "找不到這位成員");
     if (founder) this.repo.setOwner(mallId, founder.userId, false);
@@ -2249,11 +2269,42 @@ export class MallService {
     this.assertLeavable(userId);
     for (const m of this.repo.mallsOfUser(userId)) {
       const count = this.repo.memberCount(m.id);
-      if (m.is_owner === 1 && count > 1) throw new ServiceError(409, `「${m.name}」還有其他成員，請先轉讓創辦人或離開商場`);
+      if (m.is_owner === 1 && count > 1 && !this.isNewMall(m.id)) throw new ServiceError(409, `「${m.name}」還有其他成員，請先轉讓創辦人或離開商場`);
     }
+    this.settleDeparture(userId);
     this.handOverShares(userId); // 錢包的錢隨帳號一起消失
     for (const m of this.repo.mallsOfUser(userId)) this.leaveMall(m.id, userId);
     this.repo.deleteUser(userId);
+  }
+
+  /** 刪帳號前：他創辦的新商場解散；他用一次性起始資金投進別人商場的錢收回（不讓免費資金留給別人） */
+  private settleDeparture(userId: number): void {
+    for (const m of this.repo.mallsOfUser(userId)) if (m.is_owner === 1 && this.isNewMall(m.id)) this.dissolveNewMall(m.id, userId);
+    const ids = new Set([...this.repo.mallsOfUser(userId).map((m) => m.id), ...this.repo.holdingsOfUser(userId).map((h) => h.mallId)]);
+    for (const id of ids) {
+      const amount = this.load(id).grants?.[userId];
+      if (!amount || !this.repo.members(id).some((x) => x.userId !== userId)) continue;
+      this.mutate(id, (s) => {
+        s.funds -= Math.min(amount, Math.max(0, s.funds));
+        delete s.grants![userId];
+      });
+      this.logActivity(id, "商場", `成員刪除帳號，收回他投入的起始資金 ${amount.toLocaleString("en-US")}`);
+    }
+  }
+
+  /** 解散新商場：其他股東拿回自己從錢包出過的錢（不超過持股比例分得的現金） */
+  private dissolveNewMall(mallId: number, leaverId: number): void {
+    const mall = this.repo.mallById(mallId)!;
+    const cash = Math.max(0, Math.floor(this.sync(mallId).funds));
+    const total = this.outstanding(mallId);
+    for (const h of this.repo.holdingsOfMall(mallId)) {
+      if (h.userId === leaverId) continue;
+      const back = Math.min(this.repo.capitalPaidInto(h.userId, mall.name, mall.created_at), Math.floor((cash * h.shares) / total));
+      if (back > 0) this.repo.addCash(h.userId, back, this.ledger("capital", `${mall.name} 解散退款`));
+    }
+    this.alliances.dropMall(mallId);
+    this.repo.deleteMall(mallId);
+    this.forget(mallId);
   }
 
   /** 這個人離開遊戲（刪帳號）：他握有的股份歸還給各商場現在管事的人，總股數不變、股份不會憑空消失 */
@@ -2479,6 +2530,7 @@ export class MallService {
     this.assertEquityMall(mallId);
     this.assertEquityOpen(mallId);
     MallService.wholeShares(shares);
+    if (this.isNewMall(mallId)) throw new ServiceError(403, `商場到 Lv${NEW_MALL.untilLevel} 之前不能無償轉讓股份；要給對方可以用出價賣給他`);
     if (fromId === toId) throw new ServiceError(400, "不能轉給自己");
     const held = this.repo.sharesOf(mallId, fromId);
     if (held <= 0) throw new ServiceError(403, "你沒有這座商場的股份");
@@ -3010,6 +3062,7 @@ export class MallService {
     const holders = this.repo.holdingsOfMall(mallId);
     this.mutate(mallId, (s) => {
       s.funds += cost;
+      if (source === "grant") s.grants = { ...s.grants, [userId]: cost };
     });
     if (source === "wallet") this.repo.addCash(userId, -cost, this.ledger("capital", `${this.mallNameOf(mallId)} 取得 ${shares.toLocaleString()} 股`)); // 起始資金（grant）不從錢包扣：那是這位玩家一次性的創業資金
     this.repo.setTreasury(mallId, treasury - fromTreasury);
@@ -3414,6 +3467,7 @@ export class MallService {
   /** 管理用：強制刪除使用者；他創辦且還有別人的商場，先把創辦人轉給最早加入的其他成員 */
   adminDeleteUser(userId: number): void {
     this.assertLeavable(userId);
+    this.settleDeparture(userId);
     this.handOverShares(userId);
     for (const m of this.repo.mallsOfUser(userId)) {
       if (m.is_owner === 1) {

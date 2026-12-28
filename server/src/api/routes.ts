@@ -379,7 +379,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const b = body(req);
     const code = str(b.code, "邀請碼", 4, 16);
     const role = typeof b.role === "string" && ROLE_IDS.includes(b.role) ? (b.role as RoleId) : undefined;
-    const id = service.joinMall(code, user.id, role, config.maxMembers);
+    const id = service.joinMall(code, user.id, role, config.maxMembers, { invest: b.invest === true });
     // 第一次參與商場的玩家，把自己一次性的起始資金投進來換股份（失敗就留著，下次再試）
     let grant = { contributed: false, shares: 0 };
     if (user.role !== "overseer") {

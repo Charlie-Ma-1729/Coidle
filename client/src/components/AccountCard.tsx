@@ -1,4 +1,5 @@
 import { useState } from "preact/hooks";
+import { NEW_MALL } from "@coidle/shared";
 import { api } from "../api";
 import { confirmThen } from "./ConfirmHost";
 import { Btn, Card, Field } from "./ui";
@@ -68,7 +69,7 @@ export function AccountCard({ onDeleted }: { onDeleted?: () => void }) {
           </button>
           {open && (
             <div class="stack" style={{ marginTop: "8px" }}>
-              <p class="small dim">刪除後無法復原。如果你是還有其他成員的商場的創辦人，要先轉讓創辦人；只有你一個人的商場會一併解散。</p>
+              <p class="small dim">刪除後無法復原。你創辦、還沒到 Lv{NEW_MALL.untilLevel} 的商場會解散（其他股東出的錢退回他們錢包）；更高等級且還有其他成員的，要先轉讓創辦人；只有你一個人的商場會一併解散。</p>
               <input class="input" type="password" placeholder="輸入密碼確認" value={del} onInput={(e) => setDel((e.target as HTMLInputElement).value)} />
               <div class="row">
                 <Btn

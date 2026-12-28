@@ -2,6 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { CORP_BOOK, IPO, WORLD_EPOCH_MS, ceilTick, fillAmounts, floorTick, marketStatus, roundTick, type MallState } from "@coidle/shared";
 import { buildApp } from "./app";
 import { calm } from "./testutil";
+import { NEW_MALL as newMallRules } from "@coidle/shared";
+
+newMallRules.untilLevel = 0; // 這個檔案測的是一般股權規則；新商場限制見 newMall.test.ts
 
 // 公司資金買賣玩家集團股份（docs/group-ma.md §10）：公允價帶、不買自己／關係人、10%／40%／每日額度、
 // 成交守恆（錢包＋公司現金＋預扣＋手續費）、流通股不變、股利分給公司股東、保守估值。

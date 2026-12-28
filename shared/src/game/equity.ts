@@ -80,6 +80,12 @@ export function equityBlocker(st: EquityStanding, nowMs: number): string | null 
  */
 export const FOUNDING_COST = INITIAL_FUNDS;
 
+/**
+ * 新商場（未達 untilLevel）的限制，防止用免費商場刷給主帳號：
+ * 已經有自己商場的人要注資 joinCapital 才能加入；不能無償轉股份或轉讓創辦人；創辦人刪帳號就解散（股東出的錢退回）。
+ */
+export const NEW_MALL = { untilLevel: 3, joinCapital: FOUNDING_COST };
+
 /** 第 5 座起每座再加多少（超過 FOUNDING_COST 的部分是規費：離開遊戲，不進商場、不算估值） */
 export const FOUNDING_STEP = 2_000_000;
 /** 自費開第 n 座商場要付多少（n＝這個人實際開過的第幾座；第 2–4 座同價，之後每座遞增）。第一座免費的判斷在伺服器 */
