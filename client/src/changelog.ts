@@ -16,6 +16,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-28-4",
+    version: "0.18.3",
+    title: "手機版集團首頁按鈕",
+    main: [],
+    minor: ["手機版的「集團首頁」按鈕不再蓋住商場名稱。"],
+  },
+  {
     id: "2026-12-28-3",
     version: "0.18.2",
     title: "股權表列出所有成員",
