@@ -649,6 +649,13 @@ export class MallService {
       getMeta: (k) => repo.getMeta(k),
       setMeta: (k, v) => repo.setMeta(k, v),
       exists: (id) => !!repo.mallById(id),
+      nameOf: (id) => this.mallNameOf(id),
+      openMalls: () =>
+        repo.allMallIds().flatMap((id) => {
+          if (repo.isSandbox(id) || repo.groupOfHq(id) !== null) return [];
+          const stage = this.load(id).insolvency?.stage;
+          return stage === "bankrupt" || stage === "closed" ? [] : [{ id, name: this.mallNameOf(id) }];
+        }),
       ownedBy: (id, username) => !!repo.mallById(id) && repo.members(id).some((m) => m.isOwner && repo.userById(m.userId)?.username === username),
       state: (id) => this.load(id),
       issue: (id, amount, dueTick) =>

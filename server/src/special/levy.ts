@@ -32,11 +32,42 @@ const NEWS = `【獨家】多位商場業者遭追徵開辦規費　「名義人
 
 業界人士透露，部分受通知商場的現金水位恐不足以支應，年內是否出現清算案件，值得關注。`;
 
+const FOLLOW_REACTION = `【追蹤】規費追徵函送達首日　業界議論紛紛
+
+多座商場接獲追徵催告書後，本刊訪問多位同業。一名商場經營者表示：「開店要繳規費是常識，換個名義人就想不算數，說不過去。」也有人認為期限過短，部分店家恐怕措手不及。
+
+商場營業登記所僅回應：「期限與金額均依規程辦理。」`;
+const FOLLOW_DEADLINE = `【追蹤】追徵繳納期限倒數　部分商場資金吃緊
+
+距離繳納期限只剩兩天。本刊了解，仍有受通知商場尚未繳清。依規定，逾期將自營業資金強制扣繳，不足額者移付清算。
+
+熟悉清算實務的人士提醒：「進入清算後資產會逐一變賣，再開張時一切從頭。能先繳清的話最好不要拖。」`;
+const quoted = (names: string[]) => names.map((x) => `「${x}」`).join("、");
+const RUMOR = (names: string[]) => `【追蹤】追徵期間傳出商場歇業　是否相關受關注
+
+本刊發現，規費追徵繳納期間，${quoted(names)}停止營業。是否與本次追徵有關，目前尚未獲得證實，業界已有不少聯想。
+
+商場營業登記所表示：「對個別商場的經營狀況不予評論。」`;
+const FOLLOW_LIQUIDATED = (names: string[]) => `【快訊】追徵期限屆滿　${names.length} 座商場移付清算
+
+規費追徵期限已過。本刊掌握，${quoted(names)}共 ${names.length} 座受通知商場因資金不足，經強制扣繳後移付清算程序，目前已由管財人接管。
+
+商場營業登記所表示：「本案依規程處理完畢。新設商場的名義登記與規費繳納，今後將持續查核。」`;
+const FOLLOW_PAID = `【快訊】追徵期限屆滿　受通知商場全數繳清
+
+規費追徵期限已過，本刊掌握，受通知商場均已完成繳納，未有案件移付清算。
+
+商場營業登記所表示：「今後將持續查核新設商場的名義登記與規費繳納。」`;
+
 interface Case {
   newsTick: number;
   dueTick: number;
   newsAt?: number;
   issued?: boolean;
+  /** 已發出的後續追蹤則數 */
+  followed?: number;
+  /** 爆出新聞時還在營業的被追繳商場（id → 名稱），用來發現繳納期間歇業的 */
+  watch?: Record<string, string>;
   targets: LevyTarget[];
 }
 const KEY = "levy_case";
@@ -49,6 +80,9 @@ export interface LevyHost {
   /** 商場還在、創辦人是這個帳號 */
   ownedBy(mallId: number, username: string): boolean;
   exists(mallId: number): boolean;
+  nameOf(mallId: number): string;
+  /** 目前還在營業的一般商場（不含測試商場、集團本部） */
+  openMalls(): { id: number; name: string }[];
   state(mallId: number): MallState;
   issue(mallId: number, amount: number, dueTick: number): void;
   post(text: string, visibleAt: number): void;
@@ -76,16 +110,52 @@ export class LevyService {
       h.setMeta(KEY, JSON.stringify({ newsTick, dueTick, targets } satisfies Case));
       return;
     }
-    if (c.issued) return;
+    if (c.issued) {
+      this.closures(c);
+      return this.follow(this.read()!);
+    }
     if (c.newsAt === undefined) {
       if (h.serverTick() < c.newsTick) return;
       h.post(NEWS, h.now());
-      h.setMeta(KEY, JSON.stringify({ ...c, newsAt: h.now() }));
+      h.setMeta(KEY, JSON.stringify({ ...c, newsAt: h.now(), watch: Object.fromEntries(h.openMalls().filter((m) => c.targets.some((t) => t.mallId === m.id)).map((m) => [m.id, m.name])) }));
       return;
     }
     if (h.now() < c.newsAt + BILL_AFTER_NEWS_MS) return;
     for (const t of c.targets) if (h.exists(t.mallId)) h.issue(t.mallId, t.amount, c.dueTick);
     h.setMeta(KEY, JSON.stringify({ ...c, issued: true }));
+  }
+
+  /** 繳納期間有被追繳的商場歇業（解散或進清算）：媒體猜測是否有關，每座只報一次 */
+  private closures(c: Case): void {
+    const h = this.host;
+    if (!c.watch || h.serverTick() >= c.dueTick) return;
+    const open = new Set(h.openMalls().map((m) => String(m.id)));
+    const gone = Object.keys(c.watch).filter((id) => !open.has(id));
+    if (!gone.length) return;
+    h.post(RUMOR(gone.map((id) => c.watch![id]!)), h.now());
+    const watch = Object.fromEntries(Object.entries(c.watch).filter(([id]) => open.has(id)));
+    h.setMeta(KEY, JSON.stringify({ ...c, watch }));
+  }
+
+  /** 後續追蹤：開單隔一個遊戲日、期限前兩天、期限後一天（依有沒有商場清算分兩版） */
+  private follow(c: Case): void {
+    const h = this.host;
+    const n = c.followed ?? 0;
+    const at = [c.newsTick + TICKS_PER_DAY, c.dueTick - 2 * TICKS_PER_DAY, c.dueTick + TICKS_PER_DAY][n];
+    if (at === undefined || h.serverTick() < at) return;
+    let text = FOLLOW_REACTION;
+    // 期限前全部繳清了就不發倒數那則
+    if (n === 1) text = c.targets.some((t) => this.unpaid(t.mallId)) ? FOLLOW_DEADLINE : "";
+    if (n === 2) {
+      const down = c.targets.filter((t) => h.exists(t.mallId) && this.liquidated(h.state(t.mallId))).map((t) => h.nameOf(t.mallId));
+      text = down.length ? FOLLOW_LIQUIDATED(down) : FOLLOW_PAID;
+    }
+    if (text) h.post(text, h.now());
+    h.setMeta(KEY, JSON.stringify({ ...c, followed: n + 1 }));
+  }
+
+  private liquidated(s: MallState): boolean {
+    return s.insolvency?.stage === "bankrupt" || s.insolvency?.stage === "closed" || (s.generation ?? 1) > 1;
   }
 
   /** 帳單還沒繳清：不能發股利、回購 */

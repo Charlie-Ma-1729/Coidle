@@ -25,8 +25,12 @@ describe("founding fee levy", () => {
     const uid = (await a.app.inject({ method: "GET", url: "/api/me", headers: { cookie } })).json().user.id as number;
     const { mallId } = a.service.createMall(uid, "欠費店");
     calm(a.service, mallId);
+    const other = a.service.createMall(uid, "路過店").mallId;
+    calm(a.service, other);
     const start = a.service.serverTick();
-    LEVY_TARGETS.splice(0, LEVY_TARGETS.length, { mallId, owner: "debtor", amount: 500_000_000 });
+    LEVY_TARGETS.splice(0, LEVY_TARGETS.length, { mallId, owner: "debtor", amount: 500_000_000 }, { mallId: other, owner: "debtor", amount: 1 });
+    const bystander = a.service.createMall(uid, "無關店").mallId;
+    calm(a.service, bystander);
     Object.assign(LEVY_DATES, { news: start + TICKS_PER_DAY, due: start + 10 * TICKS_PER_DAY });
     const news = () => (a.service.community.db as unknown as { db: { prepare(q: string): { all(): { text: string }[] } } }).db.prepare("SELECT text FROM social_posts WHERE kind = 'news'").all().map((x) => x.text);
     const run = (ms: number) => {
@@ -43,7 +47,13 @@ describe("founding fee levy", () => {
     run(3 * 60_000);
     expect(a.service.sync(mallId).tax.bills.find((b) => b.kind === "founding_levy")?.amount).toBe(500_000_000);
     expect(() => a.service.buybackShares(mallId, uid, 1)).toThrow(/追徵/);
-    for (let i = 0; i < 11; i++) run(4 * 3_600_000);
+    a.service.dissolveMall(bystander);
+    a.service.dissolveMall(other);
+    run(1000);
+    expect(news().some((t) => t.startsWith("【追蹤】追徵期間傳出商場歇業") && t.includes("「路過店」") && !t.includes("無關店"))).toBe(true);
+    for (let i = 0; i < 14; i++) run(4 * 3_600_000);
+    expect(news().some((t) => t.includes("「欠費店」共 1 座"))).toBe(true);
+    for (const head of ["【追蹤】規費追徵函", "【追蹤】追徵繳納期限", "【快訊】追徵期限屆滿　1 座"]) expect(news().some((t) => t.startsWith(head))).toBe(true);
     const s = a.service.sync(mallId);
     expect(s.tax.bills.some((b) => b.kind === "founding_levy")).toBe(false);
     expect(s.insolvency?.stage === "bankrupt" || s.insolvency?.stage === "closed" || (s.generation ?? 1) > 1).toBe(true);
