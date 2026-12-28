@@ -693,6 +693,7 @@ export class MallService {
       residents,
     });
     this.community = new CommunityService(repo, now, {
+      stocks: this.market.stockBoard(),
       entries: () => this.world.view().entries,
       resolve: (key) => this.world.resolve(key),
       ventures: () => this.ventureTalk(),

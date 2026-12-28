@@ -1102,6 +1102,16 @@ export class Repo {
   addMarketFlow(company: string, day: number, amount: number): void {
     this.db.prepare("INSERT INTO market_flow (company, day, net) VALUES (?, ?, ?) ON CONFLICT (company, day) DO UPDATE SET net = net + excluded.net").run(company, day, amount);
   }
+  addMarketBuzz(company: string, day: number, step: number, pct: number, source: string): void {
+    this.db.prepare("INSERT INTO market_buzz (company, day, step, pct, source) VALUES (?, ?, ?, ?, ?)").run(company, day, step, pct, source);
+  }
+  marketBuzz(company: string, day: number): { step: number; pct: number }[] {
+    return this.db.prepare("SELECT step, pct FROM market_buzz WHERE company = ? AND day = ? ORDER BY id").all(company, day) as never;
+  }
+  playerBuzz(company: string, day: number): number {
+    const r = this.db.prepare("SELECT SUM(ABS(pct)) AS n FROM market_buzz WHERE company = ? AND day = ? AND source = 'player'").get(company, day) as { n: number | null };
+    return Number(r.n ?? 0);
+  }
   marketFlow(company: string, day: number): number {
     const r = this.db.prepare("SELECT net FROM market_flow WHERE company = ? AND day = ?").get(company, day) as { net: number } | undefined;
     return r ? Number(r.net) : 0;

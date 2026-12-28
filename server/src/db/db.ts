@@ -1260,6 +1260,11 @@ export const MIGRATIONS: string[] = [
     WHERE mall_id IN (SELECT ma.id FROM malls ma JOIN memberships f ON f.mall_id = ma.id AND f.user_id = ma.founder_id
       WHERE f.is_owner = 0 AND NOT EXISTS (SELECT 1 FROM membership_trail t WHERE t.mall_id = ma.id AND t.user_id = ma.founder_id));
   `,
+  // 町聲話題對股價的影響：某個交易日的某一步跳動多少 %
+  `
+  CREATE TABLE market_buzz (id INTEGER PRIMARY KEY, company TEXT NOT NULL, day INTEGER NOT NULL, step INTEGER NOT NULL, pct REAL NOT NULL, source TEXT NOT NULL);
+  CREATE INDEX market_buzz_day ON market_buzz (company, day);
+  `,
 ];
 
 /** 同一句 SQL 只編譯一次（排程每輪會重複跑同樣的查詢）。超過上限就丟最舊的，避免動態組出來的 SQL 一直累積 */

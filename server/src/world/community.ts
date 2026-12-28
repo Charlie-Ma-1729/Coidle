@@ -1,3 +1,4 @@
+import { BUZZ_TEXT, PLAYER_CAP, PLAYER_PCT, RESIDENT_PCT, readOpinion, type StockBoard } from "./stockBuzz";
 import {
   COMPLAINT_TOPICS,
   MEDIA_ACCOUNT,
@@ -39,6 +40,7 @@ import {
   type PostType,
   type SmearTopic,
   type SocialPostView,
+  STOCK_GROUPS,
 } from "@coidle/shared";
 import { checkText } from "../ai/validate";
 import { realNameHit } from "../ai/realPeople";
@@ -62,6 +64,8 @@ export interface CommunityHost {
   resolve(key: string): string;
   /** 真人（含虛擬玩家）商場當下有哪些把柄；NPC 沒有 */
   issuesOf(mallId: number): SmearTopic[];
+  /** 股市：町聲話題對上市公司股價的影響 */
+  stocks?: StockBoard;
   /** 這座商場現在缺貨的是哪類東西（給 AI 寫抱怨用） */
   lacking?(mallId: number): string[];
   /** bonus＝依時機算好的數值；沒給就照類型 */
@@ -2141,12 +2145,47 @@ export class CommunityService {
   }
 
   /** 排程：範本批次（沒有 AI 時）與清舊貼文。ai＝AI 批次近期有成功，就不用範本 */
+  /** 每個交易日一檔公司的熱門話題：貼文出現的那一步，股價同時跳動 */
+  private stockTalk(): void {
+    const board = this.host.stocks;
+    if (!board) return;
+    const slot = board.nextSlot(this.rnd());
+    if (Number(this.repo.getMeta("social_stock_day") ?? 0) >= slot.day) return;
+    this.repo.setMeta("social_stock_day", String(slot.day));
+    const company = this.pick(STOCK_GROUPS);
+    const tone = this.rnd() < 0.5 ? "good" : "bad";
+    const pct = (RESIDENT_PCT[0] + this.rnd() * (RESIDENT_PCT[1] - RESIDENT_PCT[0])) * (tone === "good" ? 1 : -1);
+    board.add(company.key, slot, pct, "resident");
+    const who = [...SOCKS.keys()].sort(() => this.rnd() - 0.5).slice(0, 4);
+    const now = this.now();
+    const hot = Math.abs(pct) * 30;
+    const lead = this.db.add({ ts: now, visible_at: slot.at, ...sock(who[0]!), kind: "chatter", topic: `stock:${company.key}`, text: `${this.pick(BUZZ_TEXT.LEAD[tone]).replace("{n}", company.name)} #${company.name}`, reviewed: 1, base_likes: Math.round(hot + this.rnd() * 40), base_reposts: Math.round(hot / 3 + this.rnd() * 10) });
+    const replies = [...BUZZ_TEXT.REPLY[tone]].sort(() => this.rnd() - 0.5);
+    who.slice(1).forEach((s, i) => this.db.add({ ts: now, visible_at: slot.at + (i + 1) * 70_000, ...sock(s), kind: "reply", reply_to: lead, text: replies[i]!, reviewed: 1, base_likes: Math.floor(this.rnd() * 20) }));
+  }
+
+  /** 玩家公開講某家上市公司的好壞話：下一個交易日小推一把（每人每家一天一次，公司每天有上限） */
+  private stockOpinions(): void {
+    const board = this.host.stocks;
+    if (!board) return;
+    const now = this.now();
+    for (const p of this.db.visible(now, 0, "user_id IS NOT NULL AND author_kind IN ('mall', 'person') AND status = 'ok' AND visible_at > ?", [now - 3_600_000], 100)) {
+      const said = readOpinion(p.text);
+      if (!said || !this.once(`social_stockpost:${p.id}`) || !this.once(`social_stockby:${p.user_id}:${said.company.key}`)) continue;
+      const slot = board.nextSlot(this.rnd());
+      const pct = Math.min(PLAYER_CAP - board.playerTotal(said.company.key, slot.day), PLAYER_PCT[0] + this.rnd() * (PLAYER_PCT[1] - PLAYER_PCT[0]));
+      if (pct > 0) board.add(said.company.key, slot, said.good ? pct : -pct, "player");
+    }
+  }
+
   tick(): void {
     this.liveComplaints();
     this.newsDesk();
     this.artistDesk();
     this.cityDesk();
     this.settlePersonal();
+    this.stockTalk();
+    this.stockOpinions();
     const now = this.now();
     if (now - Number(this.repo.getMeta("social_batch_at") ?? 0) < SOCIAL.batchMs) return;
     this.repo.setMeta("social_batch_at", String(now));

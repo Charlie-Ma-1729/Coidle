@@ -4,6 +4,8 @@ import {
   PM_END,
   KIND_LABEL,
   TRADING_STEPS_PER_DAY,
+  tradingDayOnOrAfter,
+  stepOfOrdinal,
   LEGACY_STOCK_COUNT,
   MARKET_DAILY_BUY_LIMIT,
   MARKET_FEE_RATE,
@@ -67,6 +69,7 @@ import {
 } from "@coidle/shared";
 import { POOL_NEWS } from "../../../shared/src/game/market/poolNews";
 import type { Repo } from "../db/repo";
+import type { StockBoard } from "./stockBuzz";
 import { ServiceError } from "../services/errors";
 
 /** 一次最多買賣多少股（只是擋荒謬的輸入；真正的限制是每日買進與持股市值上限） */
@@ -138,6 +141,20 @@ export class MarketService {
     if (stockGroupOf(key)) this.repo.addMarketFlow(key, this.gameDay(), amount);
   }
 
+  /** 町聲話題的股價影響：只排進下一個交易日（那天還沒開算，重啟後算出來也一樣） */
+  stockBoard(): StockBoard {
+    return {
+      nextSlot: (r) => {
+        const sc = this.clock();
+        const day = tradingDayOnOrAfter(dayOfGstep(gstepAt(this.now(), sc)) + 1);
+        const step = 5 + Math.floor(r * (TRADING_STEPS_PER_DAY - 15));
+        return { day, step, at: realMsOfGstep(gstepOf(day, stepOfOrdinal(step)), sc) };
+      },
+      add: (company, slot, pct, source) => this.repo.addMarketBuzz(company, slot.day, slot.step, pct, source),
+      playerTotal: (company, day) => this.repo.playerBuzz(company, day),
+    };
+  }
+
   /** 8.1c：某個遊戲日全部標的「收盤對前收」的平均絕對漲跌幅 → 行情熱度；引擎起點之前或休市日回傳 null（由 shared 的備援接手） */
   heatOfDay(day: number): number | null {
     try {
@@ -207,6 +224,7 @@ export class MarketService {
       startRealMs: start,
       news: this.news,
       impact: (key, day) => this.impactOf(key, day),
+      buzz: (key, day) => this.repo.marketBuzz(key, day),
       handoff: (key) => (STOCK_GROUPS.findIndex((g) => g.key === key) < LEGACY_STOCK_COUNT ? { x: v1.deviationAt(key, h), price: v1.priceAt(key, h) } : null),
     });
     this.v2c = { engine, anchorRealMs: sc.anchorRealMs, anchorTick: sc.anchorTick, start };

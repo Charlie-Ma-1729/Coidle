@@ -86,6 +86,8 @@ export interface EngineOptions {
   news?: NewsEngine;
   /** 這個交易日的價格偏移（玩家買賣超造成，±0.5% 內）；只能依「這天之前」的資料算 */
   impact?: (key: string, day: number) => number;
+  /** 額外的盤中跳動（町聲話題）：step＝當天第幾個開市步、pct＝百分比；只能在那天開算之前寫入 */
+  buzz?: (key: string, day: number) => { step: number; pct: number }[];
 }
 
 interface StockState {
@@ -101,6 +103,7 @@ export class PriceEngineV2 {
   private readonly startIdx: number;
   private readonly news: NewsEngine;
   private readonly impact: EngineOptions["impact"];
+  private readonly buzz: EngineOptions["buzz"];
   private readonly st = new Map<string, StockState>();
   private computed = 0; // 已算到第幾個交易日（相對 startIdx）
   private readonly intraday = new Map<string, Int32Array>();
@@ -113,6 +116,7 @@ export class PriceEngineV2 {
   ) {
     this.news = opts.news ?? FALLBACK_NEWS;
     this.impact = opts.impact;
+    this.buzz = opts.buzz;
     const g0 = gstepAt(opts.startRealMs, clock);
     const d0 = dayOfGstep(g0);
     // 切換發生在開市期間或之後：從下一個交易日開始，避免當天價格半途跳動
@@ -155,6 +159,8 @@ export class PriceEngineV2 {
         if (k >= 0) jumps[k] = (jumps[k] ?? 0) + Math.log(1 + a.pct / 100);
       }
     }
+
+    for (const b of this.buzz?.(g.key, D) ?? []) if (b.step >= 0 && b.step < TRADING_STEPS_PER_DAY) jumps[b.step] = jumps[b.step]! + Math.log(1 + b.pct / 100);
 
     const sigD = g.sigma * DAY_FACTOR;
     const mktD = MARKET_SIGMA_H * DAY_FACTOR;
