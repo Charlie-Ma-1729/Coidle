@@ -6,7 +6,7 @@ import { walletOf } from "../sim/wallet";
 import { namingAnnual, rentPerGame } from "../../../shared/src/game/sports/extras";
 import { ownBrands } from "@coidle/shared";
 import type { SportsBox } from "../sim/deep/sports";
-import { act, advance, bbPriceOf, claimClub, ensureManagers, clubByOwner, clubOf, clubStrength, createClub, inBbWindow, initWorld, mediaPerDay, releaseFee, signFee, table, transferValue, upkeepPerDay, wagesPerDay, capacityOf, licenceBlock, rainy, type Club, type Effect, type SportsAction, type SportsWorld } from "../../../shared/src/game/sports/world";
+import { act, advance, bbPriceOf, claimClub, ensureManagers, restock, clubByOwner, clubOf, clubStrength, createClub, inBbWindow, initWorld, mediaPerDay, releaseFee, signFee, table, transferValue, upkeepPerDay, wagesPerDay, capacityOf, licenceBlock, rainy, type Club, type Effect, type SportsAction, type SportsWorld } from "../../../shared/src/game/sports/world";
 import { ageOf, profileOf, type Player } from "../../../shared/src/game/sports/players";
 import { MEI, SEI } from "../../../shared/src/game/sports/data";
 
@@ -39,10 +39,13 @@ export class SportsService {
     if (this.cache) return this.cache;
     const raw = this.repo.sportsWorld();
     this.cache = raw ? (JSON.parse(raw) as SportsWorld) : initWorld(Math.floor(Math.random() * 2 ** 31), this.host.day());
-    if (!raw || !this.cache.managers) {
-      ensureManagers(this.cache);
-      this.save();
-    }
+    // 舊存檔補監督市場與自由球員
+    const before = this.cache.nextId;
+    const bare = !this.cache.managers;
+    ensureManagers(this.cache);
+    this.syncProspects(this.cache);
+    restock(this.cache);
+    if (!raw || bare || this.cache.nextId !== before) this.save();
     return this.cache;
   }
   private save(): void {

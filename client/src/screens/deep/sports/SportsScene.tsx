@@ -8,6 +8,7 @@ import { errMsg, mallId, run, toast } from "../../../store";
 import type { DeepSceneProps } from "../index";
 import { SportsStage, type StageData } from "./SportsStage";
 import { StallStreet } from "../keiba/StallStreet";
+import type { RoomId } from "./rooms";
 import { PARK_SPOTS, teamSpots, type Spot } from "./spots";
 import "./sports.css";
 
@@ -34,6 +35,7 @@ function Stage({ data }: { data: StageData }) {
 /** 入口地圖：Pixi 場景上每棟建築蓋一個可點的區塊 */
 function SpotMap({ data, spots, badges, pick }: { data: StageData; spots: Spot[]; badges: Record<string, string>; pick: (id: string) => void }) {
   return (
+    <>
     <div class="sp-map">
       <Stage data={data} />
       {spots.map(({ id, name, icon, rect: [x, y, w, h] }) => (
@@ -45,6 +47,16 @@ function SpotMap({ data, spots, badges, pick }: { data: StageData; spots: Spot[]
         </button>
       ))}
     </div>
+    {/* 手機畫面小：地圖下面再排一組大按鈕 */}
+    <div class="sp-list">
+      {spots.map(({ id, name, icon }) => (
+        <Btn key={id} kind="ghost" onClick={() => pick(id)}>
+          {icon} {name}
+          {badges[id] ? `（${badges[id]}）` : ""}
+        </Btn>
+      ))}
+    </div>
+    </>
   );
 }
 
@@ -318,6 +330,8 @@ export function SportsScene({ s, v, vkey }: DeepSceneProps) {
     stalls: `${c.shops.length}／10`,
   };
   const teamList = teamSpots(sport);
+  /** 內容少的房間上方放室內場景；清單長的就不放 */
+  const scene: Record<string, boolean> = { stadium: true, screen: true, goods: true, office: true, finance: true, medical: true, scout: !view.draft.length, youth: sport === "soccer" && c.youth.length <= 8 };
   const inside = (spots: Spot[], id: string, back: string, leave: () => void, body: preact.ComponentChildren) => {
     const spot = spots.find((x) => x.id === id)!;
     return (
@@ -326,6 +340,7 @@ export function SportsScene({ s, v, vkey }: DeepSceneProps) {
           <Btn small kind="ghost" onClick={leave}>‹ 回{back}</Btn>
           <b>{spot.icon} {spot.name}</b>
         </div>
+        {scene[id] && <Stage key={id} data={{ mode: "room", room: id as RoomId, sport, club: c }} />}
         {body}
       </>
     );

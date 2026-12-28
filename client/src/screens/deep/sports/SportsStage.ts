@@ -1,36 +1,21 @@
 // 職業運動的 Pixi 場景：棒球轉播、足球轉播（俯視，重播最近一場的事件）、球場與設施（看台人數照實際觀眾）。
 import "pixi.js/unsafe-eval";
-import { Application, Container, Graphics, Text } from "pixi.js";
+import { Application, Container, Graphics, type Text } from "pixi.js";
 import type { SportsMatchView, SportsMyClub } from "@coidle/shared";
 import { lifeBegin, lifeEnd, retireApp } from "../../../ui/pixiLife";
 import { PARK_SPOTS, teamSpots, type Rect } from "./spots";
+import { man, OURS, text, THEIRS } from "./draw";
+import { ballpark, lightTower, pitch } from "./fields";
+import { drawRoom, ROOM_H, type RoomId } from "./rooms";
 
 export type StageData =
   | { mode: "bb" | "sc"; match: SportsMatchView | null; us: string; fast?: boolean }
+  | { mode: "room"; room: RoomId; sport: "baseball" | "soccer"; club: SportsMyClub }
   | { mode: "office"; club: SportsMyClub; draft: string[] }
   | { mode: "park"; sport: "baseball" | "soccer"; club: SportsMyClub; rain?: boolean };
 
 export const W = 800;
 export const H = 500;
-const OURS = 0xff5c8a;
-const THEIRS = 0x4ac6ff;
-
-const text = (s: string, size = 18, fill = 0xffffff, bold = true) => new Text({ text: s, style: { fontSize: size, fill, fontWeight: bold ? "700" : "400", fontFamily: "system-ui, 'Noto Sans TC', sans-serif" } });
-
-function man(color: number, scale = 1): Container {
-  const c = new Container();
-  const g = new Graphics();
-  g.ellipse(0, 9, 8, 3).fill({ color: 0x000000, alpha: 0.3 });
-  g.rect(-4, 3, 3, 7).fill(0x222233);
-  g.rect(1, 3, 3, 7).fill(0x222233);
-  g.roundRect(-6, -7, 12, 11, 3).fill(color);
-  g.circle(0, -11, 5).fill(0xf2c9a0);
-  g.rect(-5, -17, 10, 4).fill(color);
-  c.addChild(g);
-  c.scale.set(scale);
-  return c;
-}
-
 type Pt = [number, number];
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
@@ -70,7 +55,7 @@ export class SportsStage {
   }
 
   set(data: StageData): void {
-    const key = data.mode === "office" ? `office|${data.club.roster.length}|${data.club.youth.length}|${data.club.manager?.name}|${data.draft.join()}` : data.mode === "park" ? `park|${data.sport}|${JSON.stringify(data.club.fac)}|${data.club.shops.length}|${data.club.lastGate}|${data.club.name}|${data.club.stadium}|${data.rain}|${data.club.books.cur >= 0}` : `${data.mode}|${data.match?.id ?? 0}|${data.fast}`;
+    const key = data.mode === "room" ? `room|${data.room}|${JSON.stringify(data.club.fac)}|${data.club.ticket}|${data.club.seasonTicket}|${data.club.stadium}|${data.club.naming?.sponsor}|${data.club.youth.length}|${data.club.lastGate}|${data.club.roster.filter((p) => p.hurtDays).length}` : data.mode === "office" ? `office|${data.club.roster.length}|${data.club.youth.length}|${data.club.manager?.name}|${data.draft.join()}` : data.mode === "park" ? `park|${data.sport}|${JSON.stringify(data.club.fac)}|${data.club.shops.length}|${data.club.lastGate}|${data.club.name}|${data.club.stadium}|${data.rain}|${data.club.books.cur >= 0}` : `${data.mode}|${data.match?.id ?? 0}|${data.fast}`;
     if (key === this.key) return;
     this.key = key;
     this.data = data;
@@ -88,7 +73,18 @@ export class SportsStage {
     this.update = null;
     this.t = 0;
     const d = this.data!;
-    if (d.mode === "office") this.office(d.club, d.draft);
+    const app = this.app!;
+    const height = d.mode === "room" ? ROOM_H : H;
+    if (app.screen.height !== height) {
+      app.renderer.resize(W, height);
+      app.canvas.style.width = "100%";
+      app.canvas.style.height = "auto";
+    }
+    if (d.mode === "room") {
+      const tick = drawRoom(this.root, d.room, d.club, d.sport);
+      tick(0);
+      this.update = () => tick(this.t);
+    } else if (d.mode === "office") this.office(d.club, d.draft);
     else if (d.mode === "park") {
       this.park(d.sport, d.club);
       if (d.club.stadium === "own" && d.club.fac.roof) this.root.addChild(new Graphics().ellipse(400, 160, 180, 60).fill({ color: 0xdfe8f0, alpha: 0.55 }).stroke({ color: 0xffffff, width: 3 }));
@@ -150,24 +146,23 @@ export class SportsStage {
   private baseball(m: SportsMatchView | null, us: string, fast: boolean): void {
     const field = new Graphics();
     field.rect(0, 0, W, H).fill(0x10202c);
-    field.ellipse(400, 300, 390, 250).fill(0x32475a);
-    field.ellipse(400, 305, 330, 205).fill(0x2f7d46);
-    for (let i = 0; i < 6; i++) field.ellipse(400, 330, 300 - i * 45, 180 - i * 28).stroke({ color: 0x379152, width: 14, alpha: 0.5 });
+    field.ellipse(400, 300, 396, 256).fill(0x32475a);
+    for (let k = 0; k < 24; k++) {
+      const rad = (k / 24) * Math.PI * 2;
+      field.moveTo(400 + Math.cos(rad) * 352, 300 + Math.sin(rad) * 214).lineTo(400 + Math.cos(rad) * 396, 300 + Math.sin(rad) * 256).stroke({ color: 0x55708a, width: 3 });
+    }
+    ballpark(field);
+    for (const x of [34, 766]) lightTower(field, x, 112, 46, 3);
     const home: Pt = [400, 455];
     const first: Pt = [500, 375];
     const second: Pt = [400, 295];
     const third: Pt = [300, 375];
-    field.poly([...home, ...first, ...second, ...third]).fill(0xb98752).stroke({ color: 0xffffff, width: 2 });
-    field.poly([400, 432, 474, 374, 400, 318, 326, 374]).fill(0x2f7d46);
-    field.circle(400, 378, 14).fill(0xc99a63);
-    field.moveTo(...home).lineTo(90, 210).moveTo(...home).lineTo(710, 210).stroke({ color: 0xffffff, width: 2, alpha: 0.8 });
-    for (const [x, y] of [first, second, third]) field.rect(x - 6, y - 6, 12, 12).fill(0xffffff);
     this.root.addChild(field);
     const seats: Pt[] = [];
     for (let ring = 0; ring < 5; ring++) for (let a = 0; a < 150; a++) {
       const rad = (a / 150) * Math.PI * 2;
-      const x = 400 + Math.cos(rad) * (340 + ring * 11);
-      const y = 302 + Math.sin(rad) * (212 + ring * 8);
+      const x = 400 + Math.cos(rad) * (356 + ring * 8.5);
+      const y = 300 + Math.sin(rad) * (219 + ring * 8);
       if (y > 85 && y < 496) seats.push([x, y]);
     }
     const wave = this.crowd(this.root, seats, m ? Math.min(1, m.gate / 36_000) : 0.08, [OURS, THEIRS, 0xffe08a, 0xffffff]);
@@ -256,17 +251,11 @@ export class SportsStage {
     const g = new Graphics();
     g.rect(0, 0, W, H).fill(0x10202c);
     g.roundRect(20, 82, 760, 410, 16).fill(0x32475a);
-    for (let i = 0; i < 10; i++) g.rect(80 + i * 64, 110, 64, 354).fill(i % 2 ? 0x2f7d46 : 0x358a4e);
-    const line = { color: 0xffffff, width: 2, alpha: 0.85 };
-    g.rect(80, 110, 640, 354).stroke(line);
-    g.moveTo(400, 110).lineTo(400, 464).stroke(line);
-    g.circle(400, 287, 48).stroke(line);
-    g.rect(80, 200, 92, 174).stroke(line).rect(628, 200, 92, 174).stroke(line);
-    g.rect(62, 252, 18, 70).fill({ color: 0xffffff, alpha: 0.25 }).stroke(line);
-    g.rect(720, 252, 18, 70).fill({ color: 0xffffff, alpha: 0.25 }).stroke(line);
+    pitch(g);
+    for (const [x, y] of [[36, 74], [764, 74]] as const) lightTower(g, x, y, 34, 3);
     this.root.addChild(g);
     const seats: Pt[] = [];
-    for (let x = 84; x <= 716; x += 8) seats.push([x, 92], [x, 101], [x, 473], [x, 482]);
+    for (let x = 84; x <= 716; x += 8) seats.push([x, 87], [x, 95], [x, 488]);
     for (let y = 114; y <= 462; y += 8) seats.push([32, y], [42, y], [52, y], [748, y], [758, y], [768, y]);
     const wave = this.crowd(this.root, seats, m ? Math.min(1, m.gate / 24_000) : 0.06, [OURS, THEIRS, 0xffe08a, 0xffffff]);
     const usHome = !m || m.homeName === us;
@@ -363,8 +352,19 @@ export class SportsStage {
     g.rect(364, 0, 14, H).fill(0x8b7f68).rect(364, 362, W - 364, 12).fill(0x8b7f68);
     const [fx, fy, fw, fh] = r.roster!;
     g.roundRect(fx, fy, fw, fh, 14).fill(0x3c8a52).stroke({ color: 0xffffff, width: 2, alpha: 0.6 });
-    if (sport === "baseball") g.poly([fx + fw / 2, fy + 130, fx + fw / 2 + 55, fy + 80, fx + fw / 2, fy + 32, fx + fw / 2 - 55, fy + 80]).fill(0xb98752).stroke({ color: 0xffffff, width: 2 });
-    else g.rect(fx + fw / 2 - 70, fy + 40, 140, 70).stroke({ color: 0xffffff, width: 3 });
+    // 練習用的場地：同一張球場圖縮小鋪在上半部，旁邊是打擊籠／傳球牆
+    const ground = new Graphics();
+    if (sport === "baseball") ballpark(ground).scale.set(0.43);
+    else pitch(ground).scale.set(0.45);
+    ground.position.set(fx + fw / 2 - 400 * ground.scale.x, sport === "baseball" ? fy - 24 : fy - 30);
+    if (sport === "baseball") {
+      g.rect(fx + 10, fy + 190, 62, 84).stroke({ color: 0xcfd8e0, width: 2 });
+      for (let i = 1; i < 6; i++) g.moveTo(fx + 10 + i * 10.3, fy + 190).lineTo(fx + 10 + i * 10.3, fy + 274).stroke({ color: 0xcfd8e0, width: 0.7, alpha: 0.6 });
+      g.roundRect(fx + fw - 56, fy + 196, 42, 76, 6).fill(0xbb8450).rect(fx + fw - 44, fy + 204, 18, 5).rect(fx + fw - 44, fy + 258, 18, 5).fill(0xffffff);
+    } else {
+      for (let i = 0; i < 4; i++) g.roundRect(fx + 20 + i * 22, fy + 200, 9, 34, 4).fill(0xf2b233).circle(fx + 24 + i * 22, fy + 195, 5).fill(0xf2b233);
+      g.rect(fx + fw - 74, fy + 196, 56, 34).stroke({ color: 0xffffff, width: 3 });
+    }
     for (let i = 0; i < 5; i++) g.poly([fx + 40 + i * 40, fy + fh - 40, fx + 48 + i * 40, fy + fh - 60, fx + 56 + i * 40, fy + fh - 40]).fill(0xff8a3d);
     const lv = (id: string) => c.fac[id] ?? 0;
     this.house(g, r.manager!, 0xc9b79c, 0x5b6c8f, c.manager ? 6 : 0);
@@ -375,7 +375,7 @@ export class SportsStage {
     this.house(g, r.youth!, 0x8d6e58, 0x6a4a3a, sleepers);
     const [mx, my] = r.medical!;
     g.rect(mx + 89, my + 14, 12, 26).fill(0xffffff).rect(mx + 82, my + 21, 26, 12).fill(0xffffff);
-    this.root.addChild(g);
+    this.root.addChild(g, ground);
 
     const first = c.roster.filter((p) => !p.dev && !p.farm && !p.hurtDays).slice(0, 14);
     const farm = c.roster.filter((p) => (p.dev || p.farm) && !p.hurtDays).slice(0, 10);
@@ -422,9 +422,16 @@ export class SportsStage {
     const rx = 100;
     const ry = 66;
     g.ellipse(cx, cy, rx + tiers * 14, ry + tiers * 10).fill(c.stadium === "own" ? 0xa9b8c9 : 0x7f8c9c).stroke({ color: 0xd4dde6, width: 3 });
-    g.ellipse(cx, cy, rx, ry).fill(0x2f7d46);
-    if (sport === "baseball") g.poly([cx, cy + 46, cx + 38, cy + 14, cx, cy - 18, cx - 38, cy + 14]).fill(0xb98752);
-    else g.rect(cx - 62, cy - 38, 124, 76).stroke({ color: 0xffffff, width: 2 }).moveTo(cx, cy - 38).lineTo(cx, cy + 38).stroke({ color: 0xffffff, width: 2 }).circle(cx, cy, 15).stroke({ color: 0xffffff, width: 2 });
+    g.ellipse(cx, cy, rx, ry).fill(0x276b3c);
+    for (let k = 0; k < 16; k++) {
+      const rad = (k / 16) * Math.PI * 2;
+      g.moveTo(cx + Math.cos(rad) * rx, cy + Math.sin(rad) * ry).lineTo(cx + Math.cos(rad) * (rx + tiers * 14), cy + Math.sin(rad) * (ry + tiers * 10)).stroke({ color: 0x5f6d7d, width: 2 });
+    }
+    const turf = new Graphics();
+    if (sport === "baseball") ballpark(turf).scale.set(0.285);
+    else pitch(turf).scale.set(0.25);
+    turf.position.set(cx - 400 * turf.scale.x, cy - (sport === "baseball" ? 292 : 287) * turf.scale.y);
+    for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) lightTower(g, cx + dx * (rx + tiers * 10), cy + dy * (ry + tiers * 8) - 24, 30, 1 + lv("screen"));
     // 大螢幕與燈柱
     const [px, py, pw] = r.screen!;
     g.rect(px + pw / 2 - 4, py + 44, 8, 34).fill(0x9aa6b2).roundRect(px + 20, py + 2, pw - 40, 46, 5).fill(lv("screen") ? 0x2bb6ff : 0x4a5564).stroke({ color: 0xdfe8f0, width: 2 });
@@ -453,7 +460,7 @@ export class SportsStage {
     g.roundRect(bx, by, bw, bh, 8).fill(0x0b1220).stroke({ color: 0x3b5266, width: 3 });
     const net = c.books.cur;
     for (let i = 0; i < 6; i++) g.rect(bx + 22 + i * 24, by + bh - 20 - (14 + ((i * 17) % 34)), 14, 14 + ((i * 17) % 34)).fill(net >= 0 ? 0x57d08a : 0xe0573f);
-    this.root.addChild(g);
+    this.root.addChild(g, turf);
 
     const seats: Pt[] = [];
     for (let ring = 0; ring < tiers; ring++) for (let a = 0; a < 70 + ring * 10; a++) {
@@ -478,7 +485,7 @@ export class SportsStage {
         const k = (this.t * 0.07 + i / fans.length) % 1;
         f.position.set(lerp(i % 2 ? -20 : W + 20, cx + ((i * 13) % 80) - 40, k), lerp(450, sy + sh - 24, Math.max(0, k - 0.7) / 0.3) + Math.sin(this.t * 6 + i) * 1.5);
       });
-      players.forEach((p, i) => p.position.set(cx + Math.cos(this.t * 0.5 + i * 0.9) * (24 + (i % 4) * 17), cy + Math.sin(this.t * 0.7 + i) * (16 + (i % 3) * 14)));
+      players.forEach((p, i) => p.position.set(cx + Math.cos(this.t * 0.5 + i * 0.9) * (18 + (i % 4) * 14), cy + Math.sin(this.t * 0.7 + i) * (12 + (i % 3) * 11)));
     };
   }
 }

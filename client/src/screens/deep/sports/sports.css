@@ -19,3 +19,7 @@
 .sp-spot em { margin-left: 4px; font-style: normal; color: #ffd76a; }
 .sp-head { gap: 10px; align-items: center; }
 .sp-tip { text-align: center; }
+.sp-list { display: none; }
+@media (max-width: 600px) {
+  .sp-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+}
