@@ -1,3 +1,4 @@
+import { SportsPress } from "../world/sportsPress";
 import { cloneState, serializeState } from "../sim/clone";
 import { LevyService } from "../special/levy";
 import { specialBase, specialMoney, specialWallet } from "../sim/special";
@@ -98,6 +99,10 @@ import { MALL_RENAME, mallRenameCost, timeInfo,
   INITIAL_SHARES,
   NEW_MALL,
   localsOf,
+  TIME_SCALE,
+  TICK_MINUTES,
+  GAME_UTC_OFFSET_HOURS,
+  type Resident,
   MEDIA_ACCOUNT,
   MAX_TOTAL_SHARES,
   OFFER_TTL_MS,
@@ -580,6 +585,7 @@ export class MallService {
   readonly compete: CompeteService;
   /** 虛擬社群「町聲」 */
   readonly community: CommunityService;
+  readonly press: SportsPress;
   readonly levy: LevyService;
   readonly nearby: NearbyEventService;
   /** NPC 商場的自動出手與回覆 */
@@ -645,6 +651,24 @@ export class MallService {
       assertCanInteract: (id) => this.assertCanInteract(id),
       related: (a, b) => this.related(a, b),
     });
+    const residents = () => repo.allMallIds().filter((id) => !repo.isSandbox(id) && repo.groupOfHq(id) === null).slice(0, 16).flatMap((id) => localsOf(`m:${id}`));
+    const moment = (at: number) => timeInfo(repo.serverTick(at));
+    const reply = (to: number, by: Resident, text: string, at: number) => this.community.db.add({ ts: at, visible_at: at, author_key: by.key, author_name: by.name, handle: by.handle, author_kind: "resident", kind: "reply", reply_to: to, text, reviewed: 1, base_likes: Math.floor(Math.random() * 18) });
+    this.press = new SportsPress({
+      getMeta: (k) => repo.getMeta(k),
+      setMeta: (k, v) => repo.setMeta(k, v),
+      now,
+      moment,
+      reply,
+      residents,
+      world: () => this.sports.world(),
+      gameAt: (day, hour) => {
+        const start = Math.ceil((day * 86_400_000 - GAME_UTC_OFFSET_HOURS * 3_600_000) / (TICK_MINUTES * 60_000));
+        return now() + ((start + (hour * 60) / TICK_MINUTES - this.serverTick()) * TICK_MINUTES * 60_000) / TIME_SCALE;
+      },
+      skip: (c) => !!c.owner && repo.isSandbox(c.owner.mall),
+      post: (text, at, ai) => this.community.db.add({ ts: at, visible_at: at, author_key: MEDIA_ACCOUNT.key, author_name: MEDIA_ACCOUNT.name, handle: MEDIA_ACCOUNT.handle, author_kind: "media", kind: "news", text, reviewed: ai ? 0 : 1, base_likes: 30 + Math.floor(Math.random() * 90), base_reposts: 8 + Math.floor(Math.random() * 30) }),
+    });
     this.levy = new LevyService({
       now: () => this.now(),
       serverTick: () => this.serverTick(),
@@ -667,9 +691,9 @@ export class MallService {
         }),
       post: (text, visibleAt) => void this.community.db.add({ ts: visibleAt, visible_at: visibleAt, author_key: MEDIA_ACCOUNT.key, author_name: MEDIA_ACCOUNT.name, handle: MEDIA_ACCOUNT.handle, author_kind: "media", kind: "news", text, reviewed: 1, base_likes: 120, base_reposts: 60 }),
       newsPosts: () => this.community.db.newsBy(MEDIA_ACCOUNT.key),
-      reply: (to, by, text, at) => this.community.db.add({ ts: at, visible_at: at, author_key: by.key, author_name: by.name, handle: by.handle, author_kind: "resident", kind: "reply", reply_to: to, text, reviewed: 1, base_likes: Math.floor(Math.random() * 18) }),
-      moment: (at) => timeInfo(repo.serverTick(at)),
-      residents: () => repo.allMallIds().filter((id) => !repo.isSandbox(id) && repo.groupOfHq(id) === null).slice(0, 16).flatMap((id) => localsOf(`m:${id}`)),
+      reply,
+      moment,
+      residents,
     });
     this.community = new CommunityService(repo, now, {
       entries: () => this.world.view().entries,
@@ -4348,6 +4372,7 @@ export class MallService {
       this.media.tick();
       this.talentMarket.tick();
       this.sports.tick();
+      this.press.step();
       this.ipo.tick();
       this.holding.tick();
       this.settleGroupCards();

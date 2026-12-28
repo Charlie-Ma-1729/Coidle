@@ -3,6 +3,8 @@ import { TICKS_PER_HOUR, stationById, worldEventsOnDay, dayOfTick, type Director
 
 // 週刊町角的遊玩新聞：拿現在的名錄和上次看到的比，有變化就是一則新聞。純函式，發文由 community 負責。
 
+const PRO_ZONES = new Set(["hk", "th", "kt", "hs", "tk", "ks", "cs", "ky"]);
+
 export interface NewsItem {
   /** 同一件事只報一次 */
   id: string;
@@ -93,6 +95,8 @@ export function collectNews(prev: NewsState | null, x: NewsInput): { items: News
   for (const h of worldEventsOnDay(dayOfTick(x.serverTick))) {
     if (h.def.scope === "supplier" || h.tick > x.serverTick || x.serverTick - h.tick > 6 * TICKS_PER_HOUR) continue;
     if (h.def.scope === "region" && !h.zone) continue;
+    // 有球隊的地區，球賽由球界版照實際賽果報（world/sportsPress.ts）
+    if (h.def.id === "team_win" && PRO_ZONES.has(h.zone ?? "")) continue;
     const id = `world:${h.def.id}:${h.zone ?? ""}:${h.tick}`;
     if (once(id) && prev) add(id, null, eventText(h));
   }

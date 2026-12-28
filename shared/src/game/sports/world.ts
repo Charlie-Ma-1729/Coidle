@@ -78,6 +78,18 @@ export interface MatchRec {
   rain?: boolean;
   night?: boolean;
 }
+/** 當天打完的每一場（含 NPC 對 NPC），給週刊寫球界版；每個遊戲日清掉重記 */
+export interface TodayMatch {
+  day: number;
+  home: number;
+  away: number;
+  hs: number;
+  as: number;
+  label: string;
+  stats: number[];
+  hurt: number[];
+  comeback?: boolean;
+}
 export interface Series {
   kind: "cs1" | "cs2" | "js";
   lg: number;
@@ -115,6 +127,7 @@ export interface SportsWorld {
   friendlies: { a: number; b: number; accepted?: boolean; day: number }[];
   news: News[];
   recent: MatchRec[];
+  today?: TodayMatch[];
   managers?: Manager[];
   /** 聯盟盃（足球甲乙丙級） */
   lcup?: number[];
@@ -249,6 +262,7 @@ export function playMatch(w: SportsWorld, home: Club, away: Club, label: string,
       }
     }
   }
+  (w.today ??= []).push({ day: w.day, home: home.id, away: away.id, hs: out.home, as: out.away, label, stats: out.stats, hurt: out.hurt, ...(out.comeback ? { comeback: true } : {}) });
   const wet = rainy(w.day);
   let crowd = attendance(home, away, seed);
   if (wet && !home.fac.roof) crowd = Math.round(crowd * 0.85);
@@ -809,6 +823,7 @@ export function advance(w: SportsWorld, day: number): Effect[] {
   restock(w);
   while (w.day < day) {
     w.day++;
+    w.today = [];
     const from = fx.length;
     baseballDay(w, fx);
     soccerDay(w, fx);

@@ -1,9 +1,6 @@
 // 追繳特案的新聞底下的居民回覆：身分口氣各異，陸陸續續出現。陣列＝一句話加底下接話。
 // 有身分或興趣的話只給對得上的居民說（doing＝要正在做這些事）；發文時間一定是那個人醒著、沒出遠門的時候。
-import type { HobbyId, JobId } from "@coidle/shared";
-
-export type Say = string | { text: string; job?: JobId[]; hobby?: HobbyId; doing?: string[] };
-export type Line = Say | [Say, ...Say[]];
+import type { Line } from "./replies";
 
 export const REPLY_POOLS: { head: string; lines: Line[] }[] = [
   {

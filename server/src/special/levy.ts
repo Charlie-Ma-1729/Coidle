@@ -1,7 +1,8 @@
 // 特案（2026-12-28）：用別人的免費商場刷出來、原開場帳號已刪除的商場，追徵各自原本該付的開辦費。
 // 名單由人工查資料庫確認；帳單開在各店自己身上。時程：啟動後 2 分鐘稽查風聲 → 遊戲 10/22 早上大新聞 → 2 分鐘後開帳單。
-import { TICKS_PER_DAY, type MallState, type Resident, blockAt, tripOf } from "@coidle/shared";
-import { REPLY_POOLS, type Say } from "./levyReplies";
+import { TICKS_PER_DAY, type MallState } from "@coidle/shared";
+import { REPLY_POOLS } from "./levyReplies";
+import { scheduleReplies, type ReplyHost } from "./replies";
 
 export interface LevyTarget {
   mallId: number;
@@ -73,7 +74,7 @@ interface Case {
 }
 const KEY = "levy_case";
 
-export interface LevyHost {
+export interface LevyHost extends ReplyHost {
   now(): number;
   serverTick(): number;
   getMeta(key: string): string | null;
@@ -89,14 +90,9 @@ export interface LevyHost {
   post(text: string, visibleAt: number): void;
   /** 週刊町角發過的主貼文 */
   newsPosts(): { id: number; visibleAt: number; text: string }[];
-  reply(to: number, by: Resident, text: string, at: number): number;
-  residents(): Resident[];
-  /** 那一刻的遊戲日與幾點 */
-  moment(at: number): { day: number; hour: number };
 }
 
 const REPLIED = "levy_replied";
-const MIN = 60_000;
 
 export class LevyService {
   constructor(private host: LevyHost) {}
@@ -116,50 +112,16 @@ export class LevyService {
     const h = this.host;
     if (!this.read()) return;
     const done = new Set<number>(JSON.parse(h.getMeta(REPLIED) ?? "[]") as number[]);
-    const people = h.residents();
-    if (!people.length) return;
+    if (!h.residents().length) return;
     let changed = false;
     for (const p of h.newsPosts()) {
       const pool = REPLY_POOLS.find((x) => p.text.startsWith(x.head));
       if (!pool || done.has(p.id)) continue;
-      const want = 8 + Math.floor(Math.random() * 4);
-      const used = new Set<string>();
-      let at = Math.max(h.now(), p.visibleAt);
-      let n = 0;
-      for (const line of shuffle(pool.lines)) {
-        if (n >= want) break;
-        const [first, ...rest] = Array.isArray(line) ? line : [line];
-        let t = at + Math.round((0.5 + Math.random()) * (1 + n * 0.6) * MIN);
-        const by = this.speaker(people, first!, t, used);
-        if (!by) continue; // 這個時間沒有對得上的人
-        let parent = h.reply(p.id, by, textOf(first!), t);
-        at = t;
-        n++;
-        for (const say of rest) {
-          t += Math.round((1 + Math.random() * 3) * MIN);
-          const next = this.speaker(people, say, t, used);
-          if (!next) break;
-          parent = h.reply(parent, next, textOf(say), t);
-        }
-      }
+      scheduleReplies(h, p.id, Math.max(h.now(), p.visibleAt), pool.lines, 8 + Math.floor(Math.random() * 4));
       done.add(p.id);
       changed = true;
     }
     if (changed) h.setMeta(REPLIED, JSON.stringify([...done]));
-  }
-
-  /** 挑一個那時候醒著、沒出遠門、身分對得上、還沒講過話的居民（有空的人優先） */
-  private speaker(people: Resident[], say: Say, at: number, used: Set<string>): Resident | undefined {
-    const { day, hour } = this.host.moment(at);
-    const rule = typeof say === "string" ? undefined : say;
-    const fits = shuffle(people).filter((r) => {
-      const block = blockAt(r, day, hour);
-      if (!block || used.has(r.key) || tripOf(r.key, day)) return false;
-      return (!rule?.job || rule.job.includes(r.job)) && (!rule?.hobby || rule.hobby === r.hobby) && (!rule?.doing || rule.doing.includes(block.doing));
-    });
-    const by = fits.find((r) => blockAt(r, day, hour)!.free) ?? fits[0];
-    if (by) used.add(by.key);
-    return by;
   }
 
   private advance(): void {
@@ -235,15 +197,4 @@ export class LevyService {
     if (c && !c.issued && c.targets.some((t) => t.mallId === mallId)) return true;
     return this.unpaid(mallId);
   }
-}
-
-const textOf = (say: Say): string => (typeof say === "string" ? say : say.text);
-
-function shuffle<T>(list: readonly T[]): T[] {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j]!, a[i]!];
-  }
-  return a;
 }
