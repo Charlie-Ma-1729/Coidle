@@ -58,7 +58,16 @@ const siteOf = (e: EnergyDeep, id: unknown): EnergySite | undefined => e.sites.f
 export function slotsUsed(s: EnergySite): number {
   return s.units.reduce((p, u) => p + u.n, 0) + s.builds.filter((b) => b.type !== "battery").reduce((p, b) => p + b.n, 0);
 }
-const batteryCount = (s: EnergySite): number => (s.battery?.n ?? 0) + s.builds.filter((b) => b.type === "battery").reduce((p, b) => p + b.n, 0);
+export const batteryCount = (s: EnergySite): number => (s.battery?.n ?? 0) + s.builds.filter((b) => b.type === "battery").reduce((p, b) => p + b.n, 0);
+
+/** 資格不夠蓋某種機組時的說明；null＝資格夠 */
+export function unitRankBlock(type: UnitType, rank: number): string | null {
+  if (type === "wind" && rank < 2) return "風力需要 rank 2（特高壓併網事業者）";
+  if ((type === "hydro" || type === "bio") && rank < 1) return `${UNIT_NAME[type]}需要 rank 1（發電事業者登錄）`;
+  if (type === "geo" && rank < 5) return "地熱需要 rank 5（先進電源許可）";
+  if (type === "battery" && rank < 3) return "蓄電需要 rank 3（蓄電・需給調整者）";
+  return null;
+}
 
 /** 場址目前併網等級的每小時上限 */
 export const gridCapOf = (s: EnergySite, day: number): number => {
@@ -145,10 +154,8 @@ export function unitBuild(e: EnergyDeep, env: EnergyEnv, args: Record<string, un
   const n = int(args.n);
   if (n === null || n < 1 || n > 20) return "數量無效";
   if (type !== "battery" && !def.allow.includes(type as GenType)) return `${def.name}不能蓋${UNIT_NAME[type]}`;
-  if (type === "wind" && e.rank < 2) return "風力需要 rank 2（特高壓併網事業者）";
-  if ((type === "hydro" || type === "bio") && e.rank < 1) return `${UNIT_NAME[type]}需要 rank 1（發電事業者登錄）`;
-  if (type === "geo" && e.rank < 5) return "地熱需要 rank 5（先進電源許可）";
-  if (type === "battery" && e.rank < 3) return "蓄電需要 rank 3（蓄電・需給調整者）";
+  const locked = unitRankBlock(type, e.rank);
+  if (locked) return locked;
   if (type === "geo" && s.geoOk === false && day >= s.permit.doneDay) return "探勘結果：這裡的地質不適合地熱";
   const brand = typeof args.brand === "string" && args.brand ? args.brand : DEFAULT_BRAND[type];
   const b = brandOf(brand);

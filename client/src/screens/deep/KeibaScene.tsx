@@ -1,4 +1,5 @@
 // 賽馬事業的分頁：場內（轉播）、看台、廄舍、牧場、停車接駁。「館內」剖面在 screens/cutaway。
+import { orderedOf } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { PREFS, keibaSiteOf } from "@coidle/shared";
 import { Card, Btn } from "../../components/ui";
@@ -36,7 +37,7 @@ export function KeibaScene(p: DeepSceneProps) {
           <Card title={`🏟️ ${site.name}`}>
             <div class="stack">
               <p class="small dim">蓋好跑道與場地之後，主辦方才會排開賽。</p>
-              <Btn kind="primary" disabled={(v.cash ?? s.funds) < course.cost} onClick={() => run({ type: "ventureOps", kind: vkey, assets: { course: 1 } }, "跑道蓋好了")}>
+              <Btn kind="primary" disabled={(v.cash ?? s.funds) < course.cost || orderedOf(v, "a:course") > 0} onClick={() => run({ type: "ventureOps", kind: vkey, assets: { course: 1 } }, "跑道蓋好了")}>
                 蓋跑道與場地
               </Btn>
             </div>

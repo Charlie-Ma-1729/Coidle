@@ -610,8 +610,9 @@ export function jobQuality(a: TalentArtist, job: TalentJob, studios: number, see
   return Math.round(clamp(q, 0.5, 1.4) * 1000) / 1000;
 }
 
-const studioBusy = (artists: TalentArtist[], exceptId?: string): number => artists.filter((x) => x.id !== exceptId).reduce((n, x) => n + runsOf(x).filter((r) => JOB_BY_ID[r.id]?.studio).length, 0);
-const lessonBusy = (artists: TalentArtist[]): number => artists.filter((x) => x.lesson).length;
+/** 正在占錄音室的案子數／正在上課的人數（畫面顯示用量） */
+export const studioBusy = (artists: TalentArtist[], exceptId?: string): number => artists.filter((x) => x.id !== exceptId).reduce((n, x) => n + runsOf(x).filter((r) => JOB_BY_ID[r.id]?.studio).length, 0);
+export const lessonBusy = (artists: TalentArtist[]): number => artists.filter((x) => x.lesson).length;
 export const STUDIO_SLOTS = 3;
 export const ROOM_SLOTS = 2;
 

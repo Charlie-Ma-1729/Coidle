@@ -12,6 +12,10 @@ export interface RoomDef {
   buildTab?: string;
   /** 設施座數；省略＝不是設施（辦公室），永遠開著 */
   count?: (v: GState) => number;
+  /** 這間房的下單 slot（見 shared/src/game/orders.ts）；「:」結尾＝比對前綴 */
+  orders?: string[];
+  /** 下單中的說法（預設「施工中」） */
+  word?: string;
 }
 
 const deep = <T,>(v: GState, kind: string): T | undefined => (v.deep as Record<string, unknown> | undefined)?.[kind] as T | undefined;
@@ -22,31 +26,31 @@ export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
   keiba: {
     sign: 0xe0b84a,
     rooms: [
-      { theme: "track", name: "跑道（進場內）", tab: "map", count: owned("course") },
-      { theme: "stand", name: "看台", tab: "stand", count: owned("stand") },
-      { theme: "stable", name: "廄舍", tab: "stable", count: owned("stable") },
-      { theme: "pasture", name: "繁殖牧場", tab: "farm", count: owned("farm") },
+      { theme: "track", name: "跑道（進場內）", tab: "map", count: owned("course"), orders: ["a:course"] },
+      { theme: "stand", name: "看台", tab: "stand", count: owned("stand"), orders: ["a:stand"] },
+      { theme: "stable", name: "廄舍", tab: "stable", count: owned("stable"), orders: ["a:stable"] },
+      { theme: "pasture", name: "繁殖牧場", tab: "farm", count: owned("farm"), orders: ["a:farm"] },
       { theme: "foodcourt", name: "美食層", tab: "food", count: (v) => deep<{ shops?: unknown[] }>(v, "keiba")?.shops?.length ?? 0 },
-      { theme: "parking", name: "停車接駁", tab: "park", count: (v) => (v.assets?.parking ?? 0) + (v.assets?.shuttle ?? 0) },
+      { theme: "parking", name: "停車接駁", tab: "park", count: (v) => (v.assets?.parking ?? 0) + (v.assets?.shuttle ?? 0), orders: ["a:parking", "a:shuttle"] },
     ],
   },
   finance: {
     sign: 0xe0c060,
     rooms: [
-      { theme: "teller", name: "分行櫃台", tab: "branch", count: (v) => assetOf(v, "branch") },
+      { theme: "teller", name: "分行櫃台", tab: "branch", count: (v) => assetOf(v, "branch"), orders: ["a:branch"] },
       { theme: "vault", name: "金庫準備金", tab: "reserve" },
-      { theme: "cards", name: "發卡中心", tab: "card", count: (v) => assetOf(v, "center") },
+      { theme: "cards", name: "發卡中心", tab: "card", count: (v) => assetOf(v, "center"), orders: ["a:center"] },
       { theme: "insurance", name: "保險公司", tab: "ins" },
       { theme: "loan", name: "放款部", tab: "lend" },
-      { theme: "broker", name: "證券營業所", tab: "broker", count: (v) => assetOf(v, "broker") },
+      { theme: "broker", name: "證券營業所", tab: "broker", count: (v) => assetOf(v, "broker"), orders: ["a:broker"] },
       { theme: "boss", name: "社長室", tab: "boss" },
     ],
   },
   staffing: {
     sign: 0xf0c040,
     rooms: [
-      { theme: "classroom", name: "補習教室", tab: "class", count: (v) => (v as unknown as { classes?: number }).classes ?? 0 },
-      { theme: "dispatch", name: "派遣人員", tab: "disp", count: (v) => (v as unknown as { workers?: number }).workers ?? 0 },
+      { theme: "classroom", name: "補習教室", tab: "class", count: (v) => (v as unknown as { classes?: number }).classes ?? 0, orders: ["w:classes"], word: "開班準備中" },
+      { theme: "dispatch", name: "派遣人員", tab: "disp", count: (v) => (v as unknown as { workers?: number }).workers ?? 0, orders: ["w:workers"], word: "招募中" },
       { theme: "office", name: "營運室", tab: "ops" },
       { theme: "boss", name: "社長室", tab: "boss" },
     ],
@@ -54,10 +58,10 @@ export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
   food: {
     sign: 0xff8a3a,
     rooms: [
-      { theme: "kitchen", name: "中央廚房", tab: "plant", count: plantsOf },
-      { theme: "lab", name: "品牌研發", tab: "brand", count: (v) => v.assets.lab ?? 0 },
-      { theme: "shelf", name: "超市櫃位", tab: "shelf", count: shelvesOf },
-      { theme: "diner", name: "外食分店", tab: "sales", count: (v) => outletsOf(v).length },
+      { theme: "kitchen", name: "中央廚房", tab: "plant", count: plantsOf, orders: ["a:plant"] },
+      { theme: "lab", name: "品牌研發", tab: "brand", count: (v) => v.assets.lab ?? 0, orders: ["a:lab"] },
+      { theme: "shelf", name: "超市櫃位", tab: "shelf", count: shelvesOf, orders: ["a:shelf"] },
+      { theme: "diner", name: "外食分店", tab: "sales", count: (v) => outletsOf(v).length, orders: ["outlet:"] },
       { theme: "office", name: "營運室", tab: "ops" },
       { theme: "boss", name: "社長室", tab: "boss" },
     ],
@@ -65,10 +69,10 @@ export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
   pharma: {
     sign: 0x52b788,
     rooms: [
-      { theme: "drugstore", name: "藥妝店", tab: "store", count: storesOf },
-      { theme: "clinic", name: "診所", tab: "clinic", count: clinicsOf },
-      { theme: "depot", name: "倉庫備貨", tab: "depot", count: depotsOf },
-      { theme: "lab", name: "製藥研發", tab: "rnd", count: labsOf },
+      { theme: "drugstore", name: "藥妝店", tab: "store", count: storesOf, orders: ["a:store"] },
+      { theme: "clinic", name: "診所", tab: "clinic", count: clinicsOf, orders: ["a:clinic"] },
+      { theme: "depot", name: "倉庫備貨", tab: "depot", count: depotsOf, orders: ["a:depot"] },
+      { theme: "lab", name: "製藥研發", tab: "rnd", count: labsOf, orders: ["a:lab"] },
       { theme: "market", name: "市場情報", tab: "market" },
       { theme: "boss", name: "社長室", tab: "boss" },
     ],
@@ -76,10 +80,10 @@ export const CUTAWAYS: Record<string, { sign: number; rooms: RoomDef[] }> = {
   tech: {
     sign: 0x4fe3ff,
     rooms: [
-      { theme: "fulfil", name: "物流中心", tab: "fc", count: fcOf },
-      { theme: "locker", name: "取貨櫃", tab: "locker", count: lockersOf },
-      { theme: "pay", name: "支付據點", tab: "pay", count: hubsOf },
-      { theme: "server", name: "基地台機房", tab: "data", count: towersOf },
+      { theme: "fulfil", name: "物流中心", tab: "fc", count: fcOf, orders: ["a:fc"] },
+      { theme: "locker", name: "取貨櫃", tab: "locker", count: lockersOf, orders: ["a:locker"] },
+      { theme: "pay", name: "支付據點", tab: "pay", count: hubsOf, orders: ["a:hub"] },
+      { theme: "server", name: "基地台機房", tab: "data", count: towersOf, orders: ["a:tower"] },
       { theme: "shelf", name: "品牌代理", tab: "agency" },
       { theme: "office", name: "營運室", tab: "ops" },
       { theme: "boss", name: "社長室", tab: "boss" },

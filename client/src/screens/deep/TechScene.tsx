@@ -1,5 +1,7 @@
 // 科技・電商支付（tech）的專屬畫面：街景動態場景＋電商與支付報表＋設施＋方案（點數、配送費、促銷、資安、開拓團隊）＋與商場的連動。
 // 規則見 shared/src/game/deep/techRules.ts；設計見 docs/venture-tech.md。
+import { dayOfTick as dayAt, orderedOf } from "@coidle/shared";
+import { Coming } from "../../components/Coming";
 import { isPlaceAsset } from "@coidle/shared";
 import { BranchOpener } from "../ops/OpsBoard";
 import { CARD_TRANSIT, SPECS, TECH, siteOf, techNews, buysOf, chipCycle, dayOfTick, dayWeather, ecSeason, fcOf, hubCapOf, hubsOf, lockerTrafficOf, lockersOf, procureDiscount, rdCostMult, rdDiscount, techOf, timeInfo, towersOf, userCapOf, wifiCoverOf, wifiOf, wifiTrafficOf, ventureFx, type TechAssetId } from "@coidle/shared";
@@ -50,6 +52,7 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
             const a = spec.assets.find((x) => x.id === id)!;
             const max = a.max(s.level);
             const n = counts[id];
+            const all = n + orderedOf(v, `a:${id}`);
             return (
               <div key={id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
                 <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -57,17 +60,18 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
                     <b>
                       {a.icon} {a.name}　{n}／{max} {a.unit}
                     </b>
+                    <Coming v={v} slot={`a:${id}`} day={dayAt(s.tick)} />
                     　<span class="dim">{a.hint}</span>
                   </span>
                   <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
                     {isPlaceAsset(id) ? (
-                      <BranchOpener v={v} asset={id} name={a.name} cost={a.cost} disabled={n >= max ? `最多 ${max} ${a.unit}` : null} onOpen={(station) => act("build", { asset: id, n: 1, station }, `已新增${a.name}`)} />
+                      <BranchOpener v={v} asset={id} name={a.name} cost={a.cost} disabled={all >= max ? `最多 ${max} ${a.unit}` : null} onOpen={(station) => act("build", { asset: id, n: 1, station }, `已新增${a.name}`)} />
                     ) : (
-                    <Btn small kind="primary" disabled={n >= max} onClick={() => act("build", { asset: id, n: 1 }, `已新增${a.name}`)}>
-                      {n >= max ? `最多 ${max} ${a.unit}` : `新增 ${money(a.cost)}`}
+                    <Btn small kind="primary" disabled={all >= max} onClick={() => act("build", { asset: id, n: 1 }, `已新增${a.name}`)}>
+                      {all >= max ? `最多 ${max} ${a.unit}` : `新增 ${money(a.cost)}`}
                     </Btn>
                     )}
-                    <Btn small kind="ghost" disabled={n <= 0} onClick={() => act("sell", { asset: id }, `已收掉一${a.unit}${a.name}`)}>
+                    <Btn small kind="ghost" disabled={all <= 0} onClick={() => act("sell", { asset: id }, `已收掉一${a.unit}${a.name}`)}>
                       收掉（退 {Math.round(a.refund * 100)}%）
                     </Btn>
                   </div>

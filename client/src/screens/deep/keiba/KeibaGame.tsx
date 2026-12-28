@@ -1,4 +1,5 @@
 // 賽馬事業主畫面：整頁就是賽馬場園區。點跑道看轉播，點看台、攤位、停車場、廄舍裡的人、牧場裡的幼駒直接處理。
+import { ordersOf, dayOfTick as dayAt } from "@coidle/shared";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import { SPECS, dayOfTick, instanceName, isHostDay, keibaDay, keibaOf, keibaSiteOf, timeInfo, type GState, type PublicMallState, type VentureSpec } from "@coidle/shared";
@@ -13,6 +14,10 @@ import { IssueCard } from "./Issue";
 import { FarmPage, FoalRow, ParkPage, StablePage, StandPage, TrainerRow } from "./Rooms";
 import { StallStreet } from "./StallStreet";
 import { VenuePage } from "./VenuePage";
+import { daysLeft, RoomWork } from "../../../components/RoomWork";
+
+/** 場地各區對應的下單 slot（下單中要在標籤上看得到） */
+const AREA_ORDERS: Partial<Record<AreaId, string[]>> = { track: ["a:course"], stand: ["a:stand"], stable: ["a:stable"], pasture: ["a:farm"], parking: ["a:parking", "a:shuttle"] };
 
 /** 轉播和攤位街在底部列有自己的按鈕，打開是全畫面 */
 const FULL: { id: AreaId; icon: string; label: string }[] = [
@@ -160,16 +165,30 @@ export function KeibaGame(props: { s: PublicMallState; spec: Pick<VentureSpec, "
           </small>
         </div>
       </header>
+      {ordersOf(v).length > 0 && (
+        <div class="vg-orders">
+          {ordersOf(v).map((o, i) => (
+            <span key={i}>
+              🚧 {o.label}
+              {o.n > 1 ? ` ×${o.n}` : ""}　剩 {Math.max(1, o.due - dayAt(s.tick))} 天
+            </span>
+          ))}
+        </div>
+      )}
 
       <div class="tg-stage">
         <div class="tg-canvas" ref={host} />
-        {plan.areas.map((a) => (
-          <button key={a.id} type="button" class="tg-room" style={box(a.x, a.y, a.w, a.h)} onClick={() => open({ area: a.id })}>
-            <span>
-              {a.name}
-            </span>
-          </button>
-        ))}
+        {plan.areas.map((a) => {
+          const left = daysLeft(v, AREA_ORDERS[a.id], dayAt(s.tick));
+          return (
+            <button key={a.id} type="button" class="tg-room" style={box(a.x, a.y, a.w, a.h)} onClick={() => open({ area: a.id })}>
+              <span>
+                {a.name}
+                {left !== null ? <>　<RoomWork left={left} /></> : ""}
+              </span>
+            </button>
+          );
+        })}
         {spots.map((p) => (
           <button key={p.key} type="button" class="tg-actor" style={box(p.x - 14, p.y - 24, 28, 30)} aria-label={`${p.name}`} onClick={() => open({ spot: p })}>
             <span>{p.issue ? "處理" : p.name}</span>

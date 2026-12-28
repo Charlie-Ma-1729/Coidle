@@ -342,6 +342,7 @@ export function AdsScene({ s, v, vkey }: DeepSceneProps) {
                 {n}/{max} 面
               </Chip>
               {locked && <Chip tone="dim">M{p.stage} 解鎖</Chip>}
+              {p.id === "railcar" && <Chip tone="dim">要有同集團私鐵車站</Chip>}
               <span class="dim">
                 {money(p.cost)}／面・嫌吵 {p.noise}
               </span>

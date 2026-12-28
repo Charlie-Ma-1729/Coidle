@@ -1,4 +1,6 @@
 // 賽馬事業各房間的設定頁：看台、廄舍、繁殖牧場、停車接駁。
+import { dayOfTick as dayAt } from "@coidle/shared";
+import { Coming } from "../../../components/Coming";
 import { useState } from "preact/hooks";
 import {
   FOAL_DAYS,
@@ -44,7 +46,7 @@ function Asset({ s, spec, v, vkey, id }: RoomProps & { id: string }) {
       <div>
         <b>
           {a.name} {n}／{max} {a.unit}
-          {coming > 0 && <Chip tone="amber">到貨中 {coming}</Chip>}
+          <Coming v={v} slot={`a:${id}`} day={dayAt(s.tick)} />
         </b>
         <small class="dim">
           每{a.unit} {money(a.cost)}

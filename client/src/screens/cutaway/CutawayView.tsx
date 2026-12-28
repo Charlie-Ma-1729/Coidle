@@ -1,5 +1,6 @@
 // 房間剖面主畫面：Pixi 場景＋每個房間一個可點的熱區。點房間打開它的分頁。
 import { dayOfTick, isHostDay, keibaSiteOf, timeInfo, type GState, type PublicMallState, type VentureIssue } from "@coidle/shared";
+import { daysLeft, RoomWork } from "../../components/RoomWork";
 import { useVenueRace } from "../keiba/venueRace";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { CutawayScene, View } from "./CutawayScene";
@@ -51,15 +52,20 @@ export function CutawayView({ s, kind, v, onOpen, issues = [], onIssue, alerts =
   return (
     <div class="tg-stage">
       <div class="tg-canvas" ref={host} />
-      {plan.rooms.map((r) => (
+      {plan.rooms.map((r) => {
+        const left = daysLeft(v, r.def.orders, dayOfTick(s.tick));
+        return (
         <button key={r.def.name} type="button" class="tg-room" style={`left:${view.x + r.x * view.scale}px;top:${view.y + r.y * view.scale}px;width:${r.w * view.scale}px;height:${r.h * view.scale}px`} onClick={() => onOpen(r.n > 0 ? r.def.tab : (r.def.buildTab ?? r.def.tab), r.def.name)}>
           <span>
             {r.def.name}
-            {r.def.count ? (r.n > 0 ? ` ×${r.n}` : "　＋建置") : ""}
+            {r.def.count && r.n > 0 ? ` ×${r.n}` : ""}
+            {r.def.count && r.n <= 0 && left === null ? <>　<span class="tg-room-add">＋建置</span></> : ""}
+            {left !== null ? <>　<RoomWork left={left} word={r.def.word} /></> : ""}
             {alerts.includes(r.def.tab) ? " ❗" : ""}
           </span>
         </button>
-      ))}
+        );
+      })}
       {issues.map((q, i) => {
         const roomOf = (x: VentureIssue) => plan.rooms.find((r) => r.def.theme === x.room) ?? plan.rooms[0]!;
         const room = roomOf(q);

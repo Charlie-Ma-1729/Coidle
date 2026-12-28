@@ -1,5 +1,7 @@
 // 藥妝・醫療（pharma）的專屬畫面：商店街動態場景＋流感／花粉訊號＋設施與診所許可＋備貨與會員點數。
 // 規則見 shared/src/game/deep/pharmaRules.ts；設計見 docs/venture-pharma.md。
+import { orderedOf } from "@coidle/shared";
+import { Coming } from "../../components/Coming";
 import { isPlaceAsset } from "@coidle/shared";
 import { BranchOpener } from "../ops/OpsBoard";
 import { CATS, CAT_IDS, PH, PHARMA_SYN, pharmaNews, RND, SPECS, TOPIC_BY_ID, assistOf, calendarDay, deviceFeeMult, inPatent, labsOf, lifeMult, phaseCost, phaseName, phaseP, phasesOf, rndOf, capOf, clinicsOf, coverOf, dayOfTick, dayWeather, depotsOf, doctorsTotal, licenseOk, pharmaOf, storesOf, timeInfo, zoneName, type PharmaAssetId } from "@coidle/shared";
@@ -45,7 +47,8 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
             const a = spec.assets.find((x) => x.id === id)!;
             const max = a.max(s.level);
             const n = counts[id];
-            const why = id === "clinic" && lic !== "ok" ? "要先通過診所開設申報" : n >= max ? `最多 ${max} ${a.unit}` : null;
+            const all = n + orderedOf(v, `a:${id}`);
+            const why = id === "clinic" && lic !== "ok" ? "要先通過診所開設申報" : all >= max ? `最多 ${max} ${a.unit}` : null;
             return (
               <div key={id} class="stack" style={{ borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
                 <div class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
@@ -53,6 +56,7 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
                     <b>
                       {a.icon} {a.name}　{n}／{max} {a.unit}
                     </b>
+                    <Coming v={v} slot={`a:${id}`} day={today} />
                     　<span class="dim">{a.hint}</span>
                   </span>
                   <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
@@ -63,7 +67,7 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
                       {why ? `${why}` : `新增 ${money(a.cost)}`}
                     </Btn>
                     )}
-                    <Btn small kind="ghost" disabled={n <= 0} onClick={() => act("sell", { asset: id }, `已收掉一${a.unit}${a.name}`)}>
+                    <Btn small kind="ghost" disabled={all <= 0} onClick={() => act("sell", { asset: id }, `已收掉一${a.unit}${a.name}`)}>
                       收掉（退 {Math.round(a.refund * 100)}%）
                     </Btn>
                   </div>
@@ -92,10 +96,12 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
                     🧑‍⚕️ 醫師 {docs} 位（每間診所附 1 位，額外 {extraDocs} 位）　昨日看診 {Math.round(m.patients ?? 0)} 人
                     {(m.turned ?? 0) > 0 ? `，擋掉 ${Math.round(m.turned ?? 0)} 人` : ""}
                   </b>
+                  <Coming v={v} slot="doc:clinic" day={today} word="招募中" />
+                  <span class="dim">　最多可加聘 {clinics * PH.extraDoctorMax} 位（每間診所 {PH.extraDoctorMax} 位）</span>
                   　<span class="dim">每位醫師一天最多 {PH.doctorCap} 人、日薪 {money(PH.doctorDay)}；病人被擋掉會傷口碑。</span>
                 </span>
                 <div class="row" style={{ gap: 6 }}>
-                  <Btn small kind="primary" disabled={extraDocs >= clinics * PH.extraDoctorMax} onClick={() => act("hireDoctor", {}, "已加聘一位醫師")}>
+                  <Btn small kind="primary" disabled={extraDocs + orderedOf(v, "doc:clinic") >= clinics * PH.extraDoctorMax} onClick={() => act("hireDoctor", {}, "已加聘一位醫師")}>
                     加聘醫師
                   </Btn>
                   <Btn small kind="ghost" disabled={extraDocs <= 0} onClick={() => act("fireDoctor", {}, "已減少一位醫師")}>

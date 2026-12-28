@@ -123,7 +123,7 @@ export function EstateScene({ s, v, vkey }: DeepSceneProps) {
                 );
               })}
             </div>
-            <p class="small dim">{DISTRICTS.map((d) => `${ESTATE.districts[d].name}：${DISTRICT_NOTE[d]}`).join("；")}。持有地每年要繳固定資產稅（地價＋建物造價的 {(ESTATE.taxYear * 100).toFixed(1)}%），空地也一樣。</p>
+            <p class="small dim">{DISTRICTS.map((d) => `${ESTATE.districts[d].name}：${DISTRICT_NOTE[d]}`).join("；")}。最多持有 {max} 塊地、同時施工 {ESTATE.maxQueue} 件；地塊上限跟著商場等級提高。持有地每年要繳固定資產稅（地價＋建物造價的 {(ESTATE.taxYear * 100).toFixed(1)}%），空地也一樣。</p>
           </div>
           {lots.length === 0 && <p class="small dim">先買一塊地再發包蓋大樓。住宅街的住宅大樓最穩；駅前租金高但地貴；郊外便宜，適合住宅，商辦很難租。</p>}
           {lots.map((l) => (

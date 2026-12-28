@@ -7,7 +7,7 @@ import { esgGrade, isDown, vppActive } from "../../../../shared/src/game/deep/en
 import { EnergyGridMap } from "./EnergyGridMap";
 import { EnergyEventCard, EnergyOps } from "./EnergyOps";
 import { BUYERS, SITES, SITE_BY_ID, DEFAULT_BRAND, brandOf } from "../../../../shared/src/game/deep/energyPool";
-import { MAX_RANK, RANK_UP, fitPriceNow, ppaQuote, slotsUsed } from "../../../../shared/src/game/deep/energyCore";
+import { MAX_RANK, RANK_UP, batteryCount, fitPriceNow, ppaQuote, slotsUsed, unitRankBlock } from "../../../../shared/src/game/deep/energyCore";
 import { BALANCE, UNIT_NAME, type EnergyDay, type EnergyDeep, type EnergySite, type GenType, type UnitType } from "../../../../shared/src/game/deep/energyTypes";
 import { worldEntity } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
@@ -125,6 +125,16 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
     const def = SITE_BY_ID[site.pool]!;
     return Math.round(BALANCE.unit[type].capex * (brandOf(DEFAULT_BRAND[type])?.capex ?? 1) * (def.capexMult ?? 1));
   };
+  const siteMax = BALANCE.sitesByRank[st.rank] ?? 1;
+  /** 這個場址現在不能再加蓋某種機組的原因；null＝可以 */
+  const unitWhy = (site: EnergySite, type: UnitType): string | null => {
+    const locked = unitRankBlock(type, st.rank);
+    if (locked) return `rank ${type === "wind" ? 2 : type === "geo" ? 5 : type === "battery" ? 3 : 1}`;
+    if (type === "battery") return batteryCount(site) >= BALANCE.batMax ? `最多 ${BALANCE.batMax} 組` : null;
+    if (slotsUsed(site) >= SITE_BY_ID[site.pool]!.slots) return "槽位已滿";
+    if (st.rank === 0 && slotsUsed(site) >= BALANCE.rank0MaxUnits) return `rank 0 最多 ${BALANCE.rank0MaxUnits} 組`;
+    return null;
+  };
   const shown = st.sites[Math.min(siteIdx, st.sites.length - 1)];
   const view = viewOf(st.last, day);
   const objPanel = (): preact.JSX.Element | null => {
@@ -139,7 +149,7 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
         </div>
         <small class="dim">場址磨耗 {pct(shown.wear ?? 0)}{isDown(st, shown, day) ? "・停機中" : ""}{bat ? `・健康度 ${pct(bat.soh)}・${({ idle: "閒置", arb: "套利", shift: "移位" } as const)[bat.mode]}` : ""}</small>
         <div class="row">
-          <Btn small kind="ghost" onClick={() => act("unitBuild", { site: shown.id, type: obj, n: 1 }, `已下單：${UNIT_NAME[obj]} ×1`)}>加蓋 ×1 {money(siteCapex(shown, obj))}</Btn>
+          <Btn small kind="ghost" disabled={!!unitWhy(shown, obj)} onClick={() => act("unitBuild", { site: shown.id, type: obj, n: 1 }, `已下單：${UNIT_NAME[obj]} ×1`)}>加蓋 ×1 {unitWhy(shown, obj) ?? money(siteCapex(shown, obj))}</Btn>
           <Btn small kind="ghost" disabled={(shown.wear ?? 0) <= 0} onClick={() => act("maintDo", { site: shown.id, depth: "minor" }, "已安排小修")}>小修</Btn>
           {bat && (["idle", "arb", "shift"] as const).map((m) => (
             <Btn key={m} small kind={bat.mode === m ? "primary" : "ghost"} onClick={() => act("setDispatch", { site: shown.id, mode: m }, "已設定蓄電模式")}>{{ idle: "閒置", arb: "套利", shift: "移位" }[m]}</Btn>
@@ -236,7 +246,7 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
         )}
       </Card>
 
-      <Card title="場址與機組">
+      <Card title="場址與機組" right={<Chip tone={st.sites.length >= siteMax ? "amber" : "dim"}>場址 {st.sites.length}／{siteMax}</Chip>}>
         <div class="stack">
           {st.sites.length === 0 && <p class="small dim">還沒有場址。從下面的清單申請第一個場址（rank 0 只有 1 個場址、太陽能最多 4 組）。</p>}
           {st.sites.map((site) => {
@@ -259,27 +269,27 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
                   ))}
                   {bat && <Chip tone="cyan">蓄電 ×{bat.n}・{({ idle: "閒置", arb: "套利", shift: "移位" } as const)[bat.mode]}・SOH {pct(bat.soh)}</Chip>}
                   {site.builds.map((b, i) => (
-                    <Chip key={i} tone="amber">施工：{UNIT_NAME[b.type]} ×{b.n}（{pct(b.paid / b.total)} 已付{b.stalled ? `・停工 ${b.stalled} 天` : ""}）</Chip>
+                    <Chip key={i} tone="amber">施工：{UNIT_NAME[b.type]} ×{b.n}（剩 {Math.max(0, b.done - day)} 天・{pct(b.paid / b.total)} 已付{b.stalled ? `・停工 ${b.stalled} 天` : ""}）</Chip>
                   ))}
                 </div>
                 <div class="row">
                   {[...def.allow, "battery" as const].map((ty) => (
-                    <Btn key={ty} small kind="ghost" onClick={() => act("unitBuild", { site: site.id, type: ty, n: 1 }, `已下單：${UNIT_NAME[ty]} ×1`)}>
-                      ＋{UNIT_NAME[ty]} {money(siteCapex(site, ty))}
+                    <Btn key={ty} small kind="ghost" disabled={!!unitWhy(site, ty)} onClick={() => act("unitBuild", { site: site.id, type: ty, n: 1 }, `已下單：${UNIT_NAME[ty]} ×1`)}>
+                      ＋{UNIT_NAME[ty]} {unitWhy(site, ty) ?? money(siteCapex(site, ty))}
                     </Btn>
                   ))}
                 </div>
                 <div class="row">
                   <small class="dim">賣電</small>
                   {(["market", "fit", "fip"] as const).map((r) => (
-                    <Btn key={r} small kind={site.route === r ? "primary" : "ghost"} onClick={() => act("setRoute", { site: site.id, route: r }, "已設定賣電制度")}>
-                      {{ market: "市場", fit: `FIT ¥${fitPriceNow(def.allow[0] as GenType, day).toFixed(1)}`, fip: "FIP" }[r]}
+                    <Btn key={r} small kind={site.route === r ? "primary" : "ghost"} disabled={r === "fip" && st.rank < 3} onClick={() => act("setRoute", { site: site.id, route: r }, "已設定賣電制度")}>
+                      {{ market: "市場", fit: `FIT ¥${fitPriceNow(def.allow[0] as GenType, day).toFixed(1)}`, fip: st.rank < 3 ? "FIP（rank 3）" : "FIP" }[r]}
                     </Btn>
                   ))}
                   <small class="dim">併網</small>
                   {([1, 2, 3] as const).map((t) => (
-                    <Btn key={t} small kind="ghost" disabled={site.grid.tier >= t && site.grid.firm} onClick={() => act("gridApply", { site: site.id, tier: t, firm: true }, "已申請併網升級")}>
-                      {["", "高壓", "特高壓", "幹線"][t]}（確定接續）
+                    <Btn key={t} small kind="ghost" disabled={st.rank < t || (site.grid.tier >= t && site.grid.firm)} onClick={() => act("gridApply", { site: site.id, tier: t, firm: true }, "已申請併網升級")}>
+                      {["", "高壓", "特高壓", "幹線"][t]}（{st.rank < t ? `rank ${t}` : "確定接續"}）
                     </Btn>
                   ))}
                 </div>
@@ -300,8 +310,9 @@ export function EnergyScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
 
-      <Card title="申請新場址">
+      <Card title="申請新場址" right={<Chip tone={st.sites.length >= siteMax ? "amber" : "dim"}>場址 {st.sites.length}／{siteMax}</Chip>}>
         <div class="stack">
+          <p class="small dim">可持有的場址數看電氣事業資格：現在 rank {st.rank} 最多 {siteMax} 個{st.sites.length >= siteMax ? "，要升級資格才能再申請" : ""}。發電機組佔場址槽位{st.rank === 0 ? `（rank 0 每場址最多 ${BALANCE.rank0MaxUnits} 組）` : ""}，蓄電另計、每場址最多 {BALANCE.batMax} 組。</p>
           {SITES.filter((x) => !owned.has(x.id)).map((x) => {
             const blocked = x.rank > st.rank || st.sites.length >= (BALANCE.sitesByRank[st.rank] ?? 1);
             return (

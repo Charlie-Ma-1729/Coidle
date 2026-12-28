@@ -1,5 +1,7 @@
 // hotel 的專屬畫面（第一期：收益管理）。設計見 docs/venture-hotel.md；框架見 docs/venture-deep-framework.md。歸「hotel」那個子對話所有。
 // 沒有深度狀態的舊飯店不顯示（回到共用面板）。送動作：run({ type: "ventureAct", kind: vkey, action, args }, "已…")。
+import { ordersOf } from "@coidle/shared";
+import { Coming } from "../../components/Coming";
 import { HOTEL_LINK_LABEL } from "../../../../shared/src/game/deep/hotelLinks";
 import { orderedOf, SYN, calendarDay, dayOfTick, dayWeather, hotelPref, ESTATE_HOTEL, estateHotelByPref, railSummary, timeInfo, type GState } from "@coidle/shared";
 import { useState } from "preact/hooks";
@@ -79,6 +81,7 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
   const site = SITES[h.site];
   const rooms = totalRooms(h);
   const cap = roomCapOf(h, s.level);
+  const coming = ordersOf(v).reduce((n, o) => (o.slot.startsWith("room:") ? n + o.n : n), 0);
   const types = BUILDABLE.filter((r) => (h.rooms[r] ?? 0) > 0);
   const fixedLeft = Math.max(1, fixedCostDay(h));
   const buffer = Math.floor(((v.cash ?? 0) - h.escrow) / fixedLeft);
@@ -282,11 +285,17 @@ export function HotelScene({ s, v, vkey }: DeepSceneProps) {
         <>
       <HotelSpaPanel ordered={(slot) => orderedOf(v, slot)} h={h} act={act} day={today} />
 
-      <Card title="🏗️ 客房" right={<Chip>{rooms}／{cap} 間</Chip>}>
+      <Card title="🏗️ 客房" right={<Chip>{`${rooms}／${cap} 間${coming ? `・施工中 ${coming}` : ""}`}</Chip>}>
         <div class="stack">
           <div class="row">
             {BUILDABLE.map((r: RoomId) => (
-              <Btn key={r} small disabled={rooms >= cap} onClick={() => act("build", { room: r, n: 1 }, `已新增${roomName(r)}`)}>
+              <Coming key={`c-${r}`} v={v} slot={`room:${r}`} day={dayOfTick(s.tick)} word={`${roomName(r)}施工中`} />
+            ))}
+          </div>
+          <p class="small dim">客房上限由飯店規模與溫泉地決定；「溫泉客房」要先有源泉。</p>
+          <div class="row">
+            {BUILDABLE.map((r: RoomId) => (
+              <Btn key={r} small disabled={rooms + coming >= cap} onClick={() => act("build", { room: r, n: 1 }, `已新增${roomName(r)}`)}>
                 ＋{roomName(r)} {money(Math.round(ROOM_TYPES[r].cost * site.buildK))}
               </Btn>
             ))}

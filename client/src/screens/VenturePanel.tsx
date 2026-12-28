@@ -1,3 +1,4 @@
+import { Coming } from "../components/Coming";
 import { deepOf, isPlaceAsset } from "@coidle/shared";
 import { CASE_BY_ID, TENDER_KINDS } from "@coidle/shared";
 import type { ComponentChildren } from "preact";
@@ -90,6 +91,11 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
   const adjust = (ids?: string[]) => (
       <Card title="調整規模">
         <div class="stack">
+          <div class="row">
+            {only(ids).map((a) => (
+              <Coming key={`c-${a.id}`} v={v} slot={`a:${a.id}`} day={day} />
+            ))}
+          </div>
           <div class="row">
             {only(ids).map((a) => {
               const max = a.max(s.level);

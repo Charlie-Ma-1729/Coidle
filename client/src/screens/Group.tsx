@@ -1,3 +1,4 @@
+import { Coming } from "../components/Coming";
 import { StaffClients } from "./StaffClients";
 import { useState } from "preact/hooks";
 import {
@@ -178,6 +179,10 @@ export function Staffing({ s, v, game }: { s: PublicMallState; v: StaffingState;
               <input type="number" min={0} max={mc} step={1} value={classes} onInput={(e) => setClasses(Math.max(0, Math.min(mc, Math.round(Number((e.target as HTMLInputElement).value) || 0))))} />
             </Field>
             )}
+          </div>
+          <div class="row">
+            {part !== "class" && <Coming v={v} slot="w:workers" day={day} word="招募中" />}
+            {part !== "disp" && <Coming v={v} slot="w:classes" day={day} word="開班準備中" />}
           </div>
           <p class="small dim">
             招募一人 {money(STAFF_HIRE_COST)}、資遣一人要付 {STAFF_RELEASE_DAYS} 天薪水、開一班 {money(CLASS_OPEN_COST)}（關班免費，但再開要重付）。
