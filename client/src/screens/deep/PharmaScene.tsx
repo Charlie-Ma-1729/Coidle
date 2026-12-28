@@ -303,12 +303,6 @@ export function PharmaScene({ s, v, vkey }: DeepSceneProps) {
       <VTab id="sum">
       <Card title="🏬 與商場的連動" right={<Chip tone="dim">{`商場健康／美容店 ${d.link ?? 0} 間・診所牙科 ${d.clinical ?? 0} 間`}</Chip>}>
         <div class="stack">
-          <p class="small dim">
-            ① 客流：商場裡的藥妝、美容、診所類店（目前 {d.link ?? 0} 間）讓藥妝店與診所客流 +{Math.round(Math.min(PH.linkCap, PH.linkPer * (d.link ?? 0)) * 1000) / 10}%。
-            ② 治験協力：商場的診所與牙科（目前 {d.clinical ?? 0} 間）幫忙募集受試者，二、三期試驗成本 −{Math.round(assistOf(d.clinical ?? 0) * 100)}%（每間 −{Math.round(RND.assistPer * 100)}%，最多 −{Math.round(RND.assistCap * 100)}%）。
-            ③ 自家供貨：上市產品後，商場的藥妝、美容、診所、牙科、美容院等店進貨打折，事業負擔其中 {Math.round(RND.supplyBear * 100)}%。
-            ④ 器材：上市的醫療器材讓自家診所每位病人多收一些（目前 +{Math.round((deviceFeeMult(rnd) - 1) * 100)}%）。
-          </p>
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {([0, 1, 2] as const).map((n) => {
               const need = RND.supplyNeed[n]!;

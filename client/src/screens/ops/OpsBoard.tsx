@@ -343,8 +343,8 @@ function StyleTab({ s, v, vkey }: { s: PublicMallState; v: V; vkey: string }) {
       <Card title="⭐ 口碑" right={<Chip tone={rep >= 65 ? "green" : rep >= 40 ? "dim" : "red"}>{`${repName(rep)}・${Math.round(rep)}`}</Chip>}>
         <Bar v={rep} />
         <p class="small dim">
-          口碑靠方針與店長慢慢累積，每多 1 分營收多 0.3%。現在整體（狀態＋方針＋口碑）對利潤 {effect >= 0 ? "+" : "−"}
-          {Math.round(Math.abs(effect) * 100)}%。
+          目前對利潤 {effect >= 0 ? "+" : "−"}
+          {Math.round(Math.abs(effect) * 100)}%
         </p>
       </Card>
       {v.ops?.exam && (
@@ -368,7 +368,6 @@ function StyleTab({ s, v, vkey }: { s: PublicMallState; v: V; vkey: string }) {
           </Card>
         );
       })}
-      <p class="small dim">方針改了要 {STYLE.policyCooldown} 天才能再改。</p>
     </>
   );
 }

@@ -134,17 +134,16 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
               <b>{money(m.ptsLiab ?? 0)}</b>
             </div>
           </div>
-          <p class="small dim">
-            訂單＝會員 × 下單機率 × 旺季 × 價格／配送費／點數影響；上限是物流中心的出貨量，超過的訂單出不去，晚到會傷口碑、讓會員更快流失。電商抽成 {pct(TECH.take)}、支付手續費 {pct(TECH.payTake)}（付外部網路 {(TECH.payIc * 100).toFixed(1)}%）；點數餘額是欠客人的負債，沒兌換前不能當收入。
-          </p>
         </div>
       </Card>
       </VTab>
-      <VTab id="fc">{facility(["fc"])}</VTab>
+      <VTab id="fc">
+        {facility(["fc"])}
+        {facility(["buy"])}
+      </VTab>
       <VTab id="locker">{facility(["locker"])}</VTab>
       <VTab id="pay">{facility(["hub"])}</VTab>
       <VTab id="data">{facility(["tower", "wifi"])}</VTab>
-      <VTab id="boss">{facility(["buy"])}</VTab>
       <VTab id="ops">
       <Card title="🎛️ 方案" right={<Chip tone="dim">每天都能調</Chip>}>
         <div class="stack">
@@ -216,26 +215,11 @@ export function TechScene({ s, v, vkey }: DeepSceneProps) {
             const cyc = chipCycle(today);
             return (
               <>
-              <p class="small dim">半導體景氣：{cyc > 0.5 ? "過熱" : cyc > 0.15 ? "景氣好" : cyc > -0.15 ? "持平" : cyc > -0.5 ? "偏冷" : "寒冬"}（{cyc >= 0 ? "+" : ""}{Math.round(cyc * 100)}）——和股市東海セミコン、黒潮ロボティクス的景氣訊號是同一條；元件貿易收入 ×{(1 + TECH.chipSwing * cyc).toFixed(2)}，景氣熱時也容易缺貨。</p>
-              <p class="small dim">
-                商場「工坊」的科技研發費現在打 {((1 - rdCostMult(s)) * 100).toFixed(1)}% 折（採購中心帳面 {(procureDiscount(buys) * 100).toFixed(1)}%、實際 {(eff * 100).toFixed(1)}%）。折扣遞減、上限 {Math.round(TECH.buyCap * 100)}%，並和物流採購折扣（目前 {(saving * 100).toFixed(1)}%）共用這個上限，只給自己集團的商場。研發費是一次性的支出，不要為了折扣而多蓋。
-              </p>
+              <p class="small dim">半導體景氣：{cyc > 0.5 ? "過熱" : cyc > 0.15 ? "景氣好" : cyc > -0.15 ? "持平" : cyc > -0.5 ? "偏冷" : "寒冬"}・元件貿易收入 ×{(1 + TECH.chipSwing * cyc).toFixed(2)}</p>
+              <p class="small dim">商場科技研發費 −{((1 - rdCostMult(s)) * 100).toFixed(1)}%（上限 {Math.round(TECH.buyCap * 100)}%，含物流採購折扣）</p>
               </>
             );
           })()}
-        </div>
-      </Card>
-      </VTab>
-      <VTab id="sum">
-      <Card title="🏬 與商場的連動" right={<Chip tone="dim">{`商場 ${link} 間店・取貨櫃站 ${lockers} 座`}</Chip>}>
-        <div class="stack">
-          <p class="small dim">
-            ① 取貨櫃站：設在商場裡，取貨的人順便逛商場，站前客流 +{(lockerTrafficOf(lockers) * 100).toFixed(1)}%（每座 +{TECH.lockerTraffic * 100}%、最多 +{TECH.lockerTrafficCap * 100}%）；商場沒有店時，櫃站只剩一半能量。
-            ② 會員：商場每有一間店，每天多 {TECH.newLink} 位電商新會員（現在 +{link * TECH.newLink}／天）。
-            ③ 支付：商場自己的店算免費加盟（現在 {link} 間），不用開拓團隊就有基本支付額。
-            ④ 取貨比例越高配送越便宜（宅配每單 ¥{TECH.shipCost}、取貨 ¥{TECH.pickCost}）。
-          </p>
-          <p class="small dim">⑤ 館內網路：站前客流 +{(wifiTrafficOf(wifi, wifi > 0 ? (d.ana ?? 0) : 0) * 100).toFixed(1)}%（每個 +{(TECH.wifiTraffic * 100).toFixed(1)}%、最多 +{(TECH.wifiTrafficCap * 100).toFixed(1)}%，進階分析更好；和取貨櫃站合併後仍夾在 +4%）。⑥ 採購中心：商場工坊的研發費折扣（見上）。點數互通已開放：和私鐵的交通卡互通，開關在「方案」卡。</p>
         </div>
       </Card>
       </VTab>

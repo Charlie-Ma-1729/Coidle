@@ -1,4 +1,4 @@
-import { isPlaceAsset } from "@coidle/shared";
+import { deepOf, isPlaceAsset } from "@coidle/shared";
 import { CASE_BY_ID, TENDER_KINDS } from "@coidle/shared";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
@@ -84,6 +84,8 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
   // 整頁畫面裡資產在各自的店面買賣（外食、製藥、科技有自己的建置卡；金融用下面這張）
   const split = !!(game && onBack) && ["food", "pharma", "tech", "finance"].includes(spec.kind);
   const hasBoss = split && spec.kind !== "finance";
+  // 這些事業的設施在自己的房間／地圖裡買賣，帳本不再放第二份（多數伺服器本來就不收）
+  const ownControls = !!(v.deep as Record<string, unknown> | undefined)?.[spec.kind] && (!!deepOf(spec.kind)?.lockLegacyAssets || spec.kind === "logistics" || spec.kind === "hotel");
   const only = (ids?: string[]) => spec.assets.filter((a) => !ids || ids.includes(a.id));
   const adjust = (ids?: string[]) => (
       <Card title="調整規模">
@@ -115,7 +117,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
             })}
           </div>
           <p class="small dim">
-            新增一{only(ids).map((a) => `${a.unit}${a.name} ${money(a.cost)}`).join("、")}；賣出只拿回 {only(ids).map((a) => `${Math.round(a.refund * 100)}%`).join("／")}。
+            新增一{only(ids).map((a) => `${a.unit}${a.name} ${money(a.cost)}（賣出拿回 ${Math.round(a.refund * 100)}%）`).join("、")}。
             {changed ? `這次要花 ${money(cost)}${refund > 0 ? `、拿回 ${money(refund)}` : ""}。` : ""}
           </p>
           <Btn kind="primary" disabled={!changed || s.funds < cost} onClick={() => run({ type: "ventureOps", kind: key, assets: target }, "已調整")}>
@@ -152,7 +154,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
               </Btn>
             ))}
           </div>
-          <p class="small dim">專攻的那條線，經驗越多單價越高（最多 +12%，越後面越慢）；另一條只拿一半。兩條線都在做卻不專攻，兩邊都分心、單價打 94 折，另付 2.5% 管理費。</p>
+          <p class="small dim">專攻線單價最多 +12%；多線並行不專攻會打 94 折。</p>
         </div>
       </Card>
       {!(game && onBack) && <TenderPanel s={s} v={v} vkey={key} kind={spec.kind} />}
@@ -196,12 +198,12 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
           )}
           {slump && <p class="small">{slump.mult >= 1 ? `📈 檔期加成中（×${slump.mult}，到第 ${slump.until} 天前）` : `⚠️ 業績受影響中（×${slump.mult}，到第 ${slump.until} 天前）`}</p>}
           <p class="small dim">
-            {spec.season(day) ? `${spec.season(day)}。` : ""}{spec.tips.join(" ")}
+            {spec.season(day)}
           </p>
-          {!spec.unique && <p class="small dim">對商場的影響：{fx.length > 0 ? fx.join("、") : "目前沒有（還沒投資對應的資產）"}。</p>}
+          {fx.length > 0 && <p class="small dim">對商場的影響：{fx.join("、")}</p>}
         </div>
       </Card>
-      {!split && spec.kind !== "keiba" && spec.assets.length > 0 && adjust()}
+      {!split && !ownControls && spec.kind !== "keiba" && spec.assets.length > 0 && adjust()}
       {!hasBoss && !spec.unique && manage}
       {extra}
       </VTab>

@@ -279,16 +279,6 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
         </div>
       </Card>
       </VTab>
-      <VTab id="sum">
-      <Card title="🗺️ 接下來會長出來的業務">
-        <ul class="small dim" style={{ margin: 0, paddingLeft: 18 }}>
-          <li>✅ 8.1a 集團點數／信用卡（已開放，見上方集團點數卡）。</li>
-          <li>✅ 8.1b 保險（已開放，見上方保險公司）。</li>
-          <li>✅ 8.1c 證券手續費（已開放，見上方證券營業所）。</li>
-          <li>✅ 8.2 玩家放款（已開放，見上方放款業務；借款方在「融資與保險」頁借款）。</li>
-        </ul>
-      </Card>
-      </VTab>
     </>
   );
 }

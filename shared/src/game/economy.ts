@@ -58,7 +58,7 @@ export const VENTURE_REV: Record<string, number> = { logistics: 0.9, hotel: 1.4,
  * 建置成本倍率（開辦費、資產單價）：事業是商場後期資金的出口，要投得多、回收得慢，大後期才賺。
  * 只動成本不動每日收入；退款比例在 registerSpec 會除回來，舊資產不會因漲價而賺差價。
  */
-export const VENTURE_CAPEX: Record<string, number> = { logistics: 4, hotel: 3, energy: 3.5, ads: 3, pharma: 2.7, tech: 2.5, "food.outlet": 6, finance: 1.3 };
+export const VENTURE_CAPEX: Record<string, number> = { logistics: 4, hotel: 3, energy: 3.5, ads: 3, pharma: 2.7, tech: 2.5, "food.outlet": 6, finance: 1.3, keiba: 3 };
 export const ventureCapexMult = (kind: string): number => VENTURE_CAPEX[kind] ?? 1;
 export const ventureRevMult = (kind: string): number => VENTURE_REV[kind] ?? 1;
 

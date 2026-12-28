@@ -133,9 +133,6 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
               <b style={{ color: risk >= 2 ? "#e07a5f" : undefined }}>{risk >= 2 ? "高" : risk === 1 ? "中" : "低"}</b>
             </div>
           </div>
-          <p class="small dim">
-            食品工廠一天最多 {FOOD.plantCap.toLocaleString()} 份，先供外食分店（每間 {FOOD.outletUnits} 份），再供通路櫃位（每個 {FOOD.shelfDemand} 份），最後旅館（有客房才有）。品管不足加上加班，會提高食安召回的風險；召回事件要付大筆賠償或讓銷量掉一段時間。
-          </p>
         </div>
       </Card>
       </VTab>
@@ -295,17 +292,6 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
             <b class="small">📣 行銷（提高知名度成長）</b>
             {tiers(d.mkt ?? 0, "setMkt", ["不做", `一般：${money(FOOD.mktDay[1]!)}／日`, `大檔：${money(FOOD.mktDay[2]!)}／日`], "已調整行銷等級")}
           </div>
-        </div>
-      </Card>
-      </VTab>
-      <VTab id="sum">
-      <Card title="🏬 與商場和其他事業的連動" right={<Chip tone="dim">{`商場食品店 ${link} 間`}</Chip>}>
-        <div class="stack">
-          <p class="small dim">
-            ① 供貨自家商場：有品牌時，商場食品類店進貨打 {(FOOD.mallDiscount * 100).toFixed(0)}% 折（{d.mallOn ? "生效中" : "未生效"}），折扣由事業負擔 {Math.round(FOOD.supplyBear * 100)}%，並讓知名度每天多一點曝光。
-            ② 電子看板（{d.synAds ?? 0} 面）：知名度成長更快。③ 旅館客房（{d.synRooms ?? 0} 間）：開啟旅館供貨。④ 冷鏈倉庫（{d.synCold ?? 0} 座）：降低召回風險。⑤ 私鐵沿線車站：分店客流加成。
-          </p>
-          <p class="small dim">原料行情在 ±{Math.round(FOOD.ingWave * 100)}% 內波動，所在區域的產地遠近另乘一個倍率（目前 ×{(d.ingSite ?? 1).toFixed(2)}）。</p>
         </div>
       </Card>
       </VTab>

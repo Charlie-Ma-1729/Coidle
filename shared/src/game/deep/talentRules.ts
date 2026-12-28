@@ -214,7 +214,7 @@ export const TALENT = {
   rosterMaxHard: 16,
   /** 徵選：費用與一次出幾個人 */
   audition: { 1: vScale(30_000), 2: vScale(120_000), 3: vScale(450_000) } as Record<1 | 2 | 3, number>,
-  candCount: 3,
+  candCount: 12,
   /** 徵選要幾個遊戲日（依等級） */
   auditionDays: { 1: 30, 2: 21, 3: 45 } as Record<1 | 2 | 3, number>,
   lessonDays: 30,

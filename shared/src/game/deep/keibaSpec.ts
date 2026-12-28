@@ -15,7 +15,8 @@ export const KEIBA_SPEC: VentureSpec = {
   name: "賽馬事業",
   icon: "🏇",
   blurb: "經營看台、美食攤位、停車接駁、廄舍與繁殖牧場。主辦和馬票是政府的事。",
-  cost: 1_500_000,
+  // 開辦費固定 ¥3 億（×scale 12 × openMult 2.5 × VENTURE_CAPEX.keiba 3）
+  cost: 10_000_000 / 3,
   minLevel: 6,
   assets: [
     asset("course", "跑道與場地", "🏟️", "座", 2_500_000, 1, "有跑道才能出租給主辦方開賽；要先選定用地"),
