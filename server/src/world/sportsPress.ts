@@ -13,6 +13,8 @@ export type StoryKind = "comeback" | "win" | "rout" | "star" | "hurt" | "title" 
 export interface Story {
   kind: StoryKind;
   text: string;
+  /** 寫的是今天比賽裡的事：等該項目終場（遊戲時間）才發 */
+  after?: Sport;
 }
 /** 一則可寫的素材：fact 給 AI 看，text 是 AI 不能用時直接發的版本 */
 export interface Item extends Story {
@@ -34,6 +36,8 @@ const STARS = 12;
 const MARKS = [10, 20, 30, 40, 50];
 /** 每個項目最多給 AI 幾則素材 */
 const PER_SPORT = 10;
+/** 聯賽在每天 00:00 一次算完；週刊當作這個遊戲時間終場 */
+const FINAL_HOUR: Record<Sport, number> = { soccer: 17, baseball: 21.5 };
 const SPORT_NAME: Record<Sport, string> = { baseball: "棒球", soccer: "足球" };
 
 const record = (c: Club) => (c.sport === "soccer" ? `${c.st.w} 勝 ${c.st.d} 和 ${c.st.l} 敗` : `${c.st.w} 勝 ${c.st.l} 敗`);
@@ -62,7 +66,7 @@ function matchItems(w: SportsWorld, skip: (c: Club) => boolean, rnd: () => numbe
       const final = /決賽|日本一|附加賽|高潮/.test(m.label);
       const story = m.hs === m.as ? { kind: "win" as const, text: `【球場】${h.name} ${m.hs}－${m.as} ${a.name}　雙方握手言和` } : report(m, h, a, rout);
       const result = m.hs === m.as ? "和局" : `${m.hs > m.as ? h.name : a.name}勝${m.comeback ? "（落後後逆轉）" : ""}`;
-      return [{ ...story, sport: h.sport, names: [h.name, a.name], fact: `${m.label}：${h.name}（主場，${record(h)}）${m.hs}－${m.as} ${a.name}（${record(a)}），${result}`, weight: (final ? 8 : 0) + (h.owner || a.owner ? 4 : 0) + (m.comeback ? 2 : 0) + (rout ? 1 : 0) + rnd() }];
+      return [{ ...story, after: h.sport, sport: h.sport, names: [h.name, a.name], fact: `${m.label}：${h.name}（主場，${record(h)}）${m.hs}－${m.as} ${a.name}（${record(a)}），${result}`, weight: (final ? 8 : 0) + (h.owner || a.owner ? 4 : 0) + (m.comeback ? 2 : 0) + (rout ? 1 : 0) + rnd() }];
     });
 }
 
@@ -80,12 +84,12 @@ function playerItems(w: SportsWorld, skip: (c: Club) => boolean, rnd: () => numb
       const base = { sport: c.sport, names: [p.name] };
       if (mine.some((m) => m.hurt.includes(p.id)) && (p.hurt ?? 0) > w.day && (star || c.owner)) {
         const days = p.hurt! - w.day;
-        found.push({ ...base, kind: "hurt", text: `【球界】${c.name}的${p.name}受傷退場\n預計休養 ${days} 天，球團正在調整出賽名單。`, fact: `${c.name}的${star ? "球星" : "球員"}${p.name}（${p.pos}）今天比賽受傷，預計休養 ${days} 天`, weight: 3 + bias });
+        found.push({ ...base, after: c.sport, kind: "hurt", text: `【球界】${c.name}的${p.name}受傷退場\n預計休養 ${days} 天，球團正在調整出賽名單。`, fact: `${c.name}的${star ? "球星" : "球員"}${p.name}（${p.pos}）今天比賽受傷，預計休養 ${days} 天`, weight: 3 + bias });
       }
       const got = mine.reduce((n, m) => n + m.stats.filter((x) => x === p.id).length, 0);
       const line = got ? feat(c, p, got, star) : null;
       const unit = c.sport === "soccer" ? "進球" : p.pos === "投" ? "勝投" : "全壘打";
-      if (line) found.push({ ...base, kind: "star", text: line.text, fact: `${c.name}的${star ? "球星" : "球員"}${p.name}（${p.pos}，${ageOf(p, w.day)} 歲）今天${unit} ${got}，本季累積 ${p.stat ?? 0}`, weight: line.score + bias });
+      if (line) found.push({ ...base, after: c.sport, kind: "star", text: line.text, fact: `${c.name}的${star ? "球星" : "球員"}${p.name}（${p.pos}，${ageOf(p, w.day)} 歲）今天${unit} ${got}，本季累積 ${p.stat ?? 0}`, weight: line.score + bias });
       else if (star) found.push({ ...base, kind: "star", text: `【球界】${c.name}球星${p.name}持續備受矚目\n${ageOf(p, w.day)} 歲的看板球員，是球迷最常討論的名字。`, fact: `背景：${c.name}的球星${p.name}（${p.pos}，${ageOf(p, w.day)} 歲），實力在全聯盟名列前茅${p.stat ? `，本季${unit}累積 ${p.stat}` : ""}${(p.hurt ?? 0) > w.day ? "，目前養傷中" : ""}`, weight: rnd() * 0.5 });
     }
   }
@@ -132,7 +136,7 @@ export function sportsDigest(w: SportsWorld, seen: readonly string[], skip: (c: 
   const resting = [w.bb.stage === "off" ? "棒球休賽季" : "", w.sc.stage === "off" ? "足球休賽季" : ""].filter(Boolean).join("、");
   const post = w.bb.stage === "post" || (w.today ?? []).some((m) => m.day === w.day && /決賽|日本一|附加賽/.test(m.label));
   const all: Draft[] = [
-    ...news.filter((n) => !/受傷|－/.test(n.text)).map((n) => ({ ...bigStory(n.text), sport: n.sport, fact: n.text, names: n.clubs.flatMap((id) => clubs.get(id)?.name ?? []), weight: (n.big ? 6 : 1.5) + (off ? 2 : 0) + rnd() })),
+    ...news.filter((n) => !/受傷|－/.test(n.text)).map((n) => ({ ...bigStory(n.text), ...(n.day === w.day && /奪得|升上|降到|八連勝/.test(n.text) ? { after: n.sport } : {}), sport: n.sport, fact: n.text, names: n.clubs.flatMap((id) => clubs.get(id)?.name ?? []), weight: (n.big ? 6 : 1.5) + (off ? 2 : 0) + rnd() })),
     ...matchItems(w, skip, rnd),
     ...playerItems(w, skip, rnd),
   ];
@@ -149,7 +153,7 @@ export function fallbackStories(d: Digest): Story[] {
   const by = (sport: Sport) => d.items.filter((x) => x.sport === sport);
   const [a, b] = [by("baseball"), by("soccer")];
   const out: Story[] = [];
-  for (let i = 0; out.length < d.min && (a[i] || b[i]); i++) for (const x of [a[i], b[i]]) if (x && out.length < d.min) out.push({ kind: x.kind, text: x.text });
+  for (let i = 0; out.length < d.min && (a[i] || b[i]); i++) for (const x of [a[i], b[i]]) if (x && out.length < d.min) out.push({ kind: x.kind, text: x.text, ...(x.after ? { after: x.after } : {}) });
   return out;
 }
 
@@ -177,7 +181,8 @@ export function acceptStories(out: unknown, d: Digest): Story[] {
     if (checkText(text, { min: 12, max: SOCIAL.maxLength, allowKana: true, playerPlaces: true }) || realNameHit(text)) continue;
     if ((text.match(/\d+/g) ?? []).some((n) => !known.has(n)) || (names.length && !names.some((n) => text.includes(n)))) continue;
     for (const i of src) used.add(i.id);
-    got.push({ kind: src[0]!.kind, text });
+    const after = src.find((i) => i.after === "baseball")?.after ?? src.find((i) => i.after)?.after;
+    got.push({ kind: src[0]!.kind, text, ...(after ? { after } : {}) });
   }
   return got;
 }
@@ -204,6 +209,8 @@ export interface PressHost extends ReplyHost {
   setMeta(key: string, value: string): void;
   now(): number;
   world(): SportsWorld;
+  /** 遊戲日 day 的 hour 點是現實的哪一刻 */
+  gameAt(day: number, hour: number): number;
   /** 不進週刊的球隊（測試商場的） */
   skip(c: Club): boolean;
   /** ai＝AI 寫的稿，要再過一次 AI 自審 */
@@ -214,8 +221,8 @@ export type Ask = (purpose: string, messages: { role: "system" | "user"; content
 const KEY = "sports_press";
 /** 等 AI 多久還沒寫就直接用固定句型 */
 const WAIT_MS = 15 * 60_000;
-/** 一個遊戲日（真實 4 小時）內錯開發完 */
-const SPREAD_MS = 210 * 60_000;
+/** 跟比賽無關的消息：一個遊戲日（真實 4 小時）內隨便哪個時候 */
+const ANYTIME_MS = 230 * 60_000;
 
 export class SportsPress {
   private writing = false;
@@ -262,11 +269,12 @@ export class SportsPress {
     const h = this.host;
     const saved = this.read();
     if (!saved?.pending) return 0;
-    const gap = SPREAD_MS / Math.max(1, stories.length);
-    stories.forEach((s, i) => {
-      const at = h.now() + Math.round(i * gap);
-      const id = h.post(s.text, at, i < ai);
-      scheduleReplies(h, id, at, SPORTS_REPLIES[s.kind], 2 + Math.floor(Math.random() * 4));
+    const lag = { baseball: 0, soccer: 0 };
+    stories.forEach((st, i) => {
+      // 同時終場的幾場隔幾分鐘發
+      const at = st.after ? Math.max(h.now(), h.gameAt(saved.day, FINAL_HOUR[st.after])) + lag[st.after]++ * 3 * 60_000 : h.now() + Math.floor(Math.random() * ANYTIME_MS);
+      const id = h.post(st.text, at, i < ai);
+      scheduleReplies(h, id, at, SPORTS_REPLIES[st.kind], 2 + Math.floor(Math.random() * 4));
     });
     h.setMeta(KEY, JSON.stringify({ day: saved.day, seen: saved.seen } satisfies Saved));
     return stories.length;
