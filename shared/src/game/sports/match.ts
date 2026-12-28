@@ -35,6 +35,8 @@ export interface MatchOut {
   apps: number[];
   stats: number[];
   hurt: number[];
+  /** 勝隊中途落後過 */
+  comeback?: boolean;
 }
 
 const best = (list: Player[], n: number): Player[] => [...list].sort((a, b) => b.ovr - a.ovr || a.id - b.id).slice(0, n);
@@ -62,6 +64,7 @@ export function playBaseball(home: Side, away: Side, seed: number, day: number, 
   const at = [0, 0];
   const score: [number, number] = [0, 0];
   const events: BbEvent[] = [];
+  const trailed = [false, false];
   const stats: number[] = [];
   for (let inn = 1; inn <= 12; inn++) {
     for (const half of [0, 1] as const) {
@@ -128,6 +131,7 @@ export function playBaseball(home: Side, away: Side, seed: number, day: number, 
           }
         }
         score[half] += runs;
+        if (score[0] !== score[1]) trailed[score[0] > score[1] ? 1 : 0] = true;
         if (keep) events.push({ inn, half, bat: bat.name, pit: pit.name, res, runs, outs: Math.min(3, outs), bases, score: [score[0], score[1]] });
         if (half === 1 && inn >= 9 && score[1] > score[0]) break; // 再見
       }
@@ -138,7 +142,7 @@ export function playBaseball(home: Side, away: Side, seed: number, day: number, 
   const win = score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : -1;
   if (win >= 0) stats.push(ups[win]!.pitchers[0]!.id);
   const hurt = apps.filter(() => r() < 0.006);
-  return { away: score[0], home: score[1], ...(keep ? { bb: events } : {}), apps, stats, hurt };
+  return { away: score[0], home: score[1], ...(keep ? { bb: events } : {}), apps, stats, hurt, ...(win >= 0 && trailed[win] ? { comeback: true } : {}) };
 }
 
 export function lineupSc(side: Side, day: number): Player[] {
@@ -164,6 +168,7 @@ export function playSoccer(home: Side, away: Side, seed: number, day: number, ke
   const events: ScEvent[] = [];
   const stats: number[] = [];
   const hurt: number[] = [];
+  const trailed = [false, false];
   for (let min = 3; min <= 92; min += 3) {
     const share = power[0]!.att / (power[0]!.att + power[1]!.att);
     const side = (r() < share ? 0 : 1) as 0 | 1;
@@ -180,6 +185,7 @@ export function playSoccer(home: Side, away: Side, seed: number, day: number, ke
       if (res === "進球") {
         score[side]++;
         stats.push(who.id);
+        if (score[0] !== score[1]) trailed[score[0] > score[1] ? 1 : 0] = true;
       }
       if (keep) events.push({ min, side, res, who: who.name, score: [score[0], score[1]] });
     } else if (u > 0.97) {
@@ -189,5 +195,6 @@ export function playSoccer(home: Side, away: Side, seed: number, day: number, ke
       if (keep) events.push({ min, side, res: injured ? "受傷" : "黃牌", who: p.name, score: [score[0], score[1]] });
     }
   }
-  return { home: score[0], away: score[1], ...(keep ? { sc: events } : {}), apps: xi.flat().map((p) => p.id), stats, hurt };
+  const win = score[0] > score[1] ? 0 : score[1] > score[0] ? 1 : -1;
+  return { home: score[0], away: score[1], ...(keep ? { sc: events } : {}), apps: xi.flat().map((p) => p.id), stats, hurt, ...(win >= 0 && trailed[win] ? { comeback: true } : {}) };
 }
