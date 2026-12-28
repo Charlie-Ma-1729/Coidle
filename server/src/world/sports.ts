@@ -3,7 +3,7 @@ import { BB_LEAGUE_NAME, PREFS_SPORT, SC_TIER_NAME, SPORT_RULE, SPORTS, baseKind
 import type { Repo } from "../db/repo";
 import { addLog } from "../sim/state";
 import { walletOf } from "../sim/wallet";
-import { perkMall, perkPower, perkVenture, PERK_KINDS } from "../../../shared/src/game/sports/perks";
+import { perkMall, perkPower, perkVenture, PERK_KINDS, type ClubPerks } from "../../../shared/src/game/sports/perks";
 import { namingAnnual, rentPerGame, salaryPremium } from "../../../shared/src/game/sports/extras";
 import { ownBrands } from "@coidle/shared";
 import type { SportsBox } from "../sim/deep/sports";
@@ -31,6 +31,7 @@ type Ventures = Record<string, { cash?: number; deep?: Record<string, unknown> }
 
 export class SportsService {
   private cache: SportsWorld | null = null;
+  private gave = false;
   constructor(
     private readonly repo: Repo,
     private readonly host: SportsHost,
@@ -57,7 +58,11 @@ export class SportsService {
   tick(): void {
     const w = this.world();
     const day = this.host.day();
-    if (day <= w.day) return;
+    if (day <= w.day) {
+      // 伺服器剛啟動：加成先發一次，不必等到隔天
+      if (!this.gave) this.givePerks(w, day);
+      return;
+    }
     for (const c of w.clubs) {
       if (!c.owner) continue;
       const s = this.host.read(c.owner.mall);
@@ -79,6 +84,7 @@ export class SportsService {
 
   /** 球隊的名氣分給集團（每天更新，三天沒更新就失效） */
   private givePerks(w: SportsWorld, day: number): void {
+    this.gave = true;
     for (const c of w.clubs) {
       if (!c.owner) continue;
       this.host.mutate(c.owner.mall, (s) => {
@@ -304,8 +310,11 @@ export class SportsService {
             perks: (() => {
               const card = !!s.hq?.cardRate;
               const today = dayOfTick(s.tick);
+              // 照目前人氣即時算（實際生效的值每天更新一次）
+              const live: ClubPerks = {};
+              for (const x of w.clubs) if (x.owner?.mall === mall) live[x.sport] = { until: today, power: perkPower(x.sport, x.tier, x.fame), name: x.name };
               const kinds = [...new Set(Object.keys((s.ventures ?? {}) as Ventures).map(baseKind))].filter((k) => PERK_KINDS.includes(k));
-              return { mall: perkMall(s.sportsPerks, today, card), ventures: kinds.map((k) => ({ kind: k, bonus: perkVenture(s.sportsPerks, today, k, card) })), card, talent: Object.keys((s.ventures ?? {}) as Ventures).some((k) => baseKind(k) === "talent"), gain: Object.values(s.sportsPerks ?? {}).reduce((n, x) => n + (x?.gain ?? 0), 0) };
+              return { mall: perkMall(live, today, card), ventures: kinds.map((k) => ({ kind: k, bonus: perkVenture(live, today, k, card) })), card, talent: Object.keys((s.ventures ?? {}) as Ventures).some((k) => baseKind(k) === "talent"), gain: Object.values(s.sportsPerks ?? {}).reduce((n, x) => n + (x?.gain ?? 0), 0) };
             })(),
             licence: sport === "soccer" && mine.tier > 1 ? licenceBlock(mine, mine.tier - 1) : null,
           }
