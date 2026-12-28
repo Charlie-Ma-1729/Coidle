@@ -5,7 +5,7 @@ import { SportsService, type SportsHost } from "./sports";
 function make() {
   let data: string | null = null;
   let day = dayOfYmd(2027, 11, 10);
-  const repo = { sportsWorld: () => data, setSportsWorld: (d: string) => void (data = d) };
+  const repo = { sportsNewcomers: () => [], sportsWorld: () => data, setSportsWorld: (d: string) => void (data = d) };
   const mall = { level: 7, funds: 0, ventures: { baseball: { cash: 1e14 }, soccer: { cash: 1e14 } }, log: [] as unknown[], tick: 0, nextId: 1 };
   const host: SportsHost = { day: () => day, read: () => mall as never, mutate: (_m, fn) => fn(mall as never), mallIds: () => [1], relaxed: true, prefOf: () => "東京都", now: () => 0 };
   return { svc: new SportsService(repo as never, host), mall, advance: (n: number) => (day += n) };

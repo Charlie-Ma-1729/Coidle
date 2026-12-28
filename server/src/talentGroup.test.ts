@@ -69,7 +69,7 @@ describe("成立團體", () => {
     s.level = 6;
     expect(fails(s, cmd("formGroup", { ids: ids(s) }))).toMatch(/Lv7/);
     let s2 = act(act(base(), "setSpecialty", { area: "singer" }), "audition", { tier: 2 });
-    for (const c of cands(s2)) s2 = act(s2, "sign", { id: c.id, offer: 1.4 });
+    for (const c of cands(s2).slice(0, 3)) s2 = act(s2, "sign", { id: c.id, offer: 1.4 });
     expect(fails(s2, cmd("formGroup", { ids: ids(s2) }))).toMatch(/同一個領域的偶像或樂手/);
   });
   it("樂團也能組（專攻樂團）", () => {

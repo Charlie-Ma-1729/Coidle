@@ -2,6 +2,7 @@
 .sp-wrap { flex-wrap: wrap; gap: 6px; }
 .sp-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid rgba(127, 127, 127, 0.18); flex-wrap: wrap; }
 .sp-players { max-height: 420px; overflow-y: auto; }
+.sp-bio { display: block; font-size: 12px; }
 .sp-pos { display: inline-block; min-width: 1.4em; text-align: center; }
 .sp-tag { margin-left: 6px; font-size: 12px; color: #e0573f; }
 .sp-tag-line { color: #e0573f; }

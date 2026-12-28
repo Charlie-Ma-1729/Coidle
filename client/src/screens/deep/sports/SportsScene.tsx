@@ -433,7 +433,8 @@ function Players(props: { list: SportsPlayerView[]; sport: Sport; draft?: boolea
             {p.loan && <span class="sp-tag">租借</span>}
             {p.fa && <span class="sp-tag">FA</span>}
             {!!p.form && !props.draft && <span class="small">　{p.form > 1 ? "🔺狀態好" : p.form < -1 ? "🔻低潮" : ""}</span>}
-            <span class="small dim">　{p.age} 歲　{props.draft ? p.note : `實力 ${p.ovr}　年薪 ${yenText(p.salary)}${p.years ? `　約剩 ${p.years} 季` : ""}`}{!props.draft && p.age < 24 ? `　${p.note}` : ""}</span>
+            <span class="small dim">　{p.age} 歲　{props.draft ? "" : `實力 ${p.ovr}　年薪 ${yenText(p.salary)}${p.years ? `　約剩 ${p.years} 季` : ""}`}</span>
+            <small class="sp-bio dim">{p.note}</small>
             {!!p.hurtDays && <span class="sp-tag">傷 {p.hurtDays} 天</span>}
             {p.unhappy && <span class="sp-tag">心生不滿</span>}
           </span>

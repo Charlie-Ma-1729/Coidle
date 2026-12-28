@@ -167,6 +167,18 @@ switch (cmd) {
     console.log(repo.hideTalentNewcomer(id) ? `${id} 已下架：不再出現在徵選（一小時內生效）。` : "找不到這位新人。");
     break;
   }
+  case "sports-newcomers": {
+    for (const r of repo.sportsNewcomers()) {
+      const n = JSON.parse(r.data) as { sport: string; name: string; persona: string };
+      console.log(`${r.id}\t${n.sport}\t${n.name}\t${r.hidden ? "（已下架）" : ""}${n.persona}`);
+    }
+    break;
+  }
+  case "sports-remove": {
+    const id = process.argv[3] ?? "";
+    console.log(repo.hideSportsNewcomer(id) ? `${id} 已下架：名字會換掉（一小時內生效）。` : "找不到這位新人。");
+    break;
+  }
   default:
-    console.log("指令：users | malls | create-overseer [帳號] | rotate-overseer-key [帳號] | reset-password <帳號> | test-mall <帳號> [名稱] | sandbox-mall <overseer帳號> [商場編號] | delete-user <帳號> | settle-grants <商場編號> --service-stopped | holding-check | talent-newcomers | talent-remove <編號>");
+    console.log("指令：users | malls | create-overseer [帳號] | rotate-overseer-key [帳號] | reset-password <帳號> | test-mall <帳號> [名稱] | sandbox-mall <overseer帳號> [商場編號] | delete-user <帳號> | settle-grants <商場編號> --service-stopped | holding-check | talent-newcomers | talent-remove <編號> | sports-newcomers | sports-remove <編號>");
 }

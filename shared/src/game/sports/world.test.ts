@@ -48,7 +48,7 @@ describe("職業運動聯賽", () => {
     const fx = advance(w, dayOfYmd(2029, 3, 1));
     expect(bb.shops![0]!.last!.revenue).toBeGreaterThan(0);
     expect(bb.roster.some((p) => p.dev)).toBe(true);
-    expect(sc.youth!.length).toBe(1);
+    expect(sc.youth!.length).toBe(6);
     ok(act(w, sc, { op: "promote", player: sc.youth![0]!.id }, rich, []));
     expect(fx.some((e) => e.log?.includes("季票"))).toBe(true);
     expect(bb.books!.past.length).toBeGreaterThan(0);

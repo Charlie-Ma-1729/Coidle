@@ -7,7 +7,8 @@ import { namingAnnual, rentPerGame } from "../../../shared/src/game/sports/extra
 import { ownBrands } from "@coidle/shared";
 import type { SportsBox } from "../sim/deep/sports";
 import { act, advance, bbPriceOf, claimClub, ensureManagers, clubByOwner, clubOf, clubStrength, createClub, inBbWindow, initWorld, mediaPerDay, releaseFee, signFee, table, transferValue, upkeepPerDay, wagesPerDay, capacityOf, licenceBlock, rainy, type Club, type Effect, type SportsAction, type SportsWorld } from "../../../shared/src/game/sports/world";
-import { ageOf, scoutNote, type Player } from "../../../shared/src/game/sports/players";
+import { ageOf, profileOf, type Player } from "../../../shared/src/game/sports/players";
+import { MEI, SEI } from "../../../shared/src/game/sports/data";
 
 export interface SportsHost {
   day: () => number;
@@ -65,9 +66,25 @@ export class SportsService {
       const kinds = new Set(Object.keys(have ?? {}).map(baseKind));
       c.syn = { rail: kinds.has("rail"), food: kinds.has("food"), ads: kinds.has("ads"), hotel: kinds.has("hotel"), talent: kinds.has("talent"), tech: kinds.has("tech") };
     }
+    this.syncProspects(w);
     const fx = advance(w, day);
     this.save();
     this.deliver(fx);
+  }
+
+  /** 把還沒出道的 AI 新人放進聯賽；下架的若已在隊上就換回普通名字 */
+  private syncProspects(w: SportsWorld): void {
+    const rows = this.repo.sportsNewcomers();
+    const used = new Set(w.usedProspects ?? []);
+    w.prospects = rows.filter((r) => !r.hidden && !used.has(r.id)).map((r) => ({ id: r.id, ...(JSON.parse(r.data) as { sport: Sport; name: string; persona: string }) }));
+    const gone = new Set(rows.filter((r) => r.hidden).map((r) => r.id));
+    if (!gone.size) return;
+    for (const p of [...w.clubs.flatMap((c) => [...c.roster, ...(c.youth ?? [])]), ...w.free, ...w.draft])
+      if (p.prospect && gone.has(p.prospect)) {
+        p.name = `${SEI[p.id % SEI.length]} ${MEI[(p.id * 7) % MEI.length]}`;
+        delete p.persona;
+        delete p.prospect;
+      }
   }
 
   private deliver(fx: Effect[]): void {
@@ -207,7 +224,7 @@ export class SportsService {
       age: ageOf(p, w.day),
       pos: p.pos,
       ovr: p.ovr,
-      note: scoutNote(p, scout),
+      note: profileOf(w.clubs.find((c) => c.roster.includes(p))?.sport ?? (("投捕一二三游外".includes(p.pos)) ? "baseball" : "soccer"), p, PREFS_SPORT),
       ...(p.foreign ? { foreign: true } : {}),
       salary: p.salary,
       years: p.years,

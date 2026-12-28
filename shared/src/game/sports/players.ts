@@ -11,7 +11,7 @@ export interface Player {
   pos: string;
   /** 目前實力 1–99 */
   ovr: number;
-  /** 素質上限（畫面只給球探評語） */
+  /** 素質上限（不給玩家看） */
   pot: number;
   foreign?: boolean;
   /** 年薪（遊戲幣） */
@@ -38,6 +38,9 @@ export interface Player {
   fa?: number;
   /** 近況 -4～+4 */
   form?: number;
+  /** AI 生成的新人：編號與一句人設 */
+  prospect?: string;
+  persona?: string;
 }
 
 export function rng(seed: number): () => number {
@@ -111,8 +114,15 @@ export function retires(sport: Sport, p: Player, day: number, seed: number): boo
   return rng(mix(seed, p.id, ymdOfDay(day).y, 5))() < (age - from + 1) * 0.11 + (p.ovr < 45 ? 0.3 : 0);
 }
 
-/** 球探眼中的評語；scout 越高越接近真正素質 */
-export function scoutNote(p: Player, scout: number): string {
-  const seen = p.pot + (((mix(p.id, 3) % 21) - 10) * (5 - Math.min(5, scout))) / 5;
-  return seen >= 85 ? "怪物級素質" : seen >= 72 ? "主力級素質" : seen >= 58 ? "可以培養" : "天花板有限";
+const HOME_ABROAD = ["美國", "多明尼加", "委內瑞拉", "古巴", "巴西", "韓國", "澳洲", "西班牙", "阿根廷"];
+const TEMPER = ["話不多，練習到最晚", "開朗，休息室的開心果", "嚴謹自律，作息固定", "好勝心強，不服輸", "慢熱，熟了很會照顧人", "冷靜，大場面不慌", "直覺派，靠手感打球", "愛研究對手影片", "地方應援團很捧場", "受訪時容易害羞", "飯量驚人", "私下熱衷釣魚"];
+
+/** 個人檔案（由編號推出，不占存檔）：生日、出身、身高、慣用手腳、個性。不透露天花板 */
+export function profileOf(sport: Sport, p: Player, homes: readonly string[]): string {
+  const h = mix(p.id, 41);
+  const b = ymdOfDay(p.born);
+  const home = p.foreign ? HOME_ABROAD[h % HOME_ABROAD.length]! : homes[h % homes.length]!;
+  const tall = (sport === "baseball" ? 170 : 167) + ((h >>> 5) % 24) + (p.pos === "門" ? 5 : 0);
+  const hand = sport === "baseball" ? `${(h >>> 11) % 4 === 0 ? "左" : "右"}投${(h >>> 14) % 3 === 0 ? "左" : "右"}打` : `${(h >>> 11) % 5 === 0 ? "左" : "右"}腳`;
+  return `${b.m}/${b.d} 生・${home}・${tall}cm・${hand}・${p.persona ?? TEMPER[(h >>> 17) % TEMPER.length]!}`;
 }

@@ -105,6 +105,9 @@ export interface SportsWorld {
   bb: { season: number; stage: "regular" | "post" | "off"; games: number; series: Series[]; champion?: number };
   sc: { season: number; round: number; stage: "regular" | "off"; cup: number[]; cupRound: number };
   free: Player[];
+  /** 等著出道的 AI 新人（伺服器每次推進前放進來） */
+  prospects?: { id: string; sport: Sport; name: string; persona: string }[];
+  usedProspects?: string[];
   draft: Player[];
   offers: Offer[];
   friendlies: { a: number; b: number; accepted?: boolean; day: number }[];
@@ -159,6 +162,7 @@ export function initWorld(seed: number, day: number): SportsWorld {
   let n = 0;
   for (const tier of [1, 2, 3, 4]) for (let i = 0; i < SC_TIER_SIZE[tier]!; i++, n++) add("soccer", tier, scClubName(PREFS_SPORT[n % PREFS_SPORT.length]!, n), PREFS_SPORT[n % PREFS_SPORT.length]!, scLevel[tier]! + (mix(seed, n, 8) % 9) - 4, n);
   ensureManagers(w);
+  restock(w);
   // 開在賽季中：直接進例行賽
   const md = ymdOfDay(day).m * 100 + ymdOfDay(day).d;
   if (md >= 328 && md <= 1005) w.bb.stage = "regular";
@@ -457,19 +461,49 @@ function sellSeats(w: SportsWorld, sport: Sport, fx: Effect[]): void {
   }
 }
 
+/** AI 生成的新人名字先用掉，沒有就維持程式取的名字 */
+function debut(w: SportsWorld, sport: Sport, p: Player): Player {
+  const i = (w.prospects ?? []).findIndex((x) => x.sport === sport);
+  if (i < 0) return p;
+  const [n] = w.prospects!.splice(i, 1);
+  p.name = n!.name;
+  p.persona = n!.persona;
+  p.prospect = n!.id;
+  delete p.foreign;
+  (w.usedProspects ??= []).push(n!.id);
+  return p;
+}
+
+/** 自由球員市場每個運動至少留這麼多人 */
+export const FREE_FLOOR = 24;
+
+export function restock(w: SportsWorld): void {
+  const next = nid(w);
+  for (const sport of ["baseball", "soccer"] as const) {
+    let have = w.free.filter((p) => isSportPlayer(p, sport)).length;
+    while (have++ < FREE_FLOOR) {
+      const id = next();
+      const r = rng(mix(w.seed, id, 31));
+      const p = genPlayer(sport, id, w.seed, w.day, sport === "baseball" ? bbLevel - 14 + Math.floor(r() * 12) : scLevel[4]! - 4 + Math.floor(r() * 16));
+      p.years = 0;
+      w.free.push(p.foreign || r() < 0.6 ? p : debut(w, sport, p));
+    }
+  }
+}
+
 function youthIntake(w: SportsWorld): void {
   const next = nid(w);
   for (const c of w.clubs) {
     const lv = c.fac.academy ?? 0;
     if (c.sport !== "soccer" || !c.owner) continue;
-    c.youth = Array.from({ length: lv }, () => {
+    c.youth = Array.from({ length: lv ? 4 + lv * 2 : 0 }, () => {
       const id = next();
       const r = rng(mix(w.seed, id, 9));
       const p = genPlayer("soccer", id, w.seed, w.day, 22 + lv * 2, { age: 17, foreign: false });
       p.pot = Math.min(97, p.ovr + 14 + Math.floor(Math.pow(r(), 1.5) * (25 + lv * 7)));
       p.salary = Math.min(ROOKIE_CAP, salaryFor(c, p.ovr));
       p.service = 0;
-      return p;
+      return debut(w, "soccer", p);
     });
   }
 }
@@ -527,7 +561,7 @@ function makeDraft(w: SportsWorld, sport: Sport, n: number): void {
     const p = genPlayer(sport, id, w.seed, w.day, sport === "baseball" ? 40 : 34, { age: r() < 0.5 ? 18 : 22, foreign: false });
     p.pot = Math.min(97, p.ovr + 10 + Math.floor(Math.pow(r(), 1.6) * 45));
     p.service = 0;
-    return p;
+    return debut(w, sport, p);
   });
   if (sport === "baseball") news(w, sport, "選秀名單公布，各球團開始評估。", [], true);
 }
@@ -727,6 +761,7 @@ export function advance(w: SportsWorld, day: number): Effect[] {
   if (day - w.day > 400) w.day = day - 400;
   w.eventPrefs = [];
   ensureManagers(w);
+  restock(w);
   while (w.day < day) {
     w.day++;
     const from = fx.length;

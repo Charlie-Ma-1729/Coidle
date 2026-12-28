@@ -47,7 +47,7 @@ export const FACILITIES = {
   academy: { name: "青訓學院", hint: "每年出青年選手；升甲級、乙級的執照要件（足球）", max: 5, cost: vScale(25_000_000) },
   screen: { name: "大螢幕與燈光", hint: "觀眾與贊助", max: 3, cost: vScale(12_000_000) },
   training: { name: "練習場與宿舍", hint: "選手成長、受傷少", max: 5, cost: vScale(20_000_000) },
-  scout: { name: "球探網", hint: "看得準、選秀與外援更好", max: 5, cost: vScale(10_000_000) },
+  scout: { name: "球探網", hint: "選秀與外援的素質更好", max: 5, cost: vScale(10_000_000) },
   medical: { name: "防護團隊", hint: "傷病少、老將撐得久", max: 3, cost: vScale(8_000_000) },
 } as const;
 export type FacilityId = keyof typeof FACILITIES;

@@ -1243,6 +1243,14 @@ export const MIGRATIONS: string[] = [
     data TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE sports_newcomers (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL,
+    hidden INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+  `,
 ];
 
 export function openDb(path: string): Db {
