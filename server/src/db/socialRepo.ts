@@ -32,6 +32,11 @@ const NOT_QUOTED_BY_NEWS = "AND id NOT IN (SELECT quote_of FROM social_posts WHE
 export class SocialRepo {
   constructor(private readonly db: Db) {}
 
+  /** 某個帳號的主貼文（含還沒到顯示時間的） */
+  newsBy(authorKey: string): { id: number; visibleAt: number; text: string }[] {
+    return this.db.prepare("SELECT id, visible_at AS visibleAt, text FROM social_posts WHERE author_key = ? AND reply_to IS NULL AND status = 'ok' ORDER BY id DESC LIMIT 50").all(authorKey) as { id: number; visibleAt: number; text: string }[];
+  }
+
   add(p: NewPost): number {
     const r = this.db
       .prepare("INSERT INTO social_posts (ts, visible_at, author_key, author_name, handle, author_kind, kind, about_key, topic, user_id, text, reply_to, quote_of, status, reviewed, new_account, base_likes, base_reposts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
