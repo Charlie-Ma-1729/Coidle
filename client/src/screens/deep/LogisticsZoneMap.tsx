@@ -1,6 +1,7 @@
 // 物流的分區管理地圖：全日本主視角（共用 GeoMapView），八大地方當分區，起步在總部所在地方。
 // choropleth＝各地方的貨量／成交率／缺車；圖釘＝營業所、倉庫、港口、機場貨站；連線＝幹線，上面有貨車跑；
 // 點分區看營業所、車隊與貨量，並在這裡開／關營業所、設營運重心、調派優先度、申請許可（動作走 ventureAct）。
+import { ordersOf } from "@coidle/shared";
 import { useState } from "preact/hooks";
 import { PERMITS, ROUTES, ROUTE_BY_ID, VEHICLES, ZONES, ZONE_BY_ID, zoneOfRoute, zonePinName, type ZoneDef } from "../../../../shared/src/game/deep/logisticsData";
 import { fleetCount, routeUnlocked, whCount } from "../../../../shared/src/game/deep/logisticsSim";
@@ -206,7 +207,9 @@ function ZonePanel(props: { zone: ZoneDef; v: GState; st: LogisticsExt; stat: Zo
       {!isBase && (
         <div class="stack">
           {z.permit === 0 ? <p class="small dim">這個地方目前沒有可跑的路線。</p> : z.permit > st.permit ? <p class="small">要先取得許可 P{z.permit} 才能在這裡設營業所（現在 P{st.permit}）。到上方申請。</p> : (
-            <Btn kind="primary" small onClick={() => act("base", { region: z.id }, `已在${z.name}開營業所`)}>開營業所（{money(z.fee)}、日成本 {money(z.daily)}、入札資格從 D 級起算）</Btn>
+            ordersOf(props.v).some((o) => o.slot === `base:${z.id}`) ? <p class="small">🚧 營業所施工中（到貨後可開始接單）。</p> : (
+              <Btn kind="primary" small onClick={() => act("base", { region: z.id }, `已在${z.name}開營業所`)}>開營業所（{money(z.fee)}、日成本 {money(z.daily)}、入札資格從 D 級起算）</Btn>
+            )
           )}
         </div>
       )}

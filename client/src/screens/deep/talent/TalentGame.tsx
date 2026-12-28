@@ -1,11 +1,12 @@
 // 藝人事務所主畫面：整頁就是場景。點房間或藝人跳出和它有關的面板；上面是現金與收支、下面一條「下一步」和功能列。
 import { OwnStores } from "../../../components/OwnStores";
-import { dayOfTick, instanceName, roomsOf, studiosOf, talentOf, timeInfo, SPECS, SPECIALTY_NAME, type GState, type PublicMallState } from "@coidle/shared";
+import { dayOfTick, instanceName, ordersOf, artistsOf, lessonBusy, rosterMax, roomsOf, studioBusy, studiosOf, talentOf, ROOM_SLOTS, STUDIO_SLOTS, timeInfo, SPECS, SPECIALTY_NAME, type GState, type PublicMallState } from "@coidle/shared";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { money } from "../../../format";
 import { talentById } from "../../../../../shared/src/game/talent/pool";
 import type { OfficeScene, View } from "./OfficeScene";
+import { daysLeft, RoomWork } from "../../../components/RoomWork";
 import { ROOM_NAME, actorsOf, nextStep, planOf, tutorialOf, type RoomId } from "./office";
 
 export type Tab = "people" | "jobs" | "tender" | "run" | "books" | "help";
@@ -108,6 +109,9 @@ export function TalentGame(props: { s: PublicMallState; v: GState; vkey: string;
         <div class="tg-name">
           <b>{instanceName(SPECS.talent!, vkey, v)}</b>
           <small class="dim">{t.area ? `專攻 ${SPECIALTY_NAME[t.area]}` : "尚未選專攻"}</small>
+          <small class="tg-cap">
+            藝人 {artistsOf(v).length}／{rosterMax(v)}・上課 {lessonBusy(artistsOf(v))}／{roomsOf(v) * ROOM_SLOTS}・錄音 {studioBusy(artistsOf(v))}／{studiosOf(v) * STUDIO_SLOTS}
+          </small>
         </div>
         <div class="tg-money">
           <b>{money(v.cash ?? s.funds)}</b>
@@ -118,17 +122,31 @@ export function TalentGame(props: { s: PublicMallState; v: GState; vkey: string;
         </div>
       </header>
       <OwnStores venture={vkey} />
+      {ordersOf(v).length > 0 && (
+        <div class="vg-orders">
+          {ordersOf(v).map((o, i) => (
+            <span key={i}>
+              🚧 {o.label}
+              {o.n > 1 ? ` ×${o.n}` : ""}　剩 {Math.max(1, o.due - day)} 天
+            </span>
+          ))}
+        </div>
+      )}
 
       <div class="tg-stage">
         <div class="tg-canvas" ref={host} />
-        {plan.rooms.map((r) => (
-          <button key={r.id} type="button" class="tg-room" style={box(r.x, r.y, r.w, r.h)} onClick={() => open({ room: r.id })}>
-            <span>
-              {!t.area && r.id !== "desk" && r.id !== "office" ? "🔒 " : ""}
-              {ROOM_NAME[r.id]}
-            </span>
-          </button>
-        ))}
+        {plan.rooms.map((r) => {
+          const left = daysLeft(v, r.id === "practice" ? ["a:rehearsal"] : r.id === "studio" ? ["a:studio"] : undefined, day);
+          return (
+            <button key={r.id} type="button" class="tg-room" style={box(r.x, r.y, r.w, r.h)} onClick={() => open({ room: r.id })}>
+              <span>
+                {!t.area && r.id !== "desk" && r.id !== "office" ? "🔒 " : ""}
+                {ROOM_NAME[r.id]}
+                {left !== null ? <>　<RoomWork left={left} /></> : ""}
+              </span>
+            </button>
+          );
+        })}
         {actors.map((a) => (
           <button key={a.id} type="button" class="tg-actor" style={box(a.x - 9, a.y - 30, 18, 34)} aria-label={a.name} onClick={() => open({ artist: a.id })}>
             {actors.filter((x) => x.room === a.room).length <= 4 && <span>{a.name}</span>}

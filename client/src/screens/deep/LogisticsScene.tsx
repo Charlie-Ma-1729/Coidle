@@ -1,5 +1,7 @@
 // logistics 的專屬畫面（第 1 期：調度面板，沒有 Pixi 場景）。設計見 docs/venture-logistics.md；框架見 docs/venture-deep-framework.md。
 // 送動作：run({ type: "ventureAct", kind: vkey, action: "…", args: {…} }, "已…")。
+import { LG, WAREHOUSE_MAX } from "../../../../shared/src/game/deep/logisticsData";
+import { Coming } from "../../components/Coming";
 import { LG_EVENT_BY_ID } from "../../../../shared/src/game/deep/logisticsEvents";
 import { ROUTES, VEHICLES, WAREHOUSES, ROUTE_BY_ID } from "../../../../shared/src/game/deep/logisticsData";
 import { fleetCount, fleetTotal, whCount, routeUnlocked, logiLocalGroup } from "../../../../shared/src/game/deep/logisticsSim";
@@ -118,13 +120,13 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
           })}
         </div>
       </Card>}
-      {(tab === "fleet" || tab === "wh") && <Card title={tab === "fleet" ? "車隊" : "倉庫"} right={<Chip>{fleetTotal(v, st)} 輛車</Chip>}>
+      {(tab === "fleet" || tab === "wh") && <Card title={tab === "fleet" ? "車隊" : "倉庫"} right={<Chip>{`車 ${fleetTotal(v, st)}／${LG.fleetMax(s.level)} 輛${tab === "wh" ? `・每種倉庫最多 ${WAREHOUSE_MAX} 座` : ""}`}</Chip>}>
         <div class="stack">
           {tab === "fleet" && VEHICLES.map((d) => {
             const n = fleetCount(v, st, d.id) + orderedOf(v, d.id === "trucks" ? "a:trucks" : `fleet:${d.id}`);
             return (
               <div key={d.id} class="row">
-                <span style="flex:1">{d.icon} {d.name}　<small class="dim">{money(d.price)}，{d.hint}</small></span>
+                <span style="flex:1">{d.icon} {d.name}　<small class="dim">{money(d.price)}，{d.hint}{d.permit > st.permit ? `・要許可 P${d.permit}（現在 P${st.permit}）` : ""}</small> <Coming v={v} slot={d.id === "trucks" ? "a:trucks" : `fleet:${d.id}`} day={dayOfTick(s.tick)} word="交車中" /></span>
                 <Btn small disabled={n <= 0} onClick={() => confirmThen("賣掉一台車？\n只拿回一部分金額。", () => act("fleet", { id: d.id, n: n - 1 }, "已賣出"), { danger: true })}>−</Btn>
                 <b>{n}</b>
                 <Btn small kind="primary" disabled={d.permit > st.permit} onClick={() => act("fleet", { id: d.id, n: n + 1 }, "已購買")}>＋</Btn>
@@ -135,7 +137,7 @@ export function LogisticsScene({ s, v, vkey }: DeepSceneProps) {
             const n = whCount(v, st, d.id) + orderedOf(v, d.id === "cold" ? "a:cold" : `wh:${d.id}`);
             return (
               <div key={d.id} class="row">
-                <span style="flex:1">{d.icon} {d.name}　<small class="dim">{money(d.price)}，{d.hint}</small></span>
+                <span style="flex:1">{d.icon} {d.name}　<small class="dim">{money(d.price)}，{d.hint}{d.permit > st.permit ? `・要許可 P${d.permit}（現在 P${st.permit}）` : ""}{d.id === "cold" ? `・冷藏倉最多 ${Math.max(0, Math.min(WAREHOUSE_MAX, s.level - 3))} 座（隨商場等級）` : ""}</small> <Coming v={v} slot={d.id === "cold" ? "a:cold" : `wh:${d.id}`} day={dayOfTick(s.tick)} /></span>
                 <Btn small disabled={n <= 0} onClick={() => confirmThen("賣掉一座倉庫？\n只拿回一部分金額。", () => act("warehouse", { id: d.id, n: n - 1 }, "已賣出"), { danger: true })}>−</Btn>
                 <b>{n}</b>
                 <Btn small kind="primary" disabled={d.permit > st.permit} onClick={() => act("warehouse", { id: d.id, n: n + 1 }, "已購買")}>＋</Btn>

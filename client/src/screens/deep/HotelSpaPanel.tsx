@@ -70,6 +70,15 @@ export function HotelSpaPanel({ h, act, day, ordered = () => 0 }: { h: HotelDeep
             {lie && <Chip tone="red" title="招牌寫かけ流し，實際有循環：每天有被舉報的機率">標示不實！</Chip>}
           </div>
           <div class="row">
+            {BATH_IDS.map((b) =>
+              ordered(`bath:${b}`) > 0 ? (
+                <Chip key={`c-${b}`} tone="amber">{`🚧 ${BATHS[b].name} 施工中 ${ordered(`bath:${b}`)}`}</Chip>
+              ) : null,
+            )}
+          </div>
+          {springs.length === 0 && <p class="small dim">要先有源泉（租賃或掘削）才能蓋用溫泉水的浴場。</p>}
+          <p class="small dim">源泉 {springs.length}／{MAX_SPRINGS} 條。</p>
+          <div class="row">
             {BATH_IDS.map((b) => (
               <Btn key={b} small disabled={BATHS[b].units > 0 && springs.length === 0} onClick={() => act("buildBath", { bath: b, n: 1 }, `已新增${BATHS[b].name}`)}>
                 ＋{BATHS[b].name}（現有 {baths[b] ?? 0}）{money(BATHS[b].cost)}
@@ -137,6 +146,7 @@ export function HotelSpaPanel({ h, act, day, ordered = () => 0 }: { h: HotelDeep
                       <td>{ROLES[r].name}（{money(ROLES[r].wage)}/日）</td>
                       <td style="text-align:center">
                         <input type="number" min={0} max={40} step={0.5} style="width:64px" value={(st?.n ?? 0) + ordered(`hire:${r}`)} onChange={(e) => act("hire", { role: r, n: Number((e.target as HTMLInputElement).value) })} />
+                        {ordered(`hire:${r}`) > 0 && <div class="dim">{`招募中 ${ordered(`hire:${r}`)}`}</div>}
                       </td>
                       <td style="text-align:center">Lv.{st?.lv ?? 1}</td>
                       <td style="text-align:center">{cover === undefined ? "—" : `${Math.round(cover * 100)}%`}</td>

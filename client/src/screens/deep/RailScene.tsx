@@ -1,4 +1,6 @@
 // 私鐵（rail）的專屬畫面：沿線動態場景＋工程與營運面板。規則見 shared/src/game/rail.ts；設計見 docs/venture-rail.md。
+import { orderedOf } from "@coidle/shared";
+import { Coming } from "../../components/Coming";
 import { estateRailBuildingsOf, estateRailLiftOf, ESTATE_RAIL, railSummary, SYN, type GState, calendarDay, dayOfTick, dayWeather, railOf, RAIL, THROUGH, THROUGH_IDS, RAIL_LINE_BY_ID, railCanExtend, railNetOf, railPlannedSegs, RAIL_NODE_BY_ID as NODE_BY_ID, timeInfo, assetOf, type RailLineView, CARD_TRANSIT, SPECS, cardEffect, cardOfRail, cardTargetShare, cleanCardName, railCardPartnersFrom } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { api } from "../../api";
@@ -119,6 +121,9 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
               </b>
             </div>
           </div>
+          <p class="small dim">
+            同時施工 {queue.length}／{RAIL.maxQueue} 件。數量上限跟著商場等級提高；列車最多是區間（含施工中）的 2 倍：現在區間 {planned("tracks")}，列車最多 {Math.min(maxOf("trains"), planned("tracks") * 2)} 組。
+          </p>
           {(["tracks", "stations", "trains"] as const).map((id) => {
             const err = lock(id);
             return (
@@ -145,7 +150,7 @@ export function RailScene({ s, spec, v, vkey }: DeepSceneProps) {
           })}
           <div class="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <Btn small kind="ghost" disabled={!!lock("trains")} onClick={() => act("build", { asset: "trains", used: true }, "已買下中古車")}>
-              買大手私鐵的中古車 {money(COSTS.trains! * RAIL.usedCar.price)}（{RAIL.usedCar.days} 天到、故障與電費多）
+              買大手私鐵的中古車 {money(COSTS.trains! * RAIL.usedCar.price)}（{lock("trains") ?? `${RAIL.usedCar.days} 天到、故障與電費多`}）
             </Btn>
             {(st.used ?? 0) > 0 && (
               <Btn small kind="ghost" disabled={!!st.refit} onClick={() => act("refitTrain", {}, "送廠整修")}>
@@ -253,7 +258,7 @@ function CardPanel({ s, v, act }: { s: DeepSceneProps["s"]; v: GState; act: (a: 
   const partners = railCardPartnersFrom(s.ventures as Record<string, GState | undefined>);
   const fx = cardEffect(card, counters, partners);
   const [name, setName] = useState(card?.name ?? "");
-  const locked = s.level < CARD_TRANSIT.minLevel ? `商場 Lv${CARD_TRANSIT.minLevel} 起可設` : !st.line || assetOf(v, "tracks") < 1 ? "要先取得路線並蓋好區間" : counters >= max ? "已達上限" : null;
+  const locked = s.level < CARD_TRANSIT.minLevel ? `商場 Lv${CARD_TRANSIT.minLevel} 起可設` : !st.line || assetOf(v, "tracks") < 1 ? "要先取得路線並蓋好區間" : counters + orderedOf(v, "a:counter") >= max ? "已達上限" : null;
   return (
     <Card title={`💳 ${card?.name ?? "交通卡"}`} right={<Chip tone={counters > 0 ? "green" : "dim"}>{counters > 0 ? `持卡 ${Math.round(fx.share * 100)}%` : "尚未發行"}</Chip>}>
       <div class="stack">
@@ -278,6 +283,7 @@ function CardPanel({ s, v, act }: { s: DeepSceneProps["s"]; v: GState; act: (a: 
           </div>
         </div>
         <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+          <Coming v={v} slot="a:counter" day={dayOfTick(s.tick)} />
           <Btn small kind="primary" disabled={!!locked} onClick={() => act("buyCounter", {}, "已增設發卡櫃台")}>
             {locked ?? `增設發卡櫃台 ${money(def.cost)}`}
           </Btn>

@@ -1,3 +1,4 @@
+import { orderNotice } from "./orderNotice";
 import { ask } from "./components/ConfirmHost";
 import { confirmFor } from "./irreversible";
 import { computed, signal } from "@preact/signals";
@@ -301,8 +302,10 @@ export async function run(cmd: Command, okText?: string): Promise<boolean> {
   if (c && !(await ask(c.message, { ok: c.ok, danger: c.danger }))) return false;
   busy.value = true;
   try {
+    const before = state.value;
     state.value = await api.command(id, cmd);
-    if (okText) toast(okText, "ok");
+    const ordered = cmd.type === "ventureOps" || cmd.type === "ventureAct" || cmd.type === "staffingOps" ? orderNotice(before, state.value!) : null;
+    if (ordered ?? okText) toast((ordered ?? okText)!, "ok");
     return true;
   } catch (e) {
     toast(errMsg(e), "error");

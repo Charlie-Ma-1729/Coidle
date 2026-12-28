@@ -5,7 +5,7 @@ import {
   type GState, type MallState, type VentureOrder,
 } from "@coidle/shared";
 import { ROOM_TYPES } from "../../../shared/src/game/deep/hotelData";
-import { BATHS } from "../../../shared/src/game/deep/hotelSpa";
+import { BATHS, ROLES } from "../../../shared/src/game/deep/hotelSpa";
 import { VEHICLE_BY_ID, WAREHOUSE_BY_ID } from "../../../shared/src/game/deep/logisticsData";
 import { settleFleet } from "../../../shared/src/game/deep/logisticsQual";
 import { addLog } from "./state";
@@ -76,7 +76,7 @@ function labelOf(kind: string, slot: string): string {
     : type === "wh" ? t((WAREHOUSE_BY_ID as Any)[id])
     : type === "base" ? `${t((ZONE_BY_ID as Any)[id]) ?? id}營業所`
     : type === "outlet" ? `${t(stationById(id)) ?? id}站分店`
-    : type === "hire" ? "旅館人手"
+    : type === "hire" ? `旅館人手（${t((ROLES as Any)[id]) ?? id}）`
     : type === "doc" ? "診所醫師"
     : id === "workers" ? "派遣人員" : "班級";
   return found ?? id;

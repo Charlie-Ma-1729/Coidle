@@ -76,7 +76,7 @@ function SharedGame(props: GameProps) {
     setPop({ tab: id, name: nameOf(id), full: !CUTAWAYS[spec.kind]?.rooms.some((r) => r.tab === id) || !cutaway });
   };
   const trouble = issues[0];
-  const next = trouble ? { text: `${trouble.title}，去處理`, tab: scene, tag: "下一步", urgent: true, issue: trouble.id } : { ...nextOf(spec.kind, v, scene), issue: undefined };
+  const next = trouble ? { text: `${trouble.title}，去處理`, tab: scene, tag: "下一步", urgent: true, issue: trouble.id } : { ...nextOf(spec.kind, v, scene, dayOfTick(s.tick)), issue: undefined };
   const full = !!pop && "tab" in pop && !!pop.full;
   const net = v.last ? v.last.revenue - v.last.cost : 0;
   const [below, setBelow] = useState(0);

@@ -132,10 +132,12 @@ export function SportsScene({ s, v, vkey }: DeepSceneProps) {
     ids.map((id) => {
       const f = FACILITIES[id]!;
       const lv = c.fac[id] ?? 0;
+      // 和伺服器相同的前置條件：包廂要指定管理或自有球場、屋頂只能蓋在自有球場
+      const need = id === "box" && c.stadium === "public" ? "要先拿到指定管理或自有球場" : id === "roof" && c.stadium !== "own" ? "要先蓋自有球場" : null;
       return (
         <div key={id} class="sp-row">
-          <span><b>{f.name}</b>　Lv.{lv}／{f.max}<span class="small dim">　{f.hint}</span></span>
-          <Btn small kind="primary" disabled={lv >= f.max} onClick={() => act("upgrade", { facility: id }, `${f.name}升級`)}>{lv >= f.max ? "最高級" : `升級 ${yenText(facilityCost(sport, id, lv + 1))}`}</Btn>
+          <span><b>{f.name}</b>　Lv.{lv}／{f.max}<span class="small dim">　{f.hint}{need ? `・🔒 ${need}（在「營運辦公室」辦理）` : ""}</span></span>
+          <Btn small kind="primary" disabled={lv >= f.max || !!need} onClick={() => act("upgrade", { facility: id }, `${f.name}升級`)}>{lv >= f.max ? "最高級" : `升級 ${yenText(facilityCost(sport, id, lv + 1))}`}</Btn>
         </div>
       );
     });
@@ -172,6 +174,7 @@ export function SportsScene({ s, v, vkey }: DeepSceneProps) {
             {c.stadium !== "own" && <Btn small onClick={() => act("stadium", { to: "own" }, "自有球場啟用")}>蓋自有球場 {yenText(stadiumCost(sport, "own"))}</Btn>}
             {c.naming ? <span class="small">冠名：{c.naming.sponsor}球場（剩 {c.naming.until} 季，年 {yenText(c.naming.annual)}）</span> : c.stadium !== "public" && <Btn small onClick={() => act("naming", {}, "冠名簽約")}>賣冠名權（年約 {yenText(c.namingOffer)}）</Btn>}
           </div>
+          {c.stadium === "public" && <p class="small dim">拿到指定管理或自有球場後，才能賣冠名權、蓋包廂（屋頂只能蓋在自有球場）。</p>}
         </Card>
           </>
         );

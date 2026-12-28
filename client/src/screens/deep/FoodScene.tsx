@@ -1,5 +1,7 @@
 // 外食・食品（food）的專屬畫面：街景動態場景＋營運報表＋設施＋自有品牌（稀有度）＋外食分店（依車站）＋方案＋與商場／其他事業的連動。
 // 規則見 shared/src/game/deep/foodRules.ts；設計見 docs/venture-food.md。
+import { orderedOf, ordersOf } from "@coidle/shared";
+import { Coming } from "../../components/Coming";
 import { useState } from "preact/hooks";
 import { CATEGORIES, FOOD, FOOD_TOPICS, SPECS, brandCap, improveCostOf, labOf, rndLines, vScale, foodNews, STATIONS, dayOfTick, dayWeather, foodOf, foodSeason, ingIndex, outletCostOf, outletsOf, plantsOf, rarityTierName, recallScore, shelvesOf, stationById, timeInfo } from "@coidle/shared";
 import { Btn, Card, Chip } from "../../components/ui";
@@ -59,19 +61,21 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
             .map((a) => {
               const max = a.max(s.level);
               const n = a.id === "plant" ? plants : shelves;
+              const all = n + orderedOf(v, `a:${a.id}`);
               return (
                 <div key={a.id} class="row" style={{ justifyContent: "space-between", gap: 8, flexWrap: "wrap", borderTop: "1px solid var(--line, #2a3350)", paddingTop: 6 }}>
                   <span class="small">
                     <b>
                       {a.icon} {a.name}　{n}／{max} {a.unit}
                     </b>
+                    <Coming v={v} slot={`a:${a.id}`} day={today} />
                     　<span class="dim">{a.hint}</span>
                   </span>
                   <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                    <Btn small kind="primary" disabled={n >= max} onClick={() => act("build", { asset: a.id, n: 1 }, `已新增${a.name}`)}>
-                      {n >= max ? `最多 ${max} ${a.unit}` : `新增 ${money(a.cost)}`}
+                    <Btn small kind="primary" disabled={all >= max} onClick={() => act("build", { asset: a.id, n: 1 }, `已新增${a.name}`)}>
+                      {all >= max ? `最多 ${max} ${a.unit}` : `新增 ${money(a.cost)}`}
                     </Btn>
-                    <Btn small kind="ghost" disabled={n <= 0} onClick={() => act("sell", { asset: a.id }, `已收掉一${a.unit}${a.name}`)}>
+                    <Btn small kind="ghost" disabled={all <= 0} onClick={() => act("sell", { asset: a.id }, `已收掉一${a.unit}${a.name}`)}>
                       收掉（退 {Math.round(a.refund * 100)}%）
                     </Btn>
                   </div>
@@ -146,11 +150,12 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
               <b>
                 {labAsset.icon} {labAsset.name}　{labOf(v)}／{FOOD.labMax} 級
               </b>
+              <Coming v={v} slot="a:lab" day={today} />
               　研發線 {rnd.length}／{rndLines(v)}　<span class="dim">{labAsset.hint}</span>
             </span>
             <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-              <Btn small kind="primary" disabled={labOf(v) >= FOOD.labMax} onClick={() => act("build", { asset: "lab", n: 1 }, "研發中心升級")}>
-                {labOf(v) >= FOOD.labMax ? "已滿級" : `升級 ${money(labAsset.cost)}`}
+              <Btn small kind="primary" disabled={labOf(v) + orderedOf(v, "a:lab") >= FOOD.labMax} onClick={() => act("build", { asset: "lab", n: 1 }, "研發中心升級")}>
+                {labOf(v) + orderedOf(v, "a:lab") >= FOOD.labMax ? "已滿級" : `升級 ${money(labAsset.cost)}`}
               </Btn>
               <Btn small kind="ghost" disabled={labOf(v) <= 0} onClick={() => act("sell", { asset: "lab" }, "研發中心降一級")}>
                 降級（退 {Math.round(labAsset.refund * 100)}%）
@@ -221,11 +226,16 @@ export function FoodScene({ s, v, vkey }: DeepSceneProps) {
       <VTab id="sales">
       <Card title="➕ 開新分店" right={<Chip tone="dim">{`${outlets.length}／${FOOD.outletCap}（每站最多 1 間）`}</Chip>}>
         <div class="stack">
-          {outlets.length < FOOD.outletCap && brands.length > 0 ? (
+          {ordersOf(v).filter((o) => o.slot.startsWith("outlet:")).map((o) => (
+            <p key={o.slot} class="small">
+              🚧 {o.label}　施工中・剩 {Math.max(1, o.due - today)} 天
+            </p>
+          ))}
+          {outlets.length + ordersOf(v).filter((o) => o.slot.startsWith("outlet:")).length < FOOD.outletCap && brands.length > 0 ? (
             <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
               <select value={pick} onChange={(e) => setPick((e.currentTarget as HTMLSelectElement).value)}>
                 <option value="">選擇車站…</option>
-                {stations.map((st) => (
+                {stations.filter((st) => !orderedOf(v, `outlet:${st.id}`)).map((st) => (
                   <option key={st.id} value={st.id}>
                     {st.name}（{TIER_NAME[st.tier]}）{money(outletCostOf(outletBase, st))}
                   </option>

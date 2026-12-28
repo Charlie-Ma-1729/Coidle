@@ -1,5 +1,5 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { castingOf, castingText, fitOf, profileOf, profileText, HOUSE, facilitySellBlocker, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, SPLIT_RULE, WALKIN, wantSplit, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { castingOf, castingText, fitOf, profileOf, profileText, HOUSE, facilitySellBlocker, orderedOf, ordersOf, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, SPLIT_RULE, WALKIN, wantSplit, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, lessonBusy, studioBusy, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { loadNewcomers, newcomersSeen } from "./talent/newcomers";
 import { MediaCard } from "../../components/MediaCard";
@@ -285,6 +285,33 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
   );
 }
 
+/** 藝人名額怎麼來的、現在用掉多少 */
+function RosterNote({ v }: { v: Ctx["v"] }) {
+  const n = artistsOf(v).length;
+  const max = rosterMax(v);
+  const next = Math.min(TALENT.rosterMaxHard, 3 + 2 * (roomsOf(v) + orderedOf(v, "a:rehearsal")));
+  return (
+    <small class="dim">
+      藝人名額 {n}／{max}（還可簽 {Math.max(0, max - n)} 位）。名額＝3＋練習室 {roomsOf(v)} 間×2，最多 {TALENT.rosterMaxHard} 位
+      {next > max ? `；施工中的練習室到貨後變 ${next} 位` : ""}。
+    </small>
+  );
+}
+
+/** 哪些案子要錄音室（聲優配音在外面收錄，不用） */
+function StudioNeeds({ v }: { v: Ctx["v"] }) {
+  const areas = areasOf(talentOf(v));
+  const jobs = [...areas.flatMap(jobsOf), ...EXT_JOBS.filter((j) => j.ext?.areas?.some((a) => areas.includes(a)))];
+  const need = jobs.filter((j) => j.studio);
+  const free = jobs.filter((j) => !j.studio);
+  return (
+    <>
+      <small>🎙️ 要錄音室：{need.length ? `${need.map((j) => j.name).join("、")}、發行單曲` : "發行單曲"}</small>
+      <small class="dim">不用錄音室：{free.map((j) => j.name).join("、")}{areas.includes("voice") ? "（配音在外面的錄音間收錄）" : ""}</small>
+    </>
+  );
+}
+
 function PickArea(p: Ctx) {
   const { act } = useTalent(p);
   return (
@@ -547,6 +574,7 @@ function Recruit(p: Ctx) {
   return (
         <Card title="🔍 徵選" right={<Chip tone={t.pending ? "amber" : "dim"}>{t.pending ? `報名中・剩 ${Math.max(1, t.pending.due - dayOfTick(s.tick))} 天` : t.cands?.length ? `候選 ${t.cands.length} 位` : "尚無候選"}</Chip>}>
           <div class="stack">
+            <RosterNote v={v} />
             {areasOf(t).length > 1 && (
               <div class="row" style={{ gap: 6 }}>
                 {areasOf(t).map((x) => (
@@ -649,12 +677,38 @@ function Facility(p: Ctx & { id: "rehearsal" | "studio" }) {
   const a = SPECS.talent!.assets.find((x) => x.id === id)!;
   const n = id === "rehearsal" ? roomsOf(v) : studiosOf(v);
   const why = facilitySellBlocker(v, id);
+  const slot = `a:${id}`;
+  const coming = orderedOf(v, slot);
+  const max = a.max(s.level);
+  const day = dayOfTick(s.tick);
   return (
-    <Card title={`${a.icon} ${a.name}`} right={<Chip tone="dim">{`${n}／${a.max(s.level)} 間`}</Chip>}>
+    <Card title={`${a.icon} ${a.name}`} right={<Chip tone="dim">{`${n}／${max} 間${coming ? `・施工中 ${coming}` : ""}`}</Chip>}>
       <div class="stack">
         <small class="dim">{id === "rehearsal" ? `每間 ${ROOM_SLOTS} 位同時上課、藝人上限 +2` : `每間 ${STUDIO_SLOTS} 個錄音案`}</small>
+        {id === "rehearsal" ? (
+          <>
+            <small>
+              上課中 {lessonBusy(artistsOf(v))}／{n * ROOM_SLOTS} 位
+            </small>
+            <RosterNote v={v} />
+          </>
+        ) : (
+          <>
+            <small>
+              錄音中 {studioBusy(artistsOf(v))}／{n * STUDIO_SLOTS} 案
+            </small>
+            <StudioNeeds v={v} />
+          </>
+        )}
+        {ordersOf(v)
+          .filter((o) => o.slot === slot)
+          .map((o, i) => (
+            <small key={i}>
+              🚧 施工中{o.n > 1 ? ` ×${o.n}` : ""}　剩 {Math.max(1, o.due - day)} 天
+            </small>
+          ))}
         <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
-          <Btn small kind="ghost" onClick={() => act("buildFacility", { id }, `已增設${a.name}`)}>
+          <Btn small kind="ghost" disabled={n + coming >= max} onClick={() => act("buildFacility", { id }, `已增設${a.name}`)}>
             ＋1 {money(a.cost)}
           </Btn>
           <Btn small kind="ghost" disabled={!!why} onClick={() => act("sellFacility", { id }, `已賣掉一間${a.name}`)}>
@@ -677,7 +731,7 @@ function Catalog(p: Ctx) {
                 <b>
                   {j.icon} {j.name}
                 </b>
-                　{j.days} 天・每日 {money(j.perDay)}（再乘人氣與品質）・人氣 ≥ {j.minPop}・實力 ≥ {j.minSkill}・體力 −{j.drain}／天{j.studio ? "・要錄音室" : ""}
+                　{j.days} 天・每日 {money(j.perDay)}（再乘人氣與品質）・人氣 ≥ {j.minPop}・實力 ≥ {j.minSkill}・體力 −{j.drain}／天{j.studio ? "・🎙️ 要錄音室" : "・不用錄音室"}
                 {j.months ? `・${j.months.join("／")} 月開案` : ""}
                 {j.group ? "・團體案子" : ""}
                 <span class="dim">　{j.hint}</span>
@@ -775,7 +829,7 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender
       case "studio":
         return area ? (
           <>
-            {list(artists.filter((a) => runsOf(a).some((r) => JOB_BY_ID[r.id]?.studio || a.area === "voice")), "現在沒有人在錄音。配音、專輯這類案子要有錄音室，從藝人身上排。")}
+            {list(artists.filter((a) => runsOf(a).some((r) => JOB_BY_ID[r.id]?.studio || a.area === "voice")), "現在沒有人在錄音。專輯、主題曲這類案子要有錄音室（配音不用），從藝人身上排。")}
             <Facility {...c} id="studio" />
           </>
         ) : (
@@ -810,6 +864,7 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender
     case "people":
       return (
         <>
+          <RosterNote v={v} />
           {list(artists, "還沒有藝人，到櫃台徵選。")}
           {area && (
             <Btn kind="primary" onClick={() => go({ kind: "room", room: "desk" })}>

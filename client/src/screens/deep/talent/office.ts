@@ -142,7 +142,8 @@ export function nextStep(v: GState, day: number): NextStep {
     const idle = artists.find((a) => !a.job && !a.lesson && a.plan !== "rest" && jobsOf(a.area).some((j) => !j.group && !jobBlocker(v, a, j, day)));
     if (idle) return { text: `${name(idle)} 閒著，幫對方接個案子`, open: { artist: idle.id } };
   }
-  if (artists.length < rosterMax(v)) return { text: "還有空位，可以再徵選一位藝人", open: { room: "desk" } };
+  const max = rosterMax(v);
+  if (artists.length < max) return { text: `還有 ${max - artists.length} 個藝人名額（現在 ${artists.length}／${max}），可以再徵選`, open: { room: "desk" } };
   if (!t.auto) return { text: "人手滿了：開「自動排檔」可以省下手動排案子", open: { room: "office" } };
   return { text: "一切順利。到社長室看看收支", open: { room: "office" } };
 }

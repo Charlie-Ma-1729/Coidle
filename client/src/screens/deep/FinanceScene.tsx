@@ -1,7 +1,7 @@
 // 金融業（finance）的專屬畫面：銀行街景動態場景＋營運報表＋鎖定準備金（追加）＋之後各期要接的子事業預告。
 // 規則見 shared/src/game/deep/financeRules.ts；設計見 docs/venture-finance.md。分行與手續費倍率在下方的共用面板調整。
 import { useEffect, useState } from "preact/hooks";
-import { CARD, CARD_TIER_NAMES, CARD_TRANSIT, FIN, LEND, cardCapacity, cardView, dayOfTick, dayWeather, exposureLimit, exposureOf, finSeason, insView, lendLimit, lendOutstanding, lendView, liabLimit, lossRatio, reserveOf, timeInfo, type LendRec, type PolicyView } from "@coidle/shared";
+import { CARD, CARD_TIER_NAMES, CARD_TRANSIT, FIN, INS, LEND, cardCapacity, cardView, dayOfTick, dayWeather, exposureLimit, exposureOf, finSeason, insView, lendLimit, lendOutstanding, lendView, liabLimit, lossRatio, reserveOf, timeInfo, type LendRec, type PolicyView } from "@coidle/shared";
 import { api } from "../../api";
 import { Btn, Card, Chip } from "../../components/ui";
 import { money } from "../../format";
@@ -13,7 +13,7 @@ import { VTab } from "../../components/VTabs";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
+export function FinanceScene({ s, v, vkey, spec }: DeepSceneProps) {
   const [amt, setAmt] = useState("");
   const today = dayOfTick(s.tick);
   const clock = timeInfo(s.tick);
@@ -48,6 +48,8 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
   const ok = Number.isInteger(n) && n >= 1 && n <= free;
   const topUp = () => run({ type: "ventureAct", kind: vkey, action: "topUpReserve", args: { amount: n } }, "準備金已追加").then(() => setAmt(""));
   const ratio = FIN.reserveBase > 0 ? reserve / FIN.reserveBase : 0;
+  const lowReserve = reserve < FIN.reserveBase;
+  const reserveNote = lowReserve ? `準備金 ${money(reserve)} 低於開辦水準 ${money(FIN.reserveBase)}，要先到「準備金」頁追加` : null;
   return (
     <>
       <VTab id="map">
@@ -109,9 +111,12 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">
             發卡中心每座撐 {CARD.holdersPerCenter.toLocaleString()} 位卡友（已蓋 {centers} 座，在下方「調整規模」增建）。店家刷卡付 {pct(CARD.interchange)} 手續費給你；你發的點數是負債，由鎖定準備金撐腰：負債超過準備金的 {pct(CARD.liabMult)} 就停發新點數，準備金低於開辦水準連新卡友都收不到。還元越高卡友越多、還會替商場帶來一點客流（最多 +{(CARD.trafficCap * 100).toFixed(1)}%），但最高檔會賠錢。
           </p>
+          {(centers <= 0 || lowReserve) && (
+            <p class="small">⚠️ 發卡需要：至少 1 座發卡中心（現在 {centers} 座）、鎖定準備金不低於 {money(FIN.reserveBase)}{lowReserve ? `（現在 ${money(reserve)}）` : ""}。</p>
+          )}
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {([0, 1, 2, 3] as const).map((t) => (
-              <Btn key={t} small kind={card.tier === t ? "primary" : "ghost"} disabled={card.tier === t} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setCard", args: { tier: t } }, "還元方案已更新")}>
+              <Btn key={t} small kind={card.tier === t ? "primary" : "ghost"} disabled={card.tier === t || (t > 0 && (centers <= 0 || lowReserve))} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setCard", args: { tier: t } }, "還元方案已更新")}>
                 {CARD_TIER_NAMES[t]}
               </Btn>
             ))}
@@ -133,7 +138,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           <div class="kv-grid">
             <div>
               <small class="dim">保單</small>
-              <b>{Object.keys(ins.policies).length} 張</b>
+              <b>{Object.keys(ins.policies).length}／{INS.maxPolicies} 張</b>
             </div>
             <div>
               <small class="dim">承保額度</small>
@@ -153,12 +158,13 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">
             承保其他玩家商場的「營業中斷險」。保費率、保額、負擔額全由系統公式決定（跟霞生命保険一樣），你只決定要不要承保、承保上限（各保單單次理賠上限加總）。承保額度不能超過「準備金 − 點數負債」；理賠只來自商場真的發生的意外停業，且被保人 7 天內領的有上限。賠不起的部分由系統再保險先墊付，你的保險公司進入重整、暫停新單，之後每天從現金與準備金扣回來還。不承保關係企業與同集團。
           </p>
+          {!ins.open && reserveNote && <p class="small">⚠️ 開放承保需要：{reserveNote}。</p>}
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
             <input type="number" min={0} step={1} placeholder="承保上限（金額）" value={insMax} style={{ width: 170 }} onInput={(e) => setInsMax((e.target as HTMLInputElement).value)} />
             <Btn small kind="primary" disabled={insMax === "" || !Number.isFinite(Number(insMax)) || Number(insMax) < 0} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setIns", args: { maxExposure: Math.floor(Number(insMax)) } }, "承保上限已更新").then(() => setInsMax(""))}>
               設定承保上限
             </Btn>
-            <Btn small kind={ins.open ? "ghost" : "primary"} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setIns", args: { open: !ins.open } }, ins.open ? "已停止接新單" : "已開放承保")}>
+            <Btn small kind={ins.open ? "ghost" : "primary"} disabled={!ins.open && lowReserve} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setIns", args: { open: !ins.open } }, ins.open ? "已停止接新單" : "已開放承保")}>
               {ins.open ? "停止接新單" : "開放承保"}
             </Btn>
           </div>
@@ -186,7 +192,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
             </div>
             <div>
               <small class="dim">借款筆數</small>
-              <b>{loans.length} 筆</b>
+              <b>{loans.length}／{LEND.maxLoans} 筆</b>
             </div>
             <div>
               <small class="dim">歷來利息／壞帳</small>
@@ -202,6 +208,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           <p class="small dim">
             把可動用現金借給其他玩家商場（也有 NPC 商家來借）。利率與額度由借款方的評等用系統公式決定（日利 {(LEND.rateMin * 100).toFixed(2)}–{(LEND.rateMax * 100).toFixed(2)}%、固定 {LEND.termDays} 個遊戲日、不接受擔保品），你只決定開不開放、最低評等、單筆與總額上限。借款人違約你就虧本金（沒有系統補貼）；放款總額不能超過準備金。不借關係企業與同集團，同一對商場不能來回借貸。放款還沒收回時，金融業不能撤退。
           </p>
+          {!lend.open && (reserveNote || ins.advance > 0) && <p class="small">⚠️ 開放放款需要：{reserveNote ?? "保險部門重整結束"}。</p>}
           <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
             {(["B", "C", "D"] as const).map((g) => (
               <Btn key={g} small kind={lend.minGrade === g ? "primary" : "ghost"} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setLend", args: { minGrade: g } }, `最低評等改為 ${g}`)}>
@@ -218,7 +225,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
             >
               設定上限
             </Btn>
-            <Btn small kind={lend.open ? "ghost" : "primary"} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setLend", args: { open: !lend.open } }, lend.open ? "已停止放款" : "已開放放款")}>
+            <Btn small kind={lend.open ? "ghost" : "primary"} disabled={!lend.open && (lowReserve || ins.advance > 0)} onClick={() => void run({ type: "ventureAct", kind: vkey, action: "setLend", args: { open: !lend.open } }, lend.open ? "已停止放款" : "已開放放款")}>
               {lend.open ? "停止放款" : "開放放款"}
             </Btn>
           </div>
@@ -243,7 +250,7 @@ export function FinanceScene({ s, v, vkey }: DeepSceneProps) {
           <div class="kv-grid">
             <div>
               <small class="dim">營業所</small>
-              <b>{input.brokers} 間</b>
+              <b>{input.brokers}／{spec.assets.find((a) => a.id === "broker")?.max(s.level) ?? 0} 間</b>
               <small class="dim"> ／每間每日最多 {FIN.brokerCap} 筆</small>
             </div>
             <div>
