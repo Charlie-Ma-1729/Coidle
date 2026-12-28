@@ -1,3 +1,4 @@
+import { openChangelog, releaseUnread, RELEASES } from "../changelog";
 import { AccountCard } from "../components/AccountCard";
 import { DeviceCard } from "../components/DeviceCard";
 import { NotifyCard } from "../components/NotifyCard";
@@ -22,6 +23,8 @@ export function GroupDock() {
   const s = state.value;
   if (!s) return null;
   const todos = groupTodos(s);
+  // 新版本通知只掛在鈴鐺上，不算進「需要處理」
+  if (releaseUnread()) todos.push({ key: "release", icon: "📜", title: `版本更新 v${RELEASES[0]!.version}：${RELEASES[0]!.title}`, action: "看內容", go: () => ((groupWindow.value = null), openChangelog()) });
   const win = groupWindow.value;
   const close = () => (groupWindow.value = null);
   return (

@@ -1,5 +1,5 @@
 // 賽馬事業的新手說明（比照藝人事務所的「說明」）：規則重點＋新手任務。任務同時給下面的「下一步」用。
-import { FOAL_DAYS, STALL_CUT, keibaOf, orderedOf, type GState } from "@coidle/shared";
+import { keibaOf, orderedOf, type GState } from "@coidle/shared";
 import type { AreaId } from "./grounds";
 
 export interface KeibaQuest {
@@ -26,14 +26,10 @@ export function keibaTutorial(v: GState): KeibaQuest[] {
   ];
 }
 
-const HELP: [string, string][] = [
-  ["你在做什麼", "經營賽馬場的設施、攤位、廄舍和繁殖牧場。比賽由主辦方舉辦，你不當馬主、不賣馬票，也影響不了賽果。"],
-  ["開賽日", "畫面上方寫著今天有沒有開賽。門票、停車、廣告和攤位只有開賽日有收入；廄舍和牧場每天都有。"],
-  ["看台與停車", "看台決定能收多少觀眾；停車場和接駁車不夠，想來的人進不來。看台頁可以替下個開賽日排活動。"],
-  ["攤位街", `一律招商：收租金（一天人事費加營業額 ${Math.round(STALL_CUT * 100)}%）。集團有同業態的自有品牌可以讓它進駐。`],
-  ["廄舍與牧場", `每棟廄舍寄養 10 匹；練馬師、廄務員、坡道和泳池讓馬主更願意寄養。幼駒 ${FOAL_DAYS} 天長大，可以拍賣或留下自己寄養。`],
-  ["突發狀況", "園區冒出紅色驚嘆號就點進去處理，趕在當天結算前就好，沒處理會扣當天收入。"],
-  ["花錢", "付款前都會先問你。設備和人員下單後要 1–3 天才到。價格直接打百分比，定太高客人會變少。"],
+const HELP: string[] = [
+  "經營賽馬場的設施、攤位、廄舍和牧場；比賽與馬票是主辦方的事。",
+  "門票、停車、攤位只有開賽日有收入；廄舍和牧場每天都有。",
+  "紅色驚嘆號當天結算前點掉。",
 ];
 
 export function KeibaHelp({ v }: { v: GState }) {
@@ -47,11 +43,12 @@ export function KeibaHelp({ v }: { v: GState }) {
           {q.done ? "✅" : "⬜"} {i + 1}. {q.label}
         </p>
       ))}
-      {HELP.map(([title, text]) => (
-        <p key={title} class="small">
-          <b>{title}</b>
-          <br />
-          {text}
+      <p class="small">
+        <b>重點</b>
+      </p>
+      {HELP.map((t) => (
+        <p key={t} class="small">
+          ・{t}
         </p>
       ))}
     </div>

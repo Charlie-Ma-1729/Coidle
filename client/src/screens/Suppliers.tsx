@@ -231,6 +231,18 @@ function FamilyCard({ s, family }: { s: PublicMallState; family: SupplyFamily })
   );
 }
 
+/** 這種貨要注意：主力供應商出事（含預告），或有店快沒貨 */
+function familyTrouble(s: PublicMallState, family: SupplyFamily): boolean {
+  const st = chosenSupplier(s, family)?.st;
+  if (st && (supplierUnavailable(st, s.tick) || (st.status !== "ok" && st.statusUntil > s.tick) || (st.shock && st.shock.endTick > s.tick))) return true;
+  return s.shops.some((x) => {
+    const cat = CATEGORY_BY_ID[x.category];
+    if (x.mode !== "direct" || FAMILY_OF[x.category] !== family || !cat || !categoryHasStock(cat)) return false;
+    const c = coverDays(x);
+    return x.stock < 1 || (c !== null && c < 1);
+  });
+}
+
 /** 全服供應動態：你認識的供應商裡，哪些正在或即將出事 */
 function ShockOverview({ s }: { s: PublicMallState }) {
   const rows = s.supply.suppliers
@@ -284,10 +296,9 @@ export function Suppliers({ part = "all" }: { part?: "all" | "list" | "events" }
   const prefs = (
     <Card title="📦 供應商與進貨">
       <div class="stack">
-        <p class="small dim">進貨不再只有一個行情價：每種貨品（餐飲、零售的庫存，以及娛樂、服務、旅宿的耗材）都有一位主力供應商，價格、品質、可靠度各不相同。長期合作能換到折扣；而當供應商出狀況——罷工、颱風、食安回收、海關延誤、倒閉——全服商場一起受影響，貨量會依長約與關係好壞優先分配。</p>
         <label class="row">
           <input type="checkbox" checked={s.supply.autoFallback} onChange={(e) => run({ type: "setSupplyPrefs", autoFallback: (e.target as HTMLInputElement).checked })} />
-          <span>主力無法出貨或湊不齊貨時，自動向備用供應商補缺口／買現貨（貴一成到一成半），避免店家斷貨</span>
+          <span>主力缺貨時自動找備用供應商（貴一成到一成半）</span>
         </label>
       </div>
     </Card>
@@ -320,6 +331,7 @@ export function Suppliers({ part = "all" }: { part?: "all" | "list" | "events" }
           <nav class="zones" aria-label="選擇貨品">
             {used.map((f) => (
               <button key={f} class={`zone-tab ${curFam === f ? "active" : ""}`} onClick={() => setFam(f)}>
+                {familyTrouble(s, f) ? "⚠ " : ""}
                 {SUPPLY_FAMILIES[f].icon} {SUPPLY_FAMILIES[f].name}
               </button>
             ))}

@@ -516,7 +516,7 @@ export function FundsCard({ s, to, from }: { s: PublicMallState; to?: string; fr
   return (
     <Card title="🏦 集團資金分配">
       <div class="stack">
-        <p class="small dim">每個事業有自己的現金與損益：收入進自己的現金、買資產與付罰款都從自己的現金出，不夠就要集團撥款（事業現金為負＝欠集團，不能再撥出）。撥款只是把錢從一個口袋搬到另一個，總量不變；上繳利潤、補貼虧損、開新事業的本錢都靠它。集團層的總損益是各家加總。</p>
+        <p class="small dim">撥款只是在口袋之間搬錢；事業現金為負＝欠集團。</p>
         <div class="row">
           <Field label="從">{sel(src, setSrc, from)}</Field>
           <Field label="撥到">{sel(dst, setDst, to)}</Field>
@@ -548,7 +548,7 @@ function OpenNew({ s }: { s: PublicMallState }) {
           const cost = instanceCost(def.cost, n);
           let why: string | null = null;
           if (s.level < def.minLevel) why = `${s.hq ? "過半商場最高等級" : "商場"}要 Lv.${def.minLevel}`;
-          else if (n > 0 && !spec) why = "這個事業只能開一間";
+          else if (n > 0 && (!spec || spec.unique)) why = "這個事業只能開一間";
           else if (n >= MAX_INSTANCES) why = `最多 ${MAX_INSTANCES} 間`;
           else if (n > 0 && s.level < EXTRA_MIN_LEVEL) why = `多開要商場 Lv.${EXTRA_MIN_LEVEL}`;
           else if (n > 0) {
@@ -567,7 +567,7 @@ function OpenNew({ s }: { s: PublicMallState }) {
             <div key={def.kind} class="company-card add" style={{ cursor: "default" }}>
               <span class="c-ico">{def.icon}</span>
               <span class="c-name">{def.name}</span>
-              <small class="dim">{n > 0 ? `已有 ${n} 間，再開第 ${n + 1} 間` : "尚未開辦"}・{money(cost)}</small>
+              <small class="dim">{n > 0 ? (spec?.unique ? "已開辦" : `已有 ${n} 間，再開第 ${n + 1} 間`) : "尚未開辦"}・{money(cost)}</small>
               <input
                 type="text"
                 maxLength={GROUP_NAME_MAX}

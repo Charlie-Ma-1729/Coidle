@@ -48,13 +48,13 @@ describe("藝人經紀：開辦、專攻、徵選、簽約", () => {
     s = act(s, "setSpecialty", { area: "voice" });
     expect(talentOf(v(s)).area).toBe("voice");
   });
-  it("徵選扣費、抽 3 位專攻領域的人；簽約扣簽約金；同 seed 同日同結果", () => {
+  it("徵選扣費、抽 12 位專攻領域的人；簽約扣簽約金；同 seed 同日同結果", () => {
     let s = act(base(), "setSpecialty", { area: "singer" });
     const cash = v(s).cash!;
     s = act(s, "audition", { tier: 2 });
     expect(v(s).cash).toBe(cash - TALENT.audition[2]);
     const cands = (v(s).deep!.talent as TalentDeep).cands!;
-    expect(cands).toHaveLength(3);
+    expect(cands).toHaveLength(TALENT.candCount);
     expect(cands.every((c) => c.id.startsWith("singer-"))).toBe(true);
     const s2 = act(act(base(), "setSpecialty", { area: "singer" }), "audition", { tier: 2 });
     expect((v(s2).deep!.talent as TalentDeep).cands).toEqual(cands);

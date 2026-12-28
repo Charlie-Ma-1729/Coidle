@@ -151,17 +151,17 @@ function MallDrawer(props: { m: AdminMall; ov: Overview; mine: boolean; reload: 
           {m.members_list.map((x) => (
             <div class="ad-row" key={x.userId} style={{ justifyContent: "space-between", padding: "6px 0", borderBottom: "1px solid var(--ad-line)" }}>
               <span>
-                <b>{x.displayName}</b> {x.isOwner && <Badge tone="amber">創辦人</Badge>}
+                <b>{x.displayName}</b> {x.isFounder && <Badge tone="amber">創辦人</Badge>} {x.isOwner && !x.isFounder && <Badge tone="amber">代表</Badge>}
               </span>
               <span class="ad-row">
                 {!x.isOwner && (
                   <button
                     class="ad-link"
                     onClick={async () => {
-                      if (await confirmBox(`把「${x.displayName}」設為創辦人？`, "原本的創辦人會變成一般成員。")) void act(() => post("/owner", { userId: x.userId }), "已轉讓創辦人");
+                      if (await confirmBox(`把「${x.displayName}」設為代表？`, "沒有實際控制人時由代表管事；創辦人紀錄不變。")) void act(() => post("/owner", { userId: x.userId }), "已更換代表");
                     }}
                   >
-                    設為創辦人
+                    設為代表
                   </button>
                 )}
                 <button

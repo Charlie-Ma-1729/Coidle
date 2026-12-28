@@ -1128,6 +1128,14 @@ export interface MallState {
   govAuditUntil?: number;
   /** 同府縣有玩家競馬場開催的那一天（來客增加） */
   raceDay?: number;
+  /** 自家球隊主場比賽的那一天（來客增加） */
+  sportsDay?: number;
+  /** 球隊奪冠的優勝特賣 */
+  sportsSale?: { until: number; club: string };
+  /** 球隊表現對公司估值的影響 */
+  sportsStock?: { until: number; mult: number };
+  /** 球隊名氣帶給集團的加成（docs/sports-club-plan.md） */
+  sportsPerks?: import("./sports/perks").ClubPerks;
   /** 政府政策效果（docs/government.md） */
   govFx?: import("./gov/policy").GovFx[];
   /** 已經收過政策的季 */

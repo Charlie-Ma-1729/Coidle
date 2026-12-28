@@ -3,6 +3,7 @@ import { AUCTION, CASE_BY_ID, COMMISSIONS, GOV_CASES, LICENSE_BY_ID, quarterCase
 import { openDb } from "../db/db";
 import { Repo } from "../db/repo";
 import { MallService } from "../services/mallService";
+import { dailyGroups } from "./gov";
 
 describe("特許競拍規則", () => {
   it("依納稅分三組，沒繳稅的是新銳", () => {
@@ -95,4 +96,45 @@ describe("政府案件", () => {
     }
     expect(service.sync(mallId).govCases![0]!.earned).toBeGreaterThan(0);
   }, 60_000);
+});
+
+describe("出價身分與估價", () => {
+  const DAY_MS = 4 * 3_600_000;
+  const setup = () => {
+    let now = Date.UTC(2026, 11, 26);
+    const repo = new Repo(openDb(":memory:"));
+    const service = new MallService(repo, () => now);
+    const user = repo.createUser("u3", "u3", "x", now);
+    const { mallId } = service.adminCreateTestMall(user, "身分測試");
+    return { repo, service, user, mallId, advance: () => (now += DAY_MS) };
+  };
+
+  it("畫面資料帶出目前是哪座商場", () => {
+    const { service, user, mallId } = setup();
+    expect(service.gov.view(mallId, user).actor).toEqual({ kind: "mall", name: expect.stringContaining("身分測試"), group: null });
+  });
+
+  it("舊算法存的本季底價：沒人出價的項目重算，有人出價的不動；分組與案件不變", () => {
+    const { repo, service, user, mallId } = setup();
+    service.gov.view(mallId, user);
+    const quarter = repo.db.prepare("SELECT quarter FROM gov_quarters").get() as { quarter: number };
+    const data = JSON.parse(repo.govQuarter(quarter.quarter)!);
+    const cases = data.cases as string[];
+    delete data.v;
+    for (const id of Object.keys(data.reserves)) data.reserves[id] = { large: 7, medium: 7, new: 7 };
+    repo.saveGovQuarter(quarter.quarter, JSON.stringify(data));
+    repo.saveGovBid(quarter.quarter, "toto", "m999", 999, user, "new", 7);
+    service.gov.view(mallId, user);
+    const next = JSON.parse(repo.govQuarter(quarter.quarter)!);
+    expect(next.cases).toEqual(cases);
+    expect(next.reserves.tobacco.new).not.toBe(7);
+    expect(next.reserves.toto.new).toBe(7);
+  });
+
+  it("每店每日組數從日報推算，沒紀錄用預設值", () => {
+    const report = { units: 600, groups: 300, shops: [{ id: "a", units: 200 }, { id: "b", units: 80 }] };
+    const s = { shops: [{ id: "a", category: "bar", mode: "direct" }, { id: "b", category: "bar", mode: "direct" }], reports: [report, report] } as never;
+    expect(dailyGroups(s, "bar")).toBe(100);
+    expect(dailyGroups(s, "sushi")).toBe(AUCTION.defaultDailyGroups);
+  });
 });

@@ -203,8 +203,8 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
           {fx.length > 0 && <p class="small dim">對商場的影響：{fx.join("、")}</p>}
         </div>
       </Card>
-      {!split && !ownControls && spec.kind !== "keiba" && adjust()}
-      {!hasBoss && manage}
+      {!split && !ownControls && spec.kind !== "keiba" && spec.assets.length > 0 && adjust()}
+      {!hasBoss && !spec.unique && manage}
       {extra}
       </VTab>
       {tenderPage && spec.kind !== "talent" && <VTab id="tender"><TenderPanel s={s} v={v} vkey={key} kind={spec.kind} /></VTab>}

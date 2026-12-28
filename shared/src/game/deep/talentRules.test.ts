@@ -76,8 +76,8 @@ describe("藝人名冊", () => {
     expect(poolOf("voice")).toHaveLength(100);
     const taken = new Set(["singer-001", "singer-002"]);
     const c = drawCands("singer", 2, 7, APR, 1, taken);
-    expect(c).toHaveLength(3);
-    expect(new Set(c.map((x) => x.id)).size).toBe(3);
+    expect(c).toHaveLength(12);
+    expect(new Set(c.map((x) => x.id)).size).toBe(12);
     expect(c.some((x) => taken.has(x.id))).toBe(false);
     expect(drawCands("singer", 2, 7, APR, 1, taken)).toEqual(c);
     expect(drawCands("singer", 2, 7, APR, 2, taken)).not.toEqual(c);

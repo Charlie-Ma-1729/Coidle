@@ -63,13 +63,12 @@ describe("new mall limits", () => {
     expect((await join(a, w.main.cookie, w.code)).statusCode).toBe(200);
   });
 
-  it("blocks free share transfers and handing over the founder title", async () => {
+  it("blocks free share transfers", async () => {
     const a = make();
     const w = await world(a);
     a.repo.addCash(w.main.id, INITIAL_FUNDS);
     await join(a, w.main.cookie, w.code, true);
     expect(() => a.service.transferShares(w.id, w.alt.id, w.main.id, 100)).toThrow(/無償轉讓/);
-    expect(() => a.service.transferOwner(w.id, w.alt.id, w.main.id)).toThrow(/轉讓創辦人/);
   });
 
   it("dissolves the mall when its founder deletes the account, refunding what others paid", async () => {

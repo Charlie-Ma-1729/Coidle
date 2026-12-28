@@ -1,4 +1,5 @@
 import { backToGroup, groupHomeId } from "./groupNav";
+import { ChangelogHost } from "./screens/Changelog";
 import { GroupDock } from "./screens/GroupDock";
 import { useEffect, useState } from "preact/hooks";
 import type { ComponentType } from "preact";
@@ -98,6 +99,7 @@ function MainApp() {
       {body}
       <Toasts />
       <ConfirmHost />
+      <ChangelogHost />
       <UpdateBanner />
       <TestBar loggedIn={!!user.value} />
       {user.value && <KeibaReminders />}

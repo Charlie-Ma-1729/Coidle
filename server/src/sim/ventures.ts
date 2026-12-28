@@ -103,7 +103,7 @@ export function foundVenture(s: MallState, kind: string, time: { day: number }, 
   if (s.level < def.minLevel) return `商場要達到 Lv.${def.minLevel} 才能開辦「${def.name}」`;
   const spec = SPECS[def.kind];
   const have = instanceKeys(s.ventures, def.kind);
-  if (have.length > 0 && !spec) return `已經開辦「${def.name}」了`;
+  if (have.length > 0 && (!spec || spec.unique)) return `已經開辦「${def.name}」了`;
   const cost = instanceCost(def.cost, have.length);
   // 金融業：門檻特別高，且要同時鎖定一筆準備金（不是開辦費、鎖在事業帳上）
   const isFin = def.kind === "finance";

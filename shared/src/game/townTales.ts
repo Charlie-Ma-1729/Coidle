@@ -77,5 +77,7 @@ export const BUSINESS_TALK: Record<string, { good: readonly string[]; bad: reado
   tech: { good: ["用{biz}付款超快，零錢包可以退休了。"], bad: ["{biz}付款畫面一直轉，後面排隊的人都在看我。"] },
   food: { good: ["{biz}的新菜色太下飯，多添了一碗。", "{biz}的可樂餅邊走邊吃，燙到但值得。"], bad: ["{biz}今天上菜好慢，餓到看別桌發呆。"] },
   finance: { good: ["{biz}的窗口把表格講解得很清楚，難得沒有跑第二趟。"], bad: ["{biz}的提款機前面排好長。"] },
+  baseball: { good: ["{biz}那支球隊逆轉勝，整條街都在聊。", "穿著{biz}的球衣去看球，回程電車上遇到一堆同好。"], bad: ["{biz}又被打爆了，老闆今天臉色很差。"] },
+  soccer: { good: ["{biz}補時進球，球場整個炸開！"], bad: ["{biz}連輸好幾場，降級區看得人胃痛。"] },
   keiba: { good: ["{biz}的直線衝刺太好看了，喊到沒聲音。", "帶小孩去{biz}看馬，回家一直學馬跑。"], bad: ["{biz}散場的車潮塞了好久。"] },
 };

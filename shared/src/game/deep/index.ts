@@ -15,6 +15,7 @@ import { TECH_DEEP } from "./tech";
 import { FOOD_DEEP } from "./food";
 import { FINANCE_DEEP } from "./finance";
 import { KEIBA_DEEP } from "./keiba";
+import { BASEBALL_DEEP, SOCCER_DEEP } from "./sports";
 
 /** 職能：和 permissions.ts 的 CommandScope 對應（動作預設是日常營運 ops；牽涉資金或規模才標 fin／authority） */
 export type DeepActionScope = "ops" | "fin" | "authority";
@@ -42,7 +43,7 @@ export function registerDeep(m: DeepModule): void {
 }
 export const deepOf = (kind: string): DeepModule | undefined => DEEP[kind];
 
-for (const m of [LOGISTICS_DEEP, ADS_DEEP, HOTEL_DEEP, ENERGY_DEEP, RAIL_DEEP, ESTATE_DEEP, TALENT_DEEP, PHARMA_DEEP, TECH_DEEP, FOOD_DEEP, FINANCE_DEEP, KEIBA_DEEP]) registerDeep(m);
+for (const m of [LOGISTICS_DEEP, ADS_DEEP, HOTEL_DEEP, ENERGY_DEEP, RAIL_DEEP, ESTATE_DEEP, TALENT_DEEP, PHARMA_DEEP, TECH_DEEP, FOOD_DEEP, FINANCE_DEEP, KEIBA_DEEP, BASEBALL_DEEP, SOCCER_DEEP]) registerDeep(m);
 
 /** 讀事業的深度狀態（沒有就是 undefined）；各模組自己斷言型別 */
 export const deepStateOf = <T>(v: { deep?: Record<string, unknown> }, kind: string): T | undefined => v.deep?.[kind] as T | undefined;

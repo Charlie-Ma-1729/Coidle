@@ -312,7 +312,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
       user: { id: user.id, username: user.username, displayName: user.display_name, role: user.role === "overseer" ? "overseer" : "player" },
       malls: repo.mallsOfUser(user.id).map((m) => {
         const c = service.peek(m.id)?.clock; // 只讀，不推進時間
-        return { id: m.id, name: m.name, role: m.role, isOwner: m.is_owner === 1, paused: c ? isPaused(c) : false, waiting: c?.holds.events.length ?? 0 };
+        return { id: m.id, name: m.name, role: m.role, isOwner: m.is_owner === 1, isFounder: m.founder === 1, paused: c ? isPaused(c) : false, waiting: c?.holds.events.length ?? 0 };
       }),
     };
   });
@@ -473,6 +473,15 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return { talents: newcomerList(repo) };
   });
 
+  app.get("/api/malls/:id/sports/:sport", async (req) => {
+    const { id, sport } = req.params as { id: string; sport: string };
+    const mallId = Number(id);
+    if (!Number.isInteger(mallId) || (sport !== "baseball" && sport !== "soccer")) throw new ServiceError(400, "請求格式不正確");
+    requireMember(req, mallId);
+    service.sports.tick();
+    return service.sports.view(mallId, service.sync(mallId), sport, Number((req.query as { peek?: string }).peek) || undefined);
+  });
+
   app.get("/api/keiba/prefs", async (req) => (requireUser(req, repo, now()), service.keiba.prefs()));
   app.get("/api/keiba", async (req) => service.keiba.board(requireUser(req, repo, now()).id));
   app.get("/api/keiba/horses", async (req) => {
@@ -593,15 +602,6 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     const aid = Number((req.params as { aid: string }).aid);
     if (!Number.isInteger(aid)) throw new ServiceError(400, "申請編號無效");
     return service.decideApproval(mallId, user.id, aid, body(req).approve === true);
-  });
-
-  app.post("/api/malls/:id/transfer", async (req) => {
-    const mallId = mallIdOf(req.params);
-    const { user } = requireMember(req, mallId);
-    const target = body(req).userId;
-    if (typeof target !== "number" || !Number.isInteger(target)) throw new ServiceError(400, "對象無效");
-    service.transferOwner(mallId, user.id, target);
-    return { members: service.members(mallId) };
   });
 
   // 股權：成員看得到股權表；持股的人（含已離開商場的）可以把股份無償轉給現任成員
@@ -738,7 +738,9 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
   app.get("/api/market/news", async (req) => {
     requireUser(req, repo, now());
     const n = Number((req.query as { limit?: string }).limit);
-    return { items: service.market.newsFeed(Number.isInteger(n) ? Math.min(100, Math.max(1, n)) : 40) };
+    const limit = Number.isInteger(n) ? Math.min(100, Math.max(1, n)) : 40;
+    // 球界大事（奪冠、升降級、入主）也進新聞串
+    return { items: [...service.market.newsFeed(limit), ...service.sports.headlines()].sort((a, b) => b.at - a.at).slice(0, limit) };
   });
   app.get("/api/market/:key/history", async (req) => {
     requireUser(req, repo, now());

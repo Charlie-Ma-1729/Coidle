@@ -304,6 +304,11 @@ input[type="range"] { width: 100%; accent-color: var(--pink); }
 
 /* 集團首頁與事業頁 */
 .group-back { position: fixed; top: 60px; right: 60px; z-index: 40; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: inherit; cursor: pointer; font: inherit; font-size: 0.82rem; }
+/* 手機的店名標牌在頂列下方置中：集團捷徑放到標牌下面一列、讓開右邊的縮放鈕，橫幅再往下讓 */
+@media (max-width: 760px) {
+  .group-back { top: calc(max(8px, env(safe-area-inset-top)) + 98px); right: 58px; }
+  body:has(.group-back) .st-banners { top: calc(max(8px, env(safe-area-inset-top)) + 144px); }
+}
 .group-home { max-width: 1100px; margin: 0 auto; padding: 16px 14px 40px; display: grid; gap: 14px; }
 .group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; }
 .group-head h1 { margin: 0; font-size: 1.4rem; }
@@ -614,6 +619,10 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .gh-field { display: grid; gap: 4px; font-size: 0.82rem; color: var(--dim); }
 .gh-note { margin: 0; color: var(--dim); font-size: 0.78rem; }
 
+.gh-actor { position: sticky; top: 0; z-index: 3; display: grid; gap: 2px; padding: 8px 12px; border: 2px solid #3fc9d6; border-radius: 12px; background: #171c2e; box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45); font-size: 0.8rem; }
+.gh-actor.hq { border-color: #e0a526; }
+.gh-actor b { font-size: 0.95rem; }
+.gh-actor span { color: var(--dim); }
 .gov-signs { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .gov-sign { padding: 4px 14px; border: 3px solid #6b4a2b; border-radius: 3px; background: linear-gradient(#f4e6c4, #dcc48f); color: #3b2a17; font-weight: 700; font-size: 13px; box-shadow: 0 2px 0 #2a1d10; }
 .gov-sign.works { border-color: #8a6d00; background: repeating-linear-gradient(45deg, #ffd43b 0 12px, #f5c518 12px 24px); }
@@ -701,6 +710,8 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .kv-picks button:disabled { opacity: 0.5; }
 /* 攤位街：商場版面塞在事業的全畫面面板裡 */
 .kv-full .tg-panel-body.kv-bare { padding: 0; flex: 1; min-height: 0; display: block; position: relative; overflow: hidden; }
+/* 攤位街只鋪內容區，不蓋到底部分頁列 */
+.vg-body:has(> .kv-street) { position: relative; }
 .kv-street.st-root { position: absolute; inset: 0; }
 .kv-hud { padding: 6px 12px; font-size: 0.85rem; }
 .kv-street-canvas { position: absolute; inset: 0; overflow: hidden; }
@@ -783,3 +794,44 @@ body:has(.st-full) .group-back, body:has(.sheet-backdrop) .group-back { display:
 .vg-body.vg-scene .st-facmap, .vg-body.vg-scene .ads-map, .vg-body.vg-scene .en-map { height: max(220px, calc(100cqh - 112px)) !important; width: 100% !important; max-width: none !important; border-radius: 0; }
 .vg-body.vg-scene div:has(> .gm-root), .vg-body.vg-scene .en-gridmap { height: max(180px, calc(100cqh - 60px)) !important; max-width: none !important; }
 .vg-body.vg-scene .vg-issues, .vg-body.vg-scene .vg-orders, .vg-body.vg-scene .vg-books { padding-inline: 8px; }
+
+/* 更新紀錄（整頁） */
+.changelog { position: fixed; inset: 0; z-index: 300; background: var(--bg); overflow-y: auto; }
+.changelog-head { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; background: var(--bg); }
+.changelog-head button { font-size: 20px; min-width: 40px; min-height: 40px; }
+.changelog-body { max-width: 720px; margin: 0 auto; padding: 0 16px 32px; }
+.changelog-body details { border-left: 3px solid #ff5c8a; padding: 4px 0 4px 14px; margin: 12px 0; }
+.changelog-body summary { cursor: pointer; padding: 6px 0; }
+.changelog-body summary small { margin-right: 10px; opacity: .7; }
+.changelog-body summary b { font-size: 17px; }
+.changelog-body h4 { margin: 8px 0 4px; color: #ff9ab8; }
+.changelog-body ul { margin: 0; padding-left: 18px; line-height: 1.7; }
+/* 政府標案：一行一案，點開才出價 */
+.tc-rules summary { cursor: pointer; color: var(--dim); font-size: 0.85rem; }
+.tc { border: 1px solid var(--line, #2a3150); border-radius: 10px; }
+.tc > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 8px 10px; }
+.tc > summary::-webkit-details-marker { display: none; }
+.tc[open] > summary { border-bottom: 1px solid var(--line, #2a3150); }
+.tc-title, .tc-num { display: grid; min-width: 0; }
+.tc-num { justify-items: end; }
+.tc-body { display: grid; gap: 8px; padding: 10px; }
+.tc-body p { margin: 0; }
+.tc-chips, .tc-actions { flex-wrap: wrap; gap: 6px; align-items: center; }
+.tc-actions { justify-content: flex-end; }
+.tc-actions > label { margin-right: auto; }
+.tc-weights { display: flex; gap: 2px; font-size: 0.75rem; text-align: center; color: #fff; }
+.tc-weights span { flex-basis: 0; min-width: max-content; padding: 2px 4px; border-radius: 4px; }
+.tc-w-price { background: #3f6fb0; } .tc-w-quality { background: #3f8a63; } .tc-w-credit { background: #8a6a3f; }
+.tc-score { display: grid; grid-template-columns: 4.5em 1fr 2.5em; gap: 8px; align-items: center; }
+.tc-score i { height: 8px; border-radius: 4px; background: rgba(127, 127, 127, 0.25); overflow: hidden; }
+.tc-score u { display: block; height: 100%; background: #8a8f9f; }
+.tc-score u.me { background: #ff5c8a; }
+.tc-bid { display: flex; gap: 10px; align-items: center; }
+.tc-bid input { width: 10em; }
+.tc-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tc-stats span { display: grid; }
+@media (max-width: 500px) {
+  .tc > summary { grid-template-columns: 1fr auto; }
+  .tc-title { grid-column: 1 / -1; }
+  .tc-num { justify-items: start; }
+}

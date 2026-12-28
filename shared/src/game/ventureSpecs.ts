@@ -1,5 +1,6 @@
 import { calendarDay } from "./calendar";
 import { KEIBA_SPEC } from "./deep/keibaSpec";
+import { BASEBALL_SPEC, SOCCER_SPEC } from "./deep/sportsSpec";
 import { priceFactor } from "./facilityOps";
 import { weatherAt } from "./weather";
 import { RAIL_SPEC } from "./rail";
@@ -393,8 +394,8 @@ export const ENERGY: VentureSpec = {
   tips: ["PPA 鎖價降低波動，期望值略低於市價（約 96%）。", "太陽能的回收期是四個事業裡最長的，適合吸走後期的大額資金。"],
 };
 
-for (const s of [LOGISTICS, ADS, HOTEL, ENERGY, RAIL_SPEC, ESTATE_SPEC, TALENT_SPEC, PHARMA_SPEC, TECH_SPEC, FOOD_SPEC, FINANCE_SPEC, KEIBA_SPEC]) registerSpec(s);
-export const NEW_SPECS: VentureSpec[] = [LOGISTICS, ADS, HOTEL, ENERGY, RAIL_SPEC, ESTATE_SPEC, TALENT_SPEC, PHARMA_SPEC, TECH_SPEC, FOOD_SPEC, FINANCE_SPEC, KEIBA_SPEC];
+for (const s of [LOGISTICS, ADS, HOTEL, ENERGY, RAIL_SPEC, ESTATE_SPEC, TALENT_SPEC, PHARMA_SPEC, TECH_SPEC, FOOD_SPEC, FINANCE_SPEC, KEIBA_SPEC, BASEBALL_SPEC, SOCCER_SPEC]) registerSpec(s);
+export const NEW_SPECS: VentureSpec[] = [LOGISTICS, ADS, HOTEL, ENERGY, RAIL_SPEC, ESTATE_SPEC, TALENT_SPEC, PHARMA_SPEC, TECH_SPEC, FOOD_SPEC, FINANCE_SPEC, KEIBA_SPEC, BASEBALL_SPEC, SOCCER_SPEC];
 
 /** 所有可以開辦的事業（含人力派遣・教育） */
 export const ALL_VENTURE_DEFS: VentureDef[] = [

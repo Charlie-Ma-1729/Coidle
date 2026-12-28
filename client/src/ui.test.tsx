@@ -927,7 +927,7 @@ describe("screens render with real simulated state", () => {
     expect(container.textContent).not.toContain("海外直輸肉品"); // 還沒發現的不洩漏名字
     expect(container.textContent).toContain("簽 7 天");
     expect(container.textContent).toContain("免費"); // 主力出不了貨，換人免費
-    expect(container.textContent).toContain("自動向備用供應商補缺口");
+    expect(container.textContent).toContain("自動找備用供應商");
   });
 
   it("Suppliers shows contracts and disables switching while one is active", async () => {

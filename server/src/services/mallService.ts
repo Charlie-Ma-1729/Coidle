@@ -261,6 +261,8 @@ import { LendingService } from "../world/lending";
 import { drainRivalNotes } from "../sim/tender";
 import { GovService } from "../world/gov";
 import { KeibaService } from "../world/keiba";
+import { SportsService } from "../world/sports";
+import { testModeEnabled } from "../dev/testServer";
 import { keibaSiteOf, serverRealMsAt, type KeibaBirth, type Venue } from "@coidle/shared";
 import { govQuarterOf } from "@coidle/shared";
 import { RailLineService } from "../world/railLines";
@@ -852,6 +854,15 @@ export class MallService {
         }),
     });
     this.talentMarket = new TalentMarketService(repo, now, entryHost, { read: (id) => this.peek(id) });
+    this.sports = new SportsService(repo, {
+      day: () => dayOfTick(this.serverTick()),
+      read: (id) => this.peek(id),
+      mutate: (id, fn) => void this.mutate(id, fn),
+      mallIds: () => repo.allMallIds(),
+      relaxed: testModeEnabled(),
+      now,
+      prefOf: (s) => stationById(s.site?.station)?.pref,
+    });
     this.deals = new GroupDealService(
       repo,
       now,
@@ -961,6 +972,9 @@ export class MallService {
       mutate: (id, fn) => this.mutate(id, fn),
       controllingGroup: (id) => this.holding.controllingGroupOfMall(id),
       mallIds: () => repo.playerStateIds(),
+      mallName: (id) => this.mallNameOf(id),
+      groupName: (gid) => this.holding.db.group(gid)?.name,
+      hqOf: (gid) => repo.hqOfGroup(gid),
     });
     this.keiba = new KeibaService(repo, { now: () => this.now(), serverTick: () => this.serverTick(), realMsAtTick: (tick) => serverRealMsAt(tick, repo.serverClock()), playerVenues: () => this.keibaVenues(), raceDay: (venues, day) => this.markRaceDay(venues, day), treasury: (amount, day) => repo.addGovTax(0, govQuarterOf(day), amount), prefecture: (pref, amount, day) => repo.addGovTax(-(PREFS.indexOf(pref) + 1), govQuarterOf(day), amount) });
     this.market.setTaxSink((tax) => this.toTreasury(tax));
@@ -1116,6 +1130,7 @@ export class MallService {
   /** 國家更新：特許競拍（docs/government-tenders.md） */
   readonly gov: GovService;
   readonly keiba: KeibaService;
+  readonly sports: SportsService;
 
   /** 給玩家的狀態：附上「這一刻」的伺服器 tick，畫面才能算出商場與伺服器差多少（測試商場不受夾限，不附） */
   private pub(mallId: number, s: MallState): PublicMallState {
@@ -1300,6 +1315,7 @@ export class MallService {
     const nowMs = this.now();
     const mallId = this.repo.createMall(name, code, seed, nowMs);
     this.repo.addMember(mallId, userId, "gm", true, nowMs);
+    this.repo.setFounder(mallId, userId);
     // 集團開的商場：股份歸集團（呼叫端記），不算這個人自己開過的座數
     if (!opts.byGroup) {
       this.repo.setAllShares(mallId, userId, INITIAL_SHARES); // 創辦人起初持有全部股份
@@ -1322,6 +1338,7 @@ export class MallService {
     this.repo.setHq(id, groupId);
     this.repo.setTotalShares(id, HOLDING.shares);
     this.repo.addMember(id, founderId, "gm", true, nowMs);
+    this.repo.setFounder(id, founderId);
     const s = createInitialState(seed, this.repo.serverTick(nowMs), nowMs, { bare: true });
     s.hq = { groupId, malls: 0 };
     s.group = { name, foundedTick: s.tick, treasury: 0 };
@@ -1728,7 +1745,7 @@ export class MallService {
 
   /** 已經有自己的商場：自己開過，或現在是某座一般商場的創辦人 */
   private hasOwnMall(userId: number): boolean {
-    return this.repo.mallsFounded(userId) > 0 || this.repo.mallsOfUser(userId).some((m) => m.is_owner === 1 && !this.repo.isSandbox(m.id) && this.repo.groupOfHq(m.id) === null);
+    return this.repo.mallsFounded(userId) > 0 || this.repo.mallsOfUser(userId).some((m) => m.founder === 1 && !this.repo.isSandbox(m.id) && this.repo.groupOfHq(m.id) === null);
   }
 
   joinMall(code: string, userId: number, role: RoleId | undefined, maxMembers: number, opts: { invest?: boolean } = {}): number {
@@ -1784,14 +1801,13 @@ export class MallService {
     this.emit(mallId, { type: "members", mallId, members: this.members(mallId) });
   }
 
-  /** 離開商場：創辦人要先轉讓；最後一個人離開＝解散商場 */
+  /** 離開商場：最後一個人離開＝解散商場 */
   leaveMall(mallId: number, userId: number): { dissolved: boolean } {
     if (this.repo.groupOfHq(mallId) !== null) throw new ServiceError(409, "集團本部的成員跟著集團股份走，不能自己退出");
     const m = this.repo.member(mallId, userId);
     if (!m) throw new ServiceError(404, "你不在這座商場裡");
     if (m.is_owner && this.levy.held(mallId)) throw new ServiceError(409, "這座商場有開辦規費追徵案，繳清前不能離開或解散");
     const count = this.repo.memberCount(mallId);
-    if (m.is_owner && count > 1) throw new ServiceError(409, "你是創辦人，請先把創辦人轉讓給其他成員");
     if (count <= 1) {
       if (this.holding.db.groupsOfMall(mallId).length > 0) throw new ServiceError(409, "集團持有這座商場的股份，不能解散");
       this.alliances.dropMall(mallId);
@@ -1804,6 +1820,7 @@ export class MallService {
     const before = this.controllerOf(mallId);
     this.repo.dropPendingOf(mallId, userId);
     this.repo.removeMember(mallId, userId, this.now());
+    this.passRepresentative(mallId);
     this.noteControl(mallId, before);
     this.announceMembers(mallId);
     return { dissolved: false };
@@ -1811,7 +1828,7 @@ export class MallService {
 
   /**
    * 現在管事的人：持股過半的實際控制人（要還是現任成員）；沒有就是創辦人。
-   * 請成員離開、轉讓創辦人頭銜、改名、換邀請碼、發股利、核准注資都歸他。
+   * 請成員離開、改名、換邀請碼、發股利、核准注資都歸他。
    */
   authorityOf(mallId: number): number | null {
     // 集團本部：管事的是集團掌權者
@@ -1952,19 +1969,14 @@ export class MallService {
     if (!this.repo.member(mallId, targetId)) throw new ServiceError(404, "找不到這位成員");
     this.repo.dropPendingOf(mallId, targetId);
     this.repo.removeMember(mallId, targetId, this.now());
+    this.passRepresentative(mallId);
     this.announceMembers(mallId);
   }
 
-  /** 轉讓創辦人頭銜：管事的人（實際控制人或創辦人）可以轉，創辦人自己也可以把頭銜交出去 */
-  transferOwner(mallId: number, userId: number, targetId: number): void {
-    const founder = this.repo.members(mallId).find((m) => m.isOwner);
-    if (this.authorityOf(mallId) !== userId && founder?.userId !== userId) this.assertAuthority(mallId, userId, "轉讓創辦人頭銜");
-    if (this.isNewMall(mallId)) throw new ServiceError(403, `商場到 Lv${NEW_MALL.untilLevel} 之前不能轉讓創辦人`);
-    if (founder?.userId === targetId) throw new ServiceError(400, "他已經是創辦人了");
-    if (!this.repo.member(mallId, targetId)) throw new ServiceError(404, "找不到這位成員");
-    if (founder) this.repo.setOwner(mallId, founder.userId, false);
-    this.repo.setOwner(mallId, targetId, true);
-    this.announceMembers(mallId);
+  /** 代表（沒有實際控制人與股東會選任者時代管的人）離開後，交給還在的人裡最早加入的那位。創辦人不受影響 */
+  private passRepresentative(mallId: number): void {
+    const ms = this.repo.members(mallId);
+    if (ms.length && !ms.some((m) => m.isOwner)) this.repo.setOwner(mallId, ms[0]!.userId, true);
   }
 
   renameMall(mallId: number, ownerId: number, name: string): void {
@@ -2286,11 +2298,7 @@ export class MallService {
 
   deleteAccount(userId: number): void {
     this.assertLeavable(userId);
-    if (this.repo.mallsOfUser(userId).some((m) => m.is_owner === 1 && this.levy.held(m.id))) throw new ServiceError(409, "你名下的商場有開辦規費追徵案，繳清前不能刪除帳號");
-    for (const m of this.repo.mallsOfUser(userId)) {
-      const count = this.repo.memberCount(m.id);
-      if (m.is_owner === 1 && count > 1 && !this.isNewMall(m.id)) throw new ServiceError(409, `「${m.name}」還有其他成員，請先轉讓創辦人或離開商場`);
-    }
+    if (this.repo.mallsOfUser(userId).some((x) => x.founder === 1 && this.levy.held(x.id))) throw new ServiceError(409, "你名下的商場有開辦規費追徵案，繳清前不能刪除帳號");
     this.settleDeparture(userId);
     this.handOverShares(userId); // 錢包的錢隨帳號一起消失
     for (const m of this.repo.mallsOfUser(userId)) this.leaveMall(m.id, userId);
@@ -2299,7 +2307,7 @@ export class MallService {
 
   /** 刪帳號前：他創辦的新商場解散；他用一次性起始資金投進別人商場的錢收回（不讓免費資金留給別人） */
   private settleDeparture(userId: number): void {
-    for (const m of this.repo.mallsOfUser(userId)) if (m.is_owner === 1 && this.isNewMall(m.id)) this.dissolveNewMall(m.id, userId);
+    for (const m of this.repo.mallsOfUser(userId)) if (m.founder === 1 && this.isNewMall(m.id)) this.dissolveNewMall(m.id, userId);
     const ids = new Set([...this.repo.mallsOfUser(userId).map((m) => m.id), ...this.repo.holdingsOfUser(userId).map((h) => h.mallId)]);
     for (const id of ids) {
       const amount = this.load(id).grants?.[userId];
@@ -2486,7 +2494,9 @@ export class MallService {
 
   /** 注資換股用的估值：不低於淨資產（浮動帶落後時也不能用低於淨資產的價格買進），和撤資價上限配成「撤資再注資不獲利」 */
   private entryValueOf(mallId: number, s?: MallState): number {
-    return Math.max(this.valueOf(mallId, s), this.navOf(mallId, s));
+    const st = s ?? this.sync(mallId);
+    const sports = st.sportsStock && dayOfTick(st.tick) <= st.sportsStock.until ? st.sportsStock.mult : 1;
+    return Math.max(this.valueOf(mallId, st), this.navOf(mallId, st)) * sports;
   }
 
   private assertEquityMall(mallId: number): void {
@@ -3486,19 +3496,12 @@ export class MallService {
     this.forget(mallId);
   }
 
-  /** 管理用：強制刪除使用者；他創辦且還有別人的商場，先把創辦人轉給最早加入的其他成員 */
+  /** 管理用：強制刪除使用者 */
   adminDeleteUser(userId: number): void {
     this.assertLeavable(userId);
     this.settleDeparture(userId);
     this.handOverShares(userId);
     for (const m of this.repo.mallsOfUser(userId)) {
-      if (m.is_owner === 1) {
-        const next = this.repo.members(m.id).find((x) => x.userId !== userId);
-        if (next) {
-          this.repo.setOwner(m.id, next.userId, true);
-          this.repo.setOwner(m.id, userId, false);
-        }
-      }
       this.leaveMall(m.id, userId);
     }
     this.repo.deleteUser(userId);
@@ -3871,6 +3874,14 @@ export class MallService {
     if (GROUP_HOLDING.enabled && !current.hq && (cmd.type === "foundGroup" || cmd.type === "foundVenture")) return { ok: false, error: "事業改由集團控股公司開辦（個人財務的「集團」分頁）" };
     current = this.visit(mallId, current);
     // 集團內授權：被授權的成員只能在自己的職能與額度內行動（沒被授權的維持現狀）
+    // 職業運動：聯賽是全服共用的，先在副本上試做算出花費，指令（含權限）通過才提交
+    let sportsDone: (() => void) | undefined;
+    if (cmd.type === "ventureAct" && ["baseball", "soccer"].includes(baseKind(cmd.kind))) {
+      const p = this.sports.prepare(mallId, current, cmd.kind, cmd.action, cmd.args ?? {});
+      if (p.error) return { ok: false, error: p.error };
+      cmd = { ...cmd, args: { ...cmd.args, _cost: p.cost ?? 0 } };
+      sportsDone = p.commit;
+    }
     const gate: PermGate = opts.skipPerm ? { kind: "pass" } : this.permGate(mallId, user, current, cmd);
     if (gate.kind === "deny") throw new ServiceError(403, gate.error);
     if (gate.kind === "queued") return { ok: false, error: gate.error };
@@ -3915,6 +3926,7 @@ export class MallService {
     if (isPaused(current.clock) && !isPaused(after.clock)) reanchor(after.clock, after.tick, this.now());
     this.cache.set(mallId, after);
     this.persist(mallId, after);
+    sportsDone?.();
     // 地的所有權記在商場上（本部的 wholly 只是快照）
     const site = land === null ? undefined : after.hq?.wholly?.find((w) => w.id === land)?.site;
     if (land !== null && site) {
@@ -3942,6 +3954,7 @@ export class MallService {
   previewCost(mallId: number, user: { id: number; displayName: string }, cmd: Command): number {
     if (cmd.type !== "ventureOps" && cmd.type !== "ventureAct" && cmd.type !== "ventureSpecial") return 0;
     const current = this.sync(mallId);
+    if (cmd.type === "ventureAct" && ["baseball", "soccer"].includes(baseKind(cmd.kind))) return this.sports.prepare(mallId, current, cmd.kind, cmd.action, cmd.args ?? {}).cost ?? 0;
     const r = applyCommand(current, cmd, { id: String(user.id), name: user.displayName });
     if (!r.ok) return 0;
     const total = (x: MallState) => x.funds + groupCashOf(x);
@@ -4167,14 +4180,14 @@ export class MallService {
     this.announceMembers(mallId);
   }
 
-  /** 移出成員；如果他是創辦人，創辦人自動交給最早加入的其他成員；最後一人不能移出（要解散請用解散商場） */
+  /** 移出成員；如果他是代表，自動交給最早加入的其他成員；最後一人不能移出（要解散請用解散商場） */
   adminRemoveMember(mallId: number, userId: number): void {
     const m = this.repo.member(mallId, userId);
     if (!m) throw new ServiceError(404, "他不在這座商場裡");
     const rest = this.repo.members(mallId).filter((x) => x.userId !== userId);
     if (rest.length === 0) throw new ServiceError(409, "這是最後一位成員，要移除請改用「解散商場」");
     this.repo.removeMember(mallId, userId, this.now());
-    if (m.is_owner) this.repo.setOwner(mallId, rest[0]!.userId, true);
+    this.passRepresentative(mallId);
     this.announceMembers(mallId);
   }
 
@@ -4321,6 +4334,7 @@ export class MallService {
       this.brandEntries.tick();
       this.media.tick();
       this.talentMarket.tick();
+      this.sports.tick();
       this.ipo.tick();
       this.holding.tick();
       this.settleGroupCards();

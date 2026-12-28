@@ -1,5 +1,5 @@
 // 各事業的營運看板（docs/reality-overhaul-plan.md §12）：每日冒出要裁決的事，據點狀態影響營收。
-import { placesFx, healthOf, repOf, AGENCY, FOCUS, STYLE, STYLE_AXES, calendarDay, managerCands, opsLocations, OPS_EVENT_BY_ID, agencyDaily, agencySignBlocker, applyOpsChoice, brandById, busyOf, newDeal, opsCost, opsDaily, opsMult, linkBonus, linkCtx, vScale, type AgencyState, type MallState, type OpsGroup, type TimeInfo } from "@coidle/shared";
+import { placesFx, healthOf, repOf, AGENCY, FOCUS, STYLE, STYLE_AXES, calendarDay, managerCands, opsLocations, OPS_EVENT_BY_ID, agencyDaily, agencySignBlocker, applyOpsChoice, brandById, busyOf, newDeal, opsCost, opsDaily, opsMult, linkBonus, linkCtx, vScale, PERK, perkTotal, perkVenture, type AgencyState, type MallState, type OpsGroup, type TimeInfo } from "@coidle/shared";
 import { createRng, hash32 } from "./rng";
 import { addLog } from "./state";
 import { credit, pay, walletOf } from "./wallet";
@@ -15,7 +15,19 @@ export function opsVenturesDaily(s: MallState, time: TimeInfo): void {
     for (const line of opsDaily(kind, ++i, v, time.day, time.month, s.seed)) addLog(s, "info", `「${nameOf(v, key)}」${line}`);
     if (kind === "tech") agencyRun(s, v, time);
     if (kind === "staffing") examResult(s, v, key, time);
-    const extra = Math.round((v.last?.revenue ?? 0) * (opsMult(kind, v, time.month) - 1 + linkBonus(kind, ctx) + placesFx(v)));
+    // 職業球隊的名氣：相關事業營收增加、藝人靠始球式與中場演出漲人氣
+    const fan = perkVenture(s.sportsPerks, time.day, kind, !!s.hq?.cardRate);
+    if (fan) {
+      const gain = Math.round((v.last?.revenue ?? 0) * fan);
+      const first = Object.values(s.sportsPerks ?? {})[0];
+      if (first) first.gain = (first.gain ?? 0) + gain;
+    }
+    if (kind === "talent") {
+      const power = perkTotal(s.sportsPerks, time.day);
+      const artists = (v as unknown as { deep?: { talent?: { artists?: { pop: number }[] } } }).deep?.talent?.artists ?? [];
+      if (power) for (const a of artists) if (a.pop < PERK.talentCap) a.pop = Math.min(PERK.talentCap, a.pop + PERK.talentPop * power);
+    }
+    const extra = Math.round((v.last?.revenue ?? 0) * (opsMult(kind, v, time.month) - 1 + linkBonus(kind, ctx) + placesFx(v) + fan));
     if (!extra) continue;
     const g = v as Parameters<typeof credit>[1];
     if (extra > 0) credit(s, g, extra);

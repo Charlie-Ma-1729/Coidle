@@ -28,12 +28,20 @@ export function shopAlerts(s: PublicMallState, x: Shop): { text: string; tone: "
   return out;
 }
 
-const FILTERS = [
-  { id: "all", label: "全部" },
-  { id: "alert", label: "需要處理" },
-  { id: "direct", label: "直營" },
-  { id: "lease", label: "招商" },
-] as const;
+/** 現在就升得了級：直營、還沒滿級、沒在翻新、錢夠 */
+const upgradable = (s: PublicMallState, x: Shop) => x.mode === "direct" && x.level < MAX_SHOP_LEVEL && !s.builds.some((b) => b.kind === "upgrade" && b.shopId === x.id) && s.funds >= upgradeCostOf(x);
+
+const FILTERS: { id: string; label: string; match: (s: PublicMallState, x: Shop) => boolean }[] = [
+  { id: "all", label: "全部", match: () => true },
+  { id: "alert", label: "需要處理", match: (s, x) => shopAlerts(s, x).length > 0 },
+  { id: "low", label: "缺貨／偏低", match: (_, x) => isLow(x) },
+  { id: "upgrade", label: "可升級", match: upgradable },
+  { id: "guest", label: "客人的事", match: (s, x) => s.inbox.some((i) => i.shopId === x.id) },
+  { id: "stale", label: "太老氣", match: (_, x) => x.mode === "direct" && x.freshness < 40 },
+  { id: "closed", label: "暫停營業", match: (s, x) => x.closedUntilTick > s.tick },
+  { id: "direct", label: "直營", match: (_, x) => x.mode === "direct" },
+  { id: "lease", label: "招商", match: (_, x) => x.mode === "lease" },
+];
 
 const SORTS = [
   { id: "floor", label: "依樓層" },
@@ -117,7 +125,7 @@ export function Shops({ s }: { s: PublicMallState }) {
   const place = new Map(s.shops.map((x) => [x.id, locateShop(model, x.id)]));
   const order = (x: Shop) => (place.get(x.id)?.floor ?? 99) * 100 + x.slot;
   const rows = s.shops
-    .filter((x) => (filter === "alert" ? shopAlerts(s, x).length > 0 : filter === "direct" ? x.mode === "direct" : filter === "lease" ? x.mode === "lease" : true))
+    .filter((x) => FILTERS.find((f) => f.id === filter)!.match(s, x))
     .sort((a, b) => (sort === "revenue" ? b.day.revenue - a.day.revenue : sort === "stock" ? (stocked(a) ? a.stock : Infinity) - (stocked(b) ? b.stock : Infinity) || order(a) - order(b) : order(a) - order(b)));
   const low = s.shops.filter(isLow);
   const lowCost = low.reduce((n, x) => n + currentUnitCost(s, x.category) * REFILL_QTY, 0);
@@ -137,11 +145,17 @@ export function Shops({ s }: { s: PublicMallState }) {
           </Btn>
         )}
         <div class="row" style={{ gap: "6px", flexWrap: "wrap" }}>
-          {FILTERS.map((f) => (
-            <button key={f.id} type="button" class={`zone-tab ${filter === f.id ? "active" : ""}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-              {f.label}
-            </button>
-          ))}
+          {FILTERS.map((f) => {
+            const n = s.shops.filter((x) => f.match(s, x)).length;
+            // 沒有店符合的條件不列出（全部與目前選的除外）
+            if (n === 0 && f.id !== "all" && f.id !== filter) return null;
+            return (
+              <button key={f.id} type="button" class={`zone-tab ${filter === f.id ? "active" : ""}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
+                {f.label}
+                {f.id === "all" ? "" : ` ${n}`}
+              </button>
+            );
+          })}
         </div>
         <select aria-label="排序" value={sort} onChange={(e) => setSort((e.target as HTMLSelectElement).value)}>
           {SORTS.map((o) => (

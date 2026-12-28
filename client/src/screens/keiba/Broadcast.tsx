@@ -5,7 +5,7 @@ import { CUTOFF_SECONDS, GOING_LABEL, WAKU_COLORS, metersAt, standingsAt, timeli
 import { isWinner, BET_TYPES } from "@coidle/shared";
 import { lifeBegin, lifeEnd, retireApp } from "../../ui/pixiLife";
 import { money } from "../../format";
-import { LOAD_FIRST, LOAD_WALK, MANUAL_SHOTS, PHASE_LABEL, direct, loadingCall, programAt, wantedShot, type DirectorState, type Program, type Shot } from "./director";
+import { MANUAL_SHOTS, PHASE_LABEL, direct, loadingCall, programAt, wantedShot, type DirectorState, type Program, type Shot } from "./director";
 import { RaceRenderer } from "./renderer";
 import { poseAt, trackOf } from "./world";
 
@@ -53,40 +53,11 @@ function callOf(view: RaceView, tl: Timeline | null, p: Program, t: number): str
 /** 依目前名次，這張馬票會不會中 */
 const onTrack = (b: KeibaBetView, order: number[], waku: (n: number) => number): boolean => isWinner(b.type as BetType, b.combo, order, waku);
 
-/** 原創號角與蹄聲（WebAudio 合成） */
-function fanfare(ac: AudioContext): void {
-  [392, 523, 659, 523, 784, 659, 784, 1047].forEach((f, i) => {
-    const o = ac.createOscillator();
-    const g = ac.createGain();
-    const at = ac.currentTime + i * 0.22;
-    o.type = "sawtooth";
-    o.frequency.value = f;
-    g.gain.setValueAtTime(0.07, at);
-    g.gain.exponentialRampToValueAtTime(0.001, at + (i === 7 ? 0.9 : 0.2));
-    o.connect(g).connect(ac.destination);
-    o.start(at);
-    o.stop(at + 1);
-  });
-}
-function hoof(ac: AudioContext): void {
-  const o = ac.createOscillator();
-  const g = ac.createGain();
-  o.type = "triangle";
-  o.frequency.value = 70 + Math.random() * 50;
-  g.gain.setValueAtTime(0.09, ac.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.07);
-  o.connect(g).connect(ac.destination);
-  o.start();
-  o.stop(ac.currentTime + 0.08);
-}
-
 export function Broadcast({ view, offset }: { view: RaceView; offset: number }) {
   const host = useRef<HTMLDivElement>(null);
   const [manual, setManual] = useState<Shot | null>(null);
   const [follow, setFollow] = useState<number | null>(null);
-  const [sound, setSound] = useState(false);
   const [, setFrame] = useState(0);
-  const audio = useRef<AudioContext | null>(null);
   const director = useRef<DirectorState>({ shot: "paddock", since: 0 });
   const lastPhase = useRef("");
   /** 重看亮相圈：按下的時間 */
@@ -155,17 +126,6 @@ export function Broadcast({ view, offset }: { view: RaceView; offset: number }) 
 
   const { t, p, shot } = now();
   const running = !!tl && p.phase === "race" && p.raceT > 0.5;
-
-  const played = useRef("");
-  useEffect(() => {
-    if (!sound) return;
-    const ac = (audio.current ??= new AudioContext());
-    if (p.phase === "load" && t >= LOAD_FIRST - LOAD_WALK && played.current !== view.race.id) {
-      played.current = view.race.id;
-      fanfare(ac);
-    }
-    if (running) hoof(ac);
-  });
 
   const order = tl ? standingsAt(tl, p.raceT) : null;
   const lead = order && tl ? metersAt(tl, order[0]!, p.raceT) : 0;
@@ -307,7 +267,6 @@ export function Broadcast({ view, offset }: { view: RaceView; offset: number }) 
             </option>
           ))}
         </select>
-        <button type="button" onClick={() => setSound(!sound)}>{sound ? "🔊 有聲" : "🔇 靜音"}</button>
         {t < -CUTOFF_SECONDS && <small>截止前不會有賽果資料。</small>}
       </div>
     </div>

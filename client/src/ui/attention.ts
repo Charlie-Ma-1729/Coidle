@@ -279,6 +279,7 @@ export function hubOfItem(it: AttentionItem): HubId | null {
       return it.icon === "face" ? "guests" : null;
     case "menu":
     case "site":
+    case "changelog":
       return null;
   }
 }

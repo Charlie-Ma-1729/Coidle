@@ -5,6 +5,7 @@ import { RowdyBanner } from "../components/RowdyBanner";
 import { SitePickerSheet } from "../components/SiteBanner";
 import { money } from "../format";
 import { api } from "../api";
+import { openChangelog, releaseUnread, RELEASES } from "../changelog";
 import { AttentionCenter } from "../ui/AttentionCenter";
 import { hubBadges, tabBadges } from "../ui/attention";
 import { hubVisible } from "../ui/reveal";
@@ -165,10 +166,12 @@ function StageGameInner() {
   });
 
   const badges = useMemo(() => hubBadges(model.attention), [model.attention]);
+  const release: AttentionItem[] = releaseUnread() ? [{ id: "release", severity: "info", icon: "news", title: `版本更新 v${RELEASES[0]!.version}：${RELEASES[0]!.title}`, cta: "看內容", target: { kind: "changelog" } }] : [];
+  const bell = [...model.attention, ...release];
   // 授權「無」：對應的樞紐不顯示（操作本來就由伺服器擋）
   const hidden = (id: string) => (id === "operate" && info?.myPerm?.ops === "none") || (id === "finance" && info?.myPerm?.fin === "none");
   const visibleHubs = HUBS.filter((h) => hubVisible(s, h.id) && !hidden(h.id)).map((h) => h.id);
-  const urgentCount = model.attention.filter((a) => a.severity === "urgent" || a.severity === "decision").length;
+  const urgentCount = model.attention.filter((a) => a.severity === "urgent" || a.severity === "decision").length + release.length;
 
   const gotoShop = (shopId: string) => {
     const at = locateShop(model, shopId);
@@ -199,6 +202,7 @@ function StageGameInner() {
   const act = (it: AttentionItem) => {
     setAttnOpen(false);
     const t = it.target;
+    if (t.kind === "changelog") return openChangelog();
     if (noStake && t.kind !== "menu") return;
     switch (t.kind) {
       case "shop":
@@ -446,7 +450,7 @@ function StageGameInner() {
       )}
 
       <SitePickerSheet />
-      {attnOpen && <AttentionCenter items={model.attention} onClose={() => setAttnOpen(false)} onAct={act} />}
+      {attnOpen && <AttentionCenter items={bell} onClose={() => setAttnOpen(false)} onAct={act} />}
 
       {panelOpen && selected !== null && (
         <RealShopPanel

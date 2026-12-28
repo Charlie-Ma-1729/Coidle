@@ -14,6 +14,7 @@ import { TechScene } from "./TechScene";
 import { FoodScene } from "./FoodScene";
 import { FinanceScene } from "./FinanceScene";
 import { KeibaScene } from "./KeibaScene";
+import { SportsScene } from "./sports/SportsScene";
 
 export interface DeepSceneProps {
   s: PublicMallState;
@@ -29,7 +30,7 @@ export interface DeepSceneProps {
 }
 
 /** 主畫面就是場景、自己管版面的事業 */
-export const GAME_KINDS = new Set(["talent", "food", "pharma", "tech", "finance", "estate", "rail", "ads", "energy", "hotel", "logistics", "keiba"]);
+export const GAME_KINDS = new Set(["talent", "food", "pharma", "tech", "finance", "estate", "rail", "ads", "energy", "hotel", "logistics", "keiba", "baseball", "soccer"]);
 
 export const DEEP_SCENES: Record<string, ComponentType<DeepSceneProps>> = {
   logistics: LogisticsScene,
@@ -44,4 +45,6 @@ export const DEEP_SCENES: Record<string, ComponentType<DeepSceneProps>> = {
   food: FoodScene,
   finance: FinanceScene,
   keiba: KeibaScene,
+  baseball: SportsScene,
+  soccer: SportsScene,
 };

@@ -1,3 +1,4 @@
+import { openChangelog, RELEASES } from "../changelog";
 import { useState } from "preact/hooks";
 import { NEW_MALL } from "@coidle/shared";
 import { api } from "../api";
@@ -24,6 +25,9 @@ export function AccountCard({ onDeleted }: { onDeleted?: () => void }) {
   return (
     <Card title="👤 我的帳號" right={<span class="small dim">{user.value?.username}</span>}>
       <div class="stack">
+        <Btn small onClick={openChangelog}>
+          📜 更新紀錄（v{RELEASES[0]!.version}）
+        </Btn>
         <div class="row">
           <input class="input" style={{ flex: 1, minWidth: 0 }} value={name} maxLength={20} onInput={(e) => setName((e.target as HTMLInputElement).value)} aria-label="暱稱" />
           <Btn
@@ -69,7 +73,7 @@ export function AccountCard({ onDeleted }: { onDeleted?: () => void }) {
           </button>
           {open && (
             <div class="stack" style={{ marginTop: "8px" }}>
-              <p class="small dim">刪除後無法復原。你創辦、還沒到 Lv{NEW_MALL.untilLevel} 的商場會解散（其他股東出的錢退回他們錢包）；更高等級且還有其他成員的，要先轉讓創辦人；只有你一個人的商場會一併解散。</p>
+              <p class="small dim">刪除後無法復原。你開的、還沒到 Lv{NEW_MALL.untilLevel} 的商場會解散（其他股東出的錢退回他們錢包）；更高等級且還有其他成員的商場照常營運；只有你一個人的商場會一併解散。</p>
               <input class="input" type="password" placeholder="輸入密碼確認" value={del} onInput={(e) => setDel((e.target as HTMLInputElement).value)} />
               <div class="row">
                 <Btn

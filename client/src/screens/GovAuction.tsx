@@ -59,6 +59,7 @@ function GovAuction({ id }: { id: number }) {
               {state.value?.hq ? "集團庫" : "商場資金"} {money(view.funds)}
             </Chip>}
         </header>
+        {view?.actor && <Identity actor={view.actor} />}
 
         {!view ? (
           <Empty>受付準備中…</Empty>
@@ -86,6 +87,23 @@ function GovAuction({ id }: { id: number }) {
         )}
       </div>
     </div>
+  );
+}
+
+/** 出價身分：黏在畫面上方，捲到哪裡都看得到 */
+function Identity({ actor }: { actor: GovView["actor"] }) {
+  const hq = actor.kind === "hq";
+  return (
+    <aside class={`gh-actor${hq ? " hq" : ""}`} aria-label="目前身分">
+      <b>
+        {hq ? "🏯" : "🏬"} 目前身分：{hq ? `集團「${actor.name}」本部` : `商場「${actor.name}」`}
+      </b>
+      <span>
+        {hq
+          ? "扣集團庫、掛在本部。要投特許商品或加來客的案子，請切到商場畫面的「世界 → 政府」。"
+          : `${actor.group ? `以集團「${actor.group}」名義出價；` : ""}扣這座商場的資金、掛在這座商場。${actor.group ? "要投事業類案件，請到集團首頁的「世界 → 政府」。" : ""}`}
+      </span>
+    </aside>
   );
 }
 
@@ -143,7 +161,7 @@ function BidRow({ id, bid, reserve, view, act, busy, amounts: [amounts, setAmoun
 type TabProps = { view: GovView; act: Act; busy: boolean };
 
 function Goods({ view, act, busy, amounts }: TabProps & { amounts: Amounts }) {
-  if (view.goods.length === 0) return <Empty>這一季沒有你的自營店開得了的商品。</Empty>;
+  if (view.goods.length === 0) return <Empty>{view.actor?.kind === "hq" ? "本部沒有店面，特許商品要從商場畫面投。" : "這一季沒有你的自營店開得了的商品。"}</Empty>;
   return (
     <>
       <div class="gh-grid">
@@ -172,7 +190,7 @@ function Cases({ view, act, busy, amounts }: TabProps & { amounts: Amounts }) {
       {view.cases.map((c) => (
         <Card key={c.id} class="gh-card gh-green" title={c.name} right={<Chip tone="green">{c.cat}</Chip>}>
           <p class="gh-sub">{c.note}</p>
-          <Stats items={[[c.lottery ? "報名費（抽籤）" : "底價", money(c.reserve)], ["預估多賺", money(c.estimate)]]} />
+          <Stats items={[[c.lottery ? "報名費（抽籤）" : "底價", money(c.reserve)], c.brandOnly ? ["效果", "只加集團品牌"] : ["預估多賺", money(c.estimate)]]} />
           <BidRow id={c.id} bid={c.bid} reserve={c.reserve} view={view} act={act} busy={busy} amounts={amounts} lottery={c.lottery} />
         </Card>
       ))}

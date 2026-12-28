@@ -70,9 +70,10 @@ export function TenderPanel({ s, v, vkey, kind }: { s: PublicMallState; v: GStat
   return (
     <Card title="🏛️ 政府標案" right={<Chip tone="cyan">資格 大阪府 {gradeIn("osaka")} 級</Chip>}>
       <div class="stack">
-        <p class="small dim">
-          政府案由事業出面投標、集團背書（保證金從事業自己的現金出）。總合評価＝價格＋品質＋信用；對手是幾家一起投標的集團。合約收入有上限（合約合計 ≤ 事業日營收 {Math.round(TENDER.capShare * 100)}%），毛利比日常營運薄；不影響名錄排名與賽季分數。履約完成累積實績，各府縣各自升級。
-        </p>
+        <details class="tc-rules">
+          <summary>❔ 規則</summary>
+          <p class="small dim">保證金從事業現金出；看價格、品質、信用總分，最高者得標。合約合計最多到事業日營收 {Math.round(TENDER.capShare * 100)}%，毛利比日常營運薄。做完累積實績、府縣升級。</p>
+        </details>
         <div class="row" style={{ flexWrap: "wrap", gap: 6 }}>
           {prefs.map((p) => (
             <Chip key={p} tone={gradeIn(p) === "D" ? "dim" : "green"}>
@@ -160,61 +161,77 @@ function TenderRow({ s, v, vkey, t, day }: { s: PublicMallState; v: GState; vkey
   const better = rivalScores.filter((x) => x >= myScore).length;
   const mg = contractMargin(price, t.budget, contractCostRatio(normalMarginOf(v.hist)));
   return (
-    <div class="card-inner" style={{ border: "1px solid var(--line, #2a3150)", borderRadius: 8, padding: 8 }}>
-      <div class="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 6 }}>
-        <b class="small">
-          {t.election ? "🗳️ " : ""}{t.title}　<span class="dim">{t.issuer.name}</span>
-        </b>
-        <span class="row" style={{ gap: 4 }}>
-          {t.election && <Chip tone="green">選舉案・得標品牌 +{ELECTION_TENDER.brandBonus}</Chip>}
+    <details class="tc">
+      <summary>
+        <span class="tc-title">
+          <b>{t.election ? "🗳️ " : ""}{t.title}</b>
+          <small class="dim">{t.issuer.name}</small>
+        </span>
+        <span class="tc-num">
+          <b>{money(t.budget)}</b>
+          <small class="dim">上限／日・{t.period} 天</small>
+        </span>
+        <Chip tone={err ? "red" : better === 0 ? "green" : "amber"}>{err ? (err.startsWith("入札資格") ? `要 ${t.minGrade} 級` : "投不了") : better === 0 ? "領先" : `落後 ${better} 家`}</Chip>
+      </summary>
+      <div class="tc-body">
+        <div class="row tc-chips">
+          <Chip tone="dim">{dateText(t.closes * TICKS_PER_DAY)} 開標</Chip>
+          <Chip tone="dim">{SIZE_LABEL[t.size]}・{t.minGrade} 級</Chip>
+          {t.election && <Chip tone="green">得標品牌 +{ELECTION_TENDER.brandBonus}</Chip>}
           {s.site && (() => {
             const lb = tenderLocalBonus(s.site, t.issuer.pref);
             const km = Math.round(prefKm(homePrefOf(s.site), t.issuer.pref as never));
             return <Chip tone={lb >= 8 ? "green" : lb > 0 ? "cyan" : "dim"}>{lb >= 8 ? "在地案 信用 +8" : lb > 0 ? "同地區 信用 +4" : `離你約 ${km} km`}</Chip>;
           })()}
-          <Chip tone="dim">{SIZE_LABEL[t.size]}</Chip>
-          <Chip tone={err?.startsWith("入札資格") ? "red" : "dim"}>要 {t.minGrade} 級</Chip>
-        </span>
+        </div>
+        <div class="tc-weights" aria-label="評分比重">
+          {(["price", "quality", "credit"] as const).map((k) => (
+            <span key={k} class={`tc-w-${k}`} style={{ flexGrow: t.weights[k] }}>
+              {{ price: "價格", quality: "品質", credit: "信用" }[k]} {Math.round(t.weights[k] * 100)}%
+            </span>
+          ))}
+        </div>
+        {[["你", myScore] as const, ["最強對手", Math.max(0, ...rivalScores)] as const].map(([who, score]) => (
+          <div key={who} class="tc-score">
+            <span class="small">{who}</span>
+            <i><u class={who === "你" ? "me" : ""} style={{ width: `${Math.min(100, score)}%` }} /></i>
+            <b class="small">{Math.round(score)}</b>
+          </div>
+        ))}
+        {players.length > 0 && (
+          <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>🥊 玩家集團也在搶：{players.map((x) => `${x.name}（${x.score}）`).join("、")}</p>
+        )}
+        <label class="tc-bid">
+          <span class="small dim">每日報價</span>
+          <input type="number" inputMode="numeric" min={lo} max={t.budget} step={500} value={price} onChange={(e) => setPrice(Number((e.target as HTMLInputElement).value))} />
+        </label>
+        <div class="tc-stats">
+          <span><small class="dim">每日毛利</small><b style={{ color: mg.perDay < 0 ? "var(--warn, #f0a35e)" : undefined }}>{money(mg.perDay)}</b></span>
+          <span><small class="dim">保證金</small><b>{money(depositFor(price, t.period))}</b></span>
+          <span><small class="dim">合約總額</small><b>{money(price * t.period)}</b></span>
+        </div>
+        {err && <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>{err}</p>}
+        {collude && (
+          <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>
+            談合費 {money(collusionFeeFor(price, t.period))}（不退），「{colluder(t)?.name}」會配合。被稽查機率 {auditChance(book)}%，查到罰款 {Math.round(TENDER.auditFine * 100)}% 合約總額、停權 {TENDER.banDays} 天。
+          </p>
+        )}
+        <div class="row tc-actions">
+          <label class="small row" style={{ gap: 6, alignItems: "center" }}>
+            <input type="checkbox" checked={collude} onChange={() => setCollude(!collude)} />
+            <span>談合（違法）</span>
+          </label>
+          {UNDERCURRENT.enabled && (
+            <Btn small onClick={() => run({ type: "tenderPeek", kind: vkey, tenderId: t.id }, "派人去打聽了，明天回報")}>
+              🕵️ 打探底價 {money(Math.round(t.budget * PEEK_COST_RATE))}
+            </Btn>
+          )}
+          <Btn small kind="primary" disabled={!!err} onClick={() => run({ type: "tenderBid", kind: vkey, tenderId: t.id, price, ...(collude ? { collude: true } : {}) }, collude ? "已投標（談合）" : "已投標")}>
+            投標
+          </Btn>
+        </div>
       </div>
-      <p class="small dim">
-        {t.period} 天・預算上限 {money(t.budget)}／日・{dateText(t.closes * TICKS_PER_DAY)} 開標・對手 {t.rivals.length} 家・評分 價格 {Math.round(t.weights.price * 100)}％／品質 {Math.round(t.weights.quality * 100)}％／信用 {Math.round(t.weights.credit * 100)}％
-      </p>
-      {players.length > 0 && (
-        <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>
-          🥊 其他玩家集團也投了這份標案：{players.map((x) => `${x.name}（評分 ${x.score}）`).join("、")}。評分最高者得標，同分看投標識別碼。
-        </p>
-      )}
-      <div class="row" style={{ gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-        <input type="number" inputMode="numeric" min={lo} max={t.budget} step={500} value={price} onChange={(e) => setPrice(Number((e.target as HTMLInputElement).value))} style={{ width: "9em" }} />
-        <span class="small">
-          報價 <b>{money(price)}</b>／日
-        </span>
-      </div>
-      <p class="small dim">
-        你的評分約 {myScore}（品質 {Math.round(q)}・信用 {Math.round(c)}）・{better === 0 ? "目前領先全部對手" : `落後 ${better} 家對手`}・保證金 {money(depositFor(price, t.period))}・合約總額 {money(price * t.period)}
-      </p>
-      <p class="small" style={{ color: mg.perDay < 0 ? "var(--warn, #f0a35e)" : undefined }}>
-        預估每日毛利 {money(mg.perDay)}（{(mg.rate * 100).toFixed(1)}%）{mg.perDay < 0 ? "：報價低於履約成本，會虧本" : ""}
-      </p>
-      <label class="small row" style={{ gap: 6, alignItems: "center" }}>
-        <input type="checkbox" checked={collude} onChange={() => setCollude(!collude)} />
-        <span>談合（違法）</span>
-      </label>
-      {collude && (
-        <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>
-          付談合費 {money(collusionFeeFor(price, t.period))}（不退），評分最高的對手「{colluder(t)?.name}」會配合不認真投標。開標時有 {auditChance(book)}% 機率被稽查，每談合一次機率再加 {TENDER.auditPerPast}%：被查到罰款 {Math.round(TENDER.auditFine * 100)}% 合約總額、沒收保證金、指名停止 {TENDER.banDays} 天、違約紀錄 +1（入札資格與信用下降），並公開。
-        </p>
-      )}
-      {err && <p class="small" style={{ color: "var(--warn, #f0a35e)" }}>{err}</p>}
-      {UNDERCURRENT.enabled && (
-        <Btn small onClick={() => run({ type: "tenderPeek", kind: vkey, tenderId: t.id }, "派人去打聽了，明天回報")}>
-          🕵️ 打探底價 {money(Math.round(t.budget * PEEK_COST_RATE))}
-        </Btn>
-      )}
-      <Btn small kind="primary" disabled={!!err} onClick={() => run({ type: "tenderBid", kind: vkey, tenderId: t.id, price, ...(collude ? { collude: true } : {}) }, collude ? "已投標（談合）" : "已投標")}>
-        投標
-      </Btn>
-    </div>
+    </details>
   );
 }
 
