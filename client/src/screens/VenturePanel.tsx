@@ -1,5 +1,5 @@
 import { Coming } from "../components/Coming";
-import { deepOf, isPlaceAsset, ymdOfDay } from "@coidle/shared";
+import { deepOf, isPlaceAsset, ymdOfDay, talentAppraisal, APPRAISAL_RATE } from "@coidle/shared";
 import { CASE_BY_ID, TENDER_KINDS } from "@coidle/shared";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
@@ -42,7 +42,7 @@ function fxLines(fx: MallFx): string[] {
 }
 
 /** 通用事業面板：資產、報價、專攻、事件、成果。階段 4 的四個事業共用，內容全來自規格 */
-export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMallState; spec: VentureSpec; v: GState; vkey?: string; extra?: ComponentChildren; onBack?: () => void }) {
+export function VenturePanel({ s, spec, v, vkey, extra, special, onBack }: { s: PublicMallState; spec: VentureSpec; v: GState; vkey?: string; extra?: ComponentChildren; special?: ComponentChildren; onBack?: () => void }) {
   const key = vkey ?? spec.kind;
   const [target, setTarget] = useState<Record<string, number>>({});
   // 現有＋下單中；輸入框填的是總量
@@ -187,6 +187,13 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
               <b>{money(v.profit)}</b>
             </div>
           </div>
+          {spec.kind === "talent" && (
+            <p class="small" data-testid="appraisal">
+              事務所評價（集團 IPO 估值）：<b>{money(talentAppraisal(s))}</b>
+              <br />
+              <small class="dim">藝人簽約金估價的 {Math.round(APPRAISAL_RATE * 100)}%，計入集團股權估值（不能領出）。</small>
+            </p>
+          )}
           {last && (
             <>
               <div class="kv-grid">
@@ -197,9 +204,11 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
                   </div>
                 ))}
               </div>
-              <p class="small">
-                昨天：營收 {money(last.revenue)}、成本 {money(last.cost)}，淨 {money(last.revenue - last.cost)}。
-              </p>
+              {spec.kind !== "talent" && (
+                <p class="small">
+                  昨天：營收 {money(last.revenue)}、成本 {money(last.cost)}，淨 {money(last.revenue - last.cost)}。
+                </p>
+              )}
             </>
           )}
           {v.hist.length > 0 && (
@@ -239,7 +248,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
         </div>
       </Card>
       {!split && !ownControls && spec.kind !== "keiba" && spec.assets.length > 0 && adjust()}
-      {!hasBoss && !spec.unique && manage}
+      {!hasBoss && !spec.unique && spec.kind !== "talent" && manage}
       {extra}
       </VTab>
       {tenderPage && spec.kind !== "talent" && <VTab id="tender"><TenderPanel s={s} v={v} vkey={key} kind={spec.kind} /></VTab>}
@@ -266,7 +275,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
     return (
       <>
         {notice}
-        <OpsPlaces s={s} v={v} vkey={key}><Scene s={s} spec={spec} v={v} vkey={key} common={common} tender={tenderPage ? <TenderPanel s={s} v={v} vkey={key} kind={spec.kind} /> : undefined} onBack={onBack} /></OpsPlaces>
+        <OpsPlaces s={s} v={v} vkey={key}><Scene s={s} spec={spec} v={v} vkey={key} common={common} manage={manage} special={special} tender={tenderPage ? <TenderPanel s={s} v={v} vkey={key} kind={spec.kind} /> : undefined} onBack={onBack} /></OpsPlaces>
       </>
     );
   if (game && Scene && onBack)

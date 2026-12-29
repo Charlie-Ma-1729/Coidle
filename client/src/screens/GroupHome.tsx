@@ -641,9 +641,10 @@ export function VenturePage({ vkey }: { vkey: string }) {
           v={v as GState}
           vkey={vkey}
           onBack={() => (groupPage.value = "home")}
+          special={spec.kind === "talent" ? <SpecialCard s={s} vkey={vkey} /> : undefined}
           extra={
             <>
-              <SpecialCard s={s} vkey={vkey} />
+              {spec.kind !== "talent" && <SpecialCard s={s} vkey={vkey} />}
               <RenameRow vkey={vkey} name={(v as { name?: string }).name} fallback={instanceName(spec, vkey, v as GState)} cash={(v as { cash?: number }).cash} />
               {(v as { cash?: number }).cash !== undefined && <FundsCard s={s} to={vkey} from="treasury" />}
             </>

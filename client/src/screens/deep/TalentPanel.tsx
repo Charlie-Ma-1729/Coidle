@@ -1,5 +1,5 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { castingOf, castingText, fitOf, profileOf, profileText, HOUSE, facilitySellBlocker, orderedOf, ordersOf, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, SPLIT_RULE, WALKIN, wantSplit, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, lessonBusy, studioBusy, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan, ventureRevMult, ymdOfDay } from "@coidle/shared";
+import { castingOf, castingText, fitOf, profileOf, profileText, HOUSE, facilitySellBlocker, orderedOf, ordersOf, facilityOf, isLeased, EXT_JOBS, OFFER, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, SPLIT_RULE, WALKIN, wantSplit, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, lessonBusy, studioBusy, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan, ventureRevMult, ymdOfDay } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { loadNewcomers, newcomersSeen } from "./talent/newcomers";
 import { MediaCard } from "../../components/MediaCard";
@@ -408,18 +408,6 @@ function Offers(p: Ctx) {
   );
 }
 
-function Appraisal(p: Ctx) {
-  const { s, v } = p;
-  const { day, t, artists, act, max, area } = useTalent(p);
-  return (
-        <Card title="📈 事務所評價（集團 IPO 估值）" right={<Chip tone="cyan">{money(talentAppraisal(s))}</Chip>}>
-          <div class="stack">
-            <p class="small dim">藝人簽約金估價的 {Math.round(APPRAISAL_RATE * 100)}%，計入集團股權估值（不能領出）。</p>
-          </div>
-        </Card>
-  );
-}
-
 function VenueFilm(p: Ctx) {
   const { s, v } = p;
   const { day, t, artists, act, max, area } = useTalent(p);
@@ -809,7 +797,7 @@ function BossDesk(p: Ctx) {
   );
 }
 
-function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender: DeepSceneProps["tender"]; go: (s: Sel) => void }) {
+function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender: DeepSceneProps["tender"]; manage: DeepSceneProps["manage"]; special: DeepSceneProps["special"]; go: (s: Sel) => void }) {
   const { s, v, vkey, sel, go } = p;
   const { day, t, artists, act, area } = useTalent(p);
   const c = { s, v, vkey };
@@ -886,6 +874,7 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender
         return (
           <>
             <BossDesk {...c} />
+            {p.special}
             <Btn kind="ghost" onClick={() => go({ kind: "dock", tab: "books" })}>
               📒 看帳本
             </Btn>
@@ -920,24 +909,24 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender
         needArea
       );
     case "run":
-      return area ? (
-        <>
-          <Btn kind={t.auto ? "primary" : "ghost"} onClick={() => act("setAuto", { on: !t.auto }, t.auto ? "已關閉自動排檔" : "已開啟自動排檔")}>
-            自動排檔：{t.auto ? "開" : "關"}（閒置自動接案、累了自動休息）
-          </Btn>
-          <Slots {...c} />
-          <MediaCard venture={vkey} />
-        </>
-      ) : (
-        needArea
-      );
-    case "books":
       return (
         <>
-          {p.common}
-          {area && <Appraisal {...c} />}
+          {area ? (
+            <>
+              <Btn kind={t.auto ? "primary" : "ghost"} onClick={() => act("setAuto", { on: !t.auto }, t.auto ? "已關閉自動排檔" : "已開啟自動排檔")}>
+                自動排檔：{t.auto ? "開" : "關"}（閒置自動接案、累了自動休息）
+              </Btn>
+              <Slots {...c} />
+              <MediaCard venture={vkey} />
+            </>
+          ) : (
+            needArea
+          )}
+          {p.manage}
         </>
       );
+    case "books":
+      return <>{p.common}</>;
     default:
       return (
         <>
@@ -959,8 +948,8 @@ function PanelBody(p: Ctx & { sel: Sel; common: DeepSceneProps["common"]; tender
   }
 }
 
-export function TalentPanel({ s, v, vkey, common, tender, onBack }: DeepSceneProps) {
+export function TalentPanel({ s, v, vkey, common, manage, special, tender, onBack }: DeepSceneProps) {
   useEffect(() => void loadNewcomers(), []);
   newcomersSeen.value; // 新人抓到後重畫
-  return <TalentGame s={s} v={v} vkey={vkey} onBack={onBack} render={(sel, go) => <PanelBody key={sel.kind === "artist" ? sel.id : sel.kind === "room" ? sel.room : sel.tab} s={s} v={v} vkey={vkey} sel={sel} go={go} common={common} tender={tender} />} />;
+  return <TalentGame s={s} v={v} vkey={vkey} onBack={onBack} render={(sel, go) => <PanelBody key={sel.kind === "artist" ? sel.id : sel.kind === "room" ? sel.room : sel.tab} s={s} v={v} vkey={vkey} sel={sel} go={go} common={common} manage={manage} special={special} tender={tender} />} />;
 }

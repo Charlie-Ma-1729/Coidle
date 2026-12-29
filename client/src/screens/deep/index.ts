@@ -24,6 +24,9 @@ export interface DeepSceneProps {
   vkey: string;
   /** 整頁畫面的事業（藝人）用：收支、規模、事件等共用卡片收在畫面裡；有 onBack 就佔滿全螢幕 */
   common?: import("preact").ComponentChildren;
+  /** 藝人：報價與專攻（放「經營」）、公關危機處理（放社長室） */
+  manage?: import("preact").ComponentChildren;
+  special?: import("preact").ComponentChildren;
   /** 政府標案（自己一頁的場景，從功能列的「標案」打開） */
   tender?: import("preact").ComponentChildren;
   onBack?: () => void;
