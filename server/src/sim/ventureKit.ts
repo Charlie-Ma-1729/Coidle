@@ -1,3 +1,4 @@
+import { assetBuyCost } from "../../../shared/src/game/ventureKit";
 import { distressRevenue,
   CONSUMPTION_STANDARD,
   EVENT_DAYS,
@@ -74,7 +75,7 @@ export function ventureOps(s: MallState, cmd: VentureOpsCmd): Err {
     if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 0) return `${a.name}的數量無效`;
     if (raw > a.max(s.level)) return `以現在的規模，${a.name}最多 ${a.max(s.level)} ${a.unit}`;
     const cur = v.assets[id] ?? 0;
-    if (raw > cur) cost += (raw - cur) * a.cost;
+    if (raw > cur) cost += assetBuyCost(a, cur, raw);
     else refund += (cur - raw) * a.cost * a.refund;
     next[id] = raw;
   }

@@ -9,8 +9,8 @@ export const STREET_H = 52;
 /** 有發行中的作品時多出來的海報牆高度 */
 export const POSTER_H = 70;
 export const sceneHeight = (entry: boolean[] | undefined, posters = 0): number => H + (entry?.length ? STREET_H : 0) + (posters ? POSTER_H : 0);
-/** 場景最多畫 16 位（遊戲上限） */
-export const MAX_ARTISTS = 16;
+/** 場景最多畫 24 位（遊戲上限） */
+export const MAX_ARTISTS = 24;
 
 export type Zone = "practice" | "stage" | "studio" | "lounge";
 export type Pose = "lesson" | "live" | "record" | "rest" | "idle" | "hurt";
@@ -123,13 +123,13 @@ export function spotOf(zone: Zone, slot: number): { x: number; y: number } {
   const row = Math.floor(slot / 6);
   switch (zone) {
     case "practice":
-      return { x: 22 + col * 15, y: 78 + row * 18 };
+      return { x: 20 + (slot % 8) * 13, y: 78 + Math.floor(slot / 8) * 16 };
     case "stage":
       return { x: 140 + col * 17, y: 68 + row * 6 };
     case "studio":
-      return { x: 268 + (col % 3) * 26, y: 84 + (row + Math.floor(col / 3)) * 0 };
+      return { x: 268 + (col % 3) * 26, y: 84 + Math.floor(slot / 6) * 9 };
     default:
-      return { x: 20 + col * 16, y: 138 + row * 12 };
+      return { x: 20 + (slot % 8) * 14, y: 138 + Math.floor(slot / 8) * 12 };
   }
 }
 

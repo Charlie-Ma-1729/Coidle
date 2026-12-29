@@ -1,4 +1,5 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
+import { assetCost } from "@coidle/shared";
 import { castingOf, castingText, fitOf, profileOf, profileText, HOUSE, facilitySellBlocker, orderedOf, ordersOf, facilityOf, isLeased, EXT_JOBS, OFFER, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, SPLIT_RULE, WALKIN, wantSplit, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, lessonBusy, studioBusy, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan, ventureRevMult, ymdOfDay } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { loadNewcomers, newcomersSeen } from "./talent/newcomers";
@@ -732,7 +733,7 @@ function Facility(p: Ctx & { id: "rehearsal" | "studio" }) {
           ))}
         <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
           <Btn small kind="ghost" disabled={n + coming >= max} onClick={() => act("buildFacility", { id }, `已增設${a.name}`)}>
-            ＋1 {money(a.cost)}
+            ＋1 {money(assetCost(a, n + coming))}
           </Btn>
           <Btn small kind="ghost" disabled={!!why} onClick={() => act("sellFacility", { id }, `已賣掉一間${a.name}`)}>
             賣 1 間（{why ?? `回收 ${money(a.cost * a.refund)}`}）

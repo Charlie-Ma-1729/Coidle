@@ -1,5 +1,6 @@
 // 事業成長機器人的各事業策略（venturegrowth.ts 用）。每個策略每天呼叫一次 step：有錢就買、能研發就研發、能升階就升階。
 // 策略刻意「中等勤勞」：不做微調，只做玩家每天一定會做的事；「到頂」的定義寫在每個策略的 top()。
+import { assetCost } from "../../../shared/src/game/ventureKit";
 import { specOfKey, vScale, type GState, type MallState } from "@coidle/shared";
 import { MAX_STAGE as ADS_MAX_STAGE, PLACEMENTS, TECHS as AD_TECHS, boardCount, placementMax, researchBlock, type AdsDeep, type AdsPlacementId } from "../../../shared/src/game/deep/ads";
 import type { Command } from "../sim";
@@ -217,7 +218,7 @@ function capacity(ids: string[], buy: (c: Ctx, id: string, cur: number) => boole
         const cur = c.v().assets[id] ?? 0;
         if (cur >= a.max(c.level())) continue;
         mark(`${id}×${cur}`, c.day);
-        if (c.cash() - reserve > a.cost * 1.2) buy(c, id, cur);
+        if (c.cash() - reserve > assetCost(a, cur) * 1.2) buy(c, id, cur);
       }
       if (top(c)) mark("資產滿", c.day);
     },

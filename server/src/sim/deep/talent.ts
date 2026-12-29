@@ -1,6 +1,7 @@
 // talent（藝人經紀事務所）的深度模擬：選專攻、徵選、簽約、排案子、課程、休養、續約／解約、增設練習室與錄音室。
 // 每日推進（藝人工作、上課、體力士氣、收案子報酬）在 shared 的 talentDay（純函式）；這裡只處理玩家動作與日誌。
 // 錢一律走 wallet（pay／walletOf），不新增資金路徑；案子報酬是系統發放的收入，由報酬倍率、體力與錄音室檔期限制，平衡見 docs/venture-talent.md。
+import { assetCost } from "../../../../shared/src/game/ventureKit";
 import {
   BOOKING_FEE,
   BOOKING_SLOT_HOURS,
@@ -453,8 +454,9 @@ export function buildFacility(s: MallState, v: GState, id: unknown): Err {
   if (!spec || !asset) return "沒有這種設施";
   const have = v.assets[asset.id] ?? 0;
   if (have >= asset.max(s.level)) return `以現在的商場等級，${asset.name}最多 ${asset.max(s.level)} 間`;
-  if (walletOf(s, v) < asset.cost) return `資金不足（${asset.name} ${money(asset.cost)}）`;
-  spendOut(s, v, asset.cost);
+  const cost = assetCost(asset, have);
+  if (walletOf(s, v) < cost) return `資金不足（${asset.name} ${money(cost)}）`;
+  spendOut(s, v, cost);
   v.assets[asset.id] = have + 1;
   return null;
 }

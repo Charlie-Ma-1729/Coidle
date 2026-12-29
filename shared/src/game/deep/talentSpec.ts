@@ -15,7 +15,7 @@ export const TALENT_SPEC: VentureSpec = {
   cost: TALENT.openCost,
   minLevel: TALENT.minLevel,
   assets: [
-    { id: "rehearsal", name: "練習室", icon: "🪞", unit: "間", cost: 5_000_000, refund: 0.3, max: (l) => Math.max(1, Math.min(3, l - 5)), hint: "同時最多 2 位藝人上課；每間讓事務所多收 2 位藝人（基本 3 位）" },
+    { id: "rehearsal", name: "練習室", icon: "🪞", unit: "間", cost: 5_000_000, refund: 0.3, premium: { from: 8, cost: 270_000_000 }, max: (l) => (l >= 8 ? 11 / 3 : Math.max(1, Math.min(3, l - 5))), hint: "同時最多 2 位藝人上課；每間讓事務所多收 2 位藝人（基本 3 位）。第 8 間起每間 ¥270,000,000" },
     { id: "studio", name: "錄音室", icon: "🎙️", unit: "間", cost: 10_000_000, refund: 0.3, max: (l) => Math.max(1, Math.min(2, l - 5)), hint: "專輯、主題曲、配音都要用；每間同時 3 個錄音案，也讓成品品質小幅加成" },
   ],
   prices: [{ id: "fee", label: "通告報酬倍率", hint: `客戶接受的行情；×1 左右最穩，過了 1 客戶開始砍案子，×${TALENT.feeCap} 以上沒有增益` }],

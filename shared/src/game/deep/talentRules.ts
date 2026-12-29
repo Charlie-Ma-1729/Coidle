@@ -224,7 +224,7 @@ export const TALENT = {
   studioDay: vScale(15_000),
   /** 閒置接小通告的基準收入（每日） */
   baseline: vScale(4_000),
-  rosterMaxHard: 16,
+  rosterMaxHard: 24,
   /** 徵選：費用與一次出幾個人 */
   audition: { 1: vScale(30_000), 2: vScale(120_000), 3: vScale(450_000) } as Record<1 | 2 | 3, number>,
   candCount: 12,

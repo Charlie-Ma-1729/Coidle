@@ -1,3 +1,4 @@
+import { assetBuyCost } from "@coidle/shared";
 import { Coming } from "../components/Coming";
 import { deepOf, isPlaceAsset, ymdOfDay, talentAppraisal, APPRAISAL_RATE } from "@coidle/shared";
 import { CASE_BY_ID, TENDER_KINDS } from "@coidle/shared";
@@ -56,7 +57,7 @@ export function VenturePanel({ s, spec, v, vkey, extra, special, onBack }: { s: 
   for (const a of spec.assets) {
     const want = target[a.id] ?? have(a.id);
     const cur = have(a.id);
-    if (want > cur) cost += (want - cur) * a.cost;
+    if (want > cur) cost += assetBuyCost(a, cur, want);
     else refund += (cur - want) * a.cost * a.refund;
   }
   const changed = spec.assets.some((a) => (target[a.id] ?? have(a.id)) !== have(a.id));

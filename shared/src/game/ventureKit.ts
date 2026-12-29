@@ -23,10 +23,21 @@ export interface GAsset {
   cost: number;
   /** 賣掉／裁撤一單位拿回的比例（0–0.5；不能全額，避免來回套利） */
   refund: number;
+  /** 第 from 個單位起改收這個價（遊戲幣、不再放大）；賣出仍照原價退 */
+  premium?: { from: number; cost: number };
   /** 目前商場等級最多能有幾單位 */
   max: (level: number) => number;
   hint: string;
 }
+
+/** 已經有 have 個時，再買一個要多少 */
+export const assetCost = (a: GAsset, have: number): number => (a.premium && have + 1 >= a.premium.from ? a.premium.cost : a.cost);
+/** 從 cur 個買到 target 個的總價 */
+export const assetBuyCost = (a: GAsset, cur: number, target: number): number => {
+  let sum = 0;
+  for (let n = cur; n < target; n++) sum += assetCost(a, n);
+  return sum;
+};
 
 export interface GPrice {
   id: string;
