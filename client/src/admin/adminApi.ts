@@ -56,7 +56,7 @@ export interface AdminUser {
   username: string;
   display_name: string;
   created_at: number;
-  role: "player" | "overseer";
+  role: "player" | "overseer" | "virtual";
   last_seen_at: number;
 }
 

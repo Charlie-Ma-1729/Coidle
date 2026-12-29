@@ -7,7 +7,13 @@ import { errMsg, openMall, spectateMall, toast } from "../store";
 import { fullTimeText, lagDetail } from "../serverTime";
 
 const FLAGS: { id: string; name: string }[] = [{ id: "feature:lease", name: "租賃功能" }, { id: "feature:open_plan", name: "大店（併格）" }, { id: "feature:instant_build", name: "建造・翻新立刻完工（測試用）" },...ZONES.map((z) => ({ id: `zone:${z.id}`, name: z.name }))];
-type Filter = "all" | "online" | "sandbox";
+type Filter = "all" | "real" | "virtual" | "online" | "sandbox";
+
+interface WorldNpc {
+  id: string;
+  converted?: boolean;
+  entry: { name: string; level: number; shops: number };
+}
 
 function MallDrawer(props: { m: AdminMall; ov: Overview; mine: boolean; reload: () => Promise<void>; onClose: () => void }) {
   const { m } = props;
@@ -241,7 +247,19 @@ function MallDrawer(props: { m: AdminMall; ov: Overview; mine: boolean; reload: 
 export function MallsTab(props: { ov: Overview; mineIds: number[]; reload: () => Promise<void>; detailId?: number | null; setDetail?: (id: number | null) => void }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<number | null>(null);
-  const malls = props.ov.malls.filter((m) => (filter === "online" ? m.online > 0 : filter === "sandbox" ? !!m.sandbox && !m.hq : true));
+  const virtualIds = new Set(props.ov.users.filter((u) => u.role === "virtual").map((u) => u.id));
+  const isVirtual = (m: AdminMall) => m.members_list.some((x) => x.isOwner && virtualIds.has(x.userId));
+  const isReal = (m: AdminMall) => !isVirtual(m) && !(m.sandbox && !m.hq);
+  const malls = props.ov.malls.filter((m) => (filter === "online" ? m.online > 0 : filter === "sandbox" ? !!m.sandbox && !m.hq : filter === "virtual" ? isVirtual(m) : filter === "real" ? isReal(m) : true));
+  const [npcs, setNpcs] = useState<WorldNpc[]>([]);
+  // 虛擬玩家裡，原本是世界 NPC 商場轉過來的那幾位
+  const [legacy, setLegacy] = useState<Set<number>>(new Set());
+  // 一位虛擬玩家可能有好幾座商場，只有最早那座是由 NPC 商場轉來的
+  const fromNpc = (m: AdminMall) => m.members_list.some((x) => x.isOwner && legacy.has(x.userId) && m.id === Math.min(...props.ov.malls.filter((o) => o.members_list.some((y) => y.isOwner && y.userId === x.userId)).map((o) => o.id)));
+  useEffect(() => {
+    void adminApi.get<{ players: { userId: number; legacyNpc: string | null }[] }>("/virtual").then((r) => setLegacy(new Set((r.players ?? []).filter((p) => p.legacyNpc).map((p) => p.userId))), () => {});
+    void adminApi.get<{ npcs: WorldNpc[] }>("/npc").then((r) => setNpcs((r.npcs ?? []).filter((n) => !n.converted)), () => {});
+  }, []);
   const sel = props.ov.malls.find((m) => m.id === openId) ?? null;
   const [ownDetail, setOwnDetail] = useState<number | null>(null);
   const detailId = props.setDetail ? (props.detailId ?? null) : ownDetail;
@@ -283,6 +301,8 @@ export function MallsTab(props: { ov: Overview; mineIds: number[]; reload: () =>
           value={filter}
           options={[
             ["all", `全部 ${props.ov.malls.length}`],
+            ["real", `真人 ${props.ov.malls.filter(isReal).length}`],
+            ["virtual", `NPC 玩家 ${props.ov.malls.filter(isVirtual).length}`],
             ["online", `有人在場 ${props.ov.malls.filter((m) => m.online > 0).length}`],
             ["sandbox", `測試商場 ${props.ov.malls.filter((m) => m.sandbox && !m.hq).length}`],
           ]}
@@ -313,7 +333,7 @@ export function MallsTab(props: { ov: Overview; mineIds: number[]; reload: () =>
                       <div class="ad-cell-main">
                         <b>
                           {m.name}{" "}
-                          {m.hq ? <Badge tone="cyan">集團本部</Badge> : m.sandbox ? <Badge tone="amber">測試・獨立於世界</Badge> : null} {m.online > 0 && <Badge tone="green">{m.online} 人在場</Badge>}
+                          {isVirtual(m) && (fromNpc(m) ? <Badge tone="cyan">原 NPC 商場</Badge> : <Badge tone="pink">NPC 玩家</Badge>)} {m.hq ? <Badge tone="cyan">集團本部</Badge> : m.sandbox ? <Badge tone="amber">測試・獨立於世界</Badge> : null} {m.online > 0 && <Badge tone="green">{m.online} 人在場</Badge>}
                         </b>
                         <small>#{m.id}</small>
                       </div>
@@ -366,6 +386,17 @@ export function MallsTab(props: { ov: Overview; mineIds: number[]; reload: () =>
           </div>
         )}
       </Card>
+      {npcs.length > 0 && (filter === "all" || filter === "virtual") && (
+        <Card title={`NPC 商場（${npcs.length}）`} desc="系統的世界商場，不是任何人的帳號；要調整或指揮它們到「NPC 商場」分頁。">
+          <div class="ad-row" style={{ flexWrap: "wrap", gap: "6px" }}>
+            {npcs.map((n) => (
+              <span key={n.id}>
+                <Badge tone="cyan">NPC 商場</Badge> {n.entry.name} <small class="dim">Lv.{n.entry.level}・{n.entry.shops} 店</small>
+              </span>
+            ))}
+          </div>
+        </Card>
+      )}
       {sel && <MallDrawer key={sel.id} m={sel} ov={props.ov} mine={props.mineIds.includes(sel.id)} reload={props.reload} onClose={() => setOpenId(null)} />}
     </>
   );

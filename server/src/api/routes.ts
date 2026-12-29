@@ -2029,6 +2029,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
           id: def.id,
           publicKey: publicKey(`n:${def.id}`),
           baseName: def.name,
+          converted: NPC_CONVERTED.has(def.id),
           entry: { name: e.name, level: e.level, stars: e.stars, score: e.score, localRep: e.localRep, touristHeat: e.touristHeat, revenue30: e.revenue30, shops: e.shops, stockouts: e.stockouts },
           override: ov?.override ?? null,
           expiresAt: ov?.expiresAt ?? 0,

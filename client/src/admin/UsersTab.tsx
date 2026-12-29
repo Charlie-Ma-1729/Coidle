@@ -11,7 +11,9 @@ export function UsersTab(props: { ov: Overview; reload: () => Promise<void> }) {
   const [detail, setDetail] = useState<number | null>(null);
   const [dtab, setDtab] = useState<"fin" | "log">("fin");
   const mallsOf = (uid: number) => props.ov.malls.filter((m) => m.members_list.some((x) => x.userId === uid));
-  const users = props.ov.users.filter((u) => !q || `${u.username} ${u.display_name}`.toLowerCase().includes(q.toLowerCase()));
+  const [who, setWho] = useState<"all" | "real" | "virtual">("all");
+  const virtualCount = props.ov.users.filter((u) => u.role === "virtual").length;
+  const users = props.ov.users.filter((u) => (who === "all" || (u.role === "virtual") === (who === "virtual")) && (!q || `${u.username} ${u.display_name}`.toLowerCase().includes(q.toLowerCase())));
 
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     try {
@@ -33,6 +35,7 @@ export function UsersTab(props: { ov: Overview; reload: () => Promise<void> }) {
           <div class="ad-cell-main">
             <b>
               {u.display_name} {u.role === "overseer" && <Badge tone="amber">Overseer</Badge>}
+              {u.role === "virtual" && <Badge tone="pink">NPC 玩家</Badge>}
             </b>
             <small>{u.username}</small>
           </div>
@@ -135,6 +138,7 @@ export function UsersTab(props: { ov: Overview; reload: () => Promise<void> }) {
       actions={
         <span class="ad-search">
           <Ico n="search" />
+          <Seg value={who} options={[["all", `全部 ${props.ov.users.length}`], ["real", `真人 ${props.ov.users.length - virtualCount}`], ["virtual", `NPC 玩家 ${virtualCount}`]]} onChange={setWho} />
           <input type="search" placeholder="搜尋帳號或暱稱" value={q} onInput={(e) => setQ((e.target as HTMLInputElement).value)} />
         </span>
       }

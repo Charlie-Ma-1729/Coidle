@@ -70,8 +70,8 @@ export class AdminViews {
   /** 聯名／搶客用的商場代號 → 名稱 */
   private keyName(key: unknown): string {
     const k = String(key ?? "");
-    if (k.startsWith("m:")) return this.mallName(Number(k.slice(2)));
-    if (k.startsWith("n:")) return `${this.service.world.npc.entryAny(k.slice(2))?.name ?? k.slice(2)}（NPC）`;
+    if (k.startsWith("m:")) return `${this.mallName(Number(k.slice(2)))}${this.repo.isVirtualMall(Number(k.slice(2))) ? "（NPC 玩家）" : ""}`;
+    if (k.startsWith("n:")) return `${this.service.world.npc.entryAny(k.slice(2))?.name ?? k.slice(2)}（NPC 商場）`;
     return this.service.world.entries().find((e) => e.key === k)?.name ?? k;
   }
 
@@ -334,9 +334,10 @@ export class AdminViews {
       if (m.sandbox) continue;
       const s = this.service.summary(m.id);
       if (!s) continue;
-      if (s.paused) attention.push({ level: "warn", text: `「${m.name}」暫停中`, mall: m.id });
-      else if ((s.lag ?? 0) > TICKS_PER_DAY) attention.push({ level: "warn", text: `「${m.name}」落後伺服器 ${Math.round((s.lag ?? 0) / TICKS_PER_DAY)} 個遊戲日`, mall: m.id });
-      if (s.funds < 0) attention.push({ level: "bad", text: `「${m.name}」資金為負（${yen(s.funds)}）`, mall: m.id });
+      const who = this.repo.isVirtualMall(m.id) ? "（NPC 玩家）" : "";
+      if (s.paused) attention.push({ level: "warn", text: `「${m.name}」${who}暫停中`, mall: m.id });
+      else if ((s.lag ?? 0) > TICKS_PER_DAY) attention.push({ level: "warn", text: `「${m.name}」${who}落後伺服器 ${Math.round((s.lag ?? 0) / TICKS_PER_DAY)} 個遊戲日`, mall: m.id });
+      if (s.funds < 0) attention.push({ level: "bad", text: `「${m.name}」${who}資金為負（${yen(s.funds)}）`, mall: m.id });
     }
     for (const g of this.db.groupInfo()) {
       const s = g.hq ? this.service.peek(Number(g.hq)) : null;
