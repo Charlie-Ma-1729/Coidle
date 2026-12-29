@@ -1,5 +1,5 @@
 import { Coming } from "../components/Coming";
-import { deepOf, isPlaceAsset } from "@coidle/shared";
+import { deepOf, isPlaceAsset, ymdOfDay } from "@coidle/shared";
 import { CASE_BY_ID, TENDER_KINDS } from "@coidle/shared";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
@@ -201,6 +201,35 @@ export function VenturePanel({ s, spec, v, vkey, extra, onBack }: { s: PublicMal
                 昨天：營收 {money(last.revenue)}、成本 {money(last.cost)}，淨 {money(last.revenue - last.cost)}。
               </p>
             </>
+          )}
+          {v.hist.length > 0 && (
+            <details data-testid="income-history" open={spec.kind === "talent"}>
+              <summary class="small">📈 近 {v.hist.length} 天收支</summary>
+              <div style={{ maxHeight: "240px", overflowY: "auto" }}>
+                <table class="lg-table">
+                  <thead>
+                    <tr>
+                      <th class="l">日期</th>
+                      <th>營收</th>
+                      <th>成本</th>
+                      <th>淨利</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {[...v.hist].reverse().map((r) => (
+                      <tr key={r.day}>
+                        <td class="l">
+                          {ymdOfDay(r.day).m}/{ymdOfDay(r.day).d}
+                        </td>
+                        <td>{money(r.revenue)}</td>
+                        <td>{money(r.cost)}</td>
+                        <td>{money(r.revenue - r.cost)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
           )}
           {slump && <p class="small">{slump.mult >= 1 ? `📈 檔期加成中（×${slump.mult}，到第 ${slump.until} 天前）` : `⚠️ 業績受影響中（×${slump.mult}，到第 ${slump.until} 天前）`}</p>}
           <p class="small dim">
