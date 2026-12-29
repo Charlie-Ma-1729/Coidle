@@ -1,5 +1,5 @@
 // 藝人經紀事務所的面板：事務所實景（Pixi）＋專攻、藝人名單（排案、課程、休養、續約）、徵選、設施與自動排檔、案子目錄。
-import { castingOf, castingText, fitOf, profileOf, profileText, HOUSE, facilitySellBlocker, orderedOf, ordersOf, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, SPLIT_RULE, WALKIN, wantSplit, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, lessonBusy, studioBusy, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan } from "@coidle/shared";
+import { castingOf, castingText, fitOf, profileOf, profileText, HOUSE, facilitySellBlocker, orderedOf, ordersOf, facilityOf, isLeased, APPRAISAL_RATE, EXT_JOBS, OFFER, talentAppraisal, JOBS, JOB_BY_ID, LESSONS, NPC_AGENCIES, SPLIT_RULE, WALKIN, wantSplit, groupBlocker, groupMult, isGroupArea, merchRoyalty, troupeOfArtist, troupesOf, alumniOf, areasOf, artistAreas, roleName, SUB, SUB_COMPAT, auditionDiscount, ROOM_SLOTS, lessonBusy, studioBusy, SPECIALTIES, SPECIALTY_NAME, STUDIO_SLOTS, TALENT, artistsOf, dayOfTick, fansOf, jobBlocker, jobsOf, canLesson, rosterMax, roomsOf, studiosOf, talentOf, timeInfo, SPECS, CAREER, STAGE_NAME, HIT_NAME, rankLabel, loadOf, needsAudition, runsOf, usedSlots, stageOf, tryoutOdds, tryoutBlocker, type TalentRun, type LessonKind, type Specialty, type TalentArtist, type TalentPlan, ventureRevMult, ymdOfDay } from "@coidle/shared";
 import { useEffect, useState } from "preact/hooks";
 import { loadNewcomers, newcomersSeen } from "./talent/newcomers";
 import { MediaCard } from "../../components/MediaCard";
@@ -68,6 +68,40 @@ function useTalent({ s, v, vkey }: Ctx) {
   return { day, t, artists, act, max: rosterMax(v), m: v.last?.m ?? {}, area: t.area };
 }
 
+/** 接過的工作與收入：累計、各類型次數、最近做完的案子 */
+function Career({ a }: { a: TalentArtist }) {
+  const won = (n: number) => money(Math.round(n * ventureRevMult("talent")));
+  const kinds = Object.entries(a.exp ?? {}).sort((x, y) => y[1] - x[1]);
+  return (
+    <details data-testid="career">
+      <summary class="small">
+        📒 工作與收入：做完 {a.done ?? 0} 件・累計替事務所賺 {won(a.earned ?? 0)}
+      </summary>
+      <div class="stack" style={{ gap: 4 }}>
+        <small class="dim">累計收入包含案子、小通告、後援會與單曲。</small>
+        {kinds.length > 0 && (
+          <div class="row" style={{ gap: 6, flexWrap: "wrap" }}>
+            {kinds.map(([id, n]) => (
+              <Chip key={id} tone="dim">{`${JOB_BY_ID[id]?.name ?? id} ×${n}`}</Chip>
+            ))}
+          </div>
+        )}
+        {[...(a.past ?? [])].reverse().map((x, i) => (
+          <div key={i} class="row" style={{ justifyContent: "space-between", gap: 8 }}>
+            <small>
+              {ymdOfDay(x.day).m}/{ymdOfDay(x.day).d}・{JOB_BY_ID[x.job]?.name ?? x.job}
+              {x.title ? `「${x.title}」` : ""}
+              {x.hit >= 2 ? `・${HIT_NAME[x.hit]}` : ""}
+            </small>
+            <small>{won(x.income)}</small>
+          </div>
+        ))}
+        {!a.past?.length && <small class="dim">逐筆紀錄從下一件做完的案子開始。</small>}
+      </div>
+    </details>
+  );
+}
+
 function ArtistCard(p: Ctx & { a: TalentArtist }) {
   const { s, v, a } = p;
   const { day, t, act } = useTalent(p);
@@ -102,6 +136,7 @@ function ArtistCard(p: Ctx & { a: TalentArtist }) {
         {stageNote(a, day)}・{talentNote(a.pot)}
         {a.done ? `・演過 ${a.done} 件` : ""}
       </small>
+      <Career a={a} />
       <div class="kv-grid">
         <Meter label="人氣" value={a.pop} hint={a.pop.toFixed(0)} tone="pink" />
         <Meter label="實力" value={a.skill} hint={a.skill.toFixed(0)} tone="cyan" />

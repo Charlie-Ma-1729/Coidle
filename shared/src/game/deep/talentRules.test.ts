@@ -47,6 +47,8 @@ describe("藝人規則", () => {
     expect(runsOf(a)).toHaveLength(0);
     expect(a.pop).toBeGreaterThan(30);
     expect(a.done).toBe(1);
+    expect(a.past).toEqual([expect.objectContaining({ job: j.id, day: APR + 1 })]);
+    expect(a.past![0]!.income).toBe(Math.round(a.earned!));
   });
   it("自動排檔：閒置藝人自己接案、體力低自己休養；每日模擬同 seed 同結果", () => {
     const make = () => mk([art({ stamina: 95 }), art({ id: "singer-002", stamina: 20 })], undefined, true);

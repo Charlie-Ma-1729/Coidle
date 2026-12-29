@@ -75,6 +75,8 @@ export interface TalentArtist {
   /** 完成的案子數、累計替事務所賺的錢 */
   done?: number;
   earned?: number;
+  /** 最近做完的案子（舊的在前，最多 TALENT_PAST_KEEP 件） */
+  past?: TalentPast[];
   lastQ?: number;
   /** 舊存檔的挖角邀約（已停用，讀到就清掉） */
   poach?: unknown;
@@ -97,7 +99,18 @@ export interface TalentRun {
   x?: number;
   /** 續作／追加收錄：對應的作品 */
   show?: number;
+  /** 這件案子到目前替事務所賺的錢（未乘營收係數） */
+  got?: number;
 }
+/** 做完的案子：藝人資料的經歷 */
+export interface TalentPast {
+  job: string;
+  day: number;
+  income: number;
+  hit: HitLevel;
+  title?: string;
+}
+export const TALENT_PAST_KEEP = 20;
 export interface TalentTryout {
   artist: string;
   job: string;
@@ -904,6 +917,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
         const grp = job.group ? gOf.get(a.id) : undefined;
         const fee = job.perDay * popMult(a.pop) * r.q * rankMult(a, day) * mult(a) * (grp ? groupMult(grp) : 1) * (r.x ?? 1);
         earned += fee;
+        r.got = (r.got ?? 0) + fee;
         drain += job.drain * 0.5;
         if (grp) gWork.set(grp.id, (gWork.get(grp.id) ?? 0) + 1);
         if (day + 1 < r.due) continue;
@@ -926,12 +940,15 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
           const crowd = fansOf(a) * (0.04 + 0.2 * cHash(seed ^ tStrHash(a.id), day * 59)) * (hit >= 2 ? 1.4 : hit === 0 ? 0.6 : 1);
           const gate = crowd * TALENT.soloTicket;
           earned += gate;
+          r.got = (r.got ?? 0) + gate;
           logs.push(`🎉 ${a.id} 的個人活動來了 ${Math.round(crowd).toLocaleString("en-US")} 人。`);
         }
         // 作品：可能續作、追加收錄、續約連載
+        let made: string | undefined = r.show !== undefined ? t.shows?.find((x) => x.id === r.show)?.title : undefined;
         if (job.show && r.show === undefined) {
           const id = (t.sseq = (t.sseq ?? 0) + 1);
           const title = titleOf(tHash(seed ^ tStrHash(a.id), id));
+          made = title;
           const u = cHash(seed ^ tStrHash(a.id), day * 61 + id);
           const sh: TalentShow = { id, artist: a.id, job: job.id, title, hit, season: 1 };
           if (job.show === "game") {
@@ -946,6 +963,7 @@ export function talentDay(v: GState, c: GCtx, seed: number): TalentDayOut {
             if (cHash(seed ^ tStrHash(a.id), day * 61 + sh.id) < SEQUEL_P[hit]) sh.next = day + (job.show === "series" ? 14 : 90 + Math.floor(cHash(seed, day) * 180));
           }
         }
+        a.past = [...(a.past ?? []), { job: job.id, day, income: Math.round(r.got ?? 0), hit, ...(made ? { title: made } : {}) }].slice(-TALENT_PAST_KEEP);
         if (job.group && grp && !gDone.has(grp.id)) {
           gDone.add(grp.id);
           grp.last = day;
