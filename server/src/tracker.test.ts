@@ -61,6 +61,10 @@ describe("追蹤器", () => {
       const res = await s.app.inject({ method: "GET", url, headers });
       expect(res.statusCode, `${url} ${res.body}`).toBe(200);
     }
+    // 儀表板的全服經濟要是攤平的列（不是包在 data 裡），否則畫面全是 0
+    s.tracker.economy();
+    const dash = (await s.app.inject({ method: "GET", url: "/api/admin/dashboard", headers })).json() as { economy: Record<string, unknown>[] };
+    expect(dash.economy.at(-1)).toMatchObject({ day: expect.any(String), mallFunds: expect.any(Number), wallets: expect.any(Number) });
     for (const kind of ["actions", "actionDaily", "malls", "ventures", "economy"]) {
       const res = await s.app.inject({ method: "GET", url: `/api/admin/track/export?kind=${kind}`, headers });
       expect(res.statusCode, `${kind} ${res.body}`).toBe(200);

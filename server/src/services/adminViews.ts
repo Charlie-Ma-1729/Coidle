@@ -349,7 +349,7 @@ export class AdminViews {
     return {
       attention,
       actions24h: this.db.actionCounts(t - 86_400_000),
-      economy: this.tracker.db.economy(30),
+      economy: this.tracker.db.economy(30).map((r) => ({ day: r.day, ...r.data })),
     };
   }
 }
