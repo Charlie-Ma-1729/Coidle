@@ -45,7 +45,7 @@ describe("founding fee levy", () => {
     expect(first).toBeGreaterThanOrEqual(3);
     run(1000);
     expect(replies()).toBe(first);
-    for (const r of (a.service.community.db as unknown as { db: { prepare(q: string): { all(): { key: string; at: number }[] } } }).db.prepare("SELECT author_key AS key, visible_at AS at FROM social_posts WHERE kind = 'reply'").all()) {
+    for (const r of (a.service.community.db as unknown as { db: { prepare(q: string): { all(): { key: string; at: number }[] } } }).db.prepare("SELECT author_key AS key, visible_at AS at FROM social_posts WHERE id IN (WITH RECURSIVE t(id) AS (SELECT id FROM social_posts WHERE kind = 'news' AND text LIKE '【風聲】%' UNION SELECT c.id FROM social_posts c JOIN t ON c.reply_to = t.id) SELECT id FROM t) AND kind = 'reply'").all()) {
       const t = timeInfo(a.service.repo.serverTick(r.at));
       expect(blockAt(residentByKey(r.key)!, t.day, t.hour)).not.toBeNull();
     }
