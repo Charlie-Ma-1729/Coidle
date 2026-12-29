@@ -49,6 +49,20 @@ export function ballpark(g: Graphics): Graphics {
   return g;
 }
 
+/**
+ * 圓弧（不用 Graphics.arc）：moveTo 接 arc 會把起點記兩次，長度 0 的線段在部分手機 GPU 上
+ * 會算出無效座標，畫面上就是一條從左上角拉過來的斜線。
+ */
+function arcPath(g: Graphics, cx: number, cy: number, r: number, from: number, to: number): Graphics {
+  const n = 16;
+  g.moveTo(cx + Math.cos(from) * r, cy + Math.sin(from) * r);
+  for (let i = 1; i <= n; i++) {
+    const t = from + ((to - from) * i) / n;
+    g.lineTo(cx + Math.cos(t) * r, cy + Math.sin(t) * r);
+  }
+  return g;
+}
+
 export const SC = { x: 80, y: 110, w: 640, h: 354 } as const;
 
 /** 足球場：割草紋、禁區、小禁區、罰球點與弧、角球弧、球門與網、廣告看板、替補席 */
@@ -65,7 +79,7 @@ export function pitch(g: Graphics): Graphics {
     g.rect(Math.min(edge, edge + dir * 34), 239, 34, 96).stroke(line); // 小禁區
     g.circle(edge + dir * 67, 287, 3).fill(0xffffff);
     const a = dir === 1 ? [-0.93, 0.93] : [Math.PI - 0.93, Math.PI + 0.93];
-    g.moveTo(edge + dir * 67 + Math.cos(a[0]!) * 56, 287 + Math.sin(a[0]!) * 56).arc(edge + dir * 67, 287, 56, a[0]!, a[1]!).stroke(line);
+    arcPath(g, edge + dir * 67, 287, 56, a[0]!, a[1]!).stroke(line);
     // 球門與球網
     const gx = dir === 1 ? 60 : 720;
     g.rect(gx, 254, 20, 66).fill({ color: 0xffffff, alpha: 0.12 }).stroke(line);
@@ -73,7 +87,7 @@ export function pitch(g: Graphics): Graphics {
     for (let k = 1; k < 9; k++) g.moveTo(gx, 254 + k * 7.3).lineTo(gx + 20, 254 + k * 7.3).stroke({ color: 0xffffff, width: 0.6, alpha: 0.5 });
   }
   for (const [x, y, from] of [[80, 110, 0], [720, 110, Math.PI / 2], [720, 464, Math.PI], [80, 464, Math.PI * 1.5]] as const) {
-    g.moveTo(x + Math.cos(from) * 9, y + Math.sin(from) * 9).arc(x, y, 9, from, from + Math.PI / 2).stroke(line);
+    arcPath(g, x, y, 9, from, from + Math.PI / 2).stroke(line);
     g.rect(x - 1, y - 12, 2, 12).fill(0xffffff).poly([x + 1, y - 12, x + 10, y - 9, x + 1, y - 6]).fill(0xffd23f);
   }
   // 廣告看板與兩邊替補席
