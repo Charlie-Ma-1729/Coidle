@@ -10,7 +10,7 @@ export const CAREER = {
   slots: 10,
   /** 上課占的格數 */
   lessonLoad: 3,
-  /** 研修生、預かり各要待滿幾天才考核（合計約 360 天出道） */
+  /** 研修生、預かり各要待滿幾天才考核（合計約 180 天出道） */
   stageDays: { trainee: 90, junior: 90 },
   /** 考核要的實力 */
   stageSkill: { trainee: 28, junior: 42 },

@@ -12,7 +12,7 @@ const run = (v: GState, from: number, days: number, seed = 7): void => {
 };
 
 describe("養成與出道", () => {
-  it("素人約一年出道：研修生 180 天 → 預かり 180 天 → 準所屬", () => {
+  it("素人約半年出道：研修生 90 天 → 預かり 90 天 → 準所屬", () => {
     const a = art({ pot: 70 });
     const v = mk([a], true);
     run(v, APR, CAREER.stageDays.trainee - 1);
