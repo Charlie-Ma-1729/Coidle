@@ -720,7 +720,7 @@ export class Repo {
     this.db.prepare("DELETE FROM users WHERE id = ?").run(userId);
   }
   /** 把成員移出商場；給了 now 就留下離開紀錄（關係企業的判斷會把剛離開的人也算進去） */
-  // ───────── 集團內授權（member_perms）與待核准（approvals） ─────────
+  // ───────── 商場內授權（member_perms）與待核准（approvals） ─────────
   memberPerm(mallId: number, userId: number): (MemberPerm & { spentDay: number; opsSpent: number; finSpent: number }) | undefined {
     const r = this.db.prepare("SELECT * FROM member_perms WHERE mall_id = ? AND user_id = ?").get(mallId, userId) as
       | { user_id: number; ops: PermLevel; fin: PermLevel; ops_limit: number; fin_limit: number; spent_day: number; ops_spent: number; fin_spent: number }

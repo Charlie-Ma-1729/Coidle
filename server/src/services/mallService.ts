@@ -3921,7 +3921,7 @@ export class MallService {
     if (current.hq && !HQ_COMMANDS.has(cmd.type)) return { ok: false, error: "集團本部只能操作事業與集團庫" };
     if (GROUP_HOLDING.enabled && !current.hq && (cmd.type === "foundGroup" || cmd.type === "foundVenture")) return { ok: false, error: "事業改由集團控股公司開辦（個人財務的「集團」分頁）" };
     current = this.visit(mallId, current);
-    // 集團內授權：被授權的成員只能在自己的職能與額度內行動（沒被授權的維持現狀）
+    // 商場內授權：被授權的成員只能在自己的職能與額度內行動（沒被授權的維持現狀）
     // 職業運動：聯賽是全服共用的，先在副本上試做算出花費，指令（含權限）通過才提交
     let sportsDone: (() => void) | undefined;
     if (cmd.type === "ventureAct" && ["baseball", "soccer"].includes(baseKind(cmd.kind))) {
@@ -4009,7 +4009,7 @@ export class MallService {
     return Math.max(0, Math.round(total(current) - total(r.state)));
   }
 
-  // ───────── 集團內授權（階段 3 的 0b） ─────────
+  // ───────── 商場內授權（階段 3 的 0b） ─────────
   /** 這個成員能不能下這道指令。pass（附這筆要記的額度花費）、deny（403）、queued（超過額度，已送待核准） */
   private permGate(mallId: number, user: { id: number; displayName: string }, current: MallState, cmd: Command): PermGate {
     if (this.authorityOf(mallId) === user.id) return { kind: "pass" };
@@ -4084,6 +4084,7 @@ export class MallService {
     this.assertAuthority(mallId, actorId, "設定成員的授權");
     if (targetId === actorId) throw new ServiceError(400, `${CONTROLLER_TITLE}本來就有全部權限，不需要授權自己`);
     if (!this.repo.member(mallId, targetId)) throw new ServiceError(404, "找不到這位成員");
+    if (perm !== null && this.repo.sharesOf(mallId, targetId) < 1) throw new ServiceError(409, "對方沒有這座商場的股份，不能授權（至少要 1 股）");
     const all = this.repo.members(mallId);
     const name = all.find((m) => m.userId === targetId)?.displayName ?? "成員";
     const actor = all.find((m) => m.userId === actorId)?.displayName ?? CONTROLLER_TITLE;
@@ -4113,7 +4114,7 @@ export class MallService {
     return {
       isAuthority,
       mine: perms.get(userId) ?? null,
-      members: isAuthority ? members.filter((m) => m.userId !== userId).map((m) => ({ userId: m.userId, displayName: m.displayName, perm: perms.get(m.userId) ?? null })) : [],
+      members: isAuthority ? members.filter((m) => m.userId !== userId && this.repo.sharesOf(mallId, m.userId) > 0).map((m) => ({ userId: m.userId, displayName: m.displayName, perm: perms.get(m.userId) ?? null })) : [],
       approvals: rows.map((r) => ({ id: r.id, userId: r.user_id, userName: names.get(r.user_id) ?? "（已離開）", domain: r.domain, label: r.label, cost: r.cost, createdAt: r.created_at, status: r.status as ApprovalView["status"], ...(r.note ? { note: r.note } : {}) })),
     };
   }

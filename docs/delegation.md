@@ -1,4 +1,4 @@
-# 集團內授權（階段 3 的 0b）
+# 商場內授權（階段 3 的 0b）
 
 > 狀態（2026-11-29）：已實作並 commit，**已部署**。規則 `shared/src/game/permissions.ts`；DB `member_perms`、`approvals`（`db.ts` MIGRATIONS 最後一項）；服務 `MallService.permGate／setMemberPerm／permsView／decideApproval`；API `GET /api/malls/:id/perms`、`POST /api/malls/:id/perms/:uid`、`POST /api/malls/:id/approvals/:aid`；畫面 `client/src/components/Delegation.tsx`（團隊頁，股權卡下面）；測試 `server/src/permissions.test.ts`、`client/src/ui.test.tsx`。
 
@@ -9,7 +9,7 @@
 - **財務**：還款、保險、營業中斷險、借款（`takeLoan` 與 `setBizInsurance` 原本只有掌權者；財務「決裁」的成員現在也能做）。
 - 三級：**檢視**（該職能不能操作）、**經辦**（能操作，但有核決額度）、**決裁**（不受額度限制）。沒有獨立的「無」等級：畫面不隱藏分頁，檢視就是不能動。
 - **跨商場 API**（`routes.ts` 的 `assertDelegated`）對被授權者：合資／事業出售／事業往來／私鐵路線／公會只有掌權者；匯支援資金要財務「決裁」；搶客／刺探／聯名活動要營運「決裁」；聯名邀請與調貨要營運「經辦」以上。IPO、REIT、保險、借款、選站、改名本來就只有掌權者。
-- **沒有被授權的成員＝維持現狀**（有股份就能經營、沒有任何新限制），所以舊商場與沒用授權的商場行為完全不變。掌權者替某位成員設定了授權，那位才受限。0 股成員照舊不能經營（`requireOperator`）。
+- **沒有被授權的成員＝維持現狀**（有股份就能經營、沒有任何新限制），所以舊商場與沒用授權的商場行為完全不變。掌權者替某位成員設定了授權，那位才受限。0 股成員照舊不能經營（`requireOperator`），也不能被授權（名單不列、伺服器擋下；2026-12-29 起）。
 
 ## 核決額度（稟議）
 - 金額＝用試算（`applyCommand`）算出這道指令的資金減少量。單筆上限＝「設定的絕對金額」與「商場現金的 10%」取小者（`effectiveLimit`）；一天累計上限＝單筆的 3 倍（`member_perms.ops_spent／fin_spent`，跨遊戲日歸零）。預設單筆：營運 ¥1,000,000、財務 ¥500,000。

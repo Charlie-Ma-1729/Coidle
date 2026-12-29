@@ -605,7 +605,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return { members: service.members(mallId) };
   });
 
-  // 集團內授權：成員看自己的授權與申請；掌權者看全部、設定授權、核准或駁回
+  // 商場內授權：成員看自己的授權與申請；掌權者看全部、設定授權、核准或駁回
   app.get("/api/malls/:id/perms", async (req) => {
     const mallId = mallIdOf(req.params);
     const { user } = requireMember(req, mallId);
@@ -1073,7 +1073,7 @@ export function registerRoutes(app: FastifyInstance, deps: Deps): void {
     return { ok: true };
   });
 
-  /** 跨商場操作也要遵守集團內授權（permGate 只管遊戲指令）。沒被授權的成員維持現狀。見 docs/delegation.md */
+  /** 跨商場操作也要遵守商場內授權（permGate 只管遊戲指令）。沒被授權的成員維持現狀。見 docs/delegation.md */
   const assertDelegated = (mallId: number, userId: number, route: string) => {
     const perm = service.permLevels(mallId, userId);
     if (!perm) return;

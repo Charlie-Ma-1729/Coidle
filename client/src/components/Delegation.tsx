@@ -14,7 +14,7 @@ const STATUS: Record<ApprovalView["status"], { label: string; tone: "amber" | "g
 };
 
 /**
- * 集團內授權：掌權者決定每位成員在「營運」「財務」兩個職能能做到哪裡；經辦有核決額度，超過就送來這裡等核准。
+ * 商場內授權：掌權者決定每位成員在「營運」「財務」兩個職能能做到哪裡；經辦有核決額度，超過就送來這裡等核准。
  * 沒有被授權的成員維持現狀（有股份就能經營），所以不用授權的商場完全不受影響。
  */
 export function Delegation() {
@@ -65,13 +65,13 @@ export function Delegation() {
   }
 
   return (
-    <Card title="🔑 集團內授權" right={pending.length > 0 ? <Chip tone="amber">{pending.length} 件待核准</Chip> : undefined}>
+    <Card title="🔑 商場內授權" right={pending.length > 0 ? <Chip tone="amber">{pending.length} 件待核准</Chip> : undefined}>
       <div class="stack">
         <p class="small dim">
-          替成員設定職能後，他才會受限：{PERM_DOMAIN_NAME.ops}（日常經營）與{PERM_DOMAIN_NAME.fin}（資金與風險）各有「檢視／經辦／決裁」。經辦有核決額度，單筆與一天累計（單筆的 {DAILY_LIMIT_MULT} 倍）超過就送你核准；額度另外不能超過商場現金的 {Math.round(LIMIT_CASH_PCT * 100)}%。沒設定的成員維持一般成員。
+          替成員設定職能後，他才會受限：{PERM_DOMAIN_NAME.ops}（日常經營）與{PERM_DOMAIN_NAME.fin}（資金與風險）各有「檢視／經辦／決裁」。經辦有核決額度，單筆與一天累計（單筆的 {DAILY_LIMIT_MULT} 倍）超過就送你核准；額度另外不能超過商場現金的 {Math.round(LIMIT_CASH_PCT * 100)}%。沒設定的成員維持一般成員。只有持股的成員能授權（0 股本來就不能經營）。
         </p>
         {pending.length > 0 && <Approvals list={pending} authority onDecide={(a, ok) => act(() => api.decideApproval(id!, a.id, ok), ok ? "已核准並執行" : "已駁回")} />}
-        {view.members.length === 0 ? <Empty>目前沒有其他成員。</Empty> : view.members.map((m) => <MemberRow key={m.userId} name={m.displayName} perm={m.perm} onSave={(p) => act(() => api.setPerm(id!, m.userId, p), "授權已更新")} onClear={() => act(() => api.setPerm(id!, m.userId, { clear: true }), "已取消授權")} />)}
+        {view.members.length === 0 ? <Empty>目前沒有其他持股的成員。</Empty> : view.members.map((m) => <MemberRow key={m.userId} name={m.displayName} perm={m.perm} onSave={(p) => act(() => api.setPerm(id!, m.userId, p), "授權已更新")} onClear={() => act(() => api.setPerm(id!, m.userId, { clear: true }), "已取消授權")} />)}
         {recent.length > 0 && (
           <div class="stack">
             <b class="small">最近的申請</b>

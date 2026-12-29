@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { DEFAULT_LIMIT, effectiveLimit, scopeOf } from "@coidle/shared";
 import { buildApp } from "./app";
 
-// 集團內授權：沒被授權的維持現狀；被授權的成員受職能與核決額度限制；超額進待核准，掌權者核准後才生效。
+// 商場內授權：沒被授權的維持現狀；被授權的成員受職能與核決額度限制；超額進待核准，掌權者核准後才生效。
 
 const opened: ReturnType<typeof buildApp>[] = [];
 afterEach(async () => {
@@ -64,6 +64,15 @@ describe("delegation", () => {
     const t = await team(a);
     const ok = await cmd(a, t.friend, t.id, { type: "setHours", open: 9, close: 20 });
     expect(ok.statusCode).toBe(200);
+  });
+
+  it("0 股的成員不能被授權、也不列在授權名單", async () => {
+    const a = make();
+    const t = await team(a);
+    a.repo.setShares(t.id, t.friendId, 0);
+    const res = await perm(a, t.owner, t.id, t.friendId, { ops: "decide", fin: "decide" });
+    expect(res.statusCode).toBe(409);
+    expect((await get(a, t.owner, `/api/malls/${t.id}/perms`)).json().members).toEqual([]);
   });
 
   it("only the controller can grant or revoke; the grant shows up in the view", async () => {

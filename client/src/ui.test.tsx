@@ -1899,7 +1899,7 @@ describe("stage UI panels with real state", () => {
     const { Delegation } = await import("./components/Delegation");
     await mount(<Delegation />);
     await tick();
-    expect(container.textContent).toContain("集團內授權");
+    expect(container.textContent).toContain("商場內授權");
     expect(container.textContent).toContain("1 件待核准");
     expect(container.textContent).toContain("替「拉麵」翻新");
     expect(Array.from(container.querySelectorAll("button")).some((x) => x.textContent === "核准")).toBe(true);

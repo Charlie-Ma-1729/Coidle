@@ -16,6 +16,13 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29-2",
+    version: "0.20.1",
+    title: "商場內授權",
+    main: [],
+    minor: ["商場的「集團內授權」改名為「商場內授權」。", "沒有那座商場股份的成員不能被授權。"],
+  },
+  {
     id: "2026-12-29",
     version: "0.20.0",
     title: "町聲的話題會影響股價",
