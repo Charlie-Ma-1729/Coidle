@@ -11,7 +11,7 @@ export const CAREER = {
   /** 上課占的格數 */
   lessonLoad: 3,
   /** 研修生、預かり各要待滿幾天才考核（合計約 360 天出道） */
-  stageDays: { trainee: 180, junior: 180 },
+  stageDays: { trainee: 90, junior: 90 },
   /** 考核要的實力 */
   stageSkill: { trainee: 28, junior: 42 },
   /** 沒過的話延長幾天再考 */
